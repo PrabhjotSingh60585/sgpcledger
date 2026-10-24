@@ -24,6 +24,8 @@ __pycache__/
 *.pem
 serviceAccountKey*.json
 *service_account*.json
+*adminsdk*.json
+studio-*.json
 
 # Binary executables and large installers (>100MB rejected by GitHub)
 *.exe

@@ -31,8 +31,29 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
       getEnvValue('FIREBASE_PROJECT_ID') ||
       getEnvValue('NEXT_PUBLIC_FIREBASE_PROJECT_ID') ||
       'studio-2642813347-1f8c4';
-    const clientEmail = getEnvValue('FIREBASE_CLIENT_EMAIL');
-    const privateKey = formatPrivateKey(getEnvValue('FIREBASE_PRIVATE_KEY'));
+    let clientEmail = getEnvValue('FIREBASE_CLIENT_EMAIL');
+    let privateKey = formatPrivateKey(getEnvValue('FIREBASE_PRIVATE_KEY'));
+
+    if (!clientEmail || !privateKey) {
+      try {
+        const fs = require('fs');
+        const path = require('path');
+        const candidateFiles = [
+          path.resolve(process.cwd(), 'studio-2642813347-1f8c4-firebase-adminsdk-fbsvc-c0a3465cd5.json'),
+          path.resolve(process.cwd(), 'serviceAccountKey.json'),
+        ];
+        for (const file of candidateFiles) {
+          if (fs.existsSync(file)) {
+            const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+            if (raw.client_email && raw.private_key) {
+              clientEmail = raw.client_email;
+              privateKey = formatPrivateKey(raw.private_key);
+              break;
+            }
+          }
+        }
+      } catch (_) {}
+    }
 
     let app: App;
 

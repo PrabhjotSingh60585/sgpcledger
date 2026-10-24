@@ -18,13 +18,16 @@ import {
   CheckCircle2,
   AlertCircle,
   HelpCircle,
-  GraduationCap
+  GraduationCap,
+  BarChart3
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 import { Suspense } from 'react';
+import { cn } from '@/lib/utils';
+import { ReportsHub } from '@/components/fees/reports-hub';
 import {
   OFFICIAL_SGPC_FEE_DATA_2024_25,
   OFFICIAL_SGPC_FEE_DATA_2025_26,
@@ -904,20 +907,57 @@ function ClassFeeSummaryContent() {
 }
 
 export default function ClassFeeSummaryReportPage() {
+  const [reportSuiteView, setReportSuiteView] = React.useState<'suite' | 'proforma'>('suite');
+
   return (
-    <Suspense
-      fallback={
-        <div className="flex h-[60svh] w-full items-center justify-center">
-          <div className="flex flex-col items-center gap-4 text-slate-900">
-            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
-            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
-              Loading SGPC Fee Detail Proformas...
-            </p>
-          </div>
+    <div className="space-y-6">
+      {/* Top Navigation Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div className="flex items-center gap-2">
+          <Button
+            variant={reportSuiteView === 'suite' ? 'default' : 'outline'}
+            onClick={() => setReportSuiteView('suite')}
+            className={cn(
+              "rounded-2xl font-black text-xs uppercase tracking-wider h-11 px-6 gap-2",
+              reportSuiteView === 'suite' ? "bg-slate-900 text-white shadow-lg" : "text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800"
+            )}
+          >
+            <BarChart3 className="h-4 w-4 text-amber-400" />
+            Fee Reports Suite (11-in-1 Unified Catalog)
+          </Button>
+
+          <Button
+            variant={reportSuiteView === 'proforma' ? 'default' : 'outline'}
+            onClick={() => setReportSuiteView('proforma')}
+            className={cn(
+              "rounded-2xl font-black text-xs uppercase tracking-wider h-11 px-6 gap-2",
+              reportSuiteView === 'proforma' ? "bg-slate-900 text-white shadow-lg" : "text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800"
+            )}
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+            Official SGPC 20-Col Comparative Proforma
+          </Button>
         </div>
-      }
-    >
-      <ClassFeeSummaryContent />
-    </Suspense>
+      </div>
+
+      {reportSuiteView === 'suite' ? (
+        <ReportsHub />
+      ) : (
+        <Suspense
+          fallback={
+            <div className="flex h-[60svh] w-full items-center justify-center">
+              <div className="flex flex-col items-center gap-4 text-slate-900">
+                <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
+                <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+                  Loading SGPC Fee Detail Proformas...
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <ClassFeeSummaryContent />
+        </Suspense>
+      )}
+    </div>
   );
 }

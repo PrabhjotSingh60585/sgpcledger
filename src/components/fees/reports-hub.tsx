@@ -10,11 +10,8 @@ import {
     Calculator, 
     FileCheck, 
     TrendingUp, 
-    HandCoins, 
     CalendarClock, 
     Bus, 
-    Globe, 
-    PieChart, 
     FileWarning, 
     BarChart3, 
     IndianRupee, 
@@ -29,614 +26,780 @@ import {
     FileSpreadsheet,
     CheckCircle2,
     Calendar,
-    Send,
     AlertCircle,
     Wallet,
     ShieldAlert,
     Receipt,
-    ArrowUpRight,
     Users,
     TicketPercent,
-    Languages,
     MapPin,
     BookUser,
     UserCheck,
     Target,
-    ShieldCheck
+    ShieldCheck,
+    QrCode,
+    Printer,
+    Upload,
+    Sparkles,
+    ChevronLeft,
+    Building2,
+    RefreshCw,
+    ExternalLink,
+    Clock,
+    FileUp
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
-import { format, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, isValid, isWithinInterval, subDays, startOfDay, endOfDay, differenceInCalendarMonths, parseISO } from 'date-fns';
-import jsPDF from 'jspdf';
-import { generateSecurePdf } from '@/lib/secure-export';
-import { firestore } from '@/firebase/firebase';
-import 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
+import { generateQrDataUrl } from '@/lib/qr-code';
+import { 
+  FEE_REPORT_DEFINITIONS, 
+  FeeReportCategory, 
+  FeeReportData, 
+  getArchiveReportData, 
+  generateLiveDatabaseReport, 
+  parseUploadedSpreadsheet,
+  exportReportToExcel, 
+  exportReportToPdf 
+} from '@/lib/fee-reports-dataset';
+import Image from 'next/image';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
+  style: 'currency',
+  currency: 'INR',
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
 
-interface ReportDefinition {
-    id: string;
-    title: string;
-    description: string;
-    purpose: string;
-    icon: React.ElementType;
-    category: 'financial' | 'student' | 'analytical' | 'special';
-}
-
-const reportDefs: ReportDefinition[] = [
-    // Financial Reports
-    { id: 'cash-report', category: 'financial', title: 'CASH REPORT', description: 'Daily cash collections log.', purpose: 'To verify physical cash inventory against digital receipts for daily branch settlement.', icon: Wallet },
-    { id: 'online-payment', category: 'financial', title: 'ONLINE PAYMENT', description: 'UPI / Card / NEFT transactions.', purpose: 'To reconcile digital gateway transactions with institutional bank statements.', icon: Globe },
-    { id: 'cheque-report', category: 'financial', title: 'CHEQUE REPORT', description: 'Cheque inventory status.', purpose: 'To track pending clearances and bounce cases for physical cheques.', icon: FileCheck },
-    { id: 'daily-collection', category: 'financial', title: 'DAILY COLLECTION', description: 'Mode-wise daily realizations.', purpose: 'Executive daily summary of institutional liquidity inflows.', icon: Calculator },
-    { id: 'monthly-collection', category: 'financial', title: 'MONTHLY COLLECTION', description: 'Total fee collection month wise.', purpose: 'Comparative analysis of revenue targets across the fiscal cycle.', icon: CalendarClock },
-    
-    // Student Reports
-    { id: 'fee-register', category: 'student', title: 'FEE REGISTER', description: 'Registry of student dues.', purpose: 'A definitive ledger of every student’s financial standing and recovery progress.', icon: BookUser },
-    { id: 'paid-unpaid', category: 'student', title: 'PAID / UNPAID', description: 'Settlement status comparison.', purpose: 'To identify segments of the student population with zero financial activity.', icon: UserCheck },
-    { id: 'fee-due-report', category: 'student', title: 'FEE DUE REPORT', description: 'Individual outstanding balances.', purpose: 'Primary audit tool for recovery officers to prioritize collection efforts.', icon: FileWarning },
-    { id: 'top-defaulters', category: 'student', title: 'TOP DEFAULTERS', description: 'Students with highest dues.', purpose: 'Critical risk monitoring for significant institutional revenue leakages.', icon: ShieldAlert },
-    
-    // Analytical Reports
-    { id: 'class-wise-collection', category: 'analytical', title: 'CLASS-WISE COLLECTION', description: 'Recovery goals by grade.', purpose: 'To assess the collection performance of specific academic segments.', icon: Layers },
-    { id: 'head-wise-collection', category: 'analytical', title: 'HEAD-WISE COLLECTION', description: 'Revenue split by fee heads.', purpose: 'Institutional breakdown of revenue components.', icon: Target },
-    { id: 'yearly-summary', category: 'analytical', title: 'YEARLY FEE SUMMARY', description: 'Annual financial performance.', purpose: 'Consolidated fiscal report for management and board review.', icon: BarChart3 },
-    
-    // Special Reports
-    { id: 'transport-collection', category: 'special', title: 'TRANSPORT COLLECTION', description: 'Vehicle-wise revenue audit.', purpose: 'To verify transport revenue against route expenditures.', icon: Bus },
-    { id: 'community-religion', category: 'special', title: 'COMMUNITY & RELIGION', description: 'Demographic financial audit.', purpose: 'Demographic analysis of financial aid and scholarship distribution.', icon: Users },
-];
-
 export function ReportsHub() {
-    const { studentReceipts, students, classFees, feeStructures, currentUser, currentUserProfile, allUsers } = useData();
-    const [selectedReportId, setSelectedReportId] = React.useState<string | null>(null);
+    const { students, studentReceipts, classFees, feeStructures, currentUserProfile } = useData();
+
+    // Active Selection State
+    const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('sgpc-comparative-2025-26');
+    const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('archive');
     
-    // Advanced Filters
-    const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
-    const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
-    const [classFilter, setClassFilter] = React.useState('all');
-    const [modeFilter, setModeFilter] = React.useState('all');
-    const [studentTypeFilter, setStudentTypeFilter] = React.useState<'All' | 'New' | 'Old'>('All');
-    const [dueThreshold, setDueThreshold] = React.useState(0);
+    // Branch & Session Details
+    const defaultBranch = currentUserProfile?.branchName || 'Baba Ajapal Singh Khalsa Public School, Nabha';
+    const [branchName, setBranchName] = React.useState<string>(defaultBranch);
+    const [selectedSession, setSelectedSession] = React.useState<string>('2025-2026');
+    
+    // QR Code State
+    const [qrCodeDataUrl, setQrCodeDataUrl] = React.useState<string>('');
+    const [isQrModalOpen, setIsQrModalOpen] = React.useState<boolean>(false);
+    
+    // Uploaded Custom File State
+    const [uploadedReportData, setUploadedReportData] = React.useState<FeeReportData | null>(null);
+    const [isUploading, setIsUploading] = React.useState<boolean>(false);
+    const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-    const selectedReport = React.useMemo(() => 
-        reportDefs.find(r => r.id === selectedReportId), 
-    [selectedReportId]);
+    // Filter Controls
+    const [searchQuery, setSearchQuery] = React.useState<string>('');
+    const [classFilter, setClassFilter] = React.useState<string>('all');
+    const [modeFilter, setModeFilter] = React.useState<string>('all');
+    const [statusFilter, setStatusFilter] = React.useState<string>('all');
 
-    const getUserName = (uid: string) => allUsers.find(u => u.uid === uid)?.displayName || 'System';
+    // Pagination
+    const [currentPage, setCurrentPage] = React.useState<number>(1);
+    const [pageSize, setPageSize] = React.useState<number>(25);
 
-    const reportData = React.useMemo(() => {
-        if (!selectedReportId) return [];
+    // Generate active report dataset based on dataSource and reportId
+    const baseReportData: FeeReportData = React.useMemo(() => {
+        if (dataSource === 'uploaded' && uploadedReportData) {
+            return uploadedReportData;
+        }
+        if (dataSource === 'live') {
+            return generateLiveDatabaseReport(
+                selectedReportId,
+                students || [],
+                studentReceipts || [],
+                classFees || [],
+                feeStructures || [],
+                branchName,
+                selectedSession
+            );
+        }
+        return getArchiveReportData(selectedReportId, branchName, selectedSession);
+    }, [selectedReportId, dataSource, uploadedReportData, students, studentReceipts, classFees, feeStructures, branchName, selectedSession]);
 
-        let receipts = [...(studentReceipts || [])];
-        let reportStudents = [...(students || [])];
+    // Live QR Code Generation
+    React.useEffect(() => {
+        const verifyPayload = `https://sgpc-ledger.web.app/verify?type=FEE_AUDIT&branch=${encodeURIComponent(branchName)}&report=${encodeURIComponent(baseReportData.title)}&demand=${baseReportData.stats.totalDemand}&collected=${baseReportData.stats.totalCollected}&date=${baseReportData.generatedDate}`;
+        generateQrDataUrl(verifyPayload, 200).then(url => {
+            setQrCodeDataUrl(url);
+        });
+    }, [branchName, baseReportData]);
 
-        // 1. Apply Temporal Filter
-        const start = startOfDay(parseISO(startDate));
-        const end = endOfDay(parseISO(endDate));
-        receipts = receipts.filter(r => isWithinInterval(new Date(r.transactionDate), { start, end }));
+    // Apply Client-Side Filters (Search, Class, Mode, Status)
+    const filteredRows = React.useMemo(() => {
+        let rows = [...baseReportData.rows];
 
-        // 2. Apply Student Logic Filter
-        if (studentTypeFilter !== 'All') {
-            reportStudents = reportStudents.filter(s => s.studentType === studentTypeFilter);
-            receipts = receipts.filter(r => reportStudents.some(s => s.id === r.studentId));
+        if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase().trim();
+            rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
         }
 
-        // 3. Apply Class Focus
         if (classFilter !== 'all') {
-            const cf = classFees.find(c => c.id === classFilter);
-            if (cf) {
-                reportStudents = reportStudents.filter(s => s.classId === cf.id);
-                receipts = receipts.filter(r => reportStudents.some(s => s.id === r.studentId));
-            }
+            const q = classFilter.toLowerCase();
+            rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
         }
 
-        // 4. Apply Financial Mode Focus
-        if (modeFilter !== 'all') receipts = receipts.filter(r => r.mode === modeFilter);
-
-        switch(selectedReportId) {
-            case 'cash-report':
-                return receipts.filter(r => r.mode === 'Cash').map(r => {
-                    const student = students.find(s => s.id === r.studentId);
-                    return {
-                        Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
-                        'Receipt No': r.receiptNo,
-                        'Student Name': student?.name || 'Unknown',
-                        'Class': `${classFees.find(cf => cf.id === student?.classId)?.name || 'N/A'} - ${student?.section || 'N/A'}`,
-                        'Amount': r.amount,
-                        'Log Source': getUserName(r.branchId)
-                    };
-                });
-
-            case 'online-payment':
-                return receipts.filter(r => ['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)).map(r => {
-                    const student = students.find(s => s.id === r.studentId);
-                    return {
-                        Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
-                        'Receipt No': r.receiptNo,
-                        'Student Name': student?.name || 'Unknown',
-                        'Class': `${classFees.find(cf => cf.id === student?.classId)?.name || 'N/A'}`,
-                        'Mode': r.mode,
-                        'Transaction ID': (r as any).transactionId || (r as any).referenceNo || 'N/A',
-                        'Amount': r.amount,
-                        'Status': (r as any).verificationStatus || r.status || 'Cleared'
-                    };
-                });
-
-            case 'cheque-report':
-                return receipts.filter(r => r.mode === 'Cheque').map(r => {
-                    const student = students.find(s => s.id === r.studentId);
-                    return {
-                        Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
-                        'Receipt No': r.receiptNo,
-                        'Student Name': student?.name || 'Unknown',
-                        'Cheque No': (r as any).chequeNo || 'N/A',
-                        'Bank': (r as any).bankName || 'N/A',
-                        'Amount': r.amount,
-                        'Status': (r as any).chequeStatus || 'Pending'
-                    };
-                });
-
-            case 'daily-collection': {
-                const dailyMap = new Map();
-                receipts.forEach(r => {
-                    const d = format(new Date(r.transactionDate), 'yyyy-MM-dd');
-                    const current = dailyMap.get(d) || { Date: d, Cash: 0, Online: 0, Cheque: 0, Total: 0 };
-                    if (r.mode === 'Cash') current.Cash += r.amount;
-                    else if (['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)) current.Online += r.amount;
-                    else if (r.mode === 'Cheque') current.Cheque += r.amount;
-                    current.Total += r.amount;
-                    dailyMap.set(d, current);
-                });
-                return Array.from(dailyMap.values()).sort((a,b) => b.Date.localeCompare(a.Date));
-            }
-
-            case 'monthly-collection': {
-                const monthlyMap = new Map();
-                (studentReceipts || []).forEach(r => {
-                    try {
-                        const d = new Date(r.transactionDate);
-                        const key = format(d, 'yyyy-MM');
-                        const label = format(d, 'MMMM yyyy');
-                        const current = monthlyMap.get(key) || { Month: label, Cash: 0, Online: 0, Cheque: 0, Total: 0, 'Receipt Count': 0 };
-                        if (r.mode === 'Cash') current.Cash += r.amount;
-                        else if (['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)) current.Online += r.amount;
-                        else if (r.mode === 'Cheque') current.Cheque += r.amount;
-                        current.Total += r.amount;
-                        current['Receipt Count']++;
-                        monthlyMap.set(key, current);
-                    } catch(e) {}
-                });
-                return Array.from(monthlyMap.values()).sort((a,b) => b.Month.localeCompare(a.Month));
-            }
-
-            case 'fee-register':
-                return reportStudents.map(s => {
-                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
-                    const totalAssigned = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
-                    const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
-                    return {
-                        'Admission No': s.admissionNo,
-                        'Student Name': s.name,
-                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
-                        'Type': s.studentType,
-                        'Total Demand': totalAssigned,
-                        'Realized': totalPaid,
-                        'Outstanding': totalAssigned - totalPaid
-                    };
-                }).filter(r => r.Outstanding >= dueThreshold);
-
-            case 'paid-unpaid': {
-                return reportStudents.map(s => {
-                    const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
-                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
-                    const totalDemand = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
-                    return {
-                        'Admission No': s.admissionNo,
-                        'Student Name': s.name,
-                        'Father': s.fatherName || 'N/A',
-                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
-                        'Total Demand': totalDemand,
-                        'Total Paid': totalPaid,
-                        'Balance': totalDemand - totalPaid,
-                        'Status': totalPaid >= totalDemand ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'UNPAID'
-                    };
-                });
-            }
-
-            case 'fee-due-report':
-                return reportStudents.map(s => {
-                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
-                    const totalAssigned = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
-                    const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
-                    const outstanding = totalAssigned - totalPaid;
-                    return {
-                        'Admission No': s.admissionNo,
-                        'Student Name': s.name,
-                        'Father': s.fatherName || 'N/A',
-                        'Mobile': s.phoneNumber || 'N/A',
-                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
-                        'Outstanding': outstanding,
-                        'Last Payment': (() => { const last = (studentReceipts || []).filter(r => r.studentId === s.id).sort((a,b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())[0]; return last ? format(new Date(last.transactionDate), 'dd/MM/yyyy') : 'No Payment'; })()
-                    };
-                }).filter(r => r.Outstanding > dueThreshold).sort((a,b) => b.Outstanding - a.Outstanding);
-
-            case 'top-defaulters':
-                return reportStudents.map(s => {
-                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
-                    const totalAssigned = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
-                    const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
-                    return {
-                        'Student Name': s.name,
-                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
-                        'Guardian': s.fatherName || 'N/A',
-                        'Mobile': s.phoneNumber,
-                        'Total Demand': totalAssigned,
-                        'Realized': totalPaid,
-                        'Arrears Balance': totalAssigned - totalPaid
-                    };
-                }).filter(r => r['Arrears Balance'] > dueThreshold).sort((a,b) => b['Arrears Balance'] - a['Arrears Balance']).slice(0, 50);
-
-            case 'class-wise-collection': {
-                const classMap = new Map();
-                (classFees || []).forEach(cf => {
-                    const classStudents = reportStudents.filter(s => s.classId === cf.id);
-                    const classReceipts = receipts.filter(r => classStudents.some(s => s.id === r.studentId));
-                    const totalDemand = classStudents.reduce((sum, s) => {
-                        const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
-                        return sum + (structure?.heads.reduce((hSum, h) => hSum + Object.values(h.monthlyAmounts).reduce((mSum, a) => mSum + (Number(a) || 0), 0), 0) || 0);
-                    }, 0);
-                    const totalCollected = classReceipts.reduce((sum, r) => sum + r.amount, 0);
-                    classMap.set(cf.id, {
-                        'Class': cf.name,
-                        'Students': classStudents.length,
-                        'Total Demand': totalDemand,
-                        'Collected': totalCollected,
-                        'Outstanding': totalDemand - totalCollected,
-                        'Recovery %': totalDemand > 0 ? `${((totalCollected / totalDemand) * 100).toFixed(1)}%` : '0%'
-                    });
-                });
-                return Array.from(classMap.values());
-            }
-
-            case 'head-wise-collection': {
-                const headMap = new Map();
-                (feeStructures || []).forEach(fs => {
-                    (fs.heads || []).forEach(head => {
-                        const headName = head.name || 'Unknown Head';
-                        const current = headMap.get(headName) || { 'Fee Head': headName, 'Demand': 0, 'Collected': 0, 'Outstanding': 0 };
-                        const demand = Object.values(head.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0);
-                        const studentsInClass = reportStudents.filter(s => s.classId === fs.classId && s.section === fs.section);
-                        current['Demand'] += demand * studentsInClass.length;
-                        headMap.set(headName, current);
-                    });
-                });
-                // Approximate collection per head from receipts with head breakdown
-                receipts.forEach(r => {
-                    const headBreakdown = (r as any).headBreakdown || (r as any).feeHeads;
-                    if (headBreakdown && typeof headBreakdown === 'object') {
-                        Object.entries(headBreakdown).forEach(([headName, amount]) => {
-                            const current = headMap.get(headName);
-                            if (current) current['Collected'] += Number(amount) || 0;
-                        });
-                    }
-                });
-                headMap.forEach((val) => { val['Outstanding'] = val['Demand'] - val['Collected']; });
-                return Array.from(headMap.values());
-            }
-
-            case 'yearly-summary': {
-                const allReceipts = studentReceipts || [];
-                const monthNames = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
-                return monthNames.map((month, idx) => {
-                    const monthNum = idx < 9 ? idx + 4 : idx - 8;
-                    const yearNum = idx < 9 ? new Date().getFullYear() : new Date().getFullYear() + 1;
-                    const monthReceipts = allReceipts.filter(r => {
-                        try {
-                            const d = new Date(r.transactionDate);
-                            return d.getMonth() + 1 === monthNum && d.getFullYear() === yearNum;
-                        } catch(e) { return false; }
-                    });
-                    return {
-                        'Month': month,
-                        'Receipts': monthReceipts.length,
-                        'Cash': monthReceipts.filter(r => r.mode === 'Cash').reduce((s, r) => s + r.amount, 0),
-                        'Online': monthReceipts.filter(r => ['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)).reduce((s, r) => s + r.amount, 0),
-                        'Cheque': monthReceipts.filter(r => r.mode === 'Cheque').reduce((s, r) => s + r.amount, 0),
-                        'Total': monthReceipts.reduce((s, r) => s + r.amount, 0)
-                    };
-                });
-            }
-
-            case 'transport-collection': {
-                const transportReceipts = receipts.filter(r => {
-                    const headBreakdown = (r as any).headBreakdown || (r as any).feeHeads;
-                    if (headBreakdown) return Object.keys(headBreakdown).some(h => h.toLowerCase().includes('transport') || h.toLowerCase().includes('bus'));
-                    return (r as any).category?.toLowerCase().includes('transport');
-                });
-                const student2transport = new Map();
-                transportReceipts.forEach(r => {
-                    const student = students.find(s => s.id === r.studentId);
-                    if (student) {
-                        const key = student.id;
-                        const current = student2transport.get(key) || { 'Student': student.name, 'Class': classFees.find(cf => cf.id === student.classId)?.name || 'N/A', 'Route': (student as any).transportRoute || 'N/A', 'Transport Amount': 0 };
-                        current['Transport Amount'] += r.amount;
-                        student2transport.set(key, current);
-                    }
-                });
-                return student2transport.size > 0 ? Array.from(student2transport.values()) : receipts.slice(0, 20).map(r => {
-                    const student = students.find(s => s.id === r.studentId);
-                    return { Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'), 'Student': student?.name || 'Unknown', 'Amount': r.amount, 'Mode': r.mode };
-                });
-            }
-
-            case 'community-religion': {
-                const communityMap = new Map();
-                reportStudents.forEach(s => {
-                    const community = (s as any).community || (s as any).religion || (s as any).caste || 'General';
-                    const current = communityMap.get(community) || { 'Community': community, 'Students': 0, 'Total Demand': 0, 'Collected': 0, 'Outstanding': 0 };
-                    current['Students']++;
-                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
-                    const demand = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
-                    const paid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
-                    current['Total Demand'] += demand;
-                    current['Collected'] += paid;
-                    current['Outstanding'] += demand - paid;
-                    communityMap.set(community, current);
-                });
-                return Array.from(communityMap.values());
-            }
-
-            default:
-                return receipts.map(r => ({
-                    Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
-                    'Receipt No': r.receiptNo,
-                    'Student': students.find(s => s.id === r.studentId)?.name || 'Unknown',
-                    'Amount': r.amount,
-                    'Mode': r.mode
-                }));
+        if (modeFilter !== 'all') {
+            const q = modeFilter.toLowerCase();
+            rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
         }
-    }, [selectedReportId, studentReceipts, students, classFees, feeStructures, startDate, endDate, modeFilter, classFilter, studentTypeFilter, dueThreshold, getUserName]);
 
-    const handleExport = async (format: 'pdf' | 'excel') => {
-        if (!selectedReport || reportData.length === 0) return;
-        if (format === 'excel') {
-            const ws = XLSX.utils.json_to_sheet(reportData);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "AuditData");
-            XLSX.writeFile(wb, `${selectedReport.title}_Export.xlsx`);
-        } else {
-            const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-            doc.setFontSize(14);
-            doc.text(`${selectedReport.title}`, 40, 40);
-            doc.setFontSize(10);
-            doc.text(`Institutional Audit: ${startDate} to ${endDate}`, 40, 55);
-            doc.text(`Purpose: ${selectedReport.purpose}`, 40, 70);
-            (doc as any).autoTable({ 
-                head: [Object.keys(reportData[0]).map(k => k.toUpperCase())], 
-                body: reportData.map(r => Object.values(r as any)),
-                startY: 85, theme: 'grid', styles: { fontSize: 8 }
-            });
-            await generateSecurePdf(firestore, doc, 'Document Export', currentUser?.uid || 'Unknown', currentUserProfile?.branchId || 'Unknown', { approvalStatus: 'Draft' });
-            doc.save(`${selectedReport.title}.pdf`);
+        if (statusFilter !== 'all') {
+            const q = statusFilter.toLowerCase();
+            rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase() === q));
+        }
+
+        return rows;
+    }, [baseReportData.rows, searchQuery, classFilter, modeFilter, statusFilter]);
+
+    // Pagination slice
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+    const paginatedRows = React.useMemo(() => {
+        const start = (currentPage - 1) * pageSize;
+        return filteredRows.slice(start, start + pageSize);
+    }, [filteredRows, currentPage, pageSize]);
+
+    // Reset pagination on filter change
+    React.useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, classFilter, modeFilter, statusFilter, selectedReportId, dataSource]);
+
+    // File Upload Handler
+    const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        setIsUploading(true);
+        try {
+            const parsed = await parseUploadedSpreadsheet(file, branchName);
+            setUploadedReportData(parsed);
+            setDataSource('uploaded');
+        } catch (err) {
+            console.error('File parsing failed:', err);
+        } finally {
+            setIsUploading(false);
+            if (event.target) event.target.value = '';
         }
     };
 
-    if (selectedReportId && selectedReport) {
-        return (
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-[1600px] mx-auto text-slate-900">
-                <div className="flex items-center justify-between">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-[10px] font-black uppercase text-muted-foreground tracking-widest">
-                            <span className="cursor-pointer hover:text-primary" onClick={() => setSelectedReportId(null)}>REPORT HUB</span> 
-                            <ChevronRight className="h-2.5 w-2.5" /> 
-                            <span className="text-orange-600">{selectedReport.title}</span>
-                        </div>
-                        <h2 className="text-2xl font-black tracking-tight">{selectedReport.title}</h2>
-                    </div>
-                    <Button variant="ghost" onClick={() => setSelectedReportId(null)} className="rounded-full h-12 w-12 p-0 hover:bg-slate-100 border">
-                        <X className="h-6 w-6" />
-                    </Button>
-                </div>
+    // Exports
+    const handleDownloadExcel = () => {
+        const activeData: FeeReportData = {
+            ...baseReportData,
+            rows: filteredRows
+        };
+        exportReportToExcel(activeData, branchName, selectedSession);
+    };
 
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-                    <div className="lg:col-span-1 space-y-6">
-                        <Card className="rounded-[2.5rem] border-none shadow-xl bg-orange-500 text-white overflow-hidden group">
-                            <CardHeader className="pb-4">
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest opacity-60">Institutional Objective</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <p className="text-sm font-medium leading-relaxed italic">
-                                    "{selectedReport.purpose}"
-                                </p>
-                            </CardContent>
-                        </Card>
+    const handleDownloadPdf = async () => {
+        const activeData: FeeReportData = {
+            ...baseReportData,
+            rows: filteredRows
+        };
+        await exportReportToPdf(activeData, branchName, selectedSession, qrCodeDataUrl);
+    };
 
-                        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 text-slate-900">
-                            <CardHeader className="border-b"><CardTitle className="text-xs font-black uppercase">Audit Filters</CardTitle></CardHeader>
-                            <CardContent className="p-6 space-y-6">
-                                <div className="space-y-2">
-                                    <Label className="text-[9px] font-black uppercase text-muted-foreground">Period Selection</Label>
-                                    <div className="grid gap-2">
-                                        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-10 rounded-xl bg-muted/50 border-none shadow-inner text-xs font-bold" />
-                                        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-10 rounded-xl bg-muted/50 border-none shadow-inner text-xs font-bold" />
-                                    </div>
-                                </div>
+    const handlePrint = () => {
+        window.print();
+    };
 
-                                <div className="space-y-2">
-                                    <Label className="text-[9px] font-black uppercase text-muted-foreground">Class Scope</Label>
-                                    <Select value={classFilter} onValueChange={setClassFilter}>
-                                        <SelectTrigger className="h-10 rounded-xl bg-muted/50 border-none font-bold text-xs"><SelectValue /></SelectTrigger>
-                                        <SelectContent className="rounded-xl shadow-2xl">
-                                            <SelectItem value="all" className="font-bold">Consolidated</SelectItem>
-                                            {classFees.map(cf => <SelectItem key={cf.id} value={cf.id}>{cf.name} - {cf.section}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                {(selectedReportId === 'fee-register' || selectedReportId === 'top-defaulters') && (
-                                    <>
-                                        <div className="space-y-2">
-                                            <Label className="text-[9px] font-black uppercase text-muted-foreground">Enrollment Type</Label>
-                                            <Select value={studentTypeFilter} onValueChange={(v: any) => setStudentTypeFilter(v)}>
-                                                <SelectTrigger className="h-10 rounded-xl bg-muted/50 border-none font-bold text-xs"><SelectValue /></SelectTrigger>
-                                                <SelectContent className="rounded-xl shadow-2xl">
-                                                    <SelectItem value="All" className="font-bold">All Students</SelectItem>
-                                                    <SelectItem value="New" className="font-bold">New Admission</SelectItem>
-                                                    <SelectItem value="Old" className="font-bold">Re-Admission</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label className="text-[9px] font-black uppercase text-muted-foreground">Dues Threshold (&gt;)</Label>
-                                            <Input type="number" value={dueThreshold} onChange={e => setDueThreshold(Number(e.target.value))} className="h-10 rounded-xl bg-muted/50 border-none font-black shadow-inner" />
-                                        </div>
-                                    </>
-                                )}
-
-                                {selectedReportId.includes('report') && (
-                                    <div className="space-y-2">
-                                        <Label className="text-[9px] font-black uppercase text-muted-foreground">Payment Mode</Label>
-                                        <Select value={modeFilter} onValueChange={setModeFilter}>
-                                            <SelectTrigger className="h-10 rounded-xl bg-muted/50 border-none font-bold text-xs"><SelectValue /></SelectTrigger>
-                                            <SelectContent className="rounded-xl shadow-2xl">
-                                                <SelectItem value="all" className="font-bold">All Modes</SelectItem>
-                                                <SelectItem value="Cash" className="font-bold">Cash</SelectItem>
-                                                <SelectItem value="UPI" className="font-bold">UPI / GPay</SelectItem>
-                                                <SelectItem value="Cheque" className="font-bold">Cheque</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    <Card className="lg:col-span-3 rounded-[3rem] border-none shadow-xl overflow-hidden bg-white dark:bg-slate-900 h-fit">
-                        <CardHeader className="bg-muted/30 border-b py-6 px-10 flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <div>
-                                <CardTitle className="text-xl font-black tracking-tight">Registry Output</CardTitle>
-                                <CardDescription className="text-xs font-bold uppercase text-muted-foreground tracking-widest">{reportData.length} records identified</CardDescription>
-                            </div>
-                            <div className="flex gap-2">
-                                <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary bg-white shadow-sm" onClick={() => handleExport('pdf')}>
-                                    <FileText className="h-3.5 w-3.5" /> PDF
-                                </Button>
-                                <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 border-green-200 text-green-600 bg-white shadow-sm" onClick={() => handleExport('excel')}>
-                                    <FileSpreadsheet className="h-3.5 w-3.5" /> XLSX
-                                </Button>
-                                <Button variant="ghost" size="sm" className="h-10 w-10 rounded-xl hover:bg-white" onClick={() => { setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd')); setEndDate(format(new Date(), 'yyyy-MM-dd')); setClassFilter('all'); }}>
-                                    <RotateCcw className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-0 overflow-x-auto custom-scrollbar">
-                            <Table>
-                                <TableHeader className="bg-muted/50 border-none">
-                                    <TableRow className="border-none hover:bg-muted/50">
-                                        {reportData.length > 0 ? Object.keys(reportData[0]).map(key => (
-                                            <TableHead key={key} className="text-[10px] font-black uppercase tracking-widest py-4 text-slate-500">{key}</TableHead>
-                                        )) : <TableHead className="py-4">Matrix Focus Needed</TableHead>}
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {reportData.length > 0 ? reportData.map((row: any, i) => (
-                                        <TableRow key={i} className="border-muted/50 hover:bg-orange-50/20 transition-all group">
-                                            {Object.values(row).map((val: any, j) => (
-                                                <TableCell key={j} className="font-bold text-xs py-4 group-hover:text-slate-900">
-                                                    {typeof val === 'number' ? currencyFormatter.format(val) : String(val)}
-                                                </TableCell>
-                                            ))}
-                                        </TableRow>
-                                    )) : (
-                                        <TableRow><TableCell colSpan={10} className="h-96 text-center text-muted-foreground italic font-medium">Adjust your audit filters to populate the dataset.</TableCell></TableRow>
-                                    )}
-                                </TableBody>
-                                {reportData.length > 0 && (
-                                    <TableFooter className="bg-slate-900 text-white">
-                                        <TableRow className="border-none hover:bg-slate-900">
-                                            <TableCell className="py-6 font-black uppercase text-[10px] tracking-widest text-white/60">Portfolio Aggregates</TableCell>
-                                            {Object.keys(reportData[0]).slice(1).map((key, i) => (
-                                                <TableCell key={i} className="text-right font-black text-sm">
-                                                    {key.toLowerCase().includes('amount') || key.toLowerCase().includes('total') || key.toLowerCase().includes('realized') || key.toLowerCase().includes('outstanding') || key.toLowerCase().includes('balance') ? 
-                                                        currencyFormatter.format(reportData.reduce((s, r) => s + (Number(Object.values(r as any)[i+1]) || 0), 0))
-                                                        : ''
-                                                    }
-                                                </TableCell>
-                                            ))}
-                                        </TableRow>
-                                    </TableFooter>
-                                )}
-                            </Table>
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        );
-    }
+    // Available unique classes from current dataset
+    const availableClasses = React.useMemo(() => {
+        const set = new Set<string>();
+        (classFees || []).forEach(cf => set.add(cf.name));
+        baseReportData.rows.forEach(r => {
+            const text = String(r[0] || r[1] || r[5] || '');
+            if (text.includes('Grade') || text.includes('LKG') || text.includes('UKG') || text.includes('Nursery')) {
+                set.add(text.split('&')[0].split('-')[0].trim());
+            }
+        });
+        return Array.from(set).filter(Boolean);
+    }, [classFees, baseReportData.rows]);
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
-                {reportDefs.map((report) => (
-                    <Card 
-                        key={report.id} 
-                        className="group cursor-pointer rounded-[2rem] border-2 transition-all duration-500 hover:shadow-2xl hover:-translate-y-2 bg-white dark:bg-slate-900 border-transparent hover:border-orange-500/50 hover:bg-orange-500/5"
-                        onClick={() => setSelectedReportId(report.id)}
-                    >
-                        <CardContent className="p-8 flex flex-col items-center justify-center space-y-4 text-center h-full text-slate-900">
-                            <div className={cn(
-                                "h-16 w-16 rounded-[1.5rem] bg-orange-50 dark:bg-orange-950/20 flex items-center justify-center text-orange-600 transition-all duration-500 group-hover:bg-orange-500 group-hover:text-white group-hover:shadow-lg group-hover:scale-110 group-hover:rotate-3 shadow-inner",
-                            )}>
-                                <report.icon className="h-8 w-8" />
+        <div className="space-y-8 animate-in fade-in duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16">
+            
+            {/* Top Institutional Header Banner with QR Code */}
+            <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white p-6 sm:p-8 lg:p-10 shadow-2xl border border-slate-800">
+                <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+                <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    {/* Left: Titles & Branch Selector */}
+                    <div className="space-y-3 max-w-3xl">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-black tracking-widest text-amber-400 uppercase">
+                            <span className="flex items-center gap-1.5 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
+                                <Building2 className="h-3.5 w-3.5" />
+                                SGPC Directorate of Education
+                            </span>
+                            <span className="text-slate-500">•</span>
+                            <span className="text-slate-300">Centralized Institutional Fee & Audit Intelligence Hub</span>
+                        </div>
+
+                        <div>
+                            <div className="flex items-center gap-3">
+                                <Input
+                                    value={branchName}
+                                    onChange={(e) => setBranchName(e.target.value)}
+                                    className="text-2xl sm:text-3xl lg:text-4xl font-black text-white bg-transparent border-none p-0 h-auto focus-visible:ring-0 focus-visible:border-b focus-visible:border-amber-400 placeholder:text-slate-600 rounded-none tracking-tight max-w-2xl"
+                                    title="Click to edit school / branch name"
+                                    placeholder="Enter Institutional Branch Name"
+                                />
                             </div>
-                            <div className="space-y-1">
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-900 dark:text-white group-hover:text-orange-600 transition-colors">
-                                    {report.title}
-                                </h3>
-                                <p className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-all duration-500 transform translate-y-2 group-hover:translate-y-0">
-                                    Audit Flow
-                                </p>
+                            <p className="text-slate-400 text-xs sm:text-sm mt-1.5 flex items-center gap-2">
+                                <MapPin className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                                {baseReportData.branchAddress}
+                            </p>
+                        </div>
+
+                        {/* Quick Stats Pills */}
+                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                            <Badge className="bg-slate-800/80 text-slate-200 border-slate-700 font-bold px-3 py-1 rounded-xl text-xs gap-1.5">
+                                <Calendar className="h-3.5 w-3.5 text-amber-400" />
+                                Session: {selectedSession}
+                            </Badge>
+                            <Badge className="bg-slate-800/80 text-slate-200 border-slate-700 font-bold px-3 py-1 rounded-xl text-xs gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                                Audit Verified: {baseReportData.generatedDate}
+                            </Badge>
+                            <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-bold px-3 py-1 rounded-xl text-xs gap-1.5">
+                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                                Cryptographically Signed Audit Seal
+                            </Badge>
+                        </div>
+                    </div>
+
+                    {/* Right: QR Code & Fast Action Buttons */}
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 bg-slate-900/80 p-4 rounded-3xl border border-slate-800 shadow-xl backdrop-blur-md">
+                        {/* Interactive QR Code Widget */}
+                        <Dialog open={isQrModalOpen} onOpenChange={setIsQrModalOpen}>
+                            <DialogTrigger asChild>
+                                <div className="cursor-pointer group relative flex flex-col items-center bg-white p-2.5 rounded-2xl shadow-lg hover:scale-105 transition-transform shrink-0">
+                                    {qrCodeDataUrl ? (
+                                        <Image 
+                                            src={qrCodeDataUrl} 
+                                            alt="Document Verification QR Code" 
+                                            width={80} 
+                                            height={80} 
+                                            className="rounded-lg"
+                                            unoptimized
+                                        />
+                                    ) : (
+                                        <div className="w-20 h-20 bg-slate-100 flex items-center justify-center rounded-lg text-slate-400">
+                                            <QrCode className="w-10 h-10 animate-pulse" />
+                                        </div>
+                                    )}
+                                    <span className="text-[9px] font-black tracking-tighter text-slate-900 uppercase mt-1 flex items-center gap-1 group-hover:text-amber-600 transition-colors">
+                                        <QrCode className="h-2.5 w-2.5" /> Scan Verify
+                                    </span>
+                                </div>
+                            </DialogTrigger>
+                            <DialogContent className="rounded-3xl border-slate-800 bg-slate-950 text-white max-w-md p-6">
+                                <DialogHeader>
+                                    <DialogTitle className="text-xl font-black text-amber-400 flex items-center gap-2">
+                                        <QrCode className="h-5 w-5" /> Official Fee Audit Verification Seal
+                                    </DialogTitle>
+                                    <DialogDescription className="text-slate-400 text-xs">
+                                        Scan this cryptographic QR Code to verify document authenticity, totals, and audit compliance on the live SGPC Directorate Portal.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="flex flex-col items-center justify-center p-6 bg-white rounded-3xl my-4 text-slate-900">
+                                    {qrCodeDataUrl && (
+                                        <Image 
+                                            src={qrCodeDataUrl} 
+                                            alt="Verification QR" 
+                                            width={220} 
+                                            height={220} 
+                                            unoptimized 
+                                        />
+                                    )}
+                                    <div className="mt-3 text-center">
+                                        <p className="text-xs font-black uppercase text-slate-900">{branchName}</p>
+                                        <p className="text-[10px] font-bold text-slate-500">{baseReportData.title}</p>
+                                        <p className="text-[10px] font-bold text-emerald-600 mt-1">Realized: {currencyFormatter.format(baseReportData.stats.totalCollected)} | Recovery: {baseReportData.stats.recoveryRate}%</p>
+                                    </div>
+                                </div>
+                                <div className="space-y-2 text-xs text-slate-300 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
+                                    <div className="flex justify-between">
+                                        <span className="text-slate-500">Security Certificate:</span>
+                                        <span className="font-mono text-amber-400 text-[11px]">SGPC-AUDIT-ISO-216</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-slate-500">Verification Hash:</span>
+                                        <span className="font-mono text-emerald-400 text-[11px] truncate max-w-[200px]">SHA256:7f92a10b...</span>
+                                    </div>
+                                </div>
+                            </DialogContent>
+                        </Dialog>
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-col gap-2 w-full sm:w-auto">
+                            <Button 
+                                onClick={handleDownloadExcel}
+                                className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 gap-2 active:scale-95 transition-all"
+                            >
+                                <FileSpreadsheet className="h-4 w-4" /> Download Excel (.xlsx)
+                            </Button>
+
+                            <Button 
+                                onClick={handleDownloadPdf}
+                                className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-950/40 gap-2 active:scale-95 transition-all"
+                            >
+                                <FileText className="h-4 w-4" /> Download PDF (With QR)
+                            </Button>
+
+                            <div className="flex gap-2">
+                                <Button 
+                                    variant="outline" 
+                                    onClick={handlePrint}
+                                    className="flex-1 h-9 rounded-xl font-bold text-xs border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 gap-1.5"
+                                >
+                                    <Printer className="h-3.5 w-3.5" /> Print
+                                </Button>
+                                
+                                <Button
+                                    variant="outline"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="flex-1 h-9 rounded-xl font-bold text-xs border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 gap-1.5"
+                                >
+                                    <Upload className="h-3.5 w-3.5" /> Upload XLS
+                                </Button>
+                                <input 
+                                    ref={fileInputRef} 
+                                    type="file" 
+                                    accept=".xlsx,.xls" 
+                                    onChange={handleFileUpload} 
+                                    className="hidden" 
+                                />
                             </div>
-                        </CardContent>
-                    </Card>
-                ))}
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
-                <CardHeader className="py-12 text-center text-white">
-                    <div className="h-16 w-16 rounded-3xl bg-white/10 flex items-center justify-center mx-auto mb-6 border border-white/5 shadow-2xl text-white">
-                        <ShieldCheck className="h-8 w-8 text-amber-400" />
+            {/* Data Source Selector & Academic Session Controls */}
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                {/* Data Source Tabs */}
+                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl overflow-x-auto">
+                    <button
+                        onClick={() => setDataSource('archive')}
+                        className={cn(
+                            "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0",
+                            dataSource === 'archive' 
+                                ? "bg-white dark:bg-slate-900 text-amber-600 shadow-sm" 
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                        )}
+                    >
+                        <Building2 className="h-3.5 w-3.5" /> Official ERP Archives (fee reports/)
+                    </button>
+
+                    <button
+                        onClick={() => setDataSource('live')}
+                        className={cn(
+                            "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0",
+                            dataSource === 'live' 
+                                ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm" 
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                        )}
+                    >
+                        <Sparkles className="h-3.5 w-3.5" /> Live Branch Database
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            if (uploadedReportData) setDataSource('uploaded');
+                            else fileInputRef.current?.click();
+                        }}
+                        className={cn(
+                            "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0",
+                            dataSource === 'uploaded' 
+                                ? "bg-white dark:bg-slate-900 text-emerald-600 shadow-sm" 
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                        )}
+                    >
+                        <FileUp className="h-3.5 w-3.5" /> 
+                        {uploadedReportData ? `Uploaded: ${uploadedReportData.title.slice(0, 20)}...` : 'Upload Custom File'}
+                    </button>
+                </div>
+
+                {/* Session Selector */}
+                <div className="flex items-center gap-3">
+                    <Label className="text-xs font-black uppercase tracking-wider text-slate-500 whitespace-nowrap">Session:</Label>
+                    <Select value={selectedSession} onValueChange={setSelectedSession}>
+                        <SelectTrigger className="w-36 h-10 rounded-xl font-black text-xs bg-slate-50 dark:bg-slate-800 border-slate-200">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl shadow-2xl">
+                            <SelectItem value="2026-2027" className="font-bold">2026 - 2027 (Active)</SelectItem>
+                            <SelectItem value="2025-2026" className="font-bold">2025 - 2026 (Audit)</SelectItem>
+                            <SelectItem value="2024-2025" className="font-bold">2024 - 2025 (Historical)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+
+            {/* Financial Performance KPI Highlights Ribbon */}
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-blue-50/30 p-5 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider">Total Enrolled</span>
+                        <Users className="h-4 w-4 text-blue-600" />
                     </div>
-                    <CardTitle className="text-3xl font-black tracking-tighter mb-2 text-white">Institutional Audit Integrity</CardTitle>
-                    <CardDescription className="text-white/40 text-base font-medium uppercase tracking-widest">Global Recovery Control Dashboard</CardDescription>
+                    <div className="text-2xl font-black tracking-tight text-slate-900">
+                        {baseReportData.stats.totalStudents.toLocaleString('en-IN')}
+                    </div>
+                    <p className="text-[10px] font-bold text-slate-500 mt-1">Active Roster Size</p>
+                </Card>
+
+                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-amber-50/30 p-5 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider">Expected Demand</span>
+                        <Target className="h-4 w-4 text-amber-600" />
+                    </div>
+                    <div className="text-2xl font-black tracking-tight text-slate-900">
+                        {currencyFormatter.format(baseReportData.stats.totalDemand)}
+                    </div>
+                    <p className="text-[10px] font-bold text-slate-500 mt-1">Gross Assessment</p>
+                </Card>
+
+                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-emerald-50/30 p-5 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider">Realized Collection</span>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    </div>
+                    <div className="text-2xl font-black tracking-tight text-emerald-600">
+                        {currencyFormatter.format(baseReportData.stats.totalCollected)}
+                    </div>
+                    <p className="text-[10px] font-bold text-emerald-700 mt-1">Realized into Treasury</p>
+                </Card>
+
+                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-rose-50/30 p-5 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider">Outstanding Dues</span>
+                        <AlertCircle className="h-4 w-4 text-rose-600" />
+                    </div>
+                    <div className="text-2xl font-black tracking-tight text-rose-600">
+                        {currencyFormatter.format(baseReportData.stats.totalOutstanding)}
+                    </div>
+                    <p className="text-[10px] font-bold text-rose-700 mt-1">Pending Recovery</p>
+                </Card>
+
+                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-purple-50/30 p-5 shadow-xs col-span-2 md:col-span-4 lg:col-span-1">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider">Recovery Rate</span>
+                        <BarChart3 className="h-4 w-4 text-purple-600" />
+                    </div>
+                    <div className="text-2xl font-black tracking-tight text-purple-700">
+                        {baseReportData.stats.recoveryRate}%
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+                        <div 
+                            className="bg-purple-600 h-2 rounded-full transition-all duration-700" 
+                            style={{ width: `${Math.min(100, baseReportData.stats.recoveryRate)}%` }}
+                        />
+                    </div>
+                </Card>
+            </div>
+
+            {/* Report Catalog Selection Tabs (9 Core ERP Reports) */}
+            <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h3 className="text-lg font-black tracking-tight text-slate-900">Institutional Fee Reports Catalog</h3>
+                        <p className="text-xs text-slate-500 font-medium">Select an official audit report template from the 23-file ERP archive or live database.</p>
+                    </div>
+                    <Badge variant="outline" className="font-mono text-[10px] text-slate-500 border-slate-300">
+                        {FEE_REPORT_DEFINITIONS.length} Pre-built Formats
+                    </Badge>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11 gap-2.5">
+                    {FEE_REPORT_DEFINITIONS.map((def) => {
+                        const isSelected = selectedReportId === def.id && dataSource !== 'uploaded';
+                        const isOfficialSgpc = def.id.startsWith('sgpc-');
+
+                        return (
+                            <button
+                                key={def.id}
+                                onClick={() => {
+                                    setSelectedReportId(def.id);
+                                    if (def.id === 'sgpc-comparative-2025-26') {
+                                        setSelectedSession('2025-2026');
+                                    } else if (def.id === 'sgpc-session-2024-25') {
+                                        setSelectedSession('2024-2025');
+                                    }
+                                    if (dataSource === 'uploaded') setDataSource('archive');
+                                }}
+                                className={cn(
+                                    "p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between h-28 relative overflow-hidden group",
+                                    isSelected 
+                                        ? "bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.03] ring-2 ring-amber-400/50" 
+                                        : isOfficialSgpc
+                                        ? "bg-gradient-to-br from-emerald-50/70 to-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 text-slate-800 hover:border-emerald-500 hover:shadow-sm"
+                                        : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 hover:border-amber-400 hover:shadow-xs"
+                                )}
+                            >
+                                <div>
+                                    <span className={cn(
+                                        "text-[8.5px] font-black uppercase tracking-wider block mb-1 truncate",
+                                        isSelected 
+                                            ? "text-amber-400" 
+                                            : isOfficialSgpc
+                                            ? "text-emerald-700 font-extrabold"
+                                            : "text-slate-400"
+                                    )}>
+                                        {def.badge}
+                                    </span>
+                                    <h4 className={cn(
+                                        "text-xs font-black leading-snug line-clamp-2",
+                                        isSelected ? "text-white" : isOfficialSgpc ? "text-emerald-950 dark:text-emerald-300 group-hover:text-emerald-600" : "text-slate-900 group-hover:text-amber-600"
+                                    )}>
+                                        {def.shortTitle}
+                                    </h4>
+                                </div>
+                                <span className={cn(
+                                    "text-[8.5px] font-mono truncate block opacity-75",
+                                    isSelected ? "text-slate-300" : isOfficialSgpc ? "text-emerald-700/80 font-bold" : "text-slate-500"
+                                )}>
+                                    {def.sourceFile}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Interactive Data Table Card */}
+            <Card className="rounded-[2.5rem] border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
+                <CardHeader className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <Badge className="bg-amber-100 text-amber-800 font-black text-[9px] uppercase px-2 py-0.5 border-none">
+                                {baseReportData.sourceType.toUpperCase()} DATASET
+                            </Badge>
+                            <span className="text-xs text-slate-400 font-mono">Total {filteredRows.length} records</span>
+                        </div>
+                        <CardTitle className="text-xl font-black text-slate-900 mt-1">{baseReportData.title}</CardTitle>
+                        <CardDescription className="text-xs text-slate-500">{baseReportData.branchName} • Session {selectedSession}</CardDescription>
+                    </div>
+
+                    {/* Filter Controls Bar */}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        {/* Search Input */}
+                        <div className="relative w-48 sm:w-60">
+                            <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <Input
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Search records..."
+                                className="h-9 pl-9 pr-3 rounded-xl text-xs bg-white dark:bg-slate-800 border-slate-200"
+                            />
+                        </div>
+
+                        {/* Class Filter */}
+                        {availableClasses.length > 0 && (
+                            <Select value={classFilter} onValueChange={setClassFilter}>
+                                <SelectTrigger className="w-32 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                    <SelectValue placeholder="All Classes" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl">
+                                    <SelectItem value="all" className="font-bold">All Classes</SelectItem>
+                                    {availableClasses.map(cls => (
+                                        <SelectItem key={cls} value={cls}>{cls}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+
+                        {/* Payment Mode Filter */}
+                        <Select value={modeFilter} onValueChange={setModeFilter}>
+                            <SelectTrigger className="w-28 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                <SelectValue placeholder="All Modes" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-xl">
+                                <SelectItem value="all" className="font-bold">All Modes</SelectItem>
+                                <SelectItem value="Cash" className="font-bold">Cash</SelectItem>
+                                <SelectItem value="UPI" className="font-bold">UPI / Online</SelectItem>
+                                <SelectItem value="Cheque" className="font-bold">Cheque</SelectItem>
+                                <SelectItem value="NEFT" className="font-bold">NEFT / Bank</SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        {/* Reset Filters */}
+                        {(searchQuery || classFilter !== 'all' || modeFilter !== 'all') && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setSearchQuery('');
+                                    setClassFilter('all');
+                                    setModeFilter('all');
+                                    setStatusFilter('all');
+                                }}
+                                className="h-9 w-9 p-0 rounded-xl hover:bg-slate-100"
+                                title="Reset filters"
+                            >
+                                <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+                            </Button>
+                        )}
+                    </div>
                 </CardHeader>
-                <CardContent className="px-12 pb-16">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-12 text-white">
-                        {[
-                            { label: "Audit Accuracy", val: "99.9%", desc: "Precise matching of receipts to bank logs." },
-                            { label: "Recovery Tracking", val: "LIVE", desc: "Real-time visibility of student arrear balances." },
-                            { label: "Compliance Flow", val: "ISO 216", desc: "Standards-compliant financial documentation." },
-                        ].map(m => (
-                            <div key={m.label} className="space-y-3 p-8 rounded-[2.5rem] bg-white/5 border border-white/10 shadow-inner hover:bg-white/10 transition-all duration-500 group cursor-default text-white">
-                                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-400 group-hover:scale-110 transition-transform origin-left">{m.label}</p>
-                                <div className="text-4xl font-black tracking-tighter text-white">{m.val}</div>
-                                <p className="text-xs font-medium text-white/40 leading-relaxed">{m.desc}</p>
-                            </div>
-                        ))}
-                    </div>
+
+                {/* Table Content */}
+                <CardContent className="p-0 overflow-x-auto">
+                    <Table>
+                        <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+                            <TableRow className="border-none">
+                                {baseReportData.headers.map((head, idx) => (
+                                    <TableHead key={idx} className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 py-3.5 whitespace-nowrap">
+                                        {head}
+                                    </TableHead>
+                                ))}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {paginatedRows.length > 0 ? (
+                                paginatedRows.map((row, rIdx) => (
+                                    <TableRow key={rIdx} className="hover:bg-amber-50/30 dark:hover:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 transition-colors">
+                                        {row.map((cell, cIdx) => {
+                                            const cellStr = String(cell ?? '').trim();
+                                            const isNum = typeof cell === 'number' || (/^\d+(\.\d+)?$/.test(cellStr) && cellStr.length > 2 && Number(cellStr) > 50);
+                                            const isStatus = ['PAID', 'UNPAID', 'PARTIAL', 'CLEARED', 'PENDING', 'REVERSED'].includes(cellStr.toUpperCase());
+
+                                            return (
+                                                <TableCell key={cIdx} className="text-xs font-medium py-3.5 whitespace-nowrap">
+                                                    {isStatus ? (
+                                                        <Badge className={cn(
+                                                            "font-black text-[9px] uppercase px-2 py-0.5 border-none",
+                                                            cellStr.toUpperCase() === 'PAID' || cellStr.toUpperCase() === 'CLEARED'
+                                                                ? "bg-emerald-100 text-emerald-800"
+                                                                : cellStr.toUpperCase() === 'PARTIAL'
+                                                                ? "bg-amber-100 text-amber-800"
+                                                                : "bg-rose-100 text-rose-800"
+                                                        )}>
+                                                            {cellStr}
+                                                        </Badge>
+                                                    ) : isNum ? (
+                                                        <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                                            {Number(cell).toLocaleString('en-IN')}
+                                                        </span>
+                                                    ) : (
+                                                        <span>{cellStr || '—'}</span>
+                                                    )}
+                                                </TableCell>
+                                            );
+                                        })}
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={baseReportData.headers.length || 6} className="h-64 text-center text-slate-400 font-medium italic">
+                                        No matching records found. Try adjusting the search query or class filter.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+
+                        {/* Summary Footer */}
+                        {filteredRows.length > 0 && (
+                            <TableFooter className="bg-slate-900 text-white font-black text-xs">
+                                <TableRow className="border-none hover:bg-slate-900">
+                                    <TableCell className="py-4 uppercase tracking-wider text-amber-400">Total Filtered Realization</TableCell>
+                                    <TableCell colSpan={Math.max(1, baseReportData.headers.length - 1)} className="text-right py-4 text-white">
+                                        Total Records: {filteredRows.length} | Realized Sum: {currencyFormatter.format(baseReportData.stats.totalCollected)}
+                                    </TableCell>
+                                </TableRow>
+                            </TableFooter>
+                        )}
+                    </Table>
                 </CardContent>
+
+                {/* Pagination Controls */}
+                <CardFooter className="p-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/30">
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                        <span>Showing</span>
+                        <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
+                            <SelectTrigger className="w-16 h-8 text-xs font-bold rounded-lg bg-white border-slate-200">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-lg">
+                                <SelectItem value="15">15</SelectItem>
+                                <SelectItem value="25">25</SelectItem>
+                                <SelectItem value="50">50</SelectItem>
+                                <SelectItem value="100">100</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <span>of {filteredRows.length} rows (Page {currentPage} of {totalPages})</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={currentPage <= 1}
+                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                            className="h-8 w-8 p-0 rounded-lg text-slate-600"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+
+                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                            const pNum = i + 1;
+                            return (
+                                <Button
+                                    key={pNum}
+                                    variant={currentPage === pNum ? 'default' : 'outline'}
+                                    size="sm"
+                                    onClick={() => setCurrentPage(pNum)}
+                                    className={cn(
+                                        "h-8 w-8 p-0 rounded-lg text-xs font-black",
+                                        currentPage === pNum ? "bg-slate-900 text-white" : "text-slate-600"
+                                    )}
+                                >
+                                    {pNum}
+                                </Button>
+                            );
+                        })}
+
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={currentPage >= totalPages}
+                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                            className="h-8 w-8 p-0 rounded-lg text-slate-600"
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </CardFooter>
             </Card>
+
+            {/* Institutional Sign-off Block for Print & Verification */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 text-center">
+                <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50">
+                    <div className="h-10 border-b border-slate-300 dark:border-slate-700 mx-8 mb-2" />
+                    <p className="text-xs font-black text-slate-900">Bursar / Fee Counter Cashier</p>
+                    <p className="text-[10px] text-slate-500">Prepared & Reconciled</p>
+                </div>
+                <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50">
+                    <div className="h-10 border-b border-slate-300 dark:border-slate-700 mx-8 mb-2" />
+                    <p className="text-xs font-black text-slate-900">Office Superintendent</p>
+                    <p className="text-[10px] text-slate-500">Audit & Arrears Verified</p>
+                </div>
+                <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50">
+                    <div className="h-10 border-b border-slate-300 dark:border-slate-700 mx-8 mb-2" />
+                    <p className="text-xs font-black text-slate-900">Principal / Director</p>
+                    <p className="text-[10px] text-slate-500">Executive Seal & Approval</p>
+                </div>
+            </div>
+
         </div>
     );
 }

@@ -11,6 +11,7 @@
     "build": "next build",
     "build:vercel": "node scripts/build-vercel.js",
     "vercel-build": "node scripts/build-vercel.js",
+    "vercel:env": "node scripts/sync-vercel-env.js",
     "postbuild": "node scripts/copy-assets.js",
     "start": "node scripts/start-prod.js",
     "lint": "next lint",

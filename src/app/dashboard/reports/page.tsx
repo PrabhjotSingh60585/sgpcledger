@@ -255,13 +255,13 @@ const allReports: Report[] = [
 
     // Academic & Revenue
     { 
-        title: "Class Fee & Revenue Collection", 
-        description: "Detailed institutional student fee collections by head, receipt registers, concessions, and outstanding term dues.", 
-        format: "PDF", 
+        title: "Fee Reports Suite & QR Audit Hub", 
+        description: "Official 11-in-1 institutional fee audit portal covering SGPC 20-Column Comparative Budget Proforma (2025-26), 16-Column Annual Audit (2024-25), Class Summaries, Student Registers, Paid/Unpaid Defaulters, Head-wise Splits, Discounts, Cheques, Transport, and Multi-Year Arrears with live QR code validation, Excel & PDF exports.", 
+        format: "PDF / EXCEL / QR", 
         href: "/dashboard/reports/class-fee-summary", 
         icon: Receipt, 
         category: 'Academic & Revenue',
-        badge: "Fee Audit"
+        badge: "11-in-1 Suite"
     },
     { 
         title: "Grant Portfolio Matrix", 
