@@ -5063,6 +5063,7 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
   purpose: string;
   totalAmount: number;
   status: string;
+  recordType?: string;
   branchName?: string;
   actorName?: string;
   remarks?: string;
@@ -5077,12 +5078,13 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
   const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[char] || char));
-  const subject = `SGPC Purchase Request ${params.status}: ${params.poNumber}`;
+  const recordType = params.recordType || 'Purchase Request';
+  const subject = `SGPC ${recordType} ${params.status}: ${params.poNumber}`;
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#172033">
       <div style="background:#12345a;color:#fff;padding:22px 26px;border-radius:12px 12px 0 0">
         <div style="font-size:11px;letter-spacing:1.5px;font-weight:bold">SGPC LEDGER · PROCUREMENT</div>
-        <h2 style="margin:8px 0 0;font-size:22px">Purchase Request Update</h2>
+        <h2 style="margin:8px 0 0;font-size:22px">${escapeHtml(recordType)} Update</h2>
       </div>
       <div style="padding:24px;border:1px solid #dbe3ef;border-top:0;border-radius:0 0 12px 12px">
         <p>A purchase request has been updated in SGPC Ledger.</p>
