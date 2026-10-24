@@ -27,6 +27,7 @@ import { generateSecurePdf } from '@/lib/secure-export';
 import { auth, firestore } from '@/firebase/firebase';
 import type { Employee } from '@/lib/types';
 import { ensureEmployeeSignupCodes, extractBranchPrefix } from '@/lib/staff-signup-codes';
+import { RefreshCw, KeyRound } from 'lucide-react';
 
 interface DownloadSignupCodesDialogProps {
   trigger?: React.ReactNode;
@@ -46,6 +47,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
   const [open, setOpen] = React.useState(false);
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [isAutoAssigning, setIsAutoAssigning] = React.useState(false);
+  const [isRegenerating, setIsRegenerating] = React.useState(false);
 
   // Filters
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState<string>('all');
@@ -176,6 +178,42 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       });
     } finally {
       setIsAutoAssigning(false);
+    }
+  };
+
+  // Issue fresh, single-use signup codes through the server-authorized endpoint.
+  const handleRegenerateCodes = async () => {
+    const targets = selectedEmployeeIds.size > 0
+      ? filteredEmployees.filter((emp) => selectedEmployeeIds.has(emp.id))
+      : filteredEmployees;
+    if (!targets.length) {
+      toast({ variant: 'destructive', title: 'No Staff Selected', description: 'Select one or more staff members, or adjust the filters.' });
+      return;
+    }
+    setIsRegenerating(true);
+    try {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Your session has expired. Sign in again.');
+      const token = await user.getIdToken(true);
+      const response = await fetch('/api/auth/staff-signup-codes/regenerate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ employeeIds: targets.map((emp) => emp.id) }),
+        cache: 'no-store',
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) throw new Error(result?.error || 'Could not regenerate signup codes.');
+      for (const item of (result.codes || [])) {
+        await updateEmployee(item.employeeId, { signupCode: item.signupCode, signupStatus: 'Not Registered' });
+      }
+      toast({
+        title: 'Fresh Signup Codes Generated',
+        description: `Generated ${result.codes.length} new code(s). Previous codes were revoked and permanently retired.`,
+      });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Code Generation Failed', description: error?.message || 'Could not regenerate signup codes.' });
+    } finally {
+      setIsRegenerating(false);
     }
   };
 
@@ -560,6 +598,17 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
               </div>
             </div>
 
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRegenerateCodes}
+              disabled={isRegenerating || isAutoAssigning || filteredEmployees.length === 0}
+              className="rounded-xl font-bold text-xs gap-1.5 border-rose-300 text-rose-800 bg-rose-50 hover:bg-rose-100"
+              title="Regenerate unique codes for selected staff, or all staff in the current filter"
+            >
+              {isRegenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              <span>{selectedEmployeeIds.size > 0 ? `Regenerate Selected (${selectedEmployeeIds.size})` : 'Regenerate All in Filter'}</span>
+            </Button>
             <Button
               variant="outline"
               size="sm"
