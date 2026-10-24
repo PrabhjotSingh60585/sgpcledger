@@ -469,27 +469,33 @@ export function UserManagementClient() {
     (allUsers || []).forEach((u) => directoryUsers.set(u.uid, u));
 
     (teamMembers || []).forEach((member) => {
-      if (directoryUsers.has(member.id)) return;
+      const existing = directoryUsers.get(member.id);
+      // Merge branch staff records into Auth profiles so the directory uses the
+      // actual designation and staff identity instead of the generic "Staff Member".
       directoryUsers.set(member.id, {
+        ...(existing || {}),
         uid: member.id,
-        displayName: member.name,
-        email: member.email,
-        role: 'user',
-        designation: member.role,
-        createdBy: member.createdBy,
-        branchId: member.branchId,
-        branchCode: member.branchCode,
-        adminId: member.adminId,
-        employeeId: member.employeeId,
-        linkedEmployeeDocId: member.linkedEmployeeDocId,
-        mustChangePassword: member.mustChangePassword,
-        isTemporaryPassword: member.isTemporaryPassword,
-        temporaryPassword: member.temporaryPassword,
-        inviteStatus: member.inviteStatus,
-        invitedAt: member.invitedAt,
-        assignedDuties: member.assignedDuties,
-        assignedPresetId: member.assignedPresetId,
-        twoFactorEnabled: false,
+        displayName: existing?.displayName || member.name,
+        name: existing?.name || member.name,
+        email: existing?.email || member.email,
+        role: existing?.role || 'user',
+        designation: member.designation || member.role || existing?.designation || existing?.staffCategory || '',
+        staffCategory: member.staffCategory || existing?.staffCategory,
+        createdBy: member.createdBy || existing?.createdBy,
+        branchId: member.branchId || existing?.branchId,
+        branchCode: member.branchCode || existing?.branchCode,
+        adminId: member.adminId || existing?.adminId,
+        employeeId: member.employeeId || existing?.employeeId,
+        linkedEmployeeDocId: member.linkedEmployeeDocId || existing?.linkedEmployeeDocId,
+        mustChangePassword: member.mustChangePassword ?? existing?.mustChangePassword,
+        isTemporaryPassword: member.isTemporaryPassword ?? existing?.isTemporaryPassword,
+        temporaryPassword: member.temporaryPassword || existing?.temporaryPassword,
+        inviteStatus: member.inviteStatus || existing?.inviteStatus,
+        invitedAt: member.invitedAt || existing?.invitedAt,
+        assignedDuties: member.assignedDuties || existing?.assignedDuties,
+        assignedPresetId: member.assignedPresetId || existing?.assignedPresetId,
+        granularPermissions: member.granularPermissions || existing?.granularPermissions,
+        twoFactorEnabled: existing?.twoFactorEnabled ?? false,
       });
     });
 
