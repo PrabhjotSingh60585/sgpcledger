@@ -416,6 +416,12 @@ export type BankDetail = {
   ifscCode: string;
   accountType?: string;
   openingBalance?: number;
+  isLocked?: boolean;
+  statementFirstEntryDate?: string;
+  statementLastEntryDate?: string;
+  statementEndingBalance?: number;
+  statementVerifiedAt?: string;
+  statementSourceFile?: string;
   // Bank Authoritative Verification & Sync Metadata
   connectionStatus?: 'Connected' | 'Not Connected' | 'Degraded' | 'Pending Approval';
   syncStatus?: BankSyncStatus;
