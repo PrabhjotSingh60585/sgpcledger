@@ -379,7 +379,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 return serial ? `${serial.y}-${String(serial.m).padStart(2, '0')}-${String(serial.d).padStart(2, '0')}` : '';
               }
               const text = String(raw).trim();
-              const dayFirst = text.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{2,4})$/);
+              const dayFirst = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
               if (dayFirst) {
                 const day = Number(dayFirst[1]), month = Number(dayFirst[2]), year = Number(dayFirst[3].length === 2 ? `20${dayFirst[3]}` : dayFirst[3]);
                 const parsedDate = new Date(year, month - 1, day);
@@ -451,8 +451,8 @@ Please suggest potential matched pairs, explain why they match, and point out an
         if (stagingTarget === 'bank') {
             let bankId = selectedBankId;
             if (!bankId) {
-              const normalizedAccountNumber = newAccountNumber.trim().replace(/\\s+/g, '');
-              const duplicate = normalizedAccountNumber ? bankDetails.find(account => String(account.accountNumber || '').replace(/\\s+/g, '') === normalizedAccountNumber) : undefined;
+              const normalizedAccountNumber = newAccountNumber.trim().replace(/\s+/g, '');
+              const duplicate = normalizedAccountNumber ? bankDetails.find(account => String(account.accountNumber || '').replace(/\s+/g, '') === normalizedAccountNumber) : undefined;
               if (duplicate) {
                 bankId = duplicate.id;
                 setSelectedBankId(duplicate.id);
