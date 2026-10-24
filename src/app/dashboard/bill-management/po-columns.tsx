@@ -89,8 +89,14 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
 
     const handleSubmit = () => {
         updatePurchaseOrder(po.id, po.branchId, { status: 'Submitted' })
-            .then(() => notifyPOStatus('Submitted for Branch / Auditor Review'))
+            .then(() => notifyPOStatus('Submitted to Auditor for Review'))
             .catch((error: any) => console.error('[PO Submit]:', error));
+    };
+
+    const handleForwardToBranch = () => {
+        updatePurchaseOrder(po.id, po.branchId, { status: 'With Branch Manager' })
+            .then(() => notifyPOStatus('Auditor reviewed; forwarded to Branch for approval'))
+            .catch((error: any) => console.error('[PO Forward to Branch]:', error));
     };
 
     const handleApprove = () => {
@@ -104,7 +110,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                 updatePurchaseOrder(po.id, po.branchId, { status: 'Approved by Branch' })
                     .then(async () => {
                         await Promise.all([
-                            notifyPOStatus('Approved by Branch; forwarded for Auditor / Secretariat review'),
+                            notifyPOStatus('Approved by Branch; forwarded for procurement / final review'),
                             sendPOBranchAuthorizedNotificationAction({
                                 poNumber,
                                 vendorName: po.purpose || 'Institutional Procurement',
@@ -132,6 +138,11 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
     if (isAdmin) {
         return (
             <div className="text-right flex items-center justify-end gap-2">
+                {po.status === 'Submitted' && (
+                    <Button variant="outline" size="sm" onClick={handleForwardToBranch} className="h-8 rounded-xl font-bold border-blue-200 text-blue-700 hover:bg-blue-50">
+                        <Send className="h-4 w-4 mr-2" /> Forward to Branch
+                    </Button>
+                )}
                 {po.status !== 'Paid' && po.status !== 'Rejected by Branch' && po.status !== 'Rejected by Admin' && (
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -166,7 +177,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                 <EditPurchaseOrderDialog po={po} />
             </>
         )}
-        {(isBranch || canApprovePO) && po.status === 'Submitted' && (
+        {(isBranch || canApprovePO) && po.status === 'With Branch Manager' && (
              <>
                 <Button variant="outline" size="sm" onClick={handleApprove} className="rounded-xl font-black h-8 text-[10px] uppercase border-green-200 text-green-600 hover:bg-green-50 shadow-sm"><Check className='h-3.5 w-3.5 mr-1.5'/>Authorize</Button>
                  <AlertDialog>
