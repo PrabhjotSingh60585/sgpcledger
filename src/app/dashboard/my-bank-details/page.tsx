@@ -24,6 +24,7 @@ import {
   Landmark,
   Scale,
   Sparkles,
+  LockKeyhole,
 } from 'lucide-react';
 import {
   Dialog,
@@ -289,6 +290,7 @@ export default function MyBankDetailsPage() {
                             <Star className="h-2.5 w-2.5 mr-1" /> Default
                           </Badge>
                         )}
+                        {detail.isLocked && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-[9px] font-black uppercase"><LockKeyhole className="mr-1 h-3 w-3" /> Statement Verified · Locked</Badge>}
                         {/* Live / Status Badge */}
                         {effectiveStatus === 'LIVE' ? (
                           <Badge className="bg-emerald-500 text-white font-black text-[9px] uppercase tracking-wider px-2 py-0.5">
@@ -344,15 +346,15 @@ export default function MyBankDetailsPage() {
                         >
                           <Star className="h-3.5 w-3.5" />
                         </Button>
-                        <EditBankDetailDialog detail={detail} />
-                        <Button
+                        {!detail.isLocked && <EditBankDetailDialog detail={detail} />}
+                        {!detail.isLocked && <Button
                           variant="ghost"
                           size="icon"
                           className="h-9 w-9 rounded-xl text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                           onClick={() => deleteBankDetail(detail.id)}
                         >
                           <Trash2 className="h-4 w-4" />
-                        </Button>
+                        </Button>}
                       </>
                     )}
                   </div>
