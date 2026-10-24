@@ -603,14 +603,10 @@ export function UserManagementClient() {
     });
 
     const seenEmails = new Set<string>();
-    const verificationEnforced = verifiedDirectoryUserIds !== null && !directoryVerificationFailed;
     list = list.filter((u) => {
-      // Keep the designated school branch visible in the Auditor directory even if
-      // the Auth-verification endpoint is temporarily unavailable or omits its UID.
-      const isDesignatedSchoolBranch =
-        String(u.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com' &&
-        u.systemRole === 'branch';
-      if (verificationEnforced && !verifiedDirectoryUserIds!.has(u.id) && !isDesignatedSchoolBranch) return false;
+      // Auth verification is a diagnostic, not the directory's source of truth:
+      // legacy signup-code staff may be valid branch records while the verification
+      // endpoint omits their UID. Never hide directory rows solely for that reason.
       const normalizedEmail = String(u.email || '').trim().toLowerCase();
       if (normalizedEmail && normalizedEmail !== 'no email') {
         if (seenEmails.has(normalizedEmail)) return false;
