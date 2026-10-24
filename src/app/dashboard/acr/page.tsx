@@ -163,13 +163,13 @@ export default function ACRPerformancePage() {
       ...Array.from({ length: criteria.length }, (_, i) => 'Teaching Criterion ' + (i + 1) + ' Score'),
       ...Array.from({ length: nonTeachingCriteria.length }, (_, i) => 'Non-teaching Criterion ' + (i + 1) + ' Score'),
     ];
-    const rows = filteredStaffPerformanceRows.map((row, index) => {
+    const rows = staffPerformanceRows.map((row, index) => {
       const employee = row.employee;
       const latest = row.latest;
       const formData = latest?.form || {};
       const scorePercent = row.latestScore !== null && row.latestMax ? Math.round(row.latestScore / row.latestMax * 100) : '';
-      const teachingScores = Array.from({ length: criteria.length }, (_, i) => formData.staffCategory === 'non_teaching' ? '' : (formData.scores?.[i] ?? ''));
-      const nonTeachingScores = Array.from({ length: nonTeachingCriteria.length }, (_, i) => formData.staffCategory === 'non_teaching' ? (formData.scores?.[i] ?? '') : '');
+      const teachingScores = Array.from({ length: criteria.length }, (_, i) => (formData.staffCategory || latest?.staffCategory) === 'non_teaching' ? '' : (formData.scores?.[i] ?? ''));
+      const nonTeachingScores = Array.from({ length: nonTeachingCriteria.length }, (_, i) => (formData.staffCategory || latest?.staffCategory) === 'non_teaching' ? (formData.scores?.[i] ?? '') : '');
       return [
         index + 1, employee.employeeId || employee.empCode || employee.biometricId || '', employee.name || '',
         employee.designation || '', employee.groupId || '', row.category || '', employee.contractType || '',
