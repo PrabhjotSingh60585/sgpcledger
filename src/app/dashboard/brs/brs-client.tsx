@@ -30,7 +30,8 @@ import {
     Search,
     ChevronRight,
     Handshake,
-    Sparkles
+    Sparkles,
+    Landmark
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -53,6 +54,131 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
+
+function extractBankStatementMetadata(workbook: XLSX.WorkBook, fileName: string, fallbackBranchName?: string) {
+  const sheetName = workbook.SheetNames[0];
+  const sheet = workbook.Sheets[sheetName];
+  const rawRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+  let detectedBank = '';
+  let detectedAccountNo = '';
+  let detectedHolder = '';
+  let detectedIfsc = '';
+
+  const bankPatterns: [RegExp, string][] = [
+    [/punjab\s*(&|and)\s*sind\s*bank|psb\b/i, 'Punjab & Sind Bank'],
+    [/punjab\s*national\s*bank|pnb\b/i, 'Punjab National Bank'],
+    [/state\s*bank\s*of\s*india|sbi\b/i, 'State Bank of India'],
+    [/hdfc\s*bank|hdfc\b/i, 'HDFC Bank'],
+    [/icici\s*bank|icici\b/i, 'ICICI Bank'],
+    [/axis\s*bank|axis\b/i, 'Axis Bank'],
+    [/bank\s*of\s*baroda|bob\b/i, 'Bank of Baroda'],
+    [/canara\s*bank/i, 'Canara Bank'],
+    [/union\s*bank\s*of\s*india|union\s*bank/i, 'Union Bank of India'],
+    [/kotak\s*mahindra|kotak/i, 'Kotak Mahindra Bank'],
+    [/indusind\s*bank/i, 'IndusInd Bank'],
+    [/idbi\s*bank/i, 'IDBI Bank'],
+    [/indian\s*bank/i, 'Indian Bank'],
+    [/central\s*bank\s*of\s*india/i, 'Central Bank of India'],
+    [/bank\s*of\s*india|boi\b/i, 'Bank of India'],
+    [/yes\s*bank/i, 'Yes Bank'],
+    [/federal\s*bank/i, 'Federal Bank'],
+    [/uco\s*bank/i, 'UCO Bank'],
+  ];
+
+  const ifscBankMap: Record<string, string> = {
+    PSIB: 'Punjab & Sind Bank',
+    PUNB: 'Punjab National Bank',
+    SBIN: 'State Bank of India',
+    HDFC: 'HDFC Bank',
+    ICIC: 'ICICI Bank',
+    UTIB: 'Axis Bank',
+    BARB: 'Bank of Baroda',
+    CNRB: 'Canara Bank',
+    UBIN: 'Union Bank of India',
+    KKBK: 'Kotak Mahindra Bank',
+    INDB: 'IndusInd Bank',
+    IBKL: 'IDBI Bank',
+    IDIB: 'Indian Bank',
+    CBIN: 'Central Bank of India',
+    BKID: 'Bank of India',
+    YESB: 'Yes Bank',
+    FDRL: 'Federal Bank',
+    UCBA: 'UCO Bank',
+  };
+
+  const topRows = rawRows.slice(0, 35);
+  for (const row of topRows) {
+    if (!Array.isArray(row)) continue;
+    const rowText = row.map(c => String(c ?? '').trim()).join(' | ');
+
+    if (!detectedBank) {
+      for (const [regex, name] of bankPatterns) {
+        if (regex.test(rowText)) {
+          detectedBank = name;
+          break;
+        }
+      }
+    }
+
+    if (!detectedIfsc) {
+      const ifscMatch = rowText.match(/\b([A-Z]{4}0[A-Z0-9]{6})\b/i);
+      if (ifscMatch) {
+        detectedIfsc = ifscMatch[1].toUpperCase();
+        if (!detectedBank && ifscBankMap[detectedIfsc.slice(0, 4)]) {
+          detectedBank = ifscBankMap[detectedIfsc.slice(0, 4)];
+        }
+      }
+    }
+
+    if (!detectedAccountNo) {
+      const acctMatch = rowText.match(/(?:account\s*(?:no|num|number)?|a\/c\s*(?:no|num|number)?|acc\s*no|acct\s*no)[\s.:#-]*([0-9A-Z]{8,22})/i);
+      if (acctMatch && !/date|ifsc|code/i.test(acctMatch[1])) {
+        detectedAccountNo = acctMatch[1].trim();
+      }
+    }
+
+    if (!detectedHolder) {
+      const holderMatch = rowText.match(/(?:account\s*holder(?:\s*name)?|customer\s*name|name\s*of\s*account|a\/c\s*(?:holder|name)|holder\s*name|client\s*name)[\s.:#-]*([A-Za-z0-9\s&.,'-]{3,60})/i);
+      if (holderMatch) {
+        const candidate = holderMatch[1].replace(/\|.*$/, '').trim();
+        if (candidate.length > 2 && !/balance|statement|account|number|date/i.test(candidate)) {
+          detectedHolder = candidate;
+        }
+      }
+    }
+  }
+
+  if (!detectedBank) {
+    for (const [regex, name] of bankPatterns) {
+      if (regex.test(fileName) || regex.test(sheetName)) {
+        detectedBank = name;
+        break;
+      }
+    }
+  }
+
+  if (!detectedAccountNo) {
+    for (const row of topRows) {
+      if (!Array.isArray(row)) continue;
+      for (const cell of row) {
+        const str = String(cell ?? '').trim();
+        if (/^\d{9,18}$/.test(str)) {
+          detectedAccountNo = str;
+          break;
+        }
+      }
+      if (detectedAccountNo) break;
+    }
+  }
+
+  return {
+    bankName: detectedBank || (detectedIfsc ? ifscBankMap[detectedIfsc.slice(0, 4)] : '') || 'Bank Account',
+    accountNumber: detectedAccountNo || `AC-${Date.now().toString().slice(-6)}`,
+    accountHolder: detectedHolder || fallbackBranchName || 'School / Institutional Account',
+    ifsc: detectedIfsc || (detectedBank && detectedBank.includes('HDFC') ? 'HDFC0000001' : detectedBank && detectedBank.includes('State Bank') ? 'SBIN0000001' : 'NOT_PROVIDED'),
+  };
+}
 
 function classifyBankNarration(description: string, isDeposit: boolean) {
   const text = description.toLowerCase();
@@ -199,19 +325,13 @@ export function BRSClient() {
     const first = inRange[0];
     const last = inRange[inRange.length - 1];
     const signed = (row: any) => row.type === 'Withdrawal' ? -Math.abs(Number(row.amount) || 0) : Math.abs(Number(row.amount) || 0);
-    const priorRows = ordered.filter((row) => row.date < first.date);
-    const firstBalance = first.runningBalance;
-    const opening = firstBalance !== null && firstBalance !== undefined && firstBalance !== ''
-      ? Number(firstBalance) - signed(first)
-      : statementOpeningBalance + priorRows.reduce((sum, row) => sum + signed(row), 0);
     const ending = last.runningBalance !== null && last.runningBalance !== undefined && last.runningBalance !== ''
       ? Number(last.runningBalance)
-      : opening + inRange.reduce((sum, row) => sum + signed(row), 0);
+      : (statementOpeningBalance || 0) + inRange.reduce((sum, row) => sum + signed(row), 0);
     setStatementFirstDate(first.date);
     setStatementLastDate(last.date);
-    setStatementOpeningBalance(Number.isFinite(opening) ? opening : 0);
     setStatementEndingBalance(Number.isFinite(ending) ? ending : 0);
-  }, [stagingTarget, stagedTransactions, startDate, endDate]);
+  }, [stagingTarget, stagedTransactions, startDate, endDate, statementOpeningBalance]);
 
   const bankFileInputRef = React.useRef<HTMLInputElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
@@ -404,30 +524,52 @@ Please suggest potential matched pairs, explain why they match, and point out an
               };
             }).filter((row: any) => row.date && (row.description || row.signedAmount !== 0));
             if (!rows.length) throw new Error('Could not detect transaction date and amount columns. Use a statement with Date, Description/Narration, Debit/Credit or Amount, and optional Balance columns.');
+            
+            // The user's explicit rule: consider the last entry of statement as opening balance
+            const statementRawLastEntry = rows[rows.length - 1];
+            let openingFromLastEntry = 0;
+            if (statementRawLastEntry) {
+              if (statementRawLastEntry.balance !== null && statementRawLastEntry.balance !== undefined && Number.isFinite(Number(statementRawLastEntry.balance))) {
+                openingFromLastEntry = Number(statementRawLastEntry.balance);
+              } else if (statementRawLastEntry.signedAmount !== 0 && Number.isFinite(Number(statementRawLastEntry.signedAmount))) {
+                openingFromLastEntry = Math.abs(Number(statementRawLastEntry.signedAmount));
+              }
+            }
+
+            // Order chronologically for ledger and timeline review
             rows.sort((a: any, b: any) => a.date.localeCompare(b.date));
             const first = rows[0], last = rows[rows.length - 1];
-            const opening = first.balance === null ? 0 : first.balance - first.signedAmount;
-            const ending = last.balance === null ? opening + rows.reduce((sum: number, row: any) => sum + row.signedAmount, 0) : last.balance;
+            const netFlow = rows.reduce((sum: number, row: any) => sum + row.signedAmount, 0);
+            const ending = last.balance !== null && last.balance !== undefined && Number.isFinite(Number(last.balance))
+              ? Number(last.balance)
+              : openingFromLastEntry + netFlow;
+
             setStatementFirstDate(first.date);
             setStatementLastDate(last.date);
-            setStatementOpeningBalance(opening);
+            setStatementOpeningBalance(openingFromLastEntry);
             setStatementEndingBalance(ending);
             setStartDate(first.date);
             setEndDate(last.date);
+
             if (target === 'bank') {
-              const firstRow = rows[0].row || {};
-              const metadata = (aliases: string[]) => {
-                for (const row of jsonData.slice(0, 20)) {
-                  const value = findValue(row, aliases);
-                  if (value !== '' && value !== null && value !== undefined) return String(value).trim();
-                }
-                return '';
-              };
-              setNewBankName(metadata(['bankname','bank','nameofbank']) || newBankName);
-              setNewAccountHolder(metadata(['accountholder','accountholdername','customername','accountname']) || newAccountHolder);
-              setNewAccountNumber(metadata(['accountnumber','accountno','acno','a/cno']) || newAccountNumber);
-              setNewIfsc(metadata(['ifsc','ifsccode','ifsccodenumber']) || newIfsc);
-              void firstRow;
+              const meta = extractBankStatementMetadata(workbook, file.name, currentUserProfile?.branchName);
+              setNewBankName(meta.bankName);
+              setNewAccountHolder(meta.accountHolder);
+              setNewAccountNumber(meta.accountNumber);
+              setNewIfsc(meta.ifsc);
+
+              // Auto-match if an existing account in bankDetails matches the detected number
+              const matchedExisting = bankDetails.find(b => {
+                const bAcc = String(b.accountNumber || '').replace(/\s+/g, '');
+                const detectedAcc = String(meta.accountNumber || '').replace(/\s+/g, '');
+                if (detectedAcc && bAcc && (bAcc.endsWith(detectedAcc) || detectedAcc.endsWith(bAcc))) return true;
+                return false;
+              });
+              if (matchedExisting) {
+                setSelectedBankId(matchedExisting.id);
+              } else {
+                setSelectedBankId('');
+              }
             }
             const transactions = rows.map((row: any) => ({
                 id: uuidv4(),
@@ -450,21 +592,34 @@ Please suggest potential matched pairs, explain why they match, and point out an
     try {
         if (stagingTarget === 'bank') {
             let bankId = selectedBankId;
-            if (!bankId) {
-              const normalizedAccountNumber = newAccountNumber.trim().replace(/\s+/g, '');
+            if (!bankId || bankId === 'auto') {
+              const normalizedAccountNumber = (newAccountNumber || '').trim().replace(/\s+/g, '');
               const duplicate = normalizedAccountNumber ? bankDetails.find(account => String(account.accountNumber || '').replace(/\s+/g, '') === normalizedAccountNumber) : undefined;
               if (duplicate) {
                 bankId = duplicate.id;
                 setSelectedBankId(duplicate.id);
               } else {
-                if (!newBankName.trim() || !newAccountHolder.trim() || !normalizedAccountNumber || !newIfsc.trim()) {
-                  throw new Error('Enter the bank name, account holder, account number and IFSC to create a new statement-verified account.');
-                }
+                const finalBankName = (newBankName || '').trim() || 'Bank Account';
+                const finalHolderName = (newAccountHolder || '').trim() || currentUserProfile?.branchName || 'School / Institutional Account';
+                const finalAcctNumber = normalizedAccountNumber || `AC-${Date.now().toString().slice(-6)}`;
+                const finalIfsc = (newIfsc || '').trim().toUpperCase() || 'NOT_PROVIDED';
+
                 bankId = await addBankDetail({
-                  bankName: newBankName.trim(), accountHolderName: newAccountHolder.trim(), accountNumber: normalizedAccountNumber, ifscCode: newIfsc.trim().toUpperCase(), accountType: 'Current',
-                  openingBalance: statementOpeningBalance, isLocked: true, syncStatus: 'MANUAL_STATEMENT', provider: 'MANUAL', connectionStatus: 'Not Connected',
-                  statementFirstEntryDate: statementFirstDate, statementLastEntryDate: statementLastDate, statementEndingBalance,
-                  statementVerifiedAt: new Date().toISOString(), statementSourceFile: uploadedFileName || 'Bank statement',
+                  bankName: finalBankName,
+                  accountHolderName: finalHolderName,
+                  accountNumber: finalAcctNumber,
+                  ifscCode: finalIfsc,
+                  accountType: 'Current',
+                  openingBalance: statementOpeningBalance,
+                  isLocked: true,
+                  syncStatus: 'MANUAL_STATEMENT',
+                  provider: 'MANUAL',
+                  connectionStatus: 'Not Connected',
+                  statementFirstEntryDate: statementFirstDate,
+                  statementLastEntryDate: statementLastDate,
+                  statementEndingBalance,
+                  statementVerifiedAt: new Date().toISOString(),
+                  statementSourceFile: uploadedFileName || 'Bank statement',
                 } as any);
                 setSelectedBankId(bankId);
               }
@@ -651,20 +806,20 @@ Please suggest potential matched pairs, explain why they match, and point out an
             )}
             <div className="grid gap-1.5 px-2 border-l">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Account Selector</Label>
-                <Select value={selectedBankId} onValueChange={setSelectedBankId}>
-                    <SelectTrigger className="w-[220px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900"><SelectValue placeholder="New account from statement or select bank" /></SelectTrigger>
-                    <SelectContent className="rounded-2xl shadow-2xl">{bankDetails.map(b => <SelectItem key={b.id} value={b.id}>{b.bankName}</SelectItem>)}</SelectContent>
+                <Select value={selectedBankId || 'auto'} onValueChange={(val) => setSelectedBankId(val === 'auto' ? '' : val)}>
+                    <SelectTrigger className="w-[240px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900">
+                        <SelectValue placeholder="✨ Auto-setup from statement" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-2xl shadow-2xl">
+                        <SelectItem value="auto" className="font-bold text-primary">✨ Auto-setup from statement</SelectItem>
+                        {bankDetails.map(b => (
+                            <SelectItem key={b.id} value={b.id}>
+                                {b.bankName} {b.accountNumber ? `(••••${String(b.accountNumber).slice(-4)})` : ''}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
                 </Select>
             </div>
-            {!selectedBankId && (
-              <div className="grid w-full grid-cols-1 gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Bank Name</Label><Input value={newBankName} onChange={e => setNewBankName(e.target.value)} placeholder="e.g. HDFC Bank" className="h-10 rounded-xl" /></div>
-                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Account Holder</Label><Input value={newAccountHolder} onChange={e => setNewAccountHolder(e.target.value)} placeholder="School / Trust name" className="h-10 rounded-xl" /></div>
-                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Account Number</Label><Input value={newAccountNumber} onChange={e => setNewAccountNumber(e.target.value)} placeholder="Account number" className="h-10 rounded-xl" /></div>
-                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">IFSC</Label><Input value={newIfsc} onChange={e => setNewIfsc(e.target.value.toUpperCase())} placeholder="e.g. HDFC0001234" className="h-10 rounded-xl uppercase" /></div>
-                <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">Leave Account Selector empty to create a new bank account. Details detected in the statement will prefill these fields; confirm any missing details. The account will be locked after import.</p>
-              </div>
-            )}
             <div className="grid gap-1.5 px-2 border-l">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Period Range</Label>
                 <div className="flex items-center gap-2">
@@ -821,10 +976,10 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                     )}
                                 </div>
                             </div>
-                            {(!selectedBankId || !startDate || !endDate) && (
+                            {(!selectedBankId || selectedBankId === 'auto' || !startDate || !endDate) && (
                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-primary bg-primary/10 px-4 py-2 rounded-full border border-primary/20 flex items-center gap-2">
-                                    <AlertCircle className="w-4 h-4" /> 
-                                    {selectedBankId ? "Statement period will be read from the file" : "No bank selected: a new locked account will be created from the statement"}
+                                    <Sparkles className="w-4 h-4 text-primary" /> 
+                                    {selectedBankId && selectedBankId !== 'auto' ? "Statement period will be read from the file" : "Bank accounts auto-setup from statement (Opening balance read from last entry)"}
                                 </p>
                             )}
                         </div>
@@ -839,7 +994,43 @@ Please suggest potential matched pairs, explain why they match, and point out an
                             </CardTitle>
                             <CardDescription className="text-sm font-medium">Verify imported data before committing. Bank imports automatically create AI-classified draft vouchers, day-book entries, and matching cash-book records.</CardDescription>
                             {stagingTarget === 'bank' && (<>
-                            <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening boundary · selected first date</span><strong>{statementFirstDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing boundary · selected last date</span><strong>{statementLastDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening balance</span><strong>{currencyFormatter.format(statementOpeningBalance)}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing balance</span><strong>{currencyFormatter.format(statementEndingBalance)}</strong></div></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border bg-muted/20 p-4 sm:grid-cols-2"><div className="grid gap-1"><Label>Branch-selected first entry / opening boundary</Label><Input type="date" value={startDate} min={stagedTransactions.reduce((v, row) => row.date && (!v || row.date < v) ? row.date : v, '')} max={endDate || undefined} onChange={e => setStartDate(e.target.value)} /></div><div className="grid gap-1"><Label>Branch-selected last entry / closing boundary</Label><Input type="date" value={endDate} min={startDate || undefined} max={stagedTransactions.reduce((v, row) => row.date && (!v || row.date > v) ? row.date : v, '')} onChange={e => setEndDate(e.target.value)} /></div><p className="text-xs text-muted-foreground sm:col-span-2">Choose the statement boundary dates for this account. Opening balance is derived immediately before the first selected transaction; closing balance uses the last selected running balance where available, otherwise the selected-period transaction totals. Verify these figures against the uploaded bank evidence before committing.</p></div>
+                            <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                              <div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening boundary</span><strong>{statementFirstDate || '—'}</strong></div>
+                              <div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing boundary</span><strong>{statementLastDate || '—'}</strong></div>
+                              <div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening balance (From Last Entry)</span><strong className="text-primary font-black">{currencyFormatter.format(statementOpeningBalance)}</strong></div>
+                              <div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing balance</span><strong>{currencyFormatter.format(statementEndingBalance)}</strong></div>
+                            </div>
+                            {(!selectedBankId || selectedBankId === 'auto') && (
+                              <div className="mt-3 p-3.5 rounded-2xl bg-primary/5 border border-primary/20 flex flex-wrap items-center justify-between gap-3 text-xs">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black shrink-0">
+                                    <Landmark className="h-5 w-5" />
+                                  </div>
+                                  <div>
+                                    <div className="font-black text-slate-900 text-sm flex items-center gap-2">
+                                      {newBankName || 'Auto-Detected Bank Account'}
+                                      <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">Statement Auto-Setup</span>
+                                    </div>
+                                    <div className="text-muted-foreground font-medium">
+                                      A/C: {newAccountNumber ? `••••${newAccountNumber.slice(-4)}` : 'Auto-assigned'} · IFSC: {newIfsc || 'Auto'} · Holder: {newAccountHolder || currentUserProfile?.branchName || 'Institutional'}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Opening Bal (Last Entry):</span>
+                                  <Input
+                                    type="number"
+                                    value={statementOpeningBalance}
+                                    onChange={e => setStatementOpeningBalance(Number(e.target.value) || 0)}
+                                    className="w-32 h-8 text-right font-black text-xs rounded-xl bg-white dark:bg-slate-800 border-primary/30"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                            <div className="mt-3 grid grid-cols-1 gap-3 rounded-2xl border bg-muted/20 p-4 sm:grid-cols-2">
+                              <div className="grid gap-1"><Label>Statement first entry date</Label><Input type="date" value={startDate} min={stagedTransactions.reduce((v, row) => row.date && (!v || row.date < v) ? row.date : v, '')} max={endDate || undefined} onChange={e => setStartDate(e.target.value)} /></div>
+                              <div className="grid gap-1"><Label>Statement last entry date</Label><Input type="date" value={endDate} min={startDate || undefined} max={stagedTransactions.reduce((v, row) => row.date && (!v || row.date > v) ? row.date : v, '')} onChange={e => setEndDate(e.target.value)} /></div>
+                            </div>
                             </>)}
                         </div>
                         {!isAdmin && canManageBRS && (

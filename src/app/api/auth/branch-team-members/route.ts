@@ -35,6 +35,7 @@ export async function GET(req: Request) {
       // Signup/onboarding has used several equivalent attribution fields over time.
       // Treat the branch's inviter/creator and assigned branch identifiers as valid
       // membership links, but never include records with no matching branch link.
+      const signupCodePrefix = String(raw.signupCode || '').trim().replace(/\d+$/, '').toLowerCase();
       const memberBranchValues = [
         raw.branchId,
         raw.branchCode,
@@ -43,6 +44,7 @@ export async function GET(req: Request) {
         raw.inviterId,
         raw.branchSignupCode,
         raw.signupBranchCode,
+        signupCodePrefix,
       ]
         .map((value) => String(value || '').trim().toLowerCase())
         .filter(Boolean);
@@ -135,7 +137,7 @@ export async function GET(req: Request) {
         id: uid,
         branchId: profile.branchId || requester.profile.branchId || requester.uid,
         branchCode: profile.branchCode || requester.profile.branchCode,
-      }, profile.role || 'user');
+      }, profile.role || 'user', true);
     }
 
     return NextResponse.json({ success: true, members: Array.from(members.values()) });

@@ -648,6 +648,8 @@ export function UserManagementClient() {
       };
       const branchTeamMemberIds = new Set((teamMembers || []).map((member) => member.id));
 
+      const currentBranchCodeNorm = String(currentUserProfile?.branchCode || '').trim().toUpperCase();
+
       list = list.filter(u =>
         (u.systemRole === 'user' || u.systemRole === 'student') &&
         (
@@ -657,7 +659,8 @@ export function UserManagementClient() {
           matchesBranchContext(u.createdBy) ||
           String(u.branchId || '').trim().toLowerCase() === String(currentUserProfile?.email || '').trim().toLowerCase() ||
           String(u.branchId || '').trim().toLowerCase() === String(currentUser?.email || '').trim().toLowerCase() ||
-          String(u.branchCode || '').trim().toUpperCase() === String(currentUserProfile?.branchCode || '').trim().toUpperCase() ||
+          (currentBranchCodeNorm && String(u.branchCode || '').trim().toUpperCase() === currentBranchCodeNorm) ||
+          (currentBranchCodeNorm && String(u.signupCode || '').trim().replace(/\d+$/, '').toUpperCase() === currentBranchCodeNorm) ||
           u.branchId === 'babaajapalsingh@gmail.com' ||
           matchesBranchContext(u.createdBy)
         )

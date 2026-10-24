@@ -89,6 +89,21 @@ export async function POST(req: Request) {
               break;
             }
           }
+          if (!isBranchTeamMember) {
+            const topTeamSnapshot = await db.collection('teamMembers').doc(userId).get();
+            if (topTeamSnapshot.exists) {
+              const tmData = topTeamSnapshot.data() || {};
+              const tmBranchValues = [
+                tmData.branchId,
+                tmData.branchCode,
+                tmData.createdBy,
+                String(tmData.signupCode || '').trim().replace(/\d+$/, '').toLowerCase(),
+              ].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean);
+              if (tmBranchValues.some((v) => branchRoots.map((r) => r.toLowerCase()).includes(v))) {
+                isBranchTeamMember = true;
+              }
+            }
+          }
         }
 
         if (profile && profile.status !== 'deleted') {
@@ -97,12 +112,15 @@ export async function POST(req: Request) {
           } else if (requester.isAdmin) {
             isVisible = profile.adminId === requester.uid || profile.createdBy === requester.uid;
           } else if (requester.isBranch) {
+            const targetSignupCodePrefix = String(profile.signupCode || '').trim().replace(/\d+$/, '').toUpperCase();
+            const requesterBranchCode = String(requester.profile.branchCode || '').trim().toUpperCase();
             isVisible = Boolean(
               (profile.role === 'user' || profile.role === 'staff') &&
                 (isBranchOwnerOfUser(requester, profile) ||
                   isBranchTeamMember ||
                   (profile.branchId && branchRoots.includes(profile.branchId)) ||
-                  (profile.branchCode && requester.profile.branchCode && profile.branchCode.toUpperCase() === requester.profile.branchCode.toUpperCase()))
+                  (profile.branchCode && requesterBranchCode && profile.branchCode.toUpperCase() === requesterBranchCode) ||
+                  (targetSignupCodePrefix && requesterBranchCode && targetSignupCodePrefix === requesterBranchCode))
             );
           }
         } else if (!profile && requester.isBranch && isBranchTeamMember) {
