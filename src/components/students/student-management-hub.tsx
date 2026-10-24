@@ -210,7 +210,7 @@ export function StudentManagementHub() {
       !student.studentAccessCode
     );
     if (missingStudents.length === 0) {
-      toast({ title: 'Credentials Already Issued', description: 'All active students already have access codes. Use an individual row action only when you need to reissue a student's access code.' });
+      toast({ title: 'Credentials Already Issued', description: 'All active students already have access codes. Use an individual row action only when you need to reissue a student access code.' });
       return;
     }
     setIsGeneratingAccessCodes(true);
