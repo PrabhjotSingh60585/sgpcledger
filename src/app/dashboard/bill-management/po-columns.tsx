@@ -23,7 +23,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import Image from 'next/image';
 import { CreatePurchaseEntryDialog } from './create-purchase-entry-dialog';
 import { AssignBudgetDialog } from './assign-budget-dialog';
-import { sendPOBranchAuthorizedNotificationAction, sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
+import { sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
 import { ReceiveStoreItemsDialog } from './receive-store-items-dialog';
 import { BillReviewDialog } from './bill-review-dialog';
 import { FinalApprovalDialog } from './final-approval-dialog';
@@ -109,16 +109,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
             () => {
                 updatePurchaseOrder(po.id, po.branchId, { status: 'Approved by Branch' })
                     .then(async () => {
-                        await Promise.all([
-                            notifyPOStatus('Approved by Branch; forwarded for procurement / final review'),
-                            sendPOBranchAuthorizedNotificationAction({
-                                poNumber,
-                                vendorName: po.purpose || 'Institutional Procurement',
-                                totalAmount,
-                                authorizedBy: currentUserProfile?.name || 'Branch Incharge',
-                                branchName,
-                            }).catch(err => console.warn('[PO Branch Authorized Notice]:', err)),
-                        ]);
+                        await notifyPOStatus('Approved by Branch; forwarded for procurement / final review');
                     })
                     .catch((error: any) => console.error('[PO Branch Approval]:', error));
             }
