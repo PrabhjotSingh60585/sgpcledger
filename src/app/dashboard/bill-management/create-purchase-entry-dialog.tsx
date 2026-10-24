@@ -28,7 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 import { useData } from '@/context/data-context';
 import type { PurchaseOrder } from '@/lib/types';
-import { Upload, Camera, Trash2, ShoppingCart, X, Sparkles, Loader2 } from 'lucide-react';
+import { Upload, Camera, ScanLine, Trash2, ShoppingCart, X, Sparkles, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -77,6 +77,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [isExtracting, setIsExtracting] = React.useState(false);
+  const [isScanning, setIsScanning] = React.useState(false);
 
   const handleAIAutoFill = async () => {
     if (!billDocument?.dataUrl) return;
@@ -186,6 +187,29 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         form.setValue('billDocument', { dataUrl, fileType: file.type, fileName: file.name });
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handlePrinterScan = async () => {
+    const scanDocument = (window as any).sgpcApi?.scanDocument;
+    if (typeof scanDocument !== 'function') {
+      toast({ variant: 'destructive', title: 'Desktop Scanner Required', description: 'Connect the printer/scanner and use the Windows SGPC Ledger desktop app. Web mode cannot directly access a TWAIN/WIA scanner.' });
+      return;
+    }
+    setIsScanning(true);
+    try {
+      const result = await scanDocument();
+      if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
+      form.setValue('billDocument', {
+        dataUrl: result.dataUrl,
+        fileType: result.fileType || 'image/jpeg',
+        fileName: result.fileName || `scanned-bill-${Date.now()}.jpg`,
+      }, { shouldValidate: true, shouldDirty: true });
+      toast({ title: 'Scan Ready', description: 'Scanned bill attached. Review it before saving the purchase entry.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Scan Failed', description: error?.message || 'Could not scan from the connected printer/scanner.' });
+    } finally {
+      setIsScanning(false);
     }
   };
 
@@ -300,6 +324,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                 <div className="flex gap-2">
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-4 w-4" /> Camera</Button>
+                    <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handlePrinterScan} disabled={isScanning}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}{isScanning ? 'Scanning…' : 'Scan Bill'}</Button>
                     {billDocument && (
                       <Button 
                         type="button" 
