@@ -687,7 +687,7 @@ export default function StaffLoginPage() {
         setActiveOfflineSession(profile);
       } catch (_) {}
 
-      if (profile.twoFactorEnabled || profile.role === 'user' || profile.role === 'staff') {
+      if (profile.twoFactorEnabled === true) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
