@@ -119,24 +119,60 @@ export async function GET(req: Request) {
       ...branchRoots.map((root) => db.collection('employees').where('branchId', '==', root).limit(1000).get()),
       ...branchRoots.map((root) => db.collection('employees').where('branchCode', '==', root).limit(1000).get()),
     ]);
-    const linkedUserIds = new Set<string>();
+    const linkedEmployees = new Map<string, Record<string, any>>();
     for (const snapshot of employeeQueries) {
       for (const document of snapshot.docs) {
-        const employee = document.data() as Record<string, any>;
+        const employee = { ...(document.data() as Record<string, any>), id: document.id };
+        if (
+          String(employee.signupStatus || '').toLowerCase() === 'inactive' ||
+          String(employee.status || '').toLowerCase() === 'inactive' ||
+          String(employee.status || '').toLowerCase() === 'deleted'
+        ) continue;
         const linkedUid = String(employee.userId || '').trim();
-        if (!linkedUid || employee.signupStatus === 'Inactive' || employee.status === 'inactive') continue;
-        linkedUserIds.add(linkedUid);
+        const employeeEmail = String(employee.email || employee.emailAddress || '').trim().toLowerCase();
+        const key = linkedUid || employeeEmail;
+        if (key) linkedEmployees.set(key, employee);
       }
     }
-    for (const uid of linkedUserIds) {
+
+    // Some historical signup-code registrations exist in Firebase Authentication
+    // but their Firestore users/teamMembers sync was missed. Resolve the Auth UID
+    // from the employee dossier email, then synthesize a directory row from that
+    // branch-scoped dossier rather than silently omitting the staff member.
+    for (const employee of linkedEmployees.values()) {
+      let uid = String(employee.userId || '').trim();
+      const employeeEmail = String(employee.email || employee.emailAddress || '').trim().toLowerCase();
+      if (!uid && employeeEmail) {
+        try {
+          const authRecord = await (await import('firebase-admin/auth')).getAuth().getUserByEmail(employeeEmail);
+          uid = authRecord.uid;
+        } catch {
+          // No Auth identity exists for this dossier yet; don't create a fake account.
+          continue;
+        }
+      }
+      if (!uid) continue;
+
       const userDoc = await db.collection('users').doc(uid).get();
-      if (!userDoc.exists) continue;
-      const profile = userDoc.data() as Record<string, any>;
+      const profile = userDoc.exists ? (userDoc.data() as Record<string, any>) : {};
+      const name = String(profile.name || profile.displayName || employee.name || employee.fullName || employee.staffName || employeeEmail || uid);
       addMember(uid, {
+        ...employee,
         ...profile,
         id: uid,
-        branchId: profile.branchId || requester.profile.branchId || requester.uid,
-        branchCode: profile.branchCode || requester.profile.branchCode,
+        uid,
+        name,
+        displayName: profile.displayName || name,
+        email: profile.email || employeeEmail,
+        role: profile.role || 'user',
+        systemRole: profile.role || 'user',
+        designation: profile.designation || employee.designation || employee.role || 'Staff',
+        employeeId: profile.employeeId || employee.staffId || employee.employeeId || employee.id,
+        linkedEmployeeDocId: profile.linkedEmployeeDocId || employee.id,
+        signupCode: profile.signupCode || employee.signupCode || employee.staffSignupCode || '',
+        branchId: profile.branchId || employee.branchId || requester.profile.branchId || requester.uid,
+        branchCode: profile.branchCode || employee.branchCode || requester.profile.branchCode,
+        status: profile.status || employee.status || 'active',
       }, profile.role || 'user', true);
     }
 
