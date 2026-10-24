@@ -24,12 +24,51 @@ function validRole(value: unknown): value is PortalRole {
 }
 
 async function portalAlreadyClaimed(role: PortalRole) {
-  const { db } = adminServices();
-  const slot = await db.collection('portal_signup_slots').doc(role).get();
-  if (slot.exists) return true;
+  const { auth, db } = adminServices();
+  const slotRef = db.collection('portal_signup_slots').doc(role);
+  const slot = await slotRef.get();
+
+  if (slot.exists) {
+    const data = slot.data() || {};
+    // A crashed deployment/request can leave a reservation behind without creating
+    // an Auth user. Recover only these incomplete reservations; never reopen a
+    // slot that already has a UID or is marked claimed.
+    if (data.status === 'creating' && !data.uid && data.reservationId) {
+      let authUserExists = false;
+      if (typeof data.email === 'string' && data.email.includes('@')) {
+        try {
+          await auth.getUserByEmail(data.email);
+          authUserExists = true;
+        } catch (error: any) {
+          if (error?.code !== 'auth/user-not-found') throw error;
+        }
+      }
+      if (authUserExists) {
+        await slotRef.set({
+          status: 'claimed',
+          recoveryRequired: true,
+          recoveredAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+        return true;
+      }
+      await db.runTransaction(async transaction => {
+        const latest = await transaction.get(slotRef);
+        const latestData = latest.data() || {};
+        if (latest.exists &&
+            latestData.status === 'creating' &&
+            !latestData.uid &&
+            latestData.reservationId === data.reservationId) {
+          transaction.delete(slotRef);
+        }
+      });
+    } else {
+      return true;
+    }
+  }
+
   const existing = await db.collection('users').where('role', '==', role).limit(1).get();
   if (!existing.empty) {
-    await db.collection('portal_signup_slots').doc(role).create({
+    await slotRef.create({
       role, status: 'claimed', uid: existing.docs[0].id, claimedAt: FieldValue.serverTimestamp(),
       migratedFromExistingAccount: true,
     }).catch(() => undefined);
