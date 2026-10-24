@@ -5051,3 +5051,68 @@ export async function clearBiometricDataAction(
     return { success: false, error: error.message };
   }
 }
+
+
+/**
+ * Purchase Order lifecycle email notification.
+ * Sends one concise status notice to each explicitly resolved recipient.
+ */
+export async function sendPurchaseOrderStatusNotificationAction(params: {
+  recipientEmails: string[];
+  poNumber: string;
+  purpose: string;
+  totalAmount: number;
+  status: string;
+  branchName?: string;
+  actorName?: string;
+  remarks?: string;
+}): Promise<{ success: boolean; sentCount: number; errors: string[] }> {
+  const recipients = Array.from(new Set((params.recipientEmails || [])
+    .map((email) => (email || '').trim().toLowerCase())
+    .filter((email) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))));
+  const errors: string[] = [];
+  let sentCount = 0;
+  if (!recipients.length) return { success: false, sentCount: 0, errors: ['No valid recipient emails were resolved.'] };
+
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[char] || char));
+  const subject = `SGPC Purchase Request ${params.status}: ${params.poNumber}`;
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#172033">
+      <div style="background:#12345a;color:#fff;padding:22px 26px;border-radius:12px 12px 0 0">
+        <div style="font-size:11px;letter-spacing:1.5px;font-weight:bold">SGPC LEDGER · PROCUREMENT</div>
+        <h2 style="margin:8px 0 0;font-size:22px">Purchase Request Update</h2>
+      </div>
+      <div style="padding:24px;border:1px solid #dbe3ef;border-top:0;border-radius:0 0 12px 12px">
+        <p>A purchase request has been updated in SGPC Ledger.</p>
+        <table style="width:100%;border-collapse:collapse">
+          <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Request</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;font-weight:bold">${escapeHtml(params.poNumber)}</td></tr>
+          <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Purpose</td><td style="padding:8px;border-bottom:1px solid #e5e7eb">${escapeHtml(params.purpose)}</td></tr>
+          <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Estimated total</td><td style="padding:8px;border-bottom:1px solid #e5e7eb">₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}</td></tr>
+          <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Branch</td><td style="padding:8px;border-bottom:1px solid #e5e7eb">${escapeHtml(params.branchName || 'Branch not specified')}</td></tr>
+          <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Status</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;font-weight:bold">${escapeHtml(params.status)}</td></tr>
+          <tr><td style="padding:8px;color:#64748b">Updated by</td><td style="padding:8px">${escapeHtml(params.actorName || 'SGPC Ledger user')}</td></tr>
+        </table>
+        ${params.remarks ? `<p style="background:#f8fafc;border-left:3px solid #64748b;padding:12px"><strong>Remarks:</strong> ${escapeHtml(params.remarks)}</p>` : ''}
+        <p style="font-size:12px;color:#64748b;margin-top:22px">This is an automated SGPC Ledger workflow notification. Please open the portal to review the request.</p>
+      </div>
+    </div>`;
+  for (const email of recipients) {
+    try {
+      const result = await dispatchRealLiveEmail({
+        toEmail: email,
+        subject,
+        html,
+        text: `Purchase request ${params.poNumber}: ${params.purpose}; total ₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}; branch ${params.branchName || 'Not specified'}; status ${params.status}; updated by ${params.actorName || 'SGPC Ledger user'}.${params.remarks ? ` Remarks: ${params.remarks}` : ''}`,
+        fromName: 'SGPC Ledger Procurement',
+        fromEmail: 'babaajapalsingh@gmail.com',
+      });
+      if (result.isLiveEmailSent) sentCount++;
+      else errors.push(`${email}: ${result.error || 'Email not accepted by the mail server'}`);
+    } catch (error: any) {
+      errors.push(`${email}: ${error?.message || 'Dispatch failed'}`);
+    }
+  }
+  return { success: sentCount > 0, sentCount, errors };
+}
