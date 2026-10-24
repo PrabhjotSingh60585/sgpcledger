@@ -1209,13 +1209,32 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       ...(isAdmin ? adminBranchesData || [] : []),
       ...(isBranch ? branchCreatedUsersData || [] : []),
       ...(isBranch ? branchCodeUsersData || [] : []),
+      // Signup-code accounts can exist in the branch team_members directory even
+      // when their top-level users profile has legacy/missing branch attribution.
+      // Merge those verified branch-scoped members into the directory as profiles.
+      ...(isBranch ? (teamMembers || []).map((member) => ({
+        uid: member.id,
+        id: member.id,
+        name: member.name,
+        displayName: member.name || member.email,
+        email: member.email,
+        role: (member.systemRole || 'user') as UserProfile['role'],
+        designation: member.role,
+        branchId: member.branchId || currentUserProfile?.branchId || undefined,
+        branchCode: member.branchCode || currentUserProfile?.branchCode || undefined,
+        employeeId: member.employeeId,
+        linkedEmployeeDocId: member.linkedEmployeeDocId,
+        signupCode: (member as any).signupCode,
+        status: member.status || 'active',
+        createdBy: member.createdBy,
+      } as UserProfile)) : []),
     ]);
     // When a branch or regular user views users, Super Admin is completely isolated and invisible
     if (!isSuperAdmin) {
       return raw.filter(u => !isSuperAdminUser(u));
     }
     return raw;
-  }, [allUsersData, adminCreatedUsersData, adminBranchesData, branchCreatedUsersData, branchCodeUsersData, isBranch, isAdmin, isSuperAdmin, isSuperAdminUser]);
+  }, [allUsersData, adminCreatedUsersData, adminBranchesData, branchCreatedUsersData, branchCodeUsersData, teamMembers, currentUserProfile?.branchId, currentUserProfile?.branchCode, isBranch, isAdmin, isSuperAdmin, isSuperAdminUser]);
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {
