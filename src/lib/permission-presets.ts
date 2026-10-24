@@ -756,6 +756,7 @@ export function isFeatureAuthorized(
     'e_learning',
     'batch_modules',
     'student_ranking',
+    'student_attendance',
     'id_cards',
     'bus_pass',
     'certificates',
@@ -766,6 +767,7 @@ export function isFeatureAuthorized(
       if (
         assignedDuties.canManageTimetable ||
         assignedDuties.canManageDigitalDiary ||
+        assignedDuties.canManageStudentAttendance ||
         assignedDuties.canManageAcademicPlanner ||
         assignedDuties.canManageELearning ||
         assignedDuties.canIssueIdCards ||
