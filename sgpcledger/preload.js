@@ -15,6 +15,7 @@ const ALLOWED_CHANNELS = new Set([
   'sgpc-ota-check',
   'sgpc-ota-apply',
   'sgpc-local-db-query',
+  'sgpc-scan-document',
 ]);
 
 // Validate that an IPC channel is allowed before forwarding
@@ -48,6 +49,9 @@ contextBridge.exposeInMainWorld('sgpcApi', {
    * Query local encrypted database (read-only for cached offline data)
    */
   queryLocalDb: (table, filters) => ipcRenderer.invoke('sgpc-local-db-query', table, filters),
+
+  /** Scan a paper document using the Windows printer/scanner connected to this desktop. */
+  scanDocument: () => ipcRenderer.invoke('sgpc-scan-document'),
 
   /**
    * Report a security event from the renderer
