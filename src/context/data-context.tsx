@@ -733,10 +733,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const branchCodeUsersCollection = useMemoFirebase(() => {
     const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
     if (!db || !isBranch || !branchCode) return null;
+    // Signup-code accounts can have legacy or inconsistent role values. The branch
+    // directory must discover accounts by branch ownership first, then filter inactive
+    // or privileged accounts in the directory layer; a role filter here silently hides
+    // valid staff accounts even though they were created successfully.
     return query(
       collection(db, 'users'),
-      where('branchCode', '==', branchCode),
-      where('role', 'in', ['user', 'staff', 'student'])
+      where('branchCode', '==', branchCode)
     );
   }, [db, isBranch, currentUserProfile?.branchCode]);
   const { data: branchCodeUsersData } = useCollection<UserProfile>(branchCodeUsersCollection);
