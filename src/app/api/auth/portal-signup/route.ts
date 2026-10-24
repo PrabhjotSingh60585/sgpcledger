@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
+import { initFirebaseAdmin } from '@/lib/firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,18 +14,9 @@ const PORTALS = {
 type PortalRole = keyof typeof PORTALS;
 
 function adminServices() {
-  if (!getApps().length) {
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    initializeApp({
-      ...(projectId ? { projectId } : {}),
-      ...(projectId && privateKey && clientEmail
-        ? { credential: cert({ projectId, privateKey, clientEmail }) }
-        : {}),
-    });
-  }
-  return { auth: getAuth(), db: getFirestore() };
+  const admin = initFirebaseAdmin();
+  if (!admin) throw new Error('Firebase Admin is not configured.');
+  return admin;
 }
 
 function validRole(value: unknown): value is PortalRole {
