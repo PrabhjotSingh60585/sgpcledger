@@ -20,8 +20,8 @@ function BankingHubContent() {
   const router = useRouter();
 
   const tabParam = searchParams.get('tab');
-  const validTabs = ['brs', 'cheques', 'accounts'];
-  const defaultTab = validTabs.includes(tabParam || '') ? (tabParam as string) : 'brs';
+  const validTabs = ['accounts', 'cheques', 'brs'];
+  const defaultTab = validTabs.includes(tabParam || '') ? (tabParam as string) : 'accounts';
   const [activeTab, setActiveTab] = React.useState<string>(defaultTab);
   const [statutoryOpen, setStatutoryOpen] = React.useState(false);
 
@@ -57,7 +57,7 @@ function BankingHubContent() {
             <p className="text-sm md:text-base text-slate-300 max-w-2xl">
               {isPunjabi
                 ? 'ਬੈਂਕ ਮਿਲਾਨ (BRS), ਚੈੱਕ ਰਜਿਸਟਰ ਅਤੇ ਸ਼ਾਖਾ ਬੈਂਕ ਖਾਤਿਆਂ ਦਾ ਸੰਪੂਰਨ ਏਕੀਕ੍ਰਿਤ ਪੋਰਟਲ।'
-                : 'Consolidated treasury portal covering Bank Reconciliation (BRS), Issued & Received Cheques Register, and Institutional Bank Accounts.'}
+                : 'Workflow: Bank Accounts are established from imported bank statements first, then cheques are registered, and finally Bank Reconciliation (BRS) is completed.'}
             </p>
           </div>
 
@@ -87,11 +87,11 @@ function BankingHubContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
           <TabsList className="bg-slate-100 dark:bg-slate-900 p-1.5 rounded-2xl h-auto flex flex-wrap gap-1">
             <TabsTrigger
-              value="brs"
+              value="accounts"
               className="rounded-xl px-4 py-2.5 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md transition-all"
             >
-              <Scale className="h-4 w-4 text-cyan-600" />
-              {isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ (BRS)' : 'BRS Reconciliation'}
+              <Landmark className="h-4 w-4 text-blue-600" />
+              {isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts'}
             </TabsTrigger>
 
             <TabsTrigger
@@ -102,13 +102,15 @@ function BankingHubContent() {
               {isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheques Register'}
             </TabsTrigger>
 
+
             <TabsTrigger
-              value="accounts"
+              value="brs"
               className="rounded-xl px-4 py-2.5 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md transition-all"
             >
-              <Landmark className="h-4 w-4 text-blue-600" />
-              {isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts'}
+              <Scale className="h-4 w-4 text-cyan-600" />
+              {isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ (BRS)' : 'BRS Reconciliation'}
             </TabsTrigger>
+
           </TabsList>
         </div>
 
