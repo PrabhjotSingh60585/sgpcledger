@@ -296,7 +296,7 @@ export default function AccountsReportsPage() {
         date: row.date, referenceNumber: row.reference || row.voucherNo,
         narration: `General Ledger Statement Import (${ledgerImportFileName}): ${row.particulars}`,
         entries: [selectedLine, counterpartLine], totalDebit: amount, totalCredit: amount,
-        status: 'Draft', preparedBy: currentBranchId || 'Ledger Statement Import', createdAt: new Date().toISOString(),
+        status: 'Draft', preparedBy: 'General Ledger Statement Import', createdAt: new Date().toISOString(),
       } as JournalVoucher;
     });
     const updated = [...newVouchers, ...jvs];
