@@ -41,6 +41,15 @@ const MODULES = [
     color: 'from-amber-600/20 to-orange-600/20 border-amber-500/40 text-amber-800',
   },
   {
+    title: 'Bank Statement Import',
+    punjabi: 'ਬੈਂਕ ਸਟੇਟਮੈਂਟ ਆਯਾਤ',
+    desc: 'Import CSV/XLSX statements, detect the first and last entries, derive balances, and prepare linked Day Book, Cash Book, and draft voucher entries for review.',
+    href: '/dashboard/brs',
+    icon: FileSpreadsheet,
+    badge: 'Statement → Ledger',
+    color: 'from-blue-500/10 to-indigo-500/10 border-blue-500/30 text-blue-700',
+  },
+  {
     title: 'Chart of Accounts',
     punjabi: 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ',
     desc: 'Master hierarchical general ledger tree, account codes, asset & liability heads.',

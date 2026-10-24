@@ -416,6 +416,12 @@ export type BankDetail = {
   ifscCode: string;
   accountType?: string;
   openingBalance?: number;
+  isLocked?: boolean;
+  statementFirstEntryDate?: string;
+  statementLastEntryDate?: string;
+  statementEndingBalance?: number;
+  statementVerifiedAt?: string;
+  statementSourceFile?: string;
   // Bank Authoritative Verification & Sync Metadata
   connectionStatus?: 'Connected' | 'Not Connected' | 'Degraded' | 'Pending Approval';
   syncStatus?: BankSyncStatus;
@@ -1272,6 +1278,7 @@ export type BankStatementUpload = {
   uploadDate: string;
   uploadedByUserId: string;
   branchId: string;
+  bankAccountId?: string;
   fileName: string;
   fileType: string;
   fileReference: string;
@@ -1287,6 +1294,7 @@ export type BankStatementTransaction = {
   bankStatementUploadId: string;
   statementUploaderId: string;
   branchId: string;
+  bankAccountId?: string;
   transactionDate: string;
   description: string;
   bankReferenceNumber: string;

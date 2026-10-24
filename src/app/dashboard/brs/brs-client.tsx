@@ -36,6 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import * as XLSX from 'xlsx';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import Image from 'next/image';
 import { v4 as uuidv4 } from 'uuid';
 import type { AdvanceProof, BankStatementTransaction, CashBookEntry, JournalVoucher, DayBookEntry } from '@/lib/types';
@@ -151,10 +152,12 @@ function EditBankTransactionDialog({ transaction }: { transaction: BankStatement
 export function BRSClient() {
   const { 
     bankDetails, 
+    bankStatementUploads,
     bankStatementTransactions, 
     cashBookEntries, 
     reconciliationEntries,
     addBankStatementUpload, 
+    addBankDetail,
     addCashBookEntry, 
     addReconciliationEntry, 
     currentBranchId,
@@ -171,6 +174,14 @@ export function BRSClient() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = React.useState('upload');
   const [selectedBankId, setSelectedBankId] = React.useState('');
+  const [newBankName, setNewBankName] = React.useState('');
+  const [newAccountHolder, setNewAccountHolder] = React.useState('');
+  const [newAccountNumber, setNewAccountNumber] = React.useState('');
+  const [newIfsc, setNewIfsc] = React.useState('');
+  const [statementOpeningBalance, setStatementOpeningBalance] = React.useState(0);
+  const [statementEndingBalance, setStatementEndingBalance] = React.useState(0);
+  const [statementFirstDate, setStatementFirstDate] = React.useState('');
+  const [statementLastDate, setStatementLastDate] = React.useState('');
   const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
   
@@ -178,7 +189,29 @@ export function BRSClient() {
   const [stagedTransactions, setStagedTransactions] = React.useState<any[]>([]);
   const [uploadedFileUrl, setUploadedFileUrl] = React.useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = React.useState<string>('');
+  const [uploadedEvidenceFile, setUploadedEvidenceFile] = React.useState<File | null>(null);
   const [isSaving, setIsSaving] = React.useState(false);
+  React.useEffect(() => {
+    if (stagingTarget !== 'bank' || stagedTransactions.length === 0 || !startDate || !endDate) return;
+    const ordered = [...stagedTransactions].filter((row) => row.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const inRange = ordered.filter((row) => row.date >= startDate && row.date <= endDate);
+    if (!inRange.length) return;
+    const first = inRange[0];
+    const last = inRange[inRange.length - 1];
+    const signed = (row: any) => row.type === 'Withdrawal' ? -Math.abs(Number(row.amount) || 0) : Math.abs(Number(row.amount) || 0);
+    const priorRows = ordered.filter((row) => row.date < first.date);
+    const firstBalance = first.runningBalance;
+    const opening = firstBalance !== null && firstBalance !== undefined && firstBalance !== ''
+      ? Number(firstBalance) - signed(first)
+      : statementOpeningBalance + priorRows.reduce((sum, row) => sum + signed(row), 0);
+    const ending = last.runningBalance !== null && last.runningBalance !== undefined && last.runningBalance !== ''
+      ? Number(last.runningBalance)
+      : opening + inRange.reduce((sum, row) => sum + signed(row), 0);
+    setStatementFirstDate(first.date);
+    setStatementLastDate(last.date);
+    setStatementOpeningBalance(Number.isFinite(opening) ? opening : 0);
+    setStatementEndingBalance(Number.isFinite(ending) ? ending : 0);
+  }, [stagingTarget, stagedTransactions, startDate, endDate]);
 
   const bankFileInputRef = React.useRef<HTMLInputElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
@@ -294,6 +327,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
       const fileName = `${cameraMode}-capture-${Date.now()}.jpg`;
+      setUploadedEvidenceFile(null);
 
       if (activeTab === 'cashbook' && cameraMode === 'cash') {
         setCapturedProofs(prev => [...prev, { dataUrl, fileType: 'image/jpeg', fileName }]);
@@ -311,30 +345,101 @@ Please suggest potential matched pairs, explain why they match, and point out an
     if (isAdmin) return;
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!startDate || !endDate || (target === 'bank' && !selectedBankId)) {
-        toast({ variant: 'destructive', title: 'Context Required', description: 'Please select bank and date range first.' });
+    if (target === 'cash' && (!startDate || !endDate)) {
+        toast({ variant: 'destructive', title: 'Context Required', description: 'Please select the cash statement date range first.' });
         event.target.value = '';
         return;
     }
     setStagingTarget(target);
     setUploadedFileName(file.name);
+    setUploadedEvidenceFile(file);
     
     const reader = new FileReader();
     reader.onload = (e) => {
         try {
             const workbook = XLSX.read(e.target?.result, { type: 'array', cellDates: true });
             const sheet = workbook.Sheets[workbook.SheetNames[0]];
-            const jsonData: any[] = XLSX.utils.sheet_to_json(sheet);
-            const transactions = jsonData.map(row => ({
+            const jsonData: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+            if (!jsonData.length) throw new Error('The first worksheet contains no transaction rows.');
+            const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+            const findValue = (row: any, aliases: string[]) => {
+              const key = Object.keys(row || {}).find(k => aliases.includes(normalize(k)));
+              return key ? row[key] : '';
+            };
+            const toAmount = (value: unknown) => {
+              const parsed = Number(String(value ?? '').replace(/[₹,$,\s]/g, '').replace(/\((.*)\)/, '-$1'));
+              return Number.isFinite(parsed) ? parsed : 0;
+            };
+            const dateValue = (row: any) => {
+              const raw = findValue(row, ['date','transactiondate','valuedate','postingdate']);
+              if (!raw) return '';
+              if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? '' : raw.toISOString().slice(0,10);
+              if (typeof raw === 'number') {
+                const serial = XLSX.SSF.parse_date_code(raw);
+                return serial ? `${serial.y}-${String(serial.m).padStart(2, '0')}-${String(serial.d).padStart(2, '0')}` : '';
+              }
+              const text = String(raw).trim();
+              const dayFirst = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+              if (dayFirst) {
+                const day = Number(dayFirst[1]), month = Number(dayFirst[2]), year = Number(dayFirst[3].length === 2 ? `20${dayFirst[3]}` : dayFirst[3]);
+                const parsedDate = new Date(year, month - 1, day);
+                return parsedDate.getFullYear() === year && parsedDate.getMonth() === month - 1 && parsedDate.getDate() === day ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : '';
+              }
+              const parsed = new Date(text);
+              return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0,10);
+            };
+            const rows = jsonData.map((row: any) => {
+              const credit = toAmount(findValue(row, ['credit','deposit','withdrawalcredit','cr']));
+              const debit = toAmount(findValue(row, ['debit','withdrawal','dr']));
+              const amountRaw = findValue(row, ['amount','transactionamount']);
+              const signedAmount = credit ? Math.abs(credit) : debit ? -Math.abs(debit) : toAmount(amountRaw);
+              const balance = findValue(row, ['balance','runningbalance','closingbalance','availablebalance']);
+              return {
+                row,
+                date: dateValue(row),
+                description: String(findValue(row, ['description','narration','particulars','details','transactiondetails']) || ''),
+                ref: String(findValue(row, ['refno','referenceno','reference','chequeno','chqno','transactionid']) || ''),
+                signedAmount,
+                balance: balance === '' || balance === null ? null : toAmount(balance),
+              };
+            }).filter((row: any) => row.date && (row.description || row.signedAmount !== 0));
+            if (!rows.length) throw new Error('Could not detect transaction date and amount columns. Use a statement with Date, Description/Narration, Debit/Credit or Amount, and optional Balance columns.');
+            rows.sort((a: any, b: any) => a.date.localeCompare(b.date));
+            const first = rows[0], last = rows[rows.length - 1];
+            const opening = first.balance === null ? 0 : first.balance - first.signedAmount;
+            const ending = last.balance === null ? opening + rows.reduce((sum: number, row: any) => sum + row.signedAmount, 0) : last.balance;
+            setStatementFirstDate(first.date);
+            setStatementLastDate(last.date);
+            setStatementOpeningBalance(opening);
+            setStatementEndingBalance(ending);
+            setStartDate(first.date);
+            setEndDate(last.date);
+            if (target === 'bank') {
+              const firstRow = rows[0].row || {};
+              const metadata = (aliases: string[]) => {
+                for (const row of jsonData.slice(0, 20)) {
+                  const value = findValue(row, aliases);
+                  if (value !== '' && value !== null && value !== undefined) return String(value).trim();
+                }
+                return '';
+              };
+              setNewBankName(metadata(['bankname','bank','nameofbank']) || newBankName);
+              setNewAccountHolder(metadata(['accountholder','accountholdername','customername','accountname']) || newAccountHolder);
+              setNewAccountNumber(metadata(['accountnumber','accountno','acno','a/cno']) || newAccountNumber);
+              setNewIfsc(metadata(['ifsc','ifsccode','ifsccodenumber']) || newIfsc);
+              void firstRow;
+            }
+            const transactions = rows.map((row: any) => ({
                 id: uuidv4(),
-                date: (row.Date || row.date || row.DATE) ? new Date(row.Date || row.date || row.DATE).toISOString().split('T')[0] : startDate,
-                description: row.Description || row.Narration || row.Particulars || '',
-                ref: row['Ref No'] || row.Reference || '',
-                amount: Math.abs(Number(row.Amount || row.Credit || row.Debit || 0)),
-                type: target === 'bank' ? (row.Credit ? 'Deposit' : 'Withdrawal') : (row.Credit ? 'Receipt' : 'Payment'),
+                date: row.date,
+                description: row.description,
+                ref: row.ref || `${row.date}-${Math.abs(row.signedAmount).toFixed(2)}-${uuidv4().slice(0, 8)}`,
+                amount: Math.abs(row.signedAmount),
+                type: target === 'bank' ? (row.signedAmount >= 0 ? 'Deposit' : 'Withdrawal') : (row.signedAmount >= 0 ? 'Receipt' : 'Payment'),
+                runningBalance: row.balance,
             }));
             setStagedTransactions(transactions);
-        } catch (error) { toast({ variant: 'destructive', title: 'Parsing Error' }); }
+        } catch (error: any) { toast({ variant: 'destructive', title: 'Statement Parsing Error', description: error?.message || 'Could not read this bank statement. Check its columns and file format.' }); }
     };
     reader.readAsArrayBuffer(file);
   };
@@ -344,7 +449,28 @@ Please suggest potential matched pairs, explain why they match, and point out an
     setIsSaving(true);
     try {
         if (stagingTarget === 'bank') {
+            let bankId = selectedBankId;
+            if (!bankId) {
+              const normalizedAccountNumber = newAccountNumber.trim().replace(/\s+/g, '');
+              const duplicate = normalizedAccountNumber ? bankDetails.find(account => String(account.accountNumber || '').replace(/\s+/g, '') === normalizedAccountNumber) : undefined;
+              if (duplicate) {
+                bankId = duplicate.id;
+                setSelectedBankId(duplicate.id);
+              } else {
+                if (!newBankName.trim() || !newAccountHolder.trim() || !normalizedAccountNumber || !newIfsc.trim()) {
+                  throw new Error('Enter the bank name, account holder, account number and IFSC to create a new statement-verified account.');
+                }
+                bankId = await addBankDetail({
+                  bankName: newBankName.trim(), accountHolderName: newAccountHolder.trim(), accountNumber: normalizedAccountNumber, ifscCode: newIfsc.trim().toUpperCase(), accountType: 'Current',
+                  openingBalance: statementOpeningBalance, isLocked: true, syncStatus: 'MANUAL_STATEMENT', provider: 'MANUAL', connectionStatus: 'Not Connected',
+                  statementFirstEntryDate: statementFirstDate, statementLastEntryDate: statementLastDate, statementEndingBalance,
+                  statementVerifiedAt: new Date().toISOString(), statementSourceFile: uploadedFileName || 'Bank statement',
+                } as any);
+                setSelectedBankId(bankId);
+              }
+            }
             const transactions = stagedTransactions.map(t => ({
+                bankAccountId: bankId,
                 transactionDate: new Date(t.date).toISOString(),
                 description: t.description,
                 bankReferenceNumber: t.ref || String(Math.random()),
@@ -353,16 +479,26 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 isMatched: false,
                 reconciliationItemIds: [],
             }));
+            let evidenceReference = uploadedFileUrl || '';
+            if (uploadedEvidenceFile) {
+              const safeName = uploadedEvidenceFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+              const evidencePath = `bank-statement-evidence/${currentBranchId || 'branch-unassigned'}/${Date.now()}-${safeName}`;
+              const stored = await uploadBytes(storageRef(getStorage(), evidencePath), uploadedEvidenceFile, {
+                contentType: uploadedEvidenceFile.type || 'application/octet-stream',
+                customMetadata: { branchId: currentBranchId || '', bankAccountId: bankId, uploadedBy: currentUserProfile?.displayName || currentUserProfile?.email || 'branch user' },
+              });
+              evidenceReference = await getDownloadURL(stored.ref);
+            }
             await addBankStatementUpload({
-                uploadDate: new Date().toISOString(), fileName: uploadedFileName || 'Manual Upload', fileType: 'application/xlsx',
-                fileReference: uploadedFileUrl || '', periodStartDate: new Date(startDate).toISOString(), periodEndDate: new Date(endDate).toISOString(), startingBalance: 0, endingBalance: transactions.reduce((sum, t) => sum + t.amount, 0),
+                uploadDate: new Date().toISOString(), bankAccountId: bankId, fileName: uploadedFileName || 'Manual Upload', fileType: uploadedEvidenceFile?.type || (uploadedFileName?.toLowerCase().endsWith('.csv') ? 'text/csv' : 'application/xlsx'),
+                fileReference: evidenceReference, periodStartDate: new Date(statementFirstDate || startDate).toISOString(), periodEndDate: new Date(statementLastDate || endDate).toISOString(), startingBalance: statementOpeningBalance, endingBalance: statementEndingBalance,
                 status: 'Processed'
             }, transactions);
 
             const existingCashRefs = new Set((cashBookEntries || []).map(entry => entry.internalReference).filter(Boolean));
             const journalVouchers = getStoredJournalVouchers();
             const dayBookEntries = getStoredDayBook();
-            const bankName = bankDetails.find(bank => bank.id === selectedBankId)?.bankName || 'Imported Bank Account';
+            const bankName = bankDetails.find(bank => bank.id === bankId)?.bankName || newBankName || 'Imported Bank Account';
             const preparedBy = currentUserProfile?.displayName || 'AI Accounts Import';
             const newJournalVouchers: JournalVoucher[] = [];
             const newDayBookEntries: DayBookEntry[] = [];
@@ -377,9 +513,9 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 const voucherNumber = `AI-${transaction.transactionDate.slice(0, 10).replace(/-/g, '')}-${reference.slice(-6)}`;
                 const bankEntry = {
                     id: uuidv4(),
-                    accountId: selectedBankId,
+                    accountId: bankId,
                     accountName: bankName,
-                    accountCode: selectedBankId,
+                    accountCode: bankId,
                     debit: isDeposit ? amount : 0,
                     credit: isDeposit ? 0 : amount,
                     particulars: transaction.description,
@@ -426,8 +562,8 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 });
             }
         }
-        toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Bank transactions, AI-classified vouchers, day book, and cash book records were created.' : 'Records committed to the ledger.' });
-        setStagedTransactions([]); setUploadedFileUrl(null);
+        toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Statement imported. A new account is created and locked when no account was selected; statement first/last entries set the period and balances.' : 'Records committed to the ledger.' });
+        setStagedTransactions([]); setUploadedFileUrl(null); setUploadedEvidenceFile(null);
     } catch (error) { toast({ variant: 'destructive', title: 'Save Failed' }); } finally { setIsSaving(false); }
   };
 
@@ -516,10 +652,19 @@ Please suggest potential matched pairs, explain why they match, and point out an
             <div className="grid gap-1.5 px-2 border-l">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Account Selector</Label>
                 <Select value={selectedBankId} onValueChange={setSelectedBankId}>
-                    <SelectTrigger className="w-[220px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900"><SelectValue placeholder="Select Bank..." /></SelectTrigger>
+                    <SelectTrigger className="w-[220px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900"><SelectValue placeholder="New account from statement or select bank" /></SelectTrigger>
                     <SelectContent className="rounded-2xl shadow-2xl">{bankDetails.map(b => <SelectItem key={b.id} value={b.id}>{b.bankName}</SelectItem>)}</SelectContent>
                 </Select>
             </div>
+            {!selectedBankId && (
+              <div className="grid w-full grid-cols-1 gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Bank Name</Label><Input value={newBankName} onChange={e => setNewBankName(e.target.value)} placeholder="e.g. HDFC Bank" className="h-10 rounded-xl" /></div>
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Account Holder</Label><Input value={newAccountHolder} onChange={e => setNewAccountHolder(e.target.value)} placeholder="School / Trust name" className="h-10 rounded-xl" /></div>
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Account Number</Label><Input value={newAccountNumber} onChange={e => setNewAccountNumber(e.target.value)} placeholder="Account number" className="h-10 rounded-xl" /></div>
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">IFSC</Label><Input value={newIfsc} onChange={e => setNewIfsc(e.target.value.toUpperCase())} placeholder="e.g. HDFC0001234" className="h-10 rounded-xl uppercase" /></div>
+                <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">Leave Account Selector empty to create a new bank account. Details detected in the statement will prefill these fields; confirm any missing details. The account will be locked after import.</p>
+              </div>
+            )}
             <div className="grid gap-1.5 px-2 border-l">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Period Range</Label>
                 <div className="flex items-center gap-2">
@@ -603,6 +748,35 @@ Please suggest potential matched pairs, explain why they match, and point out an
         </div>
 
         <TabsContent value="upload" className="m-0 focus-visible:ring-0">
+          {isAdmin && (
+            <Card className="mb-6 rounded-3xl border shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-xl"><ShieldCheck className="h-5 w-5 text-primary" /> Branch Statement Evidence</CardTitle>
+                <CardDescription>Review original uploaded statement evidence and the statement-reported balances submitted by each branch. These figures are evidence for review, not a live bank connection.</CardDescription>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow><TableHead>Uploaded</TableHead><TableHead>Branch</TableHead><TableHead>Account</TableHead><TableHead>Statement period</TableHead><TableHead className="text-right">Opening</TableHead><TableHead className="text-right">Closing</TableHead><TableHead>Status</TableHead><TableHead>Evidence</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {(bankStatementUploads || []).map((upload) => {
+                      const account = (bankDetails || []).find((item) => item.id === upload.bankAccountId);
+                      return <TableRow key={upload.id}>
+                        <TableCell>{upload.uploadDate ? format(new Date(upload.uploadDate), 'dd MMM yyyy') : '—'}</TableCell>
+                        <TableCell>{safeNonAdminUsers.find((user) => user.uid === upload.branchId || user.uid === upload.uploadedByUserId)?.displayName || safeNonAdminUsers.find((user) => user.uid === upload.branchId || user.uid === upload.uploadedByUserId)?.email || upload.branchId || '—'}</TableCell>
+                        <TableCell><div className="font-semibold">{account?.bankName || 'Bank account'}</div><div className="text-xs text-muted-foreground">{account?.accountNumber ? `••••${String(account.accountNumber).slice(-4)}` : upload.fileName}</div></TableCell>
+                        <TableCell className="whitespace-nowrap">{upload.periodStartDate ? format(new Date(upload.periodStartDate), 'dd MMM yyyy') : '—'} – {upload.periodEndDate ? format(new Date(upload.periodEndDate), 'dd MMM yyyy') : '—'}</TableCell>
+                        <TableCell className="text-right">{currencyFormatter.format(Number(upload.startingBalance) || 0)}</TableCell>
+                        <TableCell className="text-right font-semibold">{currencyFormatter.format(Number(upload.endingBalance) || 0)}</TableCell>
+                        <TableCell><Badge variant={upload.status === 'Processed' ? 'secondary' : 'outline'}>{upload.status}</Badge></TableCell>
+                        <TableCell>{(upload.fileReference?.startsWith('https://') || upload.fileReference?.startsWith('data:')) ? <Button size="sm" variant="outline" onClick={() => window.open(upload.fileReference, '_blank', 'noopener,noreferrer')}><FileText className="mr-1 h-4 w-4" /> View</Button> : <span className="text-xs text-muted-foreground">File reference unavailable</span>}</TableCell>
+                      </TableRow>;
+                    })}
+                    {(!bankStatementUploads || bankStatementUploads.length === 0) && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No statement evidence uploaded yet.</TableCell></TableRow>}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
           {stagedTransactions.length === 0 ? (
                 <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden group text-slate-900">
                     <div className="p-1 bg-gradient-to-br from-primary via-primary/80 to-accent animate-animated-gradient" />
@@ -648,9 +822,9 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                 </div>
                             </div>
                             {(!selectedBankId || !startDate || !endDate) && (
-                                <p className="text-xs font-black uppercase tracking-[0.2em] text-destructive animate-pulse bg-destructive/10 px-4 py-2 rounded-full border border-destructive/20 flex items-center gap-2">
+                                <p className="text-xs font-black uppercase tracking-[0.2em] text-primary bg-primary/10 px-4 py-2 rounded-full border border-primary/20 flex items-center gap-2">
                                     <AlertCircle className="w-4 h-4" /> 
-                                    Account & Period Selection Required
+                                    {selectedBankId ? "Statement period will be read from the file" : "No bank selected: a new locked account will be created from the statement"}
                                 </p>
                             )}
                         </div>
@@ -664,6 +838,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                 {stagingTarget === 'bank' ? 'Bank Import Review' : 'Office Ledger Import'}
                             </CardTitle>
                             <CardDescription className="text-sm font-medium">Verify imported data before committing. Bank imports automatically create AI-classified draft vouchers, day-book entries, and matching cash-book records.</CardDescription>
+                            {stagingTarget === 'bank' && <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening boundary · selected first date</span><strong>{statementFirstDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing boundary · selected last date</span><strong>{statementLastDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening balance</span><strong>{currencyFormatter.format(statementOpeningBalance)}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing balance</span><strong>{currencyFormatter.format(statementEndingBalance)}</strong></div></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border bg-muted/20 p-4 sm:grid-cols-2"><div className="grid gap-1"><Label>Branch-selected first entry / opening boundary</Label><Input type="date" value={startDate} min={stagedTransactions.reduce((v, row) => row.date && (!v || row.date < v) ? row.date : v, '')} max={endDate || undefined} onChange={e => setStartDate(e.target.value)} /></div><div className="grid gap-1"><Label>Branch-selected last entry / closing boundary</Label><Input type="date" value={endDate} min={startDate || undefined} max={stagedTransactions.reduce((v, row) => row.date && (!v || row.date > v) ? row.date : v, '')} onChange={e => setEndDate(e.target.value)} /></div><p className="text-xs text-muted-foreground sm:col-span-2">Choose the statement boundary dates for this account. Opening balance is derived immediately before the first selected transaction; closing balance uses the last selected running balance where available, otherwise the selected-period transaction totals. Verify these figures against the uploaded bank evidence before committing.</p></div>}
                         </div>
                         {!isAdmin && canManageBRS && (
                             <Button size="sm" className="rounded-xl font-black text-[10px] uppercase shadow-lg" onClick={addStagedRow}><Plus className="h-4 w-4 mr-2"/> Add Row</Button>
