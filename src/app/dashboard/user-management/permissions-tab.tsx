@@ -378,6 +378,7 @@ export function UserPermissionsSheet({
   const { toast } = useToast();
 
   const [activeTab, setActiveTab] = React.useState<'granular' | 'duties'>('granular');
+  const [showAdditionalPermissions, setShowAdditionalPermissions] = React.useState(false);
   const [localDuties, setLocalDuties] = React.useState<Record<string, boolean>>(user.assignedDuties || {});
   const [localPresetId, setLocalPresetId] = React.useState<string>(user.assignedPresetId || '');
   const [localSlideOverrides, setLocalSlideOverrides] = React.useState<Record<string, boolean>>({});
@@ -439,6 +440,7 @@ export function UserPermissionsSheet({
   React.useEffect(() => {
     if (!open) return;
     if (isStudentPortal) setActiveTab('granular');
+    setShowAdditionalPermissions(false);
     setLocalDuties(user.assignedDuties || {});
     setLocalPresetId(user.assignedPresetId || '');
     const userOverrides = userPermissionOverrides[user.uid] || {};
@@ -474,6 +476,15 @@ export function UserPermissionsSheet({
   // Preset Selection
   const handlePresetSelect = (presetId: string) => {
     setLocalPresetId(presetId);
+    if (presetId === 'custom_group') {
+      setShowAdditionalPermissions(true);
+      setLocalDuties({});
+      setLocalSlideOverrides({});
+      setLocalGranular(createDefaultGranularPermissions(false));
+      toast({ title: 'Custom Permission Group', description: 'Choose only the duties and slides this group needs. Use Select All where full access is intended.' });
+      return;
+    }
+    setShowAdditionalPermissions(false);
     const preset = getPresetById(presetId);
     if (preset) {
       const nextDuties = { ...preset.duties };
@@ -721,6 +732,10 @@ export function UserPermissionsSheet({
                   <SelectValue placeholder="Select an operational template..." />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl shadow-xl max-h-72">
+                  <SelectItem value="custom_group" className="text-xs py-2">
+                    <span className="font-black block">Custom Permission Group</span>
+                    <span className="text-[10px] text-muted-foreground block">Choose any duties and slides manually</span>
+                  </SelectItem>
                   {PREDEFINED_PERMISSION_PRESETS.map((p) => (
                     <SelectItem key={p.id} value={p.id} className="text-xs py-2">
                       <span className="font-black block">{p.name}</span>
@@ -945,15 +960,22 @@ export function UserPermissionsSheet({
             </div>
           ) : (
             <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-slate-50 p-4">
+                <div>
+                  <p className="text-xs font-black">Permission Group Contents</p>
+                  <p className="text-[10px] text-muted-foreground">Predefined groups show enabled permissions only. Turn on additional permissions to extend the group.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor={`show-additional-${user.uid}`} className="text-xs font-bold">Show additional permissions</Label>
+                  <Switch id={`show-additional-${user.uid}`} checked={showAdditionalPermissions} onCheckedChange={setShowAdditionalPermissions} disabled={isSaving} />
+                </div>
+              </div>
               {DUTY_CATEGORIES.filter((category) => allowedDutyCategoryIds.includes(category.id)).map((category) => {
-                // Academic duties hidden from non-teaching staff
-                if (category.id === 'academics' && !isTeacher) {
-                  return null;
-                }
-
+                if (category.id === 'academics' && !isTeacher) return null;
+                const visibleItems = category.items.filter((item) => showAdditionalPermissions || localDuties[item.id] === true);
+                if (visibleItems.length === 0) return null;
                 const catActiveCount = category.items.filter((item) => localDuties[item.id] === true).length;
                 const IconComponent = ICON_MAP[category.iconName] || LayoutGrid;
-
                 return (
                   <div key={category.id} className="rounded-2xl border p-4 space-y-3 bg-white/60">
                     <div className="flex items-center justify-between">
@@ -961,35 +983,60 @@ export function UserPermissionsSheet({
                         <IconComponent className="h-4 w-4 text-primary" />
                         <span className="font-black text-xs uppercase tracking-wider">{category.label}</span>
                       </div>
-                      <Badge variant="secondary" className="text-[9px] font-bold">
-                        {catActiveCount} / {category.items.length} Active
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary" className="text-[9px] font-bold">{catActiveCount} enabled</Badge>
+                        {showAdditionalPermissions && (
+                          <Button type="button" size="sm" variant="outline" className="h-7 text-[10px] font-bold" onClick={() => {
+                            const next = { ...localDuties };
+                            category.items.forEach((item) => { next[item.id] = true; });
+                            setLocalDuties(next);
+                          }}>Select All</Button>
+                        )}
+                      </div>
                     </div>
-
                     <div className="grid gap-2 pt-1">
-                      {category.items.map((item) => (
+                      {visibleItems.map((item) => (
                         <div key={item.id} className="flex items-center justify-between p-2 rounded-xl hover:bg-muted/40 transition-colors">
                           <div className="pr-4">
-                            <Label htmlFor={`duty-${user.uid}-${item.id}`} className="text-xs font-bold cursor-pointer block">
-                              {item.label}
-                            </Label>
+                            <Label htmlFor={`duty-${user.uid}-${item.id}`} className="text-xs font-bold cursor-pointer block">{item.label}</Label>
                             {item.description && <p className="text-[10px] text-muted-foreground">{item.description}</p>}
                           </div>
-                          <Switch
-                            id={`duty-${user.uid}-${item.id}`}
-                            checked={localDuties[item.id] === true}
-                            onCheckedChange={(checked) => {
-                              setLocalDuties((prev) => ({ ...prev, [item.id]: checked }));
-                            }}
-                            disabled={isSaving}
-                            className="data-[state=checked]:bg-primary"
-                          />
+                          <Switch id={`duty-${user.uid}-${item.id}`} checked={localDuties[item.id] === true} onCheckedChange={(checked) => {
+                            setLocalDuties((prev) => ({ ...prev, [item.id]: checked }));
+                          }} disabled={isSaving} className="data-[state=checked]:bg-primary" />
                         </div>
                       ))}
                     </div>
                   </div>
                 );
               })}
+
+              <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-black">All Sidebar Slides</CardTitle>
+                  <CardDescription className="text-xs">Every slide registered in the system is listed here for branch staff permissions, including newer slides that were missing from the old permission screen.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {STAFF_SLIDE_FEATURES.map((feature) => {
+                    const derived = deriveSlideBatchFromDuties(localDuties);
+                    const checked = Object.prototype.hasOwnProperty.call(localSlideOverrides, feature.id)
+                      ? localSlideOverrides[feature.id] === true
+                      : derived[feature.id] === true;
+                    return (
+                      <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl border p-2.5">
+                        <div className="min-w-0"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
+                        <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
+                          setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
+                        }} />
+                      </div>
+                    );
+                  })}
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides(Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, true])))} disabled={isSaving}>Enable All Slides</Button>
+                    <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides(Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, false])))} disabled={isSaving}>Disable All Slides</Button>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           )}
         </ScrollArea>
