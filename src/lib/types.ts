@@ -1118,7 +1118,7 @@ export type PurchaseOrder = {
   assignedToUserIds?: string[];
   createdAt: string;
   createdBy: string;
-  status: 'Draft' | 'Submitted' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
+  status: 'Draft' | 'Submitted' | 'With Branch Manager' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
   items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
   purpose: string;
   documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string }[];
