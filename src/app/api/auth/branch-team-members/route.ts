@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     );
     const members = new Map<string, TeamMember>();
 
-    const addMember = (id: string, raw: Record<string, any>, sourceRole?: string) => {
+    const addMember = (id: string, raw: Record<string, any>, sourceRole?: string, trustedNestedMembership = false) => {
       // Signup/onboarding has used several equivalent attribution fields over time.
       // Treat the branch's inviter/creator and assigned branch identifiers as valid
       // membership links, but never include records with no matching branch link.
@@ -54,7 +54,10 @@ export async function GET(req: Request) {
       const belongsToBranch = memberBranchValues.some((value) => normalizedRoots.has(value));
       const explicitSystemRole = String(sourceRole || raw.systemRole || raw.accountRole || '').trim().toLowerCase();
       const role = explicitSystemRole || 'user';
-      if (!belongsToBranch && !createdByThisBranch) return;
+      // A document inside users/{branchRoot}/team_members is already branch-scoped by
+      // its Firestore path. Legacy signup-code records often omit branchId/createdBy,
+      // so requiring duplicate attribution fields incorrectly hides valid accounts.
+      if (!trustedNestedMembership && !belongsToBranch && !createdByThisBranch) return;
       // Top-level teamMembers records historically store the staff designation in
       // `role` (for example "Teacher"), not the account's system role. Only enforce
       // the system-role filter when an actual account role is available.
@@ -72,7 +75,7 @@ export async function GET(req: Request) {
     // Legacy nested branch records.
     for (const snapshot of snapshots) {
       for (const document of snapshot.docs) {
-        addMember(document.id, document.data() as Record<string, any>);
+        addMember(document.id, document.data() as Record<string, any>, undefined, true);
       }
     }
 
