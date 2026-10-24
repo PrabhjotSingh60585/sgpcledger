@@ -9,9 +9,7 @@ import {
   Wallet,
   Edit,
   FileDown,
-  PlusCircle,
   Trash2,
-  HandCoins,
   AlertCircle,
   Filter,
   Star,
@@ -36,142 +34,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
-import { AddManualCreditDialog } from '@/components/bank/add-manual-credit-dialog';
 import { EditBankDetailDialog } from '@/components/my-bank-details/edit-bank-detail-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { calculateInternalLedger, evaluateFreshness } from '@/lib/bank-sync-service';
 import { format, parseISO } from 'date-fns';
-
-const bankDetailFormSchema = z.object({
-  bankName: z.string().min(1, 'Bank name is required.'),
-  accountHolderName: z.string().min(1, 'Account holder name is required.'),
-  accountNumber: z.string().min(1, 'Account number is required.'),
-  ifscCode: z.string().min(1, 'IFSC code is required.'),
-  openingBalance: z.coerce.number().optional(),
-});
-
-type BankDetailFormValues = z.infer<typeof bankDetailFormSchema>;
-
-const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-function AddBankDetailDialog() {
-  const { addBankDetail } = useData();
-  const { toast } = useToast();
-  const [open, setOpen] = React.useState(false);
-  const form = useForm<BankDetailFormValues>({
-    resolver: zodResolver(bankDetailFormSchema),
-    defaultValues: {
-      bankName: '',
-      accountHolderName: '',
-      accountNumber: '',
-      ifscCode: '',
-      openingBalance: 0,
-    },
-  });
-
-  function onSubmit(data: BankDetailFormValues) {
-    addBankDetail(data);
-    toast({ title: 'Success', description: 'Bank account has been added.' });
-    form.reset();
-    setOpen(false);
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="rounded-xl font-bold h-10 px-4">
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add New Account
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="rounded-[2rem]">
-        <DialogHeader>
-          <DialogTitle>Add Bank Account</DialogTitle>
-          <DialogDescription>
-            Enter the details of your institution bank account. This will be used for payments, audit trails, and reconciliation.
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="accountHolderName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs font-bold uppercase">Account Holder Name</FormLabel>
-                  <FormControl><Input {...field} className="rounded-xl font-medium" /></FormControl><FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="bankName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs font-bold uppercase">Bank Name</FormLabel>
-                  <FormControl><Input {...field} placeholder="e.g. Axis Bank, HDFC Bank, SBI" className="rounded-xl font-medium" /></FormControl><FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="accountNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs font-bold uppercase">Account Number</FormLabel>
-                  <FormControl><Input {...field} className="rounded-xl font-medium font-mono" /></FormControl><FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="ifscCode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs font-bold uppercase">IFSC Code</FormLabel>
-                  <FormControl><Input {...field} placeholder="e.g. UTIB0000001" className="rounded-xl font-medium font-mono uppercase" /></FormControl><FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="openingBalance"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-xs font-bold uppercase">Validated Opening Balance (₹)</FormLabel>
-                  <FormControl><Input type="number" step="0.01" {...field} className="rounded-xl font-medium" /></FormControl><FormMessage />
-                </FormItem>
-              )}
-            />
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-              <Button type="submit" className="rounded-xl font-bold">Save Account</Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 export default function MyBankDetailsPage() {
   const {
@@ -358,14 +227,11 @@ export default function MyBankDetailsPage() {
           </div>
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-0">
-            <AddManualCreditDialog
-              trigger={
-                <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-slate-200">
-                  <HandCoins className="mr-2 h-4 w-4 text-primary" /> Add Opening Credit
-                </Button>
-              }
-            />
-            <AddBankDetailDialog />
+            <Button asChild className="rounded-xl font-bold h-10 px-4">
+              <Link href="/dashboard/brs">
+                <FileDown className="mr-2 h-4 w-4" /> Import Bank Statement
+              </Link>
+            </Button>
           </div>
         )}
       </div>
