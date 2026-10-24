@@ -242,10 +242,32 @@ export function StaffVerificationDashboard() {
         verificationAuditTrail: [...(emp.verificationAuditTrail || []), auditEntry],
       });
 
-      toast({
-        title: 'Invitation Dispatched ✉️',
-        description: `Portal completion link generated and recorded for ${emp.name}.`,
-      });
+      const email = emp.officialEmail || emp.personalEmail || emp.email || '';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login/staff` : '/login/staff';
+      const inviteMessage = [
+        `Dear ${emp.name},`,
+        '',
+        'You are invited to activate your SGPC Ledger staff portal account.',
+        `Staff signup code: ${emp.signupCode || 'Use the code shown in your staff invitation'}`,
+        `Staff login portal: ${portalUrl}`,
+        '',
+        'Instructions:',
+        '1. Open the staff login portal using the link above.',
+        '2. Choose Sign Up / Activate Account.',
+        '3. Enter your invitation signup code and the email address registered with the school.',
+        '4. Verify your identity and set your password.',
+        '5. Sign in to view the staff information and services assigned to your account.',
+        'Keep this code private and contact the school office if your code is rejected.',
+      ].join('\\n');
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(inviteMessage);
+        toast({
+          title: 'Invitation Prepared',
+          description: `Invitation status recorded for ${emp.name}. Instructions ${navigator.clipboard?.writeText ? 'were copied to your clipboard' : 'are ready to share'}${email ? ` for ${email}` : ''}. No email was sent automatically by this action.`,
+        });
+      } catch {
+        toast({ title: 'Invitation Prepared', description: `Status recorded for ${emp.name}. Share the staff signup code and login instructions manually.` });
+      }
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
