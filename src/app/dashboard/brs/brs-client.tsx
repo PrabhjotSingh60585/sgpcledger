@@ -598,10 +598,19 @@ Please suggest potential matched pairs, explain why they match, and point out an
             <div className="grid gap-1.5 px-2 border-l">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Account Selector</Label>
                 <Select value={selectedBankId} onValueChange={setSelectedBankId}>
-                    <SelectTrigger className="w-[220px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900"><SelectValue placeholder="Select Bank..." /></SelectTrigger>
+                    <SelectTrigger className="w-[220px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900"><SelectValue placeholder="New account from statement or select bank" /></SelectTrigger>
                     <SelectContent className="rounded-2xl shadow-2xl">{bankDetails.map(b => <SelectItem key={b.id} value={b.id}>{b.bankName}</SelectItem>)}</SelectContent>
                 </Select>
             </div>
+            {!selectedBankId && (
+              <div className="grid w-full grid-cols-1 gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Bank Name</Label><Input value={newBankName} onChange={e => setNewBankName(e.target.value)} placeholder="e.g. HDFC Bank" className="h-10 rounded-xl" /></div>
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Account Holder</Label><Input value={newAccountHolder} onChange={e => setNewAccountHolder(e.target.value)} placeholder="School / Trust name" className="h-10 rounded-xl" /></div>
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">Account Number</Label><Input value={newAccountNumber} onChange={e => setNewAccountNumber(e.target.value)} placeholder="Account number" className="h-10 rounded-xl" /></div>
+                <div className="grid gap-1"><Label className="text-[10px] font-black uppercase tracking-widest">IFSC</Label><Input value={newIfsc} onChange={e => setNewIfsc(e.target.value.toUpperCase())} placeholder="e.g. HDFC0001234" className="h-10 rounded-xl uppercase" /></div>
+                <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">Leave Account Selector empty to create a new bank account. Details detected in the statement will prefill these fields; confirm any missing details. The account will be locked after import.</p>
+              </div>
+            )}
             <div className="grid gap-1.5 px-2 border-l">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Period Range</Label>
                 <div className="flex items-center gap-2">
@@ -730,9 +739,9 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                 </div>
                             </div>
                             {(!selectedBankId || !startDate || !endDate) && (
-                                <p className="text-xs font-black uppercase tracking-[0.2em] text-destructive animate-pulse bg-destructive/10 px-4 py-2 rounded-full border border-destructive/20 flex items-center gap-2">
+                                <p className="text-xs font-black uppercase tracking-[0.2em] text-primary bg-primary/10 px-4 py-2 rounded-full border border-primary/20 flex items-center gap-2">
                                     <AlertCircle className="w-4 h-4" /> 
-                                    Account & Period Selection Required
+                                    {selectedBankId ? "Statement period will be read from the file" : "No bank selected: a new locked account will be created from the statement"}
                                 </p>
                             )}
                         </div>
