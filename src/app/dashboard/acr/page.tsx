@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { Switch } from '@/components/ui/switch';
 import { FileText, RefreshCw, Send, CheckCircle2, Languages, Save, Paperclip, ShieldCheck, Search, Download, Printer, History, BarChart3 } from 'lucide-react';
 
 type Stage = 'branch' | 'principal' | 'assistant_director' | 'secretary' | 'approved';
@@ -38,7 +39,21 @@ const criteria = [
   ['Working knowledge of English and ability to explain concepts', 'ਅੰਗਰੇਜ਼ੀ ਦੀ ਜਾਣਕਾਰੀ ਅਤੇ ਵਿਸ਼ਿਆਂ ਨੂੰ ਸਮਝਾਉਣ ਦੀ ਸਮਰੱਥਾ'],
   ['Conducting class tests and maintaining complete records', 'ਕਲਾਸ ਟੈਸਟ ਲੈਣਾ ਅਤੇ ਰਿਕਾਰਡ ਪੂਰਾ ਰੱਖਣਾ'],
 ];
-const blankForm = () => ({ employeeId: '', employeeName: '', schoolName: '', year: new Date().getFullYear().toString(), subject: '', designation: '', employmentType: 'Regular', academicNotes: '', specialAchievements: '', extraResponsibilities: '', remarks: '', scores: Array(20).fill(''), principalRemarks: '', assistantDirectorRemarks: '', secretaryRemarks: '', evidence: [] as { name: string; url: string; note: string }[] });
+const nonTeachingCriteria = [
+  ['Quality and accuracy of assigned work', 'ਸੌਂਪੇ ਕੰਮ ਦੀ ਗੁਣਵੱਤਾ ਅਤੇ ਸਹੀਪਣ'],
+  ['Completion of tasks within deadlines', 'ਨਿਰਧਾਰਤ ਸਮੇਂ ਅੰਦਰ ਕੰਮ ਪੂਰਾ ਕਰਨਾ'],
+  ['Attendance, punctuality and regularity', 'ਹਾਜ਼ਰੀ, ਸਮੇਂ ਦੀ ਪਾਬੰਦੀ ਅਤੇ ਨਿਯਮਿਤਤਾ'],
+  ['Knowledge of job procedures and school policies', 'ਕੰਮ ਦੀਆਂ ਪ੍ਰਕਿਰਿਆਵਾਂ ਅਤੇ ਸਕੂਲ ਨੀਤੀਆਂ ਦੀ ਜਾਣਕਾਰੀ'],
+  ['Maintenance of records, registers and documentation', 'ਰਿਕਾਰਡ, ਰਜਿਸਟਰ ਅਤੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਸੰਭਾਲ'],
+  ['Communication with students, parents and colleagues', 'ਵਿਦਿਆਰਥੀਆਂ, ਮਾਪਿਆਂ ਅਤੇ ਸਹਿਕਰਮੀਆਂ ਨਾਲ ਸੰਚਾਰ'],
+  ['Professional conduct, integrity and confidentiality', 'ਪੇਸ਼ੇਵਰ ਵਿਹਾਰ, ਇਮਾਨਦਾਰੀ ਅਤੇ ਗੋਪਨੀਯਤਾ'],
+  ['Teamwork and cooperation across departments', 'ਟੀਮ ਵਰਕ ਅਤੇ ਵਿਭਾਗਾਂ ਵਿਚਕਾਰ ਸਹਿਯੋਗ'],
+  ['Care and maintenance of equipment, materials or facilities', 'ਸਾਮਾਨ, ਸਮੱਗਰੀ ਜਾਂ ਸਹੂਲਤਾਂ ਦੀ ਦੇਖਭਾਲ'],
+  ['Digital skills and use of relevant systems', 'ਡਿਜ਼ੀਟਲ ਹੁਨਰ ਅਤੇ ਸੰਬੰਧਿਤ ਪ੍ਰਣਾਲੀਆਂ ਦੀ ਵਰਤੋਂ'],
+  ['Initiative, problem-solving and adaptability', 'ਪਹਿਲਕਦਮੀ, ਸਮੱਸਿਆ ਹੱਲ ਅਤੇ ਅਨੁਕੂਲਤਾ'],
+  ['Safety, cleanliness and student support where relevant', 'ਸੁਰੱਖਿਆ, ਸਫ਼ਾਈ ਅਤੇ ਲੋੜ ਅਨੁਸਾਰ ਵਿਦਿਆਰਥੀ ਸਹਾਇਤਾ'],
+];
+const blankForm = () => ({ employeeId: '', employeeName: '', schoolName: '', year: new Date().getFullYear().toString(), subject: '', designation: '', employmentType: 'Regular', staffCategory: 'teaching', academicNotes: '', specialAchievements: '', extraResponsibilities: '', remarks: '', scores: Array(20).fill(''), principalRemarks: '', assistantDirectorRemarks: '', secretaryRemarks: '', evidence: [] as { name: string; url: string; note: string }[] });
 
 export default function ACRPerformancePage() {
   const db = useFirestore();
@@ -46,6 +61,7 @@ export default function ACRPerformancePage() {
   const { toast } = useToast();
   const { currentUser, currentUserProfile, currentBranchId, employees, branches } = useData();
   const [punjabi, setPunjabi] = React.useState(false);
+  const [includeContractType2, setIncludeContractType2] = React.useState(false);
   const [form, setForm] = React.useState<any>(blankForm());
   const [records, setRecords] = React.useState<ACRRecord[]>([]);
   const [selectedId, setSelectedId] = React.useState('');
@@ -74,7 +90,11 @@ export default function ACRPerformancePage() {
     }
   }, [db, currentUser, toast]);
   React.useEffect(() => { void loadRecords(); }, [loadRecords]);
-  const total = (form.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
+  const isNonTeaching = form.staffCategory === 'non_teaching';
+  const activeCriteria = isNonTeaching ? nonTeachingCriteria : criteria;
+  const maxScore = activeCriteria.length * 5;
+  const total = (form.scores || []).slice(0, activeCriteria.length).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
+  const isContractType2 = (value: unknown) => /contract\s*type\s*2|type\s*2/i.test(String(value || '').trim());
   const selectedRecord = records.find(r => r.id === selectedId);
   const scoreForRecord = (record: ACRRecord) => (record.form?.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
   const filteredRecords = records.filter(record => {
@@ -101,6 +121,22 @@ export default function ACRPerformancePage() {
   };
   const editable = !selectedId || (selectedRecord?.status === stage && String(selectedRecord?.status || '') !== 'approved') || (isSecretary && selectedRecord?.status === 'secretary');
   const update = (key: string, value: any) => setForm((old: any) => ({ ...old, [key]: value }));
+  const currentSchoolName = React.useMemo(() => {
+    const branch = (branches || []).find(item =>
+      item.id === currentBranchId ||
+      item.branchId === currentBranchId ||
+      item.id === currentUserProfile?.branchId ||
+      item.branchId === currentUserProfile?.branchId
+    );
+    return String(
+      branch?.branchName ||
+      (currentUserProfile as any)?.branchName ||
+      (currentUserProfile as any)?.schoolName ||
+      (currentUserProfile as any)?.subheader ||
+      currentUserProfile?.displayName ||
+      ''
+    ).trim();
+  }, [branches, currentBranchId, currentUserProfile]);
   const selectEmployee = React.useCallback((employeeId: string) => {
     const employee = (employees || []).find(item => item.id === employeeId);
     if (!employee) return;
@@ -109,18 +145,20 @@ export default function ACRPerformancePage() {
       ...old,
       employeeId: employee.id,
       employeeName: employee.name,
-      schoolName: employeeBranch?.branchName || currentUserProfile?.branchName || employee.branchCode || '',
+      schoolName: employeeBranch?.branchName || currentSchoolName || employee.branchCode || '',
       designation: employee.designation || '',
       employmentType: employee.contractType || 'Regular',
+      staffCategory: /teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? 'teaching' : 'non_teaching',
+      scores: Array(/teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? criteria : nonTeachingCriteria).length ? Array(/teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? criteria.length : nonTeachingCriteria.length).fill('') : [],
     }));
-  }, [employees, branches, currentUserProfile?.branchName]);
+  }, [employees, branches, currentSchoolName]);
   React.useEffect(() => {
     if (selectedId || form.employeeId || !employees?.length) return;
     const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     const linkedEmployee = linkedEmployeeId ? employees.find(employee => employee.id === linkedEmployeeId) : undefined;
     if (linkedEmployee || employees.length === 1) selectEmployee(linkedEmployee?.id || employees[0].id);
   }, [currentUserProfile?.employeeId, currentUserProfile?.linkedEmployeeDocId, employees, form.employeeId, selectedId, selectEmployee]);
-  const openRecord = (record: ACRRecord) => { setSelectedId(record.id); setForm({ ...blankForm(), ...(record.form || {}), employeeId: record.employeeId || record.form?.employeeId || '', employeeName: record.employeeName || record.form?.employeeName || '', schoolName: record.schoolName || record.form?.schoolName || '', year: record.year || record.form?.year || '' }); };
+  const openRecord = (record: ACRRecord) => { setSelectedId(record.id); setForm({ ...blankForm(), ...(record.form || {}), employeeId: record.employeeId || record.form?.employeeId || '', employeeName: record.employeeName || record.form?.employeeName || '', schoolName: currentSchoolName || record.schoolName || record.form?.schoolName || '', year: record.year || record.form?.year || '', staffCategory: record.form?.staffCategory || 'teaching' }); };
   const save = async (submit: boolean, finalApprove = false, assistantApprove = false) => {
     if (!db || !currentUser || !currentUserProfile) return;
     if (!form.employeeName.trim() || !form.schoolName.trim() || !form.year.trim()) {
@@ -137,7 +175,7 @@ export default function ACRPerformancePage() {
     try {
       const nextStage: Stage = finalApprove ? 'approved' : assistantApprove ? 'secretary' : submit ? (stage === 'branch' ? 'principal' : stage === 'principal' ? 'assistant_director' : stage) : stage;
       const historyEntry = { action: finalApprove ? 'Final approval' : assistantApprove ? 'Assistant Director approved and forwarded to Secretary Education' : submit ? 'Submitted' : 'Draft saved', stage, by: currentUser.uid, name: currentUserProfile.displayName || currentUser.email || '', at: new Date().toISOString() };
-      const payload = { employeeId: form.employeeId || '', employeeName: form.employeeName, schoolName: form.schoolName, year: form.year, subject: form.subject, designation: form.designation, branchId: currentBranchId || currentUserProfile.branchId || '', form, status: nextStage, currentStage: nextStage, updatedBy: currentUser.uid, updatedAt: serverTimestamp(), history: [...(existing?.history || []), historyEntry], ...(existing ? {} : { createdBy: currentUser.uid, createdAt: serverTimestamp() }) };
+      const payload = { employeeId: form.employeeId || '', employeeName: form.employeeName, schoolName: currentSchoolName || form.schoolName, year: form.year, subject: form.subject, designation: form.designation, branchId: currentBranchId || currentUserProfile.branchId || '', form: { ...form, schoolName: currentSchoolName || form.schoolName, scores: (form.scores || []).slice(0, activeCriteria.length) }, staffCategory: form.staffCategory || 'teaching', employmentType: form.employmentType || 'Regular', status: nextStage, currentStage: nextStage, updatedBy: currentUser.uid, updatedAt: serverTimestamp(), history: [...(existing?.history || []), historyEntry], ...(existing ? {} : { createdBy: currentUser.uid, createdAt: serverTimestamp() }) };
       if (selectedId) await updateDoc(doc(db, 'acrRecords', selectedId), payload);
       else { const created = await addDoc(collection(db, 'acrRecords'), payload); setSelectedId(created.id); }
       toast({ title: finalApprove ? (punjabi ? 'ਏ.ਸੀ.ਆਰ. ਮਨਜ਼ੂਰ ਹੋ ਗਈ' : 'ACR finally approved') : assistantApprove ? (punjabi ? 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਨੂੰ ਭੇਜ ਦਿੱਤਾ' : 'Assistant Director approved and forwarded to Secretary Education') : submit ? (punjabi ? 'ਅਗਲੇ ਪੱਧਰ ਨੂੰ ਭੇਜ ਦਿੱਤਾ' : 'ACR forwarded') : (punjabi ? 'ਡਰਾਫਟ ਸੰਭਾਲਿਆ ਗਿਆ' : 'Draft saved') });
@@ -155,24 +193,28 @@ export default function ACRPerformancePage() {
     </header>
     <div className="flex flex-wrap gap-2 text-sm"><Badge variant="secondary">{stage === 'branch' ? (punjabi ? 'ਸ਼ਾਖਾ' : 'Branch') : stage === 'principal' ? (punjabi ? 'ਪ੍ਰਿੰਸੀਪਲ' : 'Principal') : stage === 'assistant_director' ? (punjabi ? 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ' : 'Assistant Director') : (punjabi ? 'ਸਕੱਤਰ ਸਿੱਖਿਆ' : 'Secretary Education')}</Badge><Badge variant="outline">{labels.final}</Badge></div>
     <Card><CardHeader><CardTitle>{labels.details}</CardTitle><CardDescription>{punjabi ? 'ਅਧਿਕਾਰਤ ਏ.ਸੀ.ਆਰ. ਪ੍ਰੋਫਾਰਮਾ ਦੇ ਮੁੱਖ ਖੇਤਰ' : 'Core fields from the official ACR proforma'}</CardDescription></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
-      <label className="space-y-1 text-sm">{labels.employee}<Select value={form.employeeId || undefined} onValueChange={selectEmployee} disabled={!editable}><SelectTrigger><SelectValue placeholder="Select staff from dossier" /></SelectTrigger><SelectContent>{(employees || []).filter(employee => employee.status !== 'Inactive').map(employee => <SelectItem key={employee.id} value={employee.id}>{employee.name}{employee.employeeId ? ` · ${employee.employeeId}` : ''}</SelectItem>)}</SelectContent></Select></label>
-      <label className="space-y-1 text-sm">{labels.school}<Input value={form.schoolName} readOnly={Boolean(form.employeeId)} disabled={!editable} onChange={e => update('schoolName', e.target.value)} /></label>
+      <div className="space-y-2">
+        <label className="flex items-center gap-2 text-sm"><Switch checked={includeContractType2} onCheckedChange={setIncludeContractType2} disabled={!editable} /><span>{punjabi ? 'ACR ਵਿੱਚ Contract Type 2 ਕਰਮਚਾਰੀ ਸ਼ਾਮਲ ਕਰੋ' : 'Include Contract Type 2 staff in ACR'}</span></label>
+        <label className="space-y-1 text-sm block">{labels.employee}<Select value={form.employeeId || undefined} onValueChange={selectEmployee} disabled={!editable}><SelectTrigger><SelectValue placeholder="Select staff from dossier" /></SelectTrigger><SelectContent>{(employees || []).filter(employee => employee.status !== 'Inactive' && (includeContractType2 || !isContractType2(employee.contractType))).map(employee => <SelectItem key={employee.id} value={employee.id}>{employee.name}{employee.employeeId ? ` · ${employee.employeeId}` : ''}{employee.contractType ? ` · ${employee.contractType}` : ''}</SelectItem>)}</SelectContent></Select></label>
+      </div>
+      <label className="space-y-1 text-sm">{labels.school}<Input value={currentSchoolName || form.schoolName} readOnly disabled={!editable} onChange={e => update('schoolName', e.target.value)} /></label>
       <label className="space-y-1 text-sm">{labels.year}<Input value={form.year} disabled={!editable} onChange={e => update('year', e.target.value)} /></label>
       <label className="space-y-1 text-sm">{labels.subject}<Input value={form.subject} disabled={!editable} onChange={e => update('subject', e.target.value)} /></label>
       <label className="space-y-1 text-sm">{labels.designation}<Input value={form.designation} readOnly={Boolean(form.employeeId)} disabled={!editable} onChange={e => update('designation', e.target.value)} /></label>
-      <label className="space-y-1 text-sm">{punjabi ? 'ਨੌਕਰੀ ਦੀ ਕਿਸਮ' : 'Employment type'}<Input value={form.employmentType} disabled={!editable} onChange={e => update('employmentType', e.target.value)} /></label>
+      <label className="space-y-1 text-sm">{punjabi ? 'ਕਰਮਚਾਰੀ ਦੀ ਸ਼੍ਰੇਣੀ' : 'Staff appraisal type'}<Select value={form.staffCategory || 'teaching'} onValueChange={value => { update('staffCategory', value); update('scores', Array(value === 'non_teaching' ? nonTeachingCriteria.length : criteria.length).fill('')); }} disabled={!editable}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="teaching">{punjabi ? 'ਅਧਿਆਪਨ ਸਟਾਫ' : 'Teaching staff'}</SelectItem><SelectItem value="non_teaching">{punjabi ? 'ਗੈਰ-ਅਧਿਆਪਨ ਸਟਾਫ' : 'Non-teaching staff'}</SelectItem></SelectContent></Select></label>
+      <label className="space-y-1 text-sm">{punjabi ? 'ਕੰਟਰੈਕਟ ਦੀ ਕਿਸਮ' : 'Contract type'}<Input value={form.employmentType} readOnly disabled={!editable} /></label>
     </CardContent></Card>
-    <Card><CardHeader><CardTitle>{labels.academics}</CardTitle><CardDescription>{punjabi ? 'ਸਾਲਾਨਾ ਨਤੀਜੇ, ਪ੍ਰਾਪਤੀਆਂ ਅਤੇ ਅਕਾਦਮਿਕ ਯੋਗਦਾਨ' : 'Annual results, achievements and academic contribution'}</CardDescription></CardHeader><CardContent className="space-y-4">
-      <label className="block space-y-1 text-sm">{punjabi ? 'ਸਾਲਾਨਾ ਨਤੀਜੇ ਅਤੇ ਪੜ੍ਹਾਏ ਵਿਸ਼ੇ' : 'Annual results and subjects taught'}<Textarea disabled={!editable} value={form.academicNotes} onChange={e => update('academicNotes', e.target.value)} rows={3} /></label>
-      <label className="block space-y-1 text-sm">{punjabi ? 'ਵਿਸ਼ੇਸ਼ ਪ੍ਰਾਪਤੀਆਂ' : 'Special achievements in the subject'}<Textarea disabled={!editable} value={form.specialAchievements} onChange={e => update('specialAchievements', e.target.value)} rows={3} /></label>
-      <label className="block space-y-1 text-sm">{labels.responsibilities}<Textarea disabled={!editable} value={form.extraResponsibilities} onChange={e => update('extraResponsibilities', e.target.value)} rows={3} /></label>
+    <Card><CardHeader><CardTitle>{isNonTeaching ? (punjabi ? 'ਗੈਰ-ਅਧਿਆਪਨ ਕੰਮ ਦੀ ਕਾਰਗੁਜ਼ਾਰੀ' : 'Non-teaching work performance') : labels.academics}</CardTitle><CardDescription>{isNonTeaching ? (punjabi ? 'ਪ੍ਰਸ਼ਾਸਕੀ ਕੰਮ, ਰਿਕਾਰਡ, ਸਮੇਂ ਦੀ ਪਾਬੰਦੀ, ਸੇਵਾ ਅਤੇ ਸਹਿਯੋਗ' : 'Administrative duties, records, punctuality, service quality and teamwork') : (punjabi ? 'ਸਾਲਾਨਾ ਨਤੀਜੇ, ਪ੍ਰਾਪਤੀਆਂ ਅਤੇ ਅਕਾਦਮਿਕ ਯੋਗਦਾਨ' : 'Annual results, achievements and academic contribution')}</CardDescription></CardHeader><CardContent className="space-y-4">
+      <label className="block space-y-1 text-sm">{isNonTeaching ? (punjabi ? 'ਸਾਲਾਨਾ ਕੰਮ ਅਤੇ ਮੁੱਖ ਜ਼ਿੰਮੇਵਾਰੀਆਂ' : 'Annual work summary and key responsibilities') : (punjabi ? 'ਸਾਲਾਨਾ ਨਤੀਜੇ ਅਤੇ ਪੜ੍ਹਾਏ ਵਿਸ਼ੇ' : 'Annual results and subjects taught')}<Textarea disabled={!editable} value={form.academicNotes} onChange={e => update('academicNotes', e.target.value)} rows={3} /></label>
+      <label className="block space-y-1 text-sm">{isNonTeaching ? (punjabi ? 'ਕੰਮ ਵਿੱਚ ਸੁਧਾਰ ਅਤੇ ਵਿਸ਼ੇਸ਼ ਯੋਗਦਾਨ' : 'Process improvements and special contributions') : (punjabi ? 'ਵਿਸ਼ੇਸ਼ ਪ੍ਰਾਪਤੀਆਂ' : 'Special achievements in the subject')}<Textarea disabled={!editable} value={form.specialAchievements} onChange={e => update('specialAchievements', e.target.value)} rows={3} /></label>
+      <label className="block space-y-1 text-sm">{isNonTeaching ? (punjabi ? 'ਵਾਧੂ ਡਿਊਟੀਆਂ ਅਤੇ ਵਿਭਾਗੀ ਸਹਿਯੋਗ' : 'Additional duties and departmental support') : labels.responsibilities}<Textarea disabled={!editable} value={form.extraResponsibilities} onChange={e => update('extraResponsibilities', e.target.value)} rows={3} /></label>
     </CardContent></Card>
     <Card><CardHeader><CardTitle><Paperclip className="mr-2 inline h-5 w-5" />{punjabi ? 'ਸਬੂਤੀ ਦਸਤਾਵੇਜ਼' : 'Supporting evidence documents'}</CardTitle><CardDescription>{punjabi ? 'ਨਤੀਜੇ, ਸਰਟੀਫਿਕੇਟ, ਹਾਜ਼ਰੀ, ਪ੍ਰਾਪਤੀਆਂ ਜਾਂ ਹੋਰ ਸਹਾਇਕ ਦਸਤਾਵੇਜ਼ਾਂ ਦੇ ਲਿੰਕ ਜੋੜੋ।' : 'Attach evidence by adding a document name and a secure file URL, such as result sheets, certificates, attendance records or achievement proofs.'}</CardDescription></CardHeader><CardContent className="space-y-3">
       {(form.evidence || []).map((item: any, index: number) => <div key={index} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_1fr_1fr_auto]"><Input disabled={!editable} placeholder={punjabi ? 'ਦਸਤਾਵੇਜ਼ ਦਾ ਨਾਮ' : 'Document name'} value={item.name} onChange={e => { const evidence=[...(form.evidence||[])]; evidence[index]={...evidence[index],name:e.target.value}; update('evidence',evidence); }} /><Input disabled={!editable} placeholder={punjabi ? 'ਫਾਈਲ URL' : 'Secure file URL'} value={item.url} onChange={e => { const evidence=[...(form.evidence||[])]; evidence[index]={...evidence[index],url:e.target.value}; update('evidence',evidence); }} /><Input disabled={!editable} placeholder={punjabi ? 'ਵੇਰਵਾ' : 'Evidence note'} value={item.note} onChange={e => { const evidence=[...(form.evidence||[])]; evidence[index]={...evidence[index],note:e.target.value}; update('evidence',evidence); }} /><Button type="button" variant="outline" disabled={!editable} onClick={() => update('evidence',(form.evidence||[]).filter((_:any,i:number)=>i!==index))}>×</Button></div>)}<Button type="button" variant="outline" disabled={!editable} onClick={() => update('evidence',[...(form.evidence||[]),{name:'',url:'',note:''}])}><Paperclip className="mr-2 h-4 w-4" />{punjabi ? 'ਸਬੂਤੀ ਦਸਤਾਵੇਜ਼ ਜੋੜੋ' : 'Add evidence document'}</Button>
       {(form.evidence||[]).filter((item:any)=>item.url).map((item:any,index:number)=><p key={index} className="text-sm"><a className="text-primary underline" href={item.url} target="_blank" rel="noreferrer">{item.name || item.url}</a>{item.note ? ' — '+item.note : ''}</p>)}
     </CardContent></Card>
-    <Card><CardHeader><CardTitle>{punjabi ? 'ਭਾਗ III — ਸੰਖਿਆਤਮਕ ਮੁਲਾਂਕਣ' : 'Part III — Numerical assessment'}</CardTitle><CardDescription>{labels.score} · {labels.total}: <strong>{total}/100</strong>. The uploaded proforma also includes academic result and other contribution marks reviewed as part of the overall assessment.</CardDescription></CardHeader><CardContent className="space-y-4">
-      {criteria.map((criterion, index) => <div key={index} className="grid gap-2 border-b pb-3 md:grid-cols-[1fr_100px] md:items-center"><label className="text-sm">{index + 1}. {criterion[punjabi ? 1 : 0]}</label><Input type="number" min="0" max="5" step="1" disabled={!editable} value={form.scores[index]} onChange={e => { const scores = [...form.scores]; scores[index] = e.target.value; update('scores', scores); }} /></div>)}
+    <Card><CardHeader><CardTitle>{punjabi ? 'ਭਾਗ III — ਸੰਖਿਆਤਮਕ ਮੁਲਾਂਕਣ' : 'Part III — Numerical assessment'}</CardTitle><CardDescription>{labels.score} · {labels.total}: <strong>{total}/{maxScore}</strong>. The uploaded proforma also includes academic result and other contribution marks reviewed as part of the overall assessment.</CardDescription></CardHeader><CardContent className="space-y-4">
+      {activeCriteria.map((criterion, index) => <div key={index} className="grid gap-2 border-b pb-3 md:grid-cols-[1fr_100px] md:items-center"><label className="text-sm">{index + 1}. {criterion[punjabi ? 1 : 0]}</label><Input type="number" min="0" max="5" step="1" disabled={!editable} value={form.scores[index]} onChange={e => { const scores = [...form.scores]; scores[index] = e.target.value; update('scores', scores); }} /></div>)}
       <label className="block space-y-1 text-sm">{labels.remarks}<Textarea disabled={!editable} value={form.remarks} onChange={e => update('remarks', e.target.value)} rows={3} /></label>
     </CardContent></Card>
     {isReviewer && <Card><CardHeader><CardTitle>{punjabi ? 'ਸਮੀਖਿਆ ਅਤੇ ਟਿੱਪਣੀਆਂ' : 'Review notes'}</CardTitle></CardHeader><CardContent className="space-y-3">
@@ -219,7 +261,7 @@ export default function ACRPerformancePage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><p className="font-bold">{record.employeeName || '—'}</p><Badge variant={record.status === 'approved' ? 'default' : 'secondary'}>{record.status === 'approved' ? 'Finally approved' : 'Awaiting ' + (record.status || 'branch').replace('_', ' ')}</Badge></div>
                 <p className="text-sm text-muted-foreground">{record.schoolName || '—'} · {record.year || '—'} · {record.subject || 'No subject listed'}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>Score: <strong className="text-foreground">{recordScore}/100</strong></span><span>Criteria completed: {completedCriteria}/20</span><span>Designation: {record.designation || '—'}</span></div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>Score: <strong className="text-foreground">{recordScore}/100</strong></span><span>Criteria completed: {completedCriteria}/{(record.form?.staffCategory === 'non_teaching' ? nonTeachingCriteria : criteria).length}</span><span>Designation: {record.designation || '—'}</span></div>
               </div>
               <Button variant="outline" onClick={() => openRecord(record)}>{labels.view}</Button>
             </div>
