@@ -5070,7 +5070,7 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
 }): Promise<{ success: boolean; sentCount: number; errors: string[] }> {
   const recipients = Array.from(new Set((params.recipientEmails || [])
     .map((email) => (email || '').trim().toLowerCase())
-    .filter((email) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))));
+    .filter((email) => email.includes('@') && email.includes('.'))));
   const errors: string[] = [];
   let sentCount = 0;
   if (!recipients.length) return { success: false, sentCount: 0, errors: ['No valid recipient emails were resolved.'] };
@@ -5087,7 +5087,7 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
         <h2 style="margin:8px 0 0;font-size:22px">${escapeHtml(recordType)} Update</h2>
       </div>
       <div style="padding:24px;border:1px solid #dbe3ef;border-top:0;border-radius:0 0 12px 12px">
-        <p>A purchase request has been updated in SGPC Ledger.</p>
+        <p>A ${escapeHtml(recordType.toLowerCase())} has been updated in SGPC Ledger.</p>
         <table style="width:100%;border-collapse:collapse">
           <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Request</td><td style="padding:8px;border-bottom:1px solid #e5e7eb;font-weight:bold">${escapeHtml(params.poNumber)}</td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e5e7eb;color:#64748b">Purpose</td><td style="padding:8px;border-bottom:1px solid #e5e7eb">${escapeHtml(params.purpose)}</td></tr>
@@ -5106,7 +5106,7 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
         toEmail: email,
         subject,
         html,
-        text: `Purchase request ${params.poNumber}: ${params.purpose}; total ₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}; branch ${params.branchName || 'Not specified'}; status ${params.status}; updated by ${params.actorName || 'SGPC Ledger user'}.${params.remarks ? ` Remarks: ${params.remarks}` : ''}`,
+        text: `${recordType} ${params.poNumber}: ${params.purpose}; total ₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}; branch ${params.branchName || 'Not specified'}; status ${params.status}; updated by ${params.actorName || 'SGPC Ledger user'}.${params.remarks ? ` Remarks: ${params.remarks}` : ''}`,
         fromName: 'SGPC Ledger Procurement',
         fromEmail: 'babaajapalsingh@gmail.com',
       });
