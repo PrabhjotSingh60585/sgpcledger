@@ -134,9 +134,23 @@ export function StaffSelfServiceDashboard() {
     if (slideOverrides[featureId] === true) return true;
     return isFeatureAuthorized(featureId, currentUserProfile?.designation || matchedEmployeeInList?.designation || effectiveRole, assignedDuties);
   };
-  const canViewSalary = isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties);
+
+  // A successful signup-code redemption links the login to one staff dossier.
+  // Give that linked staff member read-only access to their own salary history,
+  // leave balances/history, and leave-request workflow by default. Explicitly
+  // revoked slide overrides still take precedence; this does not grant payroll
+  // processing, editing, or approval permissions.
+  const isLinkedStaffAccount = Boolean(
+    currentUserProfile?.linkedEmployeeDocId ||
+    (userUid && matchedEmployeeInList?.userId === userUid) ||
+    (userUid && firestoreFallbackEmployee?.userId === userUid)
+  );
+  const canViewSalary = slideOverrides.salary !== false && (
+    (isLinkedStaffAccount && !['admin', 'superadmin', 'super-admin', 'executive', 'branch', 'branch_manager'].includes(String(effectiveRole).toLowerCase())) ||
+    (isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties))
+  );
   const canViewAdvances = isSlideVisible('advance') && (assignedDuties?.canManageAdvances !== false);
-  const canViewLeaves = isSlideVisible('leave');
+  const canViewLeaves = slideOverrides.leave !== false && (isLinkedStaffAccount || isSlideVisible('leave'));
   const canViewStaffDossier =
     isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
   const canViewTimetable = isSlideVisible('timetable');
@@ -236,16 +250,26 @@ export function StaffSelfServiceDashboard() {
   // Filter salaries for this employee only.
   const mySalaries = React.useMemo(() => {
     if (!salaries) return [];
+    const employeeTokens = new Set([
+      targetEmpId,
+      currentUserProfile?.employeeId,
+      currentUserProfile?.linkedEmployeeDocId,
+      matchedEmployee?.id,
+      matchedEmployee?.employeeId,
+      matchedEmployee?.staffId,
+      matchedEmployee?.biometricId,
+      currentUserProfile?.signupCode,
+    ].map((value) => String(value || '').trim().toLowerCase()).filter(Boolean));
     return salaries
-      .filter((s) => {
-        if (targetEmpId && s.employeeId === targetEmpId) return true;
-        if (targetEmpId && (s as any).employeeId === targetEmpId) return true;
-        if (userUid && (s.employeeId === userUid || s.createdBy === userUid)) return true;
-        if (userEmail && (s as any).email?.toLowerCase() === userEmail) return true;
+      .filter((salary) => {
+        const salaryEmployeeId = String(salary.employeeId || '').trim().toLowerCase();
+        if (salaryEmployeeId && employeeTokens.has(salaryEmployeeId)) return true;
+        if (userUid && salary.employeeId === userUid) return true;
+        if (userEmail && String((salary as any).email || '').toLowerCase().trim() === userEmail) return true;
         return false;
       })
       .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
-  }, [salaries, targetEmpId, userUid, userEmail]);
+  }, [salaries, targetEmpId, currentUserProfile, matchedEmployee, userUid, userEmail]);
 
   // Staff identifier tokens to match against advance records
   const staffTokens = React.useMemo(() => {
@@ -288,16 +312,25 @@ export function StaffSelfServiceDashboard() {
   // Filter leave requests for this employee only
   const myLeaves = React.useMemo(() => {
     if (!leaveRequests) return [];
+    const employeeTokens = new Set([
+      targetEmpId,
+      currentUserProfile?.employeeId,
+      currentUserProfile?.linkedEmployeeDocId,
+      currentUserProfile?.signupCode,
+      matchedEmployee?.id,
+      matchedEmployee?.employeeId,
+      matchedEmployee?.staffId,
+      matchedEmployee?.biometricId,
+    ].map((value) => String(value || '').trim().toLowerCase()).filter(Boolean));
     return leaveRequests
-      .filter((l) => {
-        if (userUid && l.requestedBy === userUid) return true;
-        if (targetEmpId && (l as any).employeeId === targetEmpId) return true;
-        if (currentUserProfile?.employeeId && (l as any).employeeId === currentUserProfile.employeeId) return true;
-        if (currentUserProfile?.linkedEmployeeDocId && (l as any).employeeId === currentUserProfile.linkedEmployeeDocId) return true;
+      .filter((leave) => {
+        if (userUid && leave.requestedBy === userUid) return true;
+        const leaveEmployeeId = String((leave as any).employeeId || '').trim().toLowerCase();
+        if (leaveEmployeeId && employeeTokens.has(leaveEmployeeId)) return true;
         return false;
       })
       .sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime());
-  }, [leaveRequests, userUid, targetEmpId, currentUserProfile]);
+  }, [leaveRequests, userUid, targetEmpId, currentUserProfile, matchedEmployee]);
 
   // Leave balances calculation
   const leaveStats = React.useMemo(() => {
