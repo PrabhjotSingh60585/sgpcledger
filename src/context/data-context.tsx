@@ -771,7 +771,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     };
 
     void loadBranchTeamMembers();
-    return () => { cancelled = true; };
+    const handleRefreshBranchMembers = () => { void loadBranchTeamMembers(); };
+    window.addEventListener('refresh-branch-team-members', handleRefreshBranchMembers);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('refresh-branch-team-members', handleRefreshBranchMembers);
+    };
   }, [user, currentUserRole, currentUserProfile?.branchId, currentUserProfile?.branchCode]);
   const teamMembers = React.useMemo(() => {
     const membersById = new Map<string, TeamMember>();
