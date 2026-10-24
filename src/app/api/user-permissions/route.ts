@@ -325,6 +325,31 @@ export async function POST(req: Request) {
       const { enforceBoundaryConstraints, checkGranularPermission } = await import('@/lib/granular-permissions');
       let sanitizedGranular = enforceBoundaryConstraints(granularPermissions, effectiveBoundary);
 
+      // Student accounts are limited server-side to Academic Criteria and Fees Hub.
+      // Keep the existing granular submodule keys so dashboard checks remain compatible.
+      if (requestedTargetRole === 'student') {
+        Object.keys(sanitizedGranular).forEach((moduleId) => {
+          if (moduleId !== 'academics' && moduleId !== 'fees') {
+            Object.keys(sanitizedGranular[moduleId] || {}).forEach((subKey) => {
+              sanitizedGranular[moduleId][subKey] = { read: false, write: false, edit: false, submit: false, approve: false, print: false };
+            });
+          }
+        });
+        ['academics', 'fees'].forEach((moduleId) => {
+          Object.keys(sanitizedGranular[moduleId] || {}).forEach((subKey) => {
+            const permission = sanitizedGranular[moduleId][subKey];
+            permission.approve = false;
+            if (!permission.read) {
+              permission.write = false;
+              permission.edit = false;
+              permission.submit = false;
+              permission.print = false;
+            }
+            if (!permission.write) permission.submit = false;
+          });
+        });
+      }
+
       // 3. Remove Academic permissions if target user is non-teaching staff
       const targetDesig = target?.designation || (target as any)?.role || '';
       const { isTeachingStaff } = await import('@/lib/permission-presets');
