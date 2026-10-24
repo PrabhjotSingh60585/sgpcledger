@@ -52,10 +52,8 @@ function passcodeMatches(passcode: string, salt: string, expectedHash: string) {
 }
 
 function makeAccessCode(student: any) {
-  const branch = String(student.branchId || 'BRANCH').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase() || 'BRANCH';
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const random = Array.from({ length: 6 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
-  return `${branch.slice(0, 2)}${random}`;
+  return Array.from({ length: 8 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
 }
 
 async function resolveClassName(db: any, student: any) {
@@ -226,7 +224,10 @@ export async function POST(request: Request) {
       if (String(student.status || 'Active').toLowerCase() !== 'active') return NextResponse.json({ error: 'This student account is inactive.' }, { status: 403 });
       const secretSnap = await db.collection('student_portal_secrets').doc(studentDoc.id).get();
       const secret = secretSnap.exists ? secretSnap.data() || {} : {};
-      return NextResponse.json({ success: true, student: {
+      const challengeId = randomBytes(24).toString('hex');
+      const now = Date.now();
+      await db.collection('student_portal_challenges').doc(challengeId).set({ studentId: studentDoc.id, createdAtMs: now, expiresAtMs: now + 5 * 60 * 1000, attempts: 0, verified: true });
+      return NextResponse.json({ success: true, challengeId, student: {
         name: String(student.name || ''),
         className: await resolveClassName(db, student),
         fatherName: String(student.fatherName || ''),
@@ -293,8 +294,8 @@ export async function POST(request: Request) {
     if (body.action === 'verify-passcode') {
       const challengeId = String(body.challengeId || '');
       const passcode = String(body.passcode || '').trim().toUpperCase();
-      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(passcode) || !/^[a-f0-9]{48}$/.test(challengeId)) {
-        return NextResponse.json({ error: 'Enter the 8-character parent passcode.' }, { status: 400 });
+      if (!/^\\d{6}$/.test(passcode) || !/^[a-f0-9]{48}$/.test(challengeId)) {
+        return NextResponse.json({ error: 'Enter your 6-digit dashboard passcode.' }, { status: 400 });
       }
       const challengeRef = db.collection('student_portal_challenges').doc(challengeId);
       const challengeSnap = await challengeRef.get();
