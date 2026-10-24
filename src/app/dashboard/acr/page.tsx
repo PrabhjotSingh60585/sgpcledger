@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import * as XLSX from 'xlsx';
 import { Switch } from '@/components/ui/switch';
 import { FileText, RefreshCw, Send, CheckCircle2, Languages, Save, Paperclip, ShieldCheck, Search, Download, Printer, History, BarChart3 } from 'lucide-react';
 
@@ -68,6 +69,8 @@ export default function ACRPerformancePage() {
   const [busy, setBusy] = React.useState(false);
   const [recordSearch, setRecordSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('all');
+  const [staffSearch, setStaffSearch] = React.useState('');
+  const [staffCategoryFilter, setStaffCategoryFilter] = React.useState('all');
   const role = String(currentUserProfile?.role || '').toLowerCase();
   const stage: Stage = role === 'principal' ? 'principal' : role === 'assistant_director' ? 'assistant_director' : role === 'executive' ? 'secretary' : 'branch';
   const isSecretary = stage === 'secretary';
@@ -104,6 +107,100 @@ export default function ACRPerformancePage() {
     const matchesStatus = statusFilter === 'all' || (record.status || 'branch') === statusFilter;
     return matchesSearch && matchesStatus;
   });
+  const staffPerformanceRows = React.useMemo(() => {
+    const roster = (employees || []).slice();
+    return roster.map((employee: any) => {
+      const employeeRecords = records
+        .filter(record => (record.employeeId && record.employeeId === employee.id) ||
+          (!record.employeeId && String(record.employeeName || '').trim().toLowerCase() === String(employee.name || '').trim().toLowerCase()))
+        .sort((a, b) => {
+          const toTime = (value: any) => value?.toDate ? value.toDate().getTime() : value ? new Date(value).getTime() : 0;
+          return toTime(b.updatedAt) - toTime(a.updatedAt);
+        });
+      const latest = employeeRecords[0];
+      const branch = (branches || []).find((item: any) => item.id === employee.branchId || item.branchId === employee.branchId);
+      const averagePercent = employeeRecords.length
+        ? Math.round(employeeRecords.reduce((sum, record) => sum + (maxScoreForRecord(record) ? scoreForRecord(record) / maxScoreForRecord(record) * 100 : 0), 0) / employeeRecords.length)
+        : null;
+      const latestScores = (latest?.form?.scores || []).map((value: any) => value === '' || value == null ? '' : Number(value));
+      return {
+        employee,
+        branchName: branch?.branchName || branch?.name || employee.branchCode || '',
+        latest,
+        recordCount: employeeRecords.length,
+        averagePercent,
+        latestScore: latest ? scoreForRecord(latest) : null,
+        latestMax: latest ? maxScoreForRecord(latest) : null,
+        latestScores,
+        category: employee.staffCategory || employee.facultyType || latest?.form?.staffCategory || (/teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? 'Teaching' : 'Non-teaching'),
+      };
+    }).sort((a, b) => String(a.employee.name || '').localeCompare(String(b.employee.name || '')));
+  }, [employees, records, branches]);
+  const filteredStaffPerformanceRows = staffPerformanceRows.filter(row => {
+    const search = staffSearch.trim().toLowerCase();
+    const matchesSearch = !search || [
+      row.employee.name, row.employee.employeeId, row.employee.empCode, row.employee.designation,
+      row.employee.contractType, row.branchName, row.employee.email, row.employee.officialEmail,
+      row.employee.phoneNumber, row.employee.phone, row.employee.groupId
+    ].some(value => String(value || '').toLowerCase().includes(search));
+    const category = String(row.category || '').toLowerCase();
+    const matchesCategory = staffCategoryFilter === 'all' ||
+      (staffCategoryFilter === 'teaching' ? /teach|faculty/i.test(category) : !/teach|faculty/i.test(category));
+    return matchesSearch && matchesCategory;
+  });
+  const exportAllStaffPerformance = () => {
+    const headers = [
+      'Sr. No.', 'Staff ID', 'Employee Name', 'Designation', 'Department / Group ID', 'Staff Category',
+      'Contract Type', 'Employment Nature', 'Staff Status', 'School / Branch', 'Branch Code',
+      'Appointment Date', 'Joining Date', 'Official Email', 'Phone', 'Highest Qualification',
+      'Subjects', 'Previous Experience', 'Allowed CL', 'Remaining CL', 'Allowed ML', 'Remaining ML',
+      'ACR Records Count', 'Average Performance %', 'Latest ACR Year', 'Latest ACR Type',
+      'Latest ACR Score', 'Latest ACR Maximum', 'Latest ACR Performance %', 'Latest ACR Status',
+      'Latest ACR Subject', 'Latest ACR School', 'Annual Work / Academic Summary',
+      'Special Achievements / Improvements', 'Additional Responsibilities', 'Employee Remarks',
+      'Principal Remarks', 'Assistant Director Remarks', 'Secretary Education Remarks',
+      'Supporting Evidence', 'Approval / Activity History',
+      ...Array.from({ length: criteria.length }, (_, i) => 'Teaching Criterion ' + (i + 1) + ' Score'),
+      ...Array.from({ length: nonTeachingCriteria.length }, (_, i) => 'Non-teaching Criterion ' + (i + 1) + ' Score'),
+    ];
+    const rows = filteredStaffPerformanceRows.map((row, index) => {
+      const employee = row.employee;
+      const latest = row.latest;
+      const formData = latest?.form || {};
+      const scorePercent = row.latestScore !== null && row.latestMax ? Math.round(row.latestScore / row.latestMax * 100) : '';
+      const updatedAt = (value: any) => value?.toDate ? value.toDate().toISOString() : value ? String(value) : '';
+      const teachingScores = Array.from({ length: criteria.length }, (_, i) => formData.staffCategory === 'non_teaching' ? '' : (formData.scores?.[i] ?? ''));
+      const nonTeachingScores = Array.from({ length: nonTeachingCriteria.length }, (_, i) => formData.staffCategory === 'non_teaching' ? (formData.scores?.[i] ?? '') : '');
+      return [
+        index + 1, employee.employeeId || employee.empCode || employee.biometricId || '', employee.name || '',
+        employee.designation || '', employee.groupId || '', row.category || '', employee.contractType || '',
+        employee.employmentNature || employee.appointmentType || '', employee.status || '', row.branchName,
+        employee.branchCode || '', employee.appointmentDate || '', employee.joiningDate || '',
+        employee.officialEmail || employee.email || '', employee.phoneNumber || employee.phone || employee.mobileNumber || '',
+        employee.highestQualification || employee.qualificationDetails || '', (employee.subjects || []).join('; '),
+        employee.previousExperience || '', employee.allowedCL ?? '', employee.remainingCL ?? '',
+        employee.allowedML ?? '', employee.remainingML ?? '', row.recordCount, row.averagePercent ?? '',
+        latest?.year || '', formData.staffCategory || latest?.staffCategory || '', row.latestScore ?? '',
+        row.latestMax ?? '', scorePercent, latest?.status || 'No ACR', latest?.subject || '',
+        latest?.schoolName || row.branchName, formData.academicNotes || '', formData.specialAchievements || '',
+        formData.extraResponsibilities || '', formData.remarks || '', formData.principalRemarks || '',
+        formData.assistantDirectorRemarks || '', formData.secretaryRemarks || '',
+        (formData.evidence || []).map((item: any) => [item.name, item.url, item.note].filter(Boolean).join(' — ')).join(' | '),
+        (latest?.history || []).map((item: any) => [item.action, item.name, item.stage, item.at].filter(Boolean).join(' / ')).join(' | '),
+        ...teachingScores, ...nonTeachingScores,
+      ];
+    });
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    worksheet['!cols'] = headers.map((header, index) => ({
+      wch: index < 4 ? 20 : index < 12 ? 18 : index < 22 ? 16 : index < 30 ? 18 : index < 42 ? 28 : 14
+    }));
+    worksheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rows.length, 1), c: headers.length - 1 } }) };
+    worksheet['!freeze'] = { xSplit: 3, ySplit: 1, topLeftCell: 'D2', activePane: 'bottomRight', state: 'frozen' };
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Staff Performance Summary');
+    XLSX.writeFile(workbook, 'SGPC_All_Staff_Performance_Summary.xlsx');
+    toast({ title: 'Staff summary downloaded', description: rows.length + ' staff records exported to one Excel sheet.' });
+  };
   const exportRecords = () => {
     const rows = [['Employee', 'Institution', 'Year', 'Subject', 'Designation', 'Score', 'Workflow status', 'Last updated']];
     filteredRecords.forEach(record => rows.push([
@@ -224,6 +321,53 @@ export default function ACRPerformancePage() {
       {isSecretary && <Textarea value={form.secretaryRemarks} onChange={e => update('secretaryRemarks', e.target.value)} placeholder={punjabi ? 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਦੀਆਂ ਟਿੱਪਣੀਆਂ' : 'Secretary Education final remarks'} disabled={!editable} />}
     </CardContent></Card>}
     <div className="flex flex-wrap gap-2"><Button disabled={busy || !editable} variant="outline" onClick={() => void save(false)}><Save className="mr-2 h-4 w-4" />{labels.save}</Button><Button disabled={busy || !editable} onClick={() => void save(true)}><Send className="mr-2 h-4 w-4" />{labels.submit}</Button>{stage === 'assistant_director' && <Button disabled={busy || !editable} className="bg-blue-600 hover:bg-blue-700" onClick={() => void save(false, false, true)}><ShieldCheck className="mr-2 h-4 w-4" />{punjabi ? 'ਮਨਜ਼ੂਰ ਕਰਕੇ ਸਕੱਤਰ ਨੂੰ ਭੇਜੋ' : 'Approve & forward to Secretary'}</Button>}{isSecretary && <Button disabled={busy || !editable} className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void save(false, true)}><CheckCircle2 className="mr-2 h-4 w-4" />{labels.approve}</Button>}{selectedId && <Button variant="ghost" onClick={() => { setSelectedId(''); setForm(blankForm()); }}>New ACR</Button>}</div>
+    <Card className="border-violet-200">
+      <CardHeader className="gap-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-violet-600" />Overall Staff Performance Dashboard</CardTitle>
+            <CardDescription>One consolidated view of every staff dossier, latest ACR result, previous ACR count, workflow status and staff profile details. Staff without an ACR are included too.</CardDescription>
+          </div>
+          <Button onClick={exportAllStaffPerformance} disabled={staffPerformanceRows.length === 0}>
+            <Download className="mr-2 h-4 w-4" />Download All Staff Summary (.xlsx)
+          </Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Total staff in dossier</p><p className="mt-1 text-2xl font-black">{staffPerformanceRows.length}</p></div>
+          <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Staff with ACR</p><p className="mt-1 text-2xl font-black">{staffPerformanceRows.filter(row => row.recordCount > 0).length}</p></div>
+          <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">No ACR record yet</p><p className="mt-1 text-2xl font-black">{staffPerformanceRows.filter(row => row.recordCount === 0).length}</p></div>
+          <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Average latest score</p><p className="mt-1 text-2xl font-black">{(() => { const scored = staffPerformanceRows.filter(row => row.latestScore !== null && row.latestMax); return scored.length ? Math.round(scored.reduce((sum, row) => sum + (row.latestScore! / row.latestMax!) * 100, 0) / scored.length) + '%' : '—'; })()}</p></div>
+        </div>
+        <div className="grid gap-2 md:grid-cols-[1fr_220px]">
+          <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={staffSearch} onChange={e => setStaffSearch(e.target.value)} placeholder="Search staff name, ID, designation, contract or school..." /></div>
+          <Select value={staffCategoryFilter} onValueChange={setStaffCategoryFilter}><SelectTrigger><SelectValue placeholder="Filter staff category" /></SelectTrigger><SelectContent><SelectItem value="all">All staff categories</SelectItem><SelectItem value="teaching">Teaching staff</SelectItem><SelectItem value="non_teaching">Non-teaching staff</SelectItem></SelectContent></Select>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="max-h-[520px] overflow-auto rounded-xl border">
+          <table className="w-full min-w-[1050px] text-left text-sm">
+            <thead className="sticky top-0 z-10 bg-muted">
+              <tr>{['Staff ID / Name','Designation & Type','School / Branch','Contract','Latest ACR','Latest Score','All-time Avg.','Records','Status'].map(heading => <th key={heading} className="whitespace-nowrap px-3 py-3 font-semibold">{heading}</th>)}</tr>
+            </thead>
+            <tbody>
+              {filteredStaffPerformanceRows.map(row => <tr key={row.employee.id} className="border-t hover:bg-muted/40">
+                <td className="px-3 py-3"><div className="font-semibold">{row.employee.name || '—'}</div><div className="text-xs text-muted-foreground">{row.employee.employeeId || row.employee.empCode || row.employee.biometricId || 'No staff ID'}</div></td>
+                <td className="px-3 py-3"><div>{row.employee.designation || '—'}</div><div className="text-xs text-muted-foreground">{row.category || '—'}</div></td>
+                <td className="px-3 py-3">{row.branchName || '—'}</td>
+                <td className="px-3 py-3">{row.employee.contractType || 'Regular'}</td>
+                <td className="px-3 py-3">{row.latest?.year || '—'}</td>
+                <td className="px-3 py-3">{row.latestScore !== null ? <span className="font-bold">{row.latestScore}/{row.latestMax} ({Math.round(row.latestScore / (row.latestMax || 1) * 100)}%)</span> : '—'}</td>
+                <td className="px-3 py-3">{row.averagePercent === null ? '—' : row.averagePercent + '%'}</td>
+                <td className="px-3 py-3">{row.recordCount}</td>
+                <td className="px-3 py-3"><Badge variant={row.latest?.status === 'approved' ? 'default' : row.latest ? 'secondary' : 'outline'}>{row.latest?.status === 'approved' ? 'Approved' : row.latest ? 'In review' : 'No ACR'}</Badge></td>
+              </tr>)}
+              {filteredStaffPerformanceRows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">No staff match this search.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">The Excel download is a single worksheet with one row per staff member, profile details, latest ACR scores and comments, approval history, evidence references, and criterion-level marks. Sensitive government IDs and bank account details are intentionally excluded.</p>
+      </CardContent>
+    </Card>
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[
         { label: 'Total ACR records', value: records.length, note: 'All reporting years' },
