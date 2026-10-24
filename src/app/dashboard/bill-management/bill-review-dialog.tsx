@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import { FileSearch, CheckCircle, Upload, Trash2, Camera, X } from 'lucide-react';
+import { FileSearch, CheckCircle, Upload, Trash2, Camera, ScanLine, X, Loader2 } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +45,7 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
+  const [isScanning, setIsScanning] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(reviewFormSchema),
@@ -88,6 +89,33 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       });
     }
     if (event.target) event.target.value = '';
+  };
+
+  const handlePrinterScan = async (documentType: 'Final Bill Form' | 'Supporting Document') => {
+    const scanDocument = (window as any).sgpcApi?.scanDocument;
+    if (typeof scanDocument !== 'function') {
+      toast({ variant: 'destructive', title: 'Desktop Scanner Required', description: 'Use the Windows SGPC Ledger desktop app to scan from a connected printer/scanner. Web mode cannot directly access a TWAIN/WIA scanner.' });
+      return;
+    }
+    setIsScanning(true);
+    try {
+      const result = await scanDocument();
+      if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
+      append({
+        id: `review_scan_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        url: result.dataUrl,
+        fileName: result.fileName || `scanned-${documentType === 'Final Bill Form' ? 'bill' : 'letter'}-${Date.now()}.jpg`,
+        type: documentType,
+        stage: 'review',
+        uploadedAt: new Date().toISOString(),
+        uploadedBy: currentUser?.uid || '',
+      });
+      toast({ title: 'Scan Ready', description: documentType === 'Final Bill Form' ? 'Scanned bill attached for review.' : 'Scanned letter attached as a supporting document.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Scan Failed', description: error?.message || 'Could not scan from the connected printer/scanner.' });
+    } finally {
+      setIsScanning(false);
+    }
   };
 
   const handleCameraOpen = async () => {
@@ -177,6 +205,8 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
                         <div className="flex gap-2">
                             <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
                             <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-4 w-4" /> Lens</Button>
+                            <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => void handlePrinterScan('Final Bill Form')} disabled={isScanning}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}Scan Bill</Button>
+                            <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => void handlePrinterScan('Supporting Document')} disabled={isScanning}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}Scan Letter</Button>
                         </div>
                         <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,.pdf" onChange={handleFileChange} />
                     </div>
