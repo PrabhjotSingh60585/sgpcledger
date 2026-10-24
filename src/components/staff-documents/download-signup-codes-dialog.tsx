@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
-import { FileText, Download, Printer, Search, CheckSquare, Square, Filter, Loader2, Sparkles, UserCheck } from 'lucide-react';
+import { FileText, Download, Printer, Search, CheckSquare, Square, Filter, Loader2, Sparkles, UserCheck, RefreshCw } from 'lucide-react';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format } from 'date-fns';
@@ -27,7 +27,6 @@ import { generateSecurePdf } from '@/lib/secure-export';
 import { auth, firestore } from '@/firebase/firebase';
 import type { Employee } from '@/lib/types';
 import { ensureEmployeeSignupCodes, extractBranchPrefix } from '@/lib/staff-signup-codes';
-import { RefreshCw, KeyRound } from 'lucide-react';
 
 interface DownloadSignupCodesDialogProps {
   trigger?: React.ReactNode;
@@ -56,7 +55,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<Set<string>>(new Set());
 
-  const isAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || currentUserRole === 'executive';
+  const isAdmin = ['admin', 'superadmin', 'executive', 'auditor', 'developer', 'secretary_education', 'assistant_director', 'head_office'].includes(String(currentUserRole || '').toLowerCase());
   const isBranch = currentUserRole === 'branch';
   const isHR = currentUserProfile?.role === 'hr' || currentUserProfile?.role === 'payroll_officer';
 
@@ -204,7 +203,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       const result = await response.json();
       if (!response.ok || !result?.success) throw new Error(result?.error || 'Could not regenerate signup codes.');
       for (const item of (result.codes || [])) {
-        await updateEmployee(item.employeeId, { signupCode: item.signupCode, signupStatus: 'Not Registered' });
+        await updateEmployee(item.employeeId, { signupCode: item.signupCode });
       }
       toast({
         title: 'Fresh Signup Codes Generated',
