@@ -104,6 +104,38 @@ import {
   type GranularModuleDefinition
 } from '@/lib/granular-permissions';
 
+/**
+ * Least-privilege defaults for staff signup-code accounts with no saved granular
+ * permission map. Existing explicit permissions are never overwritten.
+ */
+function createStaffSelfServiceDefaults(isTeacher: boolean): GranularPermissionMap {
+  const permissions = createDefaultGranularPermissions(false);
+  const enable = (
+    moduleId: string,
+    subModuleId: string,
+    actions: Partial<ReadWriteEditPermissions & { submit: boolean; approve: boolean; print: boolean }>
+  ) => {
+    const current = permissions[moduleId]?.[subModuleId];
+    if (current) permissions[moduleId][subModuleId] = { ...current, ...actions };
+  };
+
+  // Staff can view their own payslips only; no payroll editing or salary configuration.
+  enable('salary', 'reports', { read: true, print: true });
+  // Staff can submit and view leave requests and view their leave balance/register.
+  enable('leaves', 'applications', { read: true, write: true, submit: true, print: true });
+  enable('leaves', 'register', { read: true, print: true });
+  // Self-service profile requests only; no HR credential verification or administration.
+  enable('hr', 'self_service', { read: true, write: true, edit: true, submit: true });
+
+  // Teaching staff receive academic workspace access; non-teaching staff do not.
+  if (isTeacher) {
+    (permissions.academics ? Object.keys(permissions.academics) : []).forEach((subModuleId) => {
+      enable('academics', subModuleId, { read: true, write: true, edit: true, submit: true, print: true });
+    });
+  }
+  return permissions;
+}
+
 const ICON_MAP: Record<string, React.ElementType> = {
   LayoutGrid,
   Wallet,
@@ -383,7 +415,8 @@ export function UserPermissionsSheet({
   const [localPresetId, setLocalPresetId] = React.useState<string>(user.assignedPresetId || '');
   const [localSlideOverrides, setLocalSlideOverrides] = React.useState<Record<string, boolean>>({});
   const [localGranular, setLocalGranular] = React.useState<GranularPermissionMap>(() => {
-    return user.granularPermissions || createDefaultGranularPermissions(false);
+    const teacher = isTeachingStaff(user.designation || user.role);
+    return user.granularPermissions || createStaffSelfServiceDefaults(teacher);
   });
 
   const [isSaving, setIsSaving] = React.useState(false);
@@ -446,7 +479,8 @@ export function UserPermissionsSheet({
     const userOverrides = userPermissionOverrides[user.uid] || {};
     setLocalSlideOverrides(userOverrides);
 
-    const baseGranular = user.granularPermissions || createDefaultGranularPermissions(false);
+    const teacher = isTeachingStaff(user.designation || user.role);
+    const baseGranular = user.granularPermissions || createStaffSelfServiceDefaults(teacher);
     setLocalGranular(enforceBoundaryConstraints(baseGranular, branchBoundary));
   }, [user, userPermissionOverrides, branchBoundary, open, isStudentPortal]);
 
