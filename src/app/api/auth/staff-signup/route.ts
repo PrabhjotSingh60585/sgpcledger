@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 import { firebaseConfig } from '@/firebase/config';
 import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
+import { isTeachingStaff } from '@/lib/permission-presets';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -501,9 +502,37 @@ export async function POST(req: Request) {
         onboardedAt: nowIso,
       });
 
-      // Inherit branch-assigned permissions configured on the Staff Dossier / Roster record
-      const inheritedAssignedDuties = latestEmp.assignedDuties || employeeData.assignedDuties || {};
-      const inheritedPresetId = latestEmp.assignedPresetId || employeeData.assignedPresetId || null;
+      // Every signup-code staff account receives a safe self-service baseline.
+      // Existing explicit dossier assignments are merged last, so branch-authorized
+      // false values can still revoke a default. These are not payroll/admin rights.
+      const defaultStaffDuties: Record<string, boolean> = {
+        canAccessDashboard: true,
+        canAccessHelp: true,
+        canAccessSettings: true,
+        canViewLeaveHistory: true,
+        canRequestStaffProfileUpdates: true,
+      };
+      const staffDesignation = String(latestEmp.designation || employeeData.designation || '').trim();
+      if (isTeachingStaff(staffDesignation)) {
+        Object.assign(defaultStaffDuties, {
+          canManageTimetable: true,
+          canManageDigitalDiary: true,
+          canManageStudentAttendance: true,
+          canManageAcademicPlanner: true,
+          canManageELearning: true,
+          canCreateBatchModules: true,
+          canManageStudentRanking: true,
+          canIssueIdCards: true,
+          canIssueBusPasses: true,
+          canIssueCertificates: true,
+        });
+      }
+      const inheritedAssignedDuties = {
+        ...defaultStaffDuties,
+        ...(employeeData.assignedDuties || {}),
+        ...(latestEmp.assignedDuties || {}),
+      };
+      const inheritedPresetId = latestEmp.assignedPresetId || employeeData.assignedPresetId || 'general_staff';
       const inheritedGranular = latestEmp.granularPermissions || employeeData.granularPermissions || null;
 
       // Create / update user document
