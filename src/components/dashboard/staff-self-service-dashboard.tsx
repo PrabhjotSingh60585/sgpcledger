@@ -149,10 +149,18 @@ export function StaffSelfServiceDashboard() {
     (isLinkedStaffAccount && !['admin', 'superadmin', 'super-admin', 'executive', 'branch', 'branch_manager'].includes(String(effectiveRole).toLowerCase())) ||
     (isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties))
   );
-  const canViewAdvances = isSlideVisible('advance') && (assignedDuties?.canManageAdvances !== false);
+  // Linked staff can see and submit their own advance requests without receiving
+  // the branch's advance-management, disbursement, or settlement privileges.
+  const canViewAdvances =
+    slideOverrides.advance !== false &&
+    assignedDuties?.canManageAdvances !== false &&
+    (isLinkedStaffAccount || isSlideVisible('advance'));
   const canViewLeaves = slideOverrides.leave !== false && (isLinkedStaffAccount || isSlideVisible('leave'));
+  // Profile completion is a staff self-service capability, not HR administration.
   const canViewStaffDossier =
-    isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
+    slideOverrides.staff_dossiers !== false &&
+    assignedDuties?.canRequestStaffProfileUpdates !== false &&
+    (isLinkedStaffAccount || isSlideVisible('staff_dossiers'));
   const canViewTimetable = isSlideVisible('timetable');
   const canViewDiary = isSlideVisible('digital_diary');
   const canViewIdCards = isSlideVisible('id_cards');
