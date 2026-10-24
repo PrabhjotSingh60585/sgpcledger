@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import Image from 'next/image';
+import { sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -59,35 +60,71 @@ const AttachmentsCell = ({ expense }: { expense: Expense }) => {
 
 
 const ActionsCell = ({ expense }: { expense: Expense }) => {
-  const { currentUserRole, updateExpenseStatus } = useData();
+  const { currentUserRole, currentUser, currentUserProfile, allUsers, branches, updateExpenseStatus } = useData();
+  const role = String(currentUserRole || '').toLowerCase();
+  const billNumber = expense.billNo || `BILL-${expense.id.slice(0, 8).toUpperCase()}`;
+  const branchName = (branches || []).find((branch: any) => branch.id === expense.branchId)?.name || expense.branchId || 'Branch';
 
-  const handleAction = (newStatus: any) => {
-    // In a real app, this would call a function in useData context
-    // updateExpenseStatus(expense.id, expense.userId, newStatus);
-    console.log(`Action: ${newStatus} on expense ${expense.id}`);
+  const notifyBillStatus = async (status: string, remarks?: string) => {
+    const profiles = (allUsers || []) as any[];
+    const creator = profiles.find((profile) => profile.uid === expense.createdBy || profile.id === expense.createdBy || profile.uid === expense.userId);
+    const branchRecipients = profiles.filter((profile) =>
+      String(profile.role || '').toLowerCase() === 'branch' &&
+      (profile.branchId === expense.branchId || profile.branchCode === expense.branchId)
+    );
+    const auditorRecipients = profiles.filter((profile) =>
+      ['admin', 'auditor', 'executive', 'superadmin', 'accountant'].includes(String(profile.role || '').toLowerCase())
+    );
+    const recipients = [creator, ...branchRecipients, ...auditorRecipients]
+      .map((profile) => profile?.email || profile?.officialEmail)
+      .filter((email): email is string => typeof email === 'string' && email.includes('@'));
+    try {
+      const result = await sendPurchaseOrderStatusNotificationAction({
+        recipientEmails: recipients,
+        poNumber: billNumber,
+        purpose: expense.description || 'Bill / expense approval',
+        totalAmount: expense.amount || 0,
+        status,
+        recordType: 'Bill / Expense',
+        branchName,
+        actorName: currentUserProfile?.name || currentUser?.email || 'SGPC Ledger user',
+        remarks,
+      });
+      if (!result.success) console.warn('[Bill Status Notification]:', result.errors);
+    } catch (error) {
+      console.warn('[Bill Status Notification]:', error);
+    }
   };
 
-  // Placeholder for real action buttons
-  const getActions = () => {
-    switch (currentUserRole as string) {
-      case 'user':
-        if ((expense.status as string) === 'Draft') return <Button size="sm" onClick={() => handleAction('With Storekeeper')}>Submit to Storekeeper</Button>;
-        return null;
-      case 'storekeeper':
-        if ((expense.status as string) === 'With Storekeeper') return <Button size="sm" onClick={() => handleAction('With Accountant')}>Submit to Accountant</Button>;
-        return null;
-      case 'accountant':
-        if ((expense.status as string) === 'With Accountant') return <Button size="sm" onClick={() => handleAction('With Branch Manager')}>Forward to Branch</Button>;
-        return null;
-      case 'branch':
-        if ((expense.status as string) === 'With Branch Manager') return <Button size="sm" onClick={() => handleAction('With Admin')}>Submit to Admin</Button>;
-        return null;
-      case 'admin':
-        if ((expense.status as string) === 'With Admin') return <Button size="sm" onClick={() => handleAction('Approved')}>Approve</Button>;
-        return null;
-      default:
-        return null;
+  const handleAction = async (newStatus: Expense['status'], remarks?: string) => {
+    try {
+      await updateExpenseStatus(expense.id, expense.userId, newStatus);
+      await notifyBillStatus(newStatus, remarks);
+    } catch (error) {
+      console.error('[Bill Approval Workflow]:', error);
     }
+  };
+
+  const getActions = () => {
+    if (role === 'user' && expense.status === 'Draft') {
+      return <Button size="sm" onClick={() => void handleAction('With Accountant')}>Submit to Auditor</Button>;
+    }
+    if (['accountant', 'admin', 'executive'].includes(role) && expense.status === 'With Accountant') {
+      return <div className="flex justify-end gap-2">
+        <Button size="sm" onClick={() => void handleAction('With Branch Manager')}>Forward to Branch</Button>
+        <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Returned / rejected during auditor review.')}>Reject</Button>
+      </div>;
+    }
+    if (role === 'branch' && expense.status === 'With Branch Manager') {
+      return <div className="flex justify-end gap-2">
+        <Button size="sm" onClick={() => void handleAction('Approved')}>Approve</Button>
+        <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected by Branch approval authority.')}>Reject</Button>
+      </div>;
+    }
+    if (role === 'admin' && expense.status === 'Approved') {
+      return <Badge variant="outline">Approved</Badge>;
+    }
+    return null;
   };
 
   return <div className="text-right">{getActions()}</div>;
