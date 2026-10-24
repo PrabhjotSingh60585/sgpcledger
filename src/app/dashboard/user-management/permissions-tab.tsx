@@ -851,6 +851,25 @@ export function UserPermissionsSheet({
             </div>
           ) : activeTab === 'granular' ? (
             <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-slate-50 p-4">
+                <div>
+                  <p className="text-xs font-black">Selected Module Permissions</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {showAdditionalPermissions
+                      ? 'Showing all modules allowed for this portal. Unselected modules remain disabled until you enable specific actions.'
+                      : 'Showing only modules enabled by the selected preset. Turn on additional permissions to view other available modules.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor={`show-additional-granular-${user.uid}`} className="text-xs font-bold">Show additional permissions</Label>
+                  <Switch
+                    id={`show-additional-granular-${user.uid}`}
+                    checked={showAdditionalPermissions}
+                    onCheckedChange={setShowAdditionalPermissions}
+                    disabled={isSaving}
+                  />
+                </div>
+              </div>
               <div className="p-3 bg-muted/40 rounded-2xl flex items-center justify-between text-xs font-bold text-slate-700">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50">Read = View Only</Badge>
