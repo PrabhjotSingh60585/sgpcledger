@@ -407,7 +407,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 id: uuidv4(),
                 date: row.date,
                 description: row.description,
-                ref: row.ref || `${row.date}-${Math.abs(row.signedAmount).toFixed(2)}`,
+                ref: row.ref || `${row.date}-${Math.abs(row.signedAmount).toFixed(2)}-${uuidv4().slice(0, 8)}`,
                 amount: Math.abs(row.signedAmount),
                 type: target === 'bank' ? (row.signedAmount >= 0 ? 'Deposit' : 'Withdrawal') : (row.signedAmount >= 0 ? 'Receipt' : 'Payment'),
                 runningBalance: row.balance,
@@ -444,6 +444,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
               }
             }
             const transactions = stagedTransactions.map(t => ({
+                bankAccountId: bankId,
                 transactionDate: new Date(t.date).toISOString(),
                 description: t.description,
                 bankReferenceNumber: t.ref || String(Math.random()),
@@ -453,7 +454,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 reconciliationItemIds: [],
             }));
             await addBankStatementUpload({
-                uploadDate: new Date().toISOString(), fileName: uploadedFileName || 'Manual Upload', fileType: 'application/xlsx',
+                uploadDate: new Date().toISOString(), bankAccountId: bankId, fileName: uploadedFileName || 'Manual Upload', fileType: uploadedFileName?.toLowerCase().endsWith('.csv') ? 'text/csv' : 'application/xlsx',
                 fileReference: uploadedFileUrl || '', periodStartDate: new Date(statementFirstDate || startDate).toISOString(), periodEndDate: new Date(statementLastDate || endDate).toISOString(), startingBalance: statementOpeningBalance, endingBalance: statementEndingBalance,
                 status: 'Processed'
             }, transactions);
