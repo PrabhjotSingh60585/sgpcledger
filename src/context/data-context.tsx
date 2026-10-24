@@ -195,7 +195,7 @@ interface DataContextType {
   getUserName: (userId: string) => string;
   getGroupName: (groupId?: string) => string;
   getShiftName: (shiftId?: string) => string;
-  addBankDetail: (detail: Omit<BankDetail, 'id' | 'userId' | 'branchId'>) => Promise<void>;
+  addBankDetail: (detail: Omit<BankDetail, 'id' | 'userId' | 'branchId'>) => Promise<string>;
   updateBankDetail: (id: string, detail: Partial<Omit<BankDetail, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
   deleteBankDetail: (id: string) => Promise<void>;
   addEmployeesBatch: (employees: Omit<Employee, 'id'>[]) => Promise<void>;
@@ -1887,7 +1887,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteExpense = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); }, [db, branchRootId]);
   const clearAllUtilizedAmounts = React.useCallback(async () => { if (db && branchRootId && parties) { const batch = writeBatch(db); parties.forEach(p => batch.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: 0 })); await batch.commit(); } }, [db, branchRootId, parties]);
 
-  const addBankDetail = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'bank_details', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const addBankDetail = React.useCallback(async (d: any): Promise<string> => { if (!user || !db || !branchRootId) throw new Error('Bank account could not be created: branch session unavailable.'); const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'bank_details', id), { ...d, id, userId: user.uid, branchId: branchRootId }); return id; }, [user, db, branchRootId]);
   const updateBankDetail = React.useCallback(async (id: string, d: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'bank_details', id), d); }, [db, branchRootId]);
   const deleteBankDetail = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'bank_details', id)); }, [db, branchRootId]);
 
@@ -3019,7 +3019,7 @@ const defaultFallbackContext: DataContextType = {
   getUserName: () => '',
   getGroupName: () => '',
   getShiftName: () => '',
-  addBankDetail: async () => {},
+  addBankDetail: async () => '',
   updateBankDetail: async () => {},
   deleteBankDetail: async () => {},
   addEmployeesBatch: async () => {},
