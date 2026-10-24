@@ -188,6 +188,9 @@ export function UserManagementClient() {
   const handleRefreshStaffDirectory = React.useCallback(async () => {
     setIsRefreshingDirectory(true);
     setRefreshKey((prev) => prev + 1);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('refresh-branch-team-members'));
+    }
     toast({
       title: 'Refreshing Staff Directory ⚡',
       description: 'Synchronizing real-time branch accounts and staff credentials...',
