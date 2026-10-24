@@ -23,7 +23,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import Image from 'next/image';
 import { CreatePurchaseEntryDialog } from './create-purchase-entry-dialog';
 import { AssignBudgetDialog } from './assign-budget-dialog';
-import { sendPOBranchAuthorizedNotificationAction } from '@/app/actions';
+import { sendPOBranchAuthorizedNotificationAction, sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
 import { ReceiveStoreItemsDialog } from './receive-store-items-dialog';
 import { BillReviewDialog } from './bill-review-dialog';
 import { FinalApprovalDialog } from './final-approval-dialog';
@@ -40,7 +40,7 @@ const UserNameCell = ({ userId }: { userId: string }) => {
 export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
 
   const ActionsCell = ({ row }: { row: { original: PurchaseOrder } }) => {
-    const { updatePurchaseOrder, deletePurchaseOrder, currentUserRole, currentUser, currentUserProfile, executeSecureAction } = useData();
+    const { updatePurchaseOrder, deletePurchaseOrder, currentUserRole, currentUser, currentUserProfile, executeSecureAction, allUsers, branches } = useData();
     const po = row.original;
     const isBranch = currentUserRole === 'branch';
     const isAdmin = currentUserRole === 'admin';
@@ -53,29 +53,77 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
     const canBillReview = can('canAccessBillReview');
     const canPayment = can('canRecordPayments');
 
+    const poNumber = `PO-${po.id.slice(0, 8).toUpperCase()}`;
+    const totalAmount = po.items?.reduce((sum, item) => sum + (item.estimatedAmount || 0), 0) || 0;
+    const branchName = (branches || []).find((branch: any) => branch.id === po.branchId)?.name || po.branchId || 'Branch';
+
+    const notifyPOStatus = async (status: string, remarks?: string) => {
+        const profiles = (allUsers || []) as any[];
+        const creator = profiles.find((profile) => profile.uid === po.createdBy || profile.id === po.createdBy);
+        const branchRecipients = profiles.filter((profile) =>
+            String(profile.role || '').toLowerCase() === 'branch' &&
+            (profile.branchId === po.branchId || profile.branchCode === po.branchId)
+        );
+        const auditorRecipients = profiles.filter((profile) =>
+            ['admin', 'auditor', 'executive', 'superadmin'].includes(String(profile.role || '').toLowerCase())
+        );
+        const recipients = [creator, ...branchRecipients, ...auditorRecipients]
+            .map((profile) => profile?.email || profile?.officialEmail)
+            .filter((email): email is string => typeof email === 'string' && email.includes('@'));
+        try {
+            const result = await sendPurchaseOrderStatusNotificationAction({
+                recipientEmails: recipients,
+                poNumber,
+                purpose: po.purpose || 'Institutional purchase request',
+                totalAmount,
+                status,
+                branchName,
+                actorName: currentUserProfile?.name || currentUser?.email || 'SGPC Ledger user',
+                remarks,
+            });
+            if (!result.success) console.warn('[PO Status Notification]:', result.errors);
+        } catch (error) {
+            console.warn('[PO Status Notification]:', error);
+        }
+    };
+
     const handleSubmit = () => {
-        updatePurchaseOrder(po.id, po.branchId, { status: 'Submitted' });
-    }
+        updatePurchaseOrder(po.id, po.branchId, { status: 'Submitted' })
+            .then(() => notifyPOStatus('Submitted for Branch / Auditor Review'))
+            .catch((error: any) => console.error('[PO Submit]:', error));
+    };
 
     const handleApprove = () => {
-        const total = po.items?.reduce((sum, item) => sum + (item.estimatedAmount || 0), 0) || 0;
         executeSecureAction(
             'procurementPOApproval',
             {
                 title: 'Purchase Order Approval Authorization',
-                description: `Authorizing Purchase Order #${po.id.slice(0, 8)} (${po.purpose}) for ₹${total.toLocaleString('en-IN')}.`,
+                description: `Authorizing Purchase Order #${po.id.slice(0, 8)} (${po.purpose}) for ₹${totalAmount.toLocaleString('en-IN')}.`,
             },
             () => {
-                updatePurchaseOrder(po.id, po.branchId, { status: 'Approved by Branch' });
-                sendPOBranchAuthorizedNotificationAction({
-                    poNumber: `PO-${po.id.slice(0, 8).toUpperCase()}`,
-                    vendorName: po.purpose || 'Institutional Procurement',
-                    totalAmount: total,
-                    authorizedBy: 'Branch Incharge',
-                }).catch(err => console.warn('[PO Branch Authorized Notice]:', err));
+                updatePurchaseOrder(po.id, po.branchId, { status: 'Approved by Branch' })
+                    .then(async () => {
+                        await Promise.all([
+                            notifyPOStatus('Approved by Branch; forwarded for Auditor / Secretariat review'),
+                            sendPOBranchAuthorizedNotificationAction({
+                                poNumber,
+                                vendorName: po.purpose || 'Institutional Procurement',
+                                totalAmount,
+                                authorizedBy: currentUserProfile?.name || 'Branch Incharge',
+                                branchName,
+                            }).catch(err => console.warn('[PO Branch Authorized Notice]:', err)),
+                        ]);
+                    })
+                    .catch((error: any) => console.error('[PO Branch Approval]:', error));
             }
         );
-    }
+    };
+
+    const handleReject = (status: 'Rejected by Branch' | 'Rejected by Admin', remarks: string) => {
+        updatePurchaseOrder(po.id, po.branchId, { status })
+            .then(() => notifyPOStatus(status, remarks))
+            .catch((error: any) => console.error('[PO Rejection]:', error));
+    };
 
     const handleDelete = () => {
         deletePurchaseOrder(po.id, po.branchId);
@@ -100,7 +148,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                                 <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => updatePurchaseOrder(po.id, po.branchId, { status: 'Rejected by Admin' })} className="rounded-2xl font-black bg-red-600 text-white shadow-lg">Execute Rejection</AlertDialogAction>
+                                <AlertDialogAction onClick={() => handleReject('Rejected by Admin', 'Rejected during Auditor / Admin review. Please contact the approving authority for details.')} className="rounded-2xl font-black bg-red-600 text-white shadow-lg">Execute Rejection</AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
@@ -132,7 +180,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => updatePurchaseOrder(po.id, po.branchId, { status: 'Rejected by Branch' })} className="rounded-2xl font-black bg-destructive text-white shadow-lg">Terminate PO</AlertDialogAction>
+                            <AlertDialogAction onClick={() => handleReject('Rejected by Branch', 'Rejected by the Branch approval authority. Please review the request and remarks.')} className="rounded-2xl font-black bg-destructive text-white shadow-lg">Terminate PO</AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
