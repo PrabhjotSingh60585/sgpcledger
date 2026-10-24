@@ -53,8 +53,9 @@ function passcodeMatches(passcode: string, salt: string, expectedHash: string) {
 
 function makeAccessCode(student: any) {
   const branch = String(student.branchId || 'BRANCH').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase() || 'BRANCH';
-  const random = randomBytes(5).toString('hex').toUpperCase();
-  return `STU-${branch}-${random}`;
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const random = Array.from({ length: 6 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
+  return `${branch.slice(0, 2)}${random}`;
 }
 
 async function resolveClassName(db: any, student: any) {
@@ -148,13 +149,11 @@ export async function POST(request: Request) {
         const studentRef = item.ref;
         const student = item.data;
         const accessCode = cleanCode(student.studentAccessCode) || makeAccessCode(student);
-        const parentPasscode = makeParentPasscode();
-        const hashed = hashPasscode(parentPasscode);
         batch.set(db.collection('student_portal_secrets').doc(studentId), {
           studentId,
           branchId: student.branchId || '',
-          passcodeSalt: hashed.salt,
-          passcodeHash: hashed.hash,
+          passcodeSalt: '',
+          passcodeHash: '',
           failedAttempts: 0,
           lockedUntilMs: 0,
           updatedAt: new Date().toISOString(),
@@ -196,7 +195,7 @@ export async function POST(request: Request) {
         }, { merge: true });
         batch.set(studentRef, {
           studentAccessCode: accessCode,
-          parentPasscodeSet: true,
+          parentPasscodeSet: false,
           portalUserId: authUser.uid,
           portalCredentialsUpdatedAt: new Date().toISOString(),
         }, { merge: true });
@@ -209,11 +208,48 @@ export async function POST(request: Request) {
           admissionNo: String(student.admissionNo || ''),
           branchName: String(student.branchName || staff.profile.branchName || ''),
           accessCode,
-          parentPasscode,
         });
       }
       await batch.commit();
       return NextResponse.json({ success: true, records });
+    }
+
+    // Look up a student from the short access code and return only the details needed for confirmation.
+    if (body.action === 'lookup-code') {
+      const code = cleanCode(body.code);
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
+        return NextResponse.json({ error: 'Enter the 8-character student access code.' }, { status: 400 });
+      }
+      const studentDoc = await findStudent(db, code);
+      if (!studentDoc) return NextResponse.json({ error: 'Student access code was not found. Contact your school branch.' }, { status: 404 });
+      const student = studentDoc.data() || {};
+      if (String(student.status || 'Active').toLowerCase() !== 'active') return NextResponse.json({ error: 'This student account is inactive.' }, { status: 403 });
+      const secretSnap = await db.collection('student_portal_secrets').doc(studentDoc.id).get();
+      const secret = secretSnap.exists ? secretSnap.data() || {} : {};
+      return NextResponse.json({ success: true, student: {
+        name: String(student.name || ''),
+        className: await resolveClassName(db, student),
+        fatherName: String(student.fatherName || ''),
+        admissionNo: String(student.admissionNo || ''),
+      }, passcodeSet: Boolean(secret.passcodeHash && secret.passcodeSalt) });
+    }
+
+    // Parents create their own dashboard passcode on first setup; no separate parent code is issued.
+    if (body.action === 'setup-passcode') {
+      const code = cleanCode(body.code);
+      const passcode = String(body.passcode || '');
+      const confirmPasscode = String(body.confirmPasscode || '');
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) return NextResponse.json({ error: 'Enter a valid student access code.' }, { status: 400 });
+      if (!/^\\d{6}$/.test(passcode) || passcode !== confirmPasscode) return NextResponse.json({ error: 'Create and confirm the same 6-digit passcode.' }, { status: 400 });
+      const studentDoc = await findStudent(db, code);
+      if (!studentDoc || String(studentDoc.data()?.status || 'Active').toLowerCase() !== 'active') return NextResponse.json({ error: 'Student access code could not be verified.' }, { status: 400 });
+      const secretRef = db.collection('student_portal_secrets').doc(studentDoc.id);
+      const existing = await secretRef.get();
+      if (existing.exists && existing.data()?.passcodeHash) return NextResponse.json({ error: 'A passcode is already set. Enter it to sign in or ask your branch to reset access.' }, { status: 409 });
+      const hashed = hashPasscode(passcode);
+      await secretRef.set({ studentId: studentDoc.id, branchId: studentDoc.data()?.branchId || '', passcodeSalt: hashed.salt, passcodeHash: hashed.hash, failedAttempts: 0, lockedUntilMs: 0, updatedAt: new Date().toISOString() }, { merge: true });
+      await studentDoc.ref.set({ parentPasscodeSet: true, portalCredentialsUpdatedAt: new Date().toISOString() }, { merge: true });
+      return NextResponse.json({ success: true });
     }
 
     // Step 2: validate identity details after the parent has entered the access code.
