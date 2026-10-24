@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import type { TeamMember } from '@/lib/types';
 
@@ -144,7 +144,9 @@ export async function GET(req: Request) {
       const employeeEmail = String(employee.email || employee.emailAddress || '').trim().toLowerCase();
       if (!uid && employeeEmail) {
         try {
-          const authRecord = await (await import('firebase-admin/auth')).getAuth().getUserByEmail(employeeEmail);
+          const adminAuth = getAdminAuth();
+          if (!adminAuth) continue;
+          const authRecord = await adminAuth.getUserByEmail(employeeEmail);
           uid = authRecord.uid;
         } catch {
           // No Auth identity exists for this dossier yet; don't create a fake account.
