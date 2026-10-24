@@ -151,6 +151,7 @@ function EditBankTransactionDialog({ transaction }: { transaction: BankStatement
 export function BRSClient() {
   const { 
     bankDetails, 
+    bankStatementUploads,
     bankStatementTransactions, 
     cashBookEntries, 
     reconciliationEntries,
@@ -188,6 +189,27 @@ export function BRSClient() {
   const [uploadedFileUrl, setUploadedFileUrl] = React.useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = React.useState<string>('');
   const [isSaving, setIsSaving] = React.useState(false);
+  React.useEffect(() => {
+    if (stagingTarget !== 'bank' || stagedTransactions.length === 0 || !startDate || !endDate) return;
+    const ordered = [...stagedTransactions].filter((row) => row.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const inRange = ordered.filter((row) => row.date >= startDate && row.date <= endDate);
+    if (!inRange.length) return;
+    const first = inRange[0];
+    const last = inRange[inRange.length - 1];
+    const signed = (row: any) => row.type === 'Withdrawal' ? -Math.abs(Number(row.amount) || 0) : Math.abs(Number(row.amount) || 0);
+    const priorRows = ordered.filter((row) => row.date < first.date);
+    const firstBalance = first.runningBalance;
+    const opening = firstBalance !== null && firstBalance !== undefined && firstBalance !== ''
+      ? Number(firstBalance) - signed(first)
+      : statementOpeningBalance + priorRows.reduce((sum, row) => sum + signed(row), 0);
+    const ending = last.runningBalance !== null && last.runningBalance !== undefined && last.runningBalance !== ''
+      ? Number(last.runningBalance)
+      : opening + inRange.reduce((sum, row) => sum + signed(row), 0);
+    setStatementFirstDate(first.date);
+    setStatementLastDate(last.date);
+    setStatementOpeningBalance(Number.isFinite(opening) ? opening : 0);
+    setStatementEndingBalance(Number.isFinite(ending) ? ending : 0);
+  }, [stagingTarget, stagedTransactions, startDate, endDate]);
 
   const bankFileInputRef = React.useRef<HTMLInputElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
@@ -712,6 +734,35 @@ Please suggest potential matched pairs, explain why they match, and point out an
         </div>
 
         <TabsContent value="upload" className="m-0 focus-visible:ring-0">
+          {isAdmin && (
+            <Card className="mb-6 rounded-3xl border shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-xl"><ShieldCheck className="h-5 w-5 text-primary" /> Branch Statement Evidence</CardTitle>
+                <CardDescription>Review original uploaded statement evidence and the statement-reported balances submitted by each branch. These figures are evidence for review, not a live bank connection.</CardDescription>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow><TableHead>Uploaded</TableHead><TableHead>Branch</TableHead><TableHead>Account</TableHead><TableHead>Statement period</TableHead><TableHead className="text-right">Opening</TableHead><TableHead className="text-right">Closing</TableHead><TableHead>Status</TableHead><TableHead>Evidence</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {(bankStatementUploads || []).map((upload) => {
+                      const account = (bankDetails || []).find((item) => item.id === upload.bankAccountId);
+                      return <TableRow key={upload.id}>
+                        <TableCell>{upload.uploadDate ? format(new Date(upload.uploadDate), 'dd MMM yyyy') : '—'}</TableCell>
+                        <TableCell>{safeNonAdminUsers.find((user) => user.uid === upload.branchId || user.uid === upload.uploadedByUserId)?.displayName || safeNonAdminUsers.find((user) => user.uid === upload.branchId || user.uid === upload.uploadedByUserId)?.email || upload.branchId || '—'}</TableCell>
+                        <TableCell><div className="font-semibold">{account?.bankName || 'Bank account'}</div><div className="text-xs text-muted-foreground">{account?.accountNumber ? `••••${String(account.accountNumber).slice(-4)}` : upload.fileName}</div></TableCell>
+                        <TableCell className="whitespace-nowrap">{upload.periodStartDate ? format(new Date(upload.periodStartDate), 'dd MMM yyyy') : '—'} – {upload.periodEndDate ? format(new Date(upload.periodEndDate), 'dd MMM yyyy') : '—'}</TableCell>
+                        <TableCell className="text-right">{currencyFormatter.format(Number(upload.startingBalance) || 0)}</TableCell>
+                        <TableCell className="text-right font-semibold">{currencyFormatter.format(Number(upload.endingBalance) || 0)}</TableCell>
+                        <TableCell><Badge variant={upload.status === 'Processed' ? 'secondary' : 'outline'}>{upload.status}</Badge></TableCell>
+                        <TableCell>{upload.fileReference?.startsWith('data:') ? <Button size="sm" variant="outline" onClick={() => { const w = window.open(); if (w) { w.document.write(`<title>${upload.fileName}</title><iframe src="${upload.fileReference}" style="border:0;width:100%;height:100vh"></iframe>`); w.document.close(); } }}><FileText className="mr-1 h-4 w-4" /> View</Button> : <span className="text-xs text-muted-foreground">File reference unavailable</span>}</TableCell>
+                      </TableRow>;
+                    })}
+                    {(!bankStatementUploads || bankStatementUploads.length === 0) && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No statement evidence uploaded yet.</TableCell></TableRow>}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
           {stagedTransactions.length === 0 ? (
                 <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden group text-slate-900">
                     <div className="p-1 bg-gradient-to-br from-primary via-primary/80 to-accent animate-animated-gradient" />
@@ -773,7 +824,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                 {stagingTarget === 'bank' ? 'Bank Import Review' : 'Office Ledger Import'}
                             </CardTitle>
                             <CardDescription className="text-sm font-medium">Verify imported data before committing. Bank imports automatically create AI-classified draft vouchers, day-book entries, and matching cash-book records.</CardDescription>
-                            {stagingTarget === 'bank' && <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">First entry</span><strong>{statementFirstDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Last entry</span><strong>{statementLastDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening balance (derived)</span><strong>{currencyFormatter.format(statementOpeningBalance)}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Ending balance</span><strong>{currencyFormatter.format(statementEndingBalance)}</strong></div></div>}
+                            {stagingTarget === 'bank' && <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening boundary · selected first date</span><strong>{statementFirstDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing boundary · selected last date</span><strong>{statementLastDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening balance</span><strong>{currencyFormatter.format(statementOpeningBalance)}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Closing balance</span><strong>{currencyFormatter.format(statementEndingBalance)}</strong></div></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border bg-muted/20 p-4 sm:grid-cols-2"><div className="grid gap-1"><Label>Branch-selected first entry / opening boundary</Label><Input type="date" value={startDate} min={stagedTransactions.reduce((v, row) => row.date && (!v || row.date < v) ? row.date : v, '')} max={endDate || undefined} onChange={e => setStartDate(e.target.value)} /></div><div className="grid gap-1"><Label>Branch-selected last entry / closing boundary</Label><Input type="date" value={endDate} min={startDate || undefined} max={stagedTransactions.reduce((v, row) => row.date && (!v || row.date > v) ? row.date : v, '')} onChange={e => setEndDate(e.target.value)} /></div><p className="text-xs text-muted-foreground sm:col-span-2">Choose the statement boundary dates for this account. Opening balance is derived immediately before the first selected transaction; closing balance uses the last selected running balance where available, otherwise the selected-period transaction totals. Verify these figures against the uploaded bank evidence before committing.</p></div>}
                         </div>
                         {!isAdmin && canManageBRS && (
                             <Button size="sm" className="rounded-xl font-black text-[10px] uppercase shadow-lg" onClick={addStagedRow}><Plus className="h-4 w-4 mr-2"/> Add Row</Button>
