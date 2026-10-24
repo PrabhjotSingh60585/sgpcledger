@@ -1278,6 +1278,7 @@ export type BankStatementUpload = {
   uploadDate: string;
   uploadedByUserId: string;
   branchId: string;
+  bankAccountId?: string;
   fileName: string;
   fileType: string;
   fileReference: string;
@@ -1293,6 +1294,7 @@ export type BankStatementTransaction = {
   bankStatementUploadId: string;
   statementUploaderId: string;
   branchId: string;
+  bankAccountId?: string;
   transactionDate: string;
   description: string;
   bankReferenceNumber: string;
