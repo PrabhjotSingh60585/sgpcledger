@@ -403,7 +403,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 runningBalance: row.balance,
             }));
             setStagedTransactions(transactions);
-        } catch (error) { toast({ variant: 'destructive', title: 'Parsing Error' }); }
+        } catch (error: any) { toast({ variant: 'destructive', title: 'Statement Parsing Error', description: error?.message || 'Could not read this bank statement. Check its columns and file format.' }); }
     };
     reader.readAsArrayBuffer(file);
   };
@@ -755,6 +755,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                 {stagingTarget === 'bank' ? 'Bank Import Review' : 'Office Ledger Import'}
                             </CardTitle>
                             <CardDescription className="text-sm font-medium">Verify imported data before committing. Bank imports automatically create AI-classified draft vouchers, day-book entries, and matching cash-book records.</CardDescription>
+                            {stagingTarget === 'bank' && <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">First entry</span><strong>{statementFirstDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Last entry</span><strong>{statementLastDate || '—'}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening balance (derived)</span><strong>{currencyFormatter.format(statementOpeningBalance)}</strong></div><div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Ending balance</span><strong>{currencyFormatter.format(statementEndingBalance)}</strong></div></div>}
                         </div>
                         {!isAdmin && canManageBRS && (
                             <Button size="sm" className="rounded-xl font-black text-[10px] uppercase shadow-lg" onClick={addStagedRow}><Plus className="h-4 w-4 mr-2"/> Add Row</Button>
