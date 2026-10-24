@@ -46,14 +46,14 @@ import type { Student } from '@/lib/types';
 
 type StudentPortalCredential = {
   studentId: string; studentName: string; fatherName: string; className: string;
-  section: string; admissionNo: string; branchName: string; accessCode: string; parentPasscode: string;
+  section: string; admissionNo: string; branchName: string; accessCode: string;
 };
 
 function downloadStudentCredentialsPdf(records: StudentPortalCredential[]) {
   if (!records.length) return;
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = pdf.internal.pageSize.getWidth();
-  const cardX = 12, cardWidth = pageWidth - 24, cardHeight = 124;
+  const cardX = 12, cardWidth = pageWidth - 24, cardHeight = 112;
   records.forEach((record, index) => {
     if (index > 0 && index % 2 === 0) pdf.addPage();
     const y = 14 + (index % 2) * 137;
@@ -74,10 +74,9 @@ function downloadStudentCredentialsPdf(records: StudentPortalCredential[]) {
     pdf.setDrawColor(215, 225, 238); pdf.line(cardX + 7, y + 68, cardX + cardWidth - 7, y + 68);
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(75, 90, 110); pdf.text('STUDENT ACCESS CODE', cardX + 7, y + 78);
     pdf.setFont('courier', 'bold'); pdf.setFontSize(13); pdf.setTextColor(24, 63, 110); pdf.text(record.accessCode, cardX + 7, y + 87);
-    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(75, 90, 110); pdf.text('PARENT PASSCODE (KEEP PRIVATE)', cardX + 7, y + 99);
-    pdf.setFont('courier', 'bold'); pdf.setFontSize(15); pdf.setTextColor(170, 55, 35); pdf.text(record.parentPasscode, cardX + 7, y + 109);
-    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(85, 95, 110);
-    pdf.text('Enter access code, verify student details, then enter this passcode at the Student / Parent Portal.', cardX + 7, y + 118, { maxWidth: cardWidth - 14 });
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(75, 90, 110); pdf.text('DASHBOARD PASSCODE', cardX + 7, y + 99);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(45, 65, 85);
+    pdf.text('Parents create their own 6-digit passcode during first login. No separate parent code is issued.', cardX + 7, y + 107, { maxWidth: cardWidth - 14 });
   });
   pdf.save(`SGPC_Parent_Portal_Credentials_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
@@ -208,16 +207,16 @@ export function StudentManagementHub() {
   const handleGenerateMissingAccessCodes = async () => {
     const missingStudents = (students || []).filter((student) =>
       String(student.status || 'Active').toLowerCase() === 'active' &&
-      (!student.studentAccessCode || !student.parentPasscodeSet)
+      !student.studentAccessCode
     );
     if (missingStudents.length === 0) {
-      toast({ title: 'Credentials Already Issued', description: 'All active students already have access codes and parent passcodes. Use an individual row action to reissue a passcode and download a fresh PDF.' });
+      toast({ title: 'Credentials Already Issued', description: 'All active students already have access codes. Use an individual row action only when you need to reissue a student's access code.' });
       return;
     }
     setIsGeneratingAccessCodes(true);
     try {
       const records = await issueStudentCredentials(missingStudents.map(student => student.id));
-      toast({ title: 'Credentials PDF Downloaded', description: `Issued credentials for ${records.length} student(s). Keep the PDF private and share each student's details only with their parent/guardian.` });
+      toast({ title: 'Credentials PDF Downloaded', description: `Created short access codes for ${records.length} student(s). Share each student's code securely with their parent/guardian.` });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Credential Generation Failed', description: error?.message || 'Could not issue student portal credentials.' });
     } finally { setIsGeneratingAccessCodes(false); }
@@ -227,7 +226,7 @@ export function StudentManagementHub() {
     setIsGeneratingAccessCodes(true);
     try {
       const records = await issueStudentCredentials([student.id]);
-      toast({ title: 'Student PDF Downloaded', description: `Access code and parent passcode generated for ${records[0]?.studentName || student.name}.` });
+      toast({ title: 'Student PDF Downloaded', description: `Short access code generated for ${records[0]?.studentName || student.name}.` });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Credential Generation Failed', description: error?.message || 'Could not issue student portal credentials.' });
     } finally { setIsGeneratingAccessCodes(false); }
@@ -648,7 +647,7 @@ export function StudentManagementHub() {
               <CardHeader className="bg-indigo-50/70 border-b border-indigo-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle className="text-base font-black text-indigo-950">Student Portal Access Codes</CardTitle>
-                  <CardDescription className="text-xs text-indigo-900/70">Generate an access code and a separate parent passcode for each student. Download printable PDF credentials in bulk or individually.</CardDescription>
+                  <CardDescription className="text-xs text-indigo-900/70">Generate a short access code for each student. Parents create their own 6-digit dashboard passcode at first login.</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {issuedCredentials.length > 0 && <Button variant="outline" onClick={() => downloadStudentCredentialsPdf(issuedCredentials)} className="rounded-xl font-black text-xs uppercase"><Download className="mr-2 h-4 w-4" />Download Latest PDF</Button>}
