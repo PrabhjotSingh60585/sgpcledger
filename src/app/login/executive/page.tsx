@@ -19,6 +19,7 @@ import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/off
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
+import { OneTimePortalSignup } from '@/components/auth/one-time-portal-signup';
 
 export default function ExecutiveLoginPage() {
   const [email, setEmail] = useState('');
@@ -454,6 +455,7 @@ export default function ExecutiveLoginPage() {
         isLocked={lockoutStatus.isLocked}
         onUnlocked={() => setLockoutStatus(getLoginLockoutStatus(email))}
       />
+      <OneTimePortalSignup role="executive" />
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog
