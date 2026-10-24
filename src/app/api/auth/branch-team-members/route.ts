@@ -32,10 +32,25 @@ export async function GET(req: Request) {
     const members = new Map<string, TeamMember>();
 
     const addMember = (id: string, raw: Record<string, any>, sourceRole?: string) => {
-      const memberBranchValues = [raw.branchId, raw.branchCode, raw.createdBy]
+      // Signup/onboarding has used several equivalent attribution fields over time.
+      // Treat the branch's inviter/creator and assigned branch identifiers as valid
+      // membership links, but never include records with no matching branch link.
+      const memberBranchValues = [
+        raw.branchId,
+        raw.branchCode,
+        raw.createdBy,
+        raw.invitedBy,
+        raw.inviterId,
+        raw.branchSignupCode,
+        raw.signupBranchCode,
+      ]
         .map((value) => String(value || '').trim().toLowerCase())
         .filter(Boolean);
-      const createdByThisBranch = Boolean(raw.createdBy && normalizedRoots.has(String(raw.createdBy).trim().toLowerCase()));
+      const createdByThisBranch = [
+        raw.createdBy,
+        raw.invitedBy,
+        raw.inviterId,
+      ].some((value) => Boolean(value && normalizedRoots.has(String(value).trim().toLowerCase())));
       const belongsToBranch = memberBranchValues.some((value) => normalizedRoots.has(value));
       const explicitSystemRole = String(sourceRole || raw.systemRole || raw.accountRole || '').trim().toLowerCase();
       const role = explicitSystemRole || 'user';
@@ -66,7 +81,8 @@ export async function GET(req: Request) {
     const legacyQueries = await Promise.all([
       ...branchRoots.map((root) => db.collection('teamMembers').where('branchId', '==', root).limit(500).get()),
       ...branchRoots.map((root) => db.collection('teamMembers').where('branchCode', '==', root).limit(500).get()),
-      ...branchRoots.map((root) => db.collection('teamMembers').where('createdBy', '==', root).limit(500).get()),
+      ...branchRoots.map((root) => db.collection('teamMembers').where('createdBy', '==', root).limit(1000).get()),
+      ...branchRoots.map((root) => db.collection('teamMembers').where('invitedBy', '==', root).limit(1000).get()),
     ]);
     for (const snapshot of legacyQueries) {
       for (const document of snapshot.docs) {
@@ -74,12 +90,15 @@ export async function GET(req: Request) {
       }
     }
 
-    // Also include account profiles created by this branch, or explicitly assigned
-    // to one of its identifiers. This covers accounts that predate team-member syncing.
+    // Also include account profiles created/invited by this branch, or explicitly
+    // assigned to one of its identifiers. This covers signup-code accounts and
+    // accounts that predate team-member syncing.
     const profileQueries = await Promise.all([
       ...branchRoots.map((root) => db.collection('users').where('branchId', '==', root).limit(500).get()),
       ...branchRoots.map((root) => db.collection('users').where('branchCode', '==', root).limit(500).get()),
-      ...branchRoots.map((root) => db.collection('users').where('createdBy', '==', root).limit(500).get()),
+      ...branchRoots.map((root) => db.collection('users').where('createdBy', '==', root).limit(1000).get()),
+      ...branchRoots.map((root) => db.collection('users').where('invitedBy', '==', root).limit(1000).get()),
+      ...branchRoots.map((root) => db.collection('users').where('inviterId', '==', root).limit(1000).get()),
     ]);
     for (const snapshot of profileQueries) {
       for (const document of snapshot.docs) {
