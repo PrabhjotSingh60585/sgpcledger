@@ -236,7 +236,7 @@ export async function POST(request: Request) {
       const passcode = String(body.passcode || '');
       const confirmPasscode = String(body.confirmPasscode || '');
       if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) return NextResponse.json({ error: 'Enter a valid student access code.' }, { status: 400 });
-      if (!/^\\d{6}$/.test(passcode) || passcode !== confirmPasscode) return NextResponse.json({ error: 'Create and confirm the same 6-digit passcode.' }, { status: 400 });
+      if (!/^\d{6}$/.test(passcode) || passcode !== confirmPasscode) return NextResponse.json({ error: 'Create and confirm the same 6-digit passcode.' }, { status: 400 });
       const studentDoc = await findStudent(db, code);
       if (!studentDoc || String(studentDoc.data()?.status || 'Active').toLowerCase() !== 'active') return NextResponse.json({ error: 'Student access code could not be verified.' }, { status: 400 });
       const secretRef = db.collection('student_portal_secrets').doc(studentDoc.id);
@@ -289,7 +289,7 @@ export async function POST(request: Request) {
     if (body.action === 'verify-passcode') {
       const challengeId = String(body.challengeId || '');
       const passcode = String(body.passcode || '').trim().toUpperCase();
-      if (!/^\\d{6}$/.test(passcode) || !/^[a-f0-9]{48}$/.test(challengeId)) {
+      if (!/^\d{6}$/.test(passcode) || !/^[a-f0-9]{48}$/.test(challengeId)) {
         return NextResponse.json({ error: 'Enter your 6-digit dashboard passcode.' }, { status: 400 });
       }
       const challengeRef = db.collection('student_portal_challenges').doc(challengeId);
