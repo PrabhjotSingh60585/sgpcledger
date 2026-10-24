@@ -75,6 +75,7 @@ export async function POST(req: Request) {
     const generated = staffRecords.map(({ id }) => ({ id, signupCode: makeCode() }));
     // All reads happen before writes in this transaction; concurrent requests cannot reuse stale staff state.
     await db.runTransaction(async (tx: any) => {
+      results.length = 0;
       const freshSnaps = await Promise.all(employeeRefs.map((ref: any) => tx.get(ref)));
       if (freshSnaps.some((snap: any) => !snap.exists)) throw new Error('A staff record was removed. Refresh and retry.');
 
