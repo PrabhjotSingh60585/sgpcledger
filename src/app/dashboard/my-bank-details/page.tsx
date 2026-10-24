@@ -229,8 +229,8 @@ export default function MyBankDetailsPage() {
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-0">
             <Button asChild className="rounded-xl font-bold h-10 px-4">
-              <Link href="/dashboard/brs">
-                <FileDown className="mr-2 h-4 w-4" /> Import Bank Statement
+              <Link href="/dashboard/banking?tab=brs">
+                <FileDown className="mr-2 h-4 w-4" /> Import Statement &amp; Set Up Account
               </Link>
             </Button>
           </div>
@@ -266,7 +266,12 @@ export default function MyBankDetailsPage() {
           <div className="flex flex-col items-center justify-center rounded-[2rem] border-2 border-dashed border-muted-foreground/30 p-12 text-center bg-white">
             <Wallet className="h-12 w-12 text-muted-foreground/50" />
             <p className="mt-4 font-bold text-slate-700">No bank accounts registered.</p>
-            <p className="text-xs text-slate-500 mt-1">Add your institutional bank account to begin tracking balances and reconciliation.</p>
+            <p className="text-xs text-slate-500 mt-1 max-w-md">Import an official bank statement to create the bank account, register its opening and closing balances, and load transactions for BRS reconciliation. Bank details are derived from the statement where available.</p>
+            <Button asChild className="mt-4 rounded-xl font-bold h-10 px-5">
+              <Link href="/dashboard/banking?tab=brs">
+                <FileDown className="mr-2 h-4 w-4" /> Import Bank Statement to Set Up Account
+              </Link>
+            </Button>
           </div>
         ) : (
           userBankDetails.map((detail) => {
