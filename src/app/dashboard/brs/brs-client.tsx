@@ -768,7 +768,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                         <TableCell className="text-right">{currencyFormatter.format(Number(upload.startingBalance) || 0)}</TableCell>
                         <TableCell className="text-right font-semibold">{currencyFormatter.format(Number(upload.endingBalance) || 0)}</TableCell>
                         <TableCell><Badge variant={upload.status === 'Processed' ? 'secondary' : 'outline'}>{upload.status}</Badge></TableCell>
-                        <TableCell>{upload.fileReference?.startsWith('data:') ? <Button size="sm" variant="outline" onClick={() => window.open(upload.fileReference, '_blank', 'noopener,noreferrer')}><FileText className="mr-1 h-4 w-4" /> View</Button> : <span className="text-xs text-muted-foreground">File reference unavailable</span>}</TableCell>
+                        <TableCell>{(upload.fileReference?.startsWith('https://') || upload.fileReference?.startsWith('data:')) ? <Button size="sm" variant="outline" onClick={() => window.open(upload.fileReference, '_blank', 'noopener,noreferrer')}><FileText className="mr-1 h-4 w-4" /> View</Button> : <span className="text-xs text-muted-foreground">File reference unavailable</span>}</TableCell>
                       </TableRow>;
                     })}
                     {(!bankStatementUploads || bankStatementUploads.length === 0) && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No statement evidence uploaded yet.</TableCell></TableRow>}
