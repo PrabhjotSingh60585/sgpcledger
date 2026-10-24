@@ -72,21 +72,37 @@ export async function POST(req: Request) {
     }
 
     const results: Array<{ employeeId: string; signupCode: string }> = [];
-    // Process in one transaction so old codes are permanently retired as each new code is assigned.
+    const generated = staffRecords.map(({ id }) => ({ id, signupCode: makeCode() }));
+    // All reads happen before writes in this transaction; concurrent requests cannot reuse stale staff state.
     await db.runTransaction(async (tx: any) => {
-      const historyRefs = staffRecords
-        .map(({ data }: any) => String(data.signupCode || '').trim().toUpperCase())
-        .filter(Boolean)
-        .map((oldCode: string) => db.collection('staffSignupCodeHistory').doc(hashCode(oldCode)));
-      const historySnaps = await Promise.all(historyRefs.map((ref: any) => tx.get(ref)));
-      const now = new Date().toISOString();
+      const freshSnaps = await Promise.all(employeeRefs.map((ref: any) => tx.get(ref)));
+      if (freshSnaps.some((snap: any) => !snap.exists)) throw new Error('A staff record was removed. Refresh and retry.');
 
-      for (let i = 0; i < staffRecords.length; i++) {
-        const { ref, data, id } = staffRecords[i];
-        const oldCode = String(data.signupCode || '').trim().toUpperCase();
+      const oldCodes = freshSnaps.map((snap: any) => String(snap.data()?.signupCode || '').trim().toUpperCase());
+      const retiredRefs = oldCodes.map((code: string) => code ? db.collection('staffSignupCodeHistory').doc(hashCode(code)) : null).filter(Boolean);
+      const newCodeRefs = generated.map(({ signupCode }) => db.collection('staffSignupCodeHistory').doc(hashCode(signupCode)));
+      const allHistoryRefs = [...retiredRefs, ...newCodeRefs];
+      const historySnaps = await Promise.all(allHistoryRefs.map((ref: any) => tx.get(ref)));
+      const newCodeHistorySnaps = historySnaps.slice(retiredRefs.length);
+      if (newCodeHistorySnaps.some((snap: any) => snap.exists)) {
+        throw new Error('A signup code collision occurred. Please retry.');
+      }
+
+      const now = new Date().toISOString();
+      for (let i = 0; i < freshSnaps.length; i++) {
+        const snap = freshSnaps[i];
+        const data = snap.data() || {};
+        const id = snap.id;
+        const oldCode = oldCodes[i];
+        if (clean(data.status) === 'inactive') throw new Error('Inactive staff records must be reactivated before issuing signup codes.');
+        if (isBranch) {
+          const targetBranchKeys = [data.branchId, data.branchCode, data.branchOwnerId, data.createdBy].map(clean).filter(Boolean);
+          if (!targetBranchKeys.some((key: string) => branchKeys.has(key))) {
+            throw new Error('Branch administrators can only regenerate codes for staff in their own branch.');
+          }
+        }
         if (oldCode) {
-          const historyRef = db.collection('staffSignupCodeHistory').doc(hashCode(oldCode));
-          tx.set(historyRef, {
+          tx.set(db.collection('staffSignupCodeHistory').doc(hashCode(oldCode)), {
             codeHash: hashCode(oldCode),
             employeeId: id,
             status: 'retired',
@@ -95,14 +111,9 @@ export async function POST(req: Request) {
             reason: 'regenerated',
           }, { merge: true });
         }
-
-        const newCode = makeCode();
-        const newCodeHash = hashCode(newCode);
-        // Fail closed if a generated code is already present in the permanent retired-code ledger.
-        const retiredSnap = await tx.get(db.collection('staffSignupCodeHistory').doc(newCodeHash));
-        if (retiredSnap.exists) throw new Error('A signup code collision occurred. Please retry.');
-        tx.update(ref, {
-          signupCode: newCode,
+        const signupCode = generated[i].signupCode;
+        tx.update(snap.ref, {
+          signupCode,
           signupCodeConsumed: false,
           signupRedeemedAt: null,
           signupRedeemedBy: null,
@@ -110,7 +121,7 @@ export async function POST(req: Request) {
           signupCodeGeneratedAt: now,
           signupCodeGeneratedBy: caller.uid,
         });
-        results.push({ employeeId: id, signupCode: newCode });
+        results.push({ employeeId: id, signupCode });
       }
     });
 
