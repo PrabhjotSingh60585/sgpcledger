@@ -1990,7 +1990,7 @@ ipcMain.handle('sgpc-scan-document', async () => {
   try {
     await new Promise((resolve, reject) => {
       const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-      const child = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-EncodedCommand', encoded], { windowsHide: false });
+      const child = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-Sta', '-EncodedCommand', encoded], { windowsHide: false });
       let stdout = '';
       let stderr = '';
       child.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
