@@ -76,7 +76,7 @@ export default function ACRPerformancePage() {
     title: 'ਅਧਿਆਪਕ ਏ.ਸੀ.ਆਰ. ਕਾਰਗੁਜ਼ਾਰੀ ਮੁਲਾਂਕਣ', description: 'ਸ਼ਾਖਾ ਤੋਂ ਪ੍ਰਿੰਸੀਪਲ, ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ ਅਤੇ ਸਕੱਤਰ ਸਿੱਖਿਆ ਤੱਕ ਡਿਜ਼ੀਟਲ ਕਾਰਜ-ਪ੍ਰਵਾਹ',
     employee: 'ਕਰਮਚਾਰੀ ਦਾ ਨਾਮ', school: 'ਸੰਸਥਾ / ਸਕੂਲ ਦਾ ਨਾਮ', year: 'ਰਿਪੋਰਟ ਦਾ ਸਾਲ', subject: 'ਵਿਸ਼ਾ', designation: 'ਅਹੁਦਾ', save: 'ਡਰਾਫਟ ਸੰਭਾਲੋ', submit: 'ਅਗਲੇ ਪੱਧਰ ਨੂੰ ਭੇਜੋ', approve: 'ਅੰਤਿਮ ਮਨਜ਼ੂਰੀ ਦਿਓ', list: 'ਏ.ਸੀ.ਆਰ. ਰਿਕਾਰਡ', details: 'ਮੁੱਢਲੀ ਜਾਣਕਾਰੀ', academics: 'ਅਕਾਦਮਿਕ ਕਾਰਗੁਜ਼ਾਰੀ', responsibilities: 'ਅਧਿਆਪਨ ਤੋਂ ਇਲਾਵਾ ਜ਼ਿੰਮੇਵਾਰੀਆਂ', remarks: 'ਟਿੱਪਣੀਆਂ', score: 'ਅੰਕ (ਹਰੇਕ ਲਈ ਵੱਧ ਤੋਂ ਵੱਧ 5)', total: 'ਮਾਪਦੰਡਾਂ ਦੇ ਕੁੱਲ ਅੰਕ', load: 'ਰਿਫ੍ਰੈਸ਼', empty: 'ਕੋਈ ਏ.ਸੀ.ਆਰ. ਰਿਕਾਰਡ ਨਹੀਂ ਮਿਲਿਆ', view: 'ਖੋਲ੍ਹੋ', final: 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਦੀ ਅੰਤਿਮ ਮਨਜ਼ੂਰੀ ਲਾਜ਼ਮੀ ਹੈ'
   } : {
-    title: 'ACR Performance Assessment', description: 'Digital workflow from Branch to Principal, Assistant Director and Secretary Education',
+    title: 'Staff ACR Performance Assessment', description: 'Separate teaching and non-teaching appraisal forms with workflow from Branch to Principal, Assistant Director and Secretary Education',
     employee: 'Employee name', school: 'Institution / school name', year: 'Report year', subject: 'Subject', designation: 'Designation', save: 'Save draft', submit: 'Submit to next stage', approve: 'Give final approval', list: 'ACR records', details: 'Employee details', academics: 'Academic performance', responsibilities: 'Responsibilities beyond teaching', remarks: 'Remarks', score: 'Score (maximum 5 each)', total: 'Criteria total', load: 'Refresh', empty: 'No ACR records found', view: 'Open', final: 'Final approval is reserved for Secretary Education'
   };
   const loadRecords = React.useCallback(async () => {
@@ -97,6 +97,7 @@ export default function ACRPerformancePage() {
   const isContractType2 = (value: unknown) => /contract\s*type\s*2|type\s*2/i.test(String(value || '').trim());
   const selectedRecord = records.find(r => r.id === selectedId);
   const scoreForRecord = (record: ACRRecord) => (record.form?.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
+  const maxScoreForRecord = (record: ACRRecord) => (record.form?.staffCategory === 'non_teaching' ? nonTeachingCriteria.length : criteria.length) * 5;
   const filteredRecords = records.filter(record => {
     const queryText = recordSearch.trim().toLowerCase();
     const matchesSearch = !queryText || [record.employeeName, record.schoolName, record.subject, record.designation, record.year].some(value => String(value || '').toLowerCase().includes(queryText));
@@ -104,10 +105,10 @@ export default function ACRPerformancePage() {
     return matchesSearch && matchesStatus;
   });
   const exportRecords = () => {
-    const rows = [['Employee', 'Institution', 'Year', 'Subject', 'Designation', 'Score / 100', 'Workflow status', 'Last updated']];
+    const rows = [['Employee', 'Institution', 'Year', 'Subject', 'Designation', 'Score', 'Workflow status', 'Last updated']];
     filteredRecords.forEach(record => rows.push([
       record.employeeName || '', record.schoolName || '', record.year || '', record.subject || '',
-      record.designation || '', String(scoreForRecord(record)), record.status || 'branch',
+      record.designation || '', `${scoreForRecord(record)}/${maxScoreForRecord(record)}`, record.status || 'branch',
       record.updatedAt?.toDate ? record.updatedAt.toDate().toISOString() : ''
     ]));
     const csv = rows.map(row => row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(',')).join('\r\n');
@@ -149,7 +150,7 @@ export default function ACRPerformancePage() {
       designation: employee.designation || '',
       employmentType: employee.contractType || 'Regular',
       staffCategory: /teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? 'teaching' : 'non_teaching',
-      scores: Array(/teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? criteria : nonTeachingCriteria).length ? Array(/teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? criteria.length : nonTeachingCriteria.length).fill('') : [],
+      scores: Array(/teacher|principal|lecturer|instructor|educator|faculty/i.test(String(employee.designation || '')) ? criteria.length : nonTeachingCriteria.length).fill(''),
     }));
   }, [employees, branches, currentSchoolName]);
   React.useEffect(() => {
@@ -228,7 +229,7 @@ export default function ACRPerformancePage() {
         { label: 'Total ACR records', value: records.length, note: 'All reporting years' },
         { label: 'Awaiting review', value: records.filter(record => record.status !== 'approved').length, note: 'In workflow' },
         { label: 'Finally approved', value: records.filter(record => record.status === 'approved').length, note: 'Completed records' },
-        { label: 'Average score', value: records.length ? Math.round(records.reduce((sum, record) => sum + scoreForRecord(record), 0) / records.length) + '/100' : '—', note: 'Based on entered criteria' },
+        { label: 'Average score', value: records.length ? Math.round(records.reduce((sum, record) => sum + (maxScoreForRecord(record) ? scoreForRecord(record) / maxScoreForRecord(record) * 100 : 0), 0) / records.length) + '% average' : '—', note: 'Based on entered criteria' },
       ].map(item => <Card key={item.label}><CardContent className="p-4"><div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-muted-foreground">{item.label}</p><BarChart3 className="h-4 w-4 text-violet-500" /></div><p className="mt-2 text-2xl font-black">{item.value}</p><p className="text-xs text-muted-foreground">{item.note}</p></CardContent></Card>)}
     </section>
     <Card>
@@ -255,13 +256,14 @@ export default function ACRPerformancePage() {
       <CardContent className="space-y-3">
         {filteredRecords.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{records.length ? 'No records match these filters.' : labels.empty}</p> : filteredRecords.map(record => {
           const recordScore = scoreForRecord(record);
+          const recordMaxScore = maxScoreForRecord(record);
           const completedCriteria = (record.form?.scores || []).filter((value: string) => value !== '' && value !== null && value !== undefined).length;
           return <div key={record.id} className="rounded-xl border p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><p className="font-bold">{record.employeeName || '—'}</p><Badge variant={record.status === 'approved' ? 'default' : 'secondary'}>{record.status === 'approved' ? 'Finally approved' : 'Awaiting ' + (record.status || 'branch').replace('_', ' ')}</Badge></div>
                 <p className="text-sm text-muted-foreground">{record.schoolName || '—'} · {record.year || '—'} · {record.subject || 'No subject listed'}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>Score: <strong className="text-foreground">{recordScore}/100</strong></span><span>Criteria completed: {completedCriteria}/{(record.form?.staffCategory === 'non_teaching' ? nonTeachingCriteria : criteria).length}</span><span>Designation: {record.designation || '—'}</span></div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>Score: <strong className="text-foreground">{recordScore}/{recordMaxScore}</strong></span><span>Criteria completed: {completedCriteria}/{(record.form?.staffCategory === 'non_teaching' ? nonTeachingCriteria : criteria).length}</span><span>Designation: {record.designation || '—'}</span></div>
               </div>
               <Button variant="outline" onClick={() => openRecord(record)}>{labels.view}</Button>
             </div>
