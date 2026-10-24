@@ -33,11 +33,6 @@ async function findStudent(db: any, code: string) {
   }) || null;
 }
 
-function makeParentPasscode() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  return Array.from({ length: 8 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
-}
-
 function hashPasscode(passcode: string, salt = randomBytes(16).toString('hex')) {
   return {
     salt,
@@ -146,7 +141,7 @@ export async function POST(request: Request) {
         const studentId = item.id;
         const studentRef = item.ref;
         const student = item.data;
-        const accessCode = cleanCode(student.studentAccessCode) || makeAccessCode(student);
+        const accessCode = makeAccessCode(student);
         batch.set(db.collection('student_portal_secrets').doc(studentId), {
           studentId,
           branchId: student.branchId || '',
