@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
+import { LockedAccount2FAUnlock } from '@/components/auth/locked-account-2fa-unlock';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
 import { resolveRealUserProfile, isGenuineUid, syncUserIdentityToCloud, cleanupAccidentalEmailUserDoc } from '@/lib/user-identity-resolver';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -386,6 +387,11 @@ export default function PrincipalLoginPage() {
         </p>
       </div>
 
+      <LockedAccount2FAUnlock
+        email={email}
+        isLocked={lockoutStatus.isLocked}
+        onUnlocked={() => setLockoutStatus(getLoginLockoutStatus(email))}
+      />
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog
