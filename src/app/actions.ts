@@ -5075,9 +5075,10 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
   let sentCount = 0;
   if (!recipients.length) return { success: false, sentCount: 0, errors: ['No valid recipient emails were resolved.'] };
 
-  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
+  const htmlEntities: Record<string, string> = {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[char] || char));
+  };
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => htmlEntities[char] || char);
   const recordType = params.recordType || 'Purchase Request';
   const subject = `SGPC ${recordType} ${params.status}: ${params.poNumber}`;
   const html = `
