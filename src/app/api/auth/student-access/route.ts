@@ -33,11 +33,6 @@ async function findStudent(db: any, code: string) {
   }) || null;
 }
 
-function makeParentPasscode() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  return Array.from({ length: 8 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
-}
-
 function hashPasscode(passcode: string, salt = randomBytes(16).toString('hex')) {
   return {
     salt,
@@ -52,9 +47,8 @@ function passcodeMatches(passcode: string, salt: string, expectedHash: string) {
 }
 
 function makeAccessCode(student: any) {
-  const branch = String(student.branchId || 'BRANCH').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase() || 'BRANCH';
-  const random = randomBytes(5).toString('hex').toUpperCase();
-  return `STU-${branch}-${random}`;
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: 8 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
 }
 
 async function resolveClassName(db: any, student: any) {
@@ -147,14 +141,12 @@ export async function POST(request: Request) {
         const studentId = item.id;
         const studentRef = item.ref;
         const student = item.data;
-        const accessCode = cleanCode(student.studentAccessCode) || makeAccessCode(student);
-        const parentPasscode = makeParentPasscode();
-        const hashed = hashPasscode(parentPasscode);
+        const accessCode = makeAccessCode(student);
         batch.set(db.collection('student_portal_secrets').doc(studentId), {
           studentId,
           branchId: student.branchId || '',
-          passcodeSalt: hashed.salt,
-          passcodeHash: hashed.hash,
+          passcodeSalt: '',
+          passcodeHash: '',
           failedAttempts: 0,
           lockedUntilMs: 0,
           updatedAt: new Date().toISOString(),
@@ -196,7 +188,7 @@ export async function POST(request: Request) {
         }, { merge: true });
         batch.set(studentRef, {
           studentAccessCode: accessCode,
-          parentPasscodeSet: true,
+          parentPasscodeSet: false,
           portalUserId: authUser.uid,
           portalCredentialsUpdatedAt: new Date().toISOString(),
         }, { merge: true });
@@ -209,11 +201,51 @@ export async function POST(request: Request) {
           admissionNo: String(student.admissionNo || ''),
           branchName: String(student.branchName || staff.profile.branchName || ''),
           accessCode,
-          parentPasscode,
         });
       }
       await batch.commit();
       return NextResponse.json({ success: true, records });
+    }
+
+    // Look up a student from the short access code and return only the details needed for confirmation.
+    if (body.action === 'lookup-code') {
+      const code = cleanCode(body.code);
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
+        return NextResponse.json({ error: 'Enter the 8-character student access code.' }, { status: 400 });
+      }
+      const studentDoc = await findStudent(db, code);
+      if (!studentDoc) return NextResponse.json({ error: 'Student access code was not found. Contact your school branch.' }, { status: 404 });
+      const student = studentDoc.data() || {};
+      if (String(student.status || 'Active').toLowerCase() !== 'active') return NextResponse.json({ error: 'This student account is inactive.' }, { status: 403 });
+      const secretSnap = await db.collection('student_portal_secrets').doc(studentDoc.id).get();
+      const secret = secretSnap.exists ? secretSnap.data() || {} : {};
+      const challengeId = randomBytes(24).toString('hex');
+      const now = Date.now();
+      await db.collection('student_portal_challenges').doc(challengeId).set({ studentId: studentDoc.id, createdAtMs: now, expiresAtMs: now + 5 * 60 * 1000, attempts: 0, verified: true });
+      return NextResponse.json({ success: true, challengeId, student: {
+        name: String(student.name || ''),
+        className: await resolveClassName(db, student),
+        fatherName: String(student.fatherName || ''),
+        admissionNo: String(student.admissionNo || ''),
+      }, passcodeSet: Boolean(secret.passcodeHash && secret.passcodeSalt) });
+    }
+
+    // Parents create their own dashboard passcode on first setup; no separate parent code is issued.
+    if (body.action === 'setup-passcode') {
+      const code = cleanCode(body.code);
+      const passcode = String(body.passcode || '');
+      const confirmPasscode = String(body.confirmPasscode || '');
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) return NextResponse.json({ error: 'Enter a valid student access code.' }, { status: 400 });
+      if (!/^\d{6}$/.test(passcode) || passcode !== confirmPasscode) return NextResponse.json({ error: 'Create and confirm the same 6-digit passcode.' }, { status: 400 });
+      const studentDoc = await findStudent(db, code);
+      if (!studentDoc || String(studentDoc.data()?.status || 'Active').toLowerCase() !== 'active') return NextResponse.json({ error: 'Student access code could not be verified.' }, { status: 400 });
+      const secretRef = db.collection('student_portal_secrets').doc(studentDoc.id);
+      const existing = await secretRef.get();
+      if (existing.exists && existing.data()?.passcodeHash) return NextResponse.json({ error: 'A passcode is already set. Enter it to sign in or ask your branch to reset access.' }, { status: 409 });
+      const hashed = hashPasscode(passcode);
+      await secretRef.set({ studentId: studentDoc.id, branchId: studentDoc.data()?.branchId || '', passcodeSalt: hashed.salt, passcodeHash: hashed.hash, failedAttempts: 0, lockedUntilMs: 0, updatedAt: new Date().toISOString() }, { merge: true });
+      await studentDoc.ref.set({ parentPasscodeSet: true, portalCredentialsUpdatedAt: new Date().toISOString() }, { merge: true });
+      return NextResponse.json({ success: true });
     }
 
     // Step 2: validate identity details after the parent has entered the access code.
@@ -257,8 +289,8 @@ export async function POST(request: Request) {
     if (body.action === 'verify-passcode') {
       const challengeId = String(body.challengeId || '');
       const passcode = String(body.passcode || '').trim().toUpperCase();
-      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(passcode) || !/^[a-f0-9]{48}$/.test(challengeId)) {
-        return NextResponse.json({ error: 'Enter the 8-character parent passcode.' }, { status: 400 });
+      if (!/^\d{6}$/.test(passcode) || !/^[a-f0-9]{48}$/.test(challengeId)) {
+        return NextResponse.json({ error: 'Enter your 6-digit dashboard passcode.' }, { status: 400 });
       }
       const challengeRef = db.collection('student_portal_challenges').doc(challengeId);
       const challengeSnap = await challengeRef.get();
