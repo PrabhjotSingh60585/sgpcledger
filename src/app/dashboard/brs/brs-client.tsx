@@ -347,10 +347,20 @@ Please suggest potential matched pairs, explain why they match, and point out an
             const dateValue = (row: any) => {
               const raw = findValue(row, ['date','transactiondate','valuedate','postingdate']);
               if (!raw) return '';
-              const parsed = raw instanceof Date ? raw : typeof raw === 'number' ? XLSX.SSF.parse_date_code(raw) : new Date(String(raw));
-              if (parsed instanceof Date) return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0,10);
-              if (parsed && typeof parsed === 'object' && 'y' in parsed) return new Date(parsed.y, parsed.m - 1, parsed.d).toISOString().slice(0,10);
-              return '';
+              if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? '' : raw.toISOString().slice(0,10);
+              if (typeof raw === 'number') {
+                const serial = XLSX.SSF.parse_date_code(raw);
+                return serial ? new Date(serial.y, serial.m - 1, serial.d).toISOString().slice(0,10) : '';
+              }
+              const text = String(raw).trim();
+              const dayFirst = text.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{2,4})$/);
+              if (dayFirst) {
+                const day = Number(dayFirst[1]), month = Number(dayFirst[2]), year = Number(dayFirst[3].length === 2 ? `20${dayFirst[3]}` : dayFirst[3]);
+                const parsedDate = new Date(year, month - 1, day);
+                return parsedDate.getFullYear() === year && parsedDate.getMonth() === month - 1 && parsedDate.getDate() === day ? parsedDate.toISOString().slice(0,10) : '';
+              }
+              const parsed = new Date(text);
+              return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0,10);
             };
             const rows = jsonData.map((row: any) => {
               const credit = toAmount(findValue(row, ['credit','deposit','withdrawalcredit','cr']));
@@ -415,16 +425,23 @@ Please suggest potential matched pairs, explain why they match, and point out an
         if (stagingTarget === 'bank') {
             let bankId = selectedBankId;
             if (!bankId) {
-              if (!newBankName.trim() || !newAccountHolder.trim() || !newAccountNumber.trim() || !newIfsc.trim()) {
-                throw new Error('Enter the bank name, account holder, account number and IFSC to create a new statement-verified account.');
+              const normalizedAccountNumber = newAccountNumber.trim().replace(/\\s+/g, '');
+              const duplicate = normalizedAccountNumber ? bankDetails.find(account => String(account.accountNumber || '').replace(/\\s+/g, '') === normalizedAccountNumber) : undefined;
+              if (duplicate) {
+                bankId = duplicate.id;
+                setSelectedBankId(duplicate.id);
+              } else {
+                if (!newBankName.trim() || !newAccountHolder.trim() || !normalizedAccountNumber || !newIfsc.trim()) {
+                  throw new Error('Enter the bank name, account holder, account number and IFSC to create a new statement-verified account.');
+                }
+                bankId = await addBankDetail({
+                  bankName: newBankName.trim(), accountHolderName: newAccountHolder.trim(), accountNumber: normalizedAccountNumber, ifscCode: newIfsc.trim().toUpperCase(), accountType: 'Current',
+                  openingBalance: statementOpeningBalance, isLocked: true, syncStatus: 'MANUAL_STATEMENT', provider: 'MANUAL', connectionStatus: 'Not Connected',
+                  statementFirstEntryDate: statementFirstDate, statementLastEntryDate: statementLastDate, statementEndingBalance,
+                  statementVerifiedAt: new Date().toISOString(), statementSourceFile: uploadedFileName || 'Bank statement',
+                } as any);
+                setSelectedBankId(bankId);
               }
-              bankId = await addBankDetail({
-                bankName: newBankName.trim(), accountHolderName: newAccountHolder.trim(), accountNumber: newAccountNumber.trim(), ifscCode: newIfsc.trim().toUpperCase(), accountType: 'Current',
-                openingBalance: statementOpeningBalance, isLocked: true, syncStatus: 'MANUAL_STATEMENT', provider: 'MANUAL', connectionStatus: 'Not Connected',
-                statementFirstEntryDate: statementFirstDate, statementLastEntryDate: statementLastDate, statementEndingBalance,
-                statementVerifiedAt: new Date().toISOString(), statementSourceFile: uploadedFileName || 'Bank statement',
-              } as any);
-              setSelectedBankId(bankId);
             }
             const transactions = stagedTransactions.map(t => ({
                 transactionDate: new Date(t.date).toISOString(),
