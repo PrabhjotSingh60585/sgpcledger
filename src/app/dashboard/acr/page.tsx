@@ -145,7 +145,7 @@ export default function ACRPerformancePage() {
     ].some(value => String(value || '').toLowerCase().includes(search));
     const category = String(row.category || '').toLowerCase();
     const matchesCategory = staffCategoryFilter === 'all' ||
-      (staffCategoryFilter === 'teaching' ? /teach|faculty/i.test(category) : !/teach|faculty/i.test(category));
+      (staffCategoryFilter === 'teaching' ? (/teach|faculty/i.test(category) && !/non.?teach/i.test(category)) : (!/teach|faculty/i.test(category) || /non.?teach/i.test(category)));
     return matchesSearch && matchesCategory;
   });
   const exportAllStaffPerformance = () => {
@@ -168,7 +168,6 @@ export default function ACRPerformancePage() {
       const latest = row.latest;
       const formData = latest?.form || {};
       const scorePercent = row.latestScore !== null && row.latestMax ? Math.round(row.latestScore / row.latestMax * 100) : '';
-      const updatedAt = (value: any) => value?.toDate ? value.toDate().toISOString() : value ? String(value) : '';
       const teachingScores = Array.from({ length: criteria.length }, (_, i) => formData.staffCategory === 'non_teaching' ? '' : (formData.scores?.[i] ?? ''));
       const nonTeachingScores = Array.from({ length: nonTeachingCriteria.length }, (_, i) => formData.staffCategory === 'non_teaching' ? (formData.scores?.[i] ?? '') : '');
       return [
