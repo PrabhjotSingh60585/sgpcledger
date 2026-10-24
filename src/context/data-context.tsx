@@ -877,11 +877,24 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!db) return null;
     if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'salaries');
     if (currentUserRole === 'user' && user && linkedStaffEmployeeId) {
-      return query(collection(db, 'salaries'), where('employeeId', '==', linkedStaffEmployeeId));
+      // Signup-code onboarding stores both the dossier document ID and the official staff ID.
+      // Historical salary rows may use either identifier, so query both without requiring
+      // anyone to manually remap a staff ID after registration.
+      const staffIdentifiers = Array.from(new Set([
+        linkedStaffEmployeeId,
+        currentUserProfile?.employeeId,
+        linkedStaffEmployee?.employeeId,
+        linkedStaffEmployee?.staffId,
+        linkedStaffEmployee?.biometricId,
+      ].map((value) => String(value || '').trim()).filter(Boolean))).slice(0, 30);
+      if (staffIdentifiers.length > 1) {
+        return query(collection(db, 'salaries'), where('employeeId', 'in', staffIdentifiers));
+      }
+      return query(collection(db, 'salaries'), where('employeeId', '==', staffIdentifiers[0] || linkedStaffEmployeeId));
     }
     if (!branchRootId) return null;
     return query(collection(db, 'salaries'), where('branchId', '==', branchRootId));
-  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserRole, user, linkedStaffEmployeeId]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserRole, user, linkedStaffEmployeeId, currentUserProfile?.employeeId, linkedStaffEmployee?.employeeId, linkedStaffEmployee?.staffId, linkedStaffEmployee?.biometricId]));
   const salaries = React.useMemo(() => salariesData, [salariesData]);
 
   const { data: salaryStructures } = useCollection<SalaryStructure>(useMemoFirebase(() => {
