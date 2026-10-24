@@ -30,6 +30,8 @@ import {
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
+import * as XLSX from 'xlsx';
+import { v4 as uuidv4 } from 'uuid';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -52,6 +54,9 @@ export default function AccountsReportsPage() {
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
   const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
   const [groupSearchTerm, setGroupSearchTerm] = useState('');
+  const ledgerStatementFileRef = React.useRef<HTMLInputElement>(null);
+  const [parsedLedgerRows, setParsedLedgerRows] = useState<Array<{ date: string; voucherNo: string; particulars: string; debit: number; credit: number; reference?: string }>>([]);
+  const [ledgerImportFileName, setLedgerImportFileName] = useState('');
 
   useEffect(() => {
     setAccounts(getStoredAccounts());
@@ -202,6 +207,106 @@ export default function AccountsReportsPage() {
     return list;
   }, [selectedAccount, dayBook]);
 
+  const parseLedgerStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rawRows: Record<string, any>[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      if (!rawRows.length) throw new Error('The selected file has no data rows.');
+      const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const read = (row: Record<string, any>, aliases: string[]) => {
+        const key = Object.keys(row).find((candidate) => aliases.includes(normalize(candidate)));
+        return key ? row[key] : '';
+      };
+      const amount = (value: unknown) => {
+        if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+        const raw = String(value ?? '').replace(/[₹,$\s]/g, '').replace(/\((.*)\)/, '-$1');
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+      const date = (value: unknown) => {
+        if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10);
+        if (typeof value === 'number') {
+          const serial = XLSX.SSF.parse_date_code(value);
+          return serial ? `${serial.y}-${String(serial.m).padStart(2, '0')}-${String(serial.d).padStart(2, '0')}` : '';
+        }
+        const text = String(value ?? '').trim();
+        const match = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+        if (match) {
+          const year = Number(match[3].length === 2 ? `20${match[3]}` : match[3]);
+          return `${year}-${String(Number(match[2])).padStart(2, '0')}-${String(Number(match[1])).padStart(2, '0')}`;
+        }
+        const parsed = new Date(text);
+        return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+      };
+      const rows = rawRows.map((row, index) => {
+        const debit = Math.abs(amount(read(row, ['debit', 'debitamount', 'dr', 'dramount'])));
+        const credit = Math.abs(amount(read(row, ['credit', 'creditamount', 'cr', 'cramount'])));
+        const rawAmount = Math.abs(amount(read(row, ['amount', 'transactionamount', 'value'])));
+        const side = normalize(read(row, ['type', 'entrytype', 'drcr', 'debitcredit']));
+        const resolvedDebit = debit || (rawAmount && ['dr', 'debit'].includes(side) ? rawAmount : 0);
+        const resolvedCredit = credit || (rawAmount && ['cr', 'credit'].includes(side) ? rawAmount : 0);
+        return {
+          date: date(read(row, ['date', 'transactiondate', 'voucherdate', 'postingdate'])),
+          voucherNo: String(read(row, ['voucherno', 'vouchernumber', 'voucher', 'refno', 'referenceno']) || `GL-IMPORT-${index + 1}`).trim(),
+          particulars: String(read(row, ['particulars', 'narration', 'description', 'details', 'accounthead', 'ledgername']) || 'Imported ledger statement row').trim(),
+          debit: resolvedDebit,
+          credit: resolvedCredit,
+          reference: String(read(row, ['reference', 'referenceno', 'chequeno', 'transactionid']) || '').trim(),
+        };
+      }).filter((row) => row.date && row.debit + row.credit > 0);
+      if (!rows.length) throw new Error('No transaction rows detected. Include Date, Particulars/Narration, and Debit/Credit columns (or Amount plus Dr/Cr).');
+      rows.sort((a, b) => a.date.localeCompare(b.date));
+      setParsedLedgerRows(rows);
+      setLedgerImportFileName(file.name);
+      toast({ title: 'Ledger Statement Parsed', description: `${rows.length} rows are ready for review. They will be saved as draft vouchers, not posted automatically.` });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Statement Parse Failed', description: error?.message || 'Could not parse this ledger statement.' });
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const importLedgerRowsAsDraftVouchers = () => {
+    if (!selectedAccount || parsedLedgerRows.length === 0) {
+      toast({ variant: 'destructive', title: 'Select Ledger Account', description: 'Select the ledger account represented by this statement before importing.' });
+      return;
+    }
+    const newVouchers: JournalVoucher[] = parsedLedgerRows.map((row, index) => {
+      const amount = Math.max(row.debit, row.credit);
+      const selectedIsDebit = row.debit > 0;
+      const counterpart = accounts.find((account) =>
+        account.name.toLowerCase() === row.particulars.toLowerCase() ||
+        account.code.toLowerCase() === row.particulars.toLowerCase()
+      );
+      const selectedLine = {
+        id: uuidv4(), accountId: selectedAccount.id, accountName: selectedAccount.name, accountCode: selectedAccount.code,
+        debit: selectedIsDebit ? amount : 0, credit: selectedIsDebit ? 0 : amount, particulars: row.particulars,
+      };
+      const counterpartLine = {
+        id: uuidv4(), accountId: counterpart?.id || 'import-review-counterpart',
+        accountName: counterpart?.name || 'Unmapped Statement Counterpart — Review Required',
+        accountCode: counterpart?.code || 'REVIEW', debit: selectedIsDebit ? 0 : amount, credit: selectedIsDebit ? amount : 0,
+        particulars: row.particulars,
+      };
+      return {
+        id: uuidv4(), voucherNumber: `GLIMP-${row.date.replace(/-/g, '')}-${String(index + 1).padStart(4, '0')}`,
+        date: row.date, referenceNumber: row.reference || row.voucherNo,
+        narration: `General Ledger Statement Import (${ledgerImportFileName}): ${row.particulars}`,
+        entries: [selectedLine, counterpartLine], totalDebit: amount, totalCredit: amount,
+        status: 'Draft', preparedBy: currentBranchId || 'Ledger Statement Import', createdAt: new Date().toISOString(),
+      } as JournalVoucher;
+    });
+    const updated = [...newVouchers, ...jvs];
+    saveStoredJournalVouchers(updated);
+    setJvs(updated);
+    setParsedLedgerRows([]);
+    setLedgerImportFileName('');
+    toast({ title: 'Draft Vouchers Created', description: `${newVouchers.length} balanced draft vouchers created. Review and map counterpart accounts before posting.` });
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -278,6 +383,26 @@ export default function AccountsReportsPage() {
               </div>
             </CardHeader>
             <CardContent className="p-4">
+              <div className="rounded-xl border border-dashed bg-slate-50/70 p-4 space-y-3">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <h3 className="font-black text-sm">Import General Ledger Statement</h3>
+                    <p className="text-xs text-muted-foreground">Parse CSV/XLSX like voucher import. Review the detected rows, then create balanced draft journal vouchers for the selected ledger.</p>
+                  </div>
+                  <input ref={ledgerStatementFileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={parseLedgerStatement} />
+                  <Button variant="outline" className="rounded-xl" onClick={() => ledgerStatementFileRef.current?.click()}><FileSpreadsheet className="mr-2 h-4 w-4" /> Choose Statement</Button>
+                </div>
+                {parsedLedgerRows.length > 0 && <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><Badge variant="secondary">{ledgerImportFileName} · {parsedLedgerRows.length} rows parsed</Badge><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setParsedLedgerRows([]); setLedgerImportFileName(''); }}>Discard</Button><Button size="sm" onClick={importLedgerRowsAsDraftVouchers} disabled={!selectedAccount}>Create Draft Vouchers</Button></div></div>
+                  <div className="max-h-64 overflow-auto rounded-xl border bg-white">
+                    <Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Voucher / Ref</TableHead><TableHead>Particulars</TableHead><TableHead className="text-right">Debit</TableHead><TableHead className="text-right">Credit</TableHead></TableRow></TableHeader><TableBody>
+                      {parsedLedgerRows.slice(0, 100).map((row, index) => <TableRow key={`${row.date}-${row.voucherNo}-${index}`}><TableCell className="whitespace-nowrap">{row.date}</TableCell><TableCell>{row.voucherNo}</TableCell><TableCell>{row.particulars}</TableCell><TableCell className="text-right">{row.debit ? currencyFormatter.format(row.debit) : '—'}</TableCell><TableCell className="text-right">{row.credit ? currencyFormatter.format(row.credit) : '—'}</TableCell></TableRow>)}
+                    </TableBody></Table>
+                    {parsedLedgerRows.length > 100 && <p className="p-2 text-xs text-muted-foreground">Showing first 100 of {parsedLedgerRows.length} rows in preview.</p>}
+                  </div>
+                  <p className="text-xs text-amber-700">Unmatched counterpart accounts are marked “Review Required.” Imported vouchers remain Draft and must be checked before posting.</p>
+                </div>}
+              </div>
               <div className="rounded-xl border overflow-hidden">
                 <Table>
                   <TableHeader className="bg-slate-50">
