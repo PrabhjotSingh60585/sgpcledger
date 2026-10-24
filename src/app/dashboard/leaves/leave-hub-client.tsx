@@ -164,12 +164,20 @@ export function LeaveHubClient() {
         let list = [...(leaveRequests || [])];
 
         if (isStaffSelfService) {
-            const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
-            list = list.filter(r =>
-                r.requestedBy === currentUser?.uid ||
-                (myEmployee && r.employeeId === myEmployee.id) ||
-                (linkedEmployeeId && r.employeeId === linkedEmployeeId)
-            );
+            const employeeIdentifiers = new Set([
+                currentUserProfile?.linkedEmployeeDocId,
+                currentUserProfile?.employeeId,
+                currentUserProfile?.signupCode,
+                myEmployee?.id,
+                myEmployee?.employeeId,
+                myEmployee?.staffId,
+                myEmployee?.biometricId,
+            ].map(value => String(value || '').trim().toLowerCase()).filter(Boolean));
+            list = list.filter(r => {
+                if (r.requestedBy === currentUser?.uid) return true;
+                const requestEmployeeId = String(r.employeeId || '').trim().toLowerCase();
+                return Boolean(requestEmployeeId && employeeIdentifiers.has(requestEmployeeId));
+            });
         }
 
         if (searchQuery) {
