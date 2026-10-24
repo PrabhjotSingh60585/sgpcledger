@@ -1970,6 +1970,50 @@ ipcMain.handle('sgpc-ota-apply', async (event, patchPath, expectedSha512) => {
   return applyOtaPatchFromZip(patchPath, expectedSha512);
 });
 
+ipcMain.handle('sgpc-scan-document', async () => {
+  if (process.platform !== 'win32') {
+    return { success: false, error: 'Printer/scanner integration currently requires the Windows SGPC Ledger desktop app.' };
+  }
+
+  const os = require('os');
+  const { spawn } = require('child_process');
+  const outputPath = path.join(os.tmpdir(), `sgpc-scan-${crypto.randomBytes(8).toString('hex')}.jpg`);
+  const psScript = [
+    '$ErrorActionPreference = "Stop"',
+    '$dialog = New-Object -ComObject WIA.CommonDialog',
+    '$image = $dialog.ShowAcquireImage(1, 0, 0, "{B96B3CAF-0728-11D3-9D7B-0000F81EF32E}", $false, $true, $false)',
+    'if ($null -eq $image) { throw "Scan cancelled or no image returned." }',
+    `$image.SaveFile('${outputPath.replace(/'/g, "''")}')`,
+    'Write-Output "SGPC_SCAN_OK"',
+  ].join('; ');
+
+  try {
+    await new Promise((resolve, reject) => {
+      const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
+      const child = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-EncodedCommand', encoded], { windowsHide: false });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
+      child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0 && stdout.includes('SGPC_SCAN_OK')) resolve();
+        else reject(new Error((stderr || stdout || 'Windows scanning failed. Check that the scanner driver is installed and the device is connected.').trim()));
+      });
+    });
+
+    if (!fs.existsSync(outputPath)) throw new Error('Scanner did not create an image file.');
+    const stats = fs.statSync(outputPath);
+    if (stats.size <= 0 || stats.size > 20 * 1024 * 1024) throw new Error('Scanned file is empty or exceeds the 20 MB limit.');
+    const dataUrl = `data:image/jpeg;base64,${fs.readFileSync(outputPath).toString('base64')}`;
+    return { success: true, dataUrl, fileName: `scanned-document-${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`, fileType: 'image/jpeg' };
+  } catch (error) {
+    return { success: false, error: error && error.message ? error.message : 'Could not scan document. Check Windows scanner setup.' };
+  } finally {
+    try { if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath); } catch (_) {}
+  }
+});
+
 ipcMain.handle('sgpc-local-db-query', async (event, table, filters) => {
   // Read-only queries to local encrypted cache - implementation depends on local DB choice
   return { success: true, data: [], note: 'Local DB query not yet implemented' };
