@@ -492,20 +492,33 @@ export function UserPermissionsSheet({
       const derivedSlides = deriveSlideBatchFromDuties(nextDuties);
       setLocalSlideOverrides((prev) => ({ ...prev, ...derivedSlides }));
 
-      // Automatically configure granular permissions matching the preset
-      setLocalGranular((prev) => {
-        const next = { ...prev };
+      // Only grant granular modules represented by enabled duties in this preset.
+      // This keeps unrelated modules out of the default selection; "Show additional permissions"
+      // lets an authorized administrator expand the editor when needed.
+      const enabledFeatureIds = new Set(
+        DUTY_CATEGORIES
+          .filter((category) => category.featureId && category.items.some((item) => nextDuties[item.id] === true))
+          .map((category) => category.featureId as string)
+      );
+      const hasAcademicDuties = DUTY_CATEGORIES
+        .filter((category) => category.id === 'academics')
+        .some((category) => category.items.some((item) => nextDuties[item.id] === true));
+
+      setLocalGranular(() => {
+        const next: GranularPermissionMap = {};
         GRANULAR_SYSTEM_MODULES.forEach((mod) => {
-          next[mod.id] = next[mod.id] || {};
-          const isEnabled = mod.isAcademic ? isTeacher : true;
+          const isEnabled = mod.isAcademic
+            ? isTeacher && hasAcademicDuties
+            : enabledFeatureIds.has(mod.featureId);
+          next[mod.id] = {};
           mod.subModules.forEach((sub) => {
             next[mod.id][sub.id] = {
-              read: isEnabled,
-              write: isEnabled && sub.defaultRWE.write,
-              edit: isEnabled && sub.defaultRWE.edit,
-              submit: isEnabled && (sub.defaultRWE as any).submit,
-              approve: isEnabled && (sub.defaultRWE as any).approve,
-              print: isEnabled && (sub.defaultRWE as any).print,
+              read: isEnabled && Boolean(sub.defaultRWE.read),
+              write: isEnabled && Boolean(sub.defaultRWE.write),
+              edit: isEnabled && Boolean(sub.defaultRWE.edit),
+              submit: isEnabled && Boolean(sub.defaultRWE.submit),
+              approve: isEnabled && Boolean(sub.defaultRWE.approve),
+              print: isEnabled && Boolean(sub.defaultRWE.print),
             };
           });
         });
