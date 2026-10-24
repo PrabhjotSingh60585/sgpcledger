@@ -36,6 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import * as XLSX from 'xlsx';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import Image from 'next/image';
 import { v4 as uuidv4 } from 'uuid';
 import type { AdvanceProof, BankStatementTransaction, CashBookEntry, JournalVoucher, DayBookEntry } from '@/lib/types';
@@ -188,6 +189,7 @@ export function BRSClient() {
   const [stagedTransactions, setStagedTransactions] = React.useState<any[]>([]);
   const [uploadedFileUrl, setUploadedFileUrl] = React.useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = React.useState<string>('');
+  const [uploadedEvidenceFile, setUploadedEvidenceFile] = React.useState<File | null>(null);
   const [isSaving, setIsSaving] = React.useState(false);
   React.useEffect(() => {
     if (stagingTarget !== 'bank' || stagedTransactions.length === 0 || !startDate || !endDate) return;
@@ -325,6 +327,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
       const fileName = `${cameraMode}-capture-${Date.now()}.jpg`;
+      setUploadedEvidenceFile(null);
 
       if (activeTab === 'cashbook' && cameraMode === 'cash') {
         setCapturedProofs(prev => [...prev, { dataUrl, fileType: 'image/jpeg', fileName }]);
@@ -349,6 +352,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
     }
     setStagingTarget(target);
     setUploadedFileName(file.name);
+    setUploadedEvidenceFile(file);
     
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -475,9 +479,19 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 isMatched: false,
                 reconciliationItemIds: [],
             }));
+            let evidenceReference = uploadedFileUrl || '';
+            if (uploadedEvidenceFile) {
+              const safeName = uploadedEvidenceFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+              const evidencePath = `bank-statement-evidence/${currentBranchId || 'branch-unassigned'}/${Date.now()}-${safeName}`;
+              const stored = await uploadBytes(storageRef(getStorage(), evidencePath), uploadedEvidenceFile, {
+                contentType: uploadedEvidenceFile.type || 'application/octet-stream',
+                customMetadata: { branchId: currentBranchId || '', bankAccountId: bankId, uploadedBy: currentUserProfile?.displayName || currentUserProfile?.email || 'branch user' },
+              });
+              evidenceReference = await getDownloadURL(stored.ref);
+            }
             await addBankStatementUpload({
-                uploadDate: new Date().toISOString(), bankAccountId: bankId, fileName: uploadedFileName || 'Manual Upload', fileType: uploadedFileName?.toLowerCase().endsWith('.csv') ? 'text/csv' : 'application/xlsx',
-                fileReference: uploadedFileUrl || '', periodStartDate: new Date(statementFirstDate || startDate).toISOString(), periodEndDate: new Date(statementLastDate || endDate).toISOString(), startingBalance: statementOpeningBalance, endingBalance: statementEndingBalance,
+                uploadDate: new Date().toISOString(), bankAccountId: bankId, fileName: uploadedFileName || 'Manual Upload', fileType: uploadedEvidenceFile?.type || (uploadedFileName?.toLowerCase().endsWith('.csv') ? 'text/csv' : 'application/xlsx'),
+                fileReference: evidenceReference, periodStartDate: new Date(statementFirstDate || startDate).toISOString(), periodEndDate: new Date(statementLastDate || endDate).toISOString(), startingBalance: statementOpeningBalance, endingBalance: statementEndingBalance,
                 status: 'Processed'
             }, transactions);
 
@@ -549,7 +563,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
             }
         }
         toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Statement imported. A new account is created and locked when no account was selected; statement first/last entries set the period and balances.' : 'Records committed to the ledger.' });
-        setStagedTransactions([]); setUploadedFileUrl(null);
+        setStagedTransactions([]); setUploadedFileUrl(null); setUploadedEvidenceFile(null);
     } catch (error) { toast({ variant: 'destructive', title: 'Save Failed' }); } finally { setIsSaving(false); }
   };
 
@@ -754,7 +768,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                         <TableCell className="text-right">{currencyFormatter.format(Number(upload.startingBalance) || 0)}</TableCell>
                         <TableCell className="text-right font-semibold">{currencyFormatter.format(Number(upload.endingBalance) || 0)}</TableCell>
                         <TableCell><Badge variant={upload.status === 'Processed' ? 'secondary' : 'outline'}>{upload.status}</Badge></TableCell>
-                        <TableCell>{upload.fileReference?.startsWith('data:') ? <Button size="sm" variant="outline" onClick={() => { const w = window.open(); if (w) { w.document.write(`<title>${upload.fileName}</title><iframe src="${upload.fileReference}" style="border:0;width:100%;height:100vh"></iframe>`); w.document.close(); } }}><FileText className="mr-1 h-4 w-4" /> View</Button> : <span className="text-xs text-muted-foreground">File reference unavailable</span>}</TableCell>
+                        <TableCell>{upload.fileReference?.startsWith('data:') ? <Button size="sm" variant="outline" onClick={() => window.open(upload.fileReference, '_blank', 'noopener,noreferrer')}><FileText className="mr-1 h-4 w-4" /> View</Button> : <span className="text-xs text-muted-foreground">File reference unavailable</span>}</TableCell>
                       </TableRow>;
                     })}
                     {(!bankStatementUploads || bankStatementUploads.length === 0) && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No statement evidence uploaded yet.</TableCell></TableRow>}
