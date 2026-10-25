@@ -461,206 +461,136 @@ export function getArchiveReportData(
 }
 
 // Compute live report directly from active Firestore collections
+// Compute live reports exclusively from active Fee Hub collections.
 export function generateLiveDatabaseReport(
   reportId: FeeReportCategory,
   students: Student[],
   receipts: StudentReceipt[],
   classFees: ClassFee[],
   feeStructures: FeeStructure[],
-  branchName: string = 'Current Branch Ledger',
+  branchName: string = '',
   session: string = '2026-2027'
 ): FeeReportData {
   const meta = FEE_REPORT_DEFINITIONS.find(m => m.id === reportId)!;
   const branchAddress = 'Live data from Fee Hub';
-  
+  const studentList = students || [];
+  const receiptList = receipts || [];
+  const classList = classFees || [];
+  const structureList = feeStructures || [];
+  const noDataStats = { totalStudents: studentList.length, totalDemand: 0, totalCollected: 0, totalOutstanding: 0, recoveryRate: 0 };
   let headers: string[] = [];
   let rows: (string | number)[][] = [];
-
   let totalDemand = 0;
   let totalCollected = 0;
   let totalOutstanding = 0;
+  const getStudentDemand = (student: Student) => {
+    const structure = structureList.find(fs => fs.classId === student.classId && fs.section === student.section)
+      || structureList.find(fs => fs.classId === student.classId);
+    if (structure?.heads?.length) {
+      return structure.heads.reduce((sum, head) =>
+        sum + Object.values(head.monthlyAmounts || {}).reduce((sub, amount) => sub + (Number(amount) || 0), 0), 0);
+    }
+    const classFee = classList.find(cf => cf.id === student.classId);
+    return (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+  };
+  const getStudentPaid = (studentId: string) => receiptList
+    .filter(receipt => receipt.studentId === studentId)
+    .reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+  const getStudentClass = (student: Student) => classList.find(cf => cf.id === student.classId)?.name || 'N/A';
 
   switch (reportId) {
     case 'classwise-summary': {
-      headers = ['Classes', 'Sections', 'Enrolled Strength', 'Expected Amount', 'Collected Amount', 'Balance Amount', 'Recovery Rate'];
-      rows = (classFees || []).map(cf => {
-        const classStudents = (students || []).filter(s => s.classId === cf.id);
-        const count = classStudents.length || cf.numberOfStudents || 0;
-        const perStudentFee = (cf.fees || []).reduce((sum, f) => sum + (f.amount || 0), 0);
-        const expected = perStudentFee * count;
-        
-        const classStudentIds = new Set(classStudents.map(s => s.id));
-        const collected = (receipts || [])
-          .filter(r => classStudentIds.has(r.studentId))
-          .reduce((sum, r) => sum + (r.amount || 0), 0);
+      headers = ['Class', 'Section', 'Enrolled Strength', 'Expected Amount', 'Collected Amount', 'Balance Amount', 'Recovery Rate'];
+      rows = classList.map(cf => {
+        const classStudents = studentList.filter(student => student.classId === cf.id && (!cf.section || student.section === cf.section));
+        const count = classStudents.length || (classList.some(item => item.id === cf.id) ? 0 : cf.numberOfStudents || 0);
+        const perStudentFee = (cf.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+        const structuredDemand = classStudents.reduce((sum, student) => sum + getStudentDemand(student), 0);
+        const expected = classStudents.length ? structuredDemand : perStudentFee * count;
+        const ids = new Set(classStudents.map(student => student.id));
+        const collected = receiptList.filter(receipt => ids.has(receipt.studentId)).reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
         const balance = Math.max(0, expected - collected);
-        const percentage = expected > 0 ? `${Math.round((collected / expected) * 100)}%` : '0%';
-
-        totalDemand += expected;
-        totalCollected += collected;
-        totalOutstanding += balance;
-
-        return [
-          cf.name,
-          cf.section || 'A',
-          count,
-          expected,
-          collected,
-          balance,
-          percentage
-        ];
+        totalDemand += expected; totalCollected += collected; totalOutstanding += balance;
+        return [cf.name, cf.section || '—', count, expected, collected, balance, expected > 0 ? `${Math.round(collected / expected * 100)}%` : '—'];
       });
       break;
     }
-
     case 'student-register': {
-      headers = ['# S.No', 'Date', 'Adm No', 'Student Name', 'Father Name', 'Class & Sec', 'Receipt No', 'Mode', 'Amount'];
-      const sortedReceipts = [...(receipts || [])].sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime());
-      rows = sortedReceipts.map((r, idx) => {
-        const student = (students || []).find(s => s.id === r.studentId);
-        const className = (classFees || []).find(c => c.id === student?.classId)?.name || 'N/A';
-        const formattedDate = new Date(r.transactionDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-        totalCollected += r.amount || 0;
-        return [
-          idx + 1,
-          formattedDate,
-          student?.admissionNo || 'N/A',
-          student?.name || 'Unknown',
-          student?.fatherName || 'N/A',
-          `${className} - ${student?.section || 'A'}`,
-          r.receiptNo || 'N/A',
-          r.mode || 'Cash',
-          r.amount || 0
-        ];
+      headers = ['S.No', 'Date', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Receipt No.', 'Mode', 'Amount'];
+      const sorted = [...receiptList].sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime());
+      rows = sorted.map((receipt, index) => {
+        const student = studentList.find(item => item.id === receipt.studentId);
+        const paid = Number(receipt.amount) || 0;
+        totalCollected += paid;
+        return [index + 1, receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
+          student?.admissionNo || '—', student?.name || 'Record unavailable', student?.fatherName || '—',
+          student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : '—',
+          receipt.receiptNo || '—', receipt.mode || '—', paid];
       });
       totalDemand = totalCollected;
-      totalOutstanding = 0;
       break;
     }
-
     case 'paid-unpaid': {
-      headers = ['S.No', 'Adm No', 'Student Name', 'Father Name', 'Class & Sec', 'Contact', 'Total Demand', 'Paid Amount', 'Dues Balance', 'Status'];
-      rows = (students || []).map((s, idx) => {
-        const className = (classFees || []).find(c => c.id === s.classId)?.name || 'N/A';
-        const structure = (feeStructures || []).find(fs => fs.classId === s.classId && fs.section === s.section);
-        const demand = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((sub, a) => sub + (Number(a) || 0), 0), 0) || 0;
-        const paid = (receipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + (r.amount || 0), 0);
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Contact', 'Fee Demand', 'Paid Amount', 'Dues Balance', 'Status'];
+      rows = studentList.map((student, index) => {
+        const demand = getStudentDemand(student);
+        const paid = getStudentPaid(student.id);
         const balance = Math.max(0, demand - paid);
-        const status = paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
-
-        totalDemand += demand;
-        totalCollected += paid;
-        totalOutstanding += balance;
-
-        return [
-          idx + 1,
-          s.admissionNo || 'N/A',
-          s.name,
-          s.fatherName || 'N/A',
-          `${className} - ${s.section || 'A'}`,
-          s.phoneNumber || 'N/A',
-          demand,
-          paid,
-          balance,
-          status
-        ];
+        const status = demand <= 0 ? 'NO FEE SETUP' : paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+        totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
+        return [index + 1, student.admissionNo || '—', student.name, student.fatherName || '—',
+          `${getStudentClass(student)} ${student.section || ''}`.trim(), student.phoneNumber || '—', demand, paid, balance, status];
       });
       break;
     }
-
     case 'headwise-collection': {
-      headers = ['Fee Head Code', 'Head Category', 'Assigned Demand', 'Collected to Date', 'Outstanding Deficit', 'Realization %'];
-      const headsMap = new Map<string, { demand: number; collected: number }>();
-      (feeStructures || []).forEach(structure => {
+      headers = ['Fee Head', 'Configured Demand', 'Collected Receipts', 'Estimated Balance', 'Recovery Rate'];
+      const headMap = new Map<string, { demand: number; collected: number }>();
+      structureList.forEach(structure => {
+        const matched = studentList.filter(student => student.classId === structure.classId && (!structure.section || student.section === structure.section));
         (structure.heads || []).forEach(head => {
-          const key = String((head as any).name || (head as any).title || (head as any).feeHead || 'Uncategorised fee head');
-          const monthlyDemand = Object.values(head.monthlyAmounts || {}).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
-          const matchingStudents = (students || []).filter(student => student.classId === structure.classId && student.section === structure.section).length;
-          const entry = headsMap.get(key) || { demand: 0, collected: 0 };
-          entry.demand += monthlyDemand * matchingStudents;
-          headsMap.set(key, entry);
+          const label = String((head as any).name || (head as any).title || (head as any).feeHead || 'Unnamed fee head');
+          const perStudent = Object.values(head.monthlyAmounts || {}).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+          const entry = headMap.get(label) || { demand: 0, collected: 0 };
+          entry.demand += perStudent * matched.length;
+          headMap.set(label, entry);
         });
       });
-      (receipts || []).forEach(receipt => {
-        const student = (students || []).find(item => item.id === receipt.studentId);
-        const structure = (feeStructures || []).find(item => item.classId === student?.classId && item.section === student?.section);
-        (structure?.heads || []).forEach(head => {
-          const key = String((head as any).name || (head as any).title || (head as any).feeHead || 'Uncategorised fee head');
-          const entry = headsMap.get(key);
-          if (entry) entry.collected += Number(receipt.amount) || 0;
-        });
+      // Receipts are not reliably tagged by fee head in the current receipt model. Do not invent a head-level allocation.
+      rows = Array.from(headMap.entries()).map(([label, value]) => {
+        const balance = Math.max(0, value.demand - value.collected);
+        totalDemand += value.demand; totalCollected += value.collected; totalOutstanding += balance;
+        return [label, value.demand, 'Not allocated by receipt data', '—', '—'];
       });
-
-      rows = Array.from(headsMap.entries()).map(([head, val], idx) => {
-        const bal = Math.max(0, val.demand - val.collected);
-        const rate = val.demand > 0 ? `${Math.round((val.collected / val.demand) * 100)}%` : '0%';
-        totalDemand += val.demand;
-        totalCollected += val.collected;
-        totalOutstanding += bal;
-        return [
-          `HD-${100 + idx}`,
-          head,
-          val.demand,
-          val.collected,
-          bal,
-          rate
-        ];
-      });
+      if (rows.length === 0) headers = ['Fee Head', 'Configured Demand', 'Collected Receipts', 'Estimated Balance', 'Recovery Rate'];
       break;
     }
-
     case 'transport-audit': {
-      headers = ['S.No', 'Adm No', 'Student Name', 'Class & Sec', 'Bus Route', 'Bus Stop', 'Monthly Charge', 'Annual Fee', 'Status'];
-      const list = (students || []).filter(s => s.transportEnrolled || (s as any).busRoute);
-      rows = list.map((s, idx) => {
-        const className = (classFees || []).find(c => c.id === s.classId)?.name || 'N/A';
-        const route = (s as any).busRoute || 'Not recorded';
-        const stop = (s as any).busStop || 'Not recorded';
-        const monthly = Number((s as any).transportFee) || 0;
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Bus Route', 'Bus Stop', 'Monthly Charge', 'Annual Estimate', 'Receipts Recorded'];
+      const list = studentList.filter(student => student.transportEnrolled || (student as any).busRoute || (student as any).busStop || Number((student as any).transportFee) > 0);
+      rows = list.map((student, index) => {
+        const monthly = Number((student as any).transportFee) || 0;
         const annual = monthly * 11;
-        totalDemand += annual;
-        const paidForStudent = (receipts || []).filter(receipt => receipt.studentId === s.id).reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
-        totalCollected += paidForStudent;
-        totalOutstanding += Math.max(0, annual - paidForStudent);
-        return [
-          idx + 1,
-          s.admissionNo || 'N/A',
-          s.name,
-          `${className} - ${s.section || 'A'}`,
-          route,
-          stop,
-          monthly,
-          annual,
-          'Active'
-        ];
+        const paid = getStudentPaid(student.id);
+        totalDemand += annual; totalCollected += paid; totalOutstanding += Math.max(0, annual - paid);
+        return [index + 1, student.admissionNo || '—', student.name, `${getStudentClass(student)} ${student.section || ''}`.trim(),
+          (student as any).busRoute || '—', (student as any).busStop || '—', monthly, monthly ? annual : 'Not configured', paid];
       });
       break;
     }
-
     default: {
-      return getArchiveReportData(reportId, branchName, session);
+      // Do not silently display archived/demo data for a requested live report.
+      headers = ['Report Status'];
+      rows = [['This report is not yet mapped to live Fee Hub fields. Select Official session archives to review historical data.']];
+      break;
     }
   }
-
-  const recoveryRate = totalDemand > 0 ? Math.min(100, Math.round((totalCollected / totalDemand) * 100)) : 0;
-
+  const recoveryRate = totalDemand > 0 ? Math.round(Math.min(100, totalCollected / totalDemand * 100)) : 0;
   return {
-    reportId,
-    title: meta.title,
-    branchName,
-    branchAddress,
-    session,
+    reportId, title: meta.title, branchName, branchAddress, session,
     generatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-    sourceType: 'live',
-    headers,
-    rows,
-    stats: {
-      totalStudents: students.length,
-      totalDemand,
-      totalCollected,
-      totalOutstanding,
-      recoveryRate,
-    },
+    sourceType: 'live', headers, rows,
+    stats: { totalStudents: studentList.length, totalDemand, totalCollected, totalOutstanding, recoveryRate }
   };
 }
 
