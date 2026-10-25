@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, TrendingUp, ShieldCheck, FileSpreadsheet } from 'lucide-react';
+import { ArrowLeft, TrendingUp, ShieldCheck, FileSpreadsheet, BookOpen } from 'lucide-react';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 
 export default function IncomeExpenditurePage() {
@@ -37,7 +37,17 @@ export default function IncomeExpenditurePage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/dashboard/accounts/reports#ledger-statement">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 px-3 rounded-xl font-black text-xs border-violet-300 text-violet-800 bg-violet-50 hover:bg-violet-100 gap-1.5 shadow-sm"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>Open Full Ledger</span>
+            </Button>
+          </Link>
           <Badge
             variant="outline"
             className="border-emerald-500/40 text-emerald-800 bg-emerald-50 text-xs font-black uppercase px-3 py-1.5 shadow-sm"
