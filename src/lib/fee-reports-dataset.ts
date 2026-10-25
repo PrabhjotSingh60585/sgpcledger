@@ -199,18 +199,40 @@ export function generateLiveDatabaseReport(
     case 'sgpc-comparative-2025-26':
     case 'classwise-summary': {
       headers = ['Class', 'Section', 'Enrolled Strength', 'Expected Amount', 'Collected Amount', 'Balance Amount', 'Recovery Rate'];
-      rows = classList.map(cf => {
-        const classStudents = studentList.filter(student => student.classId === cf.id && (!cf.section || student.section === cf.section));
-        const count = classStudents.length || (classList.some(item => item.id === cf.id) ? 0 : cf.numberOfStudents || 0);
-        const perStudentFee = (cf.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
-        const structuredDemand = classStudents.reduce((sum, student) => sum + getStudentDemand(student), 0);
-        const expected = classStudents.length ? structuredDemand : perStudentFee * count;
-        const ids = new Set(classStudents.map(student => student.id));
-        const collected = receiptList.filter(receipt => ids.has(receipt.studentId)).reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
-        const balance = Math.max(0, expected - collected);
-        totalDemand += expected; totalCollected += collected; totalOutstanding += balance;
-        return [cf.name, cf.section || '—', count, expected, collected, balance, expected > 0 ? `${Math.round(collected / expected * 100)}%` : '—'];
-      });
+      if (classList.length > 0) {
+        rows = classList.map(cf => {
+          const classStudents = studentList.filter(student => student.classId === cf.id && (!cf.section || student.section === cf.section));
+          const count = classStudents.length || cf.numberOfStudents || 0;
+          const perStudentFee = (cf.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+          const structuredDemand = classStudents.reduce((sum, student) => sum + getStudentDemand(student), 0);
+          const expected = classStudents.length ? structuredDemand : perStudentFee * count;
+          const ids = new Set(classStudents.map(student => student.id));
+          const collected = receiptList.filter(receipt => ids.has(receipt.studentId)).reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+          const balance = Math.max(0, expected - collected);
+          totalDemand += expected; totalCollected += collected; totalOutstanding += balance;
+          return [cf.name, cf.section || '—', count, expected, collected, balance, expected > 0 ? `${Math.round(collected / expected * 100)}%` : '—'];
+        });
+        // Include students whose class/section is not represented in Class Management.
+        const unmatchedStudents = studentList.filter(student =>
+          !classList.some(cf => cf.id === student.classId && (!cf.section || cf.section === student.section))
+        );
+        unmatchedStudents.forEach(student => {
+          const demand = getStudentDemand(student);
+          const paid = getStudentPaid(student.id);
+          const balance = Math.max(0, demand - paid);
+          totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
+          rows.push([getStudentClass(student), student.section || '—', 1, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—']);
+        });
+      } else {
+        // A live student must still appear even if class setup is incomplete.
+        rows = studentList.map(student => {
+          const demand = getStudentDemand(student);
+          const paid = getStudentPaid(student.id);
+          const balance = Math.max(0, demand - paid);
+          totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
+          return [getStudentClass(student), student.section || '—', 1, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—'];
+        });
+      }
       break;
     }
     case 'sgpc-session-2024-25':
