@@ -140,3 +140,49 @@ export async function POST(req: Request) {
     }, { status: 500 });
   }
 }
+
+
+export async function PATCH(req: Request) {
+  try {
+    const token = req.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+    if (!token) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    const adminAuth = getAdminAuth();
+    const db = getAdminDb();
+    if (!adminAuth || !db) return NextResponse.json({ success: false, error: 'Feedback service unavailable.' }, { status: 503 });
+    const decoded = await adminAuth.verifyIdToken(token);
+    const profileDoc = await db.collection('users').doc(decoded.uid).get();
+    const profile = profileDoc.exists ? profileDoc.data() || {} : {};
+    const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\\s-]+/g, '_');
+    if (!['admin', 'superadmin', 'developer'].includes(role)) {
+      return NextResponse.json({ success: false, error: 'Only authorized central administrators can send official replies and update ticket status.' }, { status: 403 });
+    }
+    const body = await req.json();
+    const ticketId = String(body.ticketId || '').trim();
+    const reply = String(body.reply || '').trim();
+    const allowedStatuses = ['Open', 'Under Review', 'In Progress', 'Resolved', 'Closed'];
+    if (!ticketId || !reply) return NextResponse.json({ success: false, error: 'Ticket ID and official reply are required.' }, { status: 400 });
+    if (reply.length > 10000) return NextResponse.json({ success: false, error: 'Reply must be 10,000 characters or fewer.' }, { status: 400 });
+    const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 5).filter((item: any) =>
+      item && typeof item.name === 'string' && typeof item.url === 'string' &&
+      /^https:\\/\\//i.test(item.url) && item.name.length <= 255
+    ).map((item: any) => ({ name: item.name, url: item.url, contentType: String(item.contentType || '').slice(0, 150) })) : [];
+    const ticketRef = db.collection('staff_grievances').doc(ticketId);
+    const ticketDoc = await ticketRef.get();
+    if (!ticketDoc.exists) return NextResponse.json({ success: false, error: 'Feedback ticket not found.' }, { status: 404 });
+    const now = new Date().toISOString();
+    const patch: Record<string, any> = {
+      status: allowedStatuses.includes(String(body.status)) ? String(body.status) : 'Under Review',
+      adminRemarks: reply,
+      resolutionSummary: reply,
+      resolvedBy: String(profile.displayName || profile.name || decoded.name || 'Authorized Administrator'),
+      resolvedAt: now,
+      updatedAt: now,
+      replyAttachments: attachments,
+    };
+    await ticketRef.update(patch);
+    return NextResponse.json({ success: true, message: 'Official reply and supporting evidence saved.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+  } catch (error: any) {
+    console.error('[Feedback PATCH] Failed:', error);
+    return NextResponse.json({ success: false, error: error?.message || 'Could not save official reply.' }, { status: 500 });
+  }
+}
