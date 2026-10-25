@@ -471,10 +471,12 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           setReceiptInfo({
             receiptNo: result?.utr ? `UPI-${result.utr.slice(-6)}` : `COUPI-${orderData.paymentId.slice(-6)}`,
             amount: numAmount,
-            method: 'COUPI Sovereign UPI (0% Fee)',
+            method: 'COUPI Sovereign UPI — awaiting authoritative verification',
             transactionId: result?.utr || orderData.paymentId,
             date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-            isInstantVerified: true,
+            // A browser checkout callback is not proof of bank settlement.
+            // Only the signed gateway webhook / bank-credit matcher may verify the receipt.
+            isInstantVerified: false,
           });
           setSubmitted(true);
           setIsCoupiProcessing(false);
