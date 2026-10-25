@@ -94,7 +94,7 @@ export function BudgetBuilderGrid({
     const updatedHeads = budget.heads.map(h => {
       if (h.headId !== headId) return h;
 
-      if (field === 'englishName' || field === 'punjabiName' || field === 'headCode') {
+      if (field === 'englishName' || field === 'punjabiName' || field === 'headCode' || field === 'subCategory' || field === 'notes' || field === 'openingRemarks') {
         return { ...h, [field]: String(value) };
       }
 
@@ -359,6 +359,28 @@ export function BudgetBuilderGrid({
                             value={h.headCode || ''}
                             onChange={e => handleCellChange(h.headId, 'headCode', e.target.value)}
                             className="h-7 text-[10px] font-mono px-1.5"
+                          />
+                        )}
+                        {isReadOnly || rowLocked || isColumnLocked('subCategory') ? (
+                          <span className="text-[10px] text-muted-foreground">Category: {h.subCategory || '—'}</span>
+                        ) : (
+                          <Input
+                            aria-label={`Subcategory for ${h.headCode}`}
+                            value={h.subCategory || ''}
+                            onChange={e => handleCellChange(h.headId, 'subCategory', e.target.value)}
+                            placeholder="Subcategory"
+                            className="h-7 text-[10px] px-1.5"
+                          />
+                        )}
+                        {isReadOnly || rowLocked || isColumnLocked('notes') ? (
+                          h.notes ? <span className="text-[10px] text-muted-foreground">Notes: {h.notes}</span> : null
+                        ) : (
+                          <Input
+                            aria-label={`Notes for ${h.headCode}`}
+                            value={h.notes || ''}
+                            onChange={e => handleCellChange(h.headId, 'notes', e.target.value)}
+                            placeholder="Notes / remarks"
+                            className="h-7 text-[10px] px-1.5"
                           />
                         )}
                       </div>
