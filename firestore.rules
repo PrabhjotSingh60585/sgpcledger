@@ -924,8 +924,9 @@ service cloud.firestore {
 
     // --- Staff Feedback & Grievance Registry ---
     match /staff_grievances/{ticketId} {
-      // Any signed-in user can submit feedback or grievances
-      allow create: if isSignedIn();
+      // Branch portal users have view-only access; non-branch signed-in users may submit.
+      allow create: if isSignedIn() &&
+        !(currentProfile().data.get('role', '') in ['branch', 'branch_manager', 'branch_admin']);
       // Staff can read their own tickets; Admins, SuperAdmins, and Branch managers can read tickets in their branch
       allow read, list: if isSignedIn() && (
         isSuperAdmin() ||
@@ -933,12 +934,9 @@ service cloud.firestore {
         (resource.data.staffUid is string && resource.data.staffUid == request.auth.uid) ||
         (resource.data.branchId is string && canAccessBranch(resource.data.branchId))
       );
-      // Status resolutions can be updated by SuperAdmin, Admin, or the Branch manager for that branch
-      allow update: if isSignedIn() && (
-        isSuperAdmin() ||
-        isAdmin() ||
-        (resource.data.branchId is string && canAccessBranch(resource.data.branchId))
-      );
+      // Only authorized central administrators can update ticket status or resolution details.
+      // Branch portal access is strictly read-only.
+      allow update: if isSignedIn() && (isSuperAdmin() || isAdmin());
       allow delete: if isSuperAdmin();
     }
   }
