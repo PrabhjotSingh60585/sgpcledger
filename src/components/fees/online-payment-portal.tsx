@@ -61,7 +61,7 @@ export function OnlinePaymentPortal() {
   const [coupiWebhookSecret, setCoupiWebhookSecret] = useState('');
   const [coupiEnabled, setCoupiEnabled] = useState(false);
   const [coupiTestMode, setCoupiTestMode] = useState(true);
-  const [coupiLabel, setCoupiLabel] = useState('Zero-Fee Sovereign UPI (COUPI)');
+  const [coupiLabel, setCoupiLabel] = useState('SGPC Gateway UPI');
   const [hasCoupiSecret, setHasCoupiSecret] = useState(false);
   const [isSavingCoupi, setIsSavingCoupi] = useState(false);
   const [isTestingCoupi, setIsTestingCoupi] = useState(false);
@@ -111,7 +111,7 @@ export function OnlinePaymentPortal() {
           setCoupiMerchantId(data.merchantId || '');
           setCoupiEnabled(data.enabled === true);
           setCoupiTestMode(data.testMode ?? true);
-          setCoupiLabel(data.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)');
+          setCoupiLabel(data.paymentMethodLabel || 'SGPC Gateway UPI');
           setHasCoupiSecret(data.hasWebhookSecret === true);
         }
       }
@@ -224,7 +224,7 @@ export function OnlinePaymentPortal() {
   // Save COUPI config
   const saveCoupiConfig = async () => {
     if (!coupiApiUrl.trim()) {
-      toast({ variant: 'destructive', title: 'API URL Required', description: 'Please enter the COUPI Gateway API URL (e.g. https://pg.yourdomain.com).' });
+      toast({ variant: 'destructive', title: 'API URL Required', description: 'Please enter the SGPC Gateway API URL (e.g. https://pg.yourdomain.com).' });
       return;
     }
     setIsSavingCoupi(true);
@@ -240,13 +240,13 @@ export function OnlinePaymentPortal() {
           webhookSecret: coupiWebhookSecret.trim() || undefined,
           enabled: coupiEnabled,
           testMode: coupiTestMode,
-          paymentMethodLabel: coupiLabel.trim() || 'Zero-Fee Sovereign UPI (COUPI)',
+          paymentMethodLabel: coupiLabel.trim() || 'SGPC Gateway UPI',
         }),
       });
 
       const data = await res.json();
       if (data.success) {
-        toast({ title: '✅ COUPI Gateway Config Saved', description: 'Institutional sovereign UPI provider settings updated.' });
+        toast({ title: '✅ SGPC Gateway Configuration Saved', description: 'Institutional sovereign UPI provider settings updated.' });
         setCoupiWebhookSecret('');
         loadCoupiConfig();
       } else {
@@ -275,10 +275,10 @@ export function OnlinePaymentPortal() {
       const data = await res.json();
       if (data.success && data.healthy) {
         setCoupiHealthStatus('online');
-        toast({ title: '🟢 COUPI PG Online', description: `Gateway responded in ${data.latencyMs}ms. Ready for UPI collections.` });
+        toast({ title: '🟢 SGPC Gateway Online', description: `Gateway responded in ${data.latencyMs}ms. Ready for UPI collections.` });
       } else {
         setCoupiHealthStatus('offline');
-        toast({ variant: 'destructive', title: '🔴 Gateway Offline or Unreachable', description: data.error || 'Could not connect to COUPI API.' });
+        toast({ variant: 'destructive', title: '🔴 Gateway Offline or Unreachable', description: data.error || 'Could not connect to the SGPC Gateway API.' });
       }
     } catch (err: any) {
       setCoupiHealthStatus('offline');
@@ -462,7 +462,7 @@ export function OnlinePaymentPortal() {
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Active Gateways</p>
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
               <Badge className={coupiEnabled ? "bg-emerald-100 text-emerald-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
-                COUPI {coupiEnabled ? (coupiTestMode ? '(Test)' : '(Live)') : '(Off)'}
+                SGPC Gateway {coupiEnabled ? (coupiTestMode ? '(Test)' : '(Live)') : '(Off)'}
               </Badge>
               <Badge className={razorpayKeyId ? "bg-orange-100 text-orange-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
                 Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Off)'}
@@ -495,7 +495,7 @@ export function OnlinePaymentPortal() {
               <Tabs defaultValue="coupi" className="w-full">
                 <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
                   <TabsTrigger value="coupi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">
-                    COUPI (0%)
+                    SGPC Gateway (0%)
                   </TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
                     Razorpay
@@ -505,7 +505,7 @@ export function OnlinePaymentPortal() {
                   </TabsTrigger>
                 </TabsList>
 
-                {/* COUPI PG V2 CONFIG */}
+                {/* SGPC GATEWAY CONFIGURATION */}
                 <TabsContent value="coupi" className="space-y-4 m-0 focus-visible:ring-0">
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs">
                     <span className="font-bold text-slate-700">Provider Status:</span>
@@ -517,8 +517,8 @@ export function OnlinePaymentPortal() {
                   {/* Enable Switch */}
                   <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div>
-                      <p className="text-xs font-black text-slate-900">Enable COUPI Gateway</p>
-                      <p className="text-[10px] text-slate-500">Allow students & parents to pay via COUPI 0% fee UPI</p>
+                      <p className="text-xs font-black text-slate-900">Enable SGPC Gateway</p>
+                      <p className="text-[10px] text-slate-500">Allow students and parents to pay through the SGPC payment gateway</p>
                     </div>
                     <input
                       type="checkbox"
@@ -606,7 +606,7 @@ export function OnlinePaymentPortal() {
                     <Input
                       value={coupiLabel}
                       onChange={e => setCoupiLabel(e.target.value)}
-                      placeholder="Zero-Fee Sovereign UPI (COUPI)"
+                      placeholder="SGPC Gateway UPI"
                       className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
                     />
                   </div>
@@ -855,7 +855,7 @@ export function OnlinePaymentPortal() {
                         selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'COUPI (0%)' : gw === 'razorpay' ? 'Razorpay' : 'UPI QR'}
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'SGPC Gateway (0%)' : gw === 'razorpay' ? 'Razorpay' : 'UPI QR'}
                     </button>
                   ))}
                 </div>
