@@ -651,7 +651,7 @@ export async function parseUploadedSpreadsheet(file: File, branchName: string): 
   return {
     reportId: 'custom',
     title: `Uploaded Audit: ${file.name.replace(/\.[^/.]+$/, '')}`,
-    branchName: branchName || 'Baba Ajapal Singh Khalsa Public School, Nabha',
+    branchName,
     branchAddress: 'Uploaded Institutional Spreadsheet Audit Dataset',
     session: '2026-2027',
     generatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -660,10 +660,10 @@ export async function parseUploadedSpreadsheet(file: File, branchName: string): 
     rows: cleanRows,
     stats: {
       totalStudents: cleanRows.length,
-      totalDemand: Math.round(totalCollected * 1.15),
-      totalCollected: Math.round(totalCollected),
-      totalOutstanding: Math.round(totalCollected * 0.15),
-      recoveryRate: 87,
+      totalDemand: 0,
+      totalCollected: 0,
+      totalOutstanding: 0,
+      recoveryRate: 0,
     },
   };
 }
