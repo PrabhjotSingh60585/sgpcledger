@@ -310,7 +310,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
     const numericAmount = Number.parseFloat(amount);
     const safeAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
-    const note = `Fee ${student.admissionNo} ${student.name} ${period}`.replace(/\s+/g, ' ').trim().slice(0, 80);
+    // UPI QR transaction note carries student identifiers for reconciliation.
+    // Keep within the common 80-character UPI transaction-note limit.
+    const note = `Adm:${student.admissionNo || ''} ${student.name || ''} Cl:${student.className || student.currentClass || ''} F:${student.fatherName || ''} ${period || ''}`
+      .replace(/\s+/g, ' ').trim().slice(0, 80);
     const effectiveVpa = (upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb').trim();
 
     if (effectiveVpa) {
