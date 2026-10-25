@@ -710,10 +710,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center space-y-4">
           <Loader2 className="h-10 w-10 text-orange-500 animate-spin mx-auto" />
-          <p className="text-slate-400 font-medium text-sm">Securely connecting to institutional payment gateway...</p>
+          <p className="text-slate-600 font-medium text-sm">Securely connecting to institutional payment gateway...</p>
         </div>
       </div>
     );
@@ -721,13 +721,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-5 shadow-2xl">
+      <div className="min-h-screen bg-white flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-3xl p-8 text-center space-y-5 shadow-2xl">
           <div className="h-16 w-16 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto">
             <AlertTriangle className="h-8 w-8 text-red-400" />
           </div>
-          <h1 className="text-2xl font-black text-white">Payment Portal Notice</h1>
-          <p className="text-slate-400 text-sm leading-relaxed">{error}</p>
+          <h1 className="text-2xl font-black text-slate-900">Payment Portal Notice</h1>
+          <p className="text-slate-600 text-sm leading-relaxed">{error}</p>
         </div>
       </div>
     );
@@ -736,68 +736,68 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   // Receipt / Success state
   if (submitted && receiptInfo) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-slate-900 border border-slate-800 rounded-[2.5rem] p-8 space-y-6 shadow-2xl text-center">
-          <div className="h-20 w-20 rounded-full bg-emerald-500/10 border-2 border-emerald-500/30 flex items-center justify-center mx-auto animate-in zoom-in-50 duration-300">
-            <CheckCircle2 className="h-10 w-10 text-emerald-400" />
+      <div className="min-h-screen bg-white text-slate-900 flex items-center justify-center p-4">
+        <div className="max-w-lg w-full bg-white border border-slate-200 rounded-[2.5rem] p-8 space-y-6 shadow-2xl text-center">
+          <div className="h-20 w-20 rounded-full bg-emerald-500/10 border-2 border-emerald-200 flex items-center justify-center mx-auto animate-in zoom-in-50 duration-300">
+            <CheckCircle2 className="h-10 w-10 text-emerald-700" />
           </div>
 
           <div>
-            <Badge className={receiptInfo.isInstantVerified ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs font-black uppercase" : "bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs font-black uppercase"}>
+            <Badge className={receiptInfo.isInstantVerified ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-black uppercase" : "bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs font-black uppercase"}>
               {receiptInfo.isInstantVerified ? '⚡ Instant Auto-Verified' : '⏳ Pending Office Verification'}
             </Badge>
-            <h1 className="text-3xl font-black text-white mt-3">
+            <h1 className="text-3xl font-black text-slate-900 mt-3">
               {receiptInfo.isInstantVerified ? 'Payment Successful!' : 'Payment Logged!'}
             </h1>
-            <p className="text-slate-400 text-xs mt-1.5">
+            <p className="text-slate-600 text-xs mt-1.5">
               {receiptInfo.isInstantVerified 
                 ? 'Your fee payment has been officially realized and posted to the student ledger.' 
                 : 'Your payment details have been submitted to the accounts division.'}
             </p>
           </div>
 
-          <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-5 text-left space-y-3 font-mono text-xs">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-              <span className="text-slate-400 font-sans">Official Receipt No:</span>
-              <span className="text-orange-400 font-black text-sm">{receiptInfo.receiptNo}</span>
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 text-left space-y-3 font-mono text-xs">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+              <span className="text-slate-600 font-sans">Official Receipt No:</span>
+              <span className="text-orange-700 font-black text-sm">{receiptInfo.receiptNo}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">Student:</span>
-              <span className="text-white font-black">{student?.name}</span>
+              <span className="text-slate-600 font-sans">Student:</span>
+              <span className="text-slate-900 font-black">{student?.name}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">Admission ID:</span>
-              <span className="text-white">{student?.admissionNo}</span>
+              <span className="text-slate-600 font-sans">Admission ID:</span>
+              <span className="text-slate-900">{student?.admissionNo}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">Amount Realized:</span>
-              <span className="text-emerald-400 font-black text-base">{INR(receiptInfo.amount)}</span>
+              <span className="text-slate-600 font-sans">Amount Realized:</span>
+              <span className="text-emerald-700 font-black text-base">{INR(receiptInfo.amount)}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">Gateway / Mode:</span>
-              <span className="text-slate-300">{receiptInfo.method}</span>
+              <span className="text-slate-600 font-sans">Gateway / Mode:</span>
+              <span className="text-slate-700">{receiptInfo.method}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">Transaction Ref:</span>
-              <span className="text-slate-400 text-[11px] truncate max-w-[200px]">{receiptInfo.transactionId}</span>
+              <span className="text-slate-600 font-sans">Transaction Ref:</span>
+              <span className="text-slate-600 text-[11px] truncate max-w-[200px]">{receiptInfo.transactionId}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-sans">Date:</span>
-              <span className="text-slate-400">{receiptInfo.date}</span>
+              <span className="text-slate-600 font-sans">Date:</span>
+              <span className="text-slate-600">{receiptInfo.date}</span>
             </div>
           </div>
 
           <div className="flex gap-3">
             <Button
               onClick={handlePrintConfirmation}
-              className="flex-1 h-12 rounded-2xl bg-orange-600 hover:bg-orange-500 text-white font-black uppercase text-xs tracking-wider gap-2 shadow-lg shadow-orange-600/20"
+              className="flex-1 h-12 rounded-2xl bg-orange-600 hover:bg-orange-500 text-slate-900 font-black uppercase text-xs tracking-wider gap-2 shadow-lg shadow-orange-600/20"
             >
               <Printer className="h-4 w-4" /> Print / Save Slip
             </Button>
             <Button
               variant="outline"
               onClick={() => { setSubmitted(false); setReceiptInfo(null); }}
-              className="h-12 rounded-2xl border-slate-800 bg-slate-950/50 hover:bg-slate-800 text-white font-bold text-xs"
+              className="h-12 rounded-2xl border-slate-200 bg-white/50 hover:bg-slate-100 text-slate-900 font-bold text-xs"
             >
               Back
             </Button>
@@ -808,20 +808,20 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen bg-white text-slate-100 selection:bg-orange-500 selection:text-slate-900">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-50 bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/80">
+      <header className="sticky top-0 z-50 bg-white backdrop-blur-xl border-b border-slate-200">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-orange-500 flex items-center justify-center shadow-md shadow-orange-500/20">
-              <IndianRupee className="h-5 w-5 text-white" />
+              <IndianRupee className="h-5 w-5 text-slate-900" />
             </div>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-400 leading-tight">{instituteName}</p>
-              <p className="text-sm font-black text-white">Online Fee Collection Gateway</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-700 leading-tight">{instituteName}</p>
+              <p className="text-sm font-black text-slate-900">Online Fee Collection Gateway</p>
             </div>
           </div>
-          <Badge className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-black uppercase px-2.5 py-1">
+          <Badge className="bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 text-[10px] font-black uppercase px-2.5 py-1">
             🔒 256-Bit Encrypted
           </Badge>
         </div>
@@ -829,25 +829,25 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
       <main className="max-w-3xl mx-auto px-4 py-8 space-y-6">
         {/* Student Profile Card */}
-        <div className="bg-slate-900 border border-slate-800/80 rounded-3xl p-6 shadow-xl relative overflow-hidden">
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-48 h-48 bg-orange-500/5 rounded-full blur-3xl pointer-events-none" />
           <div className="flex items-start gap-4">
             <div className="h-14 w-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center shrink-0">
-              <User className="h-7 w-7 text-orange-400" />
+              <User className="h-7 w-7 text-orange-700" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-black text-white truncate">{student?.name}</h2>
-                <Badge variant="outline" className="text-[10px] font-black border-slate-700 text-orange-400 bg-orange-500/5">
+                <h2 className="text-xl font-black text-slate-900 truncate">{student?.name}</h2>
+                <Badge variant="outline" className="text-[10px] font-black border-slate-300 text-orange-700 bg-orange-500/5">
                   {student?.studentType || 'Student'}
                 </Badge>
               </div>
-              <p className="text-slate-400 text-xs mt-0.5">S/O {student?.fatherName || 'Parent / Guardian'}</p>
+              <p className="text-slate-600 text-xs mt-0.5">S/O {student?.fatherName || 'Parent / Guardian'}</p>
               <div className="flex flex-wrap gap-2 mt-3">
-                <Badge variant="outline" className="text-[10px] font-mono border-slate-800 text-slate-300 bg-slate-950/50">
+                <Badge variant="outline" className="text-[10px] font-mono border-slate-200 text-slate-700 bg-white/50">
                   <BookOpen className="h-3 w-3 mr-1 text-slate-500" /> Adm No: {student?.admissionNo}
                 </Badge>
-                <Badge variant="outline" className="text-[10px] border-slate-800 text-slate-300 bg-slate-950/50">
+                <Badge variant="outline" className="text-[10px] border-slate-200 text-slate-700 bg-white/50">
                   <Calendar className="h-3 w-3 mr-1 text-slate-500" /> Cycle: {period}
                 </Badge>
               </div>
@@ -856,20 +856,20 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         </div>
 
         {/* Amount & Payer Details Box */}
-        <div className="bg-slate-900 border border-slate-800/80 rounded-3xl p-6 space-y-4 shadow-xl">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-200">
             <div>
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Step 1: Specify Payment Amount</Label>
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Step 1: Specify Payment Amount</Label>
               <p className="text-xs text-slate-500">Enter tuition fee, admission dues or installment amount</p>
             </div>
             {amount && !isNaN(parseFloat(amount)) && (
-              <span className="text-xl font-black text-emerald-400">{INR(parseFloat(amount))}</span>
+              <span className="text-xl font-black text-emerald-700">{INR(parseFloat(amount))}</span>
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+          <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 space-y-3">
             <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Pay fees up to month</Label>
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Pay fees up to month</Label>
               <p className="text-xs text-slate-500">Choose the last month to include. The total is calculated from the assigned fee structure and recorded receipts.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -890,42 +890,42 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     handleAmountChange(String(Math.max(0, Math.round(report.totalBalance * 100) / 100)));
                   }
                 }}
-                className="h-11 flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-bold text-white"
+                className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
               >
                 {FISCAL_MONTHS.map(month => <option key={month} value={month}>{month}</option>)}
               </select>
-              <Button type="button" onClick={applyComputedAmount} disabled={!computedFeeReport?.hasFeeStructure} className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+              <Button type="button" onClick={applyComputedAmount} disabled={!computedFeeReport?.hasFeeStructure} className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-900 font-bold">
                 Calculate total
               </Button>
             </div>
             {computedFeeReport?.hasFeeStructure ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-slate-900 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Outstanding through {tillMonth}</p>
-                  <p className="mt-1 text-xl font-black text-emerald-400">{INR(computedAmountDue)}</p>
+                <div className="rounded-xl bg-white p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-600">Outstanding through {tillMonth}</p>
+                  <p className="mt-1 text-xl font-black text-emerald-700">{INR(computedAmountDue)}</p>
                 </div>
-                <div className="rounded-xl bg-slate-900 p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Payment option</p>
-                  <p className="mt-1 text-sm font-bold text-white">Pay full amount or enter less below</p>
+                <div className="rounded-xl bg-white p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-600">Payment option</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900">Pay full amount or enter less below</p>
                 </div>
               </div>
             ) : (
               <p className="text-xs text-amber-300">{feeDataMessage || (feeDataLoaded ? 'No matching fee structure found. Contact the school office to confirm dues.' : 'Loading student fee structure and receipt history…')}</p>
             )}
-            <p className="text-[11px] text-slate-400">A lower amount is recorded as a partial payment for the selected period; the unpaid balance must remain outstanding until verified and reconciled.</p>
+            <p className="text-[11px] text-slate-600">A lower amount is recorded as a partial payment for the selected period; the unpaid balance must remain outstanding until verified and reconciled.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Amount (₹) *</Label>
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Amount (₹) *</Label>
               <div className="relative">
-                <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-400" />
+                <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-700" />
                 <Input
                   type="number"
                   placeholder="e.g. 3500"
                   value={amount}
                   onChange={e => handleAmountChange(e.target.value)}
-                  className="pl-10 h-12 text-lg font-black bg-slate-950/80 border-slate-800 text-white placeholder:text-slate-600 rounded-2xl focus:border-orange-500"
+                  className="pl-10 h-12 text-lg font-black bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-2xl focus:border-orange-500"
                 />
               </div>
             </div>
@@ -935,14 +935,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
         {/* Payment Methods Selection */}
         <div className="space-y-3">
-          <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Step 2: Choose Payment Method</Label>
+          <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${sgpcConfigured && coupiEnabled ? 'grid-cols-4' : (sgpcConfigured || coupiEnabled ? 'grid-cols-3' : 'grid-cols-2')} h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl gap-1`}>
+            <TabsList className={`grid ${sgpcConfigured && coupiEnabled ? 'grid-cols-4' : (sgpcConfigured || coupiEnabled ? 'grid-cols-3' : 'grid-cols-2')} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
               {sgpcConfigured && sgpcConfig && (
                 <TabsTrigger 
                   value="sgpc" 
-                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-amber-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
+                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-amber-600 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
                 >
                   <Shield className="h-4 w-4 text-amber-400 shrink-0" />
                   <span className="truncate">SGPC Gateway</span>
@@ -951,22 +951,22 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               {coupiEnabled && (
                 <TabsTrigger 
                   value="coupi" 
-                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
+                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
                 >
-                  <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
                   <span className="truncate">Sovereign UPI</span>
                 </TabsTrigger>
               )}
               <TabsTrigger 
                 value="bank_qr" 
-                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-sky-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
+                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-sky-600 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
               >
-                <Landmark className="h-4 w-4 text-sky-400 shrink-0" />
+                <Landmark className="h-4 w-4 text-sky-700 shrink-0" />
                 <span className="truncate">Trust Bank &amp; Direct Transfer</span>
               </TabsTrigger>
               <TabsTrigger 
                 value="razorpay" 
-                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-white text-slate-400 transition-all truncate"
+                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
               >
                 <CreditCard className="h-4 w-4 shrink-0" />
                 <span className="truncate">Cards &amp; NetBanking</span>
@@ -976,27 +976,27 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             {/* TAB: SGPC INSTITUTIONAL GATEWAY */}
             {sgpcConfigured && sgpcConfig && (
               <TabsContent value="sgpc" className="pt-2 focus-visible:ring-0 space-y-4">
-                <div className="bg-slate-900 border border-amber-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
+                <div className="bg-white border border-amber-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
                   
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-black text-white">Official SGPC Branch Payment Gateway</h3>
+                        <h3 className="text-base font-black text-slate-900">Official SGPC Branch Payment Gateway</h3>
                         <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black uppercase">
                           🏛️ {sgpcConfig.merchantId}
                         </Badge>
-                        <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
+                        <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
                           Direct Settlement
                         </Badge>
                       </div>
-                      <p className="text-slate-400 text-xs mt-1">
+                      <p className="text-slate-600 text-xs mt-1">
                         Official branch fee collection gateway with verified merchant account and direct bank settlement into {sgpcConfig.payeeName}.
                       </p>
                     </div>
 
                     {sgpcConfig.upiVpa && (
-                      <div className="bg-slate-950/80 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+                      <div className="bg-white border border-slate-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
                         <div>
                           <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Gateway UPI VPA</p>
                           <p className="text-xs font-mono font-bold text-amber-400">{sgpcConfig.upiVpa}</p>
@@ -1009,21 +1009,21 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             setCopied(true);
                             setTimeout(() => setCopied(false), 2000);
                           }}
-                          className="h-8 w-8 p-0 rounded-xl hover:bg-slate-800 text-slate-300"
+                          className="h-8 w-8 p-0 rounded-xl hover:bg-slate-100 text-slate-700"
                           title="Copy VPA"
                         >
-                          {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                          {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
                         </Button>
                       </div>
                     )}
                   </div>
 
                   {/* Branch Settlement Account Card */}
-                  <div className="bg-slate-950/90 border border-amber-500/40 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                  <div className="bg-white border border-amber-500/40 rounded-2xl p-5 space-y-3">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                       <div className="flex items-center gap-2">
                         <Shield className="h-4 w-4 text-amber-400" />
-                        <span className="text-xs font-black text-white uppercase tracking-wider">Branch Settlement Account</span>
+                        <span className="text-xs font-black text-slate-900 uppercase tracking-wider">Branch Settlement Account</span>
                       </div>
                       <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] uppercase font-black">
                         Terminal {sgpcConfig.terminalId || 'T1'}
@@ -1031,17 +1031,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Beneficiary / Payee</span>
-                        <p className="font-bold text-white text-xs truncate">{sgpcConfig.payeeName}</p>
+                        <p className="font-bold text-slate-900 text-xs truncate">{sgpcConfig.payeeName}</p>
                       </div>
 
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Settlement Bank</span>
-                        <p className="font-bold text-white text-xs truncate">{sgpcConfig.bankName}</p>
+                        <p className="font-bold text-slate-900 text-xs truncate">{sgpcConfig.bankName}</p>
                       </div>
 
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Account Number</span>
                         <div className="flex items-center justify-between gap-1">
                           <p className="font-mono font-black text-amber-400 text-xs sm:text-sm truncate">{sgpcConfig.accountNumber}</p>
@@ -1053,14 +1053,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               setCopiedKey('sgpc_acc');
                               setTimeout(() => setCopiedKey(null), 2000);
                             }}
-                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
                           >
-                            {copiedKey === 'sgpc_acc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                            {copiedKey === 'sgpc_acc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
                           </Button>
                         </div>
                       </div>
 
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">IFSC Code</span>
                         <div className="flex items-center justify-between gap-1">
                           <p className="font-mono font-black text-amber-400 text-xs sm:text-sm">{sgpcConfig.ifscCode}</p>
@@ -1072,9 +1072,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               setCopiedKey('sgpc_ifsc');
                               setTimeout(() => setCopiedKey(null), 2000);
                             }}
-                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
                           >
-                            {copiedKey === 'sgpc_ifsc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                            {copiedKey === 'sgpc_ifsc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
                           </Button>
                         </div>
                       </div>
@@ -1082,7 +1082,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   </div>
 
                   {/* QR & UPI intent */}
-                  <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
                     <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
                       {sgpcQrUrl ? (
                         <img 
@@ -1092,7 +1092,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         />
                       ) : (
                         <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
-                          <QrCode className="h-16 w-16 text-slate-400" />
+                          <QrCode className="h-16 w-16 text-slate-600" />
                         </div>
                       )}
                       <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
@@ -1106,16 +1106,16 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         <p className="text-3xl font-black text-amber-400">
                           {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
                         </p>
-                        <p className="text-xs text-slate-400 mt-1">
-                          Beneficiary: <strong className="text-white">{sgpcConfig.payeeName}</strong>
+                        <p className="text-xs text-slate-600 mt-1">
+                          Beneficiary: <strong className="text-slate-900">{sgpcConfig.payeeName}</strong>
                         </p>
                       </div>
 
-                      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
-                        <p className="text-slate-300 font-bold flex items-center gap-1.5 justify-center md:justify-start">
+                      <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+                        <p className="text-slate-700 font-bold flex items-center gap-1.5 justify-center md:justify-start">
                           <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" /> Direct Institutional Bank Settlement
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-slate-600">
                           NetBanking, IMPS, NEFT, Google Pay, PhonePe, and Paytm supported.
                         </p>
                       </div>
@@ -1123,7 +1123,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       {sgpcUpiLink && (
                         <a
                           href={sgpcUpiLink}
-                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-amber-600/20 active:scale-95"
+                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-amber-600/20 active:scale-95"
                         >
                           <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
                         </a>
@@ -1132,33 +1132,33 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   </div>
 
                   {/* Submission form */}
-                  <form onSubmit={handleSgpcSubmit} className="bg-slate-950/90 border border-amber-500/20 rounded-2xl p-5 space-y-4">
-                    <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
+                  <form onSubmit={handleSgpcSubmit} className="bg-white border border-amber-500/20 rounded-2xl p-5 space-y-4">
+                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
                       <CheckCircle2 className="h-4 w-4 text-amber-400" />
-                      <h4 className="text-xs font-black uppercase tracking-wider text-white">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
                         Confirm SGPC Gateway Payment Details
                       </h4>
                     </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       After completing the transaction via UPI or NetBanking to the branch account above, enter your 12-digit UTR or Transaction Reference number below.
                     </p>
 
                     <div className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">
                         Bank Transaction Reference / UTR Number *
                       </Label>
                       <Input
                         value={utrNumber}
                         onChange={e => setUtrNumber(e.target.value.toUpperCase())}
                         placeholder="e.g. 429810294821 or UPI Ref ID"
-                        className="h-12 font-mono text-sm uppercase font-bold bg-slate-900 border-slate-800 text-white placeholder:text-slate-600 rounded-xl focus:border-amber-500"
+                        className="h-12 font-mono text-sm uppercase font-bold bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-xl focus:border-amber-500"
                       />
                     </div>
 
                     <Button
                       type="submit"
                       disabled={isSubmitting || !utrNumber.trim() || !amount || parseFloat(amount) <= 0}
-                      className="w-full h-12 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-600/20 active:scale-98 transition-all gap-2"
+                      className="w-full h-12 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-600/20 active:scale-98 transition-all gap-2"
                     >
                       {isSubmitting ? (
                         <><Loader2 className="h-4 w-4 animate-spin" /> Verifying &amp; Generating Receipt...</>
@@ -1174,13 +1174,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             {/* TAB 0: COUPI PG V2 GATEWAY */}
             {coupiEnabled && (
               <TabsContent value="coupi" className="pt-2 focus-visible:ring-0">
-                <div className="bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
+                <div className="bg-white border border-emerald-200 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="text-base font-black text-white">{coupiLabel}</h3>
-                        <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
+                        <h3 className="text-base font-black text-slate-900">{coupiLabel}</h3>
+                        <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
                           ⚡ Zero Platform Fee
                         </Badge>
                         {coupiTestMode && (
@@ -1189,7 +1189,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           </Badge>
                         )}
                       </div>
-                      <p className="text-slate-400 text-xs mt-1">
+                      <p className="text-slate-600 text-xs mt-1">
                         Sovereign Indian UPI payment channel with direct instant confirmation. Supports Google Pay, PhonePe, Paytm, BHIM, and all UPI apps.
                       </p>
                     </div>
@@ -1202,9 +1202,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       { title: 'Paytm UPI', desc: 'Instant Verification' },
                       { title: 'Any Bank UPI', desc: 'SBI, HDFC, ICICI' },
                     ].map(m => (
-                      <div key={m.title} className="bg-slate-950/60 border border-slate-800 rounded-2xl p-3 text-center">
-                        <p className="text-xs font-black text-emerald-400">{m.title}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">{m.desc}</p>
+                      <div key={m.title} className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+                        <p className="text-xs font-black text-emerald-700">{m.title}</p>
+                        <p className="text-[10px] text-slate-600 mt-0.5">{m.desc}</p>
                       </div>
                     ))}
                   </div>
@@ -1212,7 +1212,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <Button
                     onClick={handleCoupiPayment}
                     disabled={isCoupiProcessing || !amount || parseFloat(amount) <= 0}
-                    className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider shadow-xl shadow-emerald-600/20 active:scale-[0.98] transition-all gap-2"
+                    className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-slate-900 font-black text-sm uppercase tracking-wider shadow-xl shadow-emerald-600/20 active:scale-[0.98] transition-all gap-2"
                   >
                     {isCoupiProcessing ? (
                       <><Loader2 className="h-5 w-5 animate-spin" /> Preparing Sovereign UPI Checkout...</>
@@ -1222,7 +1222,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   </Button>
 
                   <p className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-2">
-                    <Shield className="h-3.5 w-3.5 text-emerald-400" />
+                    <Shield className="h-3.5 w-3.5 text-emerald-700" />
                     Encrypted institutional peer-to-peer UPI bridge. 0% intermediary surcharge.
                   </p>
                 </div>
@@ -1231,29 +1231,29 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
             {/* TAB 1: TRUST BANK TRANSFER & QR CODE */}
             <TabsContent value="bank_qr" className="pt-2 focus-visible:ring-0 space-y-4">
-              <div className="bg-slate-900 border border-sky-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
+              <div className="bg-white border border-sky-200 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
                 
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-black text-white">Direct Institutional Bank Deposit</h3>
-                      <Badge className="bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[9px] font-black uppercase">
+                      <h3 className="text-base font-black text-slate-900">Direct Institutional Bank Deposit</h3>
+                      <Badge className="bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-black uppercase">
                         🏛️ Trust Account Settlement
                       </Badge>
-                      <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
+                      <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
                         0% Surcharge
                       </Badge>
                     </div>
-                    <p className="text-slate-400 text-xs mt-1">
+                    <p className="text-slate-600 text-xs mt-1">
                       Pay directly into the official trust bank account of {instituteName} via NetBanking, NEFT, IMPS, RTGS, or UPI.
                     </p>
                   </div>
                   {upiVpa && (
-                    <div className="bg-slate-950/80 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+                    <div className="bg-white border border-slate-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
                       <div>
                         <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Official UPI VPA</p>
-                        <p className="text-xs font-mono font-bold text-sky-400">{upiVpa}</p>
+                        <p className="text-xs font-mono font-bold text-sky-700">{upiVpa}</p>
                       </div>
                       <Button
                         size="sm"
@@ -1263,10 +1263,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           setCopied(true);
                           setTimeout(() => setCopied(false), 2000);
                         }}
-                        className="h-8 w-8 p-0 rounded-xl hover:bg-slate-800 text-slate-300"
+                        className="h-8 w-8 p-0 rounded-xl hover:bg-slate-100 text-slate-700"
                         title="Copy VPA"
                       >
-                        {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                        {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
                       </Button>
                     </div>
                   )}
@@ -1274,23 +1274,23 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
                 {/* Institutional Trust Bank Account Card */}
                 {receivingAccount?.accountNumber && (
-                  <div className="bg-slate-950/90 border border-sky-500/40 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                  <div className="bg-white border border-sky-500/40 rounded-2xl p-5 space-y-3">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                       <div className="flex items-center gap-2">
-                        <Landmark className="h-4 w-4 text-sky-400" />
-                        <span className="text-xs font-black text-white uppercase tracking-wider">Official Bank Account Details</span>
+                        <Landmark className="h-4 w-4 text-sky-700" />
+                        <span className="text-xs font-black text-slate-900 uppercase tracking-wider">Official Bank Account Details</span>
                       </div>
-                      <Badge className="bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[9px] uppercase font-black">
+                      <Badge className="bg-sky-50 text-sky-700 border border-sky-200 text-[9px] uppercase font-black">
                         {receivingAccount.accountType || 'TRUST'}
                       </Badge>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                       {/* Beneficiary Name */}
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Beneficiary / Payee Name</span>
                         <div className="flex items-center justify-between gap-1">
-                          <p className="font-bold text-white text-xs truncate">{receivingAccount.payeeName || instituteName}</p>
+                          <p className="font-bold text-slate-900 text-xs truncate">{receivingAccount.payeeName || instituteName}</p>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -1299,28 +1299,28 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               setCopiedKey('payee');
                               setTimeout(() => setCopiedKey(null), 2000);
                             }}
-                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
                             title="Copy Beneficiary Name"
                           >
-                            {copiedKey === 'payee' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                            {copiedKey === 'payee' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
                           </Button>
                         </div>
                       </div>
 
                       {/* Bank Name */}
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Bank &amp; Branch</span>
-                        <p className="font-bold text-white text-xs truncate">
+                        <p className="font-bold text-slate-900 text-xs truncate">
                           {receivingAccount.bankName || 'Institutional Bank'}
                           {receivingAccount.branchName ? ` (${receivingAccount.branchName})` : ''}
                         </p>
                       </div>
 
                       {/* Account Number */}
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Account Number</span>
                         <div className="flex items-center justify-between gap-1">
-                          <p className="font-mono font-black text-sky-400 text-xs sm:text-sm truncate">{receivingAccount.accountNumber}</p>
+                          <p className="font-mono font-black text-sky-700 text-xs sm:text-sm truncate">{receivingAccount.accountNumber}</p>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -1329,19 +1329,19 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               setCopiedKey('acc');
                               setTimeout(() => setCopiedKey(null), 2000);
                             }}
-                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
                             title="Copy Account Number"
                           >
-                            {copiedKey === 'acc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                            {copiedKey === 'acc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
                           </Button>
                         </div>
                       </div>
 
                       {/* IFSC Code */}
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">IFSC Code</span>
                         <div className="flex items-center justify-between gap-1">
-                          <p className="font-mono font-black text-sky-400 text-xs sm:text-sm">{receivingAccount.ifscCode}</p>
+                          <p className="font-mono font-black text-sky-700 text-xs sm:text-sm">{receivingAccount.ifscCode}</p>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -1350,10 +1350,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               setCopiedKey('ifsc');
                               setTimeout(() => setCopiedKey(null), 2000);
                             }}
-                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
                             title="Copy IFSC Code"
                           >
-                            {copiedKey === 'ifsc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                            {copiedKey === 'ifsc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
                           </Button>
                         </div>
                       </div>
@@ -1363,7 +1363,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
                 {/* QR Display Card (Shown if UPI is available) */}
                 {upiVpa ? (
-                  <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
                     <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
                       {qrUrl ? (
                         <img 
@@ -1373,7 +1373,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         />
                       ) : (
                         <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
-                          <QrCode className="h-16 w-16 text-slate-400" />
+                          <QrCode className="h-16 w-16 text-slate-600" />
                         </div>
                       )}
                       <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
@@ -1384,19 +1384,19 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     <div className="space-y-4 text-center md:text-left flex-1 max-w-sm">
                       <div>
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Payable Amount</span>
-                        <p className="text-3xl font-black text-emerald-400">
+                        <p className="text-3xl font-black text-emerald-700">
                           {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
                         </p>
-                        <p className="text-xs text-slate-400 mt-1">
-                          Beneficiary: <strong className="text-white">{instituteName}</strong>
+                        <p className="text-xs text-slate-600 mt-1">
+                          Beneficiary: <strong className="text-slate-900">{instituteName}</strong>
                         </p>
                       </div>
 
-                      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
-                        <p className="text-slate-300 font-bold flex items-center gap-1.5 justify-center md:justify-start">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" /> Instant Direct Bank Settlement
+                      <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+                        <p className="text-slate-700 font-bold flex items-center gap-1.5 justify-center md:justify-start">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-sky-700" /> Instant Direct Bank Settlement
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-slate-600">
                           The UPI QR pre-fills the configured UPI beneficiary, exact amount and fee reference in compatible UPI apps. For NEFT/IMPS, use the account number and IFSC shown above; those bank-transfer fields cannot be auto-filled by every UPI app.
                         </p>
                       </div>
@@ -1404,7 +1404,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       {upiLink && (
                         <a
                           href={upiLink}
-                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-sky-600/20 active:scale-95"
+                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-slate-900 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-sky-600/20 active:scale-95"
                         >
                           <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
                         </a>
@@ -1412,24 +1412,24 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-center space-y-2">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
                     <p className="text-sm font-bold text-slate-200">
-                      Please transfer <span className="text-emerald-400 font-black">{amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'fee amount'}</span> using your bank app (NEFT / IMPS / RTGS / NetBanking) to the account above.
+                      Please transfer <span className="text-emerald-700 font-black">{amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'fee amount'}</span> using your bank app (NEFT / IMPS / RTGS / NetBanking) to the account above.
                     </p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-600">
                       After transferring, note the 12-digit UTR / Transaction Reference number and submit below to log your fee payment.
                     </p>
                   </div>
                 )}
 
                 {/* Step 3: Enter UTR to Generate Receipt */}
-                <form onSubmit={handleUpiSubmit} className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+                <form onSubmit={handleUpiSubmit} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                      <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
                         Step 3: Enter 12-Digit Bank UTR / Reference Number
                       </h4>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-600">
                         We will match the UTR automatically when an authorized bank-credit feed is available. Otherwise enter the bank UTR here. Returning from a UPI app alone cannot confirm settlement; the receipt stays pending until the bank credit is verified.
                       </p>
                     </div>
@@ -1442,13 +1442,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         onChange={e => setUtrNumber(e.target.value.replace(/[^0-9a-zA-Z]/g, '').toUpperCase())}
                         placeholder="e.g. 429182749102"
                         maxLength={22}
-                        className="h-12 bg-slate-900 border-slate-700 text-white font-mono text-sm uppercase placeholder:text-slate-600 rounded-xl focus:border-sky-500"
+                        className="h-12 bg-white border-slate-300 text-slate-900 font-mono text-sm uppercase placeholder:text-slate-500 rounded-xl focus:border-sky-500"
                       />
                     </div>
                     <Button
                       type="submit"
                       disabled={isSubmitting || !utrNumber.trim() || utrNumber.trim().length < 6 || !amount || parseFloat(amount) <= 0}
-                      className="h-12 bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-sky-600/20 gap-2"
+                      className="h-12 bg-sky-600 hover:bg-sky-500 text-slate-900 font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-sky-600/20 gap-2"
                     >
                       {isSubmitting ? (
                         <><Loader2 className="h-4 w-4 animate-spin" /> Verifying...</>
@@ -1459,7 +1459,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   </div>
 
                   <p className="text-[10px] text-slate-500 flex items-center gap-1.5">
-                    <Shield className="h-3 w-3 text-sky-400 shrink-0" />
+                    <Shield className="h-3 w-3 text-sky-700 shrink-0" />
                     UTR is verified automatically against incoming bank credit notifications and posted to student ledger.
                   </p>
                 </form>
@@ -1469,16 +1469,16 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
             {/* TAB 1: RAZORPAY GATEWAY */}
             <TabsContent value="razorpay" className="pt-2 focus-visible:ring-0">
-              <div className="bg-slate-900 border border-slate-800/80 rounded-3xl p-6 space-y-6 shadow-xl">
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-6 shadow-xl">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-black text-white">Razorpay Instant Gateway</h3>
-                      <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
+                      <h3 className="text-base font-black text-slate-900">Razorpay Instant Gateway</h3>
+                      <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
                         Instant Auto-Receipt
                       </Badge>
                     </div>
-                    <p className="text-slate-400 text-xs mt-1">
+                    <p className="text-slate-600 text-xs mt-1">
                       Pay via Google Pay, PhonePe, Paytm, Debit Card, Credit Card, or Net Banking.
                     </p>
                   </div>
@@ -1491,9 +1491,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     { title: 'NetBanking', desc: 'All 50+ Indian Banks' },
                     { title: 'Wallets', desc: 'Paytm, Mobikwik, etc.' },
                   ].map(m => (
-                    <div key={m.title} className="bg-slate-950/60 border border-slate-800 rounded-2xl p-3 text-center">
-                      <p className="text-xs font-black text-white">{m.title}</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">{m.desc}</p>
+                    <div key={m.title} className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+                      <p className="text-xs font-black text-slate-900">{m.title}</p>
+                      <p className="text-[10px] text-slate-600 mt-0.5">{m.desc}</p>
                     </div>
                   ))}
                 </div>
@@ -1501,7 +1501,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 <Button
                   onClick={handleRazorpayPayment}
                   disabled={isRazorpayProcessing || !amount || parseFloat(amount) <= 0}
-                  className="w-full h-14 rounded-2xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-xl shadow-orange-500/20 active:scale-[0.98] transition-all gap-2"
+                  className="w-full h-14 rounded-2xl bg-orange-500 hover:bg-orange-400 text-slate-900 font-black text-sm uppercase tracking-wider shadow-xl shadow-orange-500/20 active:scale-[0.98] transition-all gap-2"
                 >
                   {isRazorpayProcessing ? (
                     <><Loader2 className="h-5 w-5 animate-spin" /> Launching Razorpay Gateway...</>
@@ -1511,7 +1511,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 </Button>
 
                 <p className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-2">
-                  <Shield className="h-3.5 w-3.5 text-orange-400" />
+                  <Shield className="h-3.5 w-3.5 text-orange-700" />
                   Processed through Razorpay PCI-DSS certified gateway. SGPC does not store card numbers.
                 </p>
               </div>
@@ -1526,9 +1526,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             { icon: Sparkles, title: 'Razorpay Powered', desc: 'Direct Settlement' },
             { icon: CheckCircle2, title: 'Official Ledger', desc: 'Recognized Receipt' },
           ].map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="bg-slate-900/60 border border-slate-800/60 rounded-2xl p-3 text-center">
-              <Icon className="h-4 w-4 text-orange-400 mx-auto mb-1" />
-              <p className="text-[10px] font-black text-white uppercase">{title}</p>
+            <div key={title} className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+              <Icon className="h-4 w-4 text-orange-700 mx-auto mb-1" />
+              <p className="text-[10px] font-black text-slate-900 uppercase">{title}</p>
               <p className="text-[9px] text-slate-500">{desc}</p>
             </div>
           ))}
@@ -1542,7 +1542,7 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
   const { studentId } = use(params);
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
+      <div className="min-h-screen bg-white text-slate-900 flex items-center justify-center p-4">
         <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
       </div>
     }>
