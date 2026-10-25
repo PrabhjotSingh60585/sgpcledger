@@ -237,18 +237,39 @@ export function generateLiveDatabaseReport(
     }
     case 'sgpc-session-2024-25':
     case 'student-register': {
-      headers = ['S.No', 'Date', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Receipt No.', 'Mode', 'Amount'];
-      const sorted = [...receiptList].sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime());
-      rows = sorted.map((receipt, index) => {
-        const student = studentList.find(item => item.id === receipt.studentId);
+      // General Fee Report must still show live students when no receipts have been posted yet.
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Fee Demand', 'Paid Amount', 'Outstanding Balance', 'Latest Receipt Date', 'Receipt No.', 'Payment Mode'];
+      const sortedStudents = [...studentList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      rows = sortedStudents.map((student, index) => {
+        const demand = getStudentDemand(student);
+        const studentReceipts = receiptList
+          .filter(receipt => receipt.studentId === student.id)
+          .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime());
+        const paid = studentReceipts.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+        const latestReceipt = studentReceipts[0];
+        const balance = Math.max(0, demand - paid);
+        totalDemand += demand;
+        totalCollected += paid;
+        totalOutstanding += balance;
+        return [
+          index + 1, student.admissionNo || '—', student.name || '—', student.fatherName || '—',
+          `${getStudentClass(student)} ${student.section || ''}`.trim(),
+          demand, paid, balance,
+          latestReceipt?.transactionDate ? new Date(latestReceipt.transactionDate).toLocaleDateString('en-IN') : '—',
+          latestReceipt?.receiptNo || '—', latestReceipt?.mode || '—'
+        ];
+      });
+      // Keep receipt-only records visible too if a receipt exists for a student no longer in the roster.
+      const knownStudentIds = new Set(studentList.map(student => student.id));
+      receiptList.filter(receipt => !knownStudentIds.has(receipt.studentId)).forEach(receipt => {
         const paid = Number(receipt.amount) || 0;
         totalCollected += paid;
-        return [index + 1, receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
-          student?.admissionNo || '—', student?.name || 'Record unavailable', student?.fatherName || '—',
-          student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : '—',
-          receipt.receiptNo || '—', receipt.mode || '—', paid];
+        rows.push([
+          rows.length + 1, '—', 'Record unavailable', '—', '—', 0, paid, 0,
+          receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
+          receipt.receiptNo || '—', receipt.mode || '—'
+        ]);
       });
-      totalDemand = totalCollected;
       break;
     }
     case 'paid-unpaid': {
