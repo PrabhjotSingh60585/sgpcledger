@@ -79,7 +79,7 @@ export function ReportsHub() {
     const { students, studentReceipts, classFees, feeStructures, currentUserProfile } = useData();
 
     // Active Selection State
-    const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('sgpc-comparative-2025-26');
+    const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('classwise-summary');
     const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('live');
     
     // Branch & Session Details
@@ -137,7 +137,7 @@ export function ReportsHub() {
                 selectedSession
             );
         }
-        return getArchiveReportData(selectedReportId, branchName, selectedSession);
+        return generateLiveDatabaseReport(selectedReportId, students || [], studentReceipts || [], classFees || [], feeStructures || [], branchName, selectedSession);
     }, [selectedReportId, dataSource, uploadedReportData, students, studentReceipts, classFees, feeStructures, branchName, selectedSession]);
 
     // Live QR Code Generation
@@ -239,10 +239,10 @@ export function ReportsHub() {
     }, [classFees, baseReportData.rows]);
 
     return (
-        <div className="reports-hub space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16 motion-reduce:animate-none">
+        <div className="reports-hub space-y-6 animate-in fade-in duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16 motion-reduce:animate-none">
             
             {/* Top Institutional Header Banner with QR Code */}
-            <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white p-6 sm:p-8 lg:p-10 shadow-2xl border border-slate-800">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-6 sm:p-7 lg:p-8 shadow-lg border border-slate-800">
                 <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
                 <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -403,19 +403,7 @@ export function ReportsHub() {
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
                 {/* Data Source Tabs */}
                 <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl overflow-x-auto">
-                    <button
-                        onClick={() => setDataSource('archive')}
-                        className={cn(
-                            "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0",
-                            dataSource === 'archive' 
-                                ? "bg-white dark:bg-slate-900 text-amber-600 shadow-sm" 
-                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                        )}
-                    >
-                        <Building2 className="h-3.5 w-3.5" /> Official session archives
-                    </button>
-
-                    <button
+<button
                         onClick={() => setDataSource('live')}
                         className={cn(
                             "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0",
@@ -553,7 +541,7 @@ export function ReportsHub() {
                                     if (dataSource === 'uploaded') setDataSource('archive');
                                 }}
                                 className={cn(
-                                    "report-format-item p-3 rounded-xl border text-left transition-all duration-300 flex flex-col justify-between h-28 relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transform-none",
+                                    "report-format-item p-3 rounded-xl border text-left transition-all duration-300 flex flex-col justify-between h-24 relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transform-none",
                                     isSelected 
                                         ? "bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.03] ring-2 ring-amber-400/50" 
                                         : isOfficialSgpc
@@ -592,7 +580,7 @@ export function ReportsHub() {
             </div>
 
             {/* Interactive Data Table Card */}
-            <Card className="rounded-[2.5rem] border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl overflow-hidden">
+            <Card className="rounded-xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-md overflow-hidden">
                 <CardHeader className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-2">
