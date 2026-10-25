@@ -46,6 +46,7 @@ import { GrantBranchAllocationsTab } from './grant-branch-allocations-tab';
 import { GrantPendingApprovalsTab } from './grant-pending-approvals-tab';
 import { GrantFinanceLinkageTab } from './grant-finance-linkage-tab';
 import { GrantUtilizationAuditTab } from './grant-utilization-audit-tab';
+import { GrantAdvanceReceivedTab } from './grant-advance-received-tab';
 import { PackageCheck, Landmark, Building2, ShieldAlert, BarChart3, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -239,6 +240,8 @@ export default function GrantManagementPage() {
       purchasePermissions,
       purchaseOrders,
       expenses,
+      advances,
+      bills,
       approvalRequests,
     } = useData();
     const [searchQuery, setSearchQuery] = React.useState('');
@@ -411,6 +414,7 @@ export default function GrantManagementPage() {
                             { value: 'material-verification', label: 'Material & Bills Verification', icon: PackageCheck },
                             { value: 'finance-linkage', label: 'Finance Linkage & Vouchers', icon: Landmark },
                             { value: 'branch-allocations', label: 'Branch Allocations', icon: Building2 },
+                            { value: 'advance-received', label: 'Advance Received', icon: HandCoins },
                             { value: 'pending-approvals', label: 'Pending Approvals', icon: ShieldAlert },
                             { value: 'utilization-reports', label: 'Utilization & UC Reports', icon: BarChart3 },
                         ].map(tab => (
@@ -493,6 +497,16 @@ export default function GrantManagementPage() {
                     {/* Tab 6: Branch-Level Grant Allocations */}
                     <TabsContent value="branch-allocations" className="m-0 focus-visible:ring-0">
                         <GrantBranchAllocationsTab grants={grants} canAllocate={isAdmin || effectiveRole === 'executive'} />
+                    </TabsContent>
+
+                    {/* Advance received and utilization reconciliation */}
+                    <TabsContent value="advance-received" className="m-0 focus-visible:ring-0">
+                        <GrantAdvanceReceivedTab
+                          grants={grants}
+                          advances={advances || []}
+                          expenses={expenses || []}
+                          bills={bills || []}
+                        />
                     </TabsContent>
 
                     {/* Tab 7: Pending Permissions & Approvals */}
