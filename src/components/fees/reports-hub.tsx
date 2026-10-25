@@ -110,18 +110,7 @@ export function ReportsHub() {
 
     // Generate active report dataset based on dataSource and reportId
     const baseReportData: FeeReportData = React.useMemo(() => {
-        if (dataSource === 'live' && !branchName.trim()) {
-            return {
-                reportId: selectedReportId,
-                title: FEE_REPORT_DEFINITIONS.find(item => item.id === selectedReportId)?.title || 'Fee Report',
-                branchName: '',
-                branchAddress: 'Branch details are not available in the current user profile.',
-                session: selectedSession,
-                generatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-                sourceType: 'live', headers: [], rows: [],
-                stats: { totalStudents: 0, totalDemand: 0, totalCollected: 0, totalOutstanding: 0, recoveryRate: 0 },
-            };
-        }
+        // Branch display metadata must not block live records from the Fee Hub.
         if (dataSource === 'uploaded' && uploadedReportData) {
             return uploadedReportData;
         }
