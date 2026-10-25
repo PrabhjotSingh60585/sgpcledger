@@ -115,6 +115,7 @@ export function FeedbackGrievanceClient() {
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [selectedTicket, setSelectedTicket] = React.useState<GrievanceTicket | null>(null);
+  const [detailsTicket, setDetailsTicket] = React.useState<GrievanceTicket | null>(null);
 
   // Form states
   const [ticketType, setTicketType] = React.useState<'Grievance' | 'Feedback' | 'Workplace Query' | 'Payroll Inquiry' | 'Suggestion'>('Grievance');
@@ -815,6 +816,10 @@ export function FeedbackGrievanceClient() {
                             {ticket.status}
                           </Badge>
 
+                          <Button size="sm" variant="outline" onClick={() => setDetailsTicket(ticket)} className="h-8 rounded-xl text-xs font-bold gap-1 mt-1">
+                            <Eye className="h-3 w-3" /> View Details
+                          </Button>
+
                           {/* Admin Resolution Trigger */}
                           {isAdmin && (
                             <Button
@@ -910,6 +915,29 @@ export function FeedbackGrievanceClient() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={Boolean(detailsTicket)} onOpenChange={(open) => { if (!open) setDetailsTicket(null); }}>
+        <DialogContent className="sm:max-w-lg rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black">Grievance Details</DialogTitle>
+            <DialogDescription className="text-xs">Read-only record view. Branch users can inspect records but cannot edit or resolve them.</DialogDescription>
+          </DialogHeader>
+          {detailsTicket && <div className="space-y-3 py-2 text-sm">
+            <div className="flex flex-wrap gap-2"><Badge variant="outline">{detailsTicket.ticketNo}</Badge><Badge variant="secondary">{detailsTicket.status}</Badge><Badge variant="outline">{detailsTicket.priority}</Badge></div>
+            <div><p className="text-xs text-muted-foreground">Subject</p><p className="font-semibold">{detailsTicket.subject}</p></div>
+            <div><p className="text-xs text-muted-foreground">Description</p><p className="whitespace-pre-wrap break-words">{detailsTicket.description}</p></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><p className="text-xs text-muted-foreground">Type / Category</p><p>{detailsTicket.type} · {detailsTicket.category}</p></div>
+              <div><p className="text-xs text-muted-foreground">Branch</p><p>{detailsTicket.branchName || '—'}</p></div>
+              <div><p className="text-xs text-muted-foreground">Submitted</p><p>{detailsTicket.createdAt ? format(new Date(detailsTicket.createdAt), 'dd MMM yyyy, hh:mm a') : '—'}</p></div>
+              {!detailsTicket.isAnonymous && <div><p className="text-xs text-muted-foreground">Submitted by</p><p>{detailsTicket.staffName || '—'}</p></div>}
+            </div>
+            {(detailsTicket.adminRemarks || detailsTicket.resolutionSummary) && <div className="rounded-xl border p-3 space-y-1"><p className="text-xs font-bold">Official Reply / Solution</p><p className="whitespace-pre-wrap">{detailsTicket.adminRemarks || detailsTicket.resolutionSummary}</p></div>}
+            {!!detailsTicket.replyAttachments?.length && <div className="space-y-1"><p className="text-xs font-bold">Supporting documents</p>{detailsTicket.replyAttachments.map((file, index) => <a key={index} href={file.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-indigo-600 underline"><FileText className="h-3.5 w-3.5" />{file.name}</a>)}</div>}
+          </div>}
+          <DialogFooter><Button variant="outline" onClick={() => setDetailsTicket(null)} className="rounded-xl">Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* RESOLUTION DIALOG (FOR ADMINS / MANAGERS) */}
       <Dialog open={resolveDialogOpen} onOpenChange={setResolveDialogOpen}>

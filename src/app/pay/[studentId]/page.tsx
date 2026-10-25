@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Student, OnlineFeePayment, BranchGatewayConfig } from '@/lib/types';
+import type { Student, OnlineFeePayment, BranchGatewayConfig, FeeStructure, StudentReceipt } from '@/lib/types';
+import { FISCAL_MONTHS, buildStudentFeeReport } from '@/lib/student-fee-report';
 import { firestore as db } from '@/firebase';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { openCoupiCheckout } from '@/lib/coupi';
@@ -77,6 +78,16 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
   // Form input state
   const [amount, setAmount] = useState('');
+  const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
+  const [feeReceipts, setFeeReceipts] = useState<StudentReceipt[]>([]);
+  const [feeDataLoaded, setFeeDataLoaded] = useState(false);
+  const [feeDataMessage, setFeeDataMessage] = useState('');
+  const currentFiscalMonth = (() => {
+    const month = new Date().toLocaleString('en-US', { month: 'long' });
+    const idx = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
+    return idx >= 0 ? month : 'April';
+  })();
+  const [tillMonth, setTillMonth] = useState<string>(currentFiscalMonth);
   const [utrNumber, setUtrNumber] = useState('');
   const [payerName, setPayerName] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
@@ -112,6 +123,26 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         }
         const st = { id: studentSnap.id, ...studentSnap.data() } as Student;
         setStudent(st);
+
+        // Load the same configured fee structure and receipt ledger used by the accounts module.
+        try {
+          const [structureSnap, receiptSnap] = await Promise.all([
+            getDocs(collection(db, 'fee_structures')),
+            getDocs(query(collection(db, 'student_receipts'), where('studentId', '==', st.id))),
+          ]);
+          const structures = structureSnap.docs
+            .map(d => ({ id: d.id, ...d.data() } as FeeStructure))
+            .filter(fs => !fs.branchId || fs.branchId === st.branchId);
+          const receipts = receiptSnap.docs.map(d => ({ id: d.id, ...d.data() } as StudentReceipt));
+          setFeeStructures(structures);
+          setFeeReceipts(receipts);
+          setFeeDataLoaded(true);
+          if (!structures.length) setFeeDataMessage('No fee structure is configured for this student. Please contact the school office; the gateway amount remains manually editable.');
+        } catch (feeLoadError) {
+          setFeeDataLoaded(true);
+          setFeeDataMessage('Could not load the student fee ledger. Please verify the amount with the school office before paying.');
+        }
+
         setPayerName(st.fatherName || '');
         setPayerPhone(st.fatherPhone || st.phoneNumber || '');
 
@@ -207,10 +238,15 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               }
               const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
               const note = `SGPC Fee ${st.admissionNo} ${currentMonth}`;
-              const gVpa = sgpcData.config.upiVpa || vpa || 'sgpcfees@psb';
-              const sLink = generateUpiLink(gVpa, sgpcData.config.payeeName || instName, initialAmt, note);
-              setSgpcUpiLink(sLink);
-              setSgpcQrUrl(generateQrUrl(sLink));
+              const gVpa = String(sgpcData.config.upiVpa || '').trim();
+              if (gVpa && sgpcData.isConfigured) {
+                const sLink = generateUpiLink(gVpa, sgpcData.config.payeeName || instName, initialAmt, note);
+                setSgpcUpiLink(sLink);
+                setSgpcQrUrl(generateQrUrl(sLink));
+              } else {
+                setSgpcUpiLink('');
+                setSgpcQrUrl('');
+              }
 
               if (gatewayParam === 'sgpc' || (sgpcData.isConfigured && !coupiEnabled)) {
                 setActivePaymentTab('sgpc');
@@ -228,20 +264,62 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     load();
   }, [studentId]);
 
+  const tillMonthIndex = Math.max(0, FISCAL_MONTHS.indexOf(tillMonth as (typeof FISCAL_MONTHS)[number]));
+  const computedFeeReport = student && feeStructures.length
+    ? buildStudentFeeReport({
+        student,
+        studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
+        feeStructures,
+        monthsElapsed: tillMonthIndex + 1,
+      })
+    : null;
+  const computedAmountDue = computedFeeReport?.totalBalance ?? 0;
+  const calculatedFeeHeads = React.useMemo(() => {
+    if (!computedFeeReport?.heads?.length) return [];
+    let remaining = Math.max(0, Number(amount) || 0);
+    return computedFeeReport.heads
+      .filter(head => head.balanceAmount > 0)
+      .map(head => {
+        const allocated = Math.min(head.balanceAmount, remaining);
+        remaining = Math.max(0, remaining - allocated);
+        return {
+          headId: head.headId,
+          headName: head.headName,
+          dueAmount: head.balanceAmount,
+          paidAmount: allocated,
+        };
+      });
+  }, [computedFeeReport, amount]);
+  const applyComputedAmount = () => {
+    if (!computedFeeReport?.hasFeeStructure) return;
+    const nextPeriod = `April–${tillMonth} ${new Date().getFullYear()}`;
+    setPeriod(nextPeriod);
+    handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
+  };
+
   const handleAmountChange = (val: string) => {
     setAmount(val);
-    const effectiveVpa = upiVpa || 'sgpccollection@sbi';
+    const effectiveVpa = upiVpa.trim();
     if (student) {
-      const note = `Fee ${student.admissionNo} ${period}`;
-      const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
-      setUpiLink(link);
-      setQrUrl(generateQrUrl(link));
+      const note = `SGPC Fee ${student.admissionNo} ${period}`.slice(0, 80);
+      if (effectiveVpa) {
+        const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
+        setUpiLink(link);
+        setQrUrl(generateQrUrl(link));
+      } else {
+        setUpiLink('');
+        setQrUrl('');
+      }
 
-      if (sgpcConfig) {
-        const sgpcVpa = sgpcConfig.upiVpa || effectiveVpa;
-        const sLink = generateUpiLink(sgpcVpa, sgpcConfig.payeeName || instituteName, parseFloat(val) || 0, `SGPC Fee ${student.admissionNo}`);
+      if (sgpcConfig && sgpcConfigured && String(sgpcConfig.upiVpa || '').trim()) {
+        const sgpcVpa = String(sgpcConfig.upiVpa).trim();
+        const note = `SGPC Fee ${student.admissionNo} ${period}`.slice(0, 80);
+        const sLink = generateUpiLink(sgpcVpa, sgpcConfig.payeeName || instituteName, parseFloat(val) || 0, note);
         setSgpcUpiLink(sLink);
         setSgpcQrUrl(generateQrUrl(sLink));
+      } else {
+        setSgpcUpiLink('');
+        setSgpcQrUrl('');
       }
     }
   };
@@ -251,10 +329,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     const numAmount = parseFloat(amount);
     if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
       alert('Please enter a valid fee amount.');
-      return;
-    }
-    if (!payerName.trim()) {
-      alert('Please enter your name as payer.');
       return;
     }
     if (!student) return;
@@ -272,6 +346,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           branchId: student.branchId,
           amount: numAmount,
           period,
+          feeHeads: calculatedFeeHeads,
         }),
       });
 
@@ -290,7 +365,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         order_id: orderData.orderId,
         prefill: {
           name: payerName,
-          contact: payerPhone,
+          contact: payerPhone.trim(),
         },
         notes: {
           studentId: student.id,
@@ -316,6 +391,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 branchId: student.branchId,
                 amount: numAmount,
                 period,
+                feeHeads: calculatedFeeHeads,
                 payerName,
                 payerPhone,
               }),
@@ -360,10 +436,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert('Please enter a valid fee amount.');
       return;
     }
-    if (!payerName.trim()) {
-      alert('Please enter your name as payer.');
-      return;
-    }
     if (!student) return;
 
     setIsCoupiProcessing(true);
@@ -381,6 +453,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           period,
           payerName,
           payerPhone,
+          feeHeads: calculatedFeeHeads,
         }),
       });
 
@@ -398,10 +471,12 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           setReceiptInfo({
             receiptNo: result?.utr ? `UPI-${result.utr.slice(-6)}` : `COUPI-${orderData.paymentId.slice(-6)}`,
             amount: numAmount,
-            method: 'COUPI Sovereign UPI (0% Fee)',
+            method: 'COUPI Sovereign UPI — awaiting authoritative verification',
             transactionId: result?.utr || orderData.paymentId,
             date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-            isInstantVerified: true,
+            // A browser checkout callback is not proof of bank settlement.
+            // Only the signed gateway webhook / bank-credit matcher may verify the receipt.
+            isInstantVerified: false,
           });
           setSubmitted(true);
           setIsCoupiProcessing(false);
@@ -445,7 +520,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         branchId: student.branchId,
         amount: numAmount,
         utrNumber: cleanUtr,
-        payerName: payerName.trim(),
+        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
         payerPhone: payerPhone.trim(),
         paymentDate: new Date().toISOString().split('T')[0],
         status: 'pending',
@@ -467,9 +542,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         receivedOn: new Date().toISOString(),
         transactionDate: new Date().toISOString(),
         period: period || 'Current Cycle',
-        items: [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
+        items: calculatedFeeHeads.length ? calculatedFeeHeads : [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
         transactionId: cleanUtr,
-        narration: `Parent Bank QR UPI Submission — UTR: ${cleanUtr} (${payerName.trim()})`,
+        narration: `Parent Bank QR UPI Submission — UTR: ${cleanUtr}`,
         source: 'online_upi' as const,
         gateway: 'upi',
         utrNumber: cleanUtr,
@@ -542,7 +617,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         branchId: student.branchId,
         amount: numAmount,
         utrNumber: cleanUtr,
-        payerName: payerName.trim(),
+        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
         payerPhone: payerPhone.trim(),
         paymentDate: new Date().toISOString().split('T')[0],
         status: 'pending',
@@ -778,7 +853,55 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Pay fees up to month</Label>
+              <p className="text-xs text-slate-500">Choose the last month to include. The total is calculated from the assigned fee structure and recorded receipts.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <select
+                value={tillMonth}
+                onChange={e => {
+                  const nextMonth = e.target.value;
+                  setTillMonth(nextMonth);
+                  const idx = FISCAL_MONTHS.indexOf(nextMonth as (typeof FISCAL_MONTHS)[number]);
+                  const report = student && feeStructures.length ? buildStudentFeeReport({
+                    student,
+                    studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
+                    feeStructures,
+                    monthsElapsed: idx + 1,
+                  }) : null;
+                  if (report?.hasFeeStructure) {
+                    setPeriod(`April–${nextMonth} ${new Date().getFullYear()}`);
+                    handleAmountChange(String(Math.max(0, Math.round(report.totalBalance * 100) / 100)));
+                  }
+                }}
+                className="h-11 flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-bold text-white"
+              >
+                {FISCAL_MONTHS.map(month => <option key={month} value={month}>{month}</option>)}
+              </select>
+              <Button type="button" onClick={applyComputedAmount} disabled={!computedFeeReport?.hasFeeStructure} className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                Calculate total
+              </Button>
+            </div>
+            {computedFeeReport?.hasFeeStructure ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-slate-900 p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Outstanding through {tillMonth}</p>
+                  <p className="mt-1 text-xl font-black text-emerald-400">{INR(computedAmountDue)}</p>
+                </div>
+                <div className="rounded-xl bg-slate-900 p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Payment option</p>
+                  <p className="mt-1 text-sm font-bold text-white">Pay full amount or enter less below</p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-amber-300">{feeDataMessage || (feeDataLoaded ? 'No matching fee structure found. Contact the school office to confirm dues.' : 'Loading student fee structure and receipt history…')}</p>
+            )}
+            <p className="text-[11px] text-slate-400">A lower amount is recorded as a partial payment for the selected period; the unpaid balance must remain outstanding until verified and reconciled.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <div className="space-y-1.5 md:col-span-1">
               <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Amount (₹) *</Label>
               <div className="relative">
@@ -793,25 +916,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               </div>
             </div>
 
-            <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Payer Full Name *</Label>
-              <Input
-                value={payerName}
-                onChange={e => setPayerName(e.target.value)}
-                placeholder="Parent name"
-                className="h-12 text-sm font-medium bg-slate-950/80 border-slate-800 text-white placeholder:text-slate-600 rounded-2xl focus:border-orange-500"
-              />
-            </div>
-
-            <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Mobile Number *</Label>
-              <Input
-                value={payerPhone}
-                onChange={e => setPayerPhone(e.target.value)}
-                placeholder="10-digit mobile"
-                className="h-12 text-sm font-medium bg-slate-950/80 border-slate-800 text-white placeholder:text-slate-600 rounded-2xl focus:border-orange-500"
-              />
-            </div>
           </div>
         </div>
 
@@ -1279,7 +1383,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" /> Instant Direct Bank Settlement
                         </p>
                         <p className="text-[11px] text-slate-400">
-                          Transfer directly using NetBanking, IMPS, NEFT, RTGS or UPI apps.
+                          The UPI QR pre-fills the configured UPI beneficiary, exact amount and fee reference in compatible UPI apps. For NEFT/IMPS, use the account number and IFSC shown above; those bank-transfer fields cannot be auto-filled by every UPI app.
                         </p>
                       </div>
 
@@ -1312,7 +1416,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         Step 3: Enter 12-Digit Bank UTR / Reference Number
                       </h4>
                       <p className="text-[11px] text-slate-400">
-                        After completing payment in your UPI app, enter the 12-digit transaction reference number to log the fee and print your receipt.
+                        We will match the UTR automatically when an authorized bank-credit feed is available. Otherwise enter the bank UTR here. Returning from a UPI app alone cannot confirm settlement; the receipt stays pending until the bank credit is verified.
                       </p>
                     </div>
                   </div>
