@@ -94,6 +94,10 @@ export function BudgetBuilderGrid({
     const updatedHeads = budget.heads.map(h => {
       if (h.headId !== headId) return h;
 
+      if (field === 'englishName' || field === 'punjabiName' || field === 'headCode') {
+        return { ...h, [field]: String(value) };
+      }
+
       const numVal = Math.max(0, Number(value) || 0);
 
       if (field === 'historicalY1') {
@@ -326,9 +330,37 @@ export function BudgetBuilderGrid({
                   <TableRow key={h.headId} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/60 divide-x divide-slate-100 dark:divide-slate-800">
                     <TableCell className="text-center font-mono font-medium text-muted-foreground">{h.sortOrder}</TableCell>
                     <TableCell className="font-medium">
-                      <div className="flex flex-col">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{h.punjabiName}</span>
-                        <span className="text-[10px] text-muted-foreground">{h.englishName}</span>
+                      <div className="flex min-w-[220px] flex-col gap-1">
+                        {isReadOnly || rowLocked || isColumnLocked('punjabiName') ? (
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">{h.punjabiName}</span>
+                        ) : (
+                          <Input
+                            aria-label={`Punjabi budget head ${h.headCode}`}
+                            value={h.punjabiName || ''}
+                            onChange={e => handleCellChange(h.headId, 'punjabiName', e.target.value)}
+                            className="h-7 text-xs font-semibold px-1.5"
+                          />
+                        )}
+                        {isReadOnly || rowLocked || isColumnLocked('englishName') ? (
+                          <span className="text-[10px] text-muted-foreground">{h.englishName}</span>
+                        ) : (
+                          <Input
+                            aria-label={`English budget head ${h.headCode}`}
+                            value={h.englishName || ''}
+                            onChange={e => handleCellChange(h.headId, 'englishName', e.target.value)}
+                            className="h-7 text-[10px] px-1.5"
+                          />
+                        )}
+                        {isReadOnly || rowLocked || isColumnLocked('headCode') ? (
+                          <span className="text-[10px] font-mono text-muted-foreground">Code: {h.headCode}</span>
+                        ) : (
+                          <Input
+                            aria-label={`Budget head code ${h.headCode}`}
+                            value={h.headCode || ''}
+                            onChange={e => handleCellChange(h.headId, 'headCode', e.target.value)}
+                            className="h-7 text-[10px] font-mono px-1.5"
+                          />
+                        )}
                       </div>
                     </TableCell>
 
