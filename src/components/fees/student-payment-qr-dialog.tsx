@@ -163,7 +163,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
       tr: `SGPC-${String(student.admissionNo || student.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`,
     });
     if (customAmount > 0) params.set('am', customAmount.toFixed(2));
-    return `upi://pay?${params.toString()}`;
+    return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
   }, [sgpcConfig, upiVpa, instituteName, student.admissionNo, customAmount]);
 
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiLink)}&margin=2`;
