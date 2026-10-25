@@ -111,7 +111,7 @@ export default function HomePage() {
               <span>SGPC Norms</span>
               <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-blue-400/40 text-blue-300 bg-blue-500/10">46 Heads</Badge>
             </a>
-            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Modules</a>
+            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Modules</a>\n            <a href="#academic" className="hover:text-amber-400 transition-colors whitespace-nowrap">Academic Suite</a>
             <a href="#portals" className="hover:text-amber-400 transition-colors whitespace-nowrap">Clearance Portals</a>
             <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300 whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
@@ -151,7 +151,7 @@ export default function HomePage() {
               <a href="#overview" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Overview</a>
               <a href="#communication-hub" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">DAK & Communication Hub</a>
               <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 Heads)</a>
-              <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Modules</a>
+              <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Modules</a>\n              <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite</a>
               <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals</a>
               <Link href="/verify" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-400" /> Verify Document
@@ -190,7 +190,7 @@ export default function HomePage() {
 
         {/* Hero Subtitle */}
         <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl font-medium leading-relaxed">
-          The unified digital governance and education platform for SGPC Central Treasury, historic Gurdwaras, colleges, schools, and administrative directorates. Bringing together double-entry accounting, biometric payroll, student fee management, AI-supported academic planning and e-learning, assignments and assessments, learning resources, standard SGPC 46-head budget compliance, and verifiable DAK correspondence.
+          The integrated institutional governance, school ERP and digital learning platform for SGPC offices, Gurdwaras, colleges and schools. Unify double-entry accounting, Tally-ready reports, bank reconciliation, fee collection and payment gateways, payroll and biometric attendance, 46-head budgets, procurement, inventory, multi-branch approvals, DAK correspondence, academic planning, AI-assisted e-learning, homework, examinations, report cards, timetables, digital learning resources and parent communication in one role-based system.
         </p>
 
         {/* Hero Action CTAs */}
@@ -514,7 +514,7 @@ export default function HomePage() {
               Integrated <span className="text-amber-400">ERP Modules</span>
             </h2>
             <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-              One connected ecosystem for Gurdwara administration, school management, AI-supported teaching and learning, chapter-wise resources, assignments and assessments, student services, treasury accounting, payroll, budgets, and official archives.
+              One connected ecosystem for finance, school administration, teaching and learning, student services, staff workflows, procurement, institutional governance and verifiable records—with role-based portals and multi-branch oversight.
             </p>
           </div>
 
@@ -608,6 +608,51 @@ export default function HomePage() {
               </p>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      {/* ACADEMIC MANAGEMENT & AI LEARNING */}
+      <section id="academic" className="relative z-10 py-20 bg-gradient-to-b from-[#00171f] via-[#08212d] to-[#00171f] border-y border-sky-500/20">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
+          <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
+            <Badge className="bg-sky-500/15 border-sky-400/30 text-sky-300 uppercase tracking-widest text-[10px] py-1 px-3">
+              Academic Management & Digital Learning
+            </Badge>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
+              From School Office to <span className="text-sky-300">Smart Classroom</span>
+            </h2>
+            <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Extend the school ERP beyond accounting with connected academic planning, teacher workflows, student learning, assessment and family communication. AI-powered tools support educators while approval controls keep school content and activities governed.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {[
+              { icon: CalendarDays, title: 'Academic Planner & Timetable', desc: 'Plan academic sessions, subject schedules, classroom timetables and teaching activities.' },
+              { icon: Sparkles, title: 'AI Learning Assistant', desc: 'Support teachers and learners with guided explanations, study help and learning activities.' },
+              { icon: BookOpen, title: 'Digital Lessons & Resources', desc: 'Organize subject-wise, chapter-wise learning material, notes and reusable lesson resources.' },
+              { icon: Layers, title: 'Bulk Academic Module Creation', desc: 'Structure classes, subjects, chapters and learning modules consistently across the school.' },
+              { icon: Activity, title: 'Homework & Assignments', desc: 'Distribute work, collect student submissions and track completion and teacher feedback.' },
+              { icon: CheckCircle2, title: 'Examinations & Report Cards', desc: 'Manage assessments, marks, academic progress and student report-card workflows.' },
+              { icon: GraduationCap, title: 'Remedial Learning', desc: 'Identify learning gaps and organize follow-up activities and additional practice.' },
+              { icon: Users, title: 'Teacher & Staff Identity', desc: 'Connect subject expertise, staff profiles and assigned academic responsibilities.' },
+              { icon: Sparkles, title: 'AI Video & Lesson Support', desc: 'Support lesson-content preparation and educational video workflows with AI-assisted tools.' },
+              { icon: CalendarDays, title: 'Live Classroom Integration', desc: 'Connect scheduled online classes and remote-learning workflows, including Zoom integration.' },
+              { icon: Receipt, title: 'Student & Parent Services', desc: 'Bring student profiles, fee status, school updates and parent communication into a connected experience.' },
+              { icon: ShieldCheck, title: 'Academic Content Approval', desc: 'Route academic materials through review and approval before publishing to learners.' },
+            ].map(({ icon: Icon, title, desc }) => (
+              <div key={title} className="group p-6 rounded-3xl bg-slate-900/70 border border-sky-500/15 hover:border-sky-400/50 transition-all">
+                <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-300 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <Icon className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-black text-white uppercase tracking-wide">{title}</h3>
+                <p className="text-xs text-slate-400 mt-2 leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-8 rounded-2xl border border-amber-500/20 bg-amber-500/5 px-5 py-4 text-xs sm:text-sm text-slate-300 leading-relaxed text-center">
+            Academic features are presented through the SGPC Ledger platform vision; availability may depend on the module rollout and each institution’s configuration.
           </div>
         </div>
       </section>
@@ -765,7 +810,7 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-400 text-xs leading-relaxed max-w-md mt-4">
-                Shiromani Gurdwara Parbandhak Committee (SGPC) SGPC Ledger ERP is the official statutory financial and administrative system deployed across Gurdwaras, colleges, schools, hospitals, and charitable trusts.
+                SGPC Ledger brings institutional finance, administration and education together across Gurdwaras, schools, colleges and other organizational units. Its connected workflows cover accounting, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
