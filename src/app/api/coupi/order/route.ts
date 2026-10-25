@@ -89,6 +89,7 @@ export async function POST(request: Request) {
       gateway: 'coupi',
       checkoutUrl: session.checkoutUrl,
       period: period || 'Current Cycle',
+      feeHeads: Array.isArray(body.feeHeads) ? body.feeHeads : [],
       narration: `COUPI Sovereign UPI Session Initialized (Order: ${session.orderId})`,
       createdAt: now,
       updatedAt: now,
