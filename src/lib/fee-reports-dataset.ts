@@ -35,20 +35,20 @@ export interface FeeReportMetadata {
 export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
   {
     id: 'sgpc-comparative-2025-26',
-    title: 'Official SGPC 20-Column Fee Realization & Budget Comparison Proforma (2025-26)',
-    shortTitle: 'SGPC 2025-26 (20-Col)',
-    sourceFile: 'Sheet 2 · 20-Column Comparative',
-    description: 'Official 20-column SGPC comparative budget vs actual student strength, fee targets, realization up to 31-12-2025, and prior arrears carryover.',
-    badge: 'SGPC Official 20-Col',
+    title: 'Live Class-Wise Fee Demand & Recovery',
+    shortTitle: 'Class-Wise Recovery',
+    sourceFile: 'Live Fee Hub · Class Fees',
+    description: 'Class-level fee demand, collected receipts, balances and recovery calculated from active Fee Hub records.',
+    badge: 'Live Collection',
     accentColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
   },
   {
     id: 'sgpc-session-2024-25',
-    title: 'Official SGPC 16-Column Annual Fee Audit Register (2024-25)',
-    shortTitle: 'SGPC 2024-25 (16-Col)',
-    sourceFile: 'Sheet 1 · 16-Column Annual Audit',
-    description: 'Official 16-column SGPC annual audit breakdown covering collectible demand, student dropouts, unrecoverable bad debts, and prior-year arrears realization.',
-    badge: 'SGPC Official 16-Col',
+    title: 'Live Fee Receipt Register',
+    shortTitle: 'Receipt Register',
+    sourceFile: 'Live Fee Hub · Receipts',
+    description: 'Receipt-level payment register generated from current Fee Hub student receipts.',
+    badge: 'Live Receipts',
     accentColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
   },
   {
@@ -116,19 +116,19 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
   },
   {
     id: 'previous-dues',
-    title: 'Multi-Year Arrears & Prior Dues Register',
-    shortTitle: 'Prior Dues',
-    sourceFile: 'Previous Year Dues Summary.xls',
-    description: 'Cumulative multi-session pending dues tracking past academic cycles (2024-25, 2025-26, 2026-27).',
+    title: 'Current Outstanding Dues Register',
+    shortTitle: 'Outstanding Dues',
+    sourceFile: 'Live Fee Hub · Student Balances',
+    description: 'Current demand, paid amount and remaining balance calculated from active student and fee records.',
     badge: 'Arrears Ageing',
     accentColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
   },
   {
     id: 'fee-activity',
-    title: 'Fee Modification & Audit Trail Log',
-    shortTitle: 'Audit Trail',
-    sourceFile: 'Fee Activity List.xlsx',
-    description: 'Tamper-evident log of changes made to student fee structures, installments, discounts, and dues.',
+    title: 'Fee Activity Audit Trail',
+    shortTitle: 'Fee Activity',
+    sourceFile: 'Live Fee Hub · Audit events',
+    description: 'Fee modification events, when an audit-event source is available in connected Fee Hub data.',
     badge: 'Security Trail',
     accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
   },
@@ -499,6 +499,7 @@ export function generateLiveDatabaseReport(
   const getStudentClass = (student: Student) => classList.find(cf => cf.id === student.classId)?.name || 'N/A';
 
   switch (reportId) {
+    case 'sgpc-comparative-2025-26':
     case 'classwise-summary': {
       headers = ['Class', 'Section', 'Enrolled Strength', 'Expected Amount', 'Collected Amount', 'Balance Amount', 'Recovery Rate'];
       rows = classList.map(cf => {
@@ -515,6 +516,7 @@ export function generateLiveDatabaseReport(
       });
       break;
     }
+    case 'sgpc-session-2024-25':
     case 'student-register': {
       headers = ['S.No', 'Date', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Receipt No.', 'Mode', 'Amount'];
       const sorted = [...receiptList].sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime());
@@ -571,6 +573,38 @@ export function generateLiveDatabaseReport(
       break;
     }
 
+    case 'cheque-list': {
+      headers = ['S.No', 'Date', 'Receipt No.', 'Student ID', 'Payment Mode', 'Amount'];
+      const chequeReceipts = receiptList.filter(receipt => /cheque/i.test(String(receipt.mode || '')));
+      rows = chequeReceipts.map((receipt, index) => {
+        const amount = Number(receipt.amount) || 0;
+        totalCollected += amount;
+        return [index + 1, receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—', receipt.receiptNo || '—', receipt.studentId, receipt.mode || '—', amount];
+      });
+      totalDemand = totalCollected;
+      break;
+    }
+    case 'previous-dues': {
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Current Demand', 'Paid Amount', 'Current Balance'];
+      rows = studentList.map((student, index) => {
+        const demand = getStudentDemand(student);
+        const paid = getStudentPaid(student.id);
+        const balance = Math.max(0, demand - paid);
+        totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
+        return [index + 1, student.admissionNo || '—', student.name, `${getStudentClass(student)} ${student.section || ''}`.trim(), demand, paid, balance];
+      });
+      break;
+    }
+    case 'discount-register': {
+      headers = ['Discount / Concession Record'];
+      rows = [];
+      break;
+    }
+    case 'fee-activity': {
+      headers = ['Audit Event'];
+      rows = [];
+      break;
+    }
     case 'transport-audit': {
       headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Bus Route', 'Bus Stop', 'Monthly Charge', 'Annual Estimate', 'Receipts Recorded'];
       const list = studentList.filter(student => student.transportEnrolled || (student as any).busRoute || (student as any).busStop || Number((student as any).transportFee) > 0);
