@@ -104,6 +104,9 @@ export function FeedbackGrievanceClient() {
   }, [employees, currentUser, currentUserProfile, userUid, userEmail]);
 
   const [activeTab, setActiveTab] = React.useState<string>(isBranch ? 'my-tickets' : 'new-ticket');
+  React.useEffect(() => {
+    if (isBranch && activeTab === 'new-ticket') setActiveTab('my-tickets');
+  }, [isBranch, activeTab]);
   const [tickets, setTickets] = React.useState<GrievanceTicket[]>([]);
   const [isLoadingTickets, setIsLoadingTickets] = React.useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
@@ -319,7 +322,9 @@ export function FeedbackGrievanceClient() {
               Feedback & Grievance Desk
             </h1>
             <p className="text-rose-100/80 text-xs sm:text-sm font-medium max-w-2xl leading-relaxed">
-              Safe, confidential channel for institutional staff to report workplace grievances, salary discrepancies, leave anomalies, or propose administrative improvements directly to the Directorate.
+              {isBranch
+                ? 'View feedback and grievance records for your authorized branch. Submission and record changes are restricted to authorized office roles.'
+                : 'Safe, confidential channel for institutional staff to report workplace grievances, salary discrepancies, leave anomalies, or propose administrative improvements directly to the Directorate.'}
             </p>
           </div>
 
