@@ -84,7 +84,7 @@ export function FeedbackGrievanceClient() {
   const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin' || effectiveRole === 'superadmin';
-  const isBranch = effectiveRole === 'branch';
+  const isBranch = ['branch', 'branch_manager', 'branch_admin'].includes(String(effectiveRole).toLowerCase().replace(/[\s-]+/g, '_'));
   const isStaff = !isAdmin && !isBranch;
 
   // Resolved employee profile for current staff
@@ -103,7 +103,7 @@ export function FeedbackGrievanceClient() {
     }) || null;
   }, [employees, currentUser, currentUserProfile, userUid, userEmail]);
 
-  const [activeTab, setActiveTab] = React.useState<string>('new-ticket');
+  const [activeTab, setActiveTab] = React.useState<string>(isBranch ? 'my-tickets' : 'new-ticket');
   const [tickets, setTickets] = React.useState<GrievanceTicket[]>([]);
   const [isLoadingTickets, setIsLoadingTickets] = React.useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
@@ -333,13 +333,13 @@ export function FeedbackGrievanceClient() {
                 Leaves & Balance
               </Button>
             </Link>
-            <Button
+            {!isBranch && <Button
               onClick={() => setActiveTab('new-ticket')}
               className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-rose-500 hover:bg-rose-400 text-white shadow-lg active:scale-95 transition-all"
             >
               <PlusCircle className="h-4 w-4 mr-2" />
               Submit Grievance
-            </Button>
+            </Button>}
           </div>
         </div>
       </div>
@@ -407,13 +407,13 @@ export function FeedbackGrievanceClient() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
           <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl h-auto gap-1">
-            <TabsTrigger
+            {!isBranch && <TabsTrigger
               value="new-ticket"
               className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
             >
               <PlusCircle className="h-3.5 w-3.5 text-rose-500" />
               <span>Raise Ticket</span>
-            </TabsTrigger>
+            </TabsTrigger>}
             <TabsTrigger
               value="my-tickets"
               className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
@@ -432,7 +432,7 @@ export function FeedbackGrievanceClient() {
         </div>
 
         {/* TAB 1: RAISE GRIEVANCE / FEEDBACK */}
-        <TabsContent value="new-ticket" className="space-y-6 mt-0">
+        {!isBranch && <TabsContent value="new-ticket" className="space-y-6 mt-0">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2">
               <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
@@ -655,7 +655,7 @@ export function FeedbackGrievanceClient() {
               </Card>
             </div>
           </div>
-        </TabsContent>
+        </TabsContent>}
 
         {/* TAB 2: MY TICKETS / REGISTER */}
         <TabsContent value="my-tickets" className="space-y-6 mt-0">
