@@ -60,7 +60,6 @@ import {
   FEE_REPORT_DEFINITIONS, 
   FeeReportCategory, 
   FeeReportData, 
-  getArchiveReportData, 
   generateLiveDatabaseReport, 
   parseUploadedSpreadsheet,
   exportReportToExcel, 
