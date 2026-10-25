@@ -219,10 +219,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               setActivePaymentTab('razorpay');
             }
           } else {
-            setActivePaymentTab('bank_qr');
+            setActivePaymentTab('razorpay');
           }
         } catch (_) {
-          setActivePaymentTab('bank_qr');
+          setActivePaymentTab('razorpay');
         }
 
         // 5. Load SGPC Gateway configuration for branch
