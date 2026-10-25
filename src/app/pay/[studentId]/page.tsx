@@ -33,7 +33,7 @@ function generateUpiLink(vpa: string, name: string, amount: number, note: string
     tn: note,
     cu: 'INR',
   });
-  return `upi://pay?${params.toString()}`;
+  return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
 }
 
 function generateQrUrl(upiLink: string, size = 260) {
@@ -238,7 +238,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   tr: initialOrderRef,
                 });
                 if (initialAmt > 0) sParams.set('am', initialAmt.toFixed(2));
-                const sLink = `upi://pay?${sParams.toString()}`;
+                const sLink = `upi://pay?${sParams.toString().replace(/\+/g, '%20')}`;
                 setSgpcUpiLink(sLink);
                 setSgpcQrUrl(generateQrUrl(sLink, 320));
                 generateQrDataUrl(sLink, 320).then(setSgpcQrUrl).catch(() => {});
@@ -342,7 +342,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       if (safeAmount > 0) {
         sgpcParams.set('am', safeAmount.toFixed(2));
       }
-      const sgpcLink = `upi://pay?${sgpcParams.toString()}`;
+      const sgpcLink = `upi://pay?${sgpcParams.toString().replace(/\+/g, '%20')}`;
       setSgpcUpiLink(sgpcLink);
       setSgpcQrUrl(generateQrUrl(sgpcLink, 320));
       generateQrDataUrl(sgpcLink, 320).then(setSgpcQrUrl).catch(() => {});
