@@ -155,9 +155,9 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     const params = new URLSearchParams({
       pa: vpa,
       pn: sgpcConfig?.payeeName || instituteName,
-      // Embed student identifiers in the UPI payment note for reconciliation.
-      // UPI apps commonly limit the note to about 80 characters.
-      tn: `Adm:${student.admissionNo || ''} ${student.name || ''} Cl:${student.className || student.currentClass || ''} F:${student.fatherName || ''}`
+      // UPI remarks should prefill student name, father's name, class and reference.
+      // UPI apps commonly limit the remarks field to about 80 characters.
+      tn: `Student:${student.name || ''} Father:${student.fatherName || ''} Class:${student.className || student.currentClass || ''} Ref:${String(student.admissionNo || student.id || '').replace(/\s+/g, '').slice(0, 20)}`
         .replace(/\s+/g, ' ').trim().slice(0, 80),
       cu: 'INR',
       tr: `SGPC-${String(student.admissionNo || student.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`,
