@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import { collection, addDoc, query, where, orderBy, getDocs, updateDoc, doc } from 'firebase/firestore';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -63,6 +64,7 @@ export type GrievanceTicket = {
   resolutionSummary?: string;
   resolvedBy?: string;
   resolvedAt?: string;
+  replyAttachments?: { name: string; url: string; contentType?: string }[];
   createdAt: string;
   updatedAt?: string;
 };
@@ -127,6 +129,7 @@ export function FeedbackGrievanceClient() {
   const [resolveDialogOpen, setResolveDialogOpen] = React.useState(false);
   const [resolutionStatus, setResolutionStatus] = React.useState<GrievanceTicket['status']>('Resolved');
   const [resolutionRemarks, setResolutionRemarks] = React.useState<string>('');
+  const [replyEvidence, setReplyEvidence] = React.useState<File[]>([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
 
   // Load tickets through the authenticated API, scoped to submitter and receiving portal.
@@ -261,31 +264,48 @@ export function FeedbackGrievanceClient() {
   };
 
   const handleUpdateStatus = async () => {
-    if (!selectedTicket || !firestore) return;
+    if (!selectedTicket || !currentUser) return;
+    if (!resolutionRemarks.trim()) {
+      toast({ variant: 'destructive', title: 'Reply required', description: 'Enter feedback or a proposed solution before sending your reply.' });
+      return;
+    }
+    if (replyEvidence.some((file) => file.size > 10 * 1024 * 1024)) {
+      toast({ variant: 'destructive', title: 'File too large', description: 'Each evidence file must be 10 MB or smaller.' });
+      return;
+    }
     setIsUpdatingStatus(true);
     try {
-      const ticketRef = doc(firestore, 'staff_grievances', selectedTicket.id);
-      const adminName = currentUserProfile?.displayName || currentUser?.displayName || 'Administrator';
-      await updateDoc(ticketRef, {
-        status: resolutionStatus,
-        adminRemarks: resolutionRemarks,
-        resolutionSummary: resolutionRemarks,
-        resolvedBy: adminName,
-        resolvedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+      const uploadedAttachments: { name: string; url: string; contentType: string }[] = [];
+      if (replyEvidence.length) {
+        const storage = getStorage();
+        for (const file of replyEvidence) {
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const fileRef = storageRef(storage, `feedback-evidence/${selectedTicket.id}/${Date.now()}-${safeName}`);
+          await uploadBytes(fileRef, file, { contentType: file.type || 'application/octet-stream' });
+          uploadedAttachments.push({ name: file.name, url: await getDownloadURL(fileRef), contentType: file.type || 'application/octet-stream' });
+        }
+      }
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/feedback', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          ticketId: selectedTicket.id,
+          status: resolutionStatus,
+          reply: resolutionRemarks.trim(),
+          attachments: uploadedAttachments,
+        }),
       });
-
-      toast({
-        title: 'Ticket Status Updated',
-        description: `Ticket ${selectedTicket.ticketNo} marked as ${resolutionStatus}.`,
-      });
-
+      const result = await response.json();
+      if (!response.ok || !result?.success) throw new Error(result?.error || 'Could not save official reply.');
+      toast({ title: 'Official Reply Saved', description: `Reply and evidence saved for ticket ${selectedTicket.ticketNo}.` });
       setResolveDialogOpen(false);
       setResolutionRemarks('');
+      setReplyEvidence([]);
       setSelectedTicket(null);
-      loadTickets();
+      await loadTickets();
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Update Failed', description: err?.message || 'Could not update ticket.' });
+      toast({ variant: 'destructive', title: 'Reply Failed', description: err?.message || 'Could not save reply or evidence. Check Storage permissions and retry.' });
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -796,14 +816,15 @@ export function FeedbackGrievanceClient() {
                           </Badge>
 
                           {/* Admin Resolution Trigger */}
-                          {(isAdmin || isBranch) && (
+                          {isAdmin && (
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => {
                                 setSelectedTicket(ticket);
                                 setResolutionStatus(ticket.status);
-                                setResolutionRemarks(ticket.adminRemarks || '');
+                                setResolutionRemarks(ticket.adminRemarks || ticket.resolutionSummary || '');
+                                setReplyEvidence([]);
                                 setResolveDialogOpen(true);
                               }}
                               className="h-8 rounded-xl text-xs font-bold gap-1 mt-1 border-rose-200 dark:border-rose-900"
@@ -815,8 +836,20 @@ export function FeedbackGrievanceClient() {
                         </div>
                       </div>
 
-                      {/* Resolution summary banner if present */}
-                      {(ticket.adminRemarks || ticket.resolutionSummary) && (
+                      {/* Official response and supporting evidence */}
+                      {(ticket.adminRemarks || ticket.resolutionSummary || ticket.replyAttachments?.length) && (
+                        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 text-xs space-y-2">
+                          <div className="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Official Feedback / Solution:</span>
+                            {ticket.resolvedBy && <span className="font-normal opacity-80">(by {ticket.resolvedBy})</span>}
+                          </div>
+                          {(ticket.adminRemarks || ticket.resolutionSummary) && <p className="text-slate-700 dark:text-slate-300 leading-relaxed font-medium whitespace-pre-wrap">{ticket.adminRemarks || ticket.resolutionSummary}</p>}
+                          {!!ticket.replyAttachments?.length && <div className="space-y-1"><p className="font-bold">Supporting documents / evidence</p>{ticket.replyAttachments.map((file, index) => <a key={index} href={file.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 underline"><FileText className="h-3.5 w-3.5" />{file.name}</a>)}</div>}
+                        </div>
+                      )}
+                      {/* Legacy resolution summary banner if present */}
+                      {false && (ticket.adminRemarks || ticket.resolutionSummary) && (
                         <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 text-xs space-y-1">
                           <div className="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -886,7 +919,7 @@ export function FeedbackGrievanceClient() {
               Action Ticket {selectedTicket?.ticketNo}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Provide formal administration remarks and update redressal status.
+              Send an official feedback reply or solution, attach supporting evidence, and update the ticket status.
             </DialogDescription>
           </DialogHeader>
 
@@ -908,13 +941,26 @@ export function FeedbackGrievanceClient() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase">Committee / Directorate Remarks</Label>
+              <Label className="text-xs font-bold uppercase">Official Reply / Feedback & Proposed Solution *</Label>
               <Textarea
                 value={resolutionRemarks}
                 onChange={(e) => setResolutionRemarks(e.target.value)}
-                placeholder="State actions taken, adjustments authorized, or official guidance..."
+                placeholder="Explain the feedback, action taken, proposed solution, or next steps..."
                 className="rounded-xl font-medium text-xs min-h-[100px] resize-none"
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="feedback-reply-evidence" className="text-xs font-bold uppercase">Attach Documents / Evidence (optional)</Label>
+              <Input
+                id="feedback-reply-evidence"
+                type="file"
+                multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt"
+                onChange={(e) => setReplyEvidence(Array.from(e.target.files || []).slice(0, 5))}
+                className="rounded-xl text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">Up to 5 files, 10 MB each. PDF, images, Word, Excel, or text files.</p>
+              {replyEvidence.length > 0 && <ul className="space-y-1 text-xs">{replyEvidence.map((file, index) => <li key={index} className="flex items-center gap-2"><FileText className="h-3.5 w-3.5" />{file.name} <button type="button" className="text-rose-600 underline" onClick={() => setReplyEvidence((files) => files.filter((_, i) => i !== index))}>Remove</button></li>)}</ul>}
             </div>
           </div>
 
@@ -929,7 +975,7 @@ export function FeedbackGrievanceClient() {
               className="rounded-xl font-black bg-rose-600 hover:bg-rose-500 text-white"
             >
               {isUpdatingStatus ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
-              Save Resolution
+              Send Reply & Save
             </Button>
           </DialogFooter>
         </DialogContent>
