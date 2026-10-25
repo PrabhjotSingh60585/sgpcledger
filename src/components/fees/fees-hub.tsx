@@ -404,10 +404,10 @@ export function FeesHub() {
     const feeTopTabs = [
         { id: 'fee_dashboard', label: 'Fee Dashboard', icon: LayoutGrid, count: null },
         { id: 'setup', label: 'Setup', icon: Settings2, count: null },
-        { id: 'allocation', label: 'Fee Allocation', icon: Layers, count: null },
         { id: 'collect', label: 'Collect Fee', icon: IndianRupee, count: null },
         { id: 'verification', label: 'Payment Verification', icon: CheckCircle2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
         { id: 'adjustments', label: 'Adjustments', icon: TicketPercent, count: null },
+        { id: 'allocation', label: 'Fee Allocation', icon: Layers, count: null },
         { id: 'reports', label: 'Reports', icon: ShieldCheck, count: null },
     ];
 
