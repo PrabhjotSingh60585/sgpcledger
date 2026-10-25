@@ -39,6 +39,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
+import { DynamicUpiPaymentCard } from './dynamic-upi-payment-card';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -1250,6 +1251,22 @@ export function StudentFeeLedger({
                 </div>
               </div>
 
+              {/* Dynamic Live UPI QR Payment Card when UPI Mode is selected */}
+              {paymentMode === 'UPI' && currentStudent && (
+                <div className="col-span-2">
+                  <DynamicUpiPaymentCard
+                    student={currentStudent}
+                    amount={depositAmount}
+                    feeHeads={feeHeads.filter(h => h.selected)}
+                    onPaymentVerified={(v) => {
+                      setManualReceiptNo(v.receiptNo);
+                      setReferenceNo(v.utrNumber);
+                      setNarration(prev => prev ? `${prev} | Bank Verified UPI UTR: ${v.utrNumber}` : `Bank Verified UPI UTR: ${v.utrNumber}`);
+                    }}
+                  />
+                </div>
+              )}
+
               {/* Audit Proof / Verification */}
               <div className="col-span-2 space-y-2 pt-1">
                 <div className="flex items-center justify-between text-slate-900">
@@ -1306,9 +1323,11 @@ export function StudentFeeLedger({
                       ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && "text-amber-600 opacity-100"
                     )} />
                     <p className="text-[10px] font-bold uppercase tracking-wider">
-                      {['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) 
-                        ? 'Screenshot/slip mandated for digital modes' 
-                        : 'Optional verification capture'}
+                      {paymentMode === 'UPI' && referenceNo.trim()
+                        ? 'Bank UTR Verified — Official receipt ready to generate'
+                        : ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) 
+                          ? 'Screenshot/slip mandated for digital modes (or verify via Bank UTR above)' 
+                          : 'Optional verification capture'}
                     </p>
                   </div>
                 )}
@@ -1350,7 +1369,12 @@ export function StudentFeeLedger({
                 <Button 
                   className="w-full h-12 bg-slate-900 hover:bg-slate-800 text-white font-black text-sm uppercase tracking-wider rounded-xl shadow-xl active:scale-[0.99] transition-all gap-2" 
                   onClick={handleDepositFee} 
-                  disabled={isProcessing || !depositAmount || (['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0)}
+                  disabled={
+                    isProcessing || 
+                    !depositAmount || 
+                    (['Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0) ||
+                    (paymentMode === 'UPI' && receiptProofs.length === 0 && !referenceNo.trim())
+                  }
                 >
                   {isProcessing ? (
                     <RotateCcw className="mr-2 h-4 w-4 animate-spin text-sky-400" />

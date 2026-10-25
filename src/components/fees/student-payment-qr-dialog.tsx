@@ -18,6 +18,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import type { Student, BranchGatewayConfig } from '@/lib/types';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
+import { DynamicUpiPaymentCard } from './dynamic-upi-payment-card';
 
 interface StudentPaymentQrDialogProps {
   student: Student;
@@ -557,17 +558,19 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
                 </div>
               </TabsContent>
 
-              {/* TAB 3: UPI QR */}
+              {/* TAB 3: DYNAMIC UPI QR */}
               <TabsContent value="upi" className="space-y-3 pt-2 m-0 focus-visible:ring-0">
-                <div className="flex flex-col items-center justify-center p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                  <div className="bg-white p-2 rounded-xl shadow-sm border">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={qrUrl} alt="UPI QR Code" width={180} height={180} className="rounded-lg" />
-                  </div>
-                  <p className="text-[10px] text-slate-500 mt-2 font-mono">
-                    VPA: <span className="font-bold text-slate-700">{sgpcConfig?.upiVpa || upiVpa || 'Configuring...'}</span>
-                  </p>
-                </div>
+                <DynamicUpiPaymentCard
+                  student={student}
+                  amount={customAmount}
+                  onPaymentVerified={(data) => {
+                    toast({
+                      title: '✅ Online Fee Realized',
+                      description: `Receipt ${data.receiptNo} created for ${student.name}.`,
+                    });
+                    setTimeout(() => setOpen(false), 2000);
+                  }}
+                />
               </TabsContent>
             </Tabs>
 

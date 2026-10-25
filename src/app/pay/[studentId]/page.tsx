@@ -20,6 +20,7 @@ import { FISCAL_MONTHS, buildStudentFeeReport } from '@/lib/student-fee-report';
 import { firestore as db } from '@/firebase';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { openCoupiCheckout } from '@/lib/coupi';
+import { generateQrDataUrl } from '@/lib/qr-code';
 
 const UPI_VPA_COLLECTION = 'system_settings';
 const UPI_VPA_DOC = 'upi_config';
@@ -189,6 +190,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             const link = generateUpiLink(vpa, instName, initialAmt, note);
             setUpiLink(link);
             setQrUrl(generateQrUrl(link));
+            generateQrDataUrl(link, 260).then(setQrUrl).catch(() => {});
           }
         } catch (_) {}
 
@@ -243,6 +245,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 const sLink = generateUpiLink(gVpa, sgpcData.config.payeeName || instName, initialAmt, note);
                 setSgpcUpiLink(sLink);
                 setSgpcQrUrl(generateQrUrl(sLink));
+                generateQrDataUrl(sLink, 260).then(setSgpcQrUrl).catch(() => {});
               } else {
                 setSgpcUpiLink('');
                 setSgpcQrUrl('');
@@ -318,6 +321,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       const link = generateUpiLink(effectiveVpa, instituteName || 'SGPC Institution', safeAmount, note);
       setUpiLink(link);
       setQrUrl(generateQrUrl(link));
+      generateQrDataUrl(link, 260).then(setQrUrl).catch(() => {});
     } else {
       setUpiLink('');
       setQrUrl('');
@@ -328,6 +332,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       const sgpcLink = generateUpiLink(sgpcVpa, sgpcConfig?.payeeName || instituteName || 'SGPC Institution', safeAmount, note);
       setSgpcUpiLink(sgpcLink);
       setSgpcQrUrl(generateQrUrl(sgpcLink));
+      generateQrDataUrl(sgpcLink, 260).then(setSgpcQrUrl).catch(() => {});
     } else {
       setSgpcUpiLink('');
       setSgpcQrUrl('');
@@ -545,31 +550,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       };
       const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
 
-      // 2. Post receipt in student_receipts as pending verification
-      const receiptData = {
-        studentId: student.id,
-        branchId: student.branchId,
-        receiptNo: `UPI-${cleanUtr.slice(-6)}`,
-        amount: numAmount,
-        balanceAmount: 0,
-        mode: 'UPI' as const,
-        receivedOn: new Date().toISOString(),
-        transactionDate: new Date().toISOString(),
-        period: period || 'Current Cycle',
-        items: calculatedFeeHeads.length ? calculatedFeeHeads : [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
-        transactionId: cleanUtr,
-        narration: `Parent Bank QR UPI Submission — UTR: ${cleanUtr}`,
-        source: 'online_upi' as const,
-        gateway: 'upi',
-        utrNumber: cleanUtr,
-        onlinePaymentStatus: 'pending_verification' as const,
-        paymentRefId: paymentRef.id,
-      };
-      const receiptRef = await addDoc(collection(db, 'student_receipts'), receiptData);
-      await updateDoc(paymentRef, { receiptId: receiptRef.id });
-
-      // 3. Trigger bank webhook matching in background
+      // 2. Trigger bank webhook matching & server-side receipt generation
       let isAutoVerified = false;
+      let verifiedReceiptNo = `UPI-${cleanUtr.slice(-6)}`;
       try {
         const matchRes = await fetch('/api/coupi/bank-webhook', {
           method: 'POST',
@@ -580,18 +563,20 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             amount: numAmount,
             studentId: student.id,
             branchId: student.branchId,
-            receiptId: receiptRef.id,
             paymentId: paymentRef.id,
           }),
         });
         const matchData = await matchRes.json();
         if (matchData?.matched) {
           isAutoVerified = true;
+          if (matchData.receiptNo) {
+            verifiedReceiptNo = matchData.receiptNo;
+          }
         }
       } catch (_) {}
 
       setReceiptInfo({
-        receiptNo: `UPI-${cleanUtr.slice(-6)}`,
+        receiptNo: verifiedReceiptNo,
         amount: numAmount,
         method: 'Bank QR / Direct UPI',
         transactionId: cleanUtr,
@@ -642,31 +627,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       };
       const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
 
-      // 2. Post receipt in student_receipts
-      const receiptData = {
-        studentId: student.id,
-        branchId: student.branchId,
-        receiptNo: `SGPC-${cleanUtr.slice(-6)}`,
-        amount: numAmount,
-        balanceAmount: 0,
-        mode: 'UPI' as const,
-        receivedOn: new Date().toISOString(),
-        transactionDate: new Date().toISOString(),
-        period: period || 'Current Cycle',
-        items: [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
-        transactionId: cleanUtr,
-        narration: `Official SGPC Gateway Collection — Merchant: ${sgpcConfig?.merchantId || 'SGPC'} (UTR: ${cleanUtr})`,
-        source: 'online_upi' as const,
-        gateway: 'sgpc',
-        utrNumber: cleanUtr,
-        onlinePaymentStatus: 'pending_verification' as const,
-        paymentRefId: paymentRef.id,
-      };
-      const receiptRef = await addDoc(collection(db, 'student_receipts'), receiptData);
-      await updateDoc(paymentRef, { receiptId: receiptRef.id });
-
-      // 3. Trigger bank matching
+      // 2. Trigger bank matching & server-side receipt generation
       let isAutoVerified = false;
+      let verifiedReceiptNo = `SGPC-${cleanUtr.slice(-6)}`;
       try {
         const matchRes = await fetch('/api/coupi/bank-webhook', {
           method: 'POST',
@@ -677,18 +640,20 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             amount: numAmount,
             studentId: student.id,
             branchId: student.branchId,
-            receiptId: receiptRef.id,
             paymentId: paymentRef.id,
           }),
         });
         const matchData = await matchRes.json();
         if (matchData?.matched) {
           isAutoVerified = true;
+          if (matchData.receiptNo) {
+            verifiedReceiptNo = matchData.receiptNo;
+          }
         }
       } catch (_) {}
 
       setReceiptInfo({
-        receiptNo: `SGPC-${cleanUtr.slice(-6)}`,
+        receiptNo: verifiedReceiptNo,
         amount: numAmount,
         method: `SGPC Official Gateway (${sgpcConfig?.merchantId || 'Direct Settlement'})`,
         transactionId: cleanUtr,

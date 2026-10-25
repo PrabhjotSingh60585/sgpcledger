@@ -73,13 +73,13 @@ export async function POST(request: Request) {
         } catch { 
           testRes = await fetch(targetApiUrl + '/api/v1/health', { signal: AbortSignal.timeout(5000) }); 
         }
-        const healthy = testRes.ok || testRes.status === 404;
+        const healthy = testRes.ok;
         return NextResponse.json({ 
           success: healthy, 
           healthy, 
           status: testRes.status, 
           latencyMs: Date.now() - startedAt, 
-          message: healthy ? 'SGPC Gateway API endpoint is reachable.' : 'Gateway returned HTTP ' + testRes.status, 
+          message: healthy ? 'SGPC Gateway API endpoint is healthy and operational.' : 'Gateway returned HTTP ' + testRes.status, 
           ...(!healthy ? { error: 'Gateway returned HTTP ' + testRes.status } : {}) 
         });
       } catch (err: any) {
