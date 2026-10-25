@@ -119,185 +119,85 @@ export async function POST(request: Request) {
     const nowIso = new Date().toISOString();
 
     // =========================================================================
-    // MODE 1: Direct UTR Matching & Instant Payment Verification
+    // MODE 1: Manual UTR claims are NOT proof of payment.
+    // A caller can type any number, so never issue a receipt or mark a session
+    // verified from a client-submitted UTR/amount alone. Verification must come
+    // from authenticated bank API/webhook data or a matched imported bank credit.
     // =========================================================================
     if (payload.action === 'match_utr' || payload.action === 'verify_payment') {
       const cleanUtr = String(payload.utrNumber || payload.utr || payload.transactionId || '').trim().toUpperCase();
-      if (!cleanUtr || cleanUtr.length < 6) {
+      const paymentId = String(payload.paymentId || '').trim();
+      if (!cleanUtr || cleanUtr.length < 6 || !paymentId) {
         return NextResponse.json(
-          { success: false, error: 'A valid Bank UTR / Reference Number (min 6 characters) is required.' },
+          { success: false, verified: false, error: 'A payment session and valid bank reference are required.' },
           { status: 400 }
         );
       }
 
-      const rawAmount = payload.amount !== undefined ? payload.amount : payload.payableAmount;
-      const parsedAmount = typeof rawAmount === 'number' ? rawAmount : parseFloat(String(rawAmount || 0));
-      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      const sessionRef = db.collection('online_fee_payments').doc(paymentId);
+      const sessionSnap = await sessionRef.get();
+      if (!sessionSnap.exists) {
         return NextResponse.json(
-          { success: false, error: 'A valid positive payment amount is required.' },
-          { status: 400 }
+          { success: false, verified: false, error: 'Payment session not found. No receipt was issued.' },
+          { status: 404 }
         );
       }
 
-      const amountFormatted = parsedAmount.toFixed(2);
-      const studentId = payload.studentId || '';
-      const branchId = payload.branchId || '';
-      const paymentId = payload.paymentId || '';
-
-      // 1. Look up existing payment session in online_fee_payments
-      let matchedDoc: any = null;
-
-      if (paymentId) {
-        const docById = await db.collection('online_fee_payments').doc(paymentId).get();
-        if (docById.exists) {
-          matchedDoc = docById;
-        }
-      }
-
-      if (!matchedDoc && cleanUtr) {
-        const docByUtr = await db.collection('online_fee_payments').where('utrNumber', '==', cleanUtr).limit(1).get();
-        if (!docByUtr.empty) {
-          matchedDoc = docByUtr.docs[0];
-        }
-      }
-
-      if (!matchedDoc && studentId) {
-        const docByStudent = await db
-          .collection('online_fee_payments')
-          .where('studentId', '==', studentId)
-          .where('status', '==', 'pending')
-          .orderBy('createdAt', 'desc')
-          .limit(1)
-          .get();
-        if (!docByStudent.empty) {
-          matchedDoc = docByStudent.docs[0];
-        }
-      }
-
-      const paymentData = matchedDoc?.data() || {};
-      const targetPaymentId = matchedDoc?.id || paymentId || `pay_utr_${Date.now()}`;
-
-      // 2. Idempotency Check: Verify if a receipt already exists for this payment or UTR
-      const existingReceipts = await db
-        .collection('student_receipts')
-        .where('utrNumber', '==', cleanUtr)
-        .limit(1)
-        .get();
-
-      let receiptId = '';
-      let receiptNo = '';
-
-      if (!existingReceipts.empty) {
-        const existingDoc = existingReceipts.docs[0];
-        receiptId = existingDoc.id;
-        receiptNo = existingDoc.data().receiptNo || `SGPC-${cleanUtr.slice(-6)}`;
-      } else if (matchedDoc && paymentData.receiptId) {
-        const recById = await db.collection('student_receipts').doc(paymentData.receiptId).get();
-        if (recById.exists) {
-          receiptId = recById.id;
-          receiptNo = recById.data()?.receiptNo || `SGPC-${cleanUtr.slice(-6)}`;
-        }
-      }
-
-      // 3. If no receipt exists, create exactly one official receipt in student_receipts
-      if (!receiptId) {
-        const receiptRef = db.collection('student_receipts').doc();
-        receiptId = receiptRef.id;
-        receiptNo = `SGPC-${cleanUtr.slice(-6)}`;
-
-        const receiptRecord = {
-          id: receiptId,
-          studentId: paymentData.studentId || studentId || '',
-          studentName: paymentData.studentName || payload.studentName || 'Student',
-          admissionNo: paymentData.admissionNo || payload.admissionNo || '',
-          branchId: paymentData.branchId || branchId || '',
-          receiptNo,
-          amount: parsedAmount,
-          balanceAmount: 0,
-          mode: 'UPI',
-          receivedOn: nowIso,
-          transactionDate: nowIso,
-          period: paymentData.period || payload.period || 'Current Cycle',
-          items: paymentData.feeHeads || [
-            {
-              headId: 'tuition-fee',
-              headName: 'Tuition Fee (Dynamic UPI - Confirmed)',
-              dueAmount: parsedAmount,
-              paidAmount: parsedAmount,
-            },
-          ],
-          transactionId: targetPaymentId,
-          source: 'online_upi',
-          gateway: paymentData.gateway || 'dynamic_upi',
-          utrNumber: cleanUtr,
-          onlinePaymentStatus: 'verified',
-          authorizedBy: 'Bank UTR Reconciler',
-          narration: `Dynamic UPI Payment Verified — UTR: ${cleanUtr} (Amount: ₹${amountFormatted})`,
-          createdAt: nowIso,
-        };
-
-        await receiptRef.set(receiptRecord);
-      }
-
-      // 4. Update online_fee_payments to verified
-      const updateData = {
-        status: 'verified',
-        utrNumber: cleanUtr,
-        receiptId,
-        receiptNo,
-        verifiedAt: nowIso,
-        verifiedBy: 'Bank UTR Reconciler',
-        updatedAt: nowIso,
-      };
-
-      if (matchedDoc) {
-        await matchedDoc.ref.set(updateData, { merge: true });
-      } else {
-        await db.collection('online_fee_payments').doc(targetPaymentId).set({
-          id: targetPaymentId,
-          paymentId: targetPaymentId,
-          orderId: payload.orderId || `SGPC-UTR-${cleanUtr.slice(-6)}`,
-          studentId,
-          studentName: payload.studentName || 'Student',
-          admissionNo: payload.admissionNo || '',
-          branchId,
-          amount: parsedAmount,
-          currency: 'INR',
-          gateway: 'dynamic_upi',
-          ...updateData,
-          createdAt: nowIso,
+      const session = sessionSnap.data() || {};
+      if (session.status === 'verified' && session.utrNumber === cleanUtr && session.receiptId) {
+        return NextResponse.json({
+          success: true,
+          verified: true,
+          matched: true,
+          paymentId,
+          receiptId: session.receiptId,
+          receiptNo: session.receiptNo || '',
+          amount: session.amount,
+          utr: cleanUtr,
+          message: 'This UTR is already linked to a previously verified payment.',
         });
       }
 
-      // 5. Update any matching bank_credit_observations
-      try {
-        const obsSnap = await db
-          .collection('bank_credit_observations')
-          .where('utrNumber', '==', cleanUtr)
-          .limit(1)
-          .get();
-        if (!obsSnap.empty) {
-          await obsSnap.docs[0].ref.update({
-            status: 'matched',
-            matchedPaymentId: targetPaymentId,
-            receiptId,
-            matchedAt: nowIso,
-          });
-        }
-      } catch {}
-
-      return NextResponse.json({
-        success: true,
-        matched: true,
-        paymentId: targetPaymentId,
-        receiptId,
-        receiptNo,
-        amount: parsedAmount,
-        utr: cleanUtr,
-        studentName: paymentData.studentName || payload.studentName || 'Student',
-        admissionNo: paymentData.admissionNo || payload.admissionNo || '',
-        message: `Payment of ₹${amountFormatted} verified with UTR ${cleanUtr}. Official receipt ${receiptNo} issued.`,
+      // Only a bank-originated observation may authorize verification.
+      const observations = await db.collection('bank_credit_observations')
+        .where('utrNumber', '==', cleanUtr)
+        .limit(5)
+        .get();
+      const matchingCredit = observations.docs.find((item: any) => {
+        const credit = item.data() || {};
+        const creditAmount = Number(credit.amount ?? credit.amountReceived ?? credit.creditAmount);
+        const sessionAmount = Number(session.amount);
+        const branchMatches = !credit.branchId || credit.branchId === session.branchId;
+        const amountMatches = Number.isFinite(creditAmount) && Math.round(creditAmount * 100) === Math.round(sessionAmount * 100);
+        const creditIsIncoming = !credit.direction || /credit|inward|received/i.test(String(credit.direction));
+        const sourceIsTrusted = ['BANK_API_DIRECT', 'BANK_WEBHOOK_AUTHENTICATED', 'BANK_STATEMENT_IMPORT'].includes(String(credit.verificationSource || credit.source || ''));
+        return branchMatches && amountMatches && creditIsIncoming && sourceIsTrusted &&
+          (!credit.matchedPaymentId || credit.matchedPaymentId === paymentId);
       });
+
+      if (!matchingCredit) {
+        return NextResponse.json(
+          {
+            success: false,
+            verified: false,
+            matched: false,
+            error: 'Payment is not verified. A typed UTR/reference number is not proof of credit. Match the actual incoming credit from the bank API or imported bank statement before issuing a receipt.',
+          },
+          { status: 409 }
+        );
+      }
+
+      // Do not create a receipt in this client-claim path. Trusted bank
+      // reconciliation must process the bank observation and issue the receipt.
+      return NextResponse.json(
+        {
+          success: false,
+          verified: false,
+          matched: false,
+          error: 'Bank credit found, but it must be processed through the trusted bank reconciliation workflow. No receipt was issued by this request.',
+        },
+        { status: 409 }
+      );
     }
 
     // =========================================================================
