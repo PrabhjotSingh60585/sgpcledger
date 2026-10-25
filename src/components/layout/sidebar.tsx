@@ -759,7 +759,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
       items: itemsFor([
-        '/dashboard/salary', '/dashboard/staff-documents', '/dashboard/acr',
+        '/dashboard/salary', '/dashboard/staff-documents',
         '/dashboard/user-management', '/dashboard/leaves',
       ]),
     },
