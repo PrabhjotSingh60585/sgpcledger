@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Student, OnlineFeePayment, BranchGatewayConfig } from '@/lib/types';
+import type { Student, OnlineFeePayment, BranchGatewayConfig, FeeStructure, StudentReceipt } from '@/lib/types';
+import { FISCAL_MONTHS, buildStudentFeeReport } from '@/lib/student-fee-report';
 import { firestore as db } from '@/firebase';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { openCoupiCheckout } from '@/lib/coupi';
@@ -77,6 +78,16 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
   // Form input state
   const [amount, setAmount] = useState('');
+  const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
+  const [feeReceipts, setFeeReceipts] = useState<StudentReceipt[]>([]);
+  const [feeDataLoaded, setFeeDataLoaded] = useState(false);
+  const [feeDataMessage, setFeeDataMessage] = useState('');
+  const currentFiscalMonth = (() => {
+    const month = new Date().toLocaleString('en-US', { month: 'long' });
+    const idx = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
+    return idx >= 0 ? month : 'April';
+  })();
+  const [tillMonth, setTillMonth] = useState<string>(currentFiscalMonth);
   const [utrNumber, setUtrNumber] = useState('');
   const [payerName, setPayerName] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
@@ -112,6 +123,26 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         }
         const st = { id: studentSnap.id, ...studentSnap.data() } as Student;
         setStudent(st);
+
+        // Load the same configured fee structure and receipt ledger used by the accounts module.
+        try {
+          const [structureSnap, receiptSnap] = await Promise.all([
+            getDocs(collection(db, 'fee_structures')),
+            getDocs(query(collection(db, 'student_receipts'), where('studentId', '==', st.id))),
+          ]);
+          const structures = structureSnap.docs
+            .map(d => ({ id: d.id, ...d.data() } as FeeStructure))
+            .filter(fs => !fs.branchId || fs.branchId === st.branchId);
+          const receipts = receiptSnap.docs.map(d => ({ id: d.id, ...d.data() } as StudentReceipt));
+          setFeeStructures(structures);
+          setFeeReceipts(receipts);
+          setFeeDataLoaded(true);
+          if (!structures.length) setFeeDataMessage('No fee structure is configured for this student. Please contact the school office; the gateway amount remains manually editable.');
+        } catch (feeLoadError) {
+          setFeeDataLoaded(true);
+          setFeeDataMessage('Could not load the student fee ledger. Please verify the amount with the school office before paying.');
+        }
+
         setPayerName(st.fatherName || '');
         setPayerPhone(st.fatherPhone || st.phoneNumber || '');
 
@@ -232,6 +263,23 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     };
     load();
   }, [studentId]);
+
+  const tillMonthIndex = Math.max(0, FISCAL_MONTHS.indexOf(tillMonth as (typeof FISCAL_MONTHS)[number]));
+  const computedFeeReport = student && feeStructures.length
+    ? buildStudentFeeReport({
+        student,
+        studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled'),
+        feeStructures,
+        monthsElapsed: tillMonthIndex + 1,
+      })
+    : null;
+  const computedAmountDue = computedFeeReport?.totalBalance ?? 0;
+  const applyComputedAmount = () => {
+    if (!computedFeeReport?.hasFeeStructure) return;
+    const nextPeriod = `April–${tillMonth} ${new Date().getFullYear()}`;
+    setPeriod(nextPeriod);
+    handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
+  };
 
   const handleAmountChange = (val: string) => {
     setAmount(val);
@@ -778,6 +826,54 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             {amount && !isNaN(parseFloat(amount)) && (
               <span className="text-xl font-black text-emerald-400">{INR(parseFloat(amount))}</span>
             )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Pay fees up to month</Label>
+              <p className="text-xs text-slate-500">Choose the last month to include. The total is calculated from the assigned fee structure and recorded receipts.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <select
+                value={tillMonth}
+                onChange={e => {
+                  const nextMonth = e.target.value;
+                  setTillMonth(nextMonth);
+                  const idx = FISCAL_MONTHS.indexOf(nextMonth as (typeof FISCAL_MONTHS)[number]);
+                  const report = student && feeStructures.length ? buildStudentFeeReport({
+                    student,
+                    studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled'),
+                    feeStructures,
+                    monthsElapsed: idx + 1,
+                  }) : null;
+                  if (report?.hasFeeStructure) {
+                    setPeriod(`April–${nextMonth} ${new Date().getFullYear()}`);
+                    handleAmountChange(String(Math.max(0, Math.round(report.totalBalance * 100) / 100)));
+                  }
+                }}
+                className="h-11 flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-bold text-white"
+              >
+                {FISCAL_MONTHS.map(month => <option key={month} value={month}>{month}</option>)}
+              </select>
+              <Button type="button" onClick={applyComputedAmount} disabled={!computedFeeReport?.hasFeeStructure} className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                Calculate total
+              </Button>
+            </div>
+            {computedFeeReport?.hasFeeStructure ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-slate-900 p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Outstanding through {tillMonth}</p>
+                  <p className="mt-1 text-xl font-black text-emerald-400">{INR(computedAmountDue)}</p>
+                </div>
+                <div className="rounded-xl bg-slate-900 p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Payment option</p>
+                  <p className="mt-1 text-sm font-bold text-white">Pay full amount or enter less below</p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-amber-300">{feeDataMessage || (feeDataLoaded ? 'No matching fee structure found. Contact the school office to confirm dues.' : 'Loading student fee structure and receipt history…')}</p>
+            )}
+            <p className="text-[11px] text-slate-400">A lower amount is recorded as a partial payment for the selected period; the unpaid balance must remain outstanding until verified and reconciled.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
