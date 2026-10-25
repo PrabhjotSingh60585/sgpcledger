@@ -155,10 +155,12 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     const params = new URLSearchParams({
       pa: vpa,
       pn: sgpcConfig?.payeeName || instituteName,
-      // UPI's transaction note is the portable field available to associate
-      // the scan with the student; bank account/IFSC remain displayed separately.
-      tn: `Fee ${student.admissionNo} ${student.name}`.replace(/\s+/g, ' ').trim().slice(0, 80),
+      // Embed student identifiers in the UPI payment note for reconciliation.
+      // UPI apps commonly limit the note to about 80 characters.
+      tn: `Adm:${student.admissionNo || ''} ${student.name || ''} Cl:${student.className || student.currentClass || ''} F:${student.fatherName || ''}`
+        .replace(/\s+/g, ' ').trim().slice(0, 80),
       cu: 'INR',
+      tr: `SGPC-${String(student.admissionNo || student.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`,
     });
     if (customAmount > 0) params.set('am', customAmount.toFixed(2));
     return `upi://pay?${params.toString()}`;
