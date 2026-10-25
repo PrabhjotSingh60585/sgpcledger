@@ -301,7 +301,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     setAmount(val);
     const effectiveVpa = upiVpa.trim();
     if (student) {
-      const note = `Fee ${student.admissionNo} ${period}`;
+      const note = `SGPC Fee ${student.admissionNo} ${period}`.slice(0, 80);
       if (effectiveVpa) {
         const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
         setUpiLink(link);
@@ -311,11 +311,15 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         setQrUrl('');
       }
 
-      if (sgpcConfig) {
-        const sgpcVpa = sgpcConfig.upiVpa || effectiveVpa;
-        const sLink = generateUpiLink(sgpcVpa, sgpcConfig.payeeName || instituteName, parseFloat(val) || 0, `SGPC Fee ${student.admissionNo}`);
+      if (sgpcConfig && sgpcConfigured && String(sgpcConfig.upiVpa || '').trim()) {
+        const sgpcVpa = String(sgpcConfig.upiVpa).trim();
+        const note = `SGPC Fee ${student.admissionNo} ${period}`.slice(0, 80);
+        const sLink = generateUpiLink(sgpcVpa, sgpcConfig.payeeName || instituteName, parseFloat(val) || 0, note);
         setSgpcUpiLink(sLink);
         setSgpcQrUrl(generateQrUrl(sLink));
+      } else {
+        setSgpcUpiLink('');
+        setSgpcQrUrl('');
       }
     }
   };
@@ -1377,7 +1381,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" /> Instant Direct Bank Settlement
                         </p>
                         <p className="text-[11px] text-slate-400">
-                          Transfer directly using NetBanking, IMPS, NEFT, RTGS or UPI apps.
+                          The UPI QR pre-fills the configured UPI beneficiary, exact amount and fee reference in compatible UPI apps. For NEFT/IMPS, use the account number and IFSC shown above; those bank-transfer fields cannot be auto-filled by every UPI app.
                         </p>
                       </div>
 
@@ -1410,7 +1414,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         Step 3: Enter 12-Digit Bank UTR / Reference Number
                       </h4>
                       <p className="text-[11px] text-slate-400">
-                        After completing payment in your UPI app, enter the 12-digit transaction reference number to log the fee and print your receipt.
+                        We will match the UTR automatically when an authorized bank-credit feed is available. Otherwise enter the bank UTR here. Returning from a UPI app alone cannot confirm settlement; the receipt stays pending until the bank credit is verified.
                       </p>
                     </div>
                   </div>
