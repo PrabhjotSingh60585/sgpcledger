@@ -549,22 +549,28 @@ export function generateLiveDatabaseReport(
       structureList.forEach(structure => {
         const matched = studentList.filter(student => student.classId === structure.classId && (!structure.section || student.section === structure.section));
         (structure.heads || []).forEach(head => {
-          const label = String((head as any).name || (head as any).title || (head as any).feeHead || 'Unnamed fee head');
+          const label = head.name || 'Unnamed fee head';
           const perStudent = Object.values(head.monthlyAmounts || {}).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
           const entry = headMap.get(label) || { demand: 0, collected: 0 };
           entry.demand += perStudent * matched.length;
           headMap.set(label, entry);
         });
       });
-      // Receipts are not reliably tagged by fee head in the current receipt model. Do not invent a head-level allocation.
+      // Use the receipt items that explicitly identify fee-head amounts; never estimate a split.
+      receiptList.forEach(receipt => (receipt.items || []).forEach(item => {
+        const entry = headMap.get(item.headName);
+        if (entry) entry.collected += Number(item.paidAmount) || 0;
+      }));
       rows = Array.from(headMap.entries()).map(([label, value]) => {
         const balance = Math.max(0, value.demand - value.collected);
-        totalDemand += value.demand; totalCollected += value.collected; totalOutstanding += balance;
-        return [label, value.demand, 'Not allocated by receipt data', '—', '—'];
+        totalDemand += value.demand;
+        totalCollected += value.collected;
+        totalOutstanding += balance;
+        return [label, value.demand, value.collected, balance, value.demand > 0 ? `${Math.round(value.collected / value.demand * 100)}%` : '—'];
       });
-      if (rows.length === 0) headers = ['Fee Head', 'Configured Demand', 'Collected Receipts', 'Estimated Balance', 'Recovery Rate'];
       break;
     }
+
     case 'transport-audit': {
       headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Bus Route', 'Bus Stop', 'Monthly Charge', 'Annual Estimate', 'Receipts Recorded'];
       const list = studentList.filter(student => student.transportEnrolled || (student as any).busRoute || (student as any).busStop || Number((student as any).transportFee) > 0);
