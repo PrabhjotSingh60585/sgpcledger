@@ -225,10 +225,6 @@ export function OnlinePaymentPortal() {
 
   // Save COUPI config
   const saveCoupiConfig = async () => {
-    if (!coupiApiUrl.trim()) {
-      toast({ variant: 'destructive', title: 'API URL Required', description: 'Please enter the SGPC Gateway API URL (e.g. https://pg.yourdomain.com).' });
-      return;
-    }
     setIsSavingCoupi(true);
     try {
       const res = await fetch('/api/coupi/config', {
@@ -236,26 +232,26 @@ export function OnlinePaymentPortal() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           branchId,
-          apiUrl: coupiApiUrl.trim(),
+          apiUrl: coupiApiUrl.trim() || undefined,
           checkoutUrl: coupiCheckoutUrl.trim() || undefined,
           merchantId: coupiMerchantId.trim() || undefined,
           webhookSecret: coupiWebhookSecret.trim() || undefined,
           enabled: coupiEnabled,
           testMode: coupiTestMode,
-          paymentMethodLabel: coupiLabel.trim() || 'SGPC Gateway UPI',
+          paymentMethodLabel: coupiLabel.trim() || 'Institutional Trust Bank & UPI',
         }),
       });
 
       const data = await res.json();
       if (data.success) {
-        toast({ title: '✅ SGPC Gateway Configuration Saved', description: 'Institutional sovereign UPI provider settings updated.' });
+        toast({ title: '✅ SGPC Gateway Configuration Saved', description: 'Institutional payment provider settings updated.' });
         setCoupiWebhookSecret('');
         loadCoupiConfig();
       } else {
-        throw new Error(data.error || 'Failed to save COUPI settings');
+        throw new Error(data.error || 'Failed to save settings');
       }
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save COUPI settings.' });
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save settings.' });
     } finally {
       setIsSavingCoupi(false);
     }
@@ -277,14 +273,14 @@ export function OnlinePaymentPortal() {
       const data = await res.json();
       if (data.success && data.healthy) {
         setCoupiHealthStatus('online');
-        toast({ title: '🟢 SGPC Gateway Online', description: `Gateway responded in ${data.latencyMs}ms. Ready for UPI collections.` });
+        toast({ title: '🟢 SGPC Gateway Online', description: data.message || `Gateway responded in ${data.latencyMs}ms. Ready for fee collections.` });
       } else {
         setCoupiHealthStatus('offline');
         toast({ variant: 'destructive', title: '🔴 Gateway Offline or Unreachable', description: data.error || 'Could not connect to the SGPC Gateway API.' });
       }
     } catch (err: any) {
       setCoupiHealthStatus('offline');
-      toast({ variant: 'destructive', title: 'Connection Failed', description: err?.message || 'Network error connecting to COUPI PG.' });
+      toast({ variant: 'destructive', title: 'Connection Failed', description: err?.message || 'Network error connecting to SGPC Gateway.' });
     } finally {
       setIsTestingCoupi(false);
     }
@@ -519,7 +515,11 @@ export function OnlinePaymentPortal() {
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs">
                     <span className="font-bold text-slate-700">Provider Status:</span>
                     <Badge variant="outline" className={coupiEnabled ? "border-emerald-500 text-emerald-700 bg-emerald-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
-                      {coupiEnabled ? (coupiTestMode ? '🟢 Enabled (Sandbox)' : '🟢 Active (Live 0% UPI)') : '⚪ Disabled'}
+                      {coupiEnabled ? (
+                        !coupiApiUrl.trim() 
+                          ? '🟢 Active (Built-in Trust Bank & UTR Engine)' 
+                          : (coupiTestMode ? '🟢 Enabled (Sandbox)' : '🟢 Active (Live 0% UPI)')
+                      ) : '⚪ Disabled'}
                     </Badge>
                   </div>
 
@@ -552,14 +552,42 @@ export function OnlinePaymentPortal() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Gateway API Base URL *</Label>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Gateway API Base URL</Label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const cur = typeof window !== 'undefined' ? window.location.origin : '';
+                            setCoupiApiUrl(cur);
+                            toast({ title: 'Set to Current Website', description: `Gateway API set to ${cur}` });
+                          }}
+                          className="text-[10px] font-bold text-sky-600 hover:underline"
+                        >
+                          Use Current Website
+                        </button>
+                        <span className="text-slate-300">•</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoupiApiUrl('');
+                            toast({ title: 'Built-in Trust Mode', description: 'Using Built-in Trust Bank Engine (no external server required).' });
+                          }}
+                          className="text-[10px] font-bold text-emerald-600 hover:underline"
+                        >
+                          Built-in Mode (Clear)
+                        </button>
+                      </div>
+                    </div>
                     <Input
                       value={coupiApiUrl}
                       onChange={e => setCoupiApiUrl(e.target.value)}
-                      placeholder="https://pg.yourdomain.com or http://localhost:6100"
+                      placeholder="Leave blank for Built-in Trust Bank Engine, or enter https://pg.yourdomain.com"
                       className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
                     />
-                    <p className="text-[10px] text-slate-400">Default Payment Core API endpoint (port 6100 in local dev)</p>
+                    <p className="text-[10px] text-slate-400">
+                      Leave blank or set to current website for Built-in Institutional Trust Bank &amp; UTR Engine (Recommended for SGPC Schools).
+                    </p>
                   </div>
 
                   <div className="space-y-1.5">
@@ -675,7 +703,7 @@ export function OnlinePaymentPortal() {
                         type="button"
                         variant="outline"
                         onClick={testCoupiConnection}
-                        disabled={isTestingCoupi || !coupiApiUrl.trim()}
+                        disabled={isTestingCoupi}
                         className="flex-1 h-10 rounded-xl border-slate-200 text-xs font-black uppercase tracking-wider"
                       >
                         {isTestingCoupi ? <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" /> : null}

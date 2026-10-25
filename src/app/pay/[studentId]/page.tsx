@@ -7,7 +7,8 @@ import { doc, getDoc, collection, addDoc, query, where, getDocs, updateDoc } fro
 import { 
   QrCode, CheckCircle2, AlertTriangle, Loader2, IndianRupee, Copy, 
   Download, ArrowLeft, Phone, User, BookOpen, Calendar, Shield, 
-  CreditCard, Sparkles, ChevronRight, Printer, RefreshCw, ExternalLink
+  CreditCard, Sparkles, ChevronRight, Printer, RefreshCw, ExternalLink,
+  Landmark, Building2, Check
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -84,6 +85,8 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     isInstantVerified: boolean;
   } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [receivingAccount, setReceivingAccount] = useState<any>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -112,38 +115,43 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           setAmount(prefilledAmount);
         }
 
-        // 2. Load UPI config
+        // 2. Load Institutional Receiving Account & Bank details
         try {
-          const upiSnap = await getDoc(doc(db, UPI_VPA_COLLECTION, UPI_VPA_DOC));
           let vpa = '';
           let instName = 'SGPC Institution';
-          if (upiSnap.exists()) {
-            const data = upiSnap.data();
-            vpa = data?.branches?.[st.branchId]?.vpa || data?.globalVpa || '';
-            instName = data?.branches?.[st.branchId]?.name || data?.globalName || 'SGPC Institution';
+
+          // Check active receiving bank account from public endpoint
+          const accRes = await fetch(`/api/coupi/accounts/public?branchId=${st.branchId}`);
+          if (accRes.ok) {
+            const accData = await accRes.json();
+            if (accData.success && accData.account) {
+              setReceivingAccount(accData.account);
+              if (accData.account.payeeName) instName = accData.account.payeeName;
+              if (accData.account.upiId) vpa = accData.account.upiId;
+            }
           }
+
           if (!vpa) {
-            // Also check coupi_config or default institutional VPA
-            const coupiSnap = await getDoc(doc(db, 'system_settings', 'coupi_config'));
-            if (coupiSnap.exists()) {
-              const cData = coupiSnap.data();
-              vpa = cData?.branches?.[st.branchId]?.receivingUpiId || cData?.receivingUpiId || cData?.upiId || '';
+            const upiSnap = await getDoc(doc(db, UPI_VPA_COLLECTION, UPI_VPA_DOC));
+            if (upiSnap.exists()) {
+              const data = upiSnap.data();
+              vpa = data?.branches?.[st.branchId]?.vpa || data?.globalVpa || '';
               if (!instName || instName === 'SGPC Institution') {
-                instName = cData?.branches?.[st.branchId]?.instituteName || cData?.instituteName || instName;
+                instName = data?.branches?.[st.branchId]?.name || data?.globalName || 'SGPC Institution';
               }
             }
           }
-          if (!vpa) {
-            vpa = 'sgpccollection@sbi';
-          }
+
           setUpiVpa(vpa);
           setInstituteName(instName);
 
           const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
           const note = `Fee ${st.admissionNo} ${currentMonth}`;
-          const link = generateUpiLink(vpa, instName, initialAmt, note);
-          setUpiLink(link);
-          setQrUrl(generateQrUrl(link));
+          if (vpa) {
+            const link = generateUpiLink(vpa, instName, initialAmt, note);
+            setUpiLink(link);
+            setQrUrl(generateQrUrl(link));
+          }
         } catch (_) {}
 
         // 3. Load Razorpay gateway status from API
@@ -690,15 +698,15 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 value="bank_qr" 
                 className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-sky-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
               >
-                <QrCode className="h-4 w-4 text-sky-400 shrink-0" />
-                <span className="truncate">Bank Own QR Code</span>
+                <Landmark className="h-4 w-4 text-sky-400 shrink-0" />
+                <span className="truncate">Trust Bank &amp; Direct Transfer</span>
               </TabsTrigger>
               <TabsTrigger 
                 value="razorpay" 
                 className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-white text-slate-400 transition-all truncate"
               >
                 <CreditCard className="h-4 w-4 shrink-0" />
-                <span className="truncate">Cards & NetBanking</span>
+                <span className="truncate">Cards &amp; NetBanking</span>
               </TabsTrigger>
             </TabsList>
 
@@ -760,30 +768,30 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               </TabsContent>
             )}
 
-            {/* TAB 1: BANK OWN QR CODE */}
-            <TabsContent value="bank_qr" className="pt-2 focus-visible:ring-0">
+            {/* TAB 1: TRUST BANK TRANSFER & QR CODE */}
+            <TabsContent value="bank_qr" className="pt-2 focus-visible:ring-0 space-y-4">
               <div className="bg-slate-900 border border-sky-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
                 
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-black text-white">Bank Institutional QR Code</h3>
+                      <h3 className="text-base font-black text-white">Direct Institutional Bank Deposit</h3>
                       <Badge className="bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[9px] font-black uppercase">
-                        🏛️ Direct Bank Settlement
+                        🏛️ Trust Account Settlement
                       </Badge>
                       <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
                         0% Surcharge
                       </Badge>
                     </div>
                     <p className="text-slate-400 text-xs mt-1">
-                      Scan using any UPI app to pay directly into the official bank account of {instituteName}.
+                      Pay directly into the official trust bank account of {instituteName} via NetBanking, NEFT, IMPS, RTGS, or UPI.
                     </p>
                   </div>
                   {upiVpa && (
                     <div className="bg-slate-950/80 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
                       <div>
-                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Official Bank VPA</p>
+                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Official UPI VPA</p>
                         <p className="text-xs font-mono font-bold text-sky-400">{upiVpa}</p>
                       </div>
                       <Button
@@ -803,55 +811,155 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   )}
                 </div>
 
-                {/* QR Display Card */}
-                <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
-                  <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
-                    {qrUrl ? (
-                      <img 
-                        src={qrUrl} 
-                        alt="Bank Payment QR Code" 
-                        className="w-48 h-48 md:w-56 md:h-56 object-contain" 
-                      />
-                    ) : (
-                      <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
-                        <QrCode className="h-16 w-16 text-slate-400" />
+                {/* Institutional Trust Bank Account Card */}
+                {receivingAccount?.accountNumber && (
+                  <div className="bg-slate-950/90 border border-sky-500/40 rounded-2xl p-5 space-y-3">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                      <div className="flex items-center gap-2">
+                        <Landmark className="h-4 w-4 text-sky-400" />
+                        <span className="text-xs font-black text-white uppercase tracking-wider">Official Bank Account Details</span>
                       </div>
-                    )}
-                    <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
-                      Scan with Any UPI App
+                      <Badge className="bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[9px] uppercase font-black">
+                        {receivingAccount.accountType || 'TRUST'}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                      {/* Beneficiary Name */}
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Beneficiary / Payee Name</span>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="font-bold text-white text-xs truncate">{receivingAccount.payeeName || instituteName}</p>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              navigator.clipboard.writeText(receivingAccount.payeeName || instituteName);
+                              setCopiedKey('payee');
+                              setTimeout(() => setCopiedKey(null), 2000);
+                            }}
+                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            title="Copy Beneficiary Name"
+                          >
+                            {copiedKey === 'payee' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Bank Name */}
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Bank &amp; Branch</span>
+                        <p className="font-bold text-white text-xs truncate">
+                          {receivingAccount.bankName || 'Institutional Bank'}
+                          {receivingAccount.branchName ? ` (${receivingAccount.branchName})` : ''}
+                        </p>
+                      </div>
+
+                      {/* Account Number */}
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Account Number</span>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="font-mono font-black text-sky-400 text-xs sm:text-sm truncate">{receivingAccount.accountNumber}</p>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              navigator.clipboard.writeText(receivingAccount.accountNumber);
+                              setCopiedKey('acc');
+                              setTimeout(() => setCopiedKey(null), 2000);
+                            }}
+                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            title="Copy Account Number"
+                          >
+                            {copiedKey === 'acc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* IFSC Code */}
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">IFSC Code</span>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="font-mono font-black text-sky-400 text-xs sm:text-sm">{receivingAccount.ifscCode}</p>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              navigator.clipboard.writeText(receivingAccount.ifscCode);
+                              setCopiedKey('ifsc');
+                              setTimeout(() => setCopiedKey(null), 2000);
+                            }}
+                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                            title="Copy IFSC Code"
+                          >
+                            {copiedKey === 'ifsc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* QR Display Card (Shown if UPI is available) */}
+                {upiVpa ? (
+                  <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
+                    <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
+                      {qrUrl ? (
+                        <img 
+                          src={qrUrl} 
+                          alt="Bank Payment QR Code" 
+                          className="w-48 h-48 md:w-56 md:h-56 object-contain" 
+                        />
+                      ) : (
+                        <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
+                          <QrCode className="h-16 w-16 text-slate-400" />
+                        </div>
+                      )}
+                      <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
+                        Scan with Any UPI App
+                      </p>
+                    </div>
+
+                    <div className="space-y-4 text-center md:text-left flex-1 max-w-sm">
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Payable Amount</span>
+                        <p className="text-3xl font-black text-emerald-400">
+                          {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Beneficiary: <strong className="text-white">{instituteName}</strong>
+                        </p>
+                      </div>
+
+                      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                        <p className="text-slate-300 font-bold flex items-center gap-1.5 justify-center md:justify-start">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" /> Instant Direct Bank Settlement
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          Transfer directly using NetBanking, IMPS, NEFT, RTGS or UPI apps.
+                        </p>
+                      </div>
+
+                      {upiLink && (
+                        <a
+                          href={upiLink}
+                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-sky-600/20 active:scale-95"
+                        >
+                          <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-center space-y-2">
+                    <p className="text-sm font-bold text-slate-200">
+                      Please transfer <span className="text-emerald-400 font-black">{amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'fee amount'}</span> using your bank app (NEFT / IMPS / RTGS / NetBanking) to the account above.
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      After transferring, note the 12-digit UTR / Transaction Reference number and submit below to log your fee payment.
                     </p>
                   </div>
-
-                  <div className="space-y-4 text-center md:text-left flex-1 max-w-sm">
-                    <div>
-                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Payable Amount</span>
-                      <p className="text-3xl font-black text-emerald-400">
-                        {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
-                      </p>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Beneficiary: <strong className="text-white">{instituteName}</strong>
-                      </p>
-                    </div>
-
-                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
-                      <p className="text-slate-300 font-bold flex items-center gap-1.5 justify-center md:justify-start">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" /> Instant Direct Bank Settlement
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        Works with Google Pay, PhonePe, Paytm, BHIM, Cred, and all mobile banking apps.
-                      </p>
-                    </div>
-
-                    {upiLink && (
-                      <a
-                        href={upiLink}
-                        className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-sky-600/20 active:scale-95"
-                      >
-                        <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
-                      </a>
-                    )}
-                  </div>
-                </div>
+                )}
 
                 {/* Step 3: Enter UTR to Generate Receipt */}
                 <form onSubmit={handleUpiSubmit} className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-4">

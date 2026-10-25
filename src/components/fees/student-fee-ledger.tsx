@@ -401,6 +401,10 @@ export function StudentFeeLedger({
     feeHeads.reduce((sum, h) => sum + (h.selected ? Number(h.paidAmount || 0) : 0), 0), 
   [feeHeads]);
 
+  const totalComputedDue = React.useMemo(() => 
+    feeHeads.reduce((sum, h) => sum + (Number(h.dueAmount) || 0), 0), 
+  [feeHeads]);
+
   // Tuition Concession Calculation
   const activeTuitionDiscount = React.useMemo(() => 
     selectedDiscountId === 'none' || selectedDiscountId === 'manual' 
@@ -622,7 +626,7 @@ export function StudentFeeLedger({
               />
               <StudentPaymentQrDialog 
                 student={currentStudent} 
-                defaultAmount={activeTotalPaying > 0 ? activeTotalPaying : (outstandingBalance > 0 ? outstandingBalance : 0)} 
+                defaultAmount={depositAmount > 0 ? depositAmount : (totalComputedDue > 0 ? totalComputedDue : 0)} 
               />
             </>
           )}

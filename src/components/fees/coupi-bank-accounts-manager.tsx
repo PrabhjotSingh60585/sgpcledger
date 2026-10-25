@@ -58,7 +58,8 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
   const [formBankName, setFormBankName] = React.useState('');
   const [formAccountNumber, setFormAccountNumber] = React.useState('');
   const [formIfscCode, setFormIfscCode] = React.useState('');
-  const [formAccountType, setFormAccountType] = React.useState<'CURRENT' | 'SAVINGS'>('CURRENT');
+  const [formBranchName, setFormBranchName] = React.useState('');
+  const [formAccountType, setFormAccountType] = React.useState<'TRUST' | 'CURRENT' | 'SAVINGS'>('TRUST');
   const [formIsActive, setFormIsActive] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -101,16 +102,16 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
       } else {
         toast({
           variant: 'destructive',
-          title: 'COUPI Error',
+          title: 'Account Load Error',
           description: data.error || 'Failed to load receiving accounts',
         });
       }
     } catch (e: any) {
-      console.warn('Could not load COUPI accounts:', e);
+      console.warn('Could not load accounts:', e);
       toast({
         variant: 'destructive',
         title: 'Connection Notice',
-        description: 'COUPI PG gateway is currently unreachable. Please check Gateway API URL.',
+        description: 'Unable to reach account service. Please check network.',
       });
     } finally {
       setIsLoading(false);
@@ -124,12 +125,13 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
   // Open Edit Modal
   const openEditModal = (acc: CoupiReceivingAccount) => {
     setSelectedAccount(acc);
-    setFormUpiId(acc.upiId);
-    setFormPayeeName(acc.payeeName);
+    setFormUpiId(acc.upiId || '');
+    setFormPayeeName(acc.payeeName || '');
     setFormBankName(acc.bankName || '');
     setFormAccountNumber(''); // Keep empty so user only types if replacing
     setFormIfscCode(acc.ifscCode || '');
-    setFormAccountType(acc.accountType || 'CURRENT');
+    setFormBranchName(acc.branchName || '');
+    setFormAccountType((acc.accountType as any) || 'TRUST');
     setFormIsActive(acc.isActive);
     setIsEditOpen(true);
   };
@@ -137,8 +139,30 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
   // Submit Add
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formUpiId.trim()) {
-      toast({ variant: 'destructive', title: 'Validation Error', description: 'Receiving UPI ID / VPA is required.' });
+    if (!formPayeeName.trim()) {
+      toast({ variant: 'destructive', title: 'Validation Error', description: 'Account Holder / Payee Name is required.' });
+      return;
+    }
+
+    const cleanUpi = formUpiId.trim();
+    const cleanAcc = formAccountNumber.trim();
+    const cleanIfsc = formIfscCode.trim().toUpperCase();
+
+    if (!cleanUpi && !cleanAcc) {
+      toast({
+        variant: 'destructive',
+        title: 'Validation Error',
+        description: 'Please provide either Trust Bank Account details (Account Number & IFSC) or a UPI VPA.',
+      });
+      return;
+    }
+
+    if (cleanAcc && !cleanIfsc) {
+      toast({
+        variant: 'destructive',
+        title: 'Validation Error',
+        description: 'IFSC code is required for bank account transfer.',
+      });
       return;
     }
 
@@ -155,11 +179,12 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
           action: 'create',
           branchId,
           accountData: {
-            upiId: formUpiId.trim(),
-            payeeName: formPayeeName.trim() || 'SGPC Treasury',
+            upiId: cleanUpi || undefined,
+            payeeName: formPayeeName.trim(),
             bankName: formBankName.trim() || undefined,
-            accountNumber: formAccountNumber.trim() || undefined,
-            ifscCode: formIfscCode.trim() ? formIfscCode.trim().toUpperCase() : undefined,
+            accountNumber: cleanAcc || undefined,
+            ifscCode: cleanIfsc || undefined,
+            branchName: formBranchName.trim() || undefined,
             accountType: formAccountType,
             branchIdentifier: branchId || 'CENTRAL',
             isActive: formIsActive,
@@ -176,6 +201,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
         setFormBankName('');
         setFormAccountNumber('');
         setFormIfscCode('');
+        setFormBranchName('');
         loadData();
       } else {
         toast({ variant: 'destructive', title: 'Registration Failed', description: data.error || 'Server error' });
@@ -192,6 +218,11 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
     e.preventDefault();
     if (!selectedAccount) return;
 
+    if (!formPayeeName.trim()) {
+      toast({ variant: 'destructive', title: 'Validation Error', description: 'Account Holder / Payee Name is required.' });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const token = await getAuthToken();
@@ -206,11 +237,12 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
           accountId: selectedAccount.id,
           branchId,
           accountData: {
-            upiId: formUpiId.trim(),
+            upiId: formUpiId.trim() || null,
             payeeName: formPayeeName.trim(),
             bankName: formBankName.trim() || undefined,
             accountNumber: formAccountNumber.trim() || undefined,
             ifscCode: formIfscCode.trim() ? formIfscCode.trim().toUpperCase() : undefined,
+            branchName: formBranchName.trim() || undefined,
             accountType: formAccountType,
             branchIdentifier: branchId || 'CENTRAL',
           },
@@ -252,7 +284,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
       const data = await res.json();
       if (res.ok && data.success) {
-        toast({ title: 'Primary Account Changed', description: data.message });
+        toast({ title: 'Default Account Activated', description: data.message });
         loadData();
       } else {
         toast({ variant: 'destructive', title: 'Activation Failed', description: data.error || 'Server error' });
@@ -264,36 +296,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
     }
   };
 
-  // Toggle Account Active / Inactive
-  const handleToggle = async (accountId: string) => {
-    try {
-      const token = await getAuthToken();
-      const res = await fetch('/api/coupi/accounts', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          action: 'toggle',
-          accountId,
-          branchId,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        toast({ title: 'Status Toggled', description: data.message });
-        loadData();
-      } else {
-        toast({ variant: 'destructive', title: 'Action Failed', description: data.error });
-      }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Network Error', description: err.message });
-    }
-  };
-
-  // Verify Account Connectivity
+  // Verify Account
   const handleVerify = async (accountId: string) => {
     setVerifyingId(accountId);
     try {
@@ -313,10 +316,10 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
       const data = await res.json();
       if (res.ok && data.success) {
-        toast({ title: 'Verification Succeeded', description: data.message });
+        toast({ title: 'Account Verified', description: data.message });
         loadData();
       } else {
-        toast({ variant: 'destructive', title: 'Verification Failed', description: data.error });
+        toast({ variant: 'destructive', title: 'Verification Notice', description: data.error || 'Could not verify' });
       }
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Network Error', description: err.message });
@@ -326,8 +329,9 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
   };
 
   // Delete Account
-  const handleDelete = async (accountId: string, upiId: string) => {
-    if (!confirm(`Are you sure you want to delete receiving account "${upiId}"?`)) return;
+  const handleDelete = async (accountId: string, identifier?: string | null) => {
+    const confirmName = identifier || 'this account';
+    if (!confirm(`Are you sure you want to remove ${confirmName}?`)) return;
 
     setDeletingId(accountId);
     try {
@@ -347,10 +351,10 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
       const data = await res.json();
       if (res.ok && data.success) {
-        toast({ title: 'Account Deleted', description: data.message });
+        toast({ title: 'Account Removed', description: data.message });
         loadData();
       } else {
-        toast({ variant: 'destructive', title: 'Deletion Blocked', description: data.error });
+        toast({ variant: 'destructive', title: 'Deletion Failed', description: data.error || 'Server error' });
       }
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Network Error', description: err.message });
@@ -361,44 +365,50 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
   return (
     <div className="space-y-4">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-teal-950/20 to-slate-900/60 border border-emerald-500/20 backdrop-blur-sm">
+      {/* Top Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-slate-900 text-white rounded-2xl border border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-            <Landmark className="h-5 w-5" />
+          <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+            <Building2 className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-black text-slate-900 dark:text-slate-100">
-                COUPI Receiving Bank & UPI Accounts
-              </h3>
-              <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 bg-emerald-500/10 text-[9px] font-black uppercase">
-                {testMode ? 'Sandbox' : 'Live Production'}
+              <span className="font-black text-sm">Institutional Receiving Accounts</span>
+              <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] uppercase font-black">
+                Trust &amp; Direct Bank
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Receives student fee payments directly into institutional treasury without merchant admin dependency.
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Receives student fee payments directly into school trust accounts via NEFT/IMPS/RTGS or UPI.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             size="sm"
             variant="outline"
             onClick={loadData}
             disabled={isLoading}
-            className="h-9 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-bold gap-1.5"
+            className="h-9 rounded-xl border-slate-700 bg-slate-800 text-white hover:bg-slate-700 text-xs font-bold gap-1"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Sync Engine</span>
+            <span>Sync</span>
           </Button>
-
           <Button
             size="sm"
-            onClick={() => setIsAddOpen(true)}
-            disabled={!gatewayConfigured}
-            className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs gap-1.5 shadow-sm"
+            onClick={() => {
+              setFormUpiId('');
+              setFormPayeeName('');
+              setFormBankName('');
+              setFormAccountNumber('');
+              setFormIfscCode('');
+              setFormBranchName('');
+              setFormAccountType('TRUST');
+              setFormIsActive(accounts.length === 0);
+              setIsAddOpen(true);
+            }}
+            className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black gap-1 shadow-md"
           >
             <Plus className="h-4 w-4" />
             <span>Add Bank Account</span>
@@ -406,83 +416,47 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
         </div>
       </div>
 
-      {/* Linked Credit Observers Health Bar */}
-      {observers?.observers && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs shadow-sm">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500">
-                <Mail className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="font-bold text-slate-800 dark:text-slate-200">Gmail IMAP Credit Observer</p>
-                <p className="text-[10px] text-muted-foreground">RFC 2177 Push Sockets &lt;400ms</p>
-              </div>
-            </div>
-            <Badge
-              variant="outline"
-              className={
-                observers.observers.gmail?.isLoggedIn || observers.observers.gmail?.status === 'CONNECTED'
-                  ? 'border-emerald-500 text-emerald-600 bg-emerald-500/10 font-black text-[9px]'
-                  : 'border-amber-500 text-amber-600 bg-amber-500/10 font-black text-[9px]'
-              }
-            >
-              {observers.observers.gmail?.isLoggedIn || observers.observers.gmail?.status === 'CONNECTED' ? '● Online' : '○ Standby'}
-            </Badge>
-          </div>
-
-          <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs shadow-sm">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500">
-                <Smartphone className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="font-bold text-slate-800 dark:text-slate-200">Android SMS Observer Mesh</p>
-                <p className="text-[10px] text-muted-foreground">
-                  {observers.observers.android?.totalDevices || 0} Paired Android Terminal(s)
-                </p>
-              </div>
-            </div>
-            <Badge
-              variant="outline"
-              className={
-                (observers.observers.android?.totalDevices || 0) > 0
-                  ? 'border-emerald-500 text-emerald-600 bg-emerald-500/10 font-black text-[9px]'
-                  : 'border-slate-400 text-slate-500 bg-slate-50 font-black text-[9px]'
-              }
-            >
-              {(observers.observers.android?.totalDevices || 0) > 0 ? '● Active' : '○ None Paired'}
-            </Badge>
-          </div>
-        </div>
-      )}
-
-      {/* Accounts List / Cards */}
+      {/* Account List */}
       {isLoading ? (
-        <div className="p-8 text-center text-xs text-muted-foreground">
-          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-emerald-600" />
-          Synchronizing receiving accounts with COUPI payment core...
+        <div className="py-8 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+          <RefreshCw className="h-4 w-4 animate-spin text-emerald-600" />
+          <span>Loading receiving accounts...</span>
         </div>
       ) : accounts.length === 0 ? (
-        <Card className="rounded-2xl border-dashed border-2 border-slate-200 dark:border-slate-800 p-8 text-center">
-          <Landmark className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No Receiving Accounts Configured</h4>
-          <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-4">
-            Add an authorized institutional bank account or UPI VPA to start accepting online student fee payments directly.
-          </p>
+        <Card className="p-8 text-center border-dashed rounded-3xl bg-slate-50/50 dark:bg-slate-900/50 space-y-3">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+            <Landmark className="h-6 w-6" />
+          </div>
+          <div>
+            <h4 className="text-sm font-black text-slate-900 dark:text-slate-100">No Receiving Accounts Configured</h4>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
+              Add your official school Trust Bank Account (Punjab &amp; Sind Bank, SBI, etc.) or UPI VPA to accept online fee payments directly.
+            </p>
+          </div>
           <Button
-            size="sm"
-            onClick={() => setIsAddOpen(true)}
-            className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+            onClick={() => {
+              setFormUpiId('');
+              setFormPayeeName('');
+              setFormBankName('');
+              setFormAccountNumber('');
+              setFormIfscCode('');
+              setFormBranchName('');
+              setFormAccountType('TRUST');
+              setFormIsActive(true);
+              setIsAddOpen(true);
+            }}
+            className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs gap-1.5 shadow-md"
           >
-            <Plus className="h-4 w-4 mr-1" />
-            Add First Bank Account
+            <Plus className="h-4 w-4" />
+            <span>Add First Bank Account</span>
           </Button>
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-3">
           {accounts.map(acc => {
             const isSelectedPrimary = acc.isActive;
+            const isTrust = acc.accountType === 'TRUST' || acc.isTrustAccount || !acc.upiId;
+
             return (
               <div
                 key={acc.id}
@@ -495,17 +469,35 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-sm font-black text-slate-900 dark:text-slate-100">
-                        {acc.upiId}
-                      </span>
+                      <div className="flex items-center gap-1.5 font-mono text-sm font-black text-slate-900 dark:text-slate-100">
+                        {isTrust ? (
+                          <Landmark className="h-4 w-4 text-sky-600 shrink-0" />
+                        ) : (
+                          <Smartphone className="h-4 w-4 text-emerald-600 shrink-0" />
+                        )}
+                        <span>
+                          {acc.upiId || `${acc.bankName || 'Trust Bank'} (${acc.accountNumber || 'Direct Transfer'})`}
+                        </span>
+                      </div>
+
+                      {isTrust ? (
+                        <Badge className="bg-sky-600 text-white font-black text-[9px] uppercase px-1.5 py-0.5">
+                          🏛️ Trust Account
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-emerald-700 text-white font-black text-[9px] uppercase px-1.5 py-0.5">
+                          UPI VPA
+                        </Badge>
+                      )}
+
                       {isSelectedPrimary ? (
                         <Badge className="bg-emerald-600 text-white font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                           <Check className="h-3 w-3" />
-                          Default Active Receiving Account
+                          Default Active Account
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-slate-500 font-bold text-[9px] uppercase">
-                          Standby Secondary
+                          Secondary
                         </Badge>
                       )}
 
@@ -517,19 +509,13 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                             : 'border-amber-500/40 text-amber-700 bg-amber-500/10 font-bold text-[9px]'
                         }
                       >
-                        {acc.verificationStatus === 'VERIFIED' ? '✓ Gateway Verified' : 'Pending Verification'}
+                        {acc.verificationStatus === 'VERIFIED' ? '✓ Verified' : 'Pending Verification'}
                       </Badge>
-
-                      {acc.isSlotBusy && (
-                        <Badge variant="outline" className="border-rose-500 text-rose-600 bg-rose-50 font-bold text-[9px] animate-pulse">
-                          Slot In-Use
-                        </Badge>
-                      )}
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap pt-1">
                       <span>
-                        <strong>Payee:</strong> {acc.payeeName}
+                        <strong>Payee / Trust:</strong> {acc.payeeName}
                       </span>
                       {acc.bankName && (
                         <span>
@@ -546,14 +532,16 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                           <strong>IFSC:</strong> {acc.ifscCode}
                         </span>
                       )}
-                      <span>
-                        <strong>Type:</strong> {acc.accountType}
-                      </span>
+                      {acc.branchName && (
+                        <span>
+                          <strong>Branch:</strong> {acc.branchName}
+                        </span>
+                      )}
                     </div>
 
                     {acc.lastVerifiedAt && (
                       <p className="text-[10px] text-slate-400">
-                        Last ping verified: {new Date(acc.lastVerifiedAt).toLocaleString()}
+                        Status verified: {new Date(acc.lastVerifiedAt).toLocaleString()}
                       </p>
                     )}
                   </div>
@@ -578,7 +566,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                       variant="ghost"
                       onClick={() => handleVerify(acc.id)}
                       disabled={verifyingId === acc.id}
-                      title="Test connection and verify account"
+                      title="Verify account status"
                       className="h-8 w-8 p-0 rounded-xl text-slate-600 hover:text-slate-900"
                     >
                       <Activity className={`h-3.5 w-3.5 ${verifyingId === acc.id ? 'animate-spin text-emerald-600' : ''}`} />
@@ -597,7 +585,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => handleDelete(acc.id, acc.upiId)}
+                      onClick={() => handleDelete(acc.id, acc.upiId || acc.payeeName)}
                       disabled={deletingId === acc.id || isSelectedPrimary}
                       title={isSelectedPrimary ? 'Cannot delete active default account' : 'Delete Account'}
                       className="h-8 w-8 p-0 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-30"
@@ -614,7 +602,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
       {/* ADD ACCOUNT DIALOG */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-[480px] rounded-3xl">
+        <DialogContent className="sm:max-w-[500px] rounded-3xl">
           <form onSubmit={handleAddSubmit}>
             <DialogHeader>
               <div className="flex items-center gap-2 mb-1">
@@ -622,83 +610,95 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                   <Landmark className="h-5 w-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-black">Register Receiving Bank Account</DialogTitle>
+                  <DialogTitle className="text-base font-black">Register Institutional Bank Account</DialogTitle>
                   <DialogDescription className="text-xs">
-                    Adds the account directly into the authoritative COUPI PG engine.
+                    Configure official Trust or Bank accounts that receive student fee deposits.
                   </DialogDescription>
                 </div>
               </div>
             </DialogHeader>
 
             <div className="space-y-3.5 py-4 text-xs">
-              <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Receiving UPI ID / VPA *</Label>
-                <Input
-                  required
-                  value={formUpiId}
-                  onChange={e => setFormUpiId(e.target.value)}
-                  placeholder="e.g. sgpc.treasury@sbi or 9876543210@upi"
-                  className="h-10 rounded-xl font-mono text-xs"
-                />
-                <p className="text-[10px] text-muted-foreground">The authoritative UPI handle that collects fee transfers.</p>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Account Holder / Payee Name *</Label>
-                <Input
-                  required
-                  value={formPayeeName}
-                  onChange={e => setFormPayeeName(e.target.value)}
-                  placeholder="e.g. SGPC Central School Treasury"
-                  className="h-10 rounded-xl text-xs"
-                />
-              </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">Bank Name (Optional)</Label>
-                  <Input
-                    value={formBankName}
-                    onChange={e => setFormBankName(e.target.value)}
-                    placeholder="e.g. State Bank of India"
-                    className="h-10 rounded-xl text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">Account Type</Label>
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Account Type *</Label>
                   <Select value={formAccountType} onValueChange={(v: any) => setFormAccountType(v)}>
                     <SelectTrigger className="h-10 rounded-xl text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="TRUST">Trust Account (Educational / Gurdwara)</SelectItem>
                       <SelectItem value="CURRENT">Current Account</SelectItem>
                       <SelectItem value="SAVINGS">Savings Account</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Bank Name *</Label>
+                  <Input
+                    required
+                    value={formBankName}
+                    onChange={e => setFormBankName(e.target.value)}
+                    placeholder="e.g. Punjab &amp; Sind Bank, SBI"
+                    className="h-10 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Account Holder / Trust Name *</Label>
+                <Input
+                  required
+                  value={formPayeeName}
+                  onChange={e => setFormPayeeName(e.target.value)}
+                  placeholder="e.g. Sri Guru Harkrishan Public School Trust"
+                  className="h-10 rounded-xl text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">Official beneficiary name registered with the bank.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">Bank Account Number (Optional)</Label>
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Bank Account Number *</Label>
                   <Input
-                    type="password"
                     value={formAccountNumber}
-                    onChange={e => setFormAccountNumber(e.target.value)}
-                    placeholder="••••••••••••"
+                    onChange={e => setFormAccountNumber(e.target.value.replace(/\s+/g, ''))}
+                    placeholder="e.g. 04811000012345"
                     className="h-10 rounded-xl font-mono text-xs"
                   />
-                  <p className="text-[9px] text-muted-foreground">Masked upon saving.</p>
+                  <p className="text-[9px] text-muted-foreground">Displayed to parents for NEFT/IMPS transfers.</p>
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">IFSC Code (Optional)</Label>
+                  <Label className="text-[10px] font-black uppercase text-slate-500">IFSC Code *</Label>
                   <Input
                     value={formIfscCode}
                     onChange={e => setFormIfscCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. SBIN0001234"
+                    placeholder="e.g. PSIB0000481"
                     maxLength={11}
+                    className="h-10 rounded-xl font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Branch Name (Optional)</Label>
+                  <Input
+                    value={formBranchName}
+                    onChange={e => setFormBranchName(e.target.value)}
+                    placeholder="e.g. Amritsar Main Branch"
+                    className="h-10 rounded-xl text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">UPI ID / VPA (Optional)</Label>
+                  <Input
+                    value={formUpiId}
+                    onChange={e => setFormUpiId(e.target.value)}
+                    placeholder="e.g. school@sbi (optional)"
                     className="h-10 rounded-xl font-mono text-xs"
                   />
                 </div>
@@ -706,8 +706,8 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
               <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <div>
-                  <p className="font-bold text-slate-900 dark:text-slate-100">Set as Primary Active VPA</p>
-                  <p className="text-[10px] text-muted-foreground">Automatically routes student checkout sessions to this account</p>
+                  <p className="font-bold text-slate-900 dark:text-slate-100">Set as Primary Active Account</p>
+                  <p className="text-[10px] text-muted-foreground">Routes student online payments and bank transfer info to this account</p>
                 </div>
                 <input
                   type="checkbox"
@@ -732,7 +732,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                 disabled={isSubmitting}
                 className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs"
               >
-                {isSubmitting ? 'Registering with Gateway...' : 'Save & Register in COUPI'}
+                {isSubmitting ? 'Saving Account...' : 'Save Bank Account'}
               </Button>
             </DialogFooter>
           </form>
@@ -741,28 +741,44 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
       {/* EDIT ACCOUNT DIALOG */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="sm:max-w-[480px] rounded-3xl">
+        <DialogContent className="sm:max-w-[500px] rounded-3xl">
           <form onSubmit={handleEditSubmit}>
             <DialogHeader>
               <DialogTitle className="text-base font-black">Edit Receiving Account</DialogTitle>
               <DialogDescription className="text-xs">
-                Update account details stored inside COUPI PG.
+                Update institutional bank or UPI account details.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3.5 py-4 text-xs">
-              <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Receiving UPI ID / VPA *</Label>
-                <Input
-                  required
-                  value={formUpiId}
-                  onChange={e => setFormUpiId(e.target.value)}
-                  className="h-10 rounded-xl font-mono text-xs"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Account Type</Label>
+                  <Select value={formAccountType} onValueChange={(v: any) => setFormAccountType(v)}>
+                    <SelectTrigger className="h-10 rounded-xl text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="TRUST">Trust Account (Educational / Gurdwara)</SelectItem>
+                      <SelectItem value="CURRENT">Current Account</SelectItem>
+                      <SelectItem value="SAVINGS">Savings Account</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Bank Name</Label>
+                  <Input
+                    value={formBankName}
+                    onChange={e => setFormBankName(e.target.value)}
+                    placeholder="e.g. Punjab &amp; Sind Bank"
+                    className="h-10 rounded-xl text-xs"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Account Holder / Payee Name *</Label>
+                <Label className="text-[10px] font-black uppercase text-slate-500">Account Holder / Trust Name *</Label>
                 <Input
                   required
                   value={formPayeeName}
@@ -773,35 +789,10 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">Bank Name</Label>
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Account Number</Label>
                   <Input
-                    value={formBankName}
-                    onChange={e => setFormBankName(e.target.value)}
-                    className="h-10 rounded-xl text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">Account Type</Label>
-                  <Select value={formAccountType} onValueChange={(v: any) => setFormAccountType(v)}>
-                    <SelectTrigger className="h-10 rounded-xl text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="CURRENT">Current Account</SelectItem>
-                      <SelectItem value="SAVINGS">Savings Account</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">New Account Number</Label>
-                  <Input
-                    type="password"
                     value={formAccountNumber}
-                    onChange={e => setFormAccountNumber(e.target.value)}
+                    onChange={e => setFormAccountNumber(e.target.value.replace(/\s+/g, ''))}
                     placeholder="Leave blank to keep existing"
                     className="h-10 rounded-xl font-mono text-xs"
                   />
@@ -813,6 +804,27 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
                     value={formIfscCode}
                     onChange={e => setFormIfscCode(e.target.value.toUpperCase())}
                     maxLength={11}
+                    className="h-10 rounded-xl font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Branch Name</Label>
+                  <Input
+                    value={formBranchName}
+                    onChange={e => setFormBranchName(e.target.value)}
+                    className="h-10 rounded-xl text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">UPI ID / VPA (Optional)</Label>
+                  <Input
+                    value={formUpiId}
+                    onChange={e => setFormUpiId(e.target.value)}
+                    placeholder="Optional UPI handle"
                     className="h-10 rounded-xl font-mono text-xs"
                   />
                 </div>

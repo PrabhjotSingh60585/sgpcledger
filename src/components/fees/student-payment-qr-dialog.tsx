@@ -9,7 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   QrCode, Copy, CheckCircle2, Share2, ExternalLink, IndianRupee, 
-  Smartphone, ShieldCheck, CreditCard, Sparkles, Loader2, Check 
+  Smartphone, ShieldCheck, CreditCard, Sparkles, Loader2, Check,
+  Landmark, Building2
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase/provider';
@@ -26,8 +27,10 @@ interface StudentPaymentQrDialogProps {
 export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: StudentPaymentQrDialogProps) {
   const [open, setOpen] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [upiVpa, setUpiVpa] = React.useState('');
   const [instituteName, setInstituteName] = React.useState('SGPC Institution');
+  const [receivingAccount, setReceivingAccount] = React.useState<any>(null);
   const [customAmount, setCustomAmount] = React.useState<number>(defaultAmount);
   const [isRazorpayProcessing, setIsRazorpayProcessing] = React.useState(false);
   const [razorpayKeyId, setRazorpayKeyId] = React.useState('');
@@ -47,18 +50,35 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   }, [defaultAmount]);
 
   React.useEffect(() => {
-    if (!db || !open) return;
-    // Load UPI config
-    getDoc(doc(db, 'system_settings', 'upi_config'))
-      .then(snap => {
-        if (snap.exists()) {
-          const data = snap.data();
-          const branchConfig = data?.branches?.[student.branchId];
-          setUpiVpa(branchConfig?.vpa || data?.globalVpa || '');
-          setInstituteName(branchConfig?.name || data?.globalName || 'SGPC Institution');
+    if (!open) return;
+
+    // Load active receiving account (Trust Bank / UPI)
+    fetch(`/api/coupi/accounts/public?branchId=${student.branchId}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.account) {
+          setReceivingAccount(data.account);
+          if (data.account.payeeName) setInstituteName(data.account.payeeName);
+          if (data.account.upiId) setUpiVpa(data.account.upiId);
         }
       })
       .catch(() => {});
+
+    // Load UPI config fallback
+    if (db) {
+      getDoc(doc(db, 'system_settings', 'upi_config'))
+        .then(snap => {
+          if (snap.exists()) {
+            const data = snap.data();
+            const branchConfig = data?.branches?.[student.branchId];
+            if (!upiVpa) setUpiVpa(branchConfig?.vpa || data?.globalVpa || '');
+            if (instituteName === 'SGPC Institution') {
+              setInstituteName(branchConfig?.name || data?.globalName || 'SGPC Institution');
+            }
+          }
+        })
+        .catch(() => {});
+    }
 
     // Load Razorpay config
     fetch(`/api/razorpay/config?branchId=${student.branchId}`)
@@ -97,8 +117,11 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     const cleanPhone = parentPhone.replace(/\D/g, '');
     const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const amountText = customAmount > 0 ? ` of ₹${customAmount}` : '';
+    const bankDetailsText = receivingAccount?.accountNumber 
+      ? `\n\nOfficial Trust Bank Account:\n• Payee: ${receivingAccount.payeeName || instituteName}\n• Bank: ${receivingAccount.bankName || 'Trust Bank'}\n• A/C No: ${receivingAccount.accountNumber}\n• IFSC: ${receivingAccount.ifscCode}`
+      : (upiVpa ? `\n\nOfficial UPI ID: ${upiVpa}` : '');
     const msg = encodeURIComponent(
-      `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using this secure portal:\n${paymentUrl}\n\nSupports instant online payment via SGPC Gateway Sovereign UPI (0% Fee) or Razorpay.`
+      `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using this secure portal:\n${paymentUrl}${bankDetailsText}\n\nSupports instant online payment via NetBanking, IMPS, NEFT, UPI or Card.`
     );
     const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${msg}` : `https://wa.me/?text=${msg}`;
     window.open(waUrl, '_blank');
@@ -197,7 +220,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
         <DialogHeader className="p-5 bg-gradient-to-r from-orange-600 to-amber-600 text-white shrink-0">
           <div className="flex items-center justify-between">
             <Badge className="bg-white/20 text-white border-none text-[9px] font-black uppercase tracking-wider">
-              Razorpay & UPI Online Collection
+              Online Fee Collection
             </Badge>
             <span className="text-[10px] font-mono text-white/90">{student.admissionNo}</span>
           </div>
@@ -205,7 +228,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
             {student.name}
           </DialogTitle>
           <DialogDescription className="text-xs font-medium text-white/80">
-            {student.fatherName ? `S/O ${student.fatherName} • ` : ''}Instant digital payment gateway
+            {student.fatherName ? `S/O ${student.fatherName} • ` : ''}Institutional Trust &amp; Gateway Channels
           </DialogDescription>
         </DialogHeader>
 
@@ -225,15 +248,82 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
             </div>
           </div>
 
-          <Tabs defaultValue="razorpay" className="w-full">
-            <TabsList className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
-              <TabsTrigger value="razorpay" className="rounded-lg text-xs font-black uppercase tracking-wider gap-1.5 data-[state=active]:bg-white data-[state=active]:text-orange-600">
-                <Sparkles className="h-3.5 w-3.5" /> Razorpay
+          <Tabs defaultValue={receivingAccount?.accountNumber ? "bank" : "razorpay"} className="w-full">
+            <TabsList className={`grid ${receivingAccount?.accountNumber ? 'grid-cols-3' : 'grid-cols-2'} bg-slate-100 p-1 rounded-xl`}>
+              {receivingAccount?.accountNumber && (
+                <TabsTrigger value="bank" className="rounded-lg text-[11px] font-black uppercase tracking-wider gap-1 data-[state=active]:bg-white data-[state=active]:text-sky-600">
+                  <Landmark className="h-3 w-3" /> Trust Bank
+                </TabsTrigger>
+              )}
+              <TabsTrigger value="razorpay" className="rounded-lg text-[11px] font-black uppercase tracking-wider gap-1 data-[state=active]:bg-white data-[state=active]:text-orange-600">
+                <Sparkles className="h-3 w-3" /> Razorpay
               </TabsTrigger>
-              <TabsTrigger value="upi" className="rounded-lg text-xs font-black uppercase tracking-wider gap-1.5 data-[state=active]:bg-white data-[state=active]:text-orange-600">
-                <QrCode className="h-3.5 w-3.5" /> Direct UPI QR
+              <TabsTrigger value="upi" className="rounded-lg text-[11px] font-black uppercase tracking-wider gap-1 data-[state=active]:bg-white data-[state=active]:text-emerald-600">
+                <QrCode className="h-3 w-3" /> Bank QR
               </TabsTrigger>
             </TabsList>
+
+            {/* TAB 0: TRUST BANK TRANSFER */}
+            {receivingAccount?.accountNumber && (
+              <TabsContent value="bank" className="space-y-2 pt-2 m-0 focus-visible:ring-0">
+                <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-2xl space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-sky-950 uppercase text-[10px]">Official School Trust Account</span>
+                    <Badge className="bg-sky-600 text-white text-[9px] uppercase font-bold">
+                      {receivingAccount.accountType || 'TRUST'}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1.5 font-mono text-[11px]">
+                    <div className="flex items-center justify-between bg-white p-1.5 rounded-lg border border-sky-100">
+                      <span className="text-slate-500 font-sans text-[10px]">Beneficiary:</span>
+                      <span className="font-bold text-slate-800 truncate max-w-[200px]">{receivingAccount.payeeName || instituteName}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-white p-1.5 rounded-lg border border-sky-100">
+                      <span className="text-slate-500 font-sans text-[10px]">Bank:</span>
+                      <span className="font-bold text-slate-800">{receivingAccount.bankName || 'Trust Bank'}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-white p-1.5 rounded-lg border border-sky-100">
+                      <span className="text-slate-500 font-sans text-[10px]">A/C Number:</span>
+                      <div className="flex items-center gap-1">
+                        <span className="font-black text-sky-700">{receivingAccount.accountNumber}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(receivingAccount.accountNumber);
+                            setCopiedKey('acc');
+                            setTimeout(() => setCopiedKey(null), 2000);
+                          }}
+                          className="text-slate-400 hover:text-sky-600"
+                        >
+                          {copiedKey === 'acc' ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-white p-1.5 rounded-lg border border-sky-100">
+                      <span className="text-slate-500 font-sans text-[10px]">IFSC Code:</span>
+                      <div className="flex items-center gap-1">
+                        <span className="font-black text-sky-700">{receivingAccount.ifscCode}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(receivingAccount.ifscCode);
+                            setCopiedKey('ifsc');
+                            setTimeout(() => setCopiedKey(null), 2000);
+                          }}
+                          className="text-slate-400 hover:text-sky-600"
+                        >
+                          {copiedKey === 'ifsc' ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+            )}
 
             {/* TAB 1: RAZORPAY */}
             <TabsContent value="razorpay" className="space-y-3 pt-2 m-0 focus-visible:ring-0">
