@@ -154,7 +154,9 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     const params = new URLSearchParams({
       pa: vpa,
       pn: sgpcConfig?.payeeName || instituteName,
-      tn: `Fee ${student.admissionNo}`,
+      // UPI's transaction note is the portable field available to associate
+      // the scan with the student; bank account/IFSC remain displayed separately.
+      tn: `Fee ${student.admissionNo} ${student.name}`.replace(/\\s+/g, ' ').trim().slice(0, 80),
       cu: 'INR',
     });
     if (customAmount > 0) params.set('am', customAmount.toFixed(2));
