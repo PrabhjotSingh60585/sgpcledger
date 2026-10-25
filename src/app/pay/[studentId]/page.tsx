@@ -366,10 +366,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert('Please enter a valid fee amount.');
       return;
     }
-    if (!payerName.trim()) {
-      alert('Please enter your name as payer.');
-      return;
-    }
     if (!student) return;
 
     setIsCoupiProcessing(true);
@@ -548,7 +544,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         branchId: student.branchId,
         amount: numAmount,
         utrNumber: cleanUtr,
-        payerName: payerName.trim(),
+        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
         payerPhone: payerPhone.trim(),
         paymentDate: new Date().toISOString().split('T')[0],
         status: 'pending',
