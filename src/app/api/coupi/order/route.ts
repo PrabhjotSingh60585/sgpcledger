@@ -62,6 +62,7 @@ export async function POST(request: Request) {
         admissionNo: admissionNo || '',
         branchId: branchId || '',
         period: period || 'Current Cycle',
+        feeHeads: Array.isArray(body.feeHeads) ? body.feeHeads : [],
         createdVia: 'online_fee_coupi',
       },
       idempotencyKey,
