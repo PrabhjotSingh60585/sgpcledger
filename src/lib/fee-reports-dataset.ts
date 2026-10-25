@@ -471,7 +471,7 @@ export function generateLiveDatabaseReport(
   session: string = '2026-2027'
 ): FeeReportData {
   const meta = FEE_REPORT_DEFINITIONS.find(m => m.id === reportId)!;
-  const branchAddress = 'Shiromani Gurdwara Parbandhak Committee - Direct ERP Database Engine';
+  const branchAddress = 'Live data from Fee Hub';
   
   let headers: string[] = [];
   let rows: (string | number)[][] = [];
@@ -624,7 +624,7 @@ export function generateLiveDatabaseReport(
         totalOutstanding += Math.max(0, annual - paidForStudent);
         return [
           idx + 1,
-          s.admissionNo || `ADM-${1000 + idx}`,
+          s.admissionNo || 'N/A',
           s.name,
           `${className} - ${s.section || 'A'}`,
           route,
