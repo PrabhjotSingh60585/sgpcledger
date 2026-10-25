@@ -78,7 +78,6 @@ import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } fro
 import { BudgetBuilderGrid } from './budget-builder-grid';
 import { BudgetActualsTracker } from './budget-actuals-tracker';
 import { BudgetReportView } from './budget-report-view';
-import { BudgetRegistryTable } from './budget-registry-table';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
 import { SgpcOfficialBudgetSchedule2026 } from './sgpc-official-budget-schedule-2026';
 import {
@@ -710,19 +709,19 @@ export function BudgetsClient() {
             </TabsTrigger>
             <TabsTrigger value="actuals" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
-              <span>{isPunjabi ? '੩. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '3. Actual vs Budget'}</span>
+              <span>{isPunjabi ? '੨. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '2. Actual vs Budget'}</span>
             </TabsTrigger>
             <TabsTrigger value="report" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <Printer className="w-4 h-4 md:w-5 md:h-5 text-purple-600" />
-              <span>{isPunjabi ? '੪. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '4. Report & Export'}</span>
+              <span>{isPunjabi ? '੩. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '3. Report & Export'}</span>
             </TabsTrigger>
             <TabsTrigger value="official_2026" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <FileSpreadsheet className="w-4 h-4 md:w-5 md:h-5 text-teal-600" />
-              <span>{isPunjabi ? '੫. ਅਧਿਕਾਰਤ ਨਮੂਨਾ ੨੦੨੬-੨੭' : '5. Official Proforma 2026-27'}</span>
+              <span>{isPunjabi ? '੪. ਅਧਿਕਾਰਤ ਨਮੂਨਾ ੨੦੨੬-੨੭' : '4. Official Proforma 2026-27'}</span>
             </TabsTrigger>
             <TabsTrigger value="master_heads" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <BookOpen className="w-4 h-4 md:w-5 md:h-5 text-amber-600" />
-              <span>{isPunjabi ? '੬. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '6. Master Heads (77)'}</span>
+              <span>{isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '5. Master Heads (77)'}</span>
             </TabsTrigger>
           </TabsList>
         </div>
