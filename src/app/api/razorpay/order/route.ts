@@ -59,6 +59,7 @@ export async function POST(request: Request) {
           gateway: 'razorpay',
           razorpayOrderId: order.orderId,
           period: period || 'Current Cycle',
+          feeHeads: Array.isArray(body.feeHeads) ? body.feeHeads : [],
           narration: `Razorpay Order Initialized (${order.orderId})`,
           createdAt: now,
           updatedAt: now,
