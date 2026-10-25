@@ -230,15 +230,21 @@ export function DynamicUpiPaymentCard({
         throw new Error(data.error || 'Failed to verify transaction with bank.');
       }
 
+      // Only trust an explicit server-side verified result. Never infer success
+      // from a user-entered UTR or from an HTTP 200 response alone.
+      if (data.verified !== true || !data.receiptId || !data.receiptNo) {
+        throw new Error(data.error || 'Bank credit has not been independently verified. No receipt has been issued.');
+      }
+
       setPaymentStatus('verified');
       setVerifiedData({
-        receiptNo: data.receiptNo || `SGPC-${cleanUtr.slice(-6)}`,
+        receiptNo: data.receiptNo,
         utr: cleanUtr,
       });
 
       toast({
-        title: '✅ Transaction Reconciled & Verified',
-        description: `Official receipt ${data.receiptNo} created for ₹${session.amount}.`,
+        title: '✅ Bank Payment Verified',
+        description: `Official receipt ${data.receiptNo} confirmed for ₹${session.amount}.`,
       });
 
       if (onPaymentVerified) {
