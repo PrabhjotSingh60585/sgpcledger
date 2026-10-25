@@ -66,14 +66,32 @@ export async function POST(req: Request) {
 
     const hardDeleteUser = async (targetUid: string): Promise<void> => {
       const deletedAt = new Date().toISOString();
+      const crypto = await import('node:crypto');
+      const hashCode = (c: string) => crypto.createHash('sha256').update(c.trim().toUpperCase()).digest('hex');
+
+      // 1. Fetch user snapshot to identify emails and linked documents before deletion
+      let targetEmail = '';
       try {
+        const uSnap = await db.collection('users').doc(targetUid).get();
+        if (uSnap.exists) {
+          targetEmail = (uSnap.data()?.email || '').trim().toLowerCase();
+        }
+      } catch (_) {}
+
+      // 2. Revoke active sessions and delete from Firebase Authentication
+      try {
+        if (typeof auth.revokeRefreshTokens === 'function') {
+          await auth.revokeRefreshTokens(targetUid).catch(() => {});
+        }
         await auth.deleteUser(targetUid);
       } catch (e: any) {
         if (e.code !== 'auth/user-not-found') throw e;
       }
+
       const batch = db.batch();
       batch.delete(db.collection('users').doc(targetUid));
       batch.delete(db.collection('teamMembers').doc(targetUid));
+
       if (requester.isBranch) {
         const branchRoots = Array.from(new Set([
           requester.uid,
@@ -86,16 +104,80 @@ export async function POST(req: Request) {
         });
       }
 
-      // Keep the staff signup code permanently consumed after first redemption.
-      // Account deletion must never make the original signup code reusable.
+      // 3. Clear cloud OTP and password caches to eliminate resurrecting deleted accounts
+      if (targetEmail) {
+        batch.delete(db.collection('otps').doc(`pwd_${targetEmail}`));
+        batch.delete(db.collection('otps').doc(`reg_${targetEmail}`));
+        batch.delete(db.collection('otps').doc(targetEmail));
+      }
+
+      // 4. Securely unlink Staff Dossier in Firestore employees collection:
+      // Invalidate the old signup code, record revocation in staffSignupCodeHistory,
+      // and set userId to null so a fresh code can be generated when required.
       const empSnap = await db.collection('employees').where('userId', '==', targetUid).get();
       empSnap.forEach((empDoc: any) => {
+        const empData = empDoc.data() || {};
+        const oldCode = String(empData.signupCode || '').trim().toUpperCase();
+
+        if (oldCode) {
+          const codeHash = hashCode(oldCode);
+          batch.set(db.collection('staffSignupCodeHistory').doc(codeHash), {
+            codeHash,
+            employeeId: empDoc.id,
+            staffId: empData.employeeId || empData.staffId || empDoc.id,
+            branchId: empData.branchId || '',
+            status: 'REVOKED_ACCOUNT_DELETED',
+            revokedAt: deletedAt,
+            revokedBy: requester.uid,
+            reason: 'Linked staff account was deleted from backend. A newly generated code is required to register.',
+          }, { merge: true });
+        }
+
         batch.update(empDoc.ref, {
+          userId: null,
+          userEmail: null,
+          hasUserAccount: false,
           signupCodeConsumed: true,
-          signupStatus: 'Inactive',
+          signupStatus: 'Not Registered',
+          signupCode: '', // Old code permanently retired
+          previousSignupCode: oldCode,
           accountDeletedAt: deletedAt,
+          accountDeletedBy: requester.uid,
         });
       });
+
+      // Also check employees by email if targetEmail exists and userId was not previously linked
+      if (targetEmail) {
+        const emailEmpSnap = await db.collection('employees').where('userEmail', '==', targetEmail).get();
+        emailEmpSnap.forEach((empDoc: any) => {
+          const empData = empDoc.data() || {};
+          const oldCode = String(empData.signupCode || '').trim().toUpperCase();
+          if (oldCode) {
+            const codeHash = hashCode(oldCode);
+            batch.set(db.collection('staffSignupCodeHistory').doc(codeHash), {
+              codeHash,
+              employeeId: empDoc.id,
+              staffId: empData.employeeId || empData.staffId || empDoc.id,
+              branchId: empData.branchId || '',
+              status: 'REVOKED_ACCOUNT_DELETED',
+              revokedAt: deletedAt,
+              revokedBy: requester.uid,
+              reason: 'Linked staff account was deleted from backend.',
+            }, { merge: true });
+          }
+          batch.update(empDoc.ref, {
+            userId: null,
+            userEmail: null,
+            hasUserAccount: false,
+            signupCodeConsumed: true,
+            signupStatus: 'Not Registered',
+            signupCode: '',
+            previousSignupCode: oldCode,
+            accountDeletedAt: deletedAt,
+            accountDeletedBy: requester.uid,
+          });
+        });
+      }
 
       await batch.commit();
       void db.collection('audit_logs').add({
@@ -107,7 +189,7 @@ export async function POST(req: Request) {
         resource: 'users',
         resourceId: targetUid,
         success: true,
-        details: { mode: 'hard-delete', deletedAt },
+        details: { mode: 'hard-delete', deletedAt, targetEmail },
         timestamp: new Date(),
       }).catch(() => {});
     };

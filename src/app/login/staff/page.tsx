@@ -573,78 +573,37 @@ export default function StaffLoginPage() {
           console.warn('[Staff Portal Profile Read Notice]:', readErr);
         }
 
-        // If profile is missing or role is missing/unknown, check employees collection
-        if (!profile || !profile.role || profile.role === 'unknown') {
-          try {
-            const empColl = collection(firestore, 'employees');
-            let empSnap = await getDocs(query(empColl, where('userId', '==', cred.user.uid)));
-            if (empSnap.empty) {
-              empSnap = await getDocs(query(empColl, where('userEmail', '==', cleanEmail)));
-            }
-            if (empSnap.empty) {
-              empSnap = await getDocs(query(empColl, where('email', '==', cleanEmail)));
-            }
-            if (empSnap.empty) {
-              empSnap = await getDocs(query(empColl, where('personalEmail', '==', cleanEmail)));
-            }
-
-            if (!empSnap.empty) {
-              matchedEmpDocId = empSnap.docs[0].id;
-              matchedEmpData = empSnap.docs[0].data();
-            }
-          } catch (empErr) {
-            console.warn('[Staff Employee Lookup Notice]:', empErr);
+        // Verify that a valid linked employee dossier exists in Firestore
+        try {
+          const empColl = collection(firestore, 'employees');
+          const empSnap = await getDocs(query(empColl, where('userId', '==', cred.user.uid)));
+          if (!empSnap.empty) {
+            matchedEmpDocId = empSnap.docs[0].id;
+            matchedEmpData = empSnap.docs[0].data();
           }
+        } catch (empErr) {
+          console.warn('[Staff Employee Lookup Notice]:', empErr);
         }
+      }
 
-        // If profile still missing, check teamMembers collection
-        if (!profile && !matchedEmpData) {
-          try {
-            const teamSnap = await getDoc(doc(firestore, 'teamMembers', cred.user.uid));
-            if (teamSnap.exists()) {
-              matchedEmpData = teamSnap.data();
-            }
-          } catch (_) {}
-        }
-
-        // Auto-heal users/{uid} document if needed
-        if (!profile || !profile.role || profile.role === 'unknown') {
-          const staffName = matchedEmpData?.name || cred.user.displayName || cleanEmail.split('@')[0];
-          const staffDesig = matchedEmpData?.designation || 'Staff Member';
-          const staffBranch = matchedEmpData?.branchId || '';
-          const staffEmpId = matchedEmpData?.employeeId || matchedEmpData?.staffId || '';
-          const staffCode = matchedEmpData?.signupCode || '';
-
-          profile = {
-            uid: cred.user.uid,
-            email: cleanEmail,
-            name: staffName,
-            displayName: staffName,
-            status: 'active',
-            branchId: staffBranch,
-            designation: staffDesig,
-            employeeId: staffEmpId,
-            signupCode: staffCode,
-            linkedEmployeeDocId: matchedEmpDocId || '',
-            ...(profile || {}),
-            role: 'user', // Staff canonical role
-            updatedAt: new Date().toISOString(),
-          };
-
-          try {
-            await setDoc(doc(firestore, 'users', cred.user.uid), profile, { merge: true });
-            if (matchedEmpDocId) {
-              await updateDoc(doc(firestore, 'employees', matchedEmpDocId), {
-                userId: cred.user.uid,
-                userEmail: cleanEmail,
-                hasUserAccount: true,
-                signupStatus: 'Registered',
-              });
-            }
-          } catch (healErr) {
-            console.warn('[Staff User Auto-Heal Notice]:', healErr);
-          }
-        }
+      // STRICT SERVER-SIDE AUTHORIZATION:
+      // Password, 2FA, or OTP alone must NEVER grant access when no valid staff account exists.
+      // If user profile is missing, status is deleted/suspended, or no active staff dossier is linked:
+      if (
+        !profile ||
+        profile.status === 'deleted' ||
+        profile.status === 'suspended' ||
+        !matchedEmpData ||
+        (matchedEmpData.status && String(matchedEmpData.status).toLowerCase() === 'inactive')
+      ) {
+        await import('firebase/auth').then(({ signOut }) => signOut(auth));
+        toast({
+          variant: 'destructive',
+          title: 'Access Denied 🚫',
+          description: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+        });
+        setIsSubmitting(false);
+        return;
       }
 
       // Check role authorization for Staff Portal:
@@ -664,18 +623,6 @@ export default function StaffLoginPage() {
         return;
       }
 
-      // Ensure profile role is 'user' if not set
-      if (!profile) {
-        profile = {
-          uid: cred.user.uid,
-          email: cleanEmail,
-          role: 'user',
-          displayName: cleanEmail.split('@')[0],
-        };
-      } else if (!profile.role || profile.role === 'unknown') {
-        profile.role = 'user';
-      }
-
       try {
         await cacheOfflineUserCredentials(cleanEmail, password, {
           uid: cred.user.uid,
@@ -684,7 +631,6 @@ export default function StaffLoginPage() {
           displayName: profile.displayName || profile.name || cleanEmail.split('@')[0],
           branchId: profile.branchId,
         });
-        setActiveOfflineSession(profile);
       } catch (_) {}
 
       if (profile.twoFactorEnabled === true) {

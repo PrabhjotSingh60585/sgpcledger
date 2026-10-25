@@ -60,7 +60,13 @@ import {
   Tag,
   Boxes,
   HelpCircle,
+  FileCheck,
+  ArrowRightLeft,
+  Receipt,
+  Link,
+  DollarSign,
 } from 'lucide-react';
+import { getStoredAccounts, getStoredDayBook, saveStoredDayBook } from '@/lib/accounts-store';
 import { format, differenceInDays, differenceInMonths, parseISO, isValid } from 'date-fns';
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
@@ -204,6 +210,12 @@ export function FixedAssetsTab() {
     employees = [],
     teamMembers = [],
     parties = [],
+    bills = [],
+    storeItems = [],
+    stockItems = [],
+    addStockLedgerEntry,
+    addStoreLedgerEntry,
+    currentBranchId,
     currentUser,
     currentUserRole,
     currentUserProfile,
@@ -213,6 +225,15 @@ export function FixedAssetsTab() {
     addAssetMaintenanceLog,
     disposeFixedAsset,
   } = useData();
+
+  const [accountsList, setAccountsList] = React.useState<any[]>([]);
+  React.useEffect(() => {
+    try {
+      setAccountsList(getStoredAccounts());
+    } catch (e) {
+      // fallback
+    }
+  }, []);
 
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
@@ -319,13 +340,23 @@ export function FixedAssetsTab() {
   const [description, setDescription] = React.useState('');
   const [status, setStatus] = React.useState<AssetStatus>('Active / In Use');
 
-  // Maintenance Log Form State
+  // Enhanced Maintenance & Repair Tracking State (Outward / Inward / Bills / Accounts)
   const [maintType, setMaintType] = React.useState<'Preventive' | 'Repair' | 'Overhaul' | 'Inspection'>('Repair');
+  const [repairStatus, setRepairStatus] = React.useState<'Outward for Repair' | 'Inward Completed' | 'In Repair'>('Outward for Repair');
   const [maintCost, setMaintCost] = React.useState<number>(0);
   const [maintPerformedBy, setMaintPerformedBy] = React.useState('');
   const [maintNotes, setMaintNotes] = React.useState('');
   const [maintNextDate, setMaintNextDate] = React.useState('');
   const [maintInvoiceNo, setMaintInvoiceNo] = React.useState('');
+  const [gatePassNo, setGatePassNo] = React.useState('');
+  const [repairOutwardDate, setRepairOutwardDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
+  const [repairInwardDate, setRepairInwardDate] = React.useState('');
+  const [selectedStoreItemId, setSelectedStoreItemId] = React.useState('');
+  const [storeQuantity, setStoreQuantity] = React.useState<number>(1);
+  const [selectedBillId, setSelectedBillId] = React.useState('');
+  const [voucherAccountHead, setVoucherAccountHead] = React.useState('Repairs & Maintenance - Equipment');
+  const [postToAccounts, setPostToAccounts] = React.useState(true);
+  const [receiptNumber, setReceiptNumber] = React.useState('');
 
   // Disposal Form State
   const [disposalDate, setDisposalDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
@@ -466,24 +497,107 @@ export function FixedAssetsTab() {
     if (!activeMaintenanceDialog) return;
 
     try {
+      const selectedBill = bills.find(b => b.id === selectedBillId);
+      const linkedStore = storeItems.find(s => s.id === selectedStoreItemId);
+      const linkedStock = stockItems.find(s => s.id === selectedStoreItemId);
+      const storeItemName = linkedStore?.name || linkedStock?.name || undefined;
+
+      // 1. If linked to store/stock, auto-log outward or inward movement in ledger
+      if (selectedStoreItemId && storeQuantity > 0) {
+        if (repairStatus === 'Outward for Repair') {
+          if (linkedStore && addStoreLedgerEntry) {
+            await addStoreLedgerEntry(linkedStore, 'out', storeQuantity, `[Outward Repair] Sent ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) for repair. Gate Pass: ${gatePassNo || 'N/A'}`);
+          } else if (linkedStock && addStockLedgerEntry) {
+            await addStockLedgerEntry(linkedStock, 'out', storeQuantity, `[Outward Repair] Sent ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) for repair. Gate Pass: ${gatePassNo || 'N/A'}`);
+          }
+        } else if (repairStatus === 'Inward Completed') {
+          if (linkedStore && addStoreLedgerEntry) {
+            await addStoreLedgerEntry(linkedStore, 'in', storeQuantity, `[Inward Return] Received back from repair: ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}). Receipt: ${receiptNumber || maintInvoiceNo || 'N/A'}`);
+          } else if (linkedStock && addStockLedgerEntry) {
+            await addStockLedgerEntry(linkedStock, 'in', storeQuantity, `[Inward Return] Received back from repair: ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}). Receipt: ${receiptNumber || maintInvoiceNo || 'N/A'}`);
+          }
+        }
+      }
+
+      // 2. If repair has cost and postToAccounts is selected, post to DayBook in Accounts
+      let accountsVoucherNo: string | undefined = undefined;
+      if (postToAccounts && Number(maintCost) > 0) {
+        try {
+          const currentDayBook = getStoredDayBook();
+          const vNo = `REP-${format(new Date(), 'yyyyMMdd')}-${Math.floor(1000 + Math.random() * 9000)}`;
+          accountsVoucherNo = vNo;
+          const newEntry: any = {
+            id: `rep-${Date.now()}`,
+            date: format(new Date(), 'yyyy-MM-dd'),
+            time: new Date().toISOString().slice(11, 19),
+            voucherNumber: vNo,
+            voucherNo: vNo,
+            voucherType: 'Payment',
+            type: 'Payment',
+            debitAccount: voucherAccountHead || 'Repairs & Maintenance - Machinery & Equipment',
+            creditAccount: 'State Bank of India (Treasury A/c 30129)',
+            accountHead: voucherAccountHead || 'Repairs & Maintenance',
+            particulars: `[Asset Maintenance] ${maintType} on ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) - ${maintNotes || 'Service Done'}`,
+            paymentMode: 'Bank',
+            chequeOrRefNo: maintInvoiceNo || selectedBill?.billNumber || gatePassNo || 'REPAIR-LOG',
+            amount: Number(maintCost),
+            sourceType: 'manual',
+            branchId: currentBranchId || undefined,
+          };
+          saveStoredDayBook([...currentDayBook, newEntry]);
+        } catch (accErr) {
+          console.warn('Failed to auto-post repair voucher to DayBook:', accErr);
+        }
+      }
+
+      // 3. Record Maintenance Log on Fixed Asset with all audit links
       await addAssetMaintenanceLog(activeMaintenanceDialog.id, {
-        date: format(new Date(), 'yyyy-MM-dd'),
+        date: repairStatus === 'Outward for Repair' ? (repairOutwardDate || format(new Date(), 'yyyy-MM-dd')) : (repairInwardDate || format(new Date(), 'yyyy-MM-dd')),
         type: maintType,
         cost: Number(maintCost),
-        performedBy: maintPerformedBy.trim() || 'Internal Engineering Team',
-        notes: maintNotes.trim() || 'Scheduled maintenance service completed.',
+        performedBy: maintPerformedBy.trim() || 'Institutional Engineering Services',
+        notes: maintNotes.trim() || 'Maintenance service logged.',
         nextServiceDate: maintNextDate || undefined,
         invoiceNumber: maintInvoiceNo.trim() || undefined,
+        billId: selectedBill?.id || undefined,
+        billNumber: selectedBill?.billNumber || undefined,
+        voucherNumber: accountsVoucherNo,
+        repairStatus,
+        outwardDate: repairOutwardDate || undefined,
+        inwardDate: repairInwardDate || undefined,
+        gatePassNo: gatePassNo.trim() || undefined,
+        linkedStoreItemId: selectedStoreItemId || undefined,
+        linkedStoreItemName: storeItemName,
+        stockQuantityOutward: repairStatus === 'Outward for Repair' ? storeQuantity : undefined,
+        stockQuantityInward: repairStatus === 'Inward Completed' ? storeQuantity : undefined,
+        receiptNumber: receiptNumber.trim() || undefined,
       });
 
       toast({
-        title: 'Maintenance Log Recorded',
-        description: `Service record added for ${activeMaintenanceDialog.assetTag}.`,
+        title: repairStatus === 'Outward for Repair' ? 'Outward Gate Pass Logged' : 'Maintenance & Inward Completed',
+        description: `Service record successfully saved for ${activeMaintenanceDialog.assetTag}. Linked to Accounts & Store.`,
       });
+
+      // Update activeAssetSheet view if open
+      if (activeAssetSheet?.id === activeMaintenanceDialog.id) {
+        setActiveAssetSheet(prev => {
+          if (!prev) return null;
+          return {
+            ...prev,
+            status: repairStatus === 'Outward for Repair' ? 'Under Maintenance' : 'Active / In Use'
+          };
+        });
+      }
+
       setActiveMaintenanceDialog(null);
       setMaintCost(0);
       setMaintNotes('');
       setMaintPerformedBy('');
+      setMaintInvoiceNo('');
+      setGatePassNo('');
+      setReceiptNumber('');
+      setSelectedStoreItemId('');
+      setSelectedBillId('');
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Failed to Record Log', description: e.message });
     }
@@ -1087,12 +1201,48 @@ export function FixedAssetsTab() {
                     {asset.maintenanceRecords && asset.maintenanceRecords.length > 0 ? (
                       <div className="space-y-2">
                         {asset.maintenanceRecords.map((m) => (
-                          <div key={m.id} className="p-3 rounded-2xl bg-white dark:bg-slate-800 border space-y-1 text-xs shadow-sm">
+                          <div key={m.id} className="p-3.5 rounded-2xl bg-white dark:bg-slate-800 border space-y-2 text-xs shadow-sm">
                             <div className="flex items-center justify-between">
-                              <span className="font-black uppercase text-[10px] text-amber-600">{m.type} Service</span>
-                              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{currencyFormatter.format(m.cost)}</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-black uppercase text-[10px] text-amber-600">{m.type} Service</span>
+                                {m.repairStatus && (
+                                  <Badge className={cn("text-[8px] font-black uppercase px-2 py-0 border-none",
+                                    m.repairStatus === 'Outward for Repair' ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" :
+                                    m.repairStatus === 'Inward Completed' ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" :
+                                    "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                                  )}>
+                                    {m.repairStatus}
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="font-mono font-black text-slate-900 dark:text-slate-100">{currencyFormatter.format(m.cost)}</span>
                             </div>
                             <p className="text-slate-700 dark:text-slate-300 font-medium">{m.notes}</p>
+                            
+                            {/* Linked Integration Badges */}
+                            <div className="flex items-center gap-1.5 flex-wrap pt-1 text-[10px]">
+                              {m.gatePassNo && (
+                                <span className="px-2 py-0.5 rounded-md bg-muted font-bold font-mono text-[9px] text-slate-700 dark:text-slate-300">
+                                  Gate Pass: {m.gatePassNo}
+                                </span>
+                              )}
+                              {m.linkedStoreItemName && (
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 font-bold text-[9px] flex items-center gap-1">
+                                  <Boxes className="h-2.5 w-2.5" /> {m.linkedStoreItemName}
+                                </span>
+                              )}
+                              {m.billNumber && (
+                                <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-slate-700 text-amber-700 dark:text-amber-300 font-bold text-[9px] flex items-center gap-1">
+                                  <FileCheck className="h-2.5 w-2.5" /> Bill: {m.billNumber}
+                                </span>
+                              )}
+                              {m.voucherNumber && (
+                                <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 font-bold text-[9px] flex items-center gap-1">
+                                  <Receipt className="h-2.5 w-2.5" /> DayBook: {m.voucherNumber}
+                                </span>
+                              )}
+                            </div>
+
                             <div className="text-[10px] text-muted-foreground flex items-center justify-between pt-1 border-t border-muted/30">
                               <span>By: {m.performedBy}</span>
                               <span>Date: {m.date}</span>
@@ -1293,6 +1443,47 @@ export function FixedAssetsTab() {
                 </Select>
               </div>
 
+              {/* Link Existing Bill / Purchase */}
+              <div className="col-span-1 sm:col-span-2 p-3.5 rounded-2xl bg-amber-50/50 dark:bg-slate-800/60 border border-amber-200 dark:border-amber-900/40 space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                    <FileCheck className="h-3.5 w-3.5 text-amber-600" />
+                    Auto-Fill from Bill Management System
+                  </Label>
+                  <span className="text-[9px] font-bold text-amber-700/80 uppercase">Optional integration</span>
+                </div>
+                <Select
+                  value="none"
+                  onValueChange={(val) => {
+                    if (val === 'none') return;
+                    const b = bills.find(item => item.id === val);
+                    if (b) {
+                      setVendorName(b.vendorName || '');
+                      setInvoiceNumber(b.billNumber || '');
+                      if (b.totalAmount && Number(b.totalAmount) > 0) {
+                        setPurchaseCost(Number(b.totalAmount));
+                      }
+                      if (b.billDate) {
+                        setPurchaseDate(b.billDate.slice(0, 10));
+                      }
+                      toast({ title: 'Bill Details Loaded', description: `Loaded details from Bill ${b.billNumber}` });
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none font-bold text-xs shadow-inner">
+                    <SelectValue placeholder="Select Institutional Bill to Auto-Fill..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl shadow-2xl max-h-56">
+                    <SelectItem value="none">-- Select from Approved Bills --</SelectItem>
+                    {bills.map(b => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.billNumber} • {currencyFormatter.format(b.totalAmount)} ({b.vendorName || 'Vendor'}) • {b.billDate ? format(parseISO(b.billDate), 'dd MMM yyyy') : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="space-y-1.5">
                 <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Vendor / Supplier Name</Label>
                 <Input
@@ -1430,96 +1621,288 @@ export function FixedAssetsTab() {
         </DialogContent>
       </Dialog>
 
-      {/* Log Maintenance Dialog */}
+      {/* Professional Asset Repair, Outward/Inward Store & Accounts Maintenance Dialog */}
       <Dialog open={!!activeMaintenanceDialog} onOpenChange={(open) => !open && setActiveMaintenanceDialog(null)}>
-        <DialogContent className="sm:max-w-[480px] p-6 rounded-[2.5rem] bg-white dark:bg-slate-900 border-none shadow-2xl text-slate-900 dark:text-slate-100">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black uppercase">
-              Log Maintenance Service
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Record repair, preventive servicing, or parts replacement for {activeMaintenanceDialog?.assetTag}.
-            </DialogDescription>
+        <DialogContent className="sm:max-w-[620px] p-0 overflow-hidden rounded-[2.5rem] bg-white dark:bg-slate-900 border-none shadow-2xl text-slate-900 dark:text-slate-100 max-h-[90vh] flex flex-col">
+          <DialogHeader className="p-6 pb-4 bg-slate-900 text-white shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                <Wrench className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base font-black uppercase tracking-tight text-white flex items-center gap-2">
+                  <span>Asset Repair & Maintenance Hub</span>
+                  <Badge className="bg-amber-500/20 text-amber-400 border-none font-black text-[9px]">
+                    {activeMaintenanceDialog?.assetTag}
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-300 font-medium mt-0.5">
+                  Track Outward dispatch for repair, inward return, store stock adjustment, and accounts voucher integration.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <form onSubmit={handleSaveMaintenance} className="space-y-3.5 pt-2">
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground">Maintenance Type*</Label>
-              <Select value={maintType} onValueChange={(val) => setMaintType(val as any)}>
-                <SelectTrigger className="h-10 rounded-xl bg-muted/40 border-none text-xs font-bold">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl shadow-xl">
-                  <SelectItem value="Preventive">Preventive Maintenance</SelectItem>
-                  <SelectItem value="Repair">Breakdown Repair</SelectItem>
-                  <SelectItem value="Overhaul">Major Overhaul</SelectItem>
-                  <SelectItem value="Inspection">Routine Inspection</SelectItem>
-                </SelectContent>
-              </Select>
+          <form onSubmit={handleSaveMaintenance} className="space-y-4 p-6 overflow-y-auto flex-1 text-slate-900 dark:text-slate-100">
+            {/* Step 1: Repair Direction & Status */}
+            <div className="p-3.5 rounded-2xl bg-muted/40 border space-y-2">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1.5">
+                <ArrowRightLeft className="h-3.5 w-3.5 text-primary" />
+                Repair Workflow Stage & Status*
+              </Label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'Outward for Repair', label: '1. Outward Dispatch', desc: 'Send item out for repair' },
+                  { id: 'In Repair', label: '2. Under Service', desc: 'At service center / workshop' },
+                  { id: 'Inward Completed', label: '3. Inward Return', desc: 'Received back fixed & verified' },
+                ].map(s => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setRepairStatus(s.id as any)}
+                    className={cn(
+                      "p-2.5 rounded-xl text-left border transition-all",
+                      repairStatus === s.id
+                        ? "bg-amber-500 text-slate-950 border-amber-500 font-black shadow-md"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-border font-bold hover:bg-muted"
+                    )}
+                  >
+                    <div className="text-[11px] leading-tight">{s.label}</div>
+                    <div className={cn("text-[9px] mt-0.5 font-medium", repairStatus === s.id ? "text-slate-900" : "text-muted-foreground")}>
+                      {s.desc}
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground">Service Cost (₹)*</Label>
-              <Input
-                type="number"
-                min="0"
-                required
-                value={maintCost || ''}
-                onChange={(e) => setMaintCost(Number(e.target.value))}
-                className="h-10 rounded-xl bg-muted/40 border-none font-mono font-bold text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground">Performed By / Service Provider*</Label>
-              <Input
-                required
-                placeholder="e.g. Authorized Cummins Service Engineer"
-                value={maintPerformedBy}
-                onChange={(e) => setMaintPerformedBy(e.target.value)}
-                className="h-10 rounded-xl bg-muted/40 border-none font-medium text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground">Work Done & Replacement Parts Notes*</Label>
-              <Textarea
-                required
-                placeholder="Describe oil change, filter replacement, or work completed..."
-                value={maintNotes}
-                onChange={(e) => setMaintNotes(e.target.value)}
-                className="rounded-xl bg-muted/40 border-none font-medium text-xs min-h-[70px]"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground">Invoice No.</Label>
-                <Input
-                  placeholder="e.g. BILL-992"
-                  value={maintInvoiceNo}
-                  onChange={(e) => setMaintInvoiceNo(e.target.value)}
-                  className="h-10 rounded-xl bg-muted/40 border-none text-xs"
-                />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">Maintenance Type*</Label>
+                <Select value={maintType} onValueChange={(val) => setMaintType(val as any)}>
+                  <SelectTrigger className="h-10 rounded-xl bg-muted/40 border-none text-xs font-bold shadow-inner">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl shadow-xl">
+                    <SelectItem value="Repair">Breakdown Repair / Overhaul</SelectItem>
+                    <SelectItem value="Preventive">Preventive Maintenance</SelectItem>
+                    <SelectItem value="Overhaul">Major Replacement</SelectItem>
+                    <SelectItem value="Inspection">Safety / Audit Inspection</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground">Next Service Due Date</Label>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                  {repairStatus === 'Outward for Repair' ? 'Outward Dispatch Date*' : 'Inward / Completion Date*'}
+                </Label>
                 <Input
                   type="date"
-                  value={maintNextDate}
-                  onChange={(e) => setMaintNextDate(e.target.value)}
-                  className="h-10 rounded-xl bg-muted/40 border-none text-xs"
+                  required
+                  value={repairStatus === 'Outward for Repair' ? repairOutwardDate : (repairInwardDate || format(new Date(), 'yyyy-MM-dd'))}
+                  onChange={(e) => {
+                    if (repairStatus === 'Outward for Repair') setRepairOutwardDate(e.target.value);
+                    else setRepairInwardDate(e.target.value);
+                  }}
+                  className="h-10 rounded-xl bg-muted/40 border-none font-bold text-xs shadow-inner"
                 />
               </div>
+            </div>
+
+            {/* Outward & Gate Pass Tracking */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">Gate Pass / Outward Ref No.</Label>
+                <Input
+                  placeholder="e.g. GP-2026-0441"
+                  value={gatePassNo}
+                  onChange={(e) => setGatePassNo(e.target.value)}
+                  className="h-10 rounded-xl bg-muted/40 border-none font-bold text-xs shadow-inner"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">Repair Vendor / Workshop Engineer*</Label>
+                <Input
+                  required
+                  placeholder="e.g. Kalsi Engineering Works / Cummins Service"
+                  value={maintPerformedBy}
+                  onChange={(e) => setMaintPerformedBy(e.target.value)}
+                  className="h-10 rounded-xl bg-muted/40 border-none font-medium text-xs shadow-inner"
+                />
+              </div>
+            </div>
+
+            {/* Store & Stock Integration (Outward / Inward Auto-Deduction or Return) */}
+            <div className="p-3.5 rounded-2xl bg-indigo-50/50 dark:bg-slate-800/60 border border-indigo-200 dark:border-indigo-900/40 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-[10px] font-black uppercase text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
+                  <Boxes className="h-3.5 w-3.5 text-indigo-600" />
+                  Store / Warehouse Linkage (Outward & Inward Ledger)
+                </Label>
+                <span className="text-[9px] font-bold text-indigo-700/80 uppercase">Auto-updates Inventory Ledger</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2 space-y-1">
+                  <Select value={selectedStoreItemId || 'none'} onValueChange={(val) => setSelectedStoreItemId(val === 'none' ? '' : val)}>
+                    <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none text-xs font-bold shadow-inner">
+                      <SelectValue placeholder="Link Warehouse Item (Optional)..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl shadow-2xl max-h-56">
+                      <SelectItem value="none">-- No Warehouse Stock Item Linked --</SelectItem>
+                      <SelectItem disabled value="div1" className="font-black text-[10px] uppercase text-muted-foreground">Warehouse Store Items</SelectItem>
+                      {storeItems.map(item => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name} (Qty: {item.quantity} {item.unit})
+                        </SelectItem>
+                      ))}
+                      <SelectItem disabled value="div2" className="font-black text-[10px] uppercase text-muted-foreground">Central Stock Items</SelectItem>
+                      {stockItems.map(item => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name} (Qty: {item.quantity} {item.unit})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Input
+                    type="number"
+                    min="1"
+                    placeholder="Qty"
+                    value={storeQuantity || ''}
+                    onChange={(e) => setStoreQuantity(Math.max(1, Number(e.target.value)))}
+                    className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none font-bold text-xs shadow-inner"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Accounts & Bill Integration */}
+            <div className="p-3.5 rounded-2xl bg-amber-50/50 dark:bg-slate-800/60 border border-amber-200 dark:border-amber-900/40 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-[10px] font-black uppercase text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                  <FileCheck className="h-3.5 w-3.5 text-amber-600" />
+                  Bill & Accounts Section Linkage
+                </Label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="postAccountsCheckbox"
+                    checked={postToAccounts}
+                    onChange={(e) => setPostToAccounts(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded text-amber-600 accent-amber-600 cursor-pointer"
+                  />
+                  <label htmlFor="postAccountsCheckbox" className="text-[10px] font-black uppercase text-amber-800 dark:text-amber-400 cursor-pointer">
+                    Post to DayBook
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold uppercase text-muted-foreground">Select Approved Bill (Optional)</Label>
+                  <Select value={selectedBillId || 'none'} onValueChange={(val) => {
+                    setSelectedBillId(val === 'none' ? '' : val);
+                    const b = bills.find(item => item.id === val);
+                    if (b) {
+                      setMaintCost(b.totalAmount || 0);
+                      setMaintInvoiceNo(b.billNumber || '');
+                    }
+                  }}>
+                    <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none text-xs font-bold shadow-inner">
+                      <SelectValue placeholder="Pick from Bill Management..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl shadow-2xl max-h-56">
+                      <SelectItem value="none">-- No Bill Linked --</SelectItem>
+                      {bills.map(b => (
+                        <SelectItem key={b.id} value={b.id}>
+                          {b.billNumber} • {currencyFormatter.format(b.totalAmount)} ({b.vendorName || 'Vendor'})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold uppercase text-muted-foreground">Repair GL Account Head</Label>
+                  <Select value={voucherAccountHead} onValueChange={setVoucherAccountHead}>
+                    <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none text-xs font-bold shadow-inner">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl shadow-2xl max-h-56">
+                      <SelectItem value="Repairs & Maintenance - Machinery & Equipment">Repairs & Maint. - Machinery (Code 4040)</SelectItem>
+                      <SelectItem value="Repairs & Maintenance - Buildings">Repairs & Maint. - Buildings (Code 4050)</SelectItem>
+                      <SelectItem value="Repairs & Maintenance - Vehicles">Repairs & Maint. - Vehicles (Code 4060)</SelectItem>
+                      <SelectItem value="Repairs & Maintenance - IT & Sound Systems">Repairs & Maint. - IT & Sound (Code 4070)</SelectItem>
+                      {accountsList.filter(a => a.category === 'Expense' || a.name.toLowerCase().includes('repair')).map(a => (
+                        <SelectItem key={a.id} value={a.name}>{a.name} ({a.code})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold uppercase text-muted-foreground">Service Cost (₹)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={maintCost || ''}
+                    onChange={(e) => setMaintCost(Number(e.target.value))}
+                    className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none font-mono font-bold text-xs shadow-inner"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold uppercase text-muted-foreground">Vendor Invoice No.</Label>
+                  <Input
+                    placeholder="e.g. INV-889"
+                    value={maintInvoiceNo}
+                    onChange={(e) => setMaintInvoiceNo(e.target.value)}
+                    className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none text-xs shadow-inner"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold uppercase text-muted-foreground">Receipt / MR No.</Label>
+                  <Input
+                    placeholder="e.g. RCP-2026-90"
+                    value={receiptNumber}
+                    onChange={(e) => setReceiptNumber(e.target.value)}
+                    className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none text-xs shadow-inner"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Work Performed, Replaced Parts & Notes*</Label>
+              <Textarea
+                required
+                placeholder="Describe fault diagnosed, replaced spares, overhaul details, or technician remarks..."
+                value={maintNotes}
+                onChange={(e) => setMaintNotes(e.target.value)}
+                className="rounded-xl bg-muted/40 border-none font-medium text-xs min-h-[70px] shadow-inner"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Next Preventive Maintenance Due</Label>
+              <Input
+                type="date"
+                value={maintNextDate}
+                onChange={(e) => setMaintNextDate(e.target.value)}
+                className="h-10 rounded-xl bg-muted/40 border-none text-xs shadow-inner"
+              />
             </div>
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="ghost" onClick={() => setActiveMaintenanceDialog(null)} className="rounded-xl font-bold">
                 Cancel
               </Button>
-              <Button type="submit" className="rounded-xl font-black text-xs uppercase px-5 bg-amber-500 hover:bg-amber-400 text-slate-950">
-                Record Service Log
+              <Button type="submit" className="rounded-xl font-black text-xs uppercase px-6 bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md">
+                Commit Service Record
               </Button>
             </DialogFooter>
           </form>

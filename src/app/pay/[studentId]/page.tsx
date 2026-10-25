@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Student, OnlineFeePayment } from '@/lib/types';
+import type { Student, OnlineFeePayment, BranchGatewayConfig } from '@/lib/types';
 import { firestore as db } from '@/firebase';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { openCoupiCheckout } from '@/lib/coupi';
@@ -44,6 +44,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const searchParams = useSearchParams();
   const prefilledAmount = searchParams?.get('amount') || '';
   const prefilledPeriod = searchParams?.get('period') || '';
+  const gatewayParam = searchParams?.get('gateway') || '';
 
   const [student, setStudent] = useState<Student | null>(null);
   const [upiVpa, setUpiVpa] = useState('');
@@ -52,6 +53,12 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [upiLink, setUpiLink] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // SGPC Gateway Branch state
+  const [sgpcConfig, setSgpcConfig] = useState<BranchGatewayConfig | null>(null);
+  const [sgpcConfigured, setSgpcConfigured] = useState<boolean>(false);
+  const [sgpcUpiLink, setSgpcUpiLink] = useState('');
+  const [sgpcQrUrl, setSgpcQrUrl] = useState('');
 
   // Razorpay Gateway state
   const [razorpayKeyId, setRazorpayKeyId] = useState<string>('');
@@ -187,6 +194,31 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           setActivePaymentTab('bank_qr');
         }
 
+        // 5. Load SGPC Gateway configuration for branch
+        try {
+          const sgpcRes = await fetch(`/api/banking/sgpc-gateway?branchId=${st.branchId}`);
+          if (sgpcRes.ok) {
+            const sgpcData = await sgpcRes.json();
+            if (sgpcData.success && sgpcData.config) {
+              setSgpcConfig(sgpcData.config);
+              setSgpcConfigured(Boolean(sgpcData.isConfigured));
+              if (sgpcData.config.payeeName) {
+                setInstituteName(sgpcData.config.payeeName);
+              }
+              const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
+              const note = `SGPC Fee ${st.admissionNo} ${currentMonth}`;
+              const gVpa = sgpcData.config.upiVpa || vpa || 'sgpcfees@psb';
+              const sLink = generateUpiLink(gVpa, sgpcData.config.payeeName || instName, initialAmt, note);
+              setSgpcUpiLink(sLink);
+              setSgpcQrUrl(generateQrUrl(sLink));
+
+              if (gatewayParam === 'sgpc' || (sgpcData.isConfigured && !coupiEnabled)) {
+                setActivePaymentTab('sgpc');
+              }
+            }
+          }
+        } catch (_) {}
+
         setLoading(false);
       } catch (e: any) {
         setError('Unable to load payment details. Please refresh or try again.');
@@ -204,6 +236,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
       setUpiLink(link);
       setQrUrl(generateQrUrl(link));
+
+      if (sgpcConfig) {
+        const sgpcVpa = sgpcConfig.upiVpa || effectiveVpa;
+        const sLink = generateUpiLink(sgpcVpa, sgpcConfig.payeeName || instituteName, parseFloat(val) || 0, `SGPC Fee ${student.admissionNo}`);
+        setSgpcUpiLink(sLink);
+        setSgpcQrUrl(generateQrUrl(sLink));
+      }
     }
   };
 
@@ -479,6 +518,103 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     }
   };
 
+  // SGPC Gateway UTR confirmation submission
+  const handleSgpcSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !student) return;
+    const cleanUtr = utrNumber.trim().toUpperCase();
+    if (!cleanUtr || cleanUtr.length < 6) {
+      alert('Please enter a valid bank UTR / transaction reference number (minimum 6 characters).');
+      return;
+    }
+    const numAmount = parseFloat(amount);
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+      alert('Please enter a valid payment amount.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      // 1. Post to online_fee_payments collection
+      const payment: Omit<OnlineFeePayment, 'id'> = {
+        studentId: student.id,
+        studentName: student.name,
+        admissionNo: student.admissionNo,
+        branchId: student.branchId,
+        amount: numAmount,
+        utrNumber: cleanUtr,
+        payerName: payerName.trim(),
+        payerPhone: payerPhone.trim(),
+        paymentDate: new Date().toISOString().split('T')[0],
+        status: 'pending',
+        gateway: 'sgpc',
+        createdAt: new Date().toISOString(),
+        period: period || 'Current Cycle',
+        narration: `SGPC Official Gateway Fee Payment for ${student.name} (${student.admissionNo}) — Merchant: ${sgpcConfig?.merchantId || 'SGPC'}`,
+      };
+      const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
+
+      // 2. Post receipt in student_receipts
+      const receiptData = {
+        studentId: student.id,
+        branchId: student.branchId,
+        receiptNo: `SGPC-${cleanUtr.slice(-6)}`,
+        amount: numAmount,
+        balanceAmount: 0,
+        mode: 'UPI' as const,
+        receivedOn: new Date().toISOString(),
+        transactionDate: new Date().toISOString(),
+        period: period || 'Current Cycle',
+        items: [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
+        transactionId: cleanUtr,
+        narration: `Official SGPC Gateway Collection — Merchant: ${sgpcConfig?.merchantId || 'SGPC'} (UTR: ${cleanUtr})`,
+        source: 'online_upi' as const,
+        gateway: 'sgpc',
+        utrNumber: cleanUtr,
+        onlinePaymentStatus: 'pending_verification' as const,
+        paymentRefId: paymentRef.id,
+      };
+      const receiptRef = await addDoc(collection(db, 'student_receipts'), receiptData);
+      await updateDoc(paymentRef, { receiptId: receiptRef.id });
+
+      // 3. Trigger bank matching
+      let isAutoVerified = false;
+      try {
+        const matchRes = await fetch('/api/coupi/bank-webhook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'match_utr',
+            utrNumber: cleanUtr,
+            amount: numAmount,
+            studentId: student.id,
+            branchId: student.branchId,
+            receiptId: receiptRef.id,
+            paymentId: paymentRef.id,
+          }),
+        });
+        const matchData = await matchRes.json();
+        if (matchData?.matched) {
+          isAutoVerified = true;
+        }
+      } catch (_) {}
+
+      setReceiptInfo({
+        receiptNo: `SGPC-${cleanUtr.slice(-6)}`,
+        amount: numAmount,
+        method: `SGPC Official Gateway (${sgpcConfig?.merchantId || 'Direct Settlement'})`,
+        transactionId: cleanUtr,
+        date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+        isInstantVerified: isAutoVerified,
+      });
+      setSubmitted(true);
+    } catch (err: any) {
+      console.error('SGPC Gateway payment submission failed:', err);
+      alert('Submission failed. Please check your internet connection and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handlePrintConfirmation = () => {
     window.print();
   };
@@ -684,14 +820,23 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${coupiEnabled ? 'grid-cols-3' : 'grid-cols-2'} h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl gap-1`}>
+            <TabsList className={`grid ${sgpcConfigured && coupiEnabled ? 'grid-cols-4' : (sgpcConfigured || coupiEnabled ? 'grid-cols-3' : 'grid-cols-2')} h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl gap-1`}>
+              {sgpcConfigured && sgpcConfig && (
+                <TabsTrigger 
+                  value="sgpc" 
+                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-amber-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
+                >
+                  <Shield className="h-4 w-4 text-amber-400 shrink-0" />
+                  <span className="truncate">SGPC Gateway</span>
+                </TabsTrigger>
+              )}
               {coupiEnabled && (
                 <TabsTrigger 
                   value="coupi" 
                   className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
                 >
                   <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
-                  <span className="truncate">SGPC Gateway (0% Fee)</span>
+                  <span className="truncate">Sovereign UPI</span>
                 </TabsTrigger>
               )}
               <TabsTrigger 
@@ -709,6 +854,204 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 <span className="truncate">Cards &amp; NetBanking</span>
               </TabsTrigger>
             </TabsList>
+
+            {/* TAB: SGPC INSTITUTIONAL GATEWAY */}
+            {sgpcConfigured && sgpcConfig && (
+              <TabsContent value="sgpc" className="pt-2 focus-visible:ring-0 space-y-4">
+                <div className="bg-slate-900 border border-amber-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
+                  
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-base font-black text-white">Official SGPC Branch Payment Gateway</h3>
+                        <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black uppercase">
+                          🏛️ {sgpcConfig.merchantId}
+                        </Badge>
+                        <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
+                          Direct Settlement
+                        </Badge>
+                      </div>
+                      <p className="text-slate-400 text-xs mt-1">
+                        Official branch fee collection gateway with verified merchant account and direct bank settlement into {sgpcConfig.payeeName}.
+                      </p>
+                    </div>
+
+                    {sgpcConfig.upiVpa && (
+                      <div className="bg-slate-950/80 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+                        <div>
+                          <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Gateway UPI VPA</p>
+                          <p className="text-xs font-mono font-bold text-amber-400">{sgpcConfig.upiVpa}</p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            navigator.clipboard.writeText(sgpcConfig.upiVpa || '');
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 2000);
+                          }}
+                          className="h-8 w-8 p-0 rounded-xl hover:bg-slate-800 text-slate-300"
+                          title="Copy VPA"
+                        >
+                          {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Branch Settlement Account Card */}
+                  <div className="bg-slate-950/90 border border-amber-500/40 rounded-2xl p-5 space-y-3">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                      <div className="flex items-center gap-2">
+                        <Shield className="h-4 w-4 text-amber-400" />
+                        <span className="text-xs font-black text-white uppercase tracking-wider">Branch Settlement Account</span>
+                      </div>
+                      <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] uppercase font-black">
+                        Terminal {sgpcConfig.terminalId || 'T1'}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Beneficiary / Payee</span>
+                        <p className="font-bold text-white text-xs truncate">{sgpcConfig.payeeName}</p>
+                      </div>
+
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Settlement Bank</span>
+                        <p className="font-bold text-white text-xs truncate">{sgpcConfig.bankName}</p>
+                      </div>
+
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Account Number</span>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="font-mono font-black text-amber-400 text-xs sm:text-sm truncate">{sgpcConfig.accountNumber}</p>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              navigator.clipboard.writeText(sgpcConfig.accountNumber);
+                              setCopiedKey('sgpc_acc');
+                              setTimeout(() => setCopiedKey(null), 2000);
+                            }}
+                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                          >
+                            {copiedKey === 'sgpc_acc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">IFSC Code</span>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="font-mono font-black text-amber-400 text-xs sm:text-sm">{sgpcConfig.ifscCode}</p>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              navigator.clipboard.writeText(sgpcConfig.ifscCode);
+                              setCopiedKey('sgpc_ifsc');
+                              setTimeout(() => setCopiedKey(null), 2000);
+                            }}
+                            className="h-6 w-6 p-0 text-slate-400 hover:text-white shrink-0"
+                          >
+                            {copiedKey === 'sgpc_ifsc' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* QR & UPI intent */}
+                  <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
+                    <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
+                      {sgpcQrUrl ? (
+                        <img 
+                          src={sgpcQrUrl} 
+                          alt="SGPC Gateway QR Code" 
+                          className="w-48 h-48 md:w-56 md:h-56 object-contain" 
+                        />
+                      ) : (
+                        <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
+                          <QrCode className="h-16 w-16 text-slate-400" />
+                        </div>
+                      )}
+                      <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
+                        Scan with Any UPI App
+                      </p>
+                    </div>
+
+                    <div className="space-y-4 text-center md:text-left flex-1 max-w-sm">
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Payable Fee</span>
+                        <p className="text-3xl font-black text-amber-400">
+                          {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Beneficiary: <strong className="text-white">{sgpcConfig.payeeName}</strong>
+                        </p>
+                      </div>
+
+                      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                        <p className="text-slate-300 font-bold flex items-center gap-1.5 justify-center md:justify-start">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" /> Direct Institutional Bank Settlement
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          NetBanking, IMPS, NEFT, Google Pay, PhonePe, and Paytm supported.
+                        </p>
+                      </div>
+
+                      {sgpcUpiLink && (
+                        <a
+                          href={sgpcUpiLink}
+                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-amber-600/20 active:scale-95"
+                        >
+                          <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Submission form */}
+                  <form onSubmit={handleSgpcSubmit} className="bg-slate-950/90 border border-amber-500/20 rounded-2xl p-5 space-y-4">
+                    <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
+                      <CheckCircle2 className="h-4 w-4 text-amber-400" />
+                      <h4 className="text-xs font-black uppercase tracking-wider text-white">
+                        Confirm SGPC Gateway Payment Details
+                      </h4>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      After completing the transaction via UPI or NetBanking to the branch account above, enter your 12-digit UTR or Transaction Reference number below.
+                    </p>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        Bank Transaction Reference / UTR Number *
+                      </Label>
+                      <Input
+                        value={utrNumber}
+                        onChange={e => setUtrNumber(e.target.value.toUpperCase())}
+                        placeholder="e.g. 429810294821 or UPI Ref ID"
+                        className="h-12 font-mono text-sm uppercase font-bold bg-slate-900 border-slate-800 text-white placeholder:text-slate-600 rounded-xl focus:border-amber-500"
+                      />
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting || !utrNumber.trim() || !amount || parseFloat(amount) <= 0}
+                      className="w-full h-12 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-600/20 active:scale-98 transition-all gap-2"
+                    >
+                      {isSubmitting ? (
+                        <><Loader2 className="h-4 w-4 animate-spin" /> Verifying &amp; Generating Receipt...</>
+                      ) : (
+                        <><CheckCircle2 className="h-4 w-4" /> Confirm &amp; Generate Fee Receipt</>
+                      )}
+                    </Button>
+                  </form>
+                </div>
+              </TabsContent>
+            )}
 
             {/* TAB 0: COUPI PG V2 GATEWAY */}
             {coupiEnabled && (

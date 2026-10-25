@@ -592,6 +592,31 @@ export function UserManagementClient() {
         linkedEmp?.email ||
         'No email';
 
+      // Authoritative Faculty / Staff Category Resolution:
+      // Prioritize authoritative employee dossier staffCategory and facultyType from Firestore,
+      // then profile, then groupName, then intelligent role mapping.
+      // Do NOT classify every staff member as General Staff.
+      const rawCat = linkedEmp?.staffCategory || u.staffCategory || linkedEmp?.facultyType;
+      let authoritativeCategory = rawCat;
+      if (!authoritativeCategory) {
+        const desig = (u.designation || linkedEmp?.designation || '').toLowerCase();
+        if (isTeachingStaff(desig)) {
+          authoritativeCategory = 'Academic Faculty';
+        } else if (desig.includes('account') || desig.includes('cashier') || desig.includes('bursar') || desig.includes('finance')) {
+          authoritativeCategory = 'Accounts & Finance';
+        } else if (desig.includes('clerk') || desig.includes('admin') || desig.includes('office') || desig.includes('superintendent') || desig.includes('secretary')) {
+          authoritativeCategory = 'Administrative Staff';
+        } else if (desig.includes('store') || desig.includes('inventory') || desig.includes('purchase')) {
+          authoritativeCategory = 'Store & Inventory';
+        } else if (desig.includes('driver') || desig.includes('conductor') || desig.includes('fleet') || desig.includes('transport')) {
+          authoritativeCategory = 'Transport & Fleet';
+        } else if (linkedEmp?.groupName) {
+          authoritativeCategory = linkedEmp.groupName;
+        } else {
+          authoritativeCategory = 'General Staff';
+        }
+      }
+
       return {
         id: u.uid,
         name: isDesignatedBranch
@@ -599,6 +624,7 @@ export function UserManagementClient() {
           : (u.displayName || u.name || (resolvedEmail !== 'No email' ? resolvedEmail : 'Unnamed User')),
         email: resolvedEmail,
         role: displayRoleTitle,
+        staffCategory: authoritativeCategory,
         branchName: isDesignatedBranch ? 'Baba Ajapal Singh Khalsa Public School, Nabha' : (u.branchName || u.branchId || ''),
         systemRole: resolvedSystemRole,
         createdBy: u.createdBy || '',

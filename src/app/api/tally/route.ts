@@ -146,6 +146,29 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (action === 'fetch_masters' || action === 'fetch_vouchers' || action === 'fetch_all') {
+      const reportName = action === 'fetch_masters' ? 'All Masters' : (action === 'fetch_vouchers' ? 'Day Book' : 'Vouchers');
+      const fromDate = body.fromDate ? String(body.fromDate).replace(/-/g, '') : '';
+      const toDate = body.toDate ? String(body.toDate).replace(/-/g, '') : '';
+
+      const fetchPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>${reportName}</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${fromDate ? `<SVFROMDATE>${fromDate}</SVFROMDATE>` : ''}${toDate ? `<SVTODATE>${toDate}</SVTODATE>` : ''}</STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+
+      try {
+        const fetchResult = await executeWithFallback(cleanHost, parsedPort, fetchPayload, 20000);
+        return NextResponse.json({
+          success: true,
+          targetUrl: `http://${fetchResult.hostUsed}:${parsedPort}`,
+          xml: fetchResult.text,
+          length: fetchResult.text.length,
+        }, { headers: { 'Cache-Control': 'no-store' } });
+      } catch (fetchErr: any) {
+        return NextResponse.json({
+          success: false,
+          error: fetchErr.message || `Error fetching ${reportName} from TallyPrime`,
+        }, { status: 200 });
+      }
+    }
+
     if (!xmlPayload) {
       return NextResponse.json({ error: 'xmlPayload is required for Tally transmission' }, { status: 400 });
     }

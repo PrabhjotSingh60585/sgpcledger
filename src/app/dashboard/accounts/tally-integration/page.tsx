@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,27 +10,69 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogDescription, 
+  DialogFooter 
+} from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { 
-  Download, 
-  Copy, 
-  CheckCircle2, 
+  UploadCloud, 
+  FileSpreadsheet, 
   FileCode, 
+  CheckCircle2, 
+  AlertTriangle, 
+  AlertCircle, 
+  ArrowRight, 
+  ArrowLeft, 
+  RefreshCw, 
+  Layers, 
+  Download, 
+  Trash2, 
+  History, 
+  Server, 
+  Radio, 
+  Send, 
   ShieldCheck, 
   Building2, 
-  RefreshCw,
-  ExternalLink,
-  Layers,
-  Send,
-  Radio,
-  Server,
-  AlertCircle,
-  HelpCircle,
-  Cpu,
-  Check,
-  Loader2,
-  FileSpreadsheet
+  Copy, 
+  ExternalLink, 
+  FileText, 
+  Check, 
+  Loader2, 
+  HelpCircle, 
+  Info, 
+  Lock, 
+  Database,
+  Search,
+  Filter,
+  CheckCircle,
+  XCircle,
+  FolderArchive,
+  ArrowUpDown,
+  BookOpen,
+  PieChart,
+  Calendar
 } from 'lucide-react';
+import { 
+  detectAndAnalyzeTallyFile, 
+  parseTallyXml, 
+  parseExcelTallyData, 
+  autoMapTallyLedgers, 
+  validateTallyVouchers, 
+  commitTallyImportBatch, 
+  rollbackTallyImportBatch, 
+  getStoredTallyBatches, 
+  downloadTallyImportTemplate,
+  ParsedTallyLedger, 
+  ParsedTallyVoucher, 
+  TallyImportBatch, 
+  TallyDetectedFormat, 
+  TallyBinaryMetadata 
+} from '@/lib/tally-importer';
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
 
@@ -60,29 +103,345 @@ export default function TallyIntegrationPage() {
   const { toast } = useToast();
   const { currentUserProfile, parties, employees, bankDetails } = useData();
 
-  // Mode: XML File Export vs Direct Live Sync
-  const [selectedFormat, setSelectedFormat] = useState<'TallyPrime' | 'TallyERP9'>('TallyPrime');
-  const [selectedScope, setSelectedScope] = useState<'ALL' | 'JV' | 'DAYBOOK' | 'MASTERS'>('ALL');
-  
-  // Date Filtering
-  const [startDate, setStartDate] = useState(() => {
-    const now = new Date();
-    return toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
+  // Root Navigation Tab
+  const [activeTab, setActiveTab] = useState<'import' | 'history' | 'live' | 'templates' | 'export'>('import');
+
+  // =========================================================================
+  // GUIDED TALLY IMPORT WORKFLOW STATES (Steps 1 to 5)
+  // =========================================================================
+  const [importStep, setImportStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [dragOver, setDragOver] = useState(false);
+  const [isAnalyzingFile, setIsAnalyzingFile] = useState(false);
+  const [currentFile, setCurrentFile] = useState<File | null>(null);
+
+  // Selected configurations
+  const [targetBranch, setTargetBranch] = useState(() => currentUserProfile?.branchName || 'Main Campus');
+  const [selectedFinancialYear, setSelectedFinancialYear] = useState(() => getFinancialYear(new Date()));
+  const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('HISTORICAL_TRANSACTIONS');
+
+  // Analysis result
+  const [analysisResult, setAnalysisResult] = useState<{
+    format: TallyDetectedFormat;
+    title: string;
+    summary: string;
+    canDirectImport: boolean;
+    binaryMetadata?: TallyBinaryMetadata;
+    extractedXml?: string;
+    extractedExcelData?: any[];
+    error?: string;
+  } | null>(null);
+
+  // Extracted data
+  const [companyName, setCompanyName] = useState('Tally Institutional Unit');
+  const [rawLedgers, setRawLedgers] = useState<ParsedTallyLedger[]>([]);
+  const [rawVouchers, setRawVouchers] = useState<ParsedTallyVoucher[]>([]);
+  const [mappedLedgers, setMappedLedgers] = useState<ParsedTallyLedger[]>([]);
+  const [validatedVouchers, setValidatedVouchers] = useState<ParsedTallyVoucher[]>([]);
+  const [validationStats, setValidationStats] = useState<{
+    validCount: number;
+    unbalancedCount: number;
+    duplicateCount: number;
+    unmappedCount: number;
+    totalDebitSum: number;
+    totalCreditSum: number;
+  }>({
+    validCount: 0,
+    unbalancedCount: 0,
+    duplicateCount: 0,
+    unmappedCount: 0,
+    totalDebitSum: 0,
+    totalCreditSum: 0,
   });
-  const [endDate, setEndDate] = useState(() => {
-    const now = new Date();
-    return toISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-  });
-  const [financialYear, setFinancialYear] = useState(() => getFinancialYear(new Date()));
+
+  // Table filters & searches
+  const [voucherSearch, setVoucherSearch] = useState('');
+  const [voucherTypeFilter, setVoucherTypeFilter] = useState('ALL');
+  const [ledgerSearch, setLedgerSearch] = useState('');
+  const [ledgerMappingFilter, setLedgerMappingFilter] = useState<'ALL' | 'UNMAPPED' | 'MAPPED' | 'PROPOSED'>('ALL');
+  const [validationFilter, setValidationFilter] = useState<'ALL' | 'VALID' | 'ISSUES'>('ALL');
+
+  // Posting & Commit state
+  const [isPostingBatch, setIsPostingBatch] = useState(false);
+  const [postedBatchResult, setPostedBatchResult] = useState<{
+    batchId: string;
+    postedCount: number;
+    message: string;
+  } | null>(null);
+
+  // Import Batches History & Rollback
+  const [importBatches, setImportBatches] = useState<TallyImportBatch[]>([]);
+  const [rollbackBatchTarget, setRollbackBatchTarget] = useState<TallyImportBatch | null>(null);
+  const [isRollingBack, setIsRollingBack] = useState(false);
+
+  // Accounts & Existing Records
+  const [existingAccounts, setExistingAccounts] = useState(() => getStoredAccounts());
+  const [existingDayBook, setExistingDayBook] = useState(() => getStoredDayBook());
+  const [existingJVs, setExistingJVs] = useState(() => getStoredJournalVouchers());
+
+  // Reload records
+  const refreshRecords = () => {
+    setExistingAccounts(getStoredAccounts());
+    setExistingDayBook(getStoredDayBook());
+    setExistingJVs(getStoredJournalVouchers());
+    setImportBatches(getStoredTallyBatches());
+  };
+
+  useEffect(() => {
+    refreshRecords();
+  }, []);
+
   const financialYearOptions = useMemo(() => {
     const currentStartYear = Number(getFinancialYear(new Date()).slice(0, 4));
-    return Array.from({ length: 5 }, (_, index) => {
-      const startYear = currentStartYear - 2 + index;
+    return Array.from({ length: 6 }, (_, index) => {
+      const startYear = currentStartYear - 3 + index;
       return `${startYear}-${String(startYear + 1).slice(-2)}`;
     });
   }, []);
 
-  // Direct Live Tally Connection Settings
+  // =========================================================================
+  // FILE SELECTION & FORMAT DETECTION
+  // =========================================================================
+  const handleProcessFile = async (file: File) => {
+    setCurrentFile(file);
+    setIsAnalyzingFile(true);
+    setAnalysisResult(null);
+
+    try {
+      const result = await detectAndAnalyzeTallyFile(file);
+      setAnalysisResult(result);
+
+      if (result.canDirectImport) {
+        if (result.extractedXml) {
+          const parsed = parseTallyXml(result.extractedXml);
+          setCompanyName(parsed.companyName || file.name.replace(/\.[^/.]+$/, ''));
+          setRawLedgers(parsed.ledgers);
+          setRawVouchers(parsed.vouchers);
+        } else if (result.extractedExcelData) {
+          const parsed = parseExcelTallyData(result.extractedExcelData, file.name.replace(/\.[^/.]+$/, ''));
+          setCompanyName(file.name.replace(/\.[^/.]+$/, ''));
+          setRawLedgers(parsed.ledgers);
+          setRawVouchers(parsed.vouchers);
+        }
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'File Analysis Failed',
+        description: err.message || 'Could not analyze file structure.',
+      });
+    } finally {
+      setIsAnalyzingFile(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleProcessFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  // Proceed to Step 2: Preview
+  const handleProceedToPreview = () => {
+    if (!analysisResult?.canDirectImport) return;
+    setImportStep(2);
+  };
+
+  // Proceed to Step 3: Mapping
+  const handleProceedToMapping = () => {
+    const mapped = autoMapTallyLedgers(rawLedgers, existingAccounts);
+    setMappedLedgers(mapped);
+    setImportStep(3);
+  };
+
+  // Change individual ledger mapping
+  const handleUpdateMapping = (ledgerId: string, accountId: string) => {
+    setMappedLedgers(prev => prev.map(l => {
+      if (l.id !== ledgerId) return l;
+      if (accountId === 'NEW_PROPOSED_HEAD') {
+        return {
+          ...l,
+          mappedAccountId: undefined,
+          mappedAccountName: l.tallyName,
+          mappedAccountCode: 'Auto-Assign',
+          confidence: 100,
+          matchType: 'manual',
+          isNewAccountProposed: true,
+        };
+      }
+      const acc = existingAccounts.find(a => a.id === accountId);
+      return {
+        ...l,
+        mappedAccountId: acc?.id,
+        mappedAccountName: acc?.name,
+        mappedAccountCode: acc?.code,
+        confidence: 100,
+        matchType: 'manual',
+        isNewAccountProposed: false,
+      };
+    }));
+  };
+
+  // Bulk action: propose all unmapped as new heads
+  const handleProposeAllUnmapped = () => {
+    setMappedLedgers(prev => prev.map(l => {
+      if (!l.mappedAccountId) {
+        return {
+          ...l,
+          mappedAccountId: undefined,
+          mappedAccountName: l.tallyName,
+          mappedAccountCode: 'Auto-Assign',
+          confidence: 100,
+          matchType: 'manual',
+          isNewAccountProposed: true,
+        };
+      }
+      return l;
+    }));
+    toast({
+      title: 'Auto-Created Proposal',
+      description: 'All unmapped Tally ledgers have been queued to be created in your Chart of Accounts upon commit.',
+    });
+  };
+
+  // Proceed to Step 4: Validation & Reconciliation
+  const handleProceedToValidation = () => {
+    const lMap = new Map<string, ParsedTallyLedger>();
+    mappedLedgers.forEach(l => lMap.set(l.tallyName.toLowerCase(), l));
+
+    const valResult = validateTallyVouchers(
+      rawVouchers,
+      lMap,
+      selectedFinancialYear,
+      existingDayBook,
+      existingJVs
+    );
+
+    setValidatedVouchers(valResult.validatedVouchers);
+    setValidationStats({
+      validCount: valResult.validCount,
+      unbalancedCount: valResult.unbalancedCount,
+      duplicateCount: valResult.duplicateCount,
+      unmappedCount: valResult.unmappedCount,
+      totalDebitSum: valResult.totalDebitSum,
+      totalCreditSum: valResult.totalCreditSum,
+    });
+    setImportStep(4);
+  };
+
+  // Export Reconciliation Report as CSV
+  const handleDownloadReconciliationCsv = () => {
+    const headers = ['Voucher Number', 'Date', 'Type', 'Status', 'Debit Total', 'Credit Total', 'Variance', 'Validation Message', 'Narration'];
+    const rows = validatedVouchers.map(v => [
+      `"${v.voucherNumber}"`,
+      v.date,
+      v.voucherType,
+      v.validationStatus,
+      v.totalDebit,
+      v.totalCredit,
+      v.variance,
+      `"${v.validationMessage || ''}"`,
+      `"${v.narration.replace(/"/g, '""')}"`,
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `SGPC_Tally_Reconciliation_Report_${selectedFinancialYear}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Proceed to Step 5: Final Review & Commit
+  const handleCommitBatch = async () => {
+    setIsPostingBatch(true);
+    try {
+      const res = await commitTallyImportBatch({
+        vouchers: validatedVouchers,
+        ledgers: mappedLedgers,
+        companyName,
+        sourceFileName: currentFile?.name || 'Live Tally Sync',
+        financialYear: selectedFinancialYear,
+        formatType: analysisResult?.format || 'TALLY_XML',
+        currentBranchId: currentUserProfile?.branchId || undefined,
+        currentUserName: currentUserProfile?.name || 'Administrator',
+        importMode,
+      });
+
+      if (res.success) {
+        setPostedBatchResult(res);
+        refreshRecords();
+        setImportStep(5);
+        toast({
+          title: 'Batch Posted Successfully! 🟢',
+          description: `${res.postedCount} vouchers committed to General Ledger & DayBook.`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Posting Failed',
+          description: res.message,
+        });
+      }
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Commit Error',
+        description: e.message || 'Unexpected failure posting batch to accounting ledger.',
+      });
+    } finally {
+      setIsPostingBatch(false);
+    }
+  };
+
+  // Rollback Action
+  const handleExecuteRollback = () => {
+    if (!rollbackBatchTarget) return;
+    setIsRollingBack(true);
+    try {
+      const res = rollbackTallyImportBatch(rollbackBatchTarget.id, currentUserProfile?.name || 'Admin Auditor');
+      if (res.success) {
+        toast({
+          title: 'Batch Rolled Back 🔄',
+          description: res.message,
+        });
+        refreshRecords();
+        setRollbackBatchTarget(null);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Rollback Denied',
+          description: res.message,
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Rollback Error',
+        description: err.message,
+      });
+    } finally {
+      setIsRollingBack(false);
+    }
+  };
+
+  // Reset workflow
+  const handleResetWorkflow = () => {
+    setImportStep(1);
+    setCurrentFile(null);
+    setAnalysisResult(null);
+    setRawLedgers([]);
+    setRawVouchers([]);
+    setMappedLedgers([]);
+    setValidatedVouchers([]);
+    setPostedBatchResult(null);
+  };
+
+  // =========================================================================
+  // LIVE TALLY GATEWAY (ODBC / XML PORT 9000)
+  // =========================================================================
   const [tallyHost, setTallyHost] = useState('127.0.0.1');
   const [tallyPort, setTallyPort] = useState('9000');
   const [isTestingConnection, setIsTestingConnection] = useState(false);
@@ -92,72 +451,120 @@ export default function TallyIntegrationPage() {
     message?: string;
     error?: string;
   }>({ tested: false, connected: false });
-  
+  const [isFetchingLive, setIsFetchingLive] = useState(false);
   const [isPushingLive, setIsPushingLive] = useState(false);
   const [livePushResult, setLivePushResult] = useState<any>(null);
+
+  // Test Ping
+  const handleTestTallyPing = async () => {
+    setIsTestingConnection(true);
+    setConnectionStatus({ tested: false, connected: false });
+    const targetHost = tallyHost.trim() || '127.0.0.1';
+    const targetPort = Number(tallyPort) || 9000;
+
+    try {
+      const res = await fetch('/api/tally', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'ping', host: targetHost, port: targetPort }),
+      });
+      const data = await res.json();
+      if (data.connected) {
+        setConnectionStatus({ tested: true, connected: true, message: data.message });
+        toast({ title: 'TallyPrime Online 🟢', description: `XML Server active on port ${targetPort}.` });
+      } else {
+        setConnectionStatus({ tested: true, connected: false, error: data.error || data.hint });
+        toast({ variant: 'destructive', title: 'Tally Offline', description: data.error || 'Port 9000 unreachable.' });
+      }
+    } catch (e: any) {
+      setConnectionStatus({ tested: true, connected: false, error: e.message });
+    } finally {
+      setIsTestingConnection(false);
+    }
+  };
+
+  // Pull All Data Directly from Live Tally
+  const handleFetchAllFromTally = async () => {
+    setIsFetchingLive(true);
+    const targetHost = tallyHost.trim() || '127.0.0.1';
+    const targetPort = Number(tallyPort) || 9000;
+
+    try {
+      const dates = getFinancialYearDates(selectedFinancialYear);
+      const res = await fetch('/api/tally', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'fetch_vouchers',
+          host: targetHost,
+          port: targetPort,
+          fromDate: dates.start,
+          toDate: dates.end,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success && data.xml) {
+        const parsed = parseTallyXml(data.xml);
+        setCompanyName(parsed.companyName || 'TallyPrime Live Company');
+        setRawLedgers(parsed.ledgers);
+        setRawVouchers(parsed.vouchers);
+        setAnalysisResult({
+          format: 'TALLY_XML',
+          title: 'Live TallyPrime XML Stream',
+          summary: `Directly fetched ${parsed.vouchers.length} vouchers and ${parsed.ledgers.length} ledgers from ${targetHost}:${targetPort}.`,
+          canDirectImport: true,
+          extractedXml: data.xml,
+        });
+        setActiveTab('import');
+        setImportStep(2);
+        toast({
+          title: 'Live Data Loaded! 🟢',
+          description: `Extracted ${parsed.vouchers.length} vouchers from live Tally connection.`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Live Fetch Failed',
+          description: data.error || 'Could not fetch accounting vouchers from Tally.',
+        });
+      }
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Connection Error',
+        description: e.message || 'Failed communicating with local Tally XML gateway.',
+      });
+    } finally {
+      setIsFetchingLive(false);
+    }
+  };
+
+  // =========================================================================
+  // REVERSE EXPORT: SGPC TO TALLY XML GENERATOR
+  // =========================================================================
+  const [exportScope, setExportScope] = useState<'ALL' | 'JV' | 'DAYBOOK' | 'MASTERS'>('ALL');
+  const [exportStartDate, setExportStartDate] = useState(() => {
+    const now = new Date();
+    return toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
+  });
+  const [exportEndDate, setExportEndDate] = useState(() => {
+    const now = new Date();
+    return toISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  });
   const [isCopied, setIsCopied] = useState(false);
 
-  // Stored Records
-  const jvs = useMemo(() => getStoredJournalVouchers(), []);
-  const dayBook = useMemo(() => getStoredDayBook(), []);
-  const accounts = useMemo(() => getStoredAccounts(), []);
-
-  // Filter Vouchers by Date
-  const filteredJvs = useMemo(
-    () => jvs.filter(jv => (!startDate || jv.date >= startDate) && (!endDate || jv.date <= endDate)),
-    [jvs, startDate, endDate]
+  const filteredExportJVs = useMemo(
+    () => existingJVs.filter(jv => (!exportStartDate || jv.date >= exportStartDate) && (!exportEndDate || jv.date <= exportEndDate)),
+    [existingJVs, exportStartDate, exportEndDate]
+  );
+  const filteredExportDayBook = useMemo(
+    () => existingDayBook.filter(d => (!exportStartDate || d.date >= exportStartDate) && (!exportEndDate || d.date <= exportEndDate)),
+    [existingDayBook, exportStartDate, exportEndDate]
   );
 
-  const filteredDayBook = useMemo(
-    () => dayBook.filter(d => (!startDate || d.date >= startDate) && (!endDate || d.date <= endDate)),
-    [dayBook, startDate, endDate]
-  );
-
-  // Generate Tally Masters Ledger XML
-  const mastersXml = useMemo(() => {
-    const ledgers = new Map<string, { name: string; parent: string; openingBalance?: number; balanceType?: 'Dr' | 'Cr'; details?: string }>();
-    const addLedger = (name: string | undefined, parent: string, details?: string, openingBalance?: number, balanceType?: 'Dr' | 'Cr') => {
-      const cleanName = String(name || '').trim();
-      if (!cleanName || ledgers.has(cleanName.toLowerCase())) return;
-      ledgers.set(cleanName.toLowerCase(), { name: cleanName, parent, details, openingBalance, balanceType });
-    };
-
-    accounts.forEach(acc => {
-      const parentGroup = acc.category === 'Asset' ? 'Current Assets' 
-        : acc.category === 'Liability' ? 'Current Liabilities'
-        : acc.category === 'Income' ? 'Direct Incomes' : acc.category === 'Equity' ? 'Capital Account' : 'Direct Expenses';
-      addLedger(acc.name, parentGroup, acc.description, acc.openingBalance, acc.balanceType);
-    });
-    parties.forEach(party => {
-      const parent = party.nature === 'Income' ? 'Direct Incomes' : party.nature === 'Expense' ? 'Direct Expenses' : 'Sundry Creditors';
-      addLedger(party.name, parent, [party.type, party.email, party.phoneNumber, party.gstin, party.pan].filter(Boolean).join(' | '));
-    });
-    employees.forEach(employee => {
-      addLedger(employee.name, 'Staff Payables', [employee.designation, employee.employeeId || employee.empCode, employee.branchCode].filter(Boolean).join(' | '));
-    });
-    bankDetails.forEach(bank => {
-      const suffix = bank.accountNumber ? ` (${bank.accountNumber.slice(-4)})` : '';
-      addLedger(`${bank.bankName}${suffix}`, 'Bank Accounts', [bank.accountHolderName, bank.ifscCode].filter(Boolean).join(' | '), bank.openingBalance, 'Dr');
-    });
-
-    return Array.from(ledgers.values()).map(ledger => `
-        <TALLYMESSAGE xmlns:UDF="TallyUDF">
-            <LEDGER NAME="${escapeXml(ledger.name)}" ACTION="Create">
-                <NAME>${escapeXml(ledger.name)}</NAME>
-                <PARENT>${escapeXml(ledger.parent)}</PARENT>
-                <OPENINGBALANCE>${ledger.openingBalance ? (ledger.balanceType === 'Dr' ? `-${ledger.openingBalance}` : ledger.openingBalance) : '0'}</OPENINGBALANCE>
-                ${ledger.details ? `<LANGUAGENAME.LIST><NAME.LIST TYPE="String"><NAME>${escapeXml(ledger.details)}</NAME></NAME.LIST></LANGUAGENAME.LIST>` : ''}
-                <ISBILLWISEON>No</ISBILLWISEON>
-                <ISCOSTCENTRESON>No</ISCOSTCENTRESON>
-            </LEDGER>
-        </TALLYMESSAGE>`).join('\n');
-
-  }, [accounts, parties, employees, bankDetails]);
-
-  // Generate Comprehensive Tally XML Payload
-  const tallyXml = useMemo(() => {
-    // 1. Journal Vouchers
-    const jvXmlList = filteredJvs.map((jv, index) => {
+  const exportTallyXml = useMemo(() => {
+    const jvXmlList = filteredExportJVs.map((jv, index) => {
       const tallyDate = jv.date.replace(/-/g, '');
       const ledgerEntries = jv.entries.map(e => `
         <ALLLEDGERENTRIES.LIST>
@@ -176,15 +583,12 @@ export default function TallyIntegrationPage() {
                 <VOUCHERNUMBER>${jv.voucherNumber}</VOUCHERNUMBER>
                 <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
                 <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
-                <ISFORJOBWORKIN>No</ISFORJOBWORKIN>
-                <ALLOWCONSUMPTION>No</ALLOWCONSUMPTION>
                 ${ledgerEntries}
             </VOUCHER>
         </TALLYMESSAGE>`;
     }).join('\n');
 
-    // 2. Day Book Cash/Receipt/Payment Entries
-    const dayBookXmlList = filteredDayBook.map((dbEntry, index) => {
+    const dayBookXmlList = filteredExportDayBook.map((dbEntry, index) => {
       const tallyDate = dbEntry.date.replace(/-/g, '');
       const isReceipt = dbEntry.type === 'Receipt';
       const vchType = isReceipt ? 'Receipt' : 'Payment';
@@ -195,9 +599,9 @@ export default function TallyIntegrationPage() {
             <VOUCHER VCHTYPE="${vchType}" ACTION="Create">
                 <DATE>${tallyDate}</DATE>
                 <GUID>SGPC-DB-${dbEntry.id}-${index}</GUID>
-                <NARRATION>${dbEntry.particulars} (Mode: ${dbEntry.paymentMode})</NARRATION>
+                <NARRATION>${dbEntry.particulars}</NARRATION>
                 <VOUCHERTYPENAME>${vchType}</VOUCHERTYPENAME>
-                <VOUCHERNUMBER>${dbEntry.voucherNo}</VOUCHERNUMBER>
+                <VOUCHERNUMBER>${dbEntry.voucherNo || dbEntry.voucherNumber}</VOUCHERNUMBER>
                 <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
                 <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
                 <ALLLEDGERENTRIES.LIST>
@@ -214,26 +618,17 @@ export default function TallyIntegrationPage() {
         </TALLYMESSAGE>`;
     }).join('\n');
 
-    let bodyData = '';
-    if (selectedScope === 'MASTERS') {
-      bodyData = mastersXml;
-    } else if (selectedScope === 'JV') {
-      bodyData = jvXmlList;
-    } else if (selectedScope === 'DAYBOOK') {
-      bodyData = dayBookXmlList;
-    } else {
-      bodyData = `${jvXmlList}\n${dayBookXmlList}`;
-    }
+    let bodyData = `${jvXmlList}\n${dayBookXmlList}`;
+    if (exportScope === 'JV') bodyData = jvXmlList;
+    if (exportScope === 'DAYBOOK') bodyData = dayBookXmlList;
 
     return `<!-- SGPC Institutional SGPC Ledger - Tally Export Gateway -->
 <ENVELOPE>
-    <HEADER>
-        <TALLYREQUEST>Import Data</TALLYREQUEST>
-    </HEADER>
+    <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>
     <BODY>
         <IMPORTDATA>
             <REQUESTDESC>
-                <REPORTNAME>${selectedScope === 'MASTERS' ? 'All Masters' : 'Vouchers'}</REPORTNAME>
+                <REPORTNAME>Vouchers</REPORTNAME>
                 <STATICVARIABLES>
                     <SVCURRENTCOMPANY>${escapeXml(currentUserProfile?.branchName || 'SGPC Institutional Unit')}</SVCURRENTCOMPANY>
                 </STATICVARIABLES>
@@ -244,98 +639,21 @@ ${bodyData}
         </IMPORTDATA>
     </BODY>
 </ENVELOPE>`;
-  }, [filteredJvs, filteredDayBook, selectedScope, mastersXml, currentUserProfile, financialYear, startDate, endDate]);
+  }, [filteredExportJVs, filteredExportDayBook, exportScope, currentUserProfile]);
 
-  // Test Direct Connection to TallyPrime
-  const handleTestTallyPing = async () => {
-    setIsTestingConnection(true);
-    setConnectionStatus({ tested: false, connected: false });
-    const targetHost = tallyHost.trim() || '127.0.0.1';
-    const targetPort = Number(tallyPort) || 9000;
-
-    try {
-      // 1. Primary: Server-side proxy route (/api/tally) - eliminates browser CORS & network restrictions
-      let isOnline = false;
-      let errMsg = '';
-      let endpointUsed = `http://${targetHost}:${targetPort}`;
-
-      try {
-        const res = await fetch('/api/tally', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'ping',
-            host: targetHost,
-            port: targetPort,
-          }),
-        });
-
-        const data = await res.json();
-        if (data.connected) {
-          isOnline = true;
-          endpointUsed = data.targetUrl || `http://${data.hostUsed || targetHost}:${targetPort}`;
-        } else {
-          errMsg = data.error || data.hint || '';
-        }
-      } catch (proxyErr: any) {
-        errMsg = proxyErr.message;
-      }
-
-      // 2. Client-side direct browser fallback if proxy failed (e.g. running standalone client)
-      if (!isOnline && typeof window !== 'undefined') {
-        try {
-          const directPing = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Trial Balance</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
-          const directRes = await fetch(`http://${targetHost}:${targetPort}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/xml;charset=utf-8' },
-            body: directPing,
-          });
-          if (directRes.ok) {
-            isOnline = true;
-            endpointUsed = `http://${targetHost}:${targetPort}`;
-          }
-        } catch (_) {}
-      }
-
-      if (isOnline) {
-        setConnectionStatus({
-          tested: true,
-          connected: true,
-          message: `Connected to TallyPrime (${endpointUsed})`,
-        });
-        toast({
-          title: 'TallyPrime Online! 🟢',
-          description: `Direct XML server responding on port ${targetPort}. Ready for live sync.`,
-        });
-      } else {
-        setConnectionStatus({
-          tested: true,
-          connected: false,
-          error: errMsg || `Could not connect to TallyPrime on port ${targetPort}`,
-        });
-        toast({
-          variant: 'destructive',
-          title: 'Tally Connection Failed',
-          description: `Port ${targetPort} is unreachable. Ensure TallyPrime is open with Connectivity Port ${targetPort} enabled.`,
-        });
-      }
-    } catch (e: any) {
-      setConnectionStatus({
-        tested: true,
-        connected: false,
-        error: e.message,
-      });
-      toast({
-        variant: 'destructive',
-        title: 'Connection Error',
-        description: e.message,
-      });
-    } finally {
-      setIsTestingConnection(false);
-    }
+  const handleDownloadExportXml = () => {
+    const blob = new Blob([exportTallyXml], { type: 'application/xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `SGPC_To_Tally_${exportScope}_${exportStartDate}_to_${exportEndDate}.xml`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast({ title: 'Tally XML Downloaded', description: 'File ready for Gateway of Tally import.' });
   };
 
-  // Direct Live Push to TallyPrime
   const handlePushLiveToTally = async () => {
     setIsPushingLive(true);
     setLivePushResult(null);
@@ -343,53 +661,28 @@ ${bodyData}
     const targetPort = Number(tallyPort) || 9000;
 
     try {
-      let pushData: any = null;
-
-      // 1. Try server-side proxy
-      try {
-        const res = await fetch('/api/tally', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'push',
-            host: targetHost,
-            port: targetPort,
-            xmlPayload: tallyXml,
-          }),
-        });
-        pushData = await res.json();
-      } catch (proxyErr: any) {
-        console.warn('Proxy push notice:', proxyErr);
-      }
-
-      // 2. Direct browser fallback if proxy failed
-      if ((!pushData || !pushData.success) && typeof window !== 'undefined') {
-        try {
-          const directRes = await fetch(`http://${targetHost}:${targetPort}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/xml;charset=utf-8' },
-            body: tallyXml,
-          });
-          const directText = await directRes.text();
-          pushData = {
-            success: directRes.ok && (directText.includes('<CREATED>') || !directText.includes('<LINEERROR>')),
-            targetUrl: `http://${targetHost}:${targetPort}`,
-            rawResponse: directText,
-          };
-        } catch (_) {}
-      }
-
+      const res = await fetch('/api/tally', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'push',
+          host: targetHost,
+          port: targetPort,
+          xmlPayload: exportTallyXml,
+        }),
+      });
+      const pushData = await res.json();
       setLivePushResult(pushData);
       if (pushData && pushData.success) {
         toast({
-          title: 'TallyPrime Synced Successfully! 🟢',
-          description: `Vouchers and ledgers posted directly into your Tally company.`,
+          title: 'Tally Synced Successfully! 🟢',
+          description: `Vouchers created in your active Tally company.`,
         });
       } else {
         toast({
           variant: 'destructive',
-          title: 'Tally Push Notice',
-          description: pushData?.error || 'Check response log below for Tally compiler message.',
+          title: 'Tally Push Error',
+          description: pushData?.error || 'Check response monitor for details.',
         });
       }
     } catch (e: any) {
@@ -403,117 +696,1265 @@ ${bodyData}
     }
   };
 
-  const handleDownloadXml = () => {
-    const blob = new Blob([tallyXml], { type: 'application/xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `SGPC_Tally_${selectedScope}_${financialYear}_${startDate}_to_${endDate}.xml`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast({ title: 'Tally XML Downloaded', description: 'File ready for Gateway of Tally import.' });
-  };
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(tallyXml);
-    setIsCopied(true);
-    toast({ title: 'XML Copied', description: 'Tally payload copied to clipboard.' });
-    setTimeout(() => setIsCopied(false), 2000);
-  };
-
   return (
-    <div className="space-y-6 text-slate-900 pb-16 animate-in fade-in duration-500">
-      {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
+    <div className="space-y-6 text-slate-900 pb-20 animate-in fade-in duration-500">
+      {/* HEADER SECTION */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shadow-inner text-xl">
+            <div className="h-12 w-12 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shadow-inner text-2xl border border-amber-500/30">
               ੴ
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
-                  TallyPrime Interactive Gateway
+                  Tally Import & Integration Centre
                 </h1>
-                <Badge className="bg-orange-600 text-white font-mono text-[9px] uppercase px-2 py-0.5">
-                  Live Sync + XML Bridge
+                <Badge className="bg-orange-600 text-white font-mono text-[10px] uppercase px-2.5 py-0.5 shadow-sm">
+                  Accounting Engine v3.0
+                </Badge>
+                <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50/50 font-bold text-[10px]">
+                  Zero Balance Variance Loss
                 </Badge>
               </div>
-              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
-                ਟੈਲੀ ਪ੍ਰਾਈਮ ਸਿੰਕ • Real-Time Interactive Integration with TallyPrime & Tally ERP 9
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                ਟੈਲੀ ਇੰਪੋਰਟ ਸੈਂਟਰ • End-to-End Extraction, Ledger Mapping, Reconciliation & Audit-Safe Rollback
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        {/* Global Quick Action Buttons */}
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
-            onClick={handleDownloadXml}
+            onClick={() => {
+              downloadTallyImportTemplate('DAYBOOK');
+              toast({ title: 'Template Downloaded', description: 'DayBook Excel template ready for entry.' });
+            }}
             variant="outline"
-            className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider border-slate-300 shadow-sm"
+            size="sm"
+            className="h-9 px-3 rounded-xl font-bold text-xs uppercase border-slate-300 shadow-sm"
           >
-            <Download className="h-4 w-4 mr-2" /> Download XML
+            <Download className="h-3.5 w-3.5 mr-1.5 text-orange-600" />
+            DayBook Template
           </Button>
+
           <Button
-            onClick={handlePushLiveToTally}
-            disabled={isPushingLive}
-            className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
+            onClick={() => setActiveTab('live')}
+            variant="outline"
+            size="sm"
+            className="h-9 px-3 rounded-xl font-bold text-xs uppercase border-orange-300 text-orange-700 hover:bg-orange-50 shadow-sm"
           >
-            {isPushingLive ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Radio className="h-4 w-4 mr-2" />}
-            Direct Push to Tally
+            <Radio className="h-3.5 w-3.5 mr-1.5 text-orange-600 animate-pulse" />
+            Live Tally Port 9000
           </Button>
+
+          {importStep > 1 && (
+            <Button
+              onClick={handleResetWorkflow}
+              variant="ghost"
+              size="sm"
+              className="h-9 px-3 rounded-xl font-bold text-xs text-rose-600 hover:bg-rose-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+              Reset Workflow
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* INTERACTIVE MODE TABS */}
-      <Tabs defaultValue="direct" className="space-y-6">
-        <TabsList className="bg-slate-100 p-1 rounded-2xl border">
-          <TabsTrigger value="direct" className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm">
-            <Radio className="h-3.5 w-3.5 mr-2" /> Live Direct Connection (Port 9000)
+      {/* TOP-LEVEL NAVIGATION TABS */}
+      <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
+        <TabsList className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80 flex flex-wrap gap-1">
+          <TabsTrigger
+            value="import"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <UploadCloud className="h-4 w-4 mr-2" />
+            Tally Import Centre
           </TabsTrigger>
-          <TabsTrigger value="file" className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm">
-            <FileSpreadsheet className="h-3.5 w-3.5 mr-2" /> XML File Import / Export
+          <TabsTrigger
+            value="history"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <History className="h-4 w-4 mr-2" />
+            Import History & Rollback ({importBatches.length})
           </TabsTrigger>
-          <TabsTrigger value="guide" className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm">
-            <HelpCircle className="h-3.5 w-3.5 mr-2" /> TallyPrime Setup Guide
+          <TabsTrigger
+            value="live"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <Radio className="h-4 w-4 mr-2" />
+            Live Tally Gateway (ODBC/XML)
+          </TabsTrigger>
+          <TabsTrigger
+            value="templates"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <HelpCircle className="h-4 w-4 mr-2" />
+            Templates & Tally Export Guide
+          </TabsTrigger>
+          <TabsTrigger
+            value="export"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <FileCode className="h-4 w-4 mr-2" />
+            Export SGPC to Tally XML
           </TabsTrigger>
         </TabsList>
 
-        {/* TAB 1: LIVE DIRECT CONNECTION */}
-        <TabsContent value="direct" className="space-y-6 m-0">
+        {/* =========================================================================
+            TAB 1: GUIDED TALLY IMPORT CENTRE WORKFLOW
+           ========================================================================= */}
+        <TabsContent value="import" className="space-y-6 m-0">
+          {/* STEPPER PROGRESS BAR */}
+          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              {[
+                { step: 1, title: 'Upload & Detect', desc: 'Binary/XML/Excel inspection' },
+                { step: 2, title: 'Preview & Extract', desc: 'Vouchers & Master Heads' },
+                { step: 3, title: 'Ledger Mapping', desc: 'Chart of Accounts linkage' },
+                { step: 4, title: 'Validation & BRS', desc: 'Debit/Credit & duplicates' },
+                { step: 5, title: 'Commit & Post', desc: 'Atomic General Ledger post' },
+              ].map(s => {
+                const isActive = importStep === s.step;
+                const isPassed = importStep > s.step;
+                return (
+                  <div
+                    key={s.step}
+                    className={`p-3 rounded-2xl border transition-all ${
+                      isActive
+                        ? 'bg-orange-50/80 border-orange-500 shadow-sm ring-1 ring-orange-400'
+                        : isPassed
+                        ? 'bg-emerald-50/50 border-emerald-300 text-emerald-950'
+                        : 'bg-slate-50 border-slate-200 text-slate-400 opacity-70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <div
+                        className={`h-6 w-6 rounded-full flex items-center justify-center font-bold text-xs ${
+                          isActive
+                            ? 'bg-orange-600 text-white'
+                            : isPassed
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {isPassed ? <Check className="h-3.5 w-3.5" /> : s.step}
+                      </div>
+                      <span className={`text-xs font-black uppercase tracking-tight ${isActive ? 'text-orange-950' : ''}`}>
+                        {s.title}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-1 truncate pl-8">{s.desc}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* -------------------------------------------------------------
+              STAGE 1: FILE UPLOAD & HONEST FORMAT DETECTION
+             ------------------------------------------------------------- */}
+          {importStep === 1 && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column: Upload Dropzone & Controls */}
+              <div className="lg:col-span-2 space-y-6">
+                <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                  <CardHeader className="p-5 pb-3 border-b bg-slate-50">
+                    <CardTitle className="text-base font-black uppercase text-slate-900 flex items-center gap-2">
+                      <UploadCloud className="h-5 w-5 text-orange-600" />
+                      Upload Tally Accounting Archive or Export
+                    </CardTitle>
+                    <CardDescription className="text-xs font-medium">
+                      Accepts <code>.zip</code> (Tally company backup folders), <code>.xml</code> (Tally Prime/ERP9 exports), and <code>.xlsx / .xls / .csv</code> (Spreadsheet DayBooks).
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6 space-y-6">
+                    {/* DROPZONE */}
+                    <div
+                      onDragOver={e => {
+                        e.preventDefault();
+                        setDragOver(true);
+                      }}
+                      onDragLeave={() => setDragOver(false)}
+                      onDrop={handleDrop}
+                      className={`border-2 border-dashed rounded-3xl p-8 text-center transition-all cursor-pointer ${
+                        dragOver
+                          ? 'border-orange-500 bg-orange-50/70 scale-[0.99]'
+                          : 'border-slate-300 hover:border-orange-400 hover:bg-slate-50/60'
+                      }`}
+                      onClick={() => document.getElementById('tally-file-input')?.click()}
+                    >
+                      <input
+                        id="tally-file-input"
+                        type="file"
+                        accept=".zip,.xml,.xlsx,.xls,.csv"
+                        className="hidden"
+                        onChange={e => {
+                          if (e.target.files && e.target.files[0]) {
+                            handleProcessFile(e.target.files[0]);
+                          }
+                        }}
+                      />
+                      <div className="h-16 w-16 mx-auto rounded-3xl bg-orange-500/10 text-orange-600 flex items-center justify-center mb-3">
+                        {isAnalyzingFile ? (
+                          <Loader2 className="h-8 w-8 animate-spin" />
+                        ) : (
+                          <UploadCloud className="h-8 w-8" />
+                        )}
+                      </div>
+                      <p className="font-black text-sm text-slate-800 uppercase tracking-tight">
+                        {isAnalyzingFile ? 'Deeply Inspecting Tally Data Structure...' : 'Drag & Drop your Tally ZIP, XML, or Excel file here'}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        or click to browse from your computer (e.g. <code>010000.zip</code>)
+                      </p>
+                      <div className="flex items-center justify-center gap-2 mt-4">
+                        <Badge variant="outline" className="font-mono text-[9px]">ZIP (Tally Backups)</Badge>
+                        <Badge variant="outline" className="font-mono text-[9px]">XML (TallyPrime Masters & Vouchers)</Badge>
+                        <Badge variant="outline" className="font-mono text-[9px]">XLSX / CSV (DayBook Sheets)</Badge>
+                      </div>
+                    </div>
+
+                    {/* CONFIGURATION SELECTORS */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Target Branch</Label>
+                        <Input
+                          value={targetBranch}
+                          onChange={e => setTargetBranch(e.target.value)}
+                          placeholder="Main Campus"
+                          className="h-10 rounded-xl font-bold text-xs"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Accounting Financial Year</Label>
+                        <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
+                          <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {financialYearOptions.map(fy => (
+                              <SelectItem key={fy} value={fy}>{fy}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Import Mode</Label>
+                        <Select value={importMode} onValueChange={(v: any) => setImportMode(v)}>
+                          <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="HISTORICAL_TRANSACTIONS">Historical Transactions & Vouchers</SelectItem>
+                            <SelectItem value="OPENING_BALANCES_ONLY">Opening Balances Only</SelectItem>
+                            <SelectItem value="BOTH">Both (Opening Balances + Vouchers)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* DETECTION RESULT DISPLAY */}
+                {analysisResult && (
+                  <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    {/* SCENARIO A: PROPRIETARY TALLY BINARY BACKUP (010000.zip) */}
+                    {analysisResult.format === 'TALLY_PROPRIETARY_BACKUP' && analysisResult.binaryMetadata && (
+                      <Card className="rounded-3xl border-amber-400 bg-gradient-to-br from-amber-50/90 via-white to-orange-50/50 shadow-md overflow-hidden">
+                        <div className="p-6 space-y-6">
+                          {/* Alert Header */}
+                          <div className="flex items-start gap-4">
+                            <div className="h-12 w-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                              <FolderArchive className="h-6 w-6" />
+                            </div>
+                            <div className="space-y-1 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-lg font-black uppercase tracking-tight text-amber-950">
+                                  TallyPrime Proprietary Company Database Detected
+                                </h3>
+                                <Badge className="bg-amber-600 text-white font-mono text-[9px] uppercase">
+                                  Release 1800 Series
+                                </Badge>
+                              </div>
+                              <p className="text-xs font-semibold text-amber-900 leading-relaxed">
+                                {analysisResult.summary}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Extracted Authentic Metadata Grid */}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-white border border-amber-200/80 shadow-sm text-xs">
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">Institution Name</p>
+                              <p className="font-black text-slate-900 mt-0.5 truncate" title={analysisResult.binaryMetadata.companyName}>
+                                {analysisResult.binaryMetadata.companyName}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">Tally Company Code</p>
+                              <p className="font-black text-slate-900 mt-0.5 font-mono">
+                                #{analysisResult.binaryMetadata.companyNumber}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">In-charge / Contact</p>
+                              <p className="font-black text-slate-900 mt-0.5">
+                                {analysisResult.binaryMetadata.contactPerson || 'N/A'}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">Phone Number</p>
+                              <p className="font-black text-slate-900 mt-0.5 font-mono">
+                                {analysisResult.binaryMetadata.phone || 'N/A'}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">Registered Email</p>
+                              <p className="font-black text-slate-900 mt-0.5 font-mono truncate" title={analysisResult.binaryMetadata.email}>
+                                {analysisResult.binaryMetadata.email || 'N/A'}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">Database Files</p>
+                              <p className="font-black text-slate-900 mt-0.5 font-mono">
+                                {analysisResult.binaryMetadata.fileCount} C-ISAM files ({(analysisResult.binaryMetadata.totalSizeBytes / (1024 * 1024)).toFixed(2)} MB)
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Technical Honesty Note */}
+                          <div className="p-4 rounded-2xl bg-amber-100/70 border border-amber-300 text-amber-950 text-xs space-y-2">
+                            <div className="flex items-center gap-2 font-black uppercase tracking-wider text-[11px] text-amber-900">
+                              <ShieldCheck className="h-4 w-4 text-amber-800" />
+                              Honest Financial Integrity Notice
+                            </div>
+                            <p className="leading-relaxed">
+                              {analysisResult.binaryMetadata.explanation}
+                            </p>
+                            <p className="font-semibold text-amber-900">
+                              SGPC Ledger enforces strict zero-loss balance integrity and will not guess or corrupt your records by pretending to decode compiled binary tables directly. Choose one of the 3 validated pathways below:
+                            </p>
+                          </div>
+
+                          {/* 3 Actionable Pathways */}
+                          <div className="space-y-3">
+                            <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                              Recommended Conversion Pathways:
+                            </h4>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              {/* Option 1: Live Tally Stream */}
+                              <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between">
+                                <div>
+                                  <div className="flex items-center gap-2 text-xs font-black text-orange-600">
+                                    <Radio className="h-4 w-4" /> Option 1: 1-Click Live
+                                  </div>
+                                  <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                                    Open TallyPrime on port 9000 with company <code>{analysisResult.binaryMetadata.companyNumber}</code> open, then fetch records over the local XML server.
+                                  </p>
+                                </div>
+                                <Button
+                                  onClick={handleFetchAllFromTally}
+                                  disabled={isFetchingLive}
+                                  className="w-full h-9 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white"
+                                >
+                                  {isFetchingLive ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Radio className="h-3.5 w-3.5 mr-1.5" />}
+                                  Fetch from Tally
+                                </Button>
+                              </div>
+
+                              {/* Option 2: 2-Minute XML Export */}
+                              <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between">
+                                <div>
+                                  <div className="flex items-center gap-2 text-xs font-black text-blue-600">
+                                    <FileCode className="h-4 w-4" /> Option 2: XML Export
+                                  </div>
+                                  <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                                    In Tally, press <strong>Alt + E &rarr; Transactions / Masters &rarr; XML</strong> and drop the generated XML file here.
+                                  </p>
+                                </div>
+                                <Button
+                                  onClick={() => setActiveTab('templates')}
+                                  variant="outline"
+                                  className="w-full h-9 rounded-xl font-black text-xs uppercase border-blue-300 text-blue-700 hover:bg-blue-50"
+                                >
+                                  <BookOpen className="h-3.5 w-3.5 mr-1.5" />
+                                  View Shortcut Guide
+                                </Button>
+                              </div>
+
+                              {/* Option 3: Excel Migration Template */}
+                              <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between">
+                                <div>
+                                  <div className="flex items-center gap-2 text-xs font-black text-emerald-600">
+                                    <FileSpreadsheet className="h-4 w-4" /> Option 3: Spreadsheet
+                                  </div>
+                                  <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                                    Download our pre-structured Excel template, copy your DayBook records, and drop the spreadsheet here.
+                                  </p>
+                                </div>
+                                <Button
+                                  onClick={() => downloadTallyImportTemplate('DAYBOOK')}
+                                  variant="outline"
+                                  className="w-full h-9 rounded-xl font-black text-xs uppercase border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                                >
+                                  <Download className="h-3.5 w-3.5 mr-1.5" />
+                                  Download Template
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    )}
+
+                    {/* SCENARIO B: SUPPORTED FORMAT (XML / EXCEL / CSV) */}
+                    {analysisResult.canDirectImport && (
+                      <Card className="rounded-3xl border-emerald-300 bg-emerald-50/60 shadow-sm overflow-hidden p-6 space-y-4">
+                        <div className="flex items-center justify-between flex-wrap gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold">
+                              <CheckCircle2 className="h-5 w-5" />
+                            </div>
+                            <div>
+                              <h4 className="font-black text-sm uppercase text-emerald-950">
+                                {analysisResult.title}
+                              </h4>
+                              <p className="text-xs text-emerald-800 font-medium">
+                                {analysisResult.summary}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge className="bg-emerald-600 text-white font-mono text-xs">
+                            Format Ready for Extraction
+                          </Badge>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-white border border-emerald-200 text-xs">
+                          <div>
+                            <span className="text-[10px] font-black uppercase text-muted-foreground">Source Company:</span>
+                            <p className="font-bold text-slate-900 mt-0.5">{companyName}</p>
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-black uppercase text-muted-foreground">Vouchers Found:</span>
+                            <p className="font-mono font-black text-slate-900 mt-0.5">{rawVouchers.length} Records</p>
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-black uppercase text-muted-foreground">Ledgers Detected:</span>
+                            <p className="font-mono font-black text-slate-900 mt-0.5">{rawLedgers.length} Heads</p>
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-black uppercase text-muted-foreground">Selected FY:</span>
+                            <p className="font-bold text-orange-600 mt-0.5">{selectedFinancialYear}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex justify-end pt-2">
+                          <Button
+                            onClick={handleProceedToPreview}
+                            className="h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
+                          >
+                            Proceed to Data Preview
+                            <ArrowRight className="h-4 w-4 ml-2" />
+                          </Button>
+                        </div>
+                      </Card>
+                    )}
+
+                    {/* SCENARIO C: CORRUPT OR UNSUPPORTED */}
+                    {analysisResult.format === 'UNSUPPORTED_OR_CORRUPT' && (
+                      <Card className="rounded-3xl border-rose-300 bg-rose-50/70 p-6 space-y-3">
+                        <div className="flex items-center gap-3">
+                          <AlertCircle className="h-6 w-6 text-rose-600 shrink-0" />
+                          <div>
+                            <h4 className="font-black text-sm uppercase text-rose-950">{analysisResult.title}</h4>
+                            <p className="text-xs text-rose-800">{analysisResult.summary}</p>
+                          </div>
+                        </div>
+                        {analysisResult.error && (
+                          <p className="text-xs font-mono bg-white p-3 rounded-xl border border-rose-200 text-rose-900">
+                            {analysisResult.error}
+                          </p>
+                        )}
+                      </Card>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column: Architectural Guidance & Specifications */}
+              <div className="space-y-6">
+                <Card className="rounded-3xl border-slate-200 shadow-sm p-6 space-y-4 bg-slate-50/50">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-orange-600" />
+                    <h3 className="font-black text-sm uppercase text-slate-900 tracking-tight">
+                      Accounting Safeguards
+                    </h3>
+                  </div>
+                  <div className="space-y-3 text-xs text-slate-600 leading-relaxed">
+                    <div className="p-3 rounded-2xl bg-white border border-slate-200 space-y-1">
+                      <p className="font-black text-slate-800 uppercase text-[10px]">Strict Debit = Credit Rule</p>
+                      <p className="text-[11px]">Unbalanced vouchers are never forcefully balanced. Mismatched records are quarantined for review.</p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-white border border-slate-200 space-y-1">
+                      <p className="font-black text-slate-800 uppercase text-[10px]">Idempotent Batch Fingerprinting</p>
+                      <p className="text-[11px]">Existing DayBook and JV voucher numbers for the same date are detected to prevent double-posting.</p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-white border border-slate-200 space-y-1">
+                      <p className="font-black text-slate-800 uppercase text-[10px]">Audit-Safe Rollback</p>
+                      <p className="text-[11px]">Every import batch is tracked with an immutable ID (`TBATCH-XXXX`). Any eligible batch can be reversed in 1-click without touching unrelated records.</p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card className="rounded-3xl border-slate-200 shadow-sm p-6 space-y-3">
+                  <h4 className="font-black text-xs uppercase text-slate-700 tracking-wider flex items-center gap-2">
+                    <Database className="h-4 w-4 text-slate-500" />
+                    Supported Accounting Entities
+                  </h4>
+                  <ul className="text-xs space-y-2 text-slate-600 font-medium">
+                    <li className="flex items-center gap-2">
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Receipt, Payment, Contra & Journal Vouchers
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Chart of Accounts (Assets, Liabilities, Income, Expenses)
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Opening Balances (Dr / Cr Preserved)
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Cash in Hand & Bank Ledger Classifications
+                    </li>
+                  </ul>
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {/* -------------------------------------------------------------
+              STAGE 2: PREVIEW & EXTRACTION INSPECTION
+             ------------------------------------------------------------- */}
+          {importStep === 2 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              {/* Summary Metrics */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Source Company</p>
+                  <p className="text-base font-black text-slate-900 mt-1 truncate" title={companyName}>{companyName}</p>
+                </Card>
+                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Vouchers Extracted</p>
+                  <p className="text-2xl font-black text-slate-900 mt-1 font-mono">{rawVouchers.length}</p>
+                </Card>
+                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Total Debit Volume</p>
+                  <p className="text-2xl font-black text-emerald-700 mt-1 font-mono">
+                    ₹{rawVouchers.reduce((s, v) => s + v.totalDebit, 0).toLocaleString('en-IN')}
+                  </p>
+                </Card>
+                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Ledgers Identified</p>
+                  <p className="text-2xl font-black text-blue-700 mt-1 font-mono">{rawLedgers.length}</p>
+                </Card>
+              </div>
+
+              {/* Table of Extracted Vouchers */}
+              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                <CardHeader className="p-5 pb-3 border-b bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base font-black uppercase text-slate-900">
+                      Extracted Voucher Registry
+                    </CardTitle>
+                    <CardDescription className="text-xs font-medium">
+                      Review parsed transactions before establishing Chart of Accounts mappings.
+                    </CardDescription>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="relative w-48">
+                      <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-muted-foreground" />
+                      <Input
+                        value={voucherSearch}
+                        onChange={e => setVoucherSearch(e.target.value)}
+                        placeholder="Search voucher..."
+                        className="h-9 pl-8 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                    <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
+                      <SelectTrigger className="h-9 w-32 rounded-xl font-bold text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ALL">All Types</SelectItem>
+                        <SelectItem value="Receipt">Receipts</SelectItem>
+                        <SelectItem value="Payment">Payments</SelectItem>
+                        <SelectItem value="Contra">Contras</SelectItem>
+                        <SelectItem value="Journal">Journals</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[420px] overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                        <tr>
+                          <th className="p-3 pl-5">Date</th>
+                          <th className="p-3">Vch No</th>
+                          <th className="p-3">Type</th>
+                          <th className="p-3">Narration / Particulars</th>
+                          <th className="p-3 text-right">Debit (₹)</th>
+                          <th className="p-3 text-right">Credit (₹)</th>
+                          <th className="p-3 text-center pr-5">Balance Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-medium">
+                        {rawVouchers
+                          .filter(v => {
+                            if (voucherTypeFilter !== 'ALL' && v.voucherType.toLowerCase() !== voucherTypeFilter.toLowerCase()) return false;
+                            if (voucherSearch) {
+                              const q = voucherSearch.toLowerCase();
+                              return v.voucherNumber.toLowerCase().includes(q) || v.narration.toLowerCase().includes(q);
+                            }
+                            return true;
+                          })
+                          .slice(0, 100)
+                          .map((v, i) => (
+                            <tr key={v.id || i} className="hover:bg-slate-50/80 transition-colors">
+                              <td className="p-3 pl-5 font-mono text-[11px] text-slate-600">{v.date}</td>
+                              <td className="p-3 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
+                              <td className="p-3">
+                                <Badge variant="outline" className="font-bold text-[10px] uppercase">
+                                  {v.voucherType}
+                                </Badge>
+                              </td>
+                              <td className="p-3 max-w-xs truncate text-slate-700" title={v.narration}>
+                                {v.narration}
+                              </td>
+                              <td className="p-3 text-right font-mono font-bold text-emerald-700">
+                                ₹{v.totalDebit.toLocaleString('en-IN')}
+                              </td>
+                              <td className="p-3 text-right font-mono font-bold text-slate-800">
+                                ₹{v.totalCredit.toLocaleString('en-IN')}
+                              </td>
+                              <td className="p-3 text-center pr-5">
+                                {v.isBalanced ? (
+                                  <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 font-mono text-[9px]">
+                                    Balanced
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-rose-100 text-rose-800 border border-rose-300 font-mono text-[9px]">
+                                    Mismatch ₹{v.variance}
+                                  </Badge>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Navigation Controls */}
+              <div className="flex items-center justify-between pt-2">
+                <Button
+                  onClick={() => setImportStep(1)}
+                  variant="outline"
+                  className="h-11 px-5 rounded-2xl font-bold text-xs uppercase"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-2" /> Back to Upload
+                </Button>
+
+                <Button
+                  onClick={handleProceedToMapping}
+                  className="h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
+                >
+                  Proceed to Ledger Mapping ({rawLedgers.length} Heads)
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* -------------------------------------------------------------
+              STAGE 3: INTELLIGENT LEDGER & MASTER MAPPING
+             ------------------------------------------------------------- */}
+          {importStep === 3 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              {/* Guidance & Bulk Actions */}
+              <Card className="rounded-3xl border-slate-200 shadow-sm p-6 bg-gradient-to-r from-orange-50/50 via-white to-amber-50/50">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-base font-black uppercase tracking-tight text-slate-900 flex items-center gap-2">
+                      <Layers className="h-5 w-5 text-orange-600" />
+                      Intelligent Chart of Accounts Mapping Engine
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
+                      Every Tally ledger must map cleanly to an SGPC Chart of Accounts Head. Exact matches (100%) and normalized matches (90%) are mapped automatically. You can manually adjust any mapping or create missing heads.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      onClick={handleProposeAllUnmapped}
+                      variant="outline"
+                      className="h-10 px-4 rounded-xl font-bold text-xs uppercase border-orange-300 text-orange-800 hover:bg-orange-50 shadow-sm"
+                    >
+                      Auto-Create Unmapped as New Heads
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Mapping Table */}
+              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                <CardHeader className="p-4 bg-slate-50 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase text-slate-800">
+                      Ledger Master Linkages ({mappedLedgers.length})
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="relative w-48">
+                      <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-muted-foreground" />
+                      <Input
+                        value={ledgerSearch}
+                        onChange={e => setLedgerSearch(e.target.value)}
+                        placeholder="Search ledger..."
+                        className="h-9 pl-8 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+
+                    <Select value={ledgerMappingFilter} onValueChange={(v: any) => setLedgerMappingFilter(v)}>
+                      <SelectTrigger className="h-9 w-36 rounded-xl font-bold text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ALL">All Ledgers</SelectItem>
+                        <SelectItem value="UNMAPPED">Unmapped Only</SelectItem>
+                        <SelectItem value="MAPPED">Mapped Only</SelectItem>
+                        <SelectItem value="PROPOSED">Proposed New</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[460px] overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                        <tr>
+                          <th className="p-3 pl-5">Tally Ledger Name</th>
+                          <th className="p-3">Tally Parent Group</th>
+                          <th className="p-3 text-center">Match Confidence</th>
+                          <th className="p-3">Target SGPC Chart of Accounts Head</th>
+                          <th className="p-3 text-right pr-5">Opening Balance</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-medium">
+                        {mappedLedgers
+                          .filter(l => {
+                            if (ledgerMappingFilter === 'UNMAPPED' && (l.mappedAccountId || l.isNewAccountProposed)) return false;
+                            if (ledgerMappingFilter === 'MAPPED' && !l.mappedAccountId) return false;
+                            if (ledgerMappingFilter === 'PROPOSED' && !l.isNewAccountProposed) return false;
+                            if (ledgerSearch) {
+                              const q = ledgerSearch.toLowerCase();
+                              return l.tallyName.toLowerCase().includes(q) || (l.mappedAccountName || '').toLowerCase().includes(q);
+                            }
+                            return true;
+                          })
+                          .map((l) => (
+                            <tr key={l.id} className="hover:bg-slate-50/80 transition-colors">
+                              <td className="p-3 pl-5 font-bold text-slate-900">
+                                {l.tallyName}
+                              </td>
+                              <td className="p-3 text-slate-600 font-mono text-[11px]">
+                                {l.tallyParent}
+                              </td>
+                              <td className="p-3 text-center">
+                                {l.confidence === 100 ? (
+                                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
+                                    100% {l.matchType}
+                                  </Badge>
+                                ) : l.confidence >= 80 ? (
+                                  <Badge className="bg-blue-100 text-blue-800 border-blue-300 font-mono text-[9px]">
+                                    {l.confidence}% {l.matchType}
+                                  </Badge>
+                                ) : l.isNewAccountProposed ? (
+                                  <Badge className="bg-purple-100 text-purple-800 border-purple-300 font-mono text-[9px]">
+                                    Proposed New Head
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-rose-100 text-rose-800 border-rose-300 font-mono text-[9px]">
+                                    Unmapped
+                                  </Badge>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                <Select
+                                  value={l.isNewAccountProposed ? 'NEW_PROPOSED_HEAD' : (l.mappedAccountId || 'UNMAPPED')}
+                                  onValueChange={(val) => handleUpdateMapping(l.id, val)}
+                                >
+                                  <SelectTrigger className="h-9 w-full min-w-[220px] rounded-xl font-bold text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="UNMAPPED" className="text-rose-600 font-bold">
+                                      -- Select Target Account Head --
+                                    </SelectItem>
+                                    <SelectItem value="NEW_PROPOSED_HEAD" className="text-purple-700 font-black">
+                                      ✨ [ + Create as New SGPC Account Head ]
+                                    </SelectItem>
+                                    {existingAccounts.map(acc => (
+                                      <SelectItem key={acc.id} value={acc.id}>
+                                        {acc.code} - {acc.name} ({acc.category})
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </td>
+                              <td className="p-3 text-right pr-5 font-mono font-bold text-slate-900">
+                                {l.openingBalance > 0 ? (
+                                  <span className={l.balanceType === 'Dr' ? 'text-emerald-700' : 'text-slate-700'}>
+                                    ₹{l.openingBalance.toLocaleString('en-IN')} {l.balanceType}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">₹0</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Navigation Controls */}
+              <div className="flex items-center justify-between pt-2">
+                <Button
+                  onClick={() => setImportStep(2)}
+                  variant="outline"
+                  className="h-11 px-5 rounded-2xl font-bold text-xs uppercase"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-2" /> Back to Preview
+                </Button>
+
+                <Button
+                  onClick={handleProceedToValidation}
+                  className="h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
+                >
+                  Proceed to Validation & Reconciliation
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* -------------------------------------------------------------
+              STAGE 4: VALIDATION & RECONCILIATION DASHBOARD
+             ------------------------------------------------------------- */}
+          {importStep === 4 && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              {/* Reconciliation Cards */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card className="rounded-3xl p-5 shadow-sm border-emerald-300 bg-emerald-50/50">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">Valid for Posting</p>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  </div>
+                  <p className="text-3xl font-black text-emerald-950 mt-1 font-mono">{validationStats.validCount}</p>
+                  <p className="text-[10px] text-emerald-700 font-semibold mt-1">Balanced & mapped vouchers</p>
+                </Card>
+
+                <Card className="rounded-3xl p-5 shadow-sm border-rose-300 bg-rose-50/50">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-black uppercase text-rose-800 tracking-wider">Unbalanced Mismatches</p>
+                    <AlertCircle className="h-4 w-4 text-rose-600" />
+                  </div>
+                  <p className="text-3xl font-black text-rose-950 mt-1 font-mono">{validationStats.unbalancedCount}</p>
+                  <p className="text-[10px] text-rose-700 font-semibold mt-1">Debit &ne; Credit (Quarantined)</p>
+                </Card>
+
+                <Card className="rounded-3xl p-5 shadow-sm border-amber-300 bg-amber-50/50">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-black uppercase text-amber-800 tracking-wider">Duplicates Detected</p>
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  </div>
+                  <p className="text-3xl font-black text-amber-950 mt-1 font-mono">{validationStats.duplicateCount}</p>
+                  <p className="text-[10px] text-amber-700 font-semibold mt-1">Already present in SGPC Books</p>
+                </Card>
+
+                <Card className="rounded-3xl p-5 shadow-sm border-slate-300 bg-white">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Trial Balance Diff</p>
+                    <PieChart className="h-4 w-4 text-slate-500" />
+                  </div>
+                  <p className="text-3xl font-black text-slate-900 mt-1 font-mono">
+                    ₹{Math.abs(validationStats.totalDebitSum - validationStats.totalCreditSum).toFixed(2)}
+                  </p>
+                  <p className="text-[10px] text-slate-500 font-semibold mt-1">Total Dr: ₹{validationStats.totalDebitSum.toLocaleString()} | Cr: ₹{validationStats.totalCreditSum.toLocaleString()}</p>
+                </Card>
+              </div>
+
+              {/* Detailed Validation Findings Table */}
+              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                <CardHeader className="p-4 bg-slate-50 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-sm font-black uppercase text-slate-900">
+                      Audit Validation Findings & Quarantine Ledger
+                    </CardTitle>
+                    <CardDescription className="text-xs font-medium">
+                      Every transaction is verified against balance equality, accounting periods, and duplicates.
+                    </CardDescription>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      onClick={handleDownloadReconciliationCsv}
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-3 rounded-xl font-bold text-xs uppercase"
+                    >
+                      <Download className="h-3.5 w-3.5 mr-1.5" />
+                      Export Audit CSV
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[380px] overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                        <tr>
+                          <th className="p-3 pl-5">Vch Number</th>
+                          <th className="p-3">Date</th>
+                          <th className="p-3">Type</th>
+                          <th className="p-3">Validation Status</th>
+                          <th className="p-3">Finding / Message</th>
+                          <th className="p-3 text-right pr-5">Amount (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-medium">
+                        {validatedVouchers.slice(0, 100).map((v, i) => (
+                          <tr key={v.id || i} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="p-3 pl-5 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
+                            <td className="p-3 font-mono text-[11px] text-slate-600">{v.date}</td>
+                            <td className="p-3 font-semibold">{v.voucherType}</td>
+                            <td className="p-3">
+                              {v.validationStatus === 'Valid' ? (
+                                <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
+                                  Valid & Ready
+                                </Badge>
+                              ) : v.validationStatus === 'Duplicate' ? (
+                                <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-mono text-[9px]">
+                                  Duplicate
+                                </Badge>
+                              ) : v.validationStatus === 'Period Warning' ? (
+                                <Badge className="bg-blue-100 text-blue-800 border-blue-300 font-mono text-[9px]">
+                                  Period Warning
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-rose-100 text-rose-800 border-rose-300 font-mono text-[9px]">
+                                  {v.validationStatus}
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="p-3 text-slate-600 text-[11px]">
+                              {v.validationMessage}
+                            </td>
+                            <td className="p-3 text-right pr-5 font-mono font-bold text-slate-900">
+                              ₹{v.totalDebit.toLocaleString('en-IN')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Navigation Controls */}
+              <div className="flex items-center justify-between pt-2">
+                <Button
+                  onClick={() => setImportStep(3)}
+                  variant="outline"
+                  className="h-11 px-5 rounded-2xl font-bold text-xs uppercase"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-2" /> Back to Mapping
+                </Button>
+
+                <Button
+                  onClick={handleCommitBatch}
+                  disabled={isPostingBatch || validationStats.validCount === 0}
+                  className="h-11 px-7 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-lg active:scale-95 transition-all"
+                >
+                  {isPostingBatch ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                  Authorize & Commit Batch to General Ledger ({validationStats.validCount} Vouchers)
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* -------------------------------------------------------------
+              STAGE 5: COMMIT CONFIRMATION & SUCCESS SCREEN
+             ------------------------------------------------------------- */}
+          {importStep === 5 && postedBatchResult && (
+            <div className="animate-in zoom-in-95 duration-500 max-w-2xl mx-auto py-8">
+              <Card className="rounded-3xl border-emerald-300 bg-white shadow-xl overflow-hidden text-center p-8 space-y-6">
+                <div className="h-20 w-20 mx-auto rounded-3xl bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-inner">
+                  <CheckCircle2 className="h-10 w-10" />
+                </div>
+
+                <div className="space-y-2">
+                  <h2 className="text-2xl font-black uppercase text-slate-900 tracking-tight">
+                    Tally Batch Successfully Committed!
+                  </h2>
+                  <p className="text-xs font-semibold text-slate-600 max-w-md mx-auto leading-relaxed">
+                    Financial records have been atomically posted to the Institutional General Ledger, Day Book, and Chart of Accounts.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2 text-left">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground font-semibold">Assigned Batch ID:</span>
+                    <span className="font-mono font-black text-orange-600">{postedBatchResult.batchId}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground font-semibold">Committed Transactions:</span>
+                    <span className="font-mono font-bold text-slate-900">{postedBatchResult.postedCount} Vouchers</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground font-semibold">Accounting Period:</span>
+                    <span className="font-bold text-slate-900">{selectedFinancialYear}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground font-semibold">Target Institutional Unit:</span>
+                    <span className="font-bold text-slate-900">{targetBranch}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  <Link href="/dashboard/accounts/reports" className="w-full">
+                    <Button variant="outline" className="w-full h-10 rounded-xl font-bold text-xs uppercase border-slate-300">
+                      View in Ledger
+                    </Button>
+                  </Link>
+                  <Link href="/dashboard/accounts/day-book" className="w-full">
+                    <Button variant="outline" className="w-full h-10 rounded-xl font-bold text-xs uppercase border-slate-300">
+                      View Day Book
+                    </Button>
+                  </Link>
+                  <Button
+                    onClick={handleResetWorkflow}
+                    className="w-full h-10 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white"
+                  >
+                    Import Another File
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          )}
+        </TabsContent>
+
+        {/* =========================================================================
+            TAB 2: IMPORT HISTORY & SAFE AUDIT ROLLBACK
+           ========================================================================= */}
+        <TabsContent value="history" className="space-y-6 m-0">
+          <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+            <CardHeader className="p-5 pb-3 border-b bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-black uppercase text-slate-900 flex items-center gap-2">
+                  <History className="h-5 w-5 text-orange-600" />
+                  Import Batch Ledger & Rollback Audit Trail
+                </CardTitle>
+                <CardDescription className="text-xs font-medium">
+                  Complete historical record of all imported Tally packages with single-click surgical rollback protection.
+                </CardDescription>
+              </div>
+
+              <Button
+                onClick={refreshRecords}
+                variant="outline"
+                size="sm"
+                className="h-9 px-3 rounded-xl font-bold text-xs uppercase border-slate-300"
+              >
+                <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                Refresh History
+              </Button>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              {importBatches.length === 0 ? (
+                <div className="py-16 text-center text-slate-400 space-y-2">
+                  <History className="h-10 w-10 mx-auto opacity-30 text-orange-500" />
+                  <p className="font-bold text-xs uppercase tracking-wider text-slate-500">
+                    No Import Batches Recorded
+                  </p>
+                  <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                    When you import a Tally XML export or spreadsheet DayBook, the batch will appear here with complete rollback protection.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-100/70 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                      <tr>
+                        <th className="p-3 pl-5">Batch ID</th>
+                        <th className="p-3">Import Date</th>
+                        <th className="p-3">Source File / Company</th>
+                        <th className="p-3">Format</th>
+                        <th className="p-3">Financial Year</th>
+                        <th className="p-3 text-right">Posted Vouchers</th>
+                        <th className="p-3 text-center">Status</th>
+                        <th className="p-3 text-right pr-5">Rollback Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium">
+                      {importBatches.map(b => (
+                        <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="p-3 pl-5 font-mono font-bold text-orange-600">{b.id}</td>
+                          <td className="p-3 font-mono text-[11px] text-slate-600">
+                            {new Date(b.importedAt).toLocaleDateString()} {new Date(b.importedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </td>
+                          <td className="p-3">
+                            <p className="font-bold text-slate-900 truncate max-w-xs">{b.sourceFileName}</p>
+                            <p className="text-[10px] text-muted-foreground">{b.sourceCompany}</p>
+                          </td>
+                          <td className="p-3">
+                            <Badge variant="outline" className="font-mono text-[9px]">
+                              {b.formatType}
+                            </Badge>
+                          </td>
+                          <td className="p-3 font-bold text-slate-800">{b.financialYear}</td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-900">
+                            {b.postedVouchersCount} / {b.totalVouchersCount}
+                          </td>
+                          <td className="p-3 text-center">
+                            {b.status === 'Active' ? (
+                              <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
+                                Active (Posted)
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-rose-100 text-rose-800 border-rose-300 font-mono text-[9px]">
+                                Rolled Back
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="p-3 text-right pr-5">
+                            {b.status === 'Active' ? (
+                              <Button
+                                onClick={() => setRollbackBatchTarget(b)}
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 rounded-xl font-black text-[10px] uppercase border-rose-300 text-rose-700 hover:bg-rose-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                Rollback Batch
+                              </Button>
+                            ) : (
+                              <span className="text-[10px] font-mono text-slate-400">
+                                Reverted on {b.rolledBackAt ? new Date(b.rolledBackAt).toLocaleDateString() : 'N/A'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ROLLBACK CONFIRMATION MODAL */}
+          <Dialog open={!!rollbackBatchTarget} onOpenChange={(open) => !open && setRollbackBatchTarget(null)}>
+            <DialogContent className="sm:max-w-md rounded-3xl p-6">
+              <DialogHeader>
+                <DialogTitle className="text-lg font-black uppercase text-rose-950 flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-rose-600" />
+                  Confirm Surgical Batch Rollback
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-600 leading-relaxed pt-2">
+                  You are about to roll back import batch <code className="font-bold text-rose-700">{rollbackBatchTarget?.id}</code>.
+                  This will safely delete only the <strong>{rollbackBatchTarget?.postedVouchersCount} vouchers</strong> generated by this specific import from the General Ledger and Day Book. Unrelated transactions and manual vouchers will remain untouched.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5 my-2">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Source File:</span>
+                  <span className="font-bold text-slate-900">{rollbackBatchTarget?.sourceFileName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Original Import Date:</span>
+                  <span className="font-bold text-slate-900">{rollbackBatchTarget ? new Date(rollbackBatchTarget.importedAt).toLocaleString() : ''}</span>
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button
+                  onClick={() => setRollbackBatchTarget(null)}
+                  variant="outline"
+                  className="rounded-xl font-bold text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleExecuteRollback}
+                  disabled={isRollingBack}
+                  className="rounded-xl font-black text-xs uppercase bg-rose-600 hover:bg-rose-500 text-white shadow-md"
+                >
+                  {isRollingBack ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Trash2 className="h-4 w-4 mr-1.5" />}
+                  Confirm & Reverse Batch
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </TabsContent>
+
+        {/* =========================================================================
+            TAB 3: LIVE TALLY GATEWAY (ODBC / XML PORT 9000)
+           ========================================================================= */}
+        <TabsContent value="live" className="space-y-6 m-0">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card className="rounded-3xl shadow-sm border-slate-200 md:col-span-1">
               <CardHeader className="p-5 pb-3 border-b bg-slate-50 rounded-t-3xl">
                 <CardTitle className="text-sm font-black uppercase text-slate-900 flex items-center gap-2">
                   <Server className="h-4 w-4 text-orange-600" />
-                  Tally XML Server Endpoint
+                  Tally XML Gateway Settings
                 </CardTitle>
                 <CardDescription className="text-xs font-medium">
-                  Connect to your local or office networked TallyPrime machine.
+                  Connect to your local or networked TallyPrime machine.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-5 space-y-4">
                 <div className="space-y-1.5">
                   <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                    Tally Machine Host / IP Address
+                    Tally Host Address
                   </Label>
                   <Input
                     value={tallyHost}
                     onChange={e => setTallyHost(e.target.value)}
-                    placeholder="127.0.0.1 or 192.168.1.X"
+                    placeholder="127.0.0.1 or localhost"
                     className="h-10 rounded-xl font-mono font-bold text-xs"
                   />
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <div className="flex items-center gap-1.5 pt-1">
                     <span className="text-[9px] text-muted-foreground font-semibold">Presets:</span>
                     <button
                       type="button"
                       onClick={() => setTallyHost('127.0.0.1')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border transition-all ${
-                        tallyHost === '127.0.0.1'
-                          ? 'bg-orange-600 text-white border-orange-600'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${
+                        tallyHost === '127.0.0.1' ? 'bg-orange-600 text-white' : 'bg-slate-100'
                       }`}
                     >
                       127.0.0.1
@@ -521,29 +1962,13 @@ ${bodyData}
                     <button
                       type="button"
                       onClick={() => setTallyHost('localhost')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border transition-all ${
-                        tallyHost === 'localhost'
-                          ? 'bg-orange-600 text-white border-orange-600'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${
+                        tallyHost === 'localhost' ? 'bg-orange-600 text-white' : 'bg-slate-100'
                       }`}
                     >
                       localhost
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setTallyHost('192.168.1.37')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border transition-all ${
-                        tallyHost === '192.168.1.37'
-                          ? 'bg-orange-600 text-white border-orange-600'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'
-                      }`}
-                    >
-                      192.168.1.37 (LAN)
-                    </button>
                   </div>
-                  <p className="text-[9px] text-muted-foreground">
-                    Use <code>127.0.0.1</code> for same PC, or LAN IP if accessing from another device.
-                  </p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -565,7 +1990,7 @@ ${bodyData}
                   className="w-full h-10 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/30 text-orange-700 hover:bg-orange-50"
                 >
                   {isTestingConnection ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-2" />}
-                  Test Connection to Tally
+                  Test Connection
                 </Button>
 
                 {connectionStatus.tested && (
@@ -583,7 +2008,7 @@ ${bodyData}
                       <div className="flex items-start gap-2">
                         <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                         <div>
-                          <p className="font-bold">Offline / Blocked</p>
+                          <p className="font-bold">Offline / Port Blocked</p>
                           <p className="text-[10px] font-normal mt-0.5 opacity-90">{connectionStatus.error}</p>
                         </div>
                       </div>
@@ -591,31 +2016,16 @@ ${bodyData}
                   </div>
                 )}
 
-                <div className="pt-2 border-t space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                    Push Scope
-                  </Label>
-                  <Select value={selectedScope} onValueChange={(v: any) => setSelectedScope(v)}>
-                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">All Journal Vouchers & Day Book</SelectItem>
-                      <SelectItem value="JV">Journal Vouchers Only</SelectItem>
-                      <SelectItem value="DAYBOOK">Day Book (Cash/Bank) Only</SelectItem>
-                      <SelectItem value="MASTERS">All Master Data (One Import)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="pt-2 border-t space-y-3">
+                  <Button
+                    onClick={handleFetchAllFromTally}
+                    disabled={isFetchingLive}
+                    className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
+                  >
+                    {isFetchingLive ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Radio className="h-4 w-4 mr-2" />}
+                    Pull Masters & Vouchers to Hub
+                  </Button>
                 </div>
-
-                <Button
-                  onClick={handlePushLiveToTally}
-                  disabled={isPushingLive}
-                  className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
-                >
-                  {isPushingLive ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
-                  Execute Live Push Sync
-                </Button>
               </CardContent>
             </Card>
 
@@ -634,49 +2044,164 @@ ${bodyData}
                     </Badge>
                   )}
                 </CardHeader>
-                <CardContent className="p-4 bg-slate-950 font-mono text-[11px] text-amber-200/90 max-h-[420px] overflow-y-auto leading-relaxed">
+                <CardContent className="p-4 bg-slate-950 font-mono text-[11px] text-amber-200/90 max-h-[380px] overflow-y-auto leading-relaxed">
                   {livePushResult ? (
                     <div>
-                      <p className="text-emerald-400 font-bold mb-2">
-                        Target: {livePushResult.targetUrl}
-                      </p>
+                      <p className="text-emerald-400 font-bold mb-2">Target: {livePushResult.targetUrl}</p>
                       <pre className="whitespace-pre-wrap">{livePushResult.rawResponse || JSON.stringify(livePushResult, null, 2)}</pre>
                     </div>
                   ) : (
                     <div className="text-slate-400 py-12 text-center space-y-2">
                       <Server className="h-10 w-10 mx-auto opacity-30 text-amber-400" />
                       <p className="font-bold text-xs uppercase tracking-wider text-slate-300">
-                        Live Response Terminal Ready
+                        Live Gateway Monitor Idle
                       </p>
                       <p className="text-[10px] max-w-md mx-auto text-slate-400">
-                        Click "Execute Live Push Sync" to transmit your accounts vouchers directly to TallyPrime without manual XML file imports.
+                        Test connection above or stream data directly between your local TallyPrime instance and the SGPC Ledger Hub.
                       </p>
                     </div>
                   )}
                 </CardContent>
               </Card>
-
-              {/* Status summary */}
-              <div className="grid grid-cols-3 gap-4">
-                <div className="p-4 rounded-2xl bg-white border shadow-sm">
-                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Active JVs</p>
-                  <p className="text-xl font-black text-slate-900 mt-1 font-mono">{filteredJvs.length}</p>
-                </div>
-                <div className="p-4 rounded-2xl bg-white border shadow-sm">
-                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Day Book Entries</p>
-                  <p className="text-xl font-black text-slate-900 mt-1 font-mono">{filteredDayBook.length}</p>
-                </div>
-                <div className="p-4 rounded-2xl bg-white border shadow-sm">
-                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Account Heads</p>
-                  <p className="text-xl font-black text-slate-900 mt-1 font-mono">{accounts.length}</p>
-                </div>
-              </div>
             </div>
           </div>
         </TabsContent>
 
-        {/* TAB 2: XML FILE IMPORT / EXPORT */}
-        <TabsContent value="file" className="space-y-6 m-0">
+        {/* =========================================================================
+            TAB 4: DOWNLOAD TEMPLATES & TALLY EXPORT GUIDE
+           ========================================================================= */}
+        <TabsContent value="templates" className="space-y-6 m-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Template 1: DayBook */}
+            <Card className="rounded-3xl p-6 border-slate-200 shadow-sm space-y-4 bg-white flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="h-10 w-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                  <FileSpreadsheet className="h-5 w-5" />
+                </div>
+                <h4 className="font-black text-sm uppercase text-slate-900">
+                  DayBook Excel Template
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Standard format for Receipts, Payments, and Contras with debit/credit accounts, amounts, and cheque references.
+                </p>
+              </div>
+              <Button
+                onClick={() => downloadTallyImportTemplate('DAYBOOK')}
+                variant="outline"
+                className="w-full h-10 rounded-xl font-bold text-xs uppercase border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+              >
+                <Download className="h-3.5 w-3.5 mr-2" /> Download DayBook Template
+              </Button>
+            </Card>
+
+            {/* Template 2: Journal Vouchers */}
+            <Card className="rounded-3xl p-6 border-slate-200 shadow-sm space-y-4 bg-white flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="h-10 w-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                  <FileCode className="h-5 w-5" />
+                </div>
+                <h4 className="font-black text-sm uppercase text-slate-900">
+                  Journal Voucher Template
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Multi-line adjustment entries, depreciation provisions, and inter-head institutional transfers.
+                </p>
+              </div>
+              <Button
+                onClick={() => downloadTallyImportTemplate('JOURNAL')}
+                variant="outline"
+                className="w-full h-10 rounded-xl font-bold text-xs uppercase border-blue-300 text-blue-700 hover:bg-blue-50"
+              >
+                <Download className="h-3.5 w-3.5 mr-2" /> Download JV Template
+              </Button>
+            </Card>
+
+            {/* Template 3: Masters & Chart of Accounts */}
+            <Card className="rounded-3xl p-6 border-slate-200 shadow-sm space-y-4 bg-white flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="h-10 w-10 rounded-2xl bg-orange-100 text-orange-700 flex items-center justify-center font-bold">
+                  <Layers className="h-5 w-5" />
+                </div>
+                <h4 className="font-black text-sm uppercase text-slate-900">
+                  Masters & Opening Balances
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Bulk import of ledgers, parent groups, and opening debit/credit balances as of the financial year cut-off.
+                </p>
+              </div>
+              <Button
+                onClick={() => downloadTallyImportTemplate('MASTERS')}
+                variant="outline"
+                className="w-full h-10 rounded-xl font-bold text-xs uppercase border-orange-300 text-orange-700 hover:bg-orange-50"
+              >
+                <Download className="h-3.5 w-3.5 mr-2" /> Download Masters Template
+              </Button>
+            </Card>
+          </div>
+
+          {/* Step-by-Step TallyPrime Visual Export Guide */}
+          <Card className="rounded-3xl border-amber-500/30 bg-amber-50/50 shadow-sm p-6 space-y-6">
+            <div>
+              <h3 className="text-lg font-black uppercase text-amber-950 flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-amber-700" />
+                How to Export from TallyPrime (ਸਟੈੱਪ ਬਾਈ ਸਟੈੱਪ ਗਾਈਡ)
+              </h3>
+              <p className="text-xs text-amber-900 font-medium mt-1">
+                Exporting authentic XML files from your installed Tally takes less than 2 minutes. Follow these standard steps:
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">1</div>
+                  Exporting Transactions / Vouchers
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  From <strong>Gateway of Tally</strong> &rarr; <strong>Display More Reports</strong> &rarr; <strong>Day Book</strong>.
+                  Press <strong>Alt + E (Export)</strong> &rarr; select <strong>Current</strong> &rarr; press <strong>C (Configure)</strong> &rarr; set <strong>Format: XML (Data Interchange)</strong> &rarr; press <strong>Ctrl + A</strong> then <strong>E (Send)</strong>.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">2</div>
+                  Exporting All Master Heads & Ledgers
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  From <strong>Gateway of Tally</strong> &rarr; <strong>Chart of Accounts</strong> &rarr; <strong>Ledgers</strong>.
+                  Press <strong>Alt + E</strong> &rarr; select <strong>Masters</strong> &rarr; set <strong>Format: XML</strong> &rarr; export. Upload that XML directly into Step 1 of the Import Centre!
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">3</div>
+                  Proprietary Backup Folder (e.g. 010000)
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  If you have a binary backup folder like <code>010000.zip</code>, simply paste the folder into your Tally data directory (usually <code>C:\ProgramData\TallyPrime\Data\010000</code>). Open Tally, load the company, and use Step 1 or Option 1 (Live Gateway) to pull all records cleanly.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">4</div>
+                  Enabling Port 9000 for 1-Click Sync
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  In TallyPrime, press <strong>F1 (Help) &rarr; Settings &rarr; Connectivity</strong>.
+                  Set <strong>Client/Server configuration</strong> to <em>Both</em> or <em>Server</em>, and set <strong>Port: 9000</strong>. Restart Tally and use the Live Tally Gateway tab.
+                </p>
+              </div>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* =========================================================================
+            TAB 5: EXPORT SGPC TO TALLY XML GENERATOR
+           ========================================================================= */}
+        <TabsContent value="export" className="space-y-6 m-0">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card className="rounded-3xl shadow-sm border-slate-200 md:col-span-1">
               <CardHeader className="p-5 pb-3 border-b bg-slate-50 rounded-t-3xl">
@@ -684,26 +2209,13 @@ ${bodyData}
                   Export Parameters
                 </CardTitle>
                 <CardDescription className="text-xs font-medium">
-                  Filter transactions and format XML schema.
+                  Filter transactions and generate compliant Tally interchange payload.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-5 space-y-4">
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Target Software Version</Label>
-                  <Select value={selectedFormat} onValueChange={(v: any) => setSelectedFormat(v)}>
-                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="TallyPrime">TallyPrime Release 3.x / 4.x (Standard)</SelectItem>
-                      <SelectItem value="TallyERP9">Tally ERP 9 (Legacy)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
                   <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Transaction Scope</Label>
-                  <Select value={selectedScope} onValueChange={(v: any) => setSelectedScope(v)}>
+                  <Select value={exportScope} onValueChange={(v: any) => setExportScope(v)}>
                     <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
                       <SelectValue />
                     </SelectTrigger>
@@ -711,30 +2223,8 @@ ${bodyData}
                       <SelectItem value="ALL">All Journal Vouchers & Day Book Entries</SelectItem>
                       <SelectItem value="JV">Journal Vouchers Only</SelectItem>
                       <SelectItem value="DAYBOOK">Day Book (Cash/Bank) Only</SelectItem>
-                      <SelectItem value="MASTERS">All Master Data (One Import)</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Financial Year</Label>
-                  <Select
-                    value={financialYear}
-                    onValueChange={value => {
-                      setFinancialYear(value);
-                      const dates = getFinancialYearDates(value);
-                      setStartDate(dates.start);
-                      setEndDate(dates.end);
-                    }}
-                  >
-                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {financialYearOptions.map(year => <SelectItem key={year} value={year}>{year}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-[10px] text-muted-foreground">Masters import all active records; dates filter vouchers and day book data.</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -742,8 +2232,8 @@ ${bodyData}
                     <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">From Date</Label>
                     <Input
                       type="date"
-                      value={startDate}
-                      onChange={e => setStartDate(e.target.value)}
+                      value={exportStartDate}
+                      onChange={e => setExportStartDate(e.target.value)}
                       className="h-10 rounded-xl font-bold text-xs"
                     />
                   </div>
@@ -751,30 +2241,39 @@ ${bodyData}
                     <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">To Date</Label>
                     <Input
                       type="date"
-                      value={endDate}
-                      onChange={e => setEndDate(e.target.value)}
+                      value={exportEndDate}
+                      onChange={e => setExportEndDate(e.target.value)}
                       className="h-10 rounded-xl font-bold text-xs"
                     />
                   </div>
                 </div>
 
-                {/* AUDIT SUMMARY */}
                 <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Ready Vouchers:</span>
-                    <span className="font-mono">{selectedScope === 'MASTERS' ? accounts.length + parties.length + employees.length + bankDetails.length : filteredJvs.length + filteredDayBook.length} Records</span>
+                    <span className="font-mono">{filteredExportJVs.length + filteredExportDayBook.length} Records</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tally XML Schema:</span>
-                    <span className="text-emerald-700 font-mono">Verified Compliant</span>
+                    <span className="text-emerald-700 font-mono">Compliant</span>
                   </div>
                 </div>
 
                 <Button
-                  onClick={handleDownloadXml}
+                  onClick={handleDownloadExportXml}
                   className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
                 >
                   <Download className="h-4 w-4 mr-2" /> Download XML File
+                </Button>
+
+                <Button
+                  onClick={handlePushLiveToTally}
+                  disabled={isPushingLive}
+                  variant="outline"
+                  className="w-full h-10 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/30 text-orange-700 hover:bg-orange-50"
+                >
+                  {isPushingLive ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-2" />}
+                  Direct Push to Tally (Port 9000)
                 </Button>
               </CardContent>
             </Card>
@@ -790,7 +2289,12 @@ ${bodyData}
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={handleCopy}
+                    onClick={() => {
+                      navigator.clipboard.writeText(exportTallyXml);
+                      setIsCopied(true);
+                      toast({ title: 'XML Copied', description: 'Tally payload copied to clipboard.' });
+                      setTimeout(() => setIsCopied(false), 2000);
+                    }}
                     className="h-8 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10"
                   >
                     {isCopied ? <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
@@ -798,71 +2302,13 @@ ${bodyData}
                   </Button>
                 </CardHeader>
                 <CardContent className="p-0 bg-slate-950">
-                  <pre className="p-4 font-mono text-[11px] text-amber-200/90 overflow-x-auto max-h-[380px] custom-scrollbar leading-relaxed">
-                    {tallyXml}
+                  <pre className="p-4 font-mono text-[11px] text-amber-200/90 overflow-x-auto max-h-[460px] custom-scrollbar leading-relaxed">
+                    {exportTallyXml}
                   </pre>
                 </CardContent>
               </Card>
             </div>
           </div>
-        </TabsContent>
-
-        {/* TAB 3: STEP-BY-STEP TALLY GUIDE */}
-        <TabsContent value="guide" className="space-y-6 m-0">
-          <Card className="rounded-3xl border-amber-500/30 bg-amber-50/50 shadow-sm p-6 space-y-6">
-            <div>
-              <h3 className="text-lg font-black uppercase text-amber-950 flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-amber-700" />
-                How to Enable Live TallyPrime XML Connection (ਸਟੈੱਪ ਬਾਈ ਸਟੈੱਪ ਗਾਈਡ)
-              </h3>
-              <p className="text-xs text-amber-900 font-medium mt-1">
-                Follow these standard instructions in your TallyPrime installation to connect with the Institutional Ledger app:
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
-                <div className="flex items-center gap-2 font-black text-amber-900">
-                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">1</div>
-                  Enable ODBC / XML Server in TallyPrime
-                </div>
-                <p className="text-slate-600 leading-relaxed">
-                  In TallyPrime, press <strong>F1 (Help) &rarr; Settings &rarr; Connectivity</strong>.
-                  Set <strong>Client/Server configuration</strong> to <em>Both</em> or <em>Server</em>, and specify <strong>Port: 9000</strong>.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
-                <div className="flex items-center gap-2 font-black text-amber-900">
-                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">2</div>
-                  Restart TallyPrime
-                </div>
-                <p className="text-slate-600 leading-relaxed">
-                  Restart TallyPrime to apply the port changes. Ensure your institutional company is open on the Gateway of Tally.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
-                <div className="flex items-center gap-2 font-black text-amber-900">
-                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">3</div>
-                  Test Connection
-                </div>
-                <p className="text-slate-600 leading-relaxed">
-                  Under the <strong>"Live Direct Connection"</strong> tab above, enter Host <code>127.0.0.1</code> and Port <code>9000</code>, then click <strong>"Test Connection to Tally"</strong>.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
-                <div className="flex items-center gap-2 font-black text-amber-900">
-                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">4</div>
-                  Sync Directly or via XML
-                </div>
-                <p className="text-slate-600 leading-relaxed">
-                  Hit <strong>"Execute Live Push Sync"</strong> to create all Journal Vouchers automatically in your Tally Day Book, or click <strong>Download XML</strong> to import via <strong>Alt + O &rarr; Transactions</strong>.
-                </p>
-              </div>
-            </div>
-          </Card>
         </TabsContent>
       </Tabs>
     </div>

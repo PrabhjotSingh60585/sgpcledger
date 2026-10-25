@@ -7,7 +7,11 @@ export const runtime = 'nodejs';
 
 const hashCode = (code: string) => createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
 const clean = (value: unknown) => String(value ?? '').trim().toLowerCase();
-const makeCode = () => `STF${randomBytes(6).toString('hex').toUpperCase()}`;
+const makeBranchCode = (branchCodeOrPrefix?: string) => {
+  const cleanPrefix = String(branchCodeOrPrefix || 'STF').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'STF';
+  const randomSuffix = randomBytes(3).toString('hex').toUpperCase(); // 6 random hex chars
+  return `${cleanPrefix}${randomSuffix}`;
+};
 
 export async function POST(req: Request) {
   try {
@@ -71,8 +75,23 @@ export async function POST(req: Request) {
       }
     }
 
-    const results: Array<{ employeeId: string; signupCode: string }> = [];
-    const generated = staffRecords.map(({ id }) => ({ id, signupCode: makeCode() }));
+    const expiryDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30-day validity
+    const results: Array<{
+      employeeId: string;
+      staffName: string;
+      staffId: string;
+      branchId: string;
+      signupCode: string;
+      generatedAt: string;
+      expiresAt: string;
+      status: string;
+    }> = [];
+    const generated = staffRecords.map(({ id, data }) => ({
+      id,
+      signupCode: makeBranchCode(data.branchCode || profile.branchCode || 'STF'),
+      data,
+    }));
+
     // All reads happen before writes in this transaction; concurrent requests cannot reuse stale staff state.
     await db.runTransaction(async (tx: any) => {
       results.length = 0;
@@ -106,10 +125,12 @@ export async function POST(req: Request) {
           tx.set(db.collection('staffSignupCodeHistory').doc(hashCode(oldCode)), {
             codeHash: hashCode(oldCode),
             employeeId: id,
+            staffId: data.employeeId || data.staffId || id,
+            branchId: data.branchId || '',
             status: 'retired',
             retiredAt: now,
             retiredBy: caller.uid,
-            reason: 'regenerated',
+            reason: 'regenerated_by_admin',
           }, { merge: true });
         }
         const signupCode = generated[i].signupCode;
@@ -118,13 +139,56 @@ export async function POST(req: Request) {
           signupCodeConsumed: false,
           signupRedeemedAt: null,
           signupRedeemedBy: null,
-          signupStatus: 'Not Registered',
+          signupStatus: 'Active',
+          signupCodeExpiresAt: expiryDate,
           signupCodeGeneratedAt: now,
           signupCodeGeneratedBy: caller.uid,
+          userId: null,
+          userEmail: null,
+          hasUserAccount: false,
         });
-        results.push({ employeeId: id, signupCode });
+
+        // Also track the new code in history as active
+        tx.set(db.collection('staffSignupCodeHistory').doc(hashCode(signupCode)), {
+          codeHash: hashCode(signupCode),
+          employeeId: id,
+          staffId: data.employeeId || data.staffId || id,
+          branchId: data.branchId || '',
+          status: 'active',
+          generatedAt: now,
+          generatedBy: caller.uid,
+          expiresAt: expiryDate,
+        }, { merge: true });
+
+        results.push({
+          employeeId: id,
+          staffName: data.name || 'Unnamed Staff',
+          staffId: data.employeeId || data.staffId || (data.srNo ? `#${data.srNo}` : id),
+          branchId: data.branchId || profile.branchId || '',
+          signupCode,
+          generatedAt: now,
+          expiresAt: expiryDate,
+          status: 'Active',
+        });
       }
     });
+
+    void db.collection('audit_logs').add({
+      userId: caller.uid,
+      userEmail: profile.email || '',
+      role,
+      action: 'STAFF_SIGNUP_CODE_REGENERATED',
+      resource: 'employees',
+      resourceCount: results.length,
+      success: true,
+      details: {
+        count: results.length,
+        employeeIds: results.map((r) => r.employeeId),
+        generatedAt: new Date().toISOString(),
+        expiresAt: expiryDate,
+      },
+      timestamp: new Date(),
+    }).catch(() => {});
 
     return NextResponse.json({ success: true, count: results.length, codes: results }, {
       headers: { 'Cache-Control': 'no-store, max-age=0' },

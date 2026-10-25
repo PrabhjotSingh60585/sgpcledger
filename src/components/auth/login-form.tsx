@@ -584,8 +584,25 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         }
       }
 
-      // If credentials matched verified reset password, grant immediate session!
+      // If credentials matched verified reset password, verify existence in Firestore before granting session!
       if (verifiedProfile) {
+        // Strict Security: Verify that the account has not been deleted or suspended from Firestore backend
+        if (firestore) {
+          try {
+            const checkSnap = await getDoc(doc(firestore, 'users', verifiedProfile.uid));
+            if (!checkSnap.exists() || checkSnap.data()?.status === 'deleted' || checkSnap.data()?.status === 'suspended') {
+              if (auth) await import('firebase/auth').then(({ signOut }) => signOut(auth));
+              toast({
+                variant: 'destructive',
+                title: 'Access Denied 🚫',
+                description: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+              });
+              setIsSubmitting(false);
+              return;
+            }
+          } catch (_) {}
+        }
+
         if (!isRoleAllowedForPortal(activeRole, verifiedProfile.role)) {
           toast({ variant: 'destructive', title: 'Wrong Login Portal', description: 'This account is registered for a different portal.' });
           setIsSubmitting(false);

@@ -7,7 +7,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isValid } from 'date-fns';
-import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, Loader2, RefreshCw, CheckCircle2, Building2, MailOpen, QrCode, ShieldCheck } from 'lucide-react';
+import { 
+  FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, 
+  Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, 
+  Loader2, RefreshCw, CheckCircle2, Building2, MailOpen, QrCode, ShieldCheck,
+  Upload, Paperclip, Clock, AlertTriangle, RotateCcw, FileCheck2, UserCheck, 
+  History, Sparkles, ExternalLink, ShieldAlert
+} from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { LetterEditor } from './letter-editor';
 import { useToast } from '@/hooks/use-toast';
@@ -29,6 +35,9 @@ import { hasPermission } from '@/lib/permission-presets';
 import { LetterheadManager } from './letterhead-manager';
 import { WorkflowQueue } from './workflow-queue';
 import { SurveysClient } from '../surveys/surveys-client';
+import { CreateOutwardDispatchDialog } from '@/components/communication/create-outward-dispatch-dialog';
+import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-dialog';
+import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
 
 interface DispatchClientProps {
   defaultInitialTab?: string;
@@ -63,8 +72,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const availableTabs = React.useMemo(() => {
     return [
       { id: 'inbox', label: 'Internal Inbox', icon: Inbox },
-      canManageDispatch && { id: 'register', label: 'Outgoing Dispatch', icon: Send },
-      canManageReceipt && { id: 'incoming-dak', label: 'Inward DAK', icon: MailOpen },
+      canManageDispatch && { id: 'register', label: 'Outward Dispatch', icon: Send },
       isAdmin && { id: 'approvals', label: 'Executive Approvals', icon: CheckCircle2 },
       { id: 'my-requests', label: 'Permissions & Duties', icon: ClipboardCheck },
       { id: 'surveys', label: 'Surveys & Forms', icon: ClipboardList },
@@ -72,7 +80,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: FileText },
       canManageDispatch && { id: 'editor', label: 'Letter Wizard', icon: PlusCircle },
     ].filter(Boolean) as { id: string; label: string; icon: any }[];
-  }, [canManageDispatch, canManageReceipt, isAdmin]);
+  }, [canManageDispatch, isAdmin]);
 
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab') || defaultInitialTab;
@@ -125,6 +133,16 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const [mailBody, setMailBody] = React.useState('');
   const [isSendingMail, setIsSendingMail] = React.useState(false);
   const [googleAuthDialogOpen, setGoogleAuthDialogOpen] = React.useState(false);
+
+  // Outward Dispatch & Head Office Duty Tracking States
+  const [createDispatchOpen, setCreateDispatchOpen] = React.useState(false);
+  const [hoDutyDialogOpen, setHoDutyDialogOpen] = React.useState(false);
+  const [selectedDutyDispatch, setSelectedDutyDispatch] = React.useState<DispatchLetter | null>(null);
+  const [printSlipOpen, setPrintSlipOpen] = React.useState(false);
+  const [selectedPrintDispatch, setSelectedPrintDispatch] = React.useState<DispatchLetter | null>(null);
+  const [dutyStatusFilter, setDutyStatusFilter] = React.useState<string>('ALL');
+  const [dispatchMethodFilter, setDispatchMethodFilter] = React.useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = React.useState<string>('ALL');
 
   // Gmail sync remains part of Inward DAK; only the Drive/Calendar hub is removed.
   const [isSyncingGmail, setIsSyncingGmail] = React.useState(false);
@@ -199,21 +217,50 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
     return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [dispatchLetters, searchQuery, myEntityId]);
 
+  const todayStart = new Date().setHours(0, 0, 0, 0);
+  const totalDispatches = (dispatchLetters || []).length;
+  const pendingHoDuties = (dispatchLetters || []).filter(l => l.requiresHeadOfficeAction && (l.dutyStatus === 'Pending' || !l.dutyStatus)).length;
+  const inProgressDuties = (dispatchLetters || []).filter(l => l.dutyStatus === 'In Progress').length;
+  const overdueDuties = (dispatchLetters || []).filter(l => l.requiresHeadOfficeAction && l.dueDate && new Date(l.dueDate).getTime() < todayStart && l.dutyStatus !== 'Completed').length;
+  const completedDuties = (dispatchLetters || []).filter(l => l.dutyStatus === 'Completed').length;
+  const myPendingDuties = (dispatchLetters || []).filter(l => (l.assignedOfficerId === currentUser?.uid || l.assignedOfficerEmail === currentUser?.email) && l.dutyStatus !== 'Completed').length;
+
   const filteredLetters = React.useMemo(() => {
     let list = [...(dispatchLetters || [])];
-    if (!isAdmin) {
+    if (!isAdmin && !isHeadOffice) {
       list = list.filter(l => l.branchId === currentUserProfile?.branchId || l.createdBy === currentUserProfile?.uid);
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       list = list.filter(l => 
-        l.dispatchNo.toLowerCase().includes(q) || 
+        (l.dispatchNo || '').toLowerCase().includes(q) || 
+        (l.letterRefNo || '').toLowerCase().includes(q) ||
         (l.recipient || '').toLowerCase().includes(q) || 
-        (l.subject || '').toLowerCase().includes(q)
+        (l.subject || '').toLowerCase().includes(q) ||
+        (l.senderOffice || '').toLowerCase().includes(q) ||
+        (l.trackingNumber || '').toLowerCase().includes(q)
       );
     }
-    return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [dispatchLetters, searchQuery, isAdmin, currentUserProfile]);
+    if (dutyStatusFilter !== 'ALL') {
+      const nowTs = new Date().setHours(0, 0, 0, 0);
+      if (dutyStatusFilter === 'MY_DUTIES') {
+        list = list.filter(l => (l.assignedOfficerId === currentUser?.uid || l.assignedOfficerEmail === currentUser?.email) && l.dutyStatus !== 'Completed');
+      } else if (dutyStatusFilter === 'HO_PENDING') {
+        list = list.filter(l => l.requiresHeadOfficeAction && (l.dutyStatus === 'Pending' || l.dutyStatus === 'In Progress' || !l.dutyStatus));
+      } else if (dutyStatusFilter === 'OVERDUE') {
+        list = list.filter(l => l.requiresHeadOfficeAction && l.dueDate && new Date(l.dueDate).getTime() < nowTs && l.dutyStatus !== 'Completed');
+      } else {
+        list = list.filter(l => (l.dutyStatus || (l.requiresHeadOfficeAction ? 'Pending' : 'No Action Required')) === dutyStatusFilter);
+      }
+    }
+    if (dispatchMethodFilter !== 'ALL') {
+      list = list.filter(l => l.dispatchMethod === dispatchMethodFilter);
+    }
+    if (categoryFilter !== 'ALL') {
+      list = list.filter(l => l.category === categoryFilter);
+    }
+    return list.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+  }, [dispatchLetters, searchQuery, isAdmin, isHeadOffice, currentUserProfile, dutyStatusFilter, dispatchMethodFilter, categoryFilter, currentUser]);
 
   const handleCreateNew = () => {
     setSelectedLetter(null);
@@ -497,6 +544,14 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
             </div>
             <div className="pl-2 border-l flex items-center gap-2.5">
                 <Button
+                    size="lg"
+                    className="h-14 px-6 rounded-3xl font-black text-xs gap-2 bg-gradient-to-r from-indigo-600 via-primary to-indigo-800 text-white shadow-xl active:scale-95 transition-all"
+                    onClick={() => setCreateDispatchOpen(true)}
+                >
+                    <Upload className="h-4 w-4" />
+                    Upload Letter / Dispatch
+                </Button>
+                <Button
                     variant="outline"
                     size="lg"
                     className="h-14 px-6 rounded-3xl font-black text-xs gap-2 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 shadow-md active:scale-95 transition-all"
@@ -517,51 +572,45 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
         <Card className="rounded-3xl border-none shadow-lg bg-primary text-white overflow-hidden relative">
             <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/70">Dispatched</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black">{filteredLetters.length}</div>
-              <p className="text-[9px] font-bold text-white/50 uppercase">DAK Out Registry</p>
+              <div className="text-2xl font-black">{totalDispatches}</div>
+              <p className="text-[9px] font-bold text-white/50 uppercase">Outward Registry</p>
             </CardContent>
         </Card>
         <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1"><MailOpen className="h-3 w-3 text-emerald-600" /> Inward DAK</CardTitle></CardHeader>
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-600 flex items-center gap-1"><Clock className="h-3 w-3 text-amber-600" /> Pending HO Duties</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{receiptLetters?.length || 0}</div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Incoming Registered</p>
+              <div className="text-2xl font-black text-amber-600">{pendingHoDuties}</div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Action Required</p>
             </CardContent>
         </Card>
         <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-600 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-amber-600" /> Approvals</CardTitle></CardHeader>
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600 flex items-center gap-1"><RotateCcw className="h-3 w-3 text-blue-600" /> In Progress</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-amber-600">
-                {workflowRequests.filter(r => r.status === 'Pending Approval').length}
-              </div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Official Response Awaited</p>
+              <div className="text-2xl font-black text-blue-600">{inProgressDuties}</div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">File In Motion</p>
             </CardContent>
         </Card>
-        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600 flex items-center gap-1"><Building2 className="h-3 w-3 text-blue-600" /> Purchases</CardTitle></CardHeader>
+        <Card className={`rounded-3xl border shadow-md overflow-hidden ${overdueDuties > 0 ? 'bg-rose-500/10 border-rose-300 dark:border-rose-800' : 'bg-white dark:bg-slate-900'}`}>
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-rose-600 flex items-center gap-1"><AlertTriangle className="h-3 w-3 text-rose-600" /> Overdue</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-blue-600">
-                {workflowRequests.filter(r => r.purpose === 'purchase_approval' && r.status === 'Pending Approval').length}
-              </div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Purchase Pending</p>
+              <div className="text-2xl font-black text-rose-600">{overdueDuties}</div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Target Passed</p>
             </CardContent>
         </Card>
         <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-indigo-600 flex items-center gap-1"><ClipboardCheck className="h-3 w-3 text-indigo-600" /> Duties</CardTitle></CardHeader>
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-600" /> Completed</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-4">
+              <div className="text-2xl font-black text-emerald-600">{completedDuties}</div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Signed Off</p>
+            </CardContent>
+        </Card>
+        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-indigo-600 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-indigo-600" /> Approvals</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4">
               <div className="text-2xl font-black text-indigo-600">
-                {workflowRequests.filter(r => r.purpose === 'duty_assignment' && r.status === 'Pending Approval').length}
+                {workflowRequests.filter(r => r.status === 'Pending Approval').length}
               </div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Duty Pending</p>
-            </CardContent>
-        </Card>
-        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-600" /> Execution</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-emerald-600">
-                {workflowRequests.filter(r => ['Execution Pending', 'Work in Progress', 'Completion Submitted'].includes(r.status)).length}
-              </div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Work in Progress</p>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Executive Queue</p>
             </CardContent>
         </Card>
       </div>
@@ -582,7 +631,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                                 <div className="relative">
                                     <TabIcon className="h-5 w-5" />
                                     {tab.id === 'inbox' && inboxLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-destructive rounded-full flex items-center justify-center text-[8px] font-bold text-white">{inboxLetters.length}</span>}
-                                    {tab.id === 'incoming-dak' && receiptLetters && receiptLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-emerald-600 rounded-full flex items-center justify-center text-[8px] font-bold text-white">{receiptLetters.length}</span>}
+                                    {tab.id === 'register' && pendingHoDuties > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-amber-600 rounded-full flex items-center justify-center text-[8px] font-bold text-white">{pendingHoDuties}</span>}
                                 </div>
                             </div>
                             <span className="text-[10px] font-black uppercase tracking-widest">{tab.label}</span>
@@ -700,143 +749,455 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
             </Card>
         </TabsContent>
 
-        <TabsContent value="register" className="m-0 focus-visible:ring-0">
-            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
-                <CardHeader className="bg-muted/30 border-b py-6 flex-row items-center justify-between">
+        <TabsContent value="register" className="m-0 focus-visible:ring-0 space-y-4">
+            <Card className="rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900">
+                <CardHeader className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 py-6 px-8 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
                     <div>
-                        <CardTitle className="text-xl font-black">Dispatch Ledger</CardTitle>
-                        <CardDescription className="text-sm font-medium">Digital archive of all outgoing institutional communications.</CardDescription>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <CardTitle className="text-2xl font-black text-slate-900 dark:text-white">
+                                Outward Dispatch Register &amp; Head Office Duty Tracking
+                            </CardTitle>
+                            <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">
+                                ਬਾਹਰ ਜਾਣ ਵਾਲੀ ਡਾਕ ਤੇ ਡਿਊਟੀ
+                            </Badge>
+                            {pendingHoDuties > 0 && (
+                                <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 text-[10px] font-bold gap-1">
+                                    <Clock className="w-3 h-3 text-amber-600" /> {pendingHoDuties} HO Actions Pending
+                                </Badge>
+                            )}
+                            {overdueDuties > 0 && (
+                                <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-300 text-[10px] font-bold gap-1 animate-pulse">
+                                    <AlertTriangle className="w-3 h-3 text-rose-600" /> {overdueDuties} Overdue Duties
+                                </Badge>
+                            )}
+                        </div>
+                        <CardDescription className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">
+                            Digital record of institutional correspondence, document attachments, postal tracking, and Head Office duty compliance tracking.
+                        </CardDescription>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Button
+                            onClick={() => setCreateDispatchOpen(true)}
+                            className="rounded-2xl text-xs font-black h-11 px-6 shadow-xl bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white gap-2 active:scale-95 transition-all"
+                        >
+                            <Upload className="w-4 h-4" /> Upload Letter / Create Dispatch
+                        </Button>
+                        <Button
+                            variant="outline"
+                            onClick={handleCreateNew}
+                            className="rounded-2xl text-xs font-bold h-11 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 gap-2"
+                        >
+                            <PlusCircle className="w-4 h-4 text-primary" /> Letter Wizard
+                        </Button>
                     </div>
                 </CardHeader>
+
+                {/* Filter and Quick Views Navigation Toolbar */}
+                <div className="bg-slate-50/40 dark:bg-slate-800/30 px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={dutyStatusFilter === 'ALL' ? 'default' : 'outline'}
+                            onClick={() => setDutyStatusFilter('ALL')}
+                            className="rounded-xl text-xs font-bold h-8 px-3"
+                        >
+                            All Dispatches ({totalDispatches})
+                        </Button>
+
+                        {myPendingDuties > 0 && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={dutyStatusFilter === 'MY_DUTIES' ? 'default' : 'outline'}
+                                onClick={() => setDutyStatusFilter('MY_DUTIES')}
+                                className="rounded-xl text-xs font-bold h-8 px-3 border-indigo-300 text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100"
+                            >
+                                <UserCheck className="w-3.5 h-3.5 mr-1 text-indigo-600" /> My Pending Duties ({myPendingDuties})
+                            </Button>
+                        )}
+
+                        {(isHeadOffice || isAdmin) && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={dutyStatusFilter === 'HO_PENDING' ? 'default' : 'outline'}
+                                onClick={() => setDutyStatusFilter('HO_PENDING')}
+                                className="rounded-xl text-xs font-bold h-8 px-3 border-amber-300 text-amber-800 bg-amber-50/60 hover:bg-amber-100"
+                            >
+                                <Clock className="w-3.5 h-3.5 mr-1 text-amber-600" /> HO Pending Duties ({pendingHoDuties + inProgressDuties})
+                            </Button>
+                        )}
+
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={dutyStatusFilter === 'OVERDUE' ? 'destructive' : 'outline'}
+                            onClick={() => setDutyStatusFilter('OVERDUE')}
+                            className={`rounded-xl text-xs font-bold h-8 px-3 ${dutyStatusFilter === 'OVERDUE' ? '' : 'border-rose-300 text-rose-700 hover:bg-rose-50'}`}
+                        >
+                            <AlertTriangle className="w-3.5 h-3.5 mr-1" /> Overdue ({overdueDuties})
+                        </Button>
+
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={dutyStatusFilter === 'COMPLETED' ? 'default' : 'outline'}
+                            onClick={() => setDutyStatusFilter('COMPLETED')}
+                            className="rounded-xl text-xs font-bold h-8 px-3 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+                        >
+                            <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Completed ({completedDuties})
+                        </Button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        {/* Dispatch Method Filter */}
+                        <Select value={dispatchMethodFilter} onValueChange={setDispatchMethodFilter}>
+                            <SelectTrigger className="h-8 rounded-xl text-xs font-bold w-36 bg-white dark:bg-slate-900 border-slate-200">
+                                <SelectValue placeholder="Method" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl">
+                                <SelectItem value="ALL" className="text-xs">All Methods</SelectItem>
+                                <SelectItem value="Speed Post" className="text-xs">Speed Post</SelectItem>
+                                <SelectItem value="Registered Post" className="text-xs">Registered Post</SelectItem>
+                                <SelectItem value="Courier" className="text-xs">Courier</SelectItem>
+                                <SelectItem value="Hand Delivery" className="text-xs">Hand Delivery</SelectItem>
+                                <SelectItem value="Email" className="text-xs">Email</SelectItem>
+                                <SelectItem value="Other" className="text-xs">Other</SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        {/* Category Filter */}
+                        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                            <SelectTrigger className="h-8 rounded-xl text-xs font-bold w-40 bg-white dark:bg-slate-900 border-slate-200">
+                                <SelectValue placeholder="Category" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl">
+                                <SelectItem value="ALL" className="text-xs">All Categories</SelectItem>
+                                <SelectItem value="Administrative Directive" className="text-xs">Administrative Directive</SelectItem>
+                                <SelectItem value="Financial / Audit" className="text-xs">Financial / Audit</SelectItem>
+                                <SelectItem value="Academic & Faculty" className="text-xs">Academic & Faculty</SelectItem>
+                                <SelectItem value="Procurement & Store" className="text-xs">Procurement & Store</SelectItem>
+                                <SelectItem value="Legal & Estate" className="text-xs">Legal & Estate</SelectItem>
+                                <SelectItem value="Circular / Memo" className="text-xs">Circular / Memo</SelectItem>
+                                <SelectItem value="Staff Grievance" className="text-xs">Staff Grievance</SelectItem>
+                                <SelectItem value="Routine Office Order" className="text-xs">Routine Office Order</SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        {(dutyStatusFilter !== 'ALL' || dispatchMethodFilter !== 'ALL' || categoryFilter !== 'ALL' || searchQuery) && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setDutyStatusFilter('ALL');
+                                    setDispatchMethodFilter('ALL');
+                                    setCategoryFilter('ALL');
+                                    setSearchQuery('');
+                                }}
+                                className="h-8 px-2 text-xs font-bold text-muted-foreground hover:text-foreground"
+                            >
+                                Reset Filters
+                            </Button>
+                        )}
+                    </div>
+                </div>
+
                 <CardContent className="p-0">
                     <Table>
-                        <TableHeader className="bg-muted/50 border-none">
+                        <TableHeader className="bg-slate-50 dark:bg-slate-800/80 border-b">
                             <TableRow className="border-none">
-                                <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest">Ref. No.</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Date</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Recipient</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Subject</TableHead>
-                                {isAdmin && <TableHead className="text-[10px] font-black uppercase tracking-widest">Branch</TableHead>}
-                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-widest">Actions</TableHead>
+                                <TableHead className="pl-6 text-[10px] font-black uppercase tracking-widest">Dispatch Ref &amp; Date</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Letter Ref &amp; Subject</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Recipient &amp; Office</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Branch / Sender</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Method &amp; Tracking</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Head Office Duty Status</TableHead>
+                                <TableHead className="text-right pr-6 text-[10px] font-black uppercase tracking-widest">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {filteredLetters.length > 0 ? (
-                                filteredLetters.map(letter => (
-                                    <TableRow key={letter.id} className="border-muted/50 hover:bg-muted/20 transition-all">
-                                        <TableCell className="pl-8 font-mono text-[10px] font-black text-primary uppercase">{letter.dispatchNo}</TableCell>
-                                        <TableCell className="text-center font-bold text-xs">{format(new Date(letter.date), 'dd/MM/yyyy')}</TableCell>
-                                        <TableCell className="max-w-[200px] truncate font-black text-xs uppercase tracking-tight">{letter.recipient}</TableCell>
-                                        <TableCell className="max-w-[300px] truncate text-muted-foreground text-[11px] font-medium">{letter.subject}</TableCell>
-                                        {isAdmin && <TableCell><Badge variant="outline" className="text-[9px] uppercase font-black px-2 border-primary/20 text-primary">{getUserName(letter.branchId)}</Badge></TableCell>}
-                                        <TableCell className="text-right pr-8">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handleEdit(letter)} title="View/Edit"><Eye className="h-4 w-4" /></Button>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handlePrint(letter)} title="Print"><Printer className="h-4 w-4" /></Button>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handleDownloadPdf(letter)} title="Download PDF"><Download className="h-4 w-4" /></Button>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handleOpenMailDialog(letter)} title="Send via Email"><Mail className="h-4 w-4" /></Button>
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl text-destructive hover:bg-destructive/5"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                                        <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Record?</AlertDialogTitle><AlertDialogDescription className="text-sm font-medium">This will permanently remove the dispatch record for <b>{letter.dispatchNo}</b> from the branch registry.</AlertDialogDescription></AlertDialogHeader>
-                                                        <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteDispatchLetter(letter.id)} className="rounded-2xl font-bold bg-destructive text-white border-none shadow-lg">Delete Permanently</AlertDialogAction></AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow><TableCell colSpan={isAdmin ? 6 : 5} className="h-64 text-center text-muted-foreground italic">No dispatch records identified in this scope.</TableCell></TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </TabsContent>
+                                filteredLetters.map(letter => {
+                                    const isLetterOverdue = letter.requiresHeadOfficeAction && 
+                                        letter.dueDate && 
+                                        new Date(letter.dueDate).getTime() < todayStart && 
+                                        letter.dutyStatus !== 'Completed';
 
-        <TabsContent value="incoming-dak" className="m-0 focus-visible:ring-0">
-            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
-                <CardHeader className="bg-muted/30 border-b py-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div>
-                        <div className="flex items-center gap-2">
-                          <CardTitle className="text-xl font-black">Inward DAK Registry</CardTitle>
-                          <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 text-[10px]">ਆਮਦ ਡਾਕ ਰਜਿਸਟਰ</Badge>
-                          {currentUserProfile?.gmailAuthorized ? (
-                            <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-400/30 text-[10px] gap-1">
-                              <CheckCircle2 className="w-3 h-3 text-blue-600" /> Branch Gmail Linked
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 dark:bg-amber-950/40 text-[10px]">
-                              Gmail Unlinked
-                            </Badge>
-                          )}
-                        </div>
-                        <CardDescription className="text-sm font-medium mt-1">Official incoming correspondence, letters from branch Gmail ID, and diary records received by this office.</CardDescription>
-                    </div>
+                                    const dutyStatusLabel = letter.dutyStatus || (letter.requiresHeadOfficeAction ? 'Pending' : 'No Action Required');
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border rounded-2xl px-2.5 py-1 text-xs">
-                          <span className="text-[10px] font-bold text-slate-500 uppercase">Fetch:</span>
-                          <Select value={syncDaysBack} onValueChange={setSyncDaysBack}>
-                            <SelectTrigger className="h-7 border-none text-xs font-black p-0 w-20 shadow-none">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl">
-                              <SelectItem value="7">Last 7 days</SelectItem>
-                              <SelectItem value="15">Last 15 days</SelectItem>
-                              <SelectItem value="30">Last 30 days</SelectItem>
-                              <SelectItem value="60">Last 60 days</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
+                                    return (
+                                        <TableRow key={letter.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                                            {/* Column 1: Dispatch Ref & Date */}
+                                            <TableCell className="pl-6 py-3.5 align-top">
+                                                <div className="space-y-1">
+                                                    <span className="font-mono text-xs font-black text-primary block">
+                                                        {letter.dispatchNo}
+                                                    </span>
+                                                    <span className="text-[11px] font-bold text-slate-500 block">
+                                                        {isValid(new Date(letter.date)) ? format(new Date(letter.date), 'dd/MM/yyyy') : letter.date}
+                                                    </span>
+                                                    <div className="flex flex-wrap gap-1 pt-0.5">
+                                                        {letter.priority && letter.priority !== 'Normal' && (
+                                                            <Badge variant="outline" className={`text-[9px] font-black px-1.5 py-0 ${['Urgent', 'Most Urgent'].includes(letter.priority) ? 'text-amber-700 border-amber-300 bg-amber-50' : 'text-slate-600'}`}>
+                                                                {letter.priority}
+                                                            </Badge>
+                                                        )}
+                                                        {letter.confidential && (
+                                                            <Badge className="bg-rose-500/15 text-rose-700 border-rose-300 text-[9px] font-black px-1.5 py-0">
+                                                                Confidential
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </TableCell>
 
-                        <Button 
-                          onClick={handleSyncGmailLetters} 
-                          disabled={isSyncingGmail}
-                          variant="outline" 
-                          className="gap-2 border-blue-300 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 rounded-2xl text-xs font-bold shrink-0 shadow-sm"
-                        >
-                          {isSyncingGmail ? <Loader2 className="w-4 h-4 animate-spin text-blue-600" /> : <RefreshCw className="w-4 h-4 text-blue-600" />}
-                          {isSyncingGmail ? 'Syncing...' : 'Fetch Letters from Branch Gmail'}
-                        </Button>
+                                            {/* Column 2: Letter Ref & Subject */}
+                                            <TableCell className="py-3.5 align-top max-w-[280px]">
+                                                <div className="space-y-1">
+                                                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
+                                                        {letter.subject}
+                                                    </p>
+                                                    {letter.letterRefNo && letter.letterRefNo !== letter.dispatchNo && (
+                                                        <span className="text-[10px] text-muted-foreground block font-mono">
+                                                            Ref: {letter.letterRefNo}
+                                                        </span>
+                                                    )}
+                                                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                                        {letter.category && (
+                                                            <Badge variant="outline" className="text-[9px] font-semibold text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 px-1.5 py-0 border-slate-200">
+                                                                {letter.category}
+                                                            </Badge>
+                                                        )}
+                                                        {letter.originalLetterUrl && (
+                                                            <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-bold px-1.5 py-0 gap-0.5">
+                                                                <FileText className="w-2.5 h-2.5" /> Letter Attached
+                                                            </Badge>
+                                                        )}
+                                                        {letter.supportingDocuments && letter.supportingDocuments.length > 0 && (
+                                                            <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200 text-[9px] font-bold px-1.5 py-0 gap-0.5">
+                                                                <Paperclip className="w-2.5 h-2.5" /> {letter.supportingDocuments.length} Enclosures
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </TableCell>
 
-                        <Button onClick={() => window.location.href = '/dashboard/receipt'} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shrink-0 shadow-sm">
-                            <Inbox className="w-4 h-4" /> Open Inward Desk & Scanner
-                        </Button>
-                    </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                    <Table>
-                        <TableHeader className="bg-muted/50 border-none">
-                            <TableRow className="border-none">
-                                <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest">Inward Diary No.</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Received Date</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Sender Ministry / Organization</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Subject Matter</TableHead>
-                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-widest">Status</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {(receiptLetters && receiptLetters.length > 0) ? (
-                                receiptLetters.map(rec => (
-                                    <TableRow key={rec.id} className="border-muted/50 hover:bg-muted/20 transition-all">
-                                        <TableCell className="pl-8 font-mono text-[10px] font-black text-emerald-600 uppercase">{rec.receiptNo}</TableCell>
-                                        <TableCell className="text-center font-bold text-xs">{format(new Date(rec.date), 'dd/MM/yyyy')}</TableCell>
-                                        <TableCell className="max-w-[200px] truncate font-black text-xs uppercase tracking-tight">{rec.sender}</TableCell>
-                                        <TableCell className="max-w-[320px] truncate text-muted-foreground text-[11px] font-medium">{rec.subject}</TableCell>
-                                        <TableCell className="text-right pr-8">
-                                            <Badge variant="outline" className="text-[9px] border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40">Logged in Diary</Badge>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
+                                            {/* Column 3: Recipient & Destination */}
+                                            <TableCell className="py-3.5 align-top max-w-[200px]">
+                                                <div className="space-y-0.5">
+                                                    <p className="font-black text-xs text-slate-900 dark:text-slate-100 truncate">
+                                                        {letter.recipient}
+                                                    </p>
+                                                    {letter.recipientOffice && (
+                                                        <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                                                            {letter.recipientOffice}
+                                                        </p>
+                                                    )}
+                                                    {letter.recipientAddress && (
+                                                        <p className="text-[10px] text-slate-400 truncate">
+                                                            {letter.recipientAddress}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+
+                                            {/* Column 4: Branch / Sender */}
+                                            <TableCell className="py-3.5 align-top">
+                                                <div className="space-y-1">
+                                                    <Badge variant="outline" className="text-[9px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700">
+                                                        {letter.senderOffice || getUserName(letter.branchId) || 'Branch'}
+                                                    </Badge>
+                                                    {letter.senderDesignation && (
+                                                        <p className="text-[10px] text-muted-foreground truncate max-w-[120px]">
+                                                            {letter.senderDesignation}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+
+                                            {/* Column 5: Method & Tracking */}
+                                            <TableCell className="py-3.5 align-top">
+                                                <div className="space-y-1">
+                                                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                                                        {letter.dispatchMethod || 'Speed Post'}
+                                                    </span>
+                                                    {letter.trackingNumber ? (
+                                                        <a
+                                                            href={letter.trackingUrl || `https://www.indiapost.gov.in/_layouts/15/dpt.ptis.ui/tools/TrackConsignment.aspx`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1 font-mono text-[10px] font-black text-indigo-600 dark:text-indigo-400 hover:underline"
+                                                            title="Track with India Post"
+                                                        >
+                                                            {letter.trackingNumber}
+                                                            <ExternalLink className="w-2.5 h-2.5" />
+                                                        </a>
+                                                    ) : (
+                                                        <span className="text-[10px] text-slate-400">No Consignment No</span>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+
+                                            {/* Column 6: Head Office Duty Status */}
+                                            <TableCell className="py-3.5 align-top max-w-[210px]">
+                                                <div className="space-y-1">
+                                                    <div>
+                                                        {dutyStatusLabel === 'Completed' ? (
+                                                            <Badge className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-300 text-[10px] font-black gap-1">
+                                                                <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Duty Completed
+                                                            </Badge>
+                                                        ) : isLetterOverdue ? (
+                                                            <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-300 text-[10px] font-black gap-1 animate-pulse">
+                                                                <AlertTriangle className="w-3 h-3 text-rose-600" /> Overdue
+                                                            </Badge>
+                                                        ) : dutyStatusLabel === 'In Progress' ? (
+                                                            <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300 text-[10px] font-black gap-1">
+                                                                <RotateCcw className="w-3 h-3 text-blue-600" /> In Progress
+                                                            </Badge>
+                                                        ) : dutyStatusLabel === 'Returned' ? (
+                                                            <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 text-[10px] font-black gap-1">
+                                                                <RotateCcw className="w-3 h-3 text-amber-600" /> Returned
+                                                            </Badge>
+                                                        ) : letter.requiresHeadOfficeAction ? (
+                                                            <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 text-[10px] font-black gap-1">
+                                                                <Clock className="w-3 h-3 text-amber-600" /> Pending HO Action
+                                                            </Badge>
+                                                        ) : (
+                                                            <Badge variant="outline" className="text-[10px] text-slate-400 font-semibold border-slate-200">
+                                                                No HO Duty
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+
+                                                    {letter.requiresHeadOfficeAction && (
+                                                        <div className="text-[10px] text-slate-500 space-y-0.5">
+                                                            <p className="truncate font-medium text-slate-700 dark:text-slate-300">
+                                                                <b>Dept:</b> {letter.hoDepartment || 'General Admin'}
+                                                            </p>
+                                                            {letter.assignedOfficerName && (
+                                                                <p className="truncate font-medium text-indigo-600 dark:text-indigo-400">
+                                                                    <b>Officer:</b> {letter.assignedOfficerName}
+                                                                </p>
+                                                            )}
+                                                            {letter.dueDate && (
+                                                                <p className={`font-mono ${isLetterOverdue ? 'text-rose-600 font-bold' : ''}`}>
+                                                                    Due: {format(new Date(letter.dueDate), 'dd/MM/yyyy')}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+
+                                            {/* Column 7: Actions */}
+                                            <TableCell className="py-3.5 align-top text-right pr-6">
+                                                <div className="flex items-center justify-end gap-1">
+                                                    {/* Head Office Duty Management / View Details */}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-8 px-2.5 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 text-xs font-bold gap-1"
+                                                        onClick={() => {
+                                                            setSelectedDutyDispatch(letter);
+                                                            setHoDutyDialogOpen(true);
+                                                        }}
+                                                        title="View / Manage Head Office Duty"
+                                                    >
+                                                        <ShieldCheck className="h-4 w-4" />
+                                                        <span className="hidden sm:inline">Duty</span>
+                                                    </Button>
+
+                                                    {/* Print Official Dispatch Slip */}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary"
+                                                        onClick={() => {
+                                                            setSelectedPrintDispatch(letter);
+                                                            setPrintSlipOpen(true);
+                                                        }}
+                                                        title="Print Official Dispatch Slip"
+                                                    >
+                                                        <Printer className="h-4 w-4" />
+                                                    </Button>
+
+                                                    {/* View / Edit in Letter Wizard */}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600"
+                                                        onClick={() => handleEdit(letter)}
+                                                        title="View / Edit in Letter Wizard"
+                                                    >
+                                                        <Eye className="h-4 w-4" />
+                                                    </Button>
+
+                                                    {/* Download PDF */}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-xl hover:bg-emerald-50 text-emerald-600"
+                                                        onClick={() => handleDownloadPdf(letter)}
+                                                        title="Download Generated PDF"
+                                                    >
+                                                        <Download className="h-4 w-4" />
+                                                    </Button>
+
+                                                    {/* Send via Email */}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-xl hover:bg-slate-100 text-slate-600"
+                                                        onClick={() => handleOpenMailDialog(letter)}
+                                                        title="Send via Email"
+                                                    >
+                                                        <Mail className="h-4 w-4" />
+                                                    </Button>
+
+                                                    {/* Delete permanently (Admin only) */}
+                                                    {isAdmin && (
+                                                        <AlertDialog>
+                                                            <AlertDialogTrigger asChild>
+                                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl text-destructive hover:bg-destructive/10">
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                </Button>
+                                                            </AlertDialogTrigger>
+                                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                                                <AlertDialogHeader>
+                                                                    <AlertDialogTitle className="text-xl font-black">Archive Dispatch Record?</AlertDialogTitle>
+                                                                    <AlertDialogDescription className="text-sm font-medium">
+                                                                        This will permanently remove the dispatch record for <b>{letter.dispatchNo}</b> from the institutional registry.
+                                                                    </AlertDialogDescription>
+                                                                </AlertDialogHeader>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                                                    <AlertDialogAction onClick={() => deleteDispatchLetter(letter.id)} className="rounded-2xl font-bold bg-destructive text-white border-none shadow-lg">
+                                                                        Delete Permanently
+                                                                    </AlertDialogAction>
+                                                                </AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-64 text-center text-muted-foreground">
-                                        <MailOpen className="w-10 h-10 mx-auto mb-2 opacity-30 text-emerald-600" />
-                                        <p className="font-semibold text-sm">No incoming DAK logged yet.</p>
-                                        <Button variant="link" onClick={() => window.location.href = '/dashboard/receipt'} className="text-xs text-emerald-600 mt-1">
-                                          Log your first Inward DAK Record →
+                                    <TableCell colSpan={7} className="h-64 text-center text-muted-foreground">
+                                        <Send className="w-10 h-10 mx-auto mb-2 opacity-20 text-primary" />
+                                        <p className="font-bold text-sm">No dispatch records found matching your filter criteria.</p>
+                                        <p className="text-xs text-muted-foreground mt-1">Upload a letter or create an outward dispatch to begin tracking.</p>
+                                        <Button
+                                            onClick={() => setCreateDispatchOpen(true)}
+                                            size="sm"
+                                            className="mt-3 rounded-xl text-xs font-bold gap-1.5"
+                                        >
+                                            <Upload className="w-3.5 h-3.5" /> Upload Letter / Create Dispatch
                                         </Button>
                                     </TableCell>
                                 </TableRow>
@@ -1040,6 +1401,28 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
 
       {/* Re-usable Google Auth Dialog */}
       <AuthorizeGmailDialog open={googleAuthDialogOpen} onOpenChange={setGoogleAuthDialogOpen} />
+
+      {/* Outward Dispatch & Head Office Duty Tracking Dialogs */}
+      <CreateOutwardDispatchDialog
+        open={createDispatchOpen}
+        onOpenChange={setCreateDispatchOpen}
+      />
+
+      <HoDutyActionDialog
+        open={hoDutyDialogOpen}
+        onOpenChange={setHoDutyDialogOpen}
+        dispatch={selectedDutyDispatch}
+        onOpenPrint={(disp) => {
+          setSelectedPrintDispatch(disp);
+          setPrintSlipOpen(true);
+        }}
+      />
+
+      <DispatchPrintSlip
+        open={printSlipOpen}
+        onOpenChange={setPrintSlipOpen}
+        dispatch={selectedPrintDispatch}
+      />
     </div>
   );
 }

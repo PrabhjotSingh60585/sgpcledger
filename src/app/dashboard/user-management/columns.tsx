@@ -310,6 +310,33 @@ export const userManagementColumns = (
     ),
   },
   {
+    id: 'staffCategory',
+    header: 'Faculty / Staff Category',
+    cell: ({ row }) => {
+      const cat = row.original.staffCategory || 'General Staff';
+      const norm = cat.toLowerCase();
+
+      let badgeClasses = 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700';
+      if (norm.includes('teach') || norm.includes('faculty') || norm.includes('academic')) {
+        badgeClasses = 'bg-sky-50 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300 border-sky-300 dark:border-sky-800';
+      } else if (norm.includes('account') || norm.includes('cashier') || norm.includes('finance') || norm.includes('bursar')) {
+        badgeClasses = 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+      } else if (norm.includes('admin') || norm.includes('clerk') || norm.includes('office') || norm.includes('secretary')) {
+        badgeClasses = 'bg-purple-50 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border-purple-300 dark:border-purple-800';
+      } else if (norm.includes('store') || norm.includes('inventory') || norm.includes('purchase')) {
+        badgeClasses = 'bg-amber-50 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-300 dark:border-amber-800';
+      } else if (norm.includes('fleet') || norm.includes('transport') || norm.includes('driver')) {
+        badgeClasses = 'bg-teal-50 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300 border-teal-300 dark:border-teal-800';
+      }
+
+      return (
+        <Badge variant="outline" className={`font-black text-[9px] uppercase tracking-wider px-2 py-0.5 border ${badgeClasses}`}>
+          {cat}
+        </Badge>
+      );
+    },
+  },
+  {
     id: 'status',
     header: 'Account Status',
     cell: ({ row }) => {

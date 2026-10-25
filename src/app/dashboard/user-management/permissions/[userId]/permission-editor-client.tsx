@@ -834,16 +834,26 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
           </div>
 
           <div>
-            <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Faculty Category</span>
-            {isTeacher ? (
-              <Badge className="mt-0.5 text-[9px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300">
-                Academic Faculty
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="mt-0.5 text-[9px] font-bold text-muted-foreground">
-                Non-Teaching Staff
-              </Badge>
-            )}
+            <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Staff / Faculty Category</span>
+            {(() => {
+              const cat = linkedEmployee?.staffCategory || targetUser.staffCategory || linkedEmployee?.facultyType || (isTeacher ? 'Academic Faculty' : (linkedEmployee?.groupName || 'General Staff'));
+              const norm = String(cat).toLowerCase();
+              let badgeStyle = 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300';
+              if (norm.includes('teach') || norm.includes('academic') || norm.includes('faculty')) {
+                badgeStyle = 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300';
+              } else if (norm.includes('account') || norm.includes('finance') || norm.includes('cashier')) {
+                badgeStyle = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300';
+              } else if (norm.includes('admin') || norm.includes('clerk') || norm.includes('office')) {
+                badgeStyle = 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-300';
+              } else if (norm.includes('store') || norm.includes('inventory')) {
+                badgeStyle = 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300';
+              }
+              return (
+                <Badge className={`mt-0.5 text-[9px] font-bold border ${badgeStyle}`}>
+                  {cat}
+                </Badge>
+              );
+            })()}
           </div>
         </div>
       </div>

@@ -428,7 +428,7 @@ export function BRSClient() {
   
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = React.useState('upload');
+  const [activeTab, setActiveTab] = React.useState('reconcile');
   const [selectedBankId, setSelectedBankId] = React.useState('');
   const [newBankName, setNewBankName] = React.useState('');
   const [newAccountHolder, setNewAccountHolder] = React.useState('');
@@ -440,6 +440,21 @@ export function BRSClient() {
   const [statementLastDate, setStatementLastDate] = React.useState('');
   const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
+  
+  // Dynamic state from Accounts section (Chart of Accounts, DayBook, Journal Vouchers)
+  const [accountsList, setAccountsList] = React.useState<AccountHead[]>([]);
+  const [dayBookList, setDayBookList] = React.useState<DayBookEntry[]>([]);
+  const [journalVouchersList, setJournalVouchersList] = React.useState<JournalVoucher[]>([]);
+
+  React.useEffect(() => {
+    try {
+      setAccountsList(getStoredAccounts());
+      setDayBookList(getStoredDayBook());
+      setJournalVouchersList(getStoredJournalVouchers());
+    } catch (err) {
+      console.warn('Could not read stored accounts data:', err);
+    }
+  }, []);
   
   const [stagingTarget, setStagingTarget] = React.useState<'bank' | 'cash'>('bank');
   const [stagedTransactions, setStagedTransactions] = React.useState<any[]>([]);
@@ -475,14 +490,108 @@ export function BRSClient() {
   const isBranch = effectiveRole === 'branch';
   const canManageBRS = isAdmin || isBranch || hasPermission('canManageBRS', effectiveRole, currentUserProfile?.assignedDuties);
 
+  // Auto-fetch bank transactions from Accounts Section (Day Book & Journal Vouchers)
+  const accountsBankTransactions = React.useMemo<BankStatementTransaction[]>(() => {
+    const list: BankStatementTransaction[] = [];
+    const seenRefs = new Set<string>();
+
+    // Determine target bank account filter if one is selected
+    const selectedBankDetail = bankDetails.find(b => b.id === selectedBankId);
+    const selectedGLAccount = accountsList.find(a => a.id === selectedBankId || a.code === selectedBankId);
+
+    const matchesAccount = (accountName: string, accountCode?: string) => {
+      const lowerName = (accountName || '').toLowerCase();
+      const code = accountCode || '';
+      if (!selectedBankId || selectedBankId === 'all') {
+        return (
+          code.startsWith('102') || code.startsWith('103') || code.startsWith('104') ||
+          lowerName.includes('bank') || lowerName.includes('sbi') || lowerName.includes('pnb') || lowerName.includes('hdfc')
+        );
+      }
+      if (selectedBankDetail) {
+        const bankNameLower = selectedBankDetail.bankName.toLowerCase();
+        return lowerName.includes(bankNameLower) || (selectedBankDetail.accountNumber && lowerName.includes(String(selectedBankDetail.accountNumber).slice(-4)));
+      }
+      if (selectedGLAccount) {
+        return (selectedGLAccount.code && code === selectedGLAccount.code) || lowerName.includes(selectedGLAccount.name.toLowerCase());
+      }
+      return true;
+    };
+
+    // 1. Ingest DayBook bank transactions
+    (dayBookList || []).forEach(entry => {
+      const isBankMode = entry.paymentMode === 'Bank' || entry.paymentMode === 'Cheque' || entry.paymentMode === 'Online';
+      const debitMatches = matchesAccount(entry.debitAccount);
+      const creditMatches = matchesAccount(entry.creditAccount);
+
+      if (isBankMode || debitMatches || creditMatches) {
+        const isDeposit = debitMatches || (!creditMatches && (entry.voucherType === 'Receipt' || entry.type === 'Receipt'));
+        const refNo = entry.chequeOrRefNo || entry.voucherNumber || entry.id;
+        const uniqueKey = `db-${entry.id}`;
+        if (!seenRefs.has(uniqueKey)) {
+          seenRefs.add(uniqueKey);
+          list.push({
+            id: uniqueKey,
+            bankStatementUploadId: selectedBankId || 'auto-accounts',
+            transactionDate: entry.date ? `${entry.date}T12:00:00.000Z` : new Date().toISOString(),
+            description: entry.particulars || `${entry.voucherType || 'Entry'} - ${entry.accountHead || 'Bank Ledger'}`,
+            amount: isDeposit ? Math.abs(entry.amount) : -Math.abs(entry.amount),
+            bankReferenceNumber: refNo,
+            reconciled: false,
+          });
+        }
+      }
+    });
+
+    // 2. Ingest Journal Vouchers bank entries
+    (journalVouchersList || []).forEach(jv => {
+      (jv.entries || []).forEach((line, idx) => {
+        if (matchesAccount(line.accountName, line.accountCode)) {
+          const isDeposit = (line.debit || 0) > 0;
+          const amount = isDeposit ? line.debit : line.credit;
+          if (!amount) return;
+          const uniqueKey = `jv-${jv.id}-${idx}`;
+          if (!seenRefs.has(uniqueKey)) {
+            seenRefs.add(uniqueKey);
+            list.push({
+              id: uniqueKey,
+              bankStatementUploadId: selectedBankId || 'auto-accounts',
+              transactionDate: jv.date ? `${jv.date}T12:00:00.000Z` : new Date().toISOString(),
+              description: line.particulars || jv.narration || `JV ${jv.voucherNumber}`,
+              amount: isDeposit ? Math.abs(amount) : -Math.abs(amount),
+              bankReferenceNumber: jv.referenceNumber || jv.voucherNumber || jv.id,
+              reconciled: false,
+            });
+          }
+        }
+      });
+    });
+
+    return list;
+  }, [dayBookList, journalVouchersList, accountsList, bankDetails, selectedBankId]);
+
   const reconData = React.useMemo(() => {
     if (!startDate || !endDate) return null;
     const start = startOfDay(new Date(startDate));
     const end = endOfDay(new Date(endDate));
 
-    const bankTxs = (bankStatementTransactions || []).filter(t => 
-        isWithinInterval(new Date(t.transactionDate), { start, end })
+    // Combine any manually uploaded bank transactions with auto-fetched bank transactions from Accounts
+    const uploadedTxs = (bankStatementTransactions || []).filter(t => 
+      isWithinInterval(new Date(t.transactionDate), { start, end })
     );
+
+    const autoAccountsTxs = (accountsBankTransactions || []).filter(t =>
+      isWithinInterval(new Date(t.transactionDate), { start, end })
+    );
+
+    // Merge without duplicate reference numbers
+    const uploadedRefs = new Set(uploadedTxs.map(t => t.bankReferenceNumber?.trim().toLowerCase()).filter(Boolean));
+    const mergedBankTxs = [
+      ...uploadedTxs,
+      ...autoAccountsTxs.filter(t => !uploadedRefs.has(t.bankReferenceNumber?.trim().toLowerCase()))
+    ];
+
+    const bankTxs = mergedBankTxs;
     const cashTxs = (cashBookEntries || []).filter(t => 
         isWithinInterval(new Date(t.entryDate), { start, end })
     );
@@ -513,9 +622,11 @@ export function BRSClient() {
         unmatchedCash,
         matchedPairs,
         bankBalance: bankTxs.reduce((sum, t) => sum + t.amount, 0),
-        bookBalance: cashTxs.reduce((sum, t) => sum + t.amount, 0)
+        bookBalance: cashTxs.reduce((sum, t) => sum + t.amount, 0),
+        isAutoFetched: autoAccountsTxs.length > 0 && uploadedTxs.length === 0,
+        autoFetchedCount: autoAccountsTxs.length
     };
-  }, [bankStatementTransactions, cashBookEntries, startDate, endDate]);
+  }, [bankStatementTransactions, accountsBankTransactions, cashBookEntries, startDate, endDate]);
 
   const handleAIClick = () => {
     const unmatchedBankText = (reconData?.unmatchedBank || []).map(b => ({
@@ -943,12 +1054,20 @@ Please suggest potential matched pairs, explain why they match, and point out an
             )}
             <div className="grid gap-1.5 px-2 border-l">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Account Selector</Label>
-                <Select value={selectedBankId || 'auto'} onValueChange={(val) => setSelectedBankId(val === 'auto' ? '' : val)}>
-                    <SelectTrigger className="w-[240px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900">
-                        <SelectValue placeholder="✨ Auto-setup from statement" />
+                <Select value={selectedBankId || 'all'} onValueChange={(val) => setSelectedBankId(val === 'all' ? '' : val)}>
+                    <SelectTrigger className="w-[260px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900">
+                        <SelectValue placeholder="✨ All Institutional Bank Accounts" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-2xl shadow-2xl">
-                        <SelectItem value="auto" className="font-bold text-primary">✨ Auto-setup from statement</SelectItem>
+                    <SelectContent className="rounded-2xl shadow-2xl max-h-80">
+                        <SelectItem value="all" className="font-bold text-primary">✨ All Institutional Bank Accounts</SelectItem>
+                        {accountsList.filter(a => a.subCategory?.toLowerCase().includes('bank') || a.code.startsWith('102') || a.code.startsWith('103') || a.code.startsWith('104')).map(acc => (
+                            <SelectItem key={acc.id} value={acc.id}>
+                                <div className="flex flex-col text-left">
+                                    <span className="font-bold">{acc.name}</span>
+                                    <span className="text-[10px] text-muted-foreground">GL Code: {acc.code} (Accounts Head)</span>
+                                </div>
+                            </SelectItem>
+                        ))}
                         {bankDetails.map(b => (
                             <SelectItem key={b.id} value={b.id}>
                                 {b.bankName} {b.accountNumber ? `(••••${String(b.accountNumber).slice(-4)})` : ''}
@@ -971,14 +1090,21 @@ Please suggest potential matched pairs, explain why they match, and point out an
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-slate-900">
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-gradient-to-br from-primary/5 to-white">
             <CardHeader className="pb-2">
-                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary/70 flex items-center gap-2">
-                    <TrendingUp className="h-3 w-3" />
-                    Statement Position
+                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary/70 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                        <TrendingUp className="h-3 w-3" />
+                        Bank Ledger (Accounts)
+                    </span>
+                    {reconData?.isAutoFetched && (
+                        <Badge variant="outline" className="text-[8px] bg-primary/10 text-primary border-primary/20 font-black px-2 py-0">
+                            AUTO-FETCHED ({reconData.autoFetchedCount})
+                        </Badge>
+                    )}
                 </CardTitle>
             </CardHeader>
             <CardContent>
                 <div className="text-3xl font-black tracking-tighter text-slate-900">{currencyFormatter.format(reconData?.bankBalance || 0)}</div>
-                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Net Bank Inflow/Outflow</p>
+                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Accounts Section Bank Inflow/Outflow</p>
             </CardContent>
         </Card>
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-gradient-to-br from-indigo-50 to-white">
@@ -1011,9 +1137,9 @@ Please suggest potential matched pairs, explain why they match, and point out an
         <div className="w-full overflow-x-auto no-scrollbar py-1">
           <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
             {[
-              { id: 'upload', label: 'Import Flow', icon: Upload },
-              { id: 'cashbook', label: 'Office Ledger', icon: FileText },
               { id: 'reconcile', label: 'Audit Match', icon: Scale },
+              { id: 'cashbook', label: 'Office Ledger', icon: FileText },
+              { id: 'upload', label: 'Import Evidence', icon: Upload },
               { id: 'history', label: 'Past Audits', icon: History },
             ].map((tab) => {
               const TabIcon = tab.icon;
@@ -1322,7 +1448,17 @@ Please suggest potential matched pairs, explain why they match, and point out an
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-slate-900">
               <Card className="rounded-[2.5rem] shadow-xl border-none overflow-hidden text-slate-900 bg-white/50 backdrop-blur-sm">
                 <CardHeader className="bg-primary text-white py-6 px-8">
-                  <div className="flex items-center justify-between"><CardTitle className="text-xl font-black tracking-tight uppercase">Bank Unmatched</CardTitle><Badge className="bg-white/20 border-none text-white font-black px-3 h-6">{reconData?.unmatchedBank.length || 0} ITEMS</Badge></div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-xl font-black tracking-tight uppercase flex items-center gap-2">
+                        <Landmark className="h-5 w-5" /> Bank Unmatched
+                      </CardTitle>
+                      <CardDescription className="text-white/70 text-xs font-semibold">
+                        Auto-fetched from Accounts DayBook & Journal Vouchers
+                      </CardDescription>
+                    </div>
+                    <Badge className="bg-white/20 border-none text-white font-black px-3 h-6">{reconData?.unmatchedBank.length || 0} ITEMS</Badge>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table>

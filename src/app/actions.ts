@@ -1385,6 +1385,27 @@ export async function sendPasswordResetOtpAction(params: {
       return { success: false, error: 'Please enter a valid email address.' };
     }
 
+    // Verify whether an active account exists in Firebase Auth before dispatching OTP
+    const adminAuth = getFirebaseAdminAuth();
+    if (adminAuth) {
+      try {
+        const authUser = await adminAuth.getUserByEmail(normalizedEmail);
+        if (!authUser || authUser.disabled) {
+          return {
+            success: false,
+            error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+          };
+        }
+      } catch (authLookupErr: any) {
+        if (authLookupErr?.code === 'auth/user-not-found') {
+          return {
+            success: false,
+            error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+          };
+        }
+      }
+    }
+
     cleanExpiredOtps();
 
     // Rate limit: max 1 OTP request every 30 seconds per email
@@ -2103,12 +2124,22 @@ export async function resetPasswordWithOtpAction(params: {
     if (adminAuth) {
       try {
         const user = await adminAuth.getUserByEmail(normalizedEmail);
-        if (user?.uid) {
-          await adminAuth.updateUser(user.uid, { password: newPassword });
-          directFirebaseUpdated = true;
-          console.log(`[SGPC Security]: Successfully updated Firebase Auth password for ${normalizedEmail} via Firebase Admin.`);
+        if (!user || user.disabled) {
+          return {
+            success: false,
+            error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+          };
         }
+        await adminAuth.updateUser(user.uid, { password: newPassword });
+        directFirebaseUpdated = true;
+        console.log(`[SGPC Security]: Successfully updated Firebase Auth password for ${normalizedEmail} via Firebase Admin.`);
       } catch (adminErr: any) {
+        if (adminErr?.code === 'auth/user-not-found') {
+          return {
+            success: false,
+            error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+          };
+        }
         console.warn('[Firebase Admin Reset Notice]:', adminErr?.message);
       }
     }

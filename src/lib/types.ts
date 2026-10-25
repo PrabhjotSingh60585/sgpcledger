@@ -43,6 +43,8 @@ export type TeamMember = {
   linkedEmployeeDocId?: string;
   twoFactorEnabled?: boolean;
   branchCode?: string;
+  staffCategory?: string;
+  signupCode?: string;
   verificationStatus?: 'verified' | 'pending_verification' | 'unlinked';
   verificationRemarks?: string;
 };
@@ -1083,6 +1085,19 @@ export interface AssetMaintenanceRecord {
   notes: string;
   nextServiceDate?: string;
   invoiceNumber?: string;
+  billId?: string;
+  billNumber?: string;
+  voucherNumber?: string;
+  repairStatus?: 'Outward for Repair' | 'Inward Completed' | 'In Repair';
+  outwardDate?: string;
+  inwardDate?: string;
+  gatePassNo?: string;
+  linkedStoreItemId?: string;
+  linkedStoreItemName?: string;
+  stockQuantityOutward?: number;
+  stockQuantityInward?: number;
+  receiptNumber?: string;
+  receiptUrl?: string;
 }
 
 export interface FixedAsset {
@@ -1225,6 +1240,123 @@ export type DispatchLetter = {
   useBranchLogo?: boolean;
   confidential?: boolean;
   urgent?: boolean;
+
+  // === OUTWARD DISPATCH & HEAD OFFICE DUTY TRACKING ===
+  dispatchTime?: string;
+  letterRefNo?: string;
+  letterDate?: string;
+  category?: OutwardDispatchCategory | string;
+  priority?: OutwardDispatchPriority;
+  senderOffice?: string;
+  senderDesignation?: string;
+  senderName?: string;
+  recipientDesignation?: string;
+  recipientOffice?: string;
+  recipientAddress?: string;
+  dispatchMethod?: OutwardDispatchMethod;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  originalLetterUrl?: string;
+  originalLetterName?: string;
+  supportingDocuments?: OutwardDispatchDocument[];
+  instructions?: string;
+  remarks?: string;
+  isInternal?: boolean;
+
+  // Head Office Duty Fields
+  requiresHeadOfficeAction?: boolean;
+  hoDepartment?: string;
+  assignedOfficerId?: string;
+  assignedOfficerName?: string;
+  assignedOfficerEmail?: string;
+  assignedAt?: string;
+  assignedBy?: string;
+  assignedByName?: string;
+  dueDate?: string;
+  dutyStatus?: OutwardDispatchDutyStatus;
+  dutyRemarks?: string;
+  actionTakenReport?: string;
+  dutyEvidenceDocuments?: OutwardDispatchDocument[];
+
+  // Completion details
+  completedAt?: string;
+  completedBy?: string;
+  completedByName?: string;
+  completionRemarks?: string;
+
+  // Reopen details
+  reopenedAt?: string;
+  reopenedBy?: string;
+  reopenReason?: string;
+
+  // Lifecycle & status
+  status?: 'Draft' | 'Submitted' | 'Dispatched' | 'Completed' | 'Returned' | 'Cancelled';
+  approvalStatus?: 'Pending Approval' | 'Approved' | 'Rejected' | 'Not Required';
+  approvedBy?: string;
+  approvedAt?: string;
+
+  // Audit trail
+  auditTrail?: OutwardDispatchAuditLog[];
+};
+
+export type OutwardDispatchDutyStatus = 
+  | 'Pending'
+  | 'In Progress'
+  | 'Overdue'
+  | 'Completed'
+  | 'Returned'
+  | 'Cancelled'
+  | 'No Action Required';
+
+export type OutwardDispatchMethod = 
+  | 'Registered Post'
+  | 'Speed Post'
+  | 'Courier'
+  | 'Email'
+  | 'Hand Delivery'
+  | 'Other';
+
+export type OutwardDispatchPriority = 
+  | 'Routine'
+  | 'Normal'
+  | 'High'
+  | 'Urgent'
+  | 'Most Urgent'
+  | 'Confidential';
+
+export type OutwardDispatchCategory =
+  | 'Administrative Directive'
+  | 'Financial / Audit'
+  | 'Academic & Faculty'
+  | 'Procurement & Store'
+  | 'Legal & Estate'
+  | 'Circular / Memo'
+  | 'Staff Grievance'
+  | 'Routine Office Order'
+  | 'Other';
+
+export type OutwardDispatchDocument = {
+  id: string;
+  name: string;
+  url: string;
+  size?: number;
+  type?: string;
+  uploadedAt: string;
+  uploadedBy?: string;
+  uploadedByName?: string;
+};
+
+export type OutwardDispatchAuditLog = {
+  id: string;
+  timestamp: string;
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  fromStatus?: string;
+  toStatus?: string;
+  remarks?: string;
+  evidenceUrl?: string;
 };
 
 export type ReceiptLetter = {
@@ -1579,7 +1711,7 @@ export type OnlineFeePayment = {
   paymentDate: string;
   screenshotUrl?: string;
   status: 'pending' | 'verified' | 'rejected' | 'failed' | 'expired' | 'cancelled';
-  gateway?: 'razorpay' | 'upi' | 'coupi';
+  gateway?: 'razorpay' | 'upi' | 'coupi' | 'sgpc';
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   razorpaySignature?: string;
@@ -1596,6 +1728,28 @@ export type OnlineFeePayment = {
   createdAt: string;
   period?: string;
   narration?: string;
+};
+
+export type BranchGatewayConfig = {
+  id?: string;
+  branchId: string;
+  branchName?: string;
+  gatewayType?: 'SGPC_GATEWAY' | 'TRUST_GATEWAY';
+  merchantId: string;
+  terminalId?: string;
+  portalUrl: string;
+  apiKey?: string;
+  secretKey?: string;
+  payeeName: string;
+  bankName: string;
+  accountNumber: string;
+  ifscCode: string;
+  upiVpa?: string;
+  testMode?: boolean;
+  isActive: boolean;
+  autoGenerateReceipt?: boolean;
+  updatedAt?: string;
+  updatedBy?: string;
 };
 
 export type ShortcutModifier = 'cmd_ctrl' | 'alt';

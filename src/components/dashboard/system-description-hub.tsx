@@ -75,23 +75,23 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
   },
   {
     id: 'communication',
-    title: 'Communication & DAK Desk',
-    category: 'Governance & DAK',
-    tagline: 'Unified Inward DAK log and Outbound Dispatch lifecycle',
-    description: 'Consolidated postal and electronic communication terminal managing official institutional dispatches, inward letters, file diary numbers, delivery tracking, urgent notifications, and confidential circulars.',
+    title: 'Communication & Outward Dispatch',
+    category: 'Governance & Communication',
+    tagline: 'Outward Dispatch workflow with document uploads and Head Office duty tracking',
+    description: 'Consolidated institutional communication terminal managing official outward dispatches, document uploads, postal consignment tracking, Head Office duty assignment, and compliance tracking.',
     keyFeatures: [
-      'Inward DAK management with sender reference, arrival dates, subject categorization, and branch allocation',
-      'Outgoing dispatch register with speed post/courier tracking numbers and delivery verification',
-      'File diary numbering and institutional record archiving',
-      'Priority flags (Urgent, High, Normal) with branch acknowledgment tracking'
+      'Outward dispatch register with unique reference generation, speed post tracking, and delivery receipts',
+      'Upload original signed letters and supporting evidence documents',
+      'Head Office duty tracking ensuring required actions remain Pending until explicitly completed',
+      'Immutable audit trail and printable official dispatch compliance slips'
     ],
-    workflow: 'Inward Letter Logged with Diary No ➔ Assigned to Action Officer ➔ Resolution Recorded & Outgoing Dispatch Tracked',
+    workflow: 'Letter Uploaded ➔ Outward Dispatch Registered ➔ Head Office Duty Tracked (Pending until Action Recorded) ➔ Formal Completion with Evidence',
     primaryHref: '/dashboard/dispatch',
     primaryLabel: 'Open Communication Desk',
     reportHref: '/dashboard/reports',
     icon: Send,
     color: 'from-sky-400 via-indigo-500 to-purple-700',
-    badge: 'Unified DAK'
+    badge: 'Outward Dispatch'
   },
   {
     id: 'user_management',

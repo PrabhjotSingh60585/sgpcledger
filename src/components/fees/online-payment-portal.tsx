@@ -17,10 +17,11 @@ import {
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
   AlertTriangle, User, Calendar, Hash, CreditCard, Sparkles,
-  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark
+  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
+import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
@@ -78,11 +79,29 @@ export function OnlinePaymentPortal() {
   const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
 
+  // Branch SGPC Gateway Setup State
+  const [isBranchGatewaySetupOpen, setIsBranchGatewaySetupOpen] = useState(false);
+  const [sgpcBranchConfig, setSgpcBranchConfig] = useState<any>(null);
+
   // Selected student for payment link
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [linkAmount, setLinkAmount] = useState<string>('');
   const [linkPeriod, setLinkPeriod] = useState<string>('');
+
+  // Load Branch SGPC Gateway config
+  const loadBranchGatewayConfig = useCallback(async () => {
+    if (!branchId) return;
+    try {
+      const res = await fetch(`/api/banking/sgpc-gateway?branchId=${encodeURIComponent(branchId)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.config) {
+          setSgpcBranchConfig(data.config);
+        }
+      }
+    } catch (_) {}
+  }, [branchId]);
 
   // Load Razorpay config
   const loadRazorpayConfig = useCallback(async () => {
@@ -138,10 +157,11 @@ export function OnlinePaymentPortal() {
   }, [db, branchId]);
 
   useEffect(() => {
+    loadBranchGatewayConfig();
     loadRazorpayConfig();
     loadCoupiConfig();
     loadUpiConfig();
-  }, [loadRazorpayConfig, loadCoupiConfig, loadUpiConfig]);
+  }, [loadBranchGatewayConfig, loadRazorpayConfig, loadCoupiConfig, loadUpiConfig]);
 
   const loadPayments = useCallback(async () => {
     if (!db || !branchId) return;
@@ -500,15 +520,71 @@ export function OnlinePaymentPortal() {
               </div>
             </CardHeader>
             <CardContent className="p-5">
-              <Tabs defaultValue="coupi" className="w-full">
-                <TabsList className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-4">
-                  <TabsTrigger value="coupi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">
-                    SGPC Gateway (0%)
+              <Tabs defaultValue="sgpc_branch" className="w-full">
+                <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
+                  <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
+                    Branch Account
                   </TabsTrigger>
-                  <TabsTrigger value="razorpay" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
+                  <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">
+                    Core Gateway
+                  </TabsTrigger>
+                  <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
                     Razorpay
                   </TabsTrigger>
                 </TabsList>
+
+                {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
+                <TabsContent value="sgpc_branch" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs">
+                    <span className="font-bold text-slate-700">Branch Gateway Status:</span>
+                    <Badge variant="outline" className={sgpcBranchConfig ? "border-amber-500 text-amber-800 bg-amber-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
+                      {sgpcBranchConfig ? `🟢 Linked (${sgpcBranchConfig.merchantId})` : '⚪ Not Setup'}
+                    </Badge>
+                  </div>
+
+                  {sgpcBranchConfig ? (
+                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">Merchant ID:</span>
+                        <span className="font-mono font-bold text-amber-900 bg-amber-100/60 px-1.5 py-0.5 rounded">{sgpcBranchConfig.merchantId}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">Payee Name:</span>
+                        <span className="font-bold text-slate-800 truncate max-w-[180px]">{sgpcBranchConfig.payeeName}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">Settlement A/C:</span>
+                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.accountNumber} ({sgpcBranchConfig.bankName})</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">IFSC:</span>
+                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.ifscCode}</span>
+                      </div>
+                      {sgpcBranchConfig.upiVpa && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 text-[10px] font-bold">UPI VPA:</span>
+                          <span className="font-mono font-bold text-emerald-700">{sgpcBranchConfig.upiVpa}</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1">
+                      <p className="font-bold text-slate-800">No account linked for this branch</p>
+                      <p className="text-[11px] text-slate-500">
+                        Configure your branch merchant ID, payment portal URL, and official bank settlement account.
+                      </p>
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    onClick={() => setIsBranchGatewaySetupOpen(true)}
+                    className="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
+                  >
+                    <Building2 className="h-4 w-4" />
+                    {sgpcBranchConfig ? 'Edit Branch Gateway Account' : 'Setup Branch Gateway Account'}
+                  </Button>
+                </TabsContent>
 
                 {/* SGPC GATEWAY CONFIGURATION */}
                 <TabsContent value="coupi" className="space-y-4 m-0 focus-visible:ring-0">
@@ -1043,6 +1119,23 @@ export function OnlinePaymentPortal() {
           </Card>
         </div>
       </div>
+
+      {branchId && (
+        <BranchGatewayConfigDialog
+          branchId={branchId}
+          branchName={instituteName}
+          open={isBranchGatewaySetupOpen}
+          onOpenChange={setIsBranchGatewaySetupOpen}
+          onConfigSaved={(cfg) => {
+            setSgpcBranchConfig(cfg);
+            loadBranchGatewayConfig();
+            toast({
+              title: '✅ Branch Gateway Saved',
+              description: `Merchant ${cfg.merchantId} updated successfully.`,
+            });
+          }}
+        />
+      )}
     </div>
   );
 }

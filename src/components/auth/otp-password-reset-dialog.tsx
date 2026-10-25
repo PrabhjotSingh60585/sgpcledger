@@ -375,8 +375,8 @@ export function OtpPasswordResetDialog({
         designation: userProfileData?.designation,
       };
 
-      // 3. Save to cloud Firestore otps/pwd_${cleanEmail} (rules allow read/write: if true)
-      if (db) {
+      // 3. Save to cloud Firestore otps/pwd_${cleanEmail} only if genuine account exists
+      if (db && isGenuineUid(matchedUid) && userProfileData?.status !== 'deleted') {
         try {
           await setDoc(doc(db, 'otps', `pwd_${cleanEmail}`), {
             email: cleanEmail,
@@ -391,11 +391,10 @@ export function OtpPasswordResetDialog({
 
         // Also register in otps/reg_${cleanEmail} for permanent cross-PC discovery
         await syncUserIdentityToCloud(db, effectiveProfile);
-      }
 
-      // 4. Update local offline credentials cache and active session with genuine profile
-      await cacheOfflineUserCredentials(cleanEmail, newPassword, effectiveProfile);
-      setActiveOfflineSession(effectiveProfile);
+        // Update local offline credentials cache only for genuine accounts
+        await cacheOfflineUserCredentials(cleanEmail, newPassword, effectiveProfile);
+      }
 
       setSuccessMessage('Your SGPC LEDGER password has been updated successfully. You can now log in.');
       setRequiresConfirmation(false);

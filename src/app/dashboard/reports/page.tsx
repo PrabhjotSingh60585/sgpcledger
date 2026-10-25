@@ -235,13 +235,13 @@ const allReports: Report[] = [
         badge: "Forms System"
     },
     { 
-        title: "Communication & DAK Register", 
-        description: "Audit trail of Inward DAK letters, file tracking numbers, outgoing dispatches, and delivery status receipts.", 
+        title: "Communication & Outward Dispatch Register", 
+        description: "Audit trail of Outward Dispatches, postal tracking numbers, original documents, and Head Office duty compliance reports.", 
         format: "PDF / LIVE", 
         href: "/dashboard/dispatch", 
         icon: Send, 
         category: 'Surveys & Governance',
-        badge: "Unified DAK"
+        badge: "Outward Dispatch"
     },
     { 
         title: "User Clearances & 2FA Security", 

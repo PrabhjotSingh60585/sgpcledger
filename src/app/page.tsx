@@ -294,12 +294,12 @@ export default function HomePage() {
               <div className="pt-4 flex items-center gap-3">
                 <Link href="/dashboard/dispatch">
                   <Button className="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 text-slate-950 font-bold text-xs uppercase tracking-wider gap-2">
-                    Open Outgoing Dispatch <Send className="w-4 h-4" />
+                    Open Outward Dispatch <Send className="w-4 h-4" />
                   </Button>
                 </Link>
-                <Link href="/dashboard/receipt">
+                <Link href="/dashboard/dispatch?dutyStatus=HO_PENDING">
                   <Button variant="outline" className="h-11 px-6 rounded-xl border-white/20 text-white hover:bg-white/5 text-xs font-bold gap-2">
-                    Open Inward Diary <Inbox className="w-4 h-4" />
+                    Head Office Duty Desk <FileCheck2 className="w-4 h-4" />
                   </Button>
                 </Link>
               </div>
@@ -558,9 +558,9 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Send className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-white uppercase tracking-wide">DAK & Letters Hub</h3>
+              <h3 className="text-base font-bold text-white uppercase tracking-wide">Outward Dispatch &amp; Duty Hub</h3>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Outgoing Dispatch registry, Inward DAK diary, postal Speed Post tracking, executive circulars, and Raavi letter editor.
+                Outward Dispatch registry, document uploads, postal Speed Post tracking, Head Office duty tracking, and Raavi letter editor.
               </p>
             </div>
 

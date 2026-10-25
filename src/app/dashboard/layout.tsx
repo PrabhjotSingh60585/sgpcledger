@@ -264,18 +264,20 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // If the user's Firestore profile is missing or deleted, allow a grace period for hydration
-    if (isProfileLoading || currentUserProfile) return;
-    const timer = setTimeout(() => {
-      import('firebase/auth').then(({ getAuth, signOut }) => {
-        const auth = getAuth();
-        if (auth.currentUser && !currentUserProfile) {
-          console.warn('[Security]: User profile unavailable after grace period. Logging out.');
-          signOut(auth);
-          router.push('/login');
-        }
-      });
-    }, 4500);
-    return () => clearTimeout(timer);
+    if (isProfileLoading) return;
+    if (!currentUserProfile || currentUserProfile.status === 'deleted' || currentUserProfile.status === 'suspended') {
+      const timer = setTimeout(() => {
+        import('firebase/auth').then(({ getAuth, signOut }) => {
+          const auth = getAuth();
+          if (auth.currentUser && (!currentUserProfile || currentUserProfile.status === 'deleted' || currentUserProfile.status === 'suspended')) {
+            console.warn('[Security]: User account is unlinked or has been deleted. Terminating protected session.');
+            signOut(auth);
+            router.push('/login');
+          }
+        });
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
   }, [currentUserProfile, isProfileLoading, router]);
 
   useEffect(() => {

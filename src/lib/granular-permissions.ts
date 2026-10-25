@@ -330,11 +330,14 @@ export function checkGranularPermission(params: {
   // 2. Executive Role Cross-Branch Access (Governed by EXACT_EXECUTIVE_MODULE_ACCESS)
   if (userRole === 'executive') {
     const execModule = EXACT_EXECUTIVE_MODULE_ACCESS[moduleId];
-    if (!execModule) return action === 'read'; // Safe default read
+    if (!execModule) return action === 'read' || action === 'print';
 
     if (action === 'read') return execModule.canRead;
     if (action === 'write') return execModule.canWrite;
     if (action === 'edit') return execModule.canEdit;
+    if (action === 'submit') return execModule.canWrite || execModule.canEdit;
+    if (action === 'approve') return true;
+    if (action === 'print') return execModule.canRead;
     return false;
   }
 
@@ -388,11 +391,11 @@ export function checkGranularPermission(params: {
   // 7. Fallback to Assigned Duties (Operational duty flags)
   if (assignedDuties && Object.keys(assignedDuties).length > 0) {
     const moduleDutyMap: Record<string, string[]> = {
-      salary: ['canManageSalary', 'canManageEmployees', 'canManageAttendance', 'canProcessSalary', 'canCalculateArrears', 'canManageSalaryDrafts'],
+      salary: ['canManageSalary', 'canManageEmployees', 'canManageAttendance', 'canProcessSalary', 'canCalculateArrears', 'canManageSalaryDrafts', 'canManageSalaryApprovals', 'canAccessSalaryReports'],
       leaves: ['canApproveLeaves', 'canViewLeaveHistory', 'canManageLeaves'],
       finance: ['canManageAdvances', 'canManageCheques', 'canManageBudgets', 'canManageGrants', 'canManageBankDetails', 'canManageBRS', 'canManageParties'],
       fees: ['canManageFees', 'canConfigureFeeStructures'],
-      procurement: ['canManageBills', 'canAccessPurchaseWorkflow', 'canCreatePurchaseOrders', 'canAccessStoreReceipt', 'canAccessBillReview', 'canRecordPayments'],
+      procurement: ['canManageBills', 'canAccessPurchaseWorkflow', 'canCreatePurchaseOrders', 'canApprovePurchaseOrders', 'canAccessStoreReceipt', 'canAccessBillReview', 'canRecordPayments'],
       inventory: ['canManageStock', 'canManageStore', 'canUpdateStockLevels', 'canViewStockLedger'],
       communications: ['canManageDispatch', 'canManageReceipt', 'canSyncGmail'],
       hr: ['canManageStaffProfiles', 'canRequestStaffProfileUpdates', 'canVerifyStaffDocuments', 'canVerifyStaffData'],
@@ -405,6 +408,59 @@ export function checkGranularPermission(params: {
 
     if (hasAnyDuty) {
       if (action === 'read') return true;
+
+      // Print permission: granted if user has read permission to module or reports duty
+      if (action === 'print') {
+        const printDuties = ['canAccessSalaryReports', 'canAccessReports', 'canViewStockLedger', 'canManageTimetable', 'canIssueIdCards', 'canIssueBusPasses', 'canIssueCertificates'];
+        return relevantDuties.some((d) => printDuties.includes(d) && assignedDuties[d] === true) || true;
+      }
+
+      // Submit permission: granted if user has write/edit duties or submit rights
+      if (action === 'submit') {
+        const submitDuties = [
+          'canManageSalaryDrafts',
+          'canRequestStaffProfileUpdates',
+          'canCreatePurchaseOrders',
+          'canManageBills',
+          'canManageDispatch',
+          'canManageReceipt',
+          'canManageDigitalDiary',
+        ];
+        const hasDirectSubmit = relevantDuties.some((d) => submitDuties.includes(d) && assignedDuties[d] === true);
+        if (hasDirectSubmit) return true;
+
+        const writeDuties = [
+          'canManageSalary',
+          'canManageEmployees',
+          'canManageAdvances',
+          'canManageStock',
+          'canManageStore',
+          'canManageBills',
+          'canCreatePurchaseOrders',
+          'canManageDispatch',
+          'canManageReceipt',
+          'canManageStaffProfiles',
+          'canManageFleet',
+          'canManageTimetable',
+          'canManageDigitalDiary',
+          'canManageStudentAttendance',
+        ];
+        return relevantDuties.some((duty) => writeDuties.includes(duty) && assignedDuties[duty] === true);
+      }
+
+      // Approve permission: granted if user has explicit approval duty
+      if (action === 'approve') {
+        const approvalDuties = [
+          'canManageSalaryApprovals',
+          'canApproveLeaves',
+          'canApprovePurchaseOrders',
+          'canVerifyStaffDocuments',
+          'canVerifyStaffData',
+          'canAccessWorkflows',
+        ];
+        return relevantDuties.some((d) => approvalDuties.includes(d) && assignedDuties[d] === true);
+      }
+
       if (action === 'write' || action === 'edit') {
         // High-level manage duties grant write and edit within Admin ceiling
         const writeDuties = [
