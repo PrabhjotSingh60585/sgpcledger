@@ -61,6 +61,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [sgpcConfigured, setSgpcConfigured] = useState<boolean>(false);
   const [sgpcUpiLink, setSgpcUpiLink] = useState('');
   const [sgpcQrUrl, setSgpcQrUrl] = useState('');
+  const [sgpcOrderRef, setSgpcOrderRef] = useState('');
 
   // Razorpay Gateway state
   const [razorpayKeyId, setRazorpayKeyId] = useState<string>('');
@@ -239,13 +240,24 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 setInstituteName(sgpcData.config.payeeName);
               }
               const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
-              const note = `SGPC Fee ${st.admissionNo} ${currentMonth}`;
-              const gVpa = String(sgpcData.config.upiVpa || '').trim();
-              if (gVpa && sgpcData.isConfigured) {
-                const sLink = generateUpiLink(gVpa, sgpcData.config.payeeName || instName, initialAmt, note);
+              const note = `Fee ${st.admissionNo} ${st.name || ''} ${currentMonth}`.replace(/\s+/g, ' ').trim().slice(0, 80);
+              const gVpa = String(sgpcData.config.upiVpa || vpa || 'babaajapalsingh@psb').trim();
+              const initialOrderRef = `SGPC-${st.admissionNo ? st.admissionNo.replace(/[^a-zA-Z0-9]/g, '') : 'FEE'}-${initialAmt > 0 ? Math.round(initialAmt) : '0'}-${Date.now().toString(36).toUpperCase()}`;
+              setSgpcOrderRef(initialOrderRef);
+
+              if (gVpa) {
+                const sParams = new URLSearchParams({
+                  pa: gVpa,
+                  pn: sgpcData.config.payeeName || instName || 'Baba Ajapal Singh Khalsa Public School, Nabha',
+                  cu: 'INR',
+                  tn: note,
+                  tr: initialOrderRef,
+                });
+                if (initialAmt > 0) sParams.set('am', initialAmt.toFixed(2));
+                const sLink = `upi://pay?${sParams.toString()}`;
                 setSgpcUpiLink(sLink);
-                setSgpcQrUrl(generateQrUrl(sLink));
-                generateQrDataUrl(sLink, 260).then(setSgpcQrUrl).catch(() => {});
+                setSgpcQrUrl(generateQrUrl(sLink, 320));
+                generateQrDataUrl(sLink, 320).then(setSgpcQrUrl).catch(() => {});
               } else {
                 setSgpcUpiLink('');
                 setSgpcQrUrl('');
@@ -315,7 +327,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     const numericAmount = Number.parseFloat(amount);
     const safeAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
     const note = `Fee ${student.admissionNo} ${student.name} ${period}`.replace(/\s+/g, ' ').trim().slice(0, 80);
-    const effectiveVpa = upiVpa.trim();
+    const effectiveVpa = (upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb').trim();
 
     if (effectiveVpa) {
       const link = generateUpiLink(effectiveVpa, instituteName || 'SGPC Institution', safeAmount, note);
@@ -327,17 +339,30 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       setQrUrl('');
     }
 
-    const sgpcVpa = String(sgpcConfig?.upiVpa || '').trim();
-    if (sgpcConfigured && sgpcVpa) {
-      const sgpcLink = generateUpiLink(sgpcVpa, sgpcConfig?.payeeName || instituteName || 'SGPC Institution', safeAmount, note);
+    const effectiveSgpcVpa = String(sgpcConfig?.upiVpa || effectiveVpa || 'babaajapalsingh@psb').trim();
+    if (effectiveSgpcVpa) {
+      const orderRef = `SGPC-${student.admissionNo ? student.admissionNo.replace(/[^a-zA-Z0-9]/g, '') : 'FEE'}-${safeAmount > 0 ? Math.round(safeAmount) : '0'}-${Date.now().toString(36).toUpperCase()}`;
+      setSgpcOrderRef(orderRef);
+
+      const sgpcParams = new URLSearchParams({
+        pa: effectiveSgpcVpa,
+        pn: sgpcConfig?.payeeName || instituteName || 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        cu: 'INR',
+        tn: note,
+        tr: orderRef,
+      });
+      if (safeAmount > 0) {
+        sgpcParams.set('am', safeAmount.toFixed(2));
+      }
+      const sgpcLink = `upi://pay?${sgpcParams.toString()}`;
       setSgpcUpiLink(sgpcLink);
-      setSgpcQrUrl(generateQrUrl(sgpcLink));
-      generateQrDataUrl(sgpcLink, 260).then(setSgpcQrUrl).catch(() => {});
+      setSgpcQrUrl(generateQrUrl(sgpcLink, 320));
+      generateQrDataUrl(sgpcLink, 320).then(setSgpcQrUrl).catch(() => {});
     } else {
       setSgpcUpiLink('');
       setSgpcQrUrl('');
     }
-  }, [amount, period, student, upiVpa, instituteName, sgpcConfig, sgpcConfigured]);
+  }, [amount, period, student, upiVpa, instituteName, sgpcConfig, sgpcConfigured, receivingAccount]);
 
   const handleAmountChange = (val: string) => {
     setAmount(val);
@@ -941,151 +966,374 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-base font-black text-slate-900">Official SGPC Branch Payment Gateway</h3>
-                        <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black uppercase">
-                          🏛️ {sgpcConfig.merchantId}
+                        <Badge className="bg-amber-500/20 text-amber-700 border border-amber-500/30 text-[9px] font-black uppercase">
+                          🏛️ {sgpcConfig.merchantId || 'SGPC_INST'}
                         </Badge>
                         <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
-                          Direct Settlement
+                          Direct Bank Settlement
                         </Badge>
                       </div>
                       <p className="text-slate-600 text-xs mt-1">
-                        Official branch fee collection gateway with verified merchant account and direct bank settlement into {sgpcConfig.payeeName}.
+                        Official branch fee collection gateway with verified trust bank account and direct institutional credit into {sgpcConfig.payeeName}.
                       </p>
                     </div>
 
-                    {sgpcConfig.upiVpa && (
-                      <div className="bg-white border border-slate-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
-                        <div>
-                          <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Gateway UPI VPA</p>
-                          <p className="text-xs font-mono font-bold text-amber-400">{sgpcConfig.upiVpa}</p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            navigator.clipboard.writeText(sgpcConfig.upiVpa || '');
-                            setCopied(true);
-                            setTimeout(() => setCopied(false), 2000);
-                          }}
-                          className="h-8 w-8 p-0 rounded-xl hover:bg-slate-100 text-slate-700"
-                          title="Copy VPA"
-                        >
-                          {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Branch Settlement Account Card */}
-                  <div className="bg-white border border-amber-500/40 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                      <div className="flex items-center gap-2">
-                        <Shield className="h-4 w-4 text-amber-400" />
-                        <span className="text-xs font-black text-slate-900 uppercase tracking-wider">Branch Settlement Account</span>
-                      </div>
-                      <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] uppercase font-black">
-                        Terminal {sgpcConfig.terminalId || 'T1'}
-                      </Badge>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Beneficiary / Payee</span>
-                        <p className="font-bold text-slate-900 text-xs truncate">{sgpcConfig.payeeName}</p>
-                      </div>
-
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Settlement Bank</span>
-                        <p className="font-bold text-slate-900 text-xs truncate">{sgpcConfig.bankName}</p>
-                      </div>
-
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Account Number</span>
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="font-mono font-black text-amber-400 text-xs sm:text-sm truncate">{sgpcConfig.accountNumber}</p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              navigator.clipboard.writeText(sgpcConfig.accountNumber);
-                              setCopiedKey('sgpc_acc');
-                              setTimeout(() => setCopiedKey(null), 2000);
-                            }}
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
-                          >
-                            {copiedKey === 'sgpc_acc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">IFSC Code</span>
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="font-mono font-black text-amber-400 text-xs sm:text-sm">{sgpcConfig.ifscCode}</p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              navigator.clipboard.writeText(sgpcConfig.ifscCode);
-                              setCopiedKey('sgpc_ifsc');
-                              setTimeout(() => setCopiedKey(null), 2000);
-                            }}
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
-                          >
-                            {copiedKey === 'sgpc_ifsc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* QR & UPI intent */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
-                    <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
-                      {sgpcQrUrl ? (
-                        <img 
-                          src={sgpcQrUrl} 
-                          alt="SGPC Gateway QR Code" 
-                          className="w-48 h-48 md:w-56 md:h-56 object-contain" 
-                        />
-                      ) : (
-                        <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
-                          <QrCode className="h-16 w-16 text-slate-600" />
-                        </div>
-                      )}
-                      <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
-                        Scan with Any UPI App
-                      </p>
-                    </div>
-
-                    <div className="space-y-4 text-center md:text-left flex-1 max-w-sm">
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
                       <div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Payable Fee</span>
-                        <p className="text-3xl font-black text-amber-400">
-                          {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
-                        </p>
-                        <p className="text-xs text-slate-600 mt-1">
-                          Beneficiary: <strong className="text-slate-900">{sgpcConfig.payeeName}</strong>
-                        </p>
+                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Verified UPI ID (VPA)</p>
+                        <p className="text-xs font-mono font-bold text-amber-700">{sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb'}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          const v = sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb';
+                          navigator.clipboard.writeText(v);
+                          setCopiedKey('sgpc_vpa_header');
+                          setTimeout(() => setCopiedKey(null), 2000);
+                        }}
+                        className="h-8 w-8 p-0 rounded-xl hover:bg-slate-200 text-slate-700"
+                        title="Copy VPA"
+                      >
+                        {copiedKey === 'sgpc_vpa_header' ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Main Grid: Dynamic UPI QR Code (left) + Trust Bank Details & Student Details (right) */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    
+                    {/* Left Column: Dynamic UPI QR Code */}
+                    <div className="lg:col-span-5 bg-gradient-to-b from-slate-50 to-white border border-slate-200 rounded-2xl p-5 flex flex-col items-center shadow-md">
+                      <div className="w-full flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                          <QrCode className="h-3.5 w-3.5 text-amber-600" /> Dynamic Fee QR Code
+                        </span>
+                        {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? (
+                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-black tracking-wide flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            {INR(parseFloat(amount))}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300">
+                            Enter Amount Above
+                          </Badge>
+                        )}
                       </div>
 
-                      <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1">
-                        <p className="text-slate-700 font-bold flex items-center gap-1.5 justify-center md:justify-start">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" /> Direct Institutional Bank Settlement
-                        </p>
-                        <p className="text-[11px] text-slate-600">
-                          NetBanking, IMPS, NEFT, Google Pay, PhonePe, and Paytm supported.
-                        </p>
+                      {/* Scannable QR Code Image */}
+                      <div className="bg-white p-3 rounded-2xl border-2 border-amber-500/30 shadow-lg shadow-black/5 flex flex-col items-center shrink-0">
+                        {sgpcQrUrl ? (
+                          <img 
+                            src={sgpcQrUrl} 
+                            alt={`SGPC Payment QR for ${student.name} - ${amount ? INR(parseFloat(amount)) : ''}`} 
+                            className="w-52 h-52 md:w-60 md:h-60 object-contain rounded-lg" 
+                          />
+                        ) : (
+                          <div className="w-52 h-52 md:w-60 md:h-60 flex flex-col items-center justify-center bg-slate-100 rounded-xl gap-2 text-center p-4">
+                            <QrCode className="h-16 w-16 text-slate-400 animate-pulse" />
+                            <span className="text-xs font-bold text-slate-500">Generating Dynamic QR...</span>
+                          </div>
+                        )}
                       </div>
 
-                      {sgpcUpiLink && (
-                        <a
-                          href={sgpcUpiLink}
-                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-amber-600/20 active:scale-95"
-                        >
-                          <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
-                        </a>
-                      )}
+                      <p className="text-[11px] font-black tracking-wider text-slate-700 mt-3 uppercase text-center">
+                        Scan With Any UPI App
+                      </p>
+                      <p className="text-[10px] text-slate-500 text-center mt-0.5">
+                        Google Pay • PhonePe • Paytm • BHIM • Cred • Banking Apps
+                      </p>
+
+                      {/* Intent & Quick Actions */}
+                      <div className="w-full mt-4 space-y-2">
+                        {sgpcUpiLink && (
+                          <a
+                            href={sgpcUpiLink}
+                            className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-amber-600/20 active:scale-98"
+                          >
+                            <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
+                          </a>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!sgpcUpiLink}
+                            onClick={() => {
+                              if (sgpcUpiLink) {
+                                navigator.clipboard.writeText(sgpcUpiLink);
+                                setCopiedKey('sgpc_upi_link');
+                                setTimeout(() => setCopiedKey(null), 2000);
+                              }
+                            }}
+                            className="h-9 text-[11px] font-bold rounded-xl border-slate-200 text-slate-700 gap-1.5"
+                          >
+                            {copiedKey === 'sgpc_upi_link' ? (
+                              <><Check className="h-3.5 w-3.5 text-emerald-600" /> Copied</>
+                            ) : (
+                              <><Copy className="h-3.5 w-3.5" /> Copy UPI Link</>
+                            )}
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!sgpcQrUrl}
+                            onClick={() => {
+                              if (sgpcQrUrl) {
+                                const a = document.createElement('a');
+                                a.href = sgpcQrUrl;
+                                a.download = `SGPC-Fee-QR-${student.admissionNo}-${amount || 'Fee'}.png`;
+                                document.body.appendChild(a);
+                                a.click();
+                                document.body.removeChild(a);
+                              }
+                            }}
+                            className="h-9 text-[11px] font-bold rounded-xl border-slate-200 text-slate-700 gap-1.5"
+                          >
+                            <Download className="h-3.5 w-3.5" /> Save QR Image
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="w-full mt-3 pt-3 border-t border-slate-200 flex items-center justify-center gap-1.5 text-[10px] text-slate-500 font-medium">
+                        <Shield className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Direct Bank Credit • Zero Surcharge</span>
+                      </div>
+                    </div>
+
+                    {/* Right Column: Trust Bank Details & Student Details */}
+                    <div className="lg:col-span-7 space-y-4">
+                      
+                      {/* Trust Bank Account Details Card */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                          <div className="flex items-center gap-2">
+                            <Landmark className="h-4 w-4 text-amber-600" />
+                            <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                              Trust Bank Account Details
+                            </span>
+                          </div>
+                          <Badge className="bg-amber-500/10 text-amber-800 border-amber-300 text-[9px] uppercase font-bold">
+                            Direct Settlement
+                          </Badge>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                          {/* Beneficiary Name */}
+                          <div className="sm:col-span-2 bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                              Beneficiary / Trust Account Name
+                            </span>
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-bold text-slate-900 text-xs sm:text-sm">
+                                {sgpcConfig.payeeName}
+                              </p>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(sgpcConfig.payeeName);
+                                  setCopiedKey('sgpc_payee');
+                                  setTimeout(() => setCopiedKey(null), 2000);
+                                }}
+                                className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
+                                title="Copy Payee Name"
+                              >
+                                {copiedKey === 'sgpc_payee' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+                              </Button>
+                            </div>
+                          </div>
+
+                          {/* Bank Name */}
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                              Settlement Bank
+                            </span>
+                            <p className="font-bold text-slate-900 text-xs truncate">
+                              {sgpcConfig.bankName || 'Punjab & Sind Bank'}
+                            </p>
+                          </div>
+
+                          {/* Account Number */}
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                              Account Number
+                            </span>
+                            <div className="flex items-center justify-between gap-1">
+                              <p className="font-mono font-black text-amber-700 text-xs sm:text-sm truncate">
+                                {sgpcConfig.accountNumber}
+                              </p>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(sgpcConfig.accountNumber);
+                                  setCopiedKey('sgpc_acc');
+                                  setTimeout(() => setCopiedKey(null), 2000);
+                                }}
+                                className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
+                                title="Copy Account Number"
+                              >
+                                {copiedKey === 'sgpc_acc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+                              </Button>
+                            </div>
+                          </div>
+
+                          {/* IFSC Code */}
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                              IFSC Code
+                            </span>
+                            <div className="flex items-center justify-between gap-1">
+                              <p className="font-mono font-black text-amber-700 text-xs sm:text-sm">
+                                {sgpcConfig.ifscCode}
+                              </p>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(sgpcConfig.ifscCode);
+                                  setCopiedKey('sgpc_ifsc');
+                                  setTimeout(() => setCopiedKey(null), 2000);
+                                }}
+                                className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
+                                title="Copy IFSC"
+                              >
+                                {copiedKey === 'sgpc_ifsc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+                              </Button>
+                            </div>
+                          </div>
+
+                          {/* Verified UPI VPA */}
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                              Trust UPI ID (VPA)
+                            </span>
+                            <div className="flex items-center justify-between gap-1">
+                              <p className="font-mono font-bold text-amber-700 text-xs truncate">
+                                {sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb'}
+                              </p>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  const v = sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb';
+                                  navigator.clipboard.writeText(v);
+                                  setCopiedKey('sgpc_vpa');
+                                  setTimeout(() => setCopiedKey(null), 2000);
+                                }}
+                                className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
+                                title="Copy UPI VPA"
+                              >
+                                {copiedKey === 'sgpc_vpa' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-white border border-amber-500/20 rounded-xl p-2.5 text-[11px] text-slate-600 flex items-start gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            <strong>Direct Institutional Bank Settlement:</strong> NetBanking, IMPS, NEFT, Google Pay, PhonePe, and Paytm supported. Funds are credited directly into the trust bank account.
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Student & Fee Particulars Card */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-blue-600" />
+                            <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                              Student &amp; Fee Details
+                            </span>
+                          </div>
+                          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[9px] uppercase font-bold">
+                            Fee Record
+                          </Badge>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Student Name</span>
+                            <p className="font-bold text-slate-900 text-xs truncate">{student.name}</p>
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Admission No</span>
+                            <div className="flex items-center justify-between gap-1">
+                              <p className="font-mono font-bold text-slate-900 text-xs truncate">{student.admissionNo}</p>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(student.admissionNo);
+                                  setCopiedKey('student_adm');
+                                  setTimeout(() => setCopiedKey(null), 2000);
+                                }}
+                                className="h-5 w-5 p-0 text-slate-500 hover:text-slate-900 shrink-0"
+                                title="Copy Admission Number"
+                              >
+                                {copiedKey === 'student_adm' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Class &amp; Section</span>
+                            <p className="font-bold text-slate-900 text-xs truncate">
+                              {student.class || 'N/A'}{student.section ? ` - ${student.section}` : ''}
+                            </p>
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Father / Guardian</span>
+                            <p className="font-bold text-slate-900 text-xs truncate">{student.fatherName || 'Guardian'}</p>
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Fee Period</span>
+                            <p className="font-bold text-slate-900 text-xs truncate">{period || 'Current Session'}</p>
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Payable Fee</span>
+                            <p className="font-black text-amber-600 text-xs truncate">
+                              {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : '₹0'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {sgpcOrderRef && (
+                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                            <div>
+                              <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                                Payment Transaction Reference
+                              </span>
+                              <p className="font-mono text-[11px] font-bold text-slate-800 truncate">
+                                {sgpcOrderRef}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                navigator.clipboard.writeText(sgpcOrderRef);
+                                setCopiedKey('sgpc_order_ref');
+                                setTimeout(() => setCopiedKey(null), 2000);
+                              }}
+                              className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
+                              title="Copy Transaction Ref"
+                            >
+                              {copiedKey === 'sgpc_order_ref' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 

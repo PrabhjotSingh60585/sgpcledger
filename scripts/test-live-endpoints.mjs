@@ -204,6 +204,54 @@ async function runLiveTests() {
     assert.strictEqual(data.utrNumber, verifiedReceipt.utr);
   });
 
+  // 11. SGPC Gateway Branch Account Details resolution
+  await test('GET /api/banking/sgpc-gateway resolves Baba Ajapal Singh trust account & VPA', async () => {
+    const res = await fetch(`${BASE_URL}/api/banking/sgpc-gateway?branchId=baba-ajapal-singh`);
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert(data.config, 'Must have config');
+    assert.strictEqual(data.config.bankName, 'Punjab & Sind Bank');
+    assert(data.config.payeeName.includes('Baba Ajapal Singh'), 'Payee must match trust school');
+    assert(data.config.accountNumber, 'Must have account number');
+    assert(data.config.ifscCode, 'Must have IFSC code');
+    assert(data.config.upiVpa, 'Must resolve valid UPI VPA');
+  });
+
+  // 12. Dynamic QR Generation for ₹14,700 with Student & Trust Details
+  await test('POST /api/banking/dynamic-qr encodes exact ₹14,700 fee with student & trust reference', async () => {
+    const res = await fetch(`${BASE_URL}/api/banking/dynamic-qr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentId: 'std_test_14700',
+        studentName: 'Amritpal Singh',
+        admissionNo: 'ADM-2024-102',
+        className: 'Class 10-A',
+        branchId: 'baba-ajapal-singh',
+        amount: 14700,
+        feeHeads: [{ id: 'fh_tuition', name: 'Tuition Fee (Annual)', dueAmount: 14700 }],
+      }),
+    });
+    assert(res.status === 200 || res.status === 201, `Expected 200 or 201, got ${res.status}`);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.payableAmount, 14700);
+    assert(data.qrDataUrl.startsWith('data:image/png;base64,'), 'Must return valid high-res QR base64');
+    assert(data.upiIntentUri.includes('am=14700.00'), 'Must encode am=14700.00 in UPI URI');
+    assert(data.upiIntentUri.includes('cu=INR'), 'Must specify cu=INR');
+    assert(data.upiIntentUri.includes('ADM2024102'), 'Must encode student admission ref');
+    assert((data.bankName || '').includes('Punjab & Sind'), 'Must include trust settlement bank');
+  });
+
+  // 13. Pay portal HTML response
+  await test('GET /pay/test-student returns HTTP 200 fee payment page', async () => {
+    const res = await fetch(`${BASE_URL}/pay/test-student?amount=14700&gateway=sgpc`);
+    assert.strictEqual(res.status, 200);
+    const html = await res.text();
+    assert(html.includes('SGPC') || html.includes('Payment') || html.includes('html'), 'Page rendered valid HTML');
+  });
+
   console.log(`\nAll Live Tests Complete: ${passed} Passed, ${failed} Failed\n`);
   if (failed > 0) process.exit(1);
 }

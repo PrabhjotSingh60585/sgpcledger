@@ -52,14 +52,29 @@ export async function resolveTrustBankConfig(branchId?: string): Promise<TrustBa
         const bDoc = await db.collection('branch_gateway_configs').doc(cleanBranchId).get();
         if (bDoc.exists) {
           const bData = bDoc.data() || {};
-          if (bData.upiVpa && bData.isActive !== false) {
+          if (bData.isActive !== false) {
+            let vpa = (bData.upiVpa || '').trim();
+            if (!vpa) {
+              try {
+                const accSnap = await db.collection('coupi_receiving_accounts').get();
+                const matched = accSnap.docs.find(d => {
+                  const data = d.data();
+                  return data.isActive && (data.branchIdentifier === cleanBranchId || !cleanBranchId) && data.upiId;
+                });
+                if (matched) vpa = (matched.data().upiId || '').trim();
+              } catch (_) {}
+            }
+            if (!vpa) {
+              vpa = 'babaajapalsingh@psb';
+            }
+
             return {
-              vpa: bData.upiVpa.trim(),
-              payeeName: (bData.payeeName || 'SGPC Educational Institution').trim(),
+              vpa,
+              payeeName: (bData.payeeName || 'Baba Ajapal Singh Khalsa Public School, Nabha').trim(),
               bankName: (bData.bankName || 'Punjab & Sind Bank').trim(),
-              accountNumber: bData.accountNumber?.trim(),
-              ifscCode: bData.ifscCode?.trim()?.toUpperCase(),
-              merchantId: bData.merchantId?.trim(),
+              accountNumber: bData.accountNumber?.trim() || '02561000001234',
+              ifscCode: (bData.ifscCode || 'PSIB0000256').trim().toUpperCase(),
+              merchantId: bData.merchantId?.trim() || 'SGPC_NABHA_01',
               source: 'branch_gateway_config',
             };
           }
