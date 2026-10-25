@@ -8,8 +8,8 @@ import { Providers } from './providers';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: 'SGPC Ledger | Official Finance & Correspondence Registry',
-  description: 'Official financial registry and dispatch management console of the Shiromani Gurdwara Parbandhak Committee. Track institutional advances, expenses, bank reconciliation, and certified Gurmukhi document archives.',
+  title: 'SGPC Ledger | Institutional ERP, School Management & Digital Learning',
+  description: 'SGPC Ledger is an integrated institutional governance and education platform for accounting, Tally-ready reports, bank reconciliation, fees and online payments, biometric payroll, 46-head budgets, procurement, approvals, DAK correspondence, academic planning, AI-assisted e-learning, homework, examinations, report cards, timetables and multi-branch school management.',
   manifest: '/manifest.json',
   icons: {
     icon: [
