@@ -143,7 +143,13 @@ export function FeedbackGrievanceClient() {
       setTickets(list);
     } catch (err) {
       console.warn('Error loading grievance tickets:', err);
-      toast({ variant: 'destructive', title: 'Inbox unavailable', description: 'Could not load tickets for this portal. Please retry.' });
+      toast({
+        variant: 'destructive',
+        title: 'Inbox unavailable',
+        description: err instanceof Error && err.message
+          ? err.message
+          : 'Could not load tickets for this portal. Please retry.',
+      });
     } finally { setIsLoadingTickets(false); }
   }, [currentUser, userUid, toast]);
 
