@@ -3,10 +3,6 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { generateQrDataUrl } from '@/lib/qr-code';
 import type { Student, StudentReceipt, ClassFee, FeeStructure } from '@/lib/types';
-import {
-  OFFICIAL_SGPC_FEE_DATA_2024_25,
-  OFFICIAL_SGPC_FEE_DATA_2025_26
-} from '@/lib/sgpc-fee-proformas-data';
 
 export type FeeReportCategory = 
   | 'sgpc-comparative-2025-26'
@@ -322,7 +318,7 @@ export function generateLiveDatabaseReport(
     default: {
       // Do not silently display archived/demo data for a requested live report.
       headers = ['Report Status'];
-      rows = [['This report is not yet mapped to live Fee Hub fields. Select Official session archives to review historical data.']];
+      rows = [['This report is not yet connected to a live Fee Hub data source.']];
       break;
     }
   }
