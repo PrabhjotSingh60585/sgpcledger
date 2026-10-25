@@ -37,7 +37,7 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     id: 'sgpc-comparative-2025-26',
     title: 'Official SGPC 20-Column Fee Realization & Budget Comparison Proforma (2025-26)',
     shortTitle: 'SGPC 2025-26 (20-Col)',
-    sourceFile: 'FEE DETAIL {2024-25 To 2025-26}.xlsx',
+    sourceFile: 'Sheet 2 · 20-Column Comparative',
     description: 'Official 20-column SGPC comparative budget vs actual student strength, fee targets, realization up to 31-12-2025, and prior arrears carryover.',
     badge: 'SGPC Official 20-Col',
     accentColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
@@ -46,7 +46,7 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     id: 'sgpc-session-2024-25',
     title: 'Official SGPC 16-Column Annual Fee Audit Register (2024-25)',
     shortTitle: 'SGPC 2024-25 (16-Col)',
-    sourceFile: 'FEE DETAIL {2024-25 To 2025-26}.xlsx',
+    sourceFile: 'Sheet 1 · 16-Column Annual Audit',
     description: 'Official 16-column SGPC annual audit breakdown covering collectible demand, student dropouts, unrecoverable bad debts, and prior-year arrears realization.',
     badge: 'SGPC Official 16-Col',
     accentColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
@@ -418,10 +418,12 @@ export function getArchiveReportData(
     });
   } else if (reportId === 'paid-unpaid') {
     cleanRows.forEach(r => {
-      const lastCol = safeNumber(r[r.length - 1]);
-      totalDemand += lastCol;
-      totalCollected += lastCol * 0.75;
-      totalOutstanding += lastCol * 0.25;
+      const demand = safeNumber(r[6]);
+      const collected = safeNumber(r[7]);
+      const outstanding = safeNumber(r[8]);
+      totalDemand += demand;
+      totalCollected += collected;
+      totalOutstanding += outstanding;
     });
   } else {
     cleanRows.forEach(r => {
