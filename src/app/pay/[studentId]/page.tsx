@@ -311,7 +311,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
     const numericAmount = Number.parseFloat(amount);
     const safeAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
-    const note = `Fee ${student.admissionNo} ${student.name} ${period}`.replace(/\\s+/g, ' ').trim().slice(0, 80);
+    const note = `Fee ${student.admissionNo} ${student.name} ${period}`.replace(/\s+/g, ' ').trim().slice(0, 80);
     const effectiveVpa = upiVpa.trim();
 
     if (effectiveVpa) {
