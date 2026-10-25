@@ -207,10 +207,15 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               }
               const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
               const note = `SGPC Fee ${st.admissionNo} ${currentMonth}`;
-              const gVpa = sgpcData.config.upiVpa || vpa || 'sgpcfees@psb';
-              const sLink = generateUpiLink(gVpa, sgpcData.config.payeeName || instName, initialAmt, note);
-              setSgpcUpiLink(sLink);
-              setSgpcQrUrl(generateQrUrl(sLink));
+              const gVpa = String(sgpcData.config.upiVpa || '').trim();
+              if (gVpa && sgpcData.isConfigured) {
+                const sLink = generateUpiLink(gVpa, sgpcData.config.payeeName || instName, initialAmt, note);
+                setSgpcUpiLink(sLink);
+                setSgpcQrUrl(generateQrUrl(sLink));
+              } else {
+                setSgpcUpiLink('');
+                setSgpcQrUrl('');
+              }
 
               if (gatewayParam === 'sgpc' || (sgpcData.isConfigured && !coupiEnabled)) {
                 setActivePaymentTab('sgpc');
@@ -230,12 +235,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
   const handleAmountChange = (val: string) => {
     setAmount(val);
-    const effectiveVpa = upiVpa || 'sgpccollection@sbi';
+    const effectiveVpa = upiVpa.trim();
     if (student) {
       const note = `Fee ${student.admissionNo} ${period}`;
-      const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
-      setUpiLink(link);
-      setQrUrl(generateQrUrl(link));
+      if (effectiveVpa) {
+        const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
+        setUpiLink(link);
+        setQrUrl(generateQrUrl(link));
+      } else {
+        setUpiLink('');
+        setQrUrl('');
+      }
 
       if (sgpcConfig) {
         const sgpcVpa = sgpcConfig.upiVpa || effectiveVpa;
@@ -251,10 +261,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     const numAmount = parseFloat(amount);
     if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
       alert('Please enter a valid fee amount.');
-      return;
-    }
-    if (!payerName.trim()) {
-      alert('Please enter your name as payer.');
       return;
     }
     if (!student) return;
@@ -290,7 +296,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         order_id: orderData.orderId,
         prefill: {
           name: payerName,
-          contact: payerPhone,
+          contact: payerPhone.trim(),
         },
         notes: {
           studentId: student.id,
@@ -445,7 +451,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         branchId: student.branchId,
         amount: numAmount,
         utrNumber: cleanUtr,
-        payerName: payerName.trim(),
+        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
         payerPhone: payerPhone.trim(),
         paymentDate: new Date().toISOString().split('T')[0],
         status: 'pending',
@@ -469,7 +475,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         period: period || 'Current Cycle',
         items: [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
         transactionId: cleanUtr,
-        narration: `Parent Bank QR UPI Submission — UTR: ${cleanUtr} (${payerName.trim()})`,
+        narration: `Parent Bank QR UPI Submission — UTR: ${cleanUtr}`,
         source: 'online_upi' as const,
         gateway: 'upi',
         utrNumber: cleanUtr,
@@ -778,7 +784,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <div className="space-y-1.5 md:col-span-1">
               <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Amount (₹) *</Label>
               <div className="relative">
@@ -793,25 +799,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               </div>
             </div>
 
-            <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Payer Full Name *</Label>
-              <Input
-                value={payerName}
-                onChange={e => setPayerName(e.target.value)}
-                placeholder="Parent name"
-                className="h-12 text-sm font-medium bg-slate-950/80 border-slate-800 text-white placeholder:text-slate-600 rounded-2xl focus:border-orange-500"
-              />
-            </div>
-
-            <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Mobile Number *</Label>
-              <Input
-                value={payerPhone}
-                onChange={e => setPayerPhone(e.target.value)}
-                placeholder="10-digit mobile"
-                className="h-12 text-sm font-medium bg-slate-950/80 border-slate-800 text-white placeholder:text-slate-600 rounded-2xl focus:border-orange-500"
-              />
-            </div>
           </div>
         </div>
 
