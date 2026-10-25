@@ -229,35 +229,12 @@ export default function MyBankDetailsPage() {
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-0">
             <Button asChild className="rounded-xl font-bold h-10 px-4">
-              <Link href="/dashboard/banking?tab=brs">
+              <Link href="/dashboard/bank-statement-import">
                 <FileDown className="mr-2 h-4 w-4" /> Import Statement &amp; Set Up Account
               </Link>
             </Button>
           </div>
         )}
-      </div>
-
-      {/* Institutional Connectivity Warning / Notice */}
-      <div className="rounded-2xl border border-blue-200/70 bg-gradient-to-r from-blue-50/80 via-slate-50 to-blue-50/80 p-4 text-xs text-slate-700 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-start gap-3">
-          <div className="p-2 rounded-xl bg-blue-100 text-blue-800 shrink-0 mt-0.5">
-            <Landmark className="h-4 w-4" />
-          </div>
-          <div>
-            <span className="font-bold text-slate-900 block text-xs">
-              Direct Bank Corporate Connectivity (Axis Bank &amp; HDFC Bank)
-            </span>
-            <span className="text-slate-600">
-              The bank itself is the sole source of truth for live balances. Accounts with approved corporate read-only inquiry credentials display verified <strong className="text-emerald-700 font-bold">LIVE</strong> balances. Accounts without active bank connectivity show <strong className="text-slate-700 font-bold">Not Connected</strong> and rely on your audited internal ledger.
-            </span>
-          </div>
-        </div>
-
-        <Button asChild variant="outline" size="sm" className="rounded-xl font-bold h-8 text-xs shrink-0 bg-white">
-          <Link href="/dashboard/banking?tab=brs">
-            Open BRS Hub <ExternalLink className="ml-1.5 h-3 w-3" />
-          </Link>
-        </Button>
       </div>
 
       {/* Account Cards */}
@@ -268,7 +245,7 @@ export default function MyBankDetailsPage() {
             <p className="mt-4 font-bold text-slate-700">No bank accounts registered.</p>
             <p className="text-xs text-slate-500 mt-1 max-w-md">Import an official bank statement to create the bank account, register its opening and closing balances, and load transactions for BRS reconciliation. Bank details are derived from the statement where available.</p>
             <Button asChild className="mt-4 rounded-xl font-bold h-10 px-5">
-              <Link href="/dashboard/banking?tab=brs">
+              <Link href="/dashboard/bank-statement-import">
                 <FileDown className="mr-2 h-4 w-4" /> Import Bank Statement to Set Up Account
               </Link>
             </Button>
@@ -526,7 +503,7 @@ export default function MyBankDetailsPage() {
 
             <DialogFooter className="mt-4 flex sm:justify-between items-center gap-2">
               <Button asChild variant="outline" className="rounded-xl font-bold text-xs">
-                <Link href="/dashboard/banking?tab=brs">
+                <Link href="/dashboard/bank-statement-import">
                   Open Bank Reconciliation (BRS) <ArrowRight className="ml-1 h-3.5 w-3.5" />
                 </Link>
               </Button>
