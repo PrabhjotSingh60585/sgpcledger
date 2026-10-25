@@ -207,26 +207,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           }
         } catch (_) {}
 
-        // 4. Load COUPI PG gateway status from API
-        try {
-          const coupiRes = await fetch(`/api/coupi/config?branchId=${st.branchId}`);
-          if (coupiRes.ok) {
-            const coupiData = await coupiRes.json();
-            if (coupiData.success && coupiData.enabled) {
-              setCoupiEnabled(true);
-              setCoupiTestMode(coupiData.testMode ?? true);
-              setCoupiLabel(coupiData.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)');
-              setCoupiCheckoutUrl(coupiData.checkoutUrl || '');
-              setActivePaymentTab('coupi');
-            } else {
-              setActivePaymentTab('razorpay');
-            }
-          } else {
-            setActivePaymentTab('razorpay');
-          }
-        } catch (_) {
-          setActivePaymentTab('razorpay');
-        }
+        // COUPI/Sovereign UPI is not a separate payment method.
+        // UPI QR and intent payments are provided by the official SGPC Gateway.
+        setCoupiEnabled(false);
+        setActivePaymentTab('razorpay');
 
         // 5. Load SGPC Gateway configuration for branch
         try {
@@ -928,7 +912,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${sgpcConfigured && coupiEnabled ? 'grid-cols-3' : (sgpcConfigured || coupiEnabled ? 'grid-cols-2' : 'grid-cols-1')} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
+            <TabsList className={`grid ${sgpcConfigured ? 'grid-cols-2' : 'grid-cols-1'} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
               {sgpcConfigured && sgpcConfig && (
                 <TabsTrigger 
                   value="sgpc" 
@@ -936,15 +920,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 >
                   <Shield className="h-4 w-4 text-amber-400 shrink-0" />
                   <span className="truncate">SGPC Gateway</span>
-                </TabsTrigger>
-              )}
-              {coupiEnabled && (
-                <TabsTrigger 
-                  value="coupi" 
-                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
-                >
-                  <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
-                  <span className="truncate">Sovereign UPI</span>
                 </TabsTrigger>
               )}
               <TabsTrigger 
