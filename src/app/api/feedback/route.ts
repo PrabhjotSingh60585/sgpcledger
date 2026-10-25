@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     const decoded = await adminAuth.verifyIdToken(token);
     const profileDoc = await db.collection('users').doc(decoded.uid).get();
     const profile = profileDoc.exists ? profileDoc.data() || {} : {};
-    const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\\s-]+/g, '_');
+    const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\s-]+/g, '_');
     const portalByRole: Record<string, string> = { branch: 'institution', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer', superadmin: 'developer', admin: 'head_office', executive: 'secretary_education' };
     const isPrivilegedReviewer = ['developer', 'superadmin', 'admin'].includes(role);
     const snapshot = await db.collection('staff_grievances').orderBy('createdAt', 'desc').limit(500).get();
@@ -23,7 +23,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, tickets: visible }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error: any) {
     console.error('[Feedback GET] Failed:', error);
-    return NextResponse.json({ success: false, error: 'Could not load feedback tickets.' }, { status: 500 });
+    return NextResponse.json({
+      success: false,
+      error: process.env.NODE_ENV === 'production'
+        ? 'Could not load feedback tickets. Please retry; if the problem continues, contact the system administrator.'
+        : (error?.message || 'Could not load feedback tickets.'),
+    }, { status: 500, headers: { 'Cache-Control': 'no-store, max-age=0' } });
   }
 }
 
@@ -76,7 +81,7 @@ export async function POST(req: Request) {
     }
     const userDoc = await db.collection('users').doc(decoded.uid).get();
     const userData = userDoc.exists ? userDoc.data() : null;
-    const requesterRole = String(userData?.role || userData?.systemRole || '').toLowerCase().replace(/[\\s-]+/g, '_');
+    const requesterRole = String(userData?.role || userData?.systemRole || '').toLowerCase().replace(/[\s-]+/g, '_');
     if (['branch', 'branch_manager', 'branch_admin'].includes(requesterRole)) {
       return NextResponse.json({ success: false, error: 'Branch portal access is view-only for Feedback & Grievance. Please contact the authorized office to submit a grievance.' }, { status: 403 });
     }
