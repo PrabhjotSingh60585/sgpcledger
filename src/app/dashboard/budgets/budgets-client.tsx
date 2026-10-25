@@ -530,7 +530,7 @@ export function BudgetsClient() {
             <span className="text-xs uppercase tracking-wider text-brand-200">Directorate of Education SGPC</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-3">
-            {isPunjabi ? 'ਸੰਸਥਾਗਤ ਬਜਟ ਬਿਲਡਰ ਅਤੇ ਰਜਿਸਟਰ' : 'Institutional Budget Builder & Registry'}
+            {isPunjabi ? 'ਸੰਸਥਾਗਤ ਬਜਟ ਬਿਲਡਰ ਅਤੇ ਰਜਿਸਟਰ' : 'Institutional Budget Builder'}
           </h1>
           <p className="text-xs text-brand-200 mt-1 max-w-2xl">
             {isPunjabi
@@ -708,10 +708,6 @@ export function BudgetsClient() {
               <Layers className="w-4 h-4 md:w-5 md:h-5 text-brand-600" />
               <span>{isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ' : '1. Budget Builder'}</span>
             </TabsTrigger>
-            <TabsTrigger value="registry" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <Landmark className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
-              <span>{isPunjabi ? `੨. ਰਜਿਸਟਰ (${registryEntries.length})` : `2. Registry (${registryEntries.length})`}</span>
-            </TabsTrigger>
             <TabsTrigger value="actuals" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
               <span>{isPunjabi ? '੩. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '3. Actual vs Budget'}</span>
@@ -740,25 +736,6 @@ export function BudgetsClient() {
             isSaving={isSaving}
             canManageLocks={canManageBudgetLocks}
             lockAdminId={currentUser?.uid}
-          />
-        </TabsContent>
-
-        {/* Tab 2: Registry & Instructions */}
-        <TabsContent value="registry">
-          <BudgetRegistryTable
-            registryEntries={registryEntries}
-            instructionEntries={instructionEntries}
-            budgets={budgets}
-            onSelectBudget={id => {
-              setSelectedBudgetId(id);
-              setActiveTab('builder');
-            }}
-            onOpenReport={id => {
-              setSelectedBudgetId(id);
-              setActiveTab('report');
-            }}
-            onCreateRevision={handleCreateRevision}
-            onCloseBudget={handleCloseBudget}
           />
         </TabsContent>
 
