@@ -310,9 +310,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
     const numericAmount = Number.parseFloat(amount);
     const safeAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
-    // UPI QR transaction note carries student identifiers for reconciliation.
-    // Keep within the common 80-character UPI transaction-note limit.
-    const note = `Adm:${student.admissionNo || ''} ${student.name || ''} Cl:${student.className || student.currentClass || ''} F:${student.fatherName || ''} ${period || ''}`
+    // UPI remarks (tn) should prefill student name, father's name, class and
+    // a stable student reference. UPI apps commonly limit remarks to ~80 chars.
+    const studentReference = String(student.admissionNo || student.id || '').replace(/\s+/g, '').slice(0, 20);
+    const note = `Student:${student.name || ''} Father:${student.fatherName || ''} Class:${student.className || student.currentClass || ''} Ref:${studentReference}`
       .replace(/\s+/g, ' ').trim().slice(0, 80);
     const effectiveVpa = (upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb').trim();
 
