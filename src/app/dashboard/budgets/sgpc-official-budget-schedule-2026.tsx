@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -19,7 +20,10 @@ import {
   GraduationCap,
   ShieldCheck,
   TrendingUp,
-  CreditCard
+  CreditCard,
+  Edit3,
+  Save,
+  X
 } from 'lucide-react';
 import { SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES } from '@/lib/sgpc-budget-2026-data';
 import * as XLSX from 'xlsx';
@@ -43,8 +47,59 @@ export function SgpcOfficialBudgetSchedule2026() {
   const { toast } = useToast();
   const [activeSubTab, setActiveSubTab] = React.useState<string>('income_expense');
   const [langMode, setLangMode] = React.useState<'bilingual' | 'pa' | 'en'>('bilingual');
+  const [editOnScreen, setEditOnScreen] = React.useState(false);
+  const [hasUnsavedEdits, setHasUnsavedEdits] = React.useState(false);
+  const [scheduleData, setScheduleData] = React.useState<any>(SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
+  const d = scheduleData;
 
-  const d = SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES;
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('sgpc_official_budget_proforma_2026_27');
+      if (saved) setScheduleData(JSON.parse(saved));
+    } catch (error) {
+      console.warn('Could not load saved official budget proforma', error);
+    }
+  }, []);
+
+  const updateField = (path: (string | number)[], value: string | number) => {
+    setScheduleData((current: any) => {
+      const next = JSON.parse(JSON.stringify(current));
+      let target = next;
+      for (const key of path.slice(0, -1)) target = target[key];
+      const lastKey = path[path.length - 1];
+      const oldValue = target[lastKey];
+      target[lastKey] = typeof oldValue === 'number' ? (value === '' ? 0 : Number(value)) : String(value);
+      return next;
+    });
+    setHasUnsavedEdits(true);
+  };
+
+  const renderEditable = (path: (string | number)[], value: string | number, numeric = typeof value === 'number') => {
+    if (!editOnScreen) return String(value ?? '');
+    return <Input aria-label={path.join(' ')} type={numeric ? 'number' : 'text'} value={value ?? ''} onChange={e => updateField(path, e.target.value)} className="h-8 min-w-[90px] text-xs font-normal" />;
+  };
+
+  const handleSaveOnScreen = () => {
+    try {
+      window.localStorage.setItem('sgpc_official_budget_proforma_2026_27', JSON.stringify(scheduleData));
+      setHasUnsavedEdits(false);
+      setEditOnScreen(false);
+      toast({ title: 'Budget Proforma Saved', description: 'Your on-screen edits have been saved in this browser.' });
+    } catch {
+      toast({ title: 'Save failed', description: 'Could not save the proforma. Please try again.', variant: 'destructive' });
+    }
+  };
+
+  const handleCancelOnScreen = () => {
+    try {
+      const saved = window.localStorage.getItem('sgpc_official_budget_proforma_2026_27');
+      setScheduleData(saved ? JSON.parse(saved) : SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
+    } catch {
+      setScheduleData(SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
+    }
+    setHasUnsavedEdits(false);
+    setEditOnScreen(false);
+  };
 
   // Export full multi-schedule annexure workbook
   const handleExportFullExcel = () => {
@@ -194,6 +249,20 @@ export function SgpcOfficialBudgetSchedule2026() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!editOnScreen ? (
+            <Button onClick={() => setEditOnScreen(true)} variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20 text-xs h-9 gap-1.5">
+              <Edit3 className="w-4 h-4" /> Edit On Screen
+            </Button>
+          ) : (
+            <>
+              <Button onClick={handleSaveOnScreen} className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 gap-1.5">
+                <Save className="w-4 h-4" /> {hasUnsavedEdits ? 'Save Changes' : 'Save Proforma'}
+              </Button>
+              <Button onClick={handleCancelOnScreen} variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20 text-xs h-9 gap-1.5">
+                <X className="w-4 h-4" /> Cancel
+              </Button>
+            </>
+          )}
           <Button
             onClick={handleExportFullExcel}
             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 shadow-md flex items-center gap-1.5"
@@ -260,13 +329,13 @@ export function SgpcOfficialBudgetSchedule2026() {
                     </tr>
                     {d.incomeStatement.incomeRows.map((r, i) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-amber-50/60 dark:bg-amber-950/30 font-black' : ''}`}>
-                        <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-medium">{r.namePa}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{numberFormatter.format(r.y23)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{numberFormatter.format(r.y24)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono bg-slate-50/50 dark:bg-slate-900/30">{numberFormatter.format(r.m9)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{numberFormatter.format(r.m3)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-amber-700 dark:text-amber-400">{numberFormatter.format(r.fy25)}</td>
-                        <td className="p-2.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">{numberFormatter.format(r.demand26)}</td>
+                        <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-medium">{renderEditable(['incomeStatement','incomeRows',i,'namePa'], r.namePa, false)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-amber-700 dark:text-amber-400">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
+                        <td className="p-2.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
                       </tr>
                     ))}
 
@@ -277,13 +346,13 @@ export function SgpcOfficialBudgetSchedule2026() {
                     </tr>
                     {d.incomeStatement.expenseRows.map((r, i) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-slate-200/60 dark:bg-slate-800 font-black' : i === 5 ? 'bg-emerald-50/70 dark:bg-emerald-950/40 font-black text-emerald-800 dark:text-emerald-300' : ''}`}>
-                        <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-medium">{r.namePa}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{numberFormatter.format(r.y23)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{numberFormatter.format(r.y24)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono bg-slate-50/50 dark:bg-slate-900/30">{numberFormatter.format(r.m9)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{numberFormatter.format(r.m3)}</td>
-                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-rose-700 dark:text-rose-400">{numberFormatter.format(r.fy25)}</td>
-                        <td className="p-2.5 text-right font-mono font-black text-blue-700 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20">{numberFormatter.format(r.demand26)}</td>
+                        <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-medium">{renderEditable(['incomeStatement','expenseRows',i,'namePa'], r.namePa, false)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
+                        <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono font-bold text-rose-700 dark:text-rose-400">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
+                        <td className="p-2.5 text-right font-mono font-black text-blue-700 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
                       </tr>
                     ))}
                   </tbody>
