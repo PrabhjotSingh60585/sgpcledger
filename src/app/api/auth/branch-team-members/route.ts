@@ -128,8 +128,9 @@ export async function GET(req: Request) {
           String(employee.status || '').toLowerCase() === 'inactive' ||
           String(employee.status || '').toLowerCase() === 'deleted'
         ) continue;
-        const linkedUid = String(employee.userId || '').trim();
-        const employeeEmail = String(employee.email || employee.emailAddress || '').trim().toLowerCase();
+        const employeeEmail = String(
+          employee.userEmail || employee.officialEmail || employee.personalEmail || employee.email || employee.emailAddress || ''
+        ).trim().toLowerCase();
         const key = linkedUid || employeeEmail;
         if (key) linkedEmployees.set(key, employee);
       }
@@ -141,7 +142,9 @@ export async function GET(req: Request) {
     // branch-scoped dossier rather than silently omitting the staff member.
     for (const employee of linkedEmployees.values()) {
       let uid = String(employee.userId || '').trim();
-      const employeeEmail = String(employee.email || employee.emailAddress || '').trim().toLowerCase();
+      const employeeEmail = String(
+        employee.userEmail || employee.officialEmail || employee.personalEmail || employee.email || employee.emailAddress || ''
+      ).trim().toLowerCase();
       if (!uid && employeeEmail) {
         try {
           const adminAuth = getAdminAuth();
@@ -165,7 +168,7 @@ export async function GET(req: Request) {
         uid,
         name,
         displayName: profile.displayName || name,
-        email: profile.email || employeeEmail,
+        email: profile.email || employeeEmail || undefined,
         role: profile.role || 'user',
         systemRole: profile.role || 'user',
         designation: profile.designation || employee.designation || employee.role || 'Staff',

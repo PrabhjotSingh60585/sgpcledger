@@ -2554,17 +2554,23 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await batch.commit();
     }
   }, [db]);
-  const addStudent = React.useCallback(async (s: any) => { if (db && branchRootId) { const id = uuidv4(); const studentAccessCode = s.studentAccessCode || generateStudentAccessCode(branchRootId, s.admissionNo); await setDoc(doc(db, 'students', id), { ...s, id, branchId: branchRootId, studentAccessCode }); } }, [db, branchRootId]);
-  const updateStudent = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'students', id), u); }, [db]);
+  const addStudent = React.useCallback(async (s: any) => { if (db && branchRootId) { const id = uuidv4(); const studentAccessCode = s.studentAccessCode || generateStudentAccessCode(branchRootId, s.admissionNo); await setDoc(doc(db, 'students', id), { ...sanitizeUpdate(s), id, branchId: branchRootId, studentAccessCode }); } }, [db, branchRootId, sanitizeUpdate]);
+  const updateStudent = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'students', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   
-  const addFeeStructure = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_structures', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
-  const updateFeeStructure = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_structures', id), u); }, [db]);
+  const addFeeStructure = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_structures', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
+  const updateFeeStructure = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_structures', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteFeeStructure = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_structures', id)); }, [db]);
-  const addFeeDiscount = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_discounts', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
-  const updateFeeDiscount = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_discounts', id), u); }, [db]);
+  const addFeeDiscount = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_discounts', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
+  const updateFeeDiscount = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_discounts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteFeeDiscount = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_discounts', id)); }, [db]);
 
-  const addStudentReceipt = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'student_receipts', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const addStudentReceipt = React.useCallback(async (d: any) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      const sanitized = sanitizeUpdate(d || {});
+      await setDoc(doc(db, 'student_receipts', id), { ...sanitized, id, branchId: sanitized.branchId || branchRootId });
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
   const addStudentReceiptsBatch = React.useCallback(async (receipts: any[]) => {
     if (!db || !branchRootId) return;
     for (let i = 0; i < receipts.length; i += 400) {
@@ -2572,22 +2578,23 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const batch = writeBatch(db);
       chunk.forEach(r => {
         const id = r.id || uuidv4();
+        const sanitized = sanitizeUpdate(r || {});
         batch.set(doc(db, 'student_receipts', id), {
-          ...r,
+          ...sanitized,
           id,
-          branchId: branchRootId,
-          receivedOn: r.receivedOn || new Date().toISOString(),
-          transactionDate: r.transactionDate || new Date().toISOString(),
+          branchId: sanitized.branchId || branchRootId,
+          receivedOn: sanitized.receivedOn || new Date().toISOString(),
+          transactionDate: sanitized.transactionDate || new Date().toISOString(),
         });
       });
       await batch.commit();
     }
-  }, [db, branchRootId]);
-  const updateStudentReceipt = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'student_receipts', id), u); }, [db]);
+  }, [db, branchRootId, sanitizeUpdate]);
+  const updateStudentReceipt = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'student_receipts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteStudentReceipt = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'student_receipts', id)); }, [db]);
 
-  const addClassFee = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'class_fees', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
-  const updateClassFee = React.useCallback(async (id: string, updates: Partial<ClassFee>) => { if (db) await updateDoc(doc(db, 'class_fees', id), updates); }, [db]);
+  const addClassFee = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'class_fees', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
+  const updateClassFee = React.useCallback(async (id: string, updates: Partial<ClassFee>) => { if (db) await updateDoc(doc(db, 'class_fees', id), sanitizeUpdate(updates)); }, [db, sanitizeUpdate]);
   const deleteClassFee = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'class_fees', id)); }, [db]);
   
   const addDispatchLetter = React.useCallback(async (d: any) => { const effectiveBranchId = branchRootId || (currentUserProfile?.role === 'head_office' ? 'head_office' : null); if (user && db && effectiveBranchId) { const id = uuidv4(); await setDoc(doc(db, 'dispatch_letters', id), { ...d, id, branchId: effectiveBranchId, createdBy: user.uid }); } }, [user, db, branchRootId, currentUserProfile?.role]);

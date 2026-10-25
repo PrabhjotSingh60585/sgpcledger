@@ -538,10 +538,10 @@ export function StudentFeeLedger({
         items: items, 
         proofs: receiptProofs,
         branchId: currentStudent.branchId,
-        chequeNo: paymentMode === 'Cheque' ? referenceNo : undefined,
-        sourceBank: sourceBankName,
-        transactionId: referenceNo,
-        referenceNo: referenceNo,
+        ...(paymentMode === 'Cheque' && referenceNo ? { chequeNo: referenceNo } : {}),
+        sourceBank: sourceBankName || '',
+        transactionId: referenceNo || '',
+        referenceNo: referenceNo || '',
       };
 
       if (receivingBankId) receiptData.bankAccountId = receivingBankId;

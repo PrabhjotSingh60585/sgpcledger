@@ -578,10 +578,26 @@ export function UserManagementClient() {
         ? 'Student / Parent Portal'
         : u.designation || u.staffCategory || 'Staff Member';
 
+      const linkedEmp = (employees || []).find((e: any) =>
+        e.id === u.linkedEmployeeDocId ||
+        e.id === u.employeeId ||
+        e.employeeId === u.employeeId ||
+        e.userId === u.uid
+      );
+      const resolvedEmail =
+        u.email ||
+        linkedEmp?.userEmail ||
+        linkedEmp?.officialEmail ||
+        linkedEmp?.personalEmail ||
+        linkedEmp?.email ||
+        'No email';
+
       return {
         id: u.uid,
-        name: isDesignatedBranch ? 'Baba Ajapal Singh Khalsa Public School, Nabha' : (u.displayName || u.email || 'Unnamed User'),
-        email: u.email || 'No email',
+        name: isDesignatedBranch
+          ? 'Baba Ajapal Singh Khalsa Public School, Nabha'
+          : (u.displayName || u.name || (resolvedEmail !== 'No email' ? resolvedEmail : 'Unnamed User')),
+        email: resolvedEmail,
         role: displayRoleTitle,
         branchName: isDesignatedBranch ? 'Baba Ajapal Singh Khalsa Public School, Nabha' : (u.branchName || u.branchId || ''),
         systemRole: resolvedSystemRole,
@@ -597,6 +613,7 @@ export function UserManagementClient() {
         employeeId: u.employeeId,
         linkedEmployeeDocId: u.linkedEmployeeDocId,
         branchCode: u.branchCode,
+        signupCode: u.signupCode,
         verificationStatus: u.verificationStatus || (u.linkedEmployeeDocId || u.employeeId ? 'verified' : (u.role === 'user' ? 'pending_verification' : undefined)),
         verificationRemarks: u.verificationRemarks,
       };

@@ -40,8 +40,8 @@ import * as XLSX from 'xlsx';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import Image from 'next/image';
 import { v4 as uuidv4 } from 'uuid';
-import type { AdvanceProof, BankStatementTransaction, CashBookEntry, JournalVoucher, DayBookEntry } from '@/lib/types';
-import { getStoredJournalVouchers, getStoredDayBook, saveStoredJournalVouchers, saveStoredDayBook } from '@/lib/accounts-store';
+import type { AdvanceProof, BankStatementTransaction, CashBookEntry, JournalVoucher, DayBookEntry, AccountHead } from '@/lib/types';
+import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook, saveStoredJournalVouchers, saveStoredDayBook } from '@/lib/accounts-store';
 import { useFirestore } from '@/firebase';
 import { hasPermission } from '@/lib/permission-presets';
 import { cn } from '@/lib/utils';
@@ -180,15 +180,145 @@ function extractBankStatementMetadata(workbook: XLSX.WorkBook, fileName: string,
   };
 }
 
-function classifyBankNarration(description: string, isDeposit: boolean) {
+function resolveBankGLAccount(description: string, isDeposit: boolean, accountsList: AccountHead[]): AccountHead {
   const text = description.toLowerCase();
-  if (/salary|payroll|wages|epf|esi/.test(text)) return isDeposit ? 'Salary Recoveries & Receipts' : 'Salary & Wages';
-  if (/fee|tuition|admission|student/.test(text)) return isDeposit ? 'Tuition & College Admission Fees' : 'Student Refunds & Concessions';
-  if (/langar|grocery|ration|kitchen|food/.test(text)) return 'Langar & Kitchen Supplies';
-  if (/electric|power|bijli|water|utility/.test(text)) return 'Utilities & Power Expenses';
-  if (/vendor|purchase|stationery|supply|supplier/.test(text)) return isDeposit ? 'Vendor Refunds & Recoveries' : 'Institutional Purchases & Supplies';
-  if (/donation|offering|golak|bheta/.test(text)) return 'Golak & Gurdwara Offerings';
-  return isDeposit ? 'General Institutional Receipts' : 'General Institutional Expenses';
+  
+  // 1. Staff Payroll, Salaries & Gratuity (Code 4010) or Statutory EPF/ESI (Code 2030)
+  if (/epf|esi|provident|employee health/.test(text)) {
+    const epfAcc = accountsList.find(a => a.code === '2030');
+    if (epfAcc) return epfAcc;
+  }
+  if (/salary|payroll|wages|honorarium|stipend|gratuity|remuneration/.test(text)) {
+    const salaryAcc = accountsList.find(a => a.code === '4010');
+    if (salaryAcc) return salaryAcc;
+  }
+
+  // 2. Tuition & College Admission Fees (Code 3030)
+  if (/fee|tuition|admission|student|scholarship|semester|exam|hostel fee/.test(text)) {
+    const feeAcc = accountsList.find(a => a.code === '3030');
+    if (feeAcc) return feeAcc;
+  }
+
+  // 3. Guru Ka Langar Ration & Provisions (Code 4020)
+  if (/langar|grocery|ration|kitchen|food|wheat|atta|dal|oil|ghee|milk|rasoi|vegetable/.test(text)) {
+    const langarAcc = accountsList.find(a => a.code === '4020');
+    if (langarAcc) return langarAcc;
+  }
+
+  // 4. Electricity, Water & Generator Diesel (Code 4030)
+  if (/electric|power|bijli|pspcl|water|utility|diesel|fuel|generator|bill pay/.test(text)) {
+    const utilAcc = accountsList.find(a => a.code === '4030');
+    if (utilAcc) return utilAcc;
+  }
+
+  // 5. Gurpurab & Religious Samagam Expenses (Code 4040)
+  if (/gurpurab|samagam|kirtan|diwan|nagar kirtan|tent|sound|ragi|flower/.test(text)) {
+    const samagamAcc = accountsList.find(a => a.code === '4040');
+    if (samagamAcc) return samagamAcc;
+  }
+
+  // 6. Building Repair, White-wash & Maintenance (Code 4050)
+  if (/repair|maintenance|whitewash|paint|cement|mason|hardware|construction|renovation/.test(text)) {
+    const repairAcc = accountsList.find(a => a.code === '4050');
+    if (repairAcc) return repairAcc;
+  }
+
+  // 7. IT Infrastructure & Biometric Terminals (Code 1140)
+  if (/computer|laptop|biometric|hardware|server|printer|cctv|networking/.test(text)) {
+    const itAcc = accountsList.find(a => a.code === '1140');
+    if (itAcc) return itAcc;
+  }
+
+  // 8. Fleet & Institutional Vehicles (Code 1120)
+  if (/bus|vehicle|fleet|tyre|auto|transport|petrol|ambulance/.test(text)) {
+    const fleetAcc = accountsList.find(a => a.code === '1120');
+    if (fleetAcc) return fleetAcc;
+  }
+
+  // 9. Golak & Gurdwara Offerings (Code 3010)
+  if (/donation|offering|golak|bheta|charity|daswandh|dan/.test(text)) {
+    const golakAcc = accountsList.find(a => a.code === '3010');
+    if (golakAcc) return golakAcc;
+  }
+
+  // 10. Akhand Path & Ardas Bheta Bookings (Code 3020)
+  if (/path|akhand|ardas|sehaj|hukamnama/.test(text)) {
+    const pathAcc = accountsList.find(a => a.code === '3020');
+    if (pathAcc) return pathAcc;
+  }
+
+  // 11. Sarai & Room Sewa Bheta (Code 3050)
+  if (/sarai|room|guest house|yatri|stay/.test(text)) {
+    const saraiAcc = accountsList.find(a => a.code === '3050');
+    if (saraiAcc) return saraiAcc;
+  }
+
+  // 12. Special Endowment & Trust Grants (Code 3040)
+  if (/grant|endowment|trust|ugc|scholarship grant|govt grant/.test(text)) {
+    const grantAcc = accountsList.find(a => a.code === '3040');
+    if (grantAcc) return grantAcc;
+  }
+
+  // 13. Office Stationery, Software & Audit Fees (Code 4060) or Sundry Creditors (Code 2010)
+  if (/vendor|purchase|stationery|supply|supplier|contractor|audit|software|license|toner|paper/.test(text)) {
+    const stationeryAcc = accountsList.find(a => a.code === '4060') || accountsList.find(a => a.code === '2010');
+    if (stationeryAcc) return stationeryAcc;
+  }
+
+  // 14. Fallbacks strictly constrained to valid active General Ledger heads
+  if (isDeposit) {
+    // Default deposit / income head
+    const defaultIncome = accountsList.find(a => a.category === 'Income' && a.code === '3010') ||
+                          accountsList.find(a => a.category === 'Income');
+    if (defaultIncome) return defaultIncome;
+  } else {
+    // Default withdrawal / expense head
+    const defaultExpense = accountsList.find(a => a.category === 'Expense' && a.code === '4060') ||
+                           accountsList.find(a => a.category === 'Expense');
+    if (defaultExpense) return defaultExpense;
+  }
+
+  // Ultra-fallback to first account head if nothing else matches
+  return accountsList[0];
+}
+
+function resolveBankAssetGLAccount(bankName: string, accountNumber: string, accountsList: AccountHead[]): AccountHead {
+  const normBankName = (bankName || '').toLowerCase();
+  const normAccNo = (accountNumber || '').replace(/\s+/g, '');
+
+  // 1. Direct match with Bank accounts in Chart of Accounts
+  const bankAccounts = accountsList.filter(a => a.subCategory === 'Bank Accounts' || (a.category === 'Asset' && /bank/i.test(a.name)));
+  
+  if (normAccNo) {
+    const byAcc = bankAccounts.find(a => a.name.includes(normAccNo.slice(-4)) || a.description.includes(normAccNo.slice(-4)));
+    if (byAcc) return byAcc;
+  }
+
+  if (normBankName.includes('state bank') || normBankName.includes('sbi')) {
+    const sbi = accountsList.find(a => a.code === '1020') || bankAccounts.find(a => /sbi|state bank/i.test(a.name));
+    if (sbi) return sbi;
+  }
+  if (normBankName.includes('punjab national') || normBankName.includes('pnb')) {
+    const pnb = accountsList.find(a => a.code === '1030') || bankAccounts.find(a => /pnb|punjab national/i.test(a.name));
+    if (pnb) return pnb;
+  }
+  if (normBankName.includes('hdfc')) {
+    const hdfc = accountsList.find(a => a.code === '1040') || bankAccounts.find(a => /hdfc/i.test(a.name));
+    if (hdfc) return hdfc;
+  }
+
+  // Any matching bank account in chart of accounts
+  if (bankAccounts.length > 0) {
+    const matched = bankAccounts.find(a => a.name.toLowerCase().includes(normBankName.slice(0, 4)));
+    if (matched) return matched;
+    return bankAccounts[0];
+  }
+
+  // Fallback to primary bank head (Code 1020)
+  const fallbackSbi = accountsList.find(a => a.code === '1020');
+  if (fallbackSbi) return fallbackSbi;
+
+  return accountsList[0];
 }
 
 function EditCashBookDialog({ entry }: { entry: CashBookEntry }) {
@@ -653,7 +783,10 @@ Please suggest potential matched pairs, explain why they match, and point out an
             const existingCashRefs = new Set((cashBookEntries || []).map(entry => entry.internalReference).filter(Boolean));
             const journalVouchers = getStoredJournalVouchers();
             const dayBookEntries = getStoredDayBook();
-            const bankName = bankDetails.find(bank => bank.id === bankId)?.bankName || newBankName || 'Imported Bank Account';
+            const accountsList = getStoredAccounts();
+            const bankDetail = bankDetails.find(bank => bank.id === bankId);
+            const bankName = bankDetail?.bankName || newBankName || 'Imported Bank Account';
+            const bankGLAccount = resolveBankAssetGLAccount(bankName, bankDetail?.accountNumber || newAccountNumber || '', accountsList);
             const preparedBy = currentUserProfile?.displayName || 'AI Accounts Import';
             const newJournalVouchers: JournalVoucher[] = [];
             const newDayBookEntries: DayBookEntry[] = [];
@@ -664,22 +797,26 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 if (existingCashRefs.has(automationReference)) continue;
                 const isDeposit = transaction.amount >= 0;
                 const amount = Math.abs(transaction.amount);
-                const accountHead = classifyBankNarration(transaction.description, isDeposit);
+                const glAccount = resolveBankGLAccount(transaction.description, isDeposit, accountsList);
                 const voucherNumber = `AI-${transaction.transactionDate.slice(0, 10).replace(/-/g, '')}-${reference.slice(-6)}`;
+                
+                // Bank leg strictly mapped to authentic Bank GL Account
                 const bankEntry = {
                     id: uuidv4(),
-                    accountId: bankId,
-                    accountName: bankName,
-                    accountCode: bankId,
+                    accountId: bankGLAccount.id,
+                    accountName: bankGLAccount.name,
+                    accountCode: bankGLAccount.code,
                     debit: isDeposit ? amount : 0,
                     credit: isDeposit ? 0 : amount,
                     particulars: transaction.description,
                 };
+                
+                // Counterpart leg strictly mapped to authentic Chart of Accounts Head
                 const counterpartEntry = {
                     id: uuidv4(),
-                    accountId: `ai-${accountHead.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-                    accountName: accountHead,
-                    accountCode: 'AI-AUTO',
+                    accountId: glAccount.id,
+                    accountName: glAccount.name,
+                    accountCode: glAccount.code,
                     debit: isDeposit ? 0 : amount,
                     credit: isDeposit ? amount : 0,
                     particulars: transaction.description,
@@ -693,8 +830,8 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 newDayBookEntries.push({
                     id: uuidv4(), date: transaction.transactionDate.slice(0, 10), time: new Date().toISOString().slice(11, 19),
                     voucherNumber, voucherNo: voucherNumber, voucherType: isDeposit ? 'Receipt' : 'Payment', type: isDeposit ? 'Receipt' : 'Payment',
-                    debitAccount: isDeposit ? bankName : accountHead, creditAccount: isDeposit ? accountHead : bankName,
-                    accountHead, particulars: `[AI Accounts] ${transaction.description}`, paymentMode: 'Bank', chequeOrRefNo: reference,
+                    debitAccount: isDeposit ? bankGLAccount.name : glAccount.name, creditAccount: isDeposit ? glAccount.name : bankGLAccount.name,
+                    accountHead: glAccount.name, particulars: `[AI Accounts] ${transaction.description}`, paymentMode: 'Bank', chequeOrRefNo: reference,
                     amount, sourceType: 'manual', sourceId: transaction.bankReferenceNumber, branchId: currentBranchId || undefined,
                 });
                 await addCashBookEntry({
