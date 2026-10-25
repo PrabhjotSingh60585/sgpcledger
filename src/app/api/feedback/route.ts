@@ -3,7 +3,7 @@ import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET(req: Request) {
   try {
-    const token = req.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+    const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
     if (!token) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     const adminAuth = getAdminAuth();
     const db = getAdminDb();
@@ -144,7 +144,7 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const token = req.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+    const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
     if (!token) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     const adminAuth = getAdminAuth();
     const db = getAdminDb();
@@ -152,7 +152,7 @@ export async function PATCH(req: Request) {
     const decoded = await adminAuth.verifyIdToken(token);
     const profileDoc = await db.collection('users').doc(decoded.uid).get();
     const profile = profileDoc.exists ? profileDoc.data() || {} : {};
-    const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\\s-]+/g, '_');
+    const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\s-]+/g, '_');
     if (!['admin', 'superadmin', 'developer'].includes(role)) {
       return NextResponse.json({ success: false, error: 'Only authorized central administrators can send official replies and update ticket status.' }, { status: 403 });
     }
@@ -164,7 +164,7 @@ export async function PATCH(req: Request) {
     if (reply.length > 10000) return NextResponse.json({ success: false, error: 'Reply must be 10,000 characters or fewer.' }, { status: 400 });
     const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 5).filter((item: any) =>
       item && typeof item.name === 'string' && typeof item.url === 'string' &&
-      /^https:\\/\\//i.test(item.url) && item.name.length <= 255
+      item.url.startsWith('https://') && item.name.length <= 255
     ).map((item: any) => ({ name: item.name, url: item.url, contentType: String(item.contentType || '').slice(0, 150) })) : [];
     const ticketRef = db.collection('staff_grievances').doc(ticketId);
     const ticketDoc = await ticketRef.get();
