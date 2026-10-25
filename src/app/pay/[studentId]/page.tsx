@@ -274,6 +274,22 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       })
     : null;
   const computedAmountDue = computedFeeReport?.totalBalance ?? 0;
+  const calculatedFeeHeads = React.useMemo(() => {
+    if (!computedFeeReport?.heads?.length) return [];
+    let remaining = Math.max(0, Number(amount) || 0);
+    return computedFeeReport.heads
+      .filter(head => head.balanceAmount > 0)
+      .map(head => {
+        const allocated = Math.min(head.balanceAmount, remaining);
+        remaining = Math.max(0, remaining - allocated);
+        return {
+          headId: head.headId,
+          headName: head.headName,
+          dueAmount: head.balanceAmount,
+          paidAmount: allocated,
+        };
+      });
+  }, [computedFeeReport, amount]);
   const applyComputedAmount = () => {
     if (!computedFeeReport?.hasFeeStructure) return;
     const nextPeriod = `April–${tillMonth} ${new Date().getFullYear()}`;
@@ -326,6 +342,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           branchId: student.branchId,
           amount: numAmount,
           period,
+          feeHeads: calculatedFeeHeads,
         }),
       });
 
@@ -370,6 +387,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 branchId: student.branchId,
                 amount: numAmount,
                 period,
+                feeHeads: calculatedFeeHeads,
                 payerName,
                 payerPhone,
               }),
@@ -431,6 +449,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           period,
           payerName,
           payerPhone,
+          feeHeads: calculatedFeeHeads,
         }),
       });
 
@@ -517,7 +536,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         receivedOn: new Date().toISOString(),
         transactionDate: new Date().toISOString(),
         period: period || 'Current Cycle',
-        items: [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
+        items: calculatedFeeHeads.length ? calculatedFeeHeads : [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
         transactionId: cleanUtr,
         narration: `Parent Bank QR UPI Submission — UTR: ${cleanUtr}`,
         source: 'online_upi' as const,
