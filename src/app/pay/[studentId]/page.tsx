@@ -216,7 +216,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               setCoupiCheckoutUrl(coupiData.checkoutUrl || '');
               setActivePaymentTab('coupi');
             } else {
-              setActivePaymentTab('bank_qr');
+              setActivePaymentTab('razorpay');
             }
           } else {
             setActivePaymentTab('bank_qr');
@@ -938,7 +938,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${sgpcConfigured && coupiEnabled ? 'grid-cols-4' : (sgpcConfigured || coupiEnabled ? 'grid-cols-3' : 'grid-cols-2')} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
+            <TabsList className={`grid ${sgpcConfigured && coupiEnabled ? 'grid-cols-3' : (sgpcConfigured || coupiEnabled ? 'grid-cols-2' : 'grid-cols-1')} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
               {sgpcConfigured && sgpcConfig && (
                 <TabsTrigger 
                   value="sgpc" 
@@ -957,13 +957,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <span className="truncate">Sovereign UPI</span>
                 </TabsTrigger>
               )}
-              <TabsTrigger 
-                value="bank_qr" 
-                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-sky-600 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
-              >
-                <Landmark className="h-4 w-4 text-sky-700 shrink-0" />
-                <span className="truncate">Trust Bank &amp; Direct Transfer</span>
-              </TabsTrigger>
               <TabsTrigger 
                 value="razorpay" 
                 className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
@@ -1228,244 +1221,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 </div>
               </TabsContent>
             )}
-
-            {/* TAB 1: TRUST BANK TRANSFER & QR CODE */}
-            <TabsContent value="bank_qr" className="pt-2 focus-visible:ring-0 space-y-4">
-              <div className="bg-white border border-sky-200 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
-                
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-black text-slate-900">Direct Institutional Bank Deposit</h3>
-                      <Badge className="bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-black uppercase">
-                        🏛️ Trust Account Settlement
-                      </Badge>
-                      <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
-                        0% Surcharge
-                      </Badge>
-                    </div>
-                    <p className="text-slate-600 text-xs mt-1">
-                      Pay directly into the official trust bank account of {instituteName} via NetBanking, NEFT, IMPS, RTGS, or UPI.
-                    </p>
-                  </div>
-                  {upiVpa && (
-                    <div className="bg-white border border-slate-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
-                      <div>
-                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Official UPI VPA</p>
-                        <p className="text-xs font-mono font-bold text-sky-700">{upiVpa}</p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          navigator.clipboard.writeText(upiVpa);
-                          setCopied(true);
-                          setTimeout(() => setCopied(false), 2000);
-                        }}
-                        className="h-8 w-8 p-0 rounded-xl hover:bg-slate-100 text-slate-700"
-                        title="Copy VPA"
-                      >
-                        {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Institutional Trust Bank Account Card */}
-                {receivingAccount?.accountNumber && (
-                  <div className="bg-white border border-sky-500/40 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                      <div className="flex items-center gap-2">
-                        <Landmark className="h-4 w-4 text-sky-700" />
-                        <span className="text-xs font-black text-slate-900 uppercase tracking-wider">Official Bank Account Details</span>
-                      </div>
-                      <Badge className="bg-sky-50 text-sky-700 border border-sky-200 text-[9px] uppercase font-black">
-                        {receivingAccount.accountType || 'TRUST'}
-                      </Badge>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                      {/* Beneficiary Name */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Beneficiary / Payee Name</span>
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="font-bold text-slate-900 text-xs truncate">{receivingAccount.payeeName || instituteName}</p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              navigator.clipboard.writeText(receivingAccount.payeeName || instituteName);
-                              setCopiedKey('payee');
-                              setTimeout(() => setCopiedKey(null), 2000);
-                            }}
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
-                            title="Copy Beneficiary Name"
-                          >
-                            {copiedKey === 'payee' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Bank Name */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Bank &amp; Branch</span>
-                        <p className="font-bold text-slate-900 text-xs truncate">
-                          {receivingAccount.bankName || 'Institutional Bank'}
-                          {receivingAccount.branchName ? ` (${receivingAccount.branchName})` : ''}
-                        </p>
-                      </div>
-
-                      {/* Account Number */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Account Number</span>
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="font-mono font-black text-sky-700 text-xs sm:text-sm truncate">{receivingAccount.accountNumber}</p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              navigator.clipboard.writeText(receivingAccount.accountNumber);
-                              setCopiedKey('acc');
-                              setTimeout(() => setCopiedKey(null), 2000);
-                            }}
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
-                            title="Copy Account Number"
-                          >
-                            {copiedKey === 'acc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* IFSC Code */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">IFSC Code</span>
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="font-mono font-black text-sky-700 text-xs sm:text-sm">{receivingAccount.ifscCode}</p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              navigator.clipboard.writeText(receivingAccount.ifscCode);
-                              setCopiedKey('ifsc');
-                              setTimeout(() => setCopiedKey(null), 2000);
-                            }}
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900 shrink-0"
-                            title="Copy IFSC Code"
-                          >
-                            {copiedKey === 'ifsc' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* QR Display Card (Shown if UPI is available) */}
-                {upiVpa ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
-                    <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
-                      {qrUrl ? (
-                        <img 
-                          src={qrUrl} 
-                          alt="Bank Payment QR Code" 
-                          className="w-48 h-48 md:w-56 md:h-56 object-contain" 
-                        />
-                      ) : (
-                        <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
-                          <QrCode className="h-16 w-16 text-slate-600" />
-                        </div>
-                      )}
-                      <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
-                        Scan with Any UPI App
-                      </p>
-                    </div>
-
-                    <div className="space-y-4 text-center md:text-left flex-1 max-w-sm">
-                      <div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Payable Amount</span>
-                        <p className="text-3xl font-black text-emerald-700">
-                          {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
-                        </p>
-                        <p className="text-xs text-slate-600 mt-1">
-                          Beneficiary: <strong className="text-slate-900">{instituteName}</strong>
-                        </p>
-                      </div>
-
-                      <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1">
-                        <p className="text-slate-700 font-bold flex items-center gap-1.5 justify-center md:justify-start">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-sky-700" /> Instant Direct Bank Settlement
-                        </p>
-                        <p className="text-[11px] text-slate-600">
-                          The UPI QR pre-fills the configured UPI beneficiary, exact amount and fee reference in compatible UPI apps. For NEFT/IMPS, use the account number and IFSC shown above; those bank-transfer fields cannot be auto-filled by every UPI app.
-                        </p>
-                      </div>
-
-                      {upiLink && (
-                        <a
-                          href={upiLink}
-                          className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-slate-900 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-sky-600/20 active:scale-95"
-                        >
-                          <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
-                    <p className="text-sm font-bold text-slate-200">
-                      Please transfer <span className="text-emerald-700 font-black">{amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'fee amount'}</span> using your bank app (NEFT / IMPS / RTGS / NetBanking) to the account above.
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      After transferring, note the 12-digit UTR / Transaction Reference number and submit below to log your fee payment.
-                    </p>
-                  </div>
-                )}
-
-                {/* Step 3: Enter UTR to Generate Receipt */}
-                <form onSubmit={handleUpiSubmit} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                        Step 3: Enter 12-Digit Bank UTR / Reference Number
-                      </h4>
-                      <p className="text-[11px] text-slate-600">
-                        We will match the UTR automatically when an authorized bank-credit feed is available. Otherwise enter the bank UTR here. Returning from a UPI app alone cannot confirm settlement; the receipt stays pending until the bank credit is verified.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2 space-y-1">
-                      <Input
-                        value={utrNumber}
-                        onChange={e => setUtrNumber(e.target.value.replace(/[^0-9a-zA-Z]/g, '').toUpperCase())}
-                        placeholder="e.g. 429182749102"
-                        maxLength={22}
-                        className="h-12 bg-white border-slate-300 text-slate-900 font-mono text-sm uppercase placeholder:text-slate-500 rounded-xl focus:border-sky-500"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={isSubmitting || !utrNumber.trim() || utrNumber.trim().length < 6 || !amount || parseFloat(amount) <= 0}
-                      className="h-12 bg-sky-600 hover:bg-sky-500 text-slate-900 font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-sky-600/20 gap-2"
-                    >
-                      {isSubmitting ? (
-                        <><Loader2 className="h-4 w-4 animate-spin" /> Verifying...</>
-                      ) : (
-                        <><CheckCircle2 className="h-4 w-4" /> Submit & Get Receipt</>
-                      )}
-                    </Button>
-                  </div>
-
-                  <p className="text-[10px] text-slate-500 flex items-center gap-1.5">
-                    <Shield className="h-3 w-3 text-sky-700 shrink-0" />
-                    UTR is verified automatically against incoming bank credit notifications and posted to student ledger.
-                  </p>
-                </form>
-              </div>
-            </TabsContent>
-
 
             {/* TAB 1: RAZORPAY GATEWAY */}
             <TabsContent value="razorpay" className="pt-2 focus-visible:ring-0">
