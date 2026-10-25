@@ -526,7 +526,7 @@ export function generateLiveDatabaseReport(
           student?.name || 'Unknown',
           student?.fatherName || 'N/A',
           `${className} - ${student?.section || 'A'}`,
-          r.receiptNo || `REC-${idx + 1001}`,
+          r.receiptNo || 'N/A',
           r.mode || 'Cash',
           r.amount || 0
         ];
@@ -541,7 +541,7 @@ export function generateLiveDatabaseReport(
       rows = (students || []).map((s, idx) => {
         const className = (classFees || []).find(c => c.id === s.classId)?.name || 'N/A';
         const structure = (feeStructures || []).find(fs => fs.classId === s.classId && fs.section === s.section);
-        const demand = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((sub, a) => sub + (Number(a) || 0), 0), 0) || 12000;
+        const demand = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((sub, a) => sub + (Number(a) || 0), 0), 0) || 0;
         const paid = (receipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + (r.amount || 0), 0);
         const balance = Math.max(0, demand - paid);
         const status = paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
@@ -552,7 +552,7 @@ export function generateLiveDatabaseReport(
 
         return [
           idx + 1,
-          s.admissionNo || `ADM-${1000 + idx}`,
+          s.admissionNo || 'N/A',
           s.name,
           s.fatherName || 'N/A',
           `${className} - ${s.section || 'A'}`,
@@ -569,13 +569,25 @@ export function generateLiveDatabaseReport(
     case 'headwise-collection': {
       headers = ['Fee Head Code', 'Head Category', 'Assigned Demand', 'Collected to Date', 'Outstanding Deficit', 'Realization %'];
       const headsMap = new Map<string, { demand: number; collected: number }>();
-      headsMap.set('Tuition Fee', { demand: 850000, collected: 620000 });
-      headsMap.set('Annual Charges', { demand: 320000, collected: 290000 });
-      headsMap.set('Admission Fee', { demand: 180000, collected: 175000 });
-      headsMap.set('Transport Charges', { demand: 250000, collected: 180000 });
-      headsMap.set('Building & Maintenance', { demand: 110000, collected: 95000 });
-      headsMap.set('Computer & Lab Fees', { demand: 80000, collected: 72000 });
-      headsMap.set('Examination Fees', { demand: 60000, collected: 55000 });
+      (feeStructures || []).forEach(structure => {
+        (structure.heads || []).forEach(head => {
+          const key = String((head as any).name || (head as any).title || (head as any).feeHead || 'Uncategorised fee head');
+          const monthlyDemand = Object.values(head.monthlyAmounts || {}).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+          const matchingStudents = (students || []).filter(student => student.classId === structure.classId && student.section === structure.section).length;
+          const entry = headsMap.get(key) || { demand: 0, collected: 0 };
+          entry.demand += monthlyDemand * matchingStudents;
+          headsMap.set(key, entry);
+        });
+      });
+      (receipts || []).forEach(receipt => {
+        const student = (students || []).find(item => item.id === receipt.studentId);
+        const structure = (feeStructures || []).find(item => item.classId === student?.classId && item.section === student?.section);
+        (structure?.heads || []).forEach(head => {
+          const key = String((head as any).name || (head as any).title || (head as any).feeHead || 'Uncategorised fee head');
+          const entry = headsMap.get(key);
+          if (entry) entry.collected += Number(receipt.amount) || 0;
+        });
+      });
 
       rows = Array.from(headsMap.entries()).map(([head, val], idx) => {
         const bal = Math.max(0, val.demand - val.collected);
@@ -597,17 +609,17 @@ export function generateLiveDatabaseReport(
 
     case 'transport-audit': {
       headers = ['S.No', 'Adm No', 'Student Name', 'Class & Sec', 'Bus Route', 'Bus Stop', 'Monthly Charge', 'Annual Fee', 'Status'];
-      const transportStudents = (students || []).filter(s => s.transportEnrolled || (s as any).busRoute);
-      const list = transportStudents.length > 0 ? transportStudents : (students || []).slice(0, 30);
+      const list = (students || []).filter(s => s.transportEnrolled || (s as any).busRoute);
       rows = list.map((s, idx) => {
-        const className = (classFees || []).find(c => c.id === s.classId)?.name || 'Grade-1';
-        const route = (s as any).busRoute || `Route-${(idx % 6) + 1}`;
-        const stop = (s as any).busStop || 'Main Bus Stand';
-        const monthly = (s as any).transportFee || 1100;
+        const className = (classFees || []).find(c => c.id === s.classId)?.name || 'N/A';
+        const route = (s as any).busRoute || 'Not recorded';
+        const stop = (s as any).busStop || 'Not recorded';
+        const monthly = Number((s as any).transportFee) || 0;
         const annual = monthly * 11;
         totalDemand += annual;
-        totalCollected += annual * 0.7;
-        totalOutstanding += annual * 0.3;
+        const paidForStudent = (receipts || []).filter(receipt => receipt.studentId === s.id).reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+        totalCollected += paidForStudent;
+        totalOutstanding += Math.max(0, annual - paidForStudent);
         return [
           idx + 1,
           s.admissionNo || `ADM-${1000 + idx}`,
