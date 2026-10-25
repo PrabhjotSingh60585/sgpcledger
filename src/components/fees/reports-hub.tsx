@@ -80,12 +80,15 @@ export function ReportsHub() {
 
     // Active Selection State
     const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('sgpc-comparative-2025-26');
-    const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('archive');
+    const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('live');
     
     // Branch & Session Details
-    const defaultBranch = currentUserProfile?.branchName || 'Baba Ajapal Singh Khalsa Public School, Nabha';
+    const defaultBranch = currentUserProfile?.branchName || '';
     const [branchName, setBranchName] = React.useState<string>(defaultBranch);
-    const [selectedSession, setSelectedSession] = React.useState<string>('2025-2026');
+    React.useEffect(() => {
+        if (currentUserProfile?.branchName && !branchName) setBranchName(currentUserProfile.branchName);
+    }, [currentUserProfile?.branchName, branchName]);
+    const [selectedSession, setSelectedSession] = React.useState<string>('2026-2027');
     
     // QR Code State
     const [qrCodeDataUrl, setQrCodeDataUrl] = React.useState<string>('');
@@ -108,6 +111,18 @@ export function ReportsHub() {
 
     // Generate active report dataset based on dataSource and reportId
     const baseReportData: FeeReportData = React.useMemo(() => {
+        if (dataSource === 'live' && !branchName.trim()) {
+            return {
+                reportId: selectedReportId,
+                title: FEE_REPORT_DEFINITIONS.find(item => item.id === selectedReportId)?.title || 'Fee Report',
+                branchName: '',
+                branchAddress: 'Branch details are not available in the current user profile.',
+                session: selectedSession,
+                generatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+                sourceType: 'live', headers: [], rows: [],
+                stats: { totalStudents: 0, totalDemand: 0, totalCollected: 0, totalOutstanding: 0, recoveryRate: 0 },
+            };
+        }
         if (dataSource === 'uploaded' && uploadedReportData) {
             return uploadedReportData;
         }
@@ -224,7 +239,7 @@ export function ReportsHub() {
     }, [classFees, baseReportData.rows]);
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16">
+        <div className="reports-hub space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16 motion-reduce:animate-none">
             
             {/* Top Institutional Header Banner with QR Code */}
             <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white p-6 sm:p-8 lg:p-10 shadow-2xl border border-slate-800">
@@ -240,7 +255,7 @@ export function ReportsHub() {
                                 SGPC Directorate of Education
                             </span>
                             <span className="text-slate-500">•</span>
-                            <span className="text-slate-300">Centralized Institutional Fee & Audit Intelligence Hub</span>
+                            <span className="text-slate-300">Live Fee Intelligence & Reporting</span>
                         </div>
 
                         <div>
@@ -250,7 +265,7 @@ export function ReportsHub() {
                                     onChange={(e) => setBranchName(e.target.value)}
                                     className="text-2xl sm:text-3xl lg:text-4xl font-black text-white bg-transparent border-none p-0 h-auto focus-visible:ring-0 focus-visible:border-b focus-visible:border-amber-400 placeholder:text-slate-600 rounded-none tracking-tight max-w-2xl"
                                     title="Click to edit school / branch name"
-                                    placeholder="Enter Institutional Branch Name"
+                                    placeholder="Branch name from your profile"
                                 />
                             </div>
                             <p className="text-slate-400 text-xs sm:text-sm mt-1.5 flex items-center gap-2">
@@ -267,11 +282,11 @@ export function ReportsHub() {
                             </Badge>
                             <Badge className="bg-slate-800/80 text-slate-200 border-slate-700 font-bold px-3 py-1 rounded-xl text-xs gap-1.5">
                                 <Clock className="h-3.5 w-3.5 text-emerald-400" />
-                                Audit Verified: {baseReportData.generatedDate}
+                                Report generated: {baseReportData.generatedDate}
                             </Badge>
                             <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-bold px-3 py-1 rounded-xl text-xs gap-1.5">
                                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                                Cryptographically Signed Audit Seal
+                                Live data source
                             </Badge>
                         </div>
                     </div>
@@ -307,7 +322,7 @@ export function ReportsHub() {
                                         <QrCode className="h-5 w-5" /> Official Fee Audit Verification Seal
                                     </DialogTitle>
                                     <DialogDescription className="text-slate-400 text-xs">
-                                        Scan this cryptographic QR Code to verify document authenticity, totals, and audit compliance on the live SGPC Directorate Portal.
+                                        Scan to review this report’s branch, session and total values. This QR encodes report details; it is not a digital signature.
                                     </DialogDescription>
                                 </DialogHeader>
                                 <div className="flex flex-col items-center justify-center p-6 bg-white rounded-3xl my-4 text-slate-900">
@@ -333,7 +348,7 @@ export function ReportsHub() {
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-slate-500">Verification Hash:</span>
-                                        <span className="font-mono text-emerald-400 text-[11px] truncate max-w-[200px]">SHA256:7f92a10b...</span>
+                                        <span className="font-mono text-emerald-400 text-[11px] truncate max-w-[200px]">Report details encoded</span>
                                     </div>
                                 </div>
                             </DialogContent>
@@ -397,7 +412,7 @@ export function ReportsHub() {
                                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                         )}
                     >
-                        <Building2 className="h-3.5 w-3.5" /> Official ERP Archives (fee reports/)
+                        <Building2 className="h-3.5 w-3.5" /> Official session archives
                     </button>
 
                     <button
@@ -409,7 +424,7 @@ export function ReportsHub() {
                                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                         )}
                     >
-                        <Sparkles className="h-3.5 w-3.5" /> Live Branch Database
+                        <Sparkles className="h-3.5 w-3.5" /> Live Fee Hub data
                     </button>
 
                     <button
@@ -446,8 +461,8 @@ export function ReportsHub() {
             </div>
 
             {/* Financial Performance KPI Highlights Ribbon */}
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-blue-50/30 p-5 shadow-xs">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 reports-kpi-grid">
+                <Card className="rounded-3xl border-slate-200/80 bg-transparent border-0 border-l-4 border-blue-500 rounded-none p-4 shadow-none">
                     <div className="flex items-center justify-between text-slate-500 mb-2">
                         <span className="text-[10px] font-black uppercase tracking-wider">Total Enrolled</span>
                         <Users className="h-4 w-4 text-blue-600" />
@@ -458,7 +473,7 @@ export function ReportsHub() {
                     <p className="text-[10px] font-bold text-slate-500 mt-1">Active Roster Size</p>
                 </Card>
 
-                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-amber-50/30 p-5 shadow-xs">
+                <Card className="rounded-3xl border-slate-200/80 bg-transparent border-0 border-l-4 border-amber-500 rounded-none p-4 shadow-none">
                     <div className="flex items-center justify-between text-slate-500 mb-2">
                         <span className="text-[10px] font-black uppercase tracking-wider">Expected Demand</span>
                         <Target className="h-4 w-4 text-amber-600" />
@@ -469,7 +484,7 @@ export function ReportsHub() {
                     <p className="text-[10px] font-bold text-slate-500 mt-1">Gross Assessment</p>
                 </Card>
 
-                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-emerald-50/30 p-5 shadow-xs">
+                <Card className="rounded-3xl border-slate-200/80 bg-transparent border-0 border-l-4 border-emerald-500 rounded-none p-4 shadow-none">
                     <div className="flex items-center justify-between text-slate-500 mb-2">
                         <span className="text-[10px] font-black uppercase tracking-wider">Realized Collection</span>
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -480,7 +495,7 @@ export function ReportsHub() {
                     <p className="text-[10px] font-bold text-emerald-700 mt-1">Realized into Treasury</p>
                 </Card>
 
-                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-rose-50/30 p-5 shadow-xs">
+                <Card className="rounded-3xl border-slate-200/80 bg-transparent border-0 border-l-4 border-rose-500 rounded-none p-4 shadow-none">
                     <div className="flex items-center justify-between text-slate-500 mb-2">
                         <span className="text-[10px] font-black uppercase tracking-wider">Outstanding Dues</span>
                         <AlertCircle className="h-4 w-4 text-rose-600" />
@@ -491,7 +506,7 @@ export function ReportsHub() {
                     <p className="text-[10px] font-bold text-rose-700 mt-1">Pending Recovery</p>
                 </Card>
 
-                <Card className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-white to-purple-50/30 p-5 shadow-xs col-span-2 md:col-span-4 lg:col-span-1">
+                <Card className="rounded-3xl border-slate-200/80 bg-transparent border-0 border-l-4 border-violet-500 rounded-none p-4 shadow-none col-span-2 md:col-span-4 lg:col-span-1">
                     <div className="flex items-center justify-between text-slate-500 mb-2">
                         <span className="text-[10px] font-black uppercase tracking-wider">Recovery Rate</span>
                         <BarChart3 className="h-4 w-4 text-purple-600" />
@@ -513,10 +528,10 @@ export function ReportsHub() {
                 <div className="flex items-center justify-between">
                     <div>
                         <h3 className="text-lg font-black tracking-tight text-slate-900">Institutional Fee Reports Catalog</h3>
-                        <p className="text-xs text-slate-500 font-medium">Select an official audit report template from the 23-file ERP archive or live database.</p>
+                        <p className="text-xs text-slate-500 font-medium">Reports are calculated from the selected source. Live reports use records currently available in Fee Hub.</p>
                     </div>
                     <Badge variant="outline" className="font-mono text-[10px] text-slate-500 border-slate-300">
-                        {FEE_REPORT_DEFINITIONS.length} Pre-built Formats
+                        {FEE_REPORT_DEFINITIONS.length} Report formats
                     </Badge>
                 </div>
 
@@ -538,7 +553,7 @@ export function ReportsHub() {
                                     if (dataSource === 'uploaded') setDataSource('archive');
                                 }}
                                 className={cn(
-                                    "p-3 rounded-2xl border text-left transition-all duration-200 flex flex-col justify-between h-28 relative overflow-hidden group",
+                                    "report-format-item p-3 rounded-xl border text-left transition-all duration-300 flex flex-col justify-between h-28 relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transform-none",
                                     isSelected 
                                         ? "bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.03] ring-2 ring-amber-400/50" 
                                         : isOfficialSgpc
