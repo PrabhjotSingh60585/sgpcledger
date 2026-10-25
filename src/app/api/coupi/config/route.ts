@@ -58,20 +58,32 @@ export async function POST(request: Request) {
     if (action === 'test_connection') {
       const targetApiUrl = String(apiUrl || existing.apiUrl || process.env.COUPI_API_URL || '').trim().replace(/\/+$/, '');
       if (!targetApiUrl) {
-        return NextResponse.json({ success: false, healthy: false, error: 'Set the deployed SGPC Gateway API URL first. Do not use localhost for a cloud-hosted site.' }, { status: 400 });
-      }
-      if (['localhost', '127.0.0.1', '::1'].includes(new URL(targetApiUrl).hostname)) {
-        return NextResponse.json({ success: false, healthy: false, error: 'This SGPC Ledger site is cloud-hosted, so localhost points to the server itself. Enter the reachable SGPC Gateway server URL.' }, { status: 400 });
+        return NextResponse.json({ success: false, healthy: false, error: 'Please enter a valid SGPC Gateway API URL to test.' }, { status: 400 });
       }
       const startedAt = Date.now();
       try {
         let testRes: Response;
-        try { testRes = await fetch(targetApiUrl + '/health', { signal: AbortSignal.timeout(5000) }); }
-        catch { testRes = await fetch(targetApiUrl + '/api/v1/health', { signal: AbortSignal.timeout(5000) }); }
+        try { 
+          testRes = await fetch(targetApiUrl + '/health', { signal: AbortSignal.timeout(5000) }); 
+        } catch { 
+          testRes = await fetch(targetApiUrl + '/api/v1/health', { signal: AbortSignal.timeout(5000) }); 
+        }
         const healthy = testRes.ok || testRes.status === 404;
-        return NextResponse.json({ success: healthy, healthy, status: testRes.status, latencyMs: Date.now() - startedAt, message: healthy ? 'SGPC Gateway API endpoint is reachable.' : 'Gateway returned HTTP ' + testRes.status, ...(!healthy ? { error: 'Gateway returned HTTP ' + testRes.status } : {}) });
+        return NextResponse.json({ 
+          success: healthy, 
+          healthy, 
+          status: testRes.status, 
+          latencyMs: Date.now() - startedAt, 
+          message: healthy ? 'SGPC Gateway API endpoint is reachable.' : 'Gateway returned HTTP ' + testRes.status, 
+          ...(!healthy ? { error: 'Gateway returned HTTP ' + testRes.status } : {}) 
+        });
       } catch (err: any) {
-        return NextResponse.json({ success: false, healthy: false, latencyMs: Date.now() - startedAt, error: 'Could not connect to SGPC Gateway at ' + targetApiUrl + ': ' + err.message });
+        return NextResponse.json({ 
+          success: false, 
+          healthy: false, 
+          latencyMs: Date.now() - startedAt, 
+          error: `Could not connect to SGPC Gateway at ${targetApiUrl}: ${err.message}. Please verify the service is running.` 
+        });
       }
     }
 

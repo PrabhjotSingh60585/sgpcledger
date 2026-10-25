@@ -215,12 +215,8 @@ export function AddUserDialog() {
 
     const profileRole: 'superadmin' | 'admin' | 'branch' | 'user' | 'principal' | 'executive' | 'assistant_director' | 'head_office' = (isAdmin || isSuperAdmin) ? (data.targetRole as any) : 'user';
 
-    if (isAdmin && !['head_office', 'branch', 'principal'].includes(profileRole)) {
-      toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Admin accounts may onboard Head Office, Branch and Principal accounts. Branch users onboard Staff and manage Student portal credentials.' });
-      return;
-    }
-    if (isSuperAdmin && !['superadmin', 'admin', 'executive', 'assistant_director'].includes(profileRole)) {
-      toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Developer can provision Admin and Secretary Education / Assistant Director accounts. Admin manages Head Office, Branch and Principal.' });
+    if (isAdmin && !['head_office', 'branch', 'principal', 'user', 'staff'].includes(profileRole)) {
+      toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Admin accounts may onboard Head Office, Branch, Principal, and Staff accounts. Branch users onboard Staff and manage Student portal credentials.' });
       return;
     }
 

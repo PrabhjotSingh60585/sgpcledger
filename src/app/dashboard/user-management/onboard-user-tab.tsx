@@ -116,9 +116,10 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   } = useData();
   const { toast } = useToast();
 
+  const isSuperAdmin = currentUserRole === 'superadmin';
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const allowedTargetRole: 'branch' | 'user' = isAdmin ? 'branch' : 'user';
+  const allowedTargetRole: 'branch' | 'user' | 'admin' = isSuperAdmin ? 'admin' : isAdmin ? 'branch' : 'user';
 
   React.useEffect(() => {
     setTargetRole(allowedTargetRole);
@@ -341,13 +342,15 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
       return;
     }
 
-    if ((!isAdmin && !isBranch) || targetRole !== allowedTargetRole || secondaryRole !== 'none') {
+    if ((!isSuperAdmin && !isAdmin && !isBranch) || (!isSuperAdmin && targetRole !== allowedTargetRole) || secondaryRole !== 'none') {
       toast({
         variant: 'destructive',
         title: 'Onboarding Restricted',
-        description: isAdmin
-          ? 'Institutional Admin can onboard Branch accounts only.'
-          : 'Branch accounts can onboard standard Staff users only.',
+        description: isSuperAdmin
+          ? 'Invalid secondary role selection.'
+          : isAdmin
+            ? 'Institutional Admin can onboard Branch and Staff accounts.'
+            : 'Branch accounts can onboard standard Staff users only.',
       });
       return;
     }

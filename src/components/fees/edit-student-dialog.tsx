@@ -78,6 +78,9 @@ const studentFormSchema = z.object({
   transportRoute: z.string().optional(),
   transportTripType: z.enum(['One Side', 'Both Sides']).optional(),
   transportFare: z.number().optional(),
+  transportDiscountType: z.enum(['None', 'Percentage', 'Fixed']).optional(),
+  transportDiscountValue: z.number().optional(),
+  transportDiscountReason: z.string().optional(),
   vehicleNo: z.string().optional(),
   pickUpPoint: z.string().optional(),
   driverContact: z.string().optional(),
@@ -102,6 +105,9 @@ export function EditStudentDialog({ student }: { student: Student }) {
       transportRoute: student.transportRouteId || (student as any).transportRoute || 'None',
       transportTripType: student.transportTripType || 'Both Sides',
       transportFare: student.transportFare || 0,
+      transportDiscountType: student.transportDiscountType || 'None',
+      transportDiscountValue: student.transportDiscountValue || 0,
+      transportDiscountReason: student.transportDiscountReason || '',
       vehicleNo: student.transportVehicleNo || (student as any).vehicleNo || '',
       pickUpPoint: student.transportPickupPoint || (student as any).pickUpPoint || '',
       driverContact: student.transportDriverContact || '',
@@ -136,6 +142,9 @@ export function EditStudentDialog({ student }: { student: Student }) {
         transportVehicleNo: data.vehicleNo || selectedR?.vehicleRegistration,
         transportPickupPoint: data.pickUpPoint,
         transportDriverContact: data.driverContact || selectedR?.driverPhone,
+        transportDiscountType: isEnrolled ? (data.transportDiscountType || 'None') : 'None',
+        transportDiscountValue: isEnrolled ? Number(data.transportDiscountValue || 0) : 0,
+        transportDiscountReason: isEnrolled ? (data.transportDiscountReason || '') : '',
       });
       toast({ title: 'Record Updated', description: `Modified registry entry for ${data.name}.` });
       setOpen(false);
@@ -312,6 +321,65 @@ export function EditStudentDialog({ student }: { student: Student }) {
                             <FormField control={form.control} name="driverContact" render={({ field }) => (
                                 <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Driver Phone / Contact</FormLabel><FormControl><Input {...field} placeholder="Driver mobile" className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                             )} />
+                        </div>
+
+                        {/* Individual Student Transport Concession Controls */}
+                        <div className="p-6 rounded-3xl bg-emerald-500/5 border border-emerald-500/20 space-y-4">
+                          <div className="space-y-1">
+                            <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800">
+                              Individual Student Transport Discount / Concession
+                            </h4>
+                            <p className="text-[11px] text-muted-foreground">
+                              Apply a specific bus fee concession for this student (e.g. staff child discount, sibling concession).
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField control={form.control} name="transportDiscountType" render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Concession Type</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value || 'None'}>
+                                  <FormControl>
+                                    <SelectTrigger className="h-12 rounded-2xl bg-white border border-emerald-200 font-bold shadow-inner">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent className="rounded-2xl">
+                                    <SelectItem value="None">None (Standard Fare)</SelectItem>
+                                    <SelectItem value="Percentage">Percentage Discount (%)</SelectItem>
+                                    <SelectItem value="Fixed">Fixed Amount (₹ / month)</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </FormItem>
+                            )} />
+
+                            <FormField control={form.control} name="transportDiscountValue" render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Discount Value</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    type="number" 
+                                    {...field} 
+                                    onChange={e => field.onChange(Number(e.target.value))} 
+                                    placeholder="e.g. 50 or 500" 
+                                    className="h-12 rounded-2xl bg-white border border-emerald-200 font-black text-emerald-700 shadow-inner" 
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )} />
+
+                            <FormField control={form.control} name="transportDiscountReason" render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Concession Reason</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    {...field} 
+                                    placeholder="Staff Child, Sibling, etc." 
+                                    className="h-12 rounded-2xl bg-white border border-emerald-200 font-bold shadow-inner" 
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )} />
+                          </div>
                         </div>
                     </TabsContent>
                     <TabsContent value="medical" className="m-0 space-y-8 animate-in fade-in duration-300">

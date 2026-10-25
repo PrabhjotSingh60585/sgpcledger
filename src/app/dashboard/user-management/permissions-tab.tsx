@@ -1163,17 +1163,36 @@ export default function PermissionsTab() {
     return 'other';
   };
   const portalFilterOptions = isDeveloperController
-    ? [{ value: 'all', label: 'All permitted portals' }, { value: 'secretary_education', label: 'Secretary Education' }, { value: 'assistant_director', label: 'Assistant Director' }]
+    ? [
+        { value: 'all', label: 'All Portals (Root Authority)' },
+        { value: 'secretary_education', label: 'Secretary Education' },
+        { value: 'assistant_director', label: 'Assistant Director' },
+        { value: 'head_office', label: 'Head Office' },
+        { value: 'branch', label: 'Branch' },
+        { value: 'principal', label: 'Principal' },
+        { value: 'staff', label: 'Staff' },
+        { value: 'student', label: 'Student' },
+      ]
     : isAdminController
-      ? [{ value: 'all', label: 'All permitted portals' }, { value: 'head_office', label: 'Head Office' }, { value: 'branch', label: 'Branch' }, { value: 'principal', label: 'Principal' }]
-      : [{ value: 'all', label: 'All permitted portals' }, { value: 'staff', label: 'Staff' }, { value: 'student', label: 'Student' }];
+      ? [
+          { value: 'all', label: 'All Permitted Portals' },
+          { value: 'head_office', label: 'Head Office' },
+          { value: 'branch', label: 'Branch' },
+          { value: 'principal', label: 'Principal' },
+          { value: 'staff', label: 'Staff' },
+        ]
+      : [
+          { value: 'all', label: 'All Branch Portals' },
+          { value: 'staff', label: 'Staff' },
+          { value: 'student', label: 'Student' },
+        ];
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
     const usersById = new Map(allUsers.map((user) => [user.uid, user]));
     const teamMemberOnlyIds = new Set<string>();
 
-    if (isBranchController) {
+    if (isBranchController || isDeveloperController || isAdminController) {
       (teamMembers || []).forEach((member) => {
         const existing = usersById.get(member.id);
         if (existing) {
@@ -1214,14 +1233,15 @@ export default function PermissionsTab() {
         u.uid !== 'prabhjotsinghmusic-superadmin'
     );
 
-    // Portal governance follows the controller hierarchy:
-    // Developer/Super Admin controls Secretary Education and Assistant Director;
-    // Admin controls Head Office, Branch and Principal; Branch controls Staff and Student accounts.
+    // Portal governance authority hierarchy:
+    // Root Developer/Super Admin has supreme authority over ALL portal accounts.
+    // Admin controls Head Office, Branch, Principal, and Staff.
+    // Branch controls Staff and Student accounts under their branch.
     if (isDeveloperController) {
-      list = list.filter((u) => ['executive', 'secretary_education', 'assistant_director'].includes(normalizePortalRole(u.role)));
+      // Super Admin (Root Authority) has visibility and configuration over ALL portals and users
     } else if (isAdminController) {
       list = list.filter((u) =>
-        ['head_office', 'branch', 'branch_manager', 'branch_head', 'principal'].includes(normalizePortalRole(u.role))
+        ['head_office', 'branch', 'branch_manager', 'branch_head', 'principal', 'user', 'staff', 'teacher', 'accountant'].includes(normalizePortalRole(u.role))
       );
     } else if (isBranchController) {
       list = list.filter((u) => ['user', 'staff', 'teacher', 'accountant', 'student'].includes(normalizePortalRole(u.role)));

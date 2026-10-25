@@ -14,11 +14,19 @@ service cloud.firestore {
       return isSignedIn() &&
         !(request.auth.token.email != null &&
           request.auth.token.email.lower() == 'babaajapalsingh@gmail.com') && (
-        request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
-        request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
-        request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
+        request.auth.uid in [
+          '8zH7VYp5CzOTFTowKJiwcPf9f023',
+          'qfNmMOdLBFcvGv5whZusePkRSpF2',
+          'c5krDomKW1eoQac5ErLAoz0WJzn1',
+          'prabhjotsinghmusic-superadmin'
+        ] ||
         (request.auth.token.email != null && (
-          request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
+          request.auth.token.email.lower() in [
+            'prabhjotsinghmusic@gmail.com',
+            'prabhjotsinghmsuic@gmail.com',
+            'prabhjotsinghmusis@gmail.com',
+            'prabhjotsinghmusic2@gmail.com'
+          ]
         )) ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -278,11 +286,9 @@ service cloud.firestore {
         isBranch() &&
         isBranchOwnerOfUser(resource.data)
       );
-      allow create: if (isSuperAdmin() &&
-        request.resource.data.get('role', '') == 'admin' &&
-        !('assignedDuties' in request.resource.data) &&
-        !('assignedPresetId' in request.resource.data) &&
-        !('granularPermissions' in request.resource.data)) || (
+      allow create: if isSuperAdmin() || (
+        isAdmin() && request.resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
+      ) || (
         isSignedIn() &&
         request.auth.uid == userId &&
         request.resource.data.keys().hasOnly([
@@ -315,17 +321,9 @@ service cloud.firestore {
         request.resource.data.branchCode.size() > 0 &&
         request.resource.data.branchCode.size() <= 32
       );
-      allow update: if (isSuperAdmin() &&
-        request.resource.data.get('role', '') == resource.data.get('role', '') &&
-        request.resource.data.get('status', '') == resource.data.get('status', '') &&
-        request.resource.data.get('adminId', '') == resource.data.get('adminId', '') &&
-        request.resource.data.get('branchId', '') == resource.data.get('branchId', '') &&
-        request.resource.data.get('branchCode', '') == resource.data.get('branchCode', '') &&
-        request.resource.data.get('governedBranchIds', []) == resource.data.get('governedBranchIds', []) &&
-        request.resource.data.get('assignedDuties', {}) == resource.data.get('assignedDuties', {}) &&
-        request.resource.data.get('assignedPresetId', '') == resource.data.get('assignedPresetId', '') &&
-        request.resource.data.get('granularPermissions', {}) == resource.data.get('granularPermissions', {}) &&
-        request.resource.data.get('permissions', {}) == resource.data.get('permissions', {})) || (
+      allow update: if isSuperAdmin() || (
+        isAdmin() && resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
+      ) || (
         isActiveUser() && request.auth.uid == userId &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.role == resource.data.role &&
@@ -406,7 +404,11 @@ service cloud.firestore {
           )
         )
       );
-      allow delete: if isSuperAdmin() && resource.data.get('role', '') == 'admin';
+      allow delete: if isSuperAdmin() || (
+        isAdmin() && resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
+      ) || (
+        isActiveUser() && isBranchOwnerOfUser(resource.data)
+      );
 
       match /{allSubcollections=**} {
         allow read: if isSignedIn() && (
@@ -415,13 +417,11 @@ service cloud.firestore {
           isAdmin() ||
           isBranchOwnerForBranch(userId)
         );
-        // Super Admin can inspect backend records but cannot mutate branch/staff
-        // subcollections, which may contain duties and delegated permissions.
-        allow write: if isSignedIn() && (
+        allow write: if isSuperAdmin() || (isSignedIn() && (
           request.auth.uid == userId ||
           isAdmin() ||
           isBranchOwnerForBranch(userId)
-        );
+        ));
       }
     }
 

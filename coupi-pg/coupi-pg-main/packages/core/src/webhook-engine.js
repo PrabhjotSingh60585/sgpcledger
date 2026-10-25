@@ -30,6 +30,13 @@ export class WebhookEngine {
 
     const publicOutcome = isTerminalStatus(event) ? toPublicOutcome(event) : event;
 
+    const utrValue = session.bankReferenceNumber ||
+      session.utr ||
+      session.metadata?.bankReferenceNumber ||
+      session.metadata?.utr ||
+      session.metadata?.submittedUtr ||
+      '';
+
     const payloadObj = {
       event: publicOutcome,
       paymentId: session.id,
@@ -38,8 +45,14 @@ export class WebhookEngine {
       amountPaise: Number(session.amountPaise),
       currency: session.currency || 'INR',
       method: session.method || 'UPI',
-      completedAt: session.completedAt ? session.completedAt.toISOString() : new Date().toISOString(),
-      metadata: session.metadata || {}
+      utr: utrValue,
+      bankReferenceNumber: utrValue,
+      completedAt: session.completedAt ? (typeof session.completedAt.toISOString === 'function' ? session.completedAt.toISOString() : session.completedAt) : new Date().toISOString(),
+      metadata: {
+        ...(session.metadata || {}),
+        utr: utrValue,
+        bankReferenceNumber: utrValue
+      }
     };
 
     const payloadString = JSON.stringify(payloadObj);

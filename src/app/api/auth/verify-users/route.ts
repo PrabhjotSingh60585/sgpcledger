@@ -110,7 +110,9 @@ export async function POST(req: Request) {
           if (requester.isSuperAdmin) {
             isVisible = true;
           } else if (requester.isAdmin) {
-            isVisible = profile.adminId === requester.uid || profile.createdBy === requester.uid;
+            // Admin has institutional directory visibility over branches, principals, staff, and head office
+            const targetRole = String(profile.role || '').toLowerCase();
+            isVisible = !['superadmin', 'super-admin'].includes(targetRole);
           } else if (requester.isBranch) {
             const targetSignupCodePrefix = String(profile.signupCode || '').trim().replace(/\d+$/, '').toUpperCase();
             const requesterBranchCode = String(requester.profile.branchCode || '').trim().toUpperCase();

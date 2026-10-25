@@ -101,6 +101,11 @@ export function ReportsHub() {
     // Filter Controls
     const [searchQuery, setSearchQuery] = React.useState<string>('');
     const [classFilter, setClassFilter] = React.useState<string>('all');
+    const [sectionFilter, setSectionFilter] = React.useState<string>('all');
+    const [startDate, setStartDate] = React.useState<string>('');
+    const [endDate, setEndDate] = React.useState<string>('');
+    const [monthFilter, setMonthFilter] = React.useState<string>('all');
+    const [yearFilter, setYearFilter] = React.useState<string>('all');
     const [modeFilter, setModeFilter] = React.useState<string>('all');
     const [statusFilter, setStatusFilter] = React.useState<string>('all');
 
@@ -136,32 +141,195 @@ export function ReportsHub() {
         });
     }, [branchName, baseReportData]);
 
-    // Apply Client-Side Filters (Search, Class, Mode, Status)
+    // Helper: extract and parse date from row
+    const parseRowDate = React.useCallback((row: (string | number)[]): Date | null => {
+        for (const cell of row) {
+            if (typeof cell === 'string') {
+                const s = cell.trim();
+                // Match DD/MM/YYYY or DD-MM-YYYY
+                const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+                if (dmy) {
+                    const d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+                    if (!isNaN(d.getTime())) return d;
+                }
+                // Match YYYY-MM-DD
+                const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+                if (ymd) {
+                    const d = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+                    if (!isNaN(d.getTime())) return d;
+                }
+            }
+        }
+        return null;
+    }, []);
+
+    // Apply Client-Side Filters (Search, Class, Section, Date Range, Month, Year, Mode, Status)
     const filteredRows = React.useMemo(() => {
         let rows = [...baseReportData.rows];
 
+        // 1. Text Search Filter (Matches across all cells)
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase().trim();
             rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
         }
 
+        // 2. Class Filter
         if (classFilter !== 'all') {
             const q = classFilter.toLowerCase();
             rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
         }
 
+        // 3. Section Filter
+        if (sectionFilter !== 'all') {
+            const sec = sectionFilter.toLowerCase().trim();
+            rows = rows.filter(r => {
+                return r.some(cell => {
+                    const c = String(cell || '').toLowerCase().trim();
+                    if (c === sec) return true;
+                    // matches "Class 10 A" or "10th - A" or "10-A"
+                    if (c.includes(` ${sec}`) || c.includes(`-${sec}`) || c.endsWith(sec)) return true;
+                    return false;
+                });
+            });
+        }
+
+        // 4. Date Range Filters (From Start Date to End Date)
+        if (startDate || endDate) {
+            const startTimestamp = startDate ? new Date(startDate).setHours(0, 0, 0, 0) : null;
+            const endTimestamp = endDate ? new Date(endDate).setHours(23, 59, 59, 999) : null;
+
+            rows = rows.filter(r => {
+                const rowDate = parseRowDate(r);
+                if (!rowDate) return true; // keep aggregate summary rows if no individual date
+                const t = rowDate.getTime();
+                if (startTimestamp && t < startTimestamp) return false;
+                if (endTimestamp && t > endTimestamp) return false;
+                return true;
+            });
+        }
+
+        // 5. Month Filter (e.g. April, May, ..., March)
+        if (monthFilter !== 'all') {
+            const monthLower = monthFilter.toLowerCase();
+            const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+            const targetMonthIdx = monthNames.indexOf(monthLower);
+
+            rows = rows.filter(r => {
+                const rowDate = parseRowDate(r);
+                if (rowDate && targetMonthIdx !== -1) {
+                    if (rowDate.getMonth() === targetMonthIdx) return true;
+                }
+                // Check if any cell explicitly text-matches the month name
+                return r.some(cell => String(cell || '').toLowerCase().includes(monthLower));
+            });
+        }
+
+        // 6. Academic Year / Year Filter
+        if (yearFilter !== 'all') {
+            rows = rows.filter(r => {
+                const rowDate = parseRowDate(r);
+                if (rowDate && String(rowDate.getFullYear()) === yearFilter) return true;
+                return r.some(cell => String(cell || '').includes(yearFilter));
+            });
+        }
+
+        // 7. Payment Mode Filter
         if (modeFilter !== 'all') {
             const q = modeFilter.toLowerCase();
             rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
         }
 
+        // 8. Payment Status Filter
         if (statusFilter !== 'all') {
             const q = statusFilter.toLowerCase();
             rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase() === q));
         }
 
         return rows;
-    }, [baseReportData.rows, searchQuery, classFilter, modeFilter, statusFilter]);
+    }, [baseReportData.rows, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, parseRowDate]);
+
+    // Dynamic Live KPI Stats based on active filtered rows
+    const effectiveStats = React.useMemo(() => {
+        const hasActiveFilters = searchQuery || classFilter !== 'all' || sectionFilter !== 'all' || startDate || endDate || monthFilter !== 'all' || yearFilter !== 'all' || modeFilter !== 'all' || statusFilter !== 'all';
+        if (!hasActiveFilters) {
+            return baseReportData.stats;
+        }
+
+        let totalDemand = 0;
+        let totalCollected = 0;
+        let totalOutstanding = 0;
+
+        filteredRows.forEach(row => {
+            const numericCells = row.filter(cell => typeof cell === 'number') as number[];
+            if (numericCells.length >= 3) {
+                totalDemand += numericCells[numericCells.length - 3] || 0;
+                totalCollected += numericCells[numericCells.length - 2] || 0;
+                totalOutstanding += numericCells[numericCells.length - 1] || 0;
+            } else if (numericCells.length === 2) {
+                totalDemand += numericCells[0] || 0;
+                totalCollected += numericCells[1] || 0;
+                totalOutstanding += Math.max(0, numericCells[0] - numericCells[1]);
+            } else if (numericCells.length === 1) {
+                totalCollected += numericCells[0] || 0;
+            }
+        });
+
+        if (totalDemand === 0 && totalCollected > 0) totalDemand = totalCollected;
+        const recoveryRate = totalDemand > 0 ? Math.round(Math.min(100, (totalCollected / totalDemand) * 100)) : 0;
+
+        return {
+            totalStudents: filteredRows.length,
+            totalDemand,
+            totalCollected,
+            totalOutstanding,
+            recoveryRate,
+        };
+    }, [filteredRows, baseReportData.stats, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter]);
+
+    // Active Filters Count for UI Badge
+    const activeFiltersCount = React.useMemo(() => {
+        let count = 0;
+        if (searchQuery.trim()) count++;
+        if (classFilter !== 'all') count++;
+        if (sectionFilter !== 'all') count++;
+        if (startDate) count++;
+        if (endDate) count++;
+        if (monthFilter !== 'all') count++;
+        if (yearFilter !== 'all') count++;
+        if (modeFilter !== 'all') count++;
+        if (statusFilter !== 'all') count++;
+        return count;
+    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter]);
+
+    // Quick Date Presets Helper
+    const applyDatePreset = (preset: 'today' | 'this_month' | 'this_year' | 'clear') => {
+        const now = new Date();
+        if (preset === 'clear') {
+            setStartDate('');
+            setEndDate('');
+            return;
+        }
+        if (preset === 'today') {
+            const todayStr = now.toISOString().split('T')[0];
+            setStartDate(todayStr);
+            setEndDate(todayStr);
+            return;
+        }
+        if (preset === 'this_month') {
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
+            setStartDate(`${y}-${m}-01`);
+            setEndDate(`${y}-${m}-${lastDay}`);
+            return;
+        }
+        if (preset === 'this_year') {
+            const y = now.getFullYear();
+            setStartDate(`${y}-01-01`);
+            setEndDate(`${y}-12-31`);
+            return;
+        }
+    };
 
     // Pagination slice
     const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
@@ -173,7 +341,7 @@ export function ReportsHub() {
     // Reset pagination on filter change
     React.useEffect(() => {
         setCurrentPage(1);
-    }, [searchQuery, classFilter, modeFilter, statusFilter, selectedReportId, dataSource]);
+    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, selectedReportId, dataSource]);
 
     // File Upload Handler
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -196,7 +364,8 @@ export function ReportsHub() {
     const handleDownloadExcel = () => {
         const activeData: FeeReportData = {
             ...baseReportData,
-            rows: filteredRows
+            rows: filteredRows,
+            stats: effectiveStats,
         };
         exportReportToExcel(activeData, branchName, selectedSession);
     };
@@ -204,7 +373,8 @@ export function ReportsHub() {
     const handleDownloadPdf = async () => {
         const activeData: FeeReportData = {
             ...baseReportData,
-            rows: filteredRows
+            rows: filteredRows,
+            stats: effectiveStats,
         };
         await exportReportToPdf(activeData, branchName, selectedSession, qrCodeDataUrl);
     };
@@ -225,6 +395,24 @@ export function ReportsHub() {
         });
         return Array.from(set).filter(Boolean);
     }, [classFees, baseReportData.rows]);
+
+    // Available unique sections from current dataset and students
+    const availableSections = React.useMemo(() => {
+        const set = new Set<string>();
+        (students || []).forEach(s => {
+            if (s.section?.trim()) set.add(s.section.trim());
+        });
+        (classFees || []).forEach(cf => {
+            if (cf.section?.trim()) set.add(cf.section.trim());
+        });
+        baseReportData.rows.forEach(r => {
+            const secCell = String(r[1] || '').trim();
+            if (secCell && secCell.length <= 4 && secCell !== '—' && secCell !== '-') {
+                set.add(secCell);
+            }
+        });
+        return Array.from(set).sort();
+    }, [students, classFees, baseReportData.rows]);
 
     return (
         <div className="reports-hub space-y-6 animate-in fade-in duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16 motion-reduce:animate-none">
@@ -440,13 +628,13 @@ export function ReportsHub() {
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 reports-kpi-grid">
                 <Card className="rounded-3xl border-slate-200/80 bg-transparent border-0 border-l-4 border-blue-500 rounded-none p-4 shadow-none">
                     <div className="flex items-center justify-between text-slate-500 mb-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider">Total Enrolled</span>
+                        <span className="text-[10px] font-black uppercase tracking-wider">Filtered Records</span>
                         <Users className="h-4 w-4 text-blue-600" />
                     </div>
                     <div className="text-2xl font-black tracking-tight text-slate-900">
-                        {baseReportData.stats.totalStudents.toLocaleString('en-IN')}
+                        {effectiveStats.totalStudents.toLocaleString('en-IN')}
                     </div>
-                    <p className="text-[10px] font-bold text-slate-500 mt-1">Active Roster Size</p>
+                    <p className="text-[10px] font-bold text-slate-500 mt-1">Matching Roster Size</p>
                 </Card>
 
                 <Card className="rounded-3xl border-slate-200/80 bg-transparent border-0 border-l-4 border-amber-500 rounded-none p-4 shadow-none">
@@ -455,7 +643,7 @@ export function ReportsHub() {
                         <Target className="h-4 w-4 text-amber-600" />
                     </div>
                     <div className="text-2xl font-black tracking-tight text-slate-900">
-                        {currencyFormatter.format(baseReportData.stats.totalDemand)}
+                        {currencyFormatter.format(effectiveStats.totalDemand)}
                     </div>
                     <p className="text-[10px] font-bold text-slate-500 mt-1">Gross Assessment</p>
                 </Card>
@@ -466,7 +654,7 @@ export function ReportsHub() {
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     </div>
                     <div className="text-2xl font-black tracking-tight text-emerald-600">
-                        {currencyFormatter.format(baseReportData.stats.totalCollected)}
+                        {currencyFormatter.format(effectiveStats.totalCollected)}
                     </div>
                     <p className="text-[10px] font-bold text-emerald-700 mt-1">Realized into Treasury</p>
                 </Card>
@@ -477,7 +665,7 @@ export function ReportsHub() {
                         <AlertCircle className="h-4 w-4 text-rose-600" />
                     </div>
                     <div className="text-2xl font-black tracking-tight text-rose-600">
-                        {currencyFormatter.format(baseReportData.stats.totalOutstanding)}
+                        {currencyFormatter.format(effectiveStats.totalOutstanding)}
                     </div>
                     <p className="text-[10px] font-bold text-rose-700 mt-1">Pending Recovery</p>
                 </Card>
@@ -488,12 +676,12 @@ export function ReportsHub() {
                         <BarChart3 className="h-4 w-4 text-purple-600" />
                     </div>
                     <div className="text-2xl font-black tracking-tight text-purple-700">
-                        {baseReportData.stats.recoveryRate}%
+                        {effectiveStats.recoveryRate}%
                     </div>
                     <div className="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
                         <div 
                             className="bg-purple-600 h-2 rounded-full transition-all duration-700" 
-                            style={{ width: `${Math.min(100, baseReportData.stats.recoveryRate)}%` }}
+                            style={{ width: `${Math.min(100, effectiveStats.recoveryRate)}%` }}
                         />
                     </div>
                 </Card>
@@ -581,21 +769,22 @@ export function ReportsHub() {
                         <CardDescription className="text-xs text-slate-500">{baseReportData.branchName} • Session {selectedSession}</CardDescription>
                     </div>
 
-                    {/* Filter Controls Bar */}
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        {/* Search Input */}
-                        <div className="relative w-48 sm:w-60">
-                            <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search records..."
-                                className="h-9 pl-9 pr-3 rounded-xl text-xs bg-white dark:bg-slate-800 border-slate-200"
-                            />
-                        </div>
+                    {/* Comprehensive Fee Report Filter Toolbar */}
+                    <div className="flex flex-col gap-3 w-full lg:w-auto">
+                        {/* Primary Filter Row */}
+                        <div className="flex flex-wrap items-center gap-2">
+                            {/* Search Input */}
+                            <div className="relative w-full sm:w-56">
+                                <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <Input
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    placeholder="Search name, adm no, ref..."
+                                    className="h-9 pl-9 pr-3 rounded-xl text-xs bg-white dark:bg-slate-800 border-slate-200"
+                                />
+                            </div>
 
-                        {/* Class Filter */}
-                        {availableClasses.length > 0 && (
+                            {/* Class Filter */}
                             <Select value={classFilter} onValueChange={setClassFilter}>
                                 <SelectTrigger className="w-32 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
                                     <SelectValue placeholder="All Classes" />
@@ -607,39 +796,156 @@ export function ReportsHub() {
                                     ))}
                                 </SelectContent>
                             </Select>
-                        )}
 
-                        {/* Payment Mode Filter */}
-                        <Select value={modeFilter} onValueChange={setModeFilter}>
-                            <SelectTrigger className="w-28 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
-                                <SelectValue placeholder="All Modes" />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl shadow-xl">
-                                <SelectItem value="all" className="font-bold">All Modes</SelectItem>
-                                <SelectItem value="Cash" className="font-bold">Cash</SelectItem>
-                                <SelectItem value="UPI" className="font-bold">UPI / Online</SelectItem>
-                                <SelectItem value="Cheque" className="font-bold">Cheque</SelectItem>
-                                <SelectItem value="NEFT" className="font-bold">NEFT / Bank</SelectItem>
-                            </SelectContent>
-                        </Select>
+                            {/* Section Filter */}
+                            <Select value={sectionFilter} onValueChange={setSectionFilter}>
+                                <SelectTrigger className="w-28 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                    <SelectValue placeholder="All Sections" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl">
+                                    <SelectItem value="all" className="font-bold">All Sections</SelectItem>
+                                    {availableSections.map(sec => (
+                                        <SelectItem key={sec} value={sec}>Sec {sec}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
 
-                        {/* Reset Filters */}
-                        {(searchQuery || classFilter !== 'all' || modeFilter !== 'all') && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                    setSearchQuery('');
-                                    setClassFilter('all');
-                                    setModeFilter('all');
-                                    setStatusFilter('all');
-                                }}
-                                className="h-9 w-9 p-0 rounded-xl hover:bg-slate-100"
-                                title="Reset filters"
-                            >
-                                <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
-                            </Button>
-                        )}
+                            {/* Month Filter */}
+                            <Select value={monthFilter} onValueChange={setMonthFilter}>
+                                <SelectTrigger className="w-32 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                    <SelectValue placeholder="All Months" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl">
+                                    <SelectItem value="all" className="font-bold">All Months</SelectItem>
+                                    {['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'].map(m => (
+                                        <SelectItem key={m} value={m}>{m}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+
+                            {/* Year / Session Filter */}
+                            <Select value={yearFilter} onValueChange={setYearFilter}>
+                                <SelectTrigger className="w-28 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                    <SelectValue placeholder="Year" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl">
+                                    <SelectItem value="all" className="font-bold">All Years</SelectItem>
+                                    <SelectItem value="2027" className="font-bold">2027</SelectItem>
+                                    <SelectItem value="2026" className="font-bold">2026</SelectItem>
+                                    <SelectItem value="2025" className="font-bold">2025</SelectItem>
+                                    <SelectItem value="2024" className="font-bold">2024</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            {/* Payment Mode Filter */}
+                            <Select value={modeFilter} onValueChange={setModeFilter}>
+                                <SelectTrigger className="w-28 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                    <SelectValue placeholder="All Modes" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl">
+                                    <SelectItem value="all" className="font-bold">All Modes</SelectItem>
+                                    <SelectItem value="Cash" className="font-bold">Cash</SelectItem>
+                                    <SelectItem value="UPI" className="font-bold">UPI / Online</SelectItem>
+                                    <SelectItem value="Cheque" className="font-bold">Cheque</SelectItem>
+                                    <SelectItem value="NEFT" className="font-bold">NEFT / Bank</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            {/* Status Filter */}
+                            <Select value={statusFilter} onValueChange={setStatusFilter}>
+                                <SelectTrigger className="w-28 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                    <SelectValue placeholder="Status" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl">
+                                    <SelectItem value="all" className="font-bold">All Status</SelectItem>
+                                    <SelectItem value="PAID" className="font-bold text-emerald-600">PAID</SelectItem>
+                                    <SelectItem value="PARTIAL" className="font-bold text-amber-600">PARTIAL</SelectItem>
+                                    <SelectItem value="UNPAID" className="font-bold text-rose-600">UNPAID</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            {/* Reset Filters Button */}
+                            {activeFiltersCount > 0 && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setSearchQuery('');
+                                        setClassFilter('all');
+                                        setSectionFilter('all');
+                                        setStartDate('');
+                                        setEndDate('');
+                                        setMonthFilter('all');
+                                        setYearFilter('all');
+                                        setModeFilter('all');
+                                        setStatusFilter('all');
+                                    }}
+                                    className="h-9 px-3 rounded-xl border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-bold text-xs gap-1.5"
+                                    title="Reset all filters"
+                                >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Reset ({activeFiltersCount})</span>
+                                </Button>
+                            )}
+                        </div>
+
+                        {/* Secondary Date Range & Presets Sub-toolbar */}
+                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                                <Calendar className="h-3 w-3 text-amber-500" /> Date Range:
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                                <Input
+                                    type="date"
+                                    value={startDate}
+                                    onChange={(e) => setStartDate(e.target.value)}
+                                    className="h-8 w-32 rounded-lg text-[11px] bg-slate-50 border-slate-200 py-0"
+                                    title="Filter from start date"
+                                />
+                                <span className="text-slate-400 text-xs">to</span>
+                                <Input
+                                    type="date"
+                                    value={endDate}
+                                    onChange={(e) => setEndDate(e.target.value)}
+                                    className="h-8 w-32 rounded-lg text-[11px] bg-slate-50 border-slate-200 py-0"
+                                    title="Filter to end date"
+                                />
+                            </div>
+
+                            {/* Quick Presets */}
+                            <div className="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => applyDatePreset('today')}
+                                    className="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                                >
+                                    Today
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => applyDatePreset('this_month')}
+                                    className="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                                >
+                                    This Month
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => applyDatePreset('this_year')}
+                                    className="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                                >
+                                    This Year
+                                </button>
+                                {(startDate || endDate) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => applyDatePreset('clear')}
+                                        className="px-2 py-1 rounded-md text-[10px] font-bold text-rose-600 hover:bg-rose-50 transition-colors"
+                                    >
+                                        Clear Dates
+                                    </button>
+                                )}
+                            </div>
+                        </div>
                     </div>
                 </CardHeader>
 

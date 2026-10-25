@@ -1475,6 +1475,10 @@ export type Student = {
   dob?: string;
   userId?: string;
   transportDriverContact?: string;
+  // Individual Student Transport Concession / Discount
+  transportDiscountType?: 'None' | 'Percentage' | 'Fixed';
+  transportDiscountValue?: number;
+  transportDiscountReason?: string;
   // Fee Structure & Concession Allocation
   feeStructureId?: string;
   feeStructureName?: string;

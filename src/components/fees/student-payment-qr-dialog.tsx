@@ -35,7 +35,16 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   const db = useFirestore();
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const paymentUrl = `${origin}/pay/${student.id}`;
+  const paymentUrl = React.useMemo(() => {
+    const base = `${origin}/pay/${student.id}`;
+    return customAmount > 0 ? `${base}?amount=${customAmount}` : base;
+  }, [origin, student.id, customAmount]);
+
+  React.useEffect(() => {
+    if (defaultAmount > 0) {
+      setCustomAmount(defaultAmount);
+    }
+  }, [defaultAmount]);
 
   React.useEffect(() => {
     if (!db || !open) return;
@@ -79,7 +88,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(paymentUrl);
     setCopied(true);
-    toast({ title: '📋 Payment Link Copied', description: 'Direct payment link copied to clipboard.' });
+    toast({ title: '📋 Payment Link Copied', description: `Direct payment link copied with prefilled amount ₹${customAmount || 0}.` });
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -89,7 +98,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const amountText = customAmount > 0 ? ` of ₹${customAmount}` : '';
     const msg = encodeURIComponent(
-      `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using this secure portal:\n${paymentUrl}\n\nSupports instant online payment via Razorpay (Cards, GPay, PhonePe, Netbanking) or direct UPI QR transfer.`
+      `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using this secure portal:\n${paymentUrl}\n\nSupports instant online payment via SGPC Gateway Sovereign UPI (0% Fee) or Razorpay.`
     );
     const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${msg}` : `https://wa.me/?text=${msg}`;
     window.open(waUrl, '_blank');

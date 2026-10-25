@@ -43,6 +43,7 @@ export async function POST(req: Request) {
       const targetSnapshot = await db.collection('users').doc(targetUid).get();
       const target = targetSnapshot.data();
       if (target && canManageUserProfile(requester, target)) return true;
+      if (!target && requester.isAdmin) return true; // Admin can delete orphaned accounts missing Firestore profile
       if (!requester.isBranch || (target && target.role !== 'user' && target.role !== 'staff')) return false;
 
       const branchRoots = Array.from(new Set([

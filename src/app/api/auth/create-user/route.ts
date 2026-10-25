@@ -53,13 +53,14 @@ export async function POST(req: Request) {
     const targetRole = allowedRoles.includes(role) ? role : 'user';
     const isGlobalRole = ['superadmin', 'admin', 'principal', 'executive', 'assistant_director', 'head_office'].includes(targetRole);
 
-    // Portal onboarding follows the same controller hierarchy as permissions:
-    // Developer provisions system authorities and Secretary Education / Assistant Director;
-    // Admin provisions Head Office, Branch and Principal; Branch provisions Staff.
+    // Portal onboarding authority hierarchy:
+    // Super Admin has root authority to provision any portal account.
+    // Admin provisions Head Office, Branch, Principal, and Staff.
+    // Branch provisions Staff for their branch.
     if (requester.isSuperAdmin) {
-      // Developer has authority to provision portal accounts.
-    } else if (requester.isAdmin && !['head_office', 'branch', 'principal'].includes(targetRole)) {
-      return NextResponse.json({ success: false, error: 'Admin can onboard Head Office, Branch and Principal accounts only.' }, { status: 403 });
+      // Super Admin has full authority to provision any portal role.
+    } else if (requester.isAdmin && !['head_office', 'branch', 'principal', 'user', 'staff'].includes(targetRole)) {
+      return NextResponse.json({ success: false, error: 'Admin can onboard Head Office, Branch, Principal, and Staff accounts only.' }, { status: 403 });
     } else if (requester.isBranch && targetRole !== 'user') {
       return NextResponse.json({ success: false, error: 'Branch accounts can onboard Staff users only. Student portal credentials are issued from Students Management.' }, { status: 403 });
     } else if (!requester.isAdmin && !requester.isBranch) {
@@ -110,14 +111,16 @@ export async function POST(req: Request) {
           const userRecord = await auth.getUserByEmail(cleanEmail);
           const existingProfileSnapshot = await db.collection('users').doc(userRecord.uid).get();
           const existingProfile = existingProfileSnapshot.data() as UserProfile | undefined;
-          if (
-            !existingProfile ||
-            (!requester.isSuperAdmin && !canManageUserProfile(requester, existingProfile))
-          ) {
-            return NextResponse.json(
-              { success: false, error: 'This email already belongs to an account outside your branch or administration scope.' },
-              { status: 403 }
-            );
+          if (!requester.isSuperAdmin) {
+            if (
+              !existingProfile ||
+              !canManageUserProfile(requester, existingProfile)
+            ) {
+              return NextResponse.json(
+                { success: false, error: 'This email already belongs to an account outside your branch or administration scope.' },
+                { status: 403 }
+              );
+            }
           }
 
           finalUid = userRecord.uid;

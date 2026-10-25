@@ -108,16 +108,30 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
         const printWindow = window.open('', '_blank', 'width=1000,height=800');
         if (!printWindow) return;
 
-        const itemsHtml = receipt.items?.filter(i => i.paidAmount > 0).map((it, idx) => `
-            <tr>
-                <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: center;">${idx + 1}</td>
-                <td style="border: 1px solid #e2e8f0; padding: 6px;">${it.headName}</td>
-                <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: center;">${receipt.period.split('to')[1]?.trim() || ''}</td>
-                <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: right;">${it.paidAmount.toFixed(0)}</td>
-            </tr>
-        `).join('') || '';
+        const regularItems = receipt.items?.filter(i => i.paidAmount > 0) || [];
+        const discountItems = receipt.items?.filter(i => i.paidAmount < 0) || [];
 
-        const emptyRowsCount = template === 'Minimal' ? 0 : Math.max(0, 8 - (receipt.items?.filter(i => i.paidAmount > 0).length || 0));
+        const itemsHtml = [
+            ...regularItems.map((it, idx) => `
+                <tr>
+                    <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: center;">${idx + 1}</td>
+                    <td style="border: 1px solid #e2e8f0; padding: 6px;">${it.headName}</td>
+                    <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: center;">${receipt.period.split('to')[1]?.trim() || ''}</td>
+                    <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: right;">${it.paidAmount.toFixed(0)}</td>
+                </tr>
+            `),
+            ...discountItems.map(it => `
+                <tr style="color: #047857; background-color: #f0fdf4;">
+                    <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: center;">—</td>
+                    <td style="border: 1px solid #e2e8f0; padding: 6px; font-weight: bold;">${it.headName}</td>
+                    <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: center;">Concession</td>
+                    <td style="border: 1px solid #e2e8f0; padding: 6px; text-align: right; font-weight: bold;">-₹${Math.abs(it.paidAmount).toFixed(0)}</td>
+                </tr>
+            `)
+        ].join('') || '';
+
+        const totalRenderedRows = regularItems.length + discountItems.length;
+        const emptyRowsCount = template === 'Minimal' ? 0 : Math.max(0, 8 - totalRenderedRows);
         const emptyRows = Array.from({ length: emptyRowsCount }).map(() => `
             <tr>
                 <td style="border: 1px solid #e2e8f0; padding: 6px;">&nbsp;</td>

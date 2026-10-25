@@ -51,17 +51,21 @@ export function isBranchOwnerOfUser(requester: AdminRequestContext, target: User
 export function canManageUserProfile(requester: AdminRequestContext, target: UserProfile): boolean {
   if (requester.isSuperAdmin) return true;
   if (requester.isAdmin) {
+    // Admins can manage all institutional non-superadmin accounts
+    const targetRole = String(target.role || '').toLowerCase();
+    if (['superadmin', 'super-admin'].includes(targetRole)) {
+      return false;
+    }
     if (target.adminId === requester.uid || target.createdBy === requester.uid) return true;
-    // Admins can manage non-superadmin and non-executive accounts within their managed branch hierarchy
-    if (target.role !== 'superadmin' && target.role !== 'super-admin' && target.role !== 'executive' && target.role !== 'assistant_director' && target.role !== 'head_office' && (target.role === 'branch' || target.role === 'branch_manager' || target.role === 'user' || target.role === 'staff')) {
-      const requesterBranch = normalizeBranchIdentifier(requester.profile.branchId || requester.profile.branchCode);
-      const targetBranch = normalizeBranchIdentifier(target.branchId || target.branchCode);
-      if (requesterBranch && targetBranch && requesterBranch === targetBranch) return true;
-      // If target's adminId matches requester's email or uid
-      if (normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.uid) ||
-          normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.authEmail)) {
-        return true;
-      }
+    if (['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff', 'teacher', 'accountant', 'clerk'].includes(targetRole)) {
+      return true;
+    }
+    const requesterBranch = normalizeBranchIdentifier(requester.profile.branchId || requester.profile.branchCode);
+    const targetBranch = normalizeBranchIdentifier(target.branchId || target.branchCode);
+    if (requesterBranch && targetBranch && requesterBranch === targetBranch) return true;
+    if (normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.uid) ||
+        normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.authEmail)) {
+      return true;
     }
   }
   return isBranchOwnerOfUser(requester, target);
@@ -79,7 +83,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
 
     const decodedToken = await adminAuth.verifyIdToken(token);
     const profileSnapshot = await adminDb.collection('users').doc(decodedToken.uid).get();
-    const profile = profileSnapshot.data() as UserProfile | undefined;
+    let profile = profileSnapshot.data() as UserProfile | undefined;
     const normalizedAuthEmail = (decodedToken.email || profile?.email || '').toLowerCase().trim();
     const isDesignatedBranch = normalizedAuthEmail === 'babaajapalsingh@gmail.com';
     const isSuperAdmin = !isDesignatedBranch && (
@@ -89,15 +93,32 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       profile?.role === 'superadmin' ||
       profile?.role === 'super-admin'
     );
+
+    // Auto-provision or restore root profile if missing in Firestore
+    if (!profile && isSuperAdmin) {
+      profile = {
+        uid: decodedToken.uid,
+        email: normalizedAuthEmail || 'prabhjotsinghmusic@gmail.com',
+        displayName: decodedToken.name || 'Root Administrator',
+        role: 'superadmin',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        await adminDb.collection('users').doc(decodedToken.uid).set(profile, { merge: true });
+      } catch (_) {}
+    }
+
     const isExecutive = !isDesignatedBranch && (profile?.role === 'executive' || profile?.role === 'secretary_education' || profile?.role === 'assistant_director');
     const isAdmin = !isDesignatedBranch && (
       profile?.role === 'admin' ||
       decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' ||
       profile?.email?.toLowerCase() === 'iadesgpc@gmail.com'
     );
-    const isBranch = isDesignatedBranch || (!isAdmin && !isExecutive && (
+    const isBranch = isDesignatedBranch || (!isAdmin && !isExecutive && !isSuperAdmin && (
       profile?.role === 'branch' || profile?.role === 'branch_manager'
     ));
+
     if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 

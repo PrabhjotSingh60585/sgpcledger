@@ -4,8 +4,8 @@ import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc } from 'firebase/firestore';
-import type { Student, StudentReceipt, ClassFee, BankDetail, FeeDiscount, AdvanceProof } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import type { Student, StudentReceipt, ClassFee, AdvanceProof } from '@/lib/types';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,32 +13,30 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { 
-    Search, 
-    Calculator,
-    ChevronRight,
-    CheckCircle2,
-    Loader2,
-    Camera,
-    Upload,
-    Trash2,
-    X,
-    RotateCcw,
-    UserCircle2,
-    Check,
-    CreditCard,
-    ArrowLeft,
-    Hash,
-    TicketPercent,
-    ArrowDown,
-    Printer,
-    FileDown,
-    ShieldAlert,
-    Edit,
-    Save
+  Search, 
+  Calculator,
+  ChevronRight,
+  Camera,
+  Upload,
+  Trash2,
+  X,
+  RotateCcw,
+  UserCircle2,
+  CreditCard,
+  Printer,
+  ShieldAlert,
+  Save,
+  Landmark,
+  UserCog,
+  BusFront,
+  TicketPercent,
+  Receipt,
+  Layers,
+  ShieldCheck,
+  Calendar
 } from 'lucide-react';
-import { format, isValid } from 'date-fns';
+import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { v4 as uuidv4 } from 'uuid';
 import { Checkbox } from '@/components/ui/checkbox';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 import { cn } from '@/lib/utils';
@@ -48,9 +46,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { EditReceiptDialog } from './edit-receipt-dialog';
 import { PrintReceiptDialog } from './print-receipt-dialog';
+import { OverrideStudentDetailsDialog } from './override-student-details-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -64,32 +61,37 @@ const MONTHS = [
 ];
 
 interface FeeHeadRow {
-    id: string;
-    name: string;
-    dueAmount: number;
-    paidAmount: number;
-    selected: boolean;
+  id: string;
+  name: string;
+  dueAmount: number;
+  paidAmount: number;
+  selected: boolean;
+  isTransport?: boolean;
+  grossTransportDue?: number;
+  transportDiscountAmount?: number;
+  transportDiscountNote?: string;
 }
 
-function numberToWords(num: number): string {
-    const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-    const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-
-    const numStr = Math.round(num).toString();
-    if (numStr.length > 9) return 'overflow';
-    const n = ('000000000' + numStr).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-    if (!n) return '';
-    let str = '';
-    str += (Number(n[1]) != 0) ? (a[Number(n[1])] || b[Number(n[1][0])] + ' ' + a[Number(n[1][1])]) + 'Crore ' : '';
-    str += (Number(n[2]) != 0) ? (a[Number(n[2])] || b[Number(n[2][0])] + ' ' + a[Number(n[2][1])]) + 'Lakh ' : '';
-    str += (Number(n[3]) != 0) ? (a[Number(n[3])] || b[Number(n[3][0])] + ' ' + a[Number(n[3][1])]) + 'Thousand ' : '';
-    str += (Number(n[4]) != 0) ? (a[Number(n[4])] || b[Number(n[4][0])] + ' ' + a[Number(n[4][1])]) + 'Hundred ' : '';
-    str += (Number(n[5]) != 0) ? ((str != '') ? 'and ' : '') + (a[Number(n[5])] || b[Number(n[5][0])] + ' ' + a[Number(n[5][1])]) + 'Rupees Only' : 'Rupees Only';
-    return str;
-}
-
-export function StudentFeeLedger({ student: initialStudent, onBack }: { student: Student | null; onBack: () => void }) {
-  const { classFees, studentReceipts, currentUserProfile, students, feeStructures, bankDetails, addStudentReceipt, feeDiscounts, deleteStudentReceipt, currentUserRole, transportRoutes } = useData();
+export function StudentFeeLedger({ 
+  student: initialStudent, 
+  onBack 
+}: { 
+  student: Student | null; 
+  onBack: () => void 
+}) {
+  const { 
+    classFees, 
+    studentReceipts, 
+    students, 
+    feeStructures, 
+    bankDetails, 
+    addStudentReceipt, 
+    feeDiscounts, 
+    deleteStudentReceipt, 
+    currentUserRole, 
+    transportRoutes,
+    updateStudent
+  } = useData();
   const db = useFirestore();
   const [receiptPrefix, setReceiptPrefix] = React.useState('REC');
   const { toast } = useToast();
@@ -101,13 +103,26 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [printReceipt, setPrintReceipt] = React.useState<StudentReceipt | null>(null);
 
-  const isAdmin = currentUserRole === 'admin';
-  const isBranch = currentUserRole === 'branch';
+  const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
+  const isBranch = currentUserRole === 'branch' || (currentUserRole as string) === 'branch_manager';
   const canManageReceipts = isAdmin || isBranch;
 
+  // Ledger calculation state
   const [feeHeads, setFeeHeads] = React.useState<FeeHeadRow[]>([]);
+  
+  // Tuition Concession State
   const [selectedDiscountId, setSelectedDiscountId] = React.useState<string>('none');
   const [manualDiscountAmount, setManualDiscountAmount] = React.useState<number>(0);
+
+  // Individual Student Transport Concession State
+  const [transportDiscountMode, setTransportDiscountMode] = React.useState<
+    'profile' | 'none' | 'percent_100' | 'percent_50' | 'percent_25' | 'custom_percent' | 'custom_fixed'
+  >('profile');
+  const [customTransportDiscountVal, setCustomTransportDiscountVal] = React.useState<number>(0);
+  const [customTransportDiscountReason, setCustomTransportDiscountReason] = React.useState<string>('');
+  const [isSavingTransportToProfile, setIsSavingTransportToProfile] = React.useState(false);
+
+  // Settlement and receipt state
   const [manualReceiptNo, setManualReceiptNo] = React.useState('');
   const [paymentMode, setPaymentMode] = React.useState<'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay'>('Cash');
   const [receivingBankId, setReceivingBankId] = React.useState('');
@@ -121,6 +136,14 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
 
+  // Sync currentStudent if initialStudent or students list changes
+  React.useEffect(() => {
+    if (initialStudent) {
+      const live = students?.find(s => s.id === initialStudent.id);
+      setCurrentStudent(live || initialStudent);
+    }
+  }, [initialStudent, students]);
+
   const studentClass = React.useMemo(() => 
     currentStudent ? classFees?.find(cf => cf.id === currentStudent.classId) : null,
   [classFees, currentStudent]);
@@ -132,6 +155,11 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
       : [],
   [studentReceipts, currentStudent]);
 
+  const totalHistoricalReceipts = React.useMemo(() => 
+    userReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
+  [userReceipts]);
+
+  // Fetch institutional receipt prefix
   React.useEffect(() => {
     if (!db) return;
     let active = true;
@@ -144,18 +172,38 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
     return () => { active = false; };
   }, [db]);
 
+  // Reset/initialize discounts when student changes
   React.useEffect(() => {
     if (currentStudent && !manualReceiptNo) {
-        setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`);
+      setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`);
     }
-    if (currentStudent?.discountId && feeDiscounts?.some(d => d.id === currentStudent.discountId)) {
+
+    if (currentStudent) {
+      // Tuition Concession initialization
+      if (currentStudent.discountId && feeDiscounts?.some(d => d.id === currentStudent.discountId)) {
         setSelectedDiscountId(currentStudent.discountId);
-    } else if (currentStudent?.discountValue && currentStudent.discountValue > 0) {
+      } else if (currentStudent.discountValue && currentStudent.discountValue > 0) {
         if (currentStudent.discountType === 'Fixed') {
-            setManualDiscountAmount(currentStudent.discountValue);
+          setManualDiscountAmount(currentStudent.discountValue);
+          setSelectedDiscountId('manual');
         }
+      } else {
+        setSelectedDiscountId('none');
+        setManualDiscountAmount(0);
+      }
+
+      // Individual Transport Concession initialization
+      if (currentStudent.transportDiscountType && currentStudent.transportDiscountType !== 'None') {
+        setTransportDiscountMode('profile');
+        setCustomTransportDiscountVal(currentStudent.transportDiscountValue || 0);
+        setCustomTransportDiscountReason(currentStudent.transportDiscountReason || '');
+      } else {
+        setTransportDiscountMode('profile');
+        setCustomTransportDiscountVal(0);
+        setCustomTransportDiscountReason('');
+      }
     }
-  }, [currentStudent, manualReceiptNo, feeDiscounts, receiptPrefix]);
+  }, [currentStudent, receiptPrefix, feeDiscounts]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -166,14 +214,16 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
   }, []);
 
   const handleCameraOpen = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        setShowCamera(true);
-        setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = stream; }, 100);
-      } catch (error) { toast({ variant: 'destructive', title: 'Camera Error' }); }
-    };
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setShowCamera(true);
+      setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = stream; }, 100);
+    } catch (error) { 
+      toast({ variant: 'destructive', title: 'Camera Error', description: 'Could not access device camera.' }); 
+    }
+  };
     
-   const handleCapture = () => {
+  const handleCapture = () => {
     if (videoRef.current) {
       const canvas = document.createElement('canvas');
       canvas.width = videoRef.current.videoWidth;
@@ -199,49 +249,105 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
     }
   };
 
+  // Compute Dues Logic with Individual Student Transport Discount
   const handleGetFee = React.useCallback(() => {
     if (!currentStudent || !feeStructures) return;
     const structure = (currentStudent.feeStructureId && feeStructures.find(fs => fs.id === currentStudent.feeStructureId))
       || feeStructures.find(fs => fs.classId === currentStudent.classId && (fs.section === currentStudent.section || fs.section === 'All' || !fs.section))
       || feeStructures.find(fs => fs.classId === currentStudent.classId);
     if (!structure) {
-        toast({ variant: 'destructive', title: 'Logic Missing', description: 'No fee structure defined for this student or class.' });
-        return;
+      toast({ variant: 'destructive', title: 'Structure Missing', description: 'No fee structure defined for this student or class.' });
+      return;
     }
+
     const endMonthIdx = MONTHS.indexOf(selectedMonth);
     const monthsToCalculate = MONTHS.slice(0, endMonthIdx + 1);
     const headMap = new Map<string, number>();
     structure.heads.forEach(head => {
-        let totalDue = 0;
-        monthsToCalculate.forEach(month => { totalDue += head.monthlyAmounts[month] || 0; });
-        headMap.set(head.name, totalDue);
+      let totalDue = 0;
+      monthsToCalculate.forEach(month => { totalDue += head.monthlyAmounts[month] || 0; });
+      headMap.set(head.name, totalDue);
     });
 
     // Reconcile paid receipts against standard heads
     userReceipts.forEach(receipt => {
-        receipt.items?.forEach(item => {
-            if (headMap.has(item.headName)) {
-                const current = headMap.get(item.headName) || 0;
-                headMap.set(item.headName, Math.max(0, current - item.paidAmount));
-            }
-        });
+      receipt.items?.forEach(item => {
+        if (headMap.has(item.headName)) {
+          const current = headMap.get(item.headName) || 0;
+          headMap.set(item.headName, Math.max(0, current - item.paidAmount));
+        }
+      });
     });
 
-    // Transport fee ingress calculation
-    const isTransport = Boolean(currentStudent.transportEnrolled || (currentStudent.transportFare && currentStudent.transportFare > 0) || currentStudent.transportRouteId);
+    // Transport fee ingress & individual transport discount calculation
+    const isTransport = Boolean(
+      currentStudent.transportEnrolled || 
+      (currentStudent.transportFare && currentStudent.transportFare > 0) || 
+      currentStudent.transportRouteId
+    );
+
+    let grossTransportDemand = 0;
+    let transportConcessionTotal = 0;
+    let netTransportDemand = 0;
     let transportDue = 0;
-    let transportHeadName = 'Transport Fee';
+    let transportHeadLabel = 'Transport Fee';
+    let transportDiscountNote = '';
 
     if (isTransport) {
-      let monthlyRate = Number(currentStudent.transportFare) || 0;
-      if (!monthlyRate && currentStudent.transportRouteId && transportRoutes) {
+      let monthlyBaseRate = Number(currentStudent.transportFare) || 0;
+      if (!monthlyBaseRate && currentStudent.transportRouteId && transportRoutes) {
         const r = transportRoutes.find(x => x.id === currentStudent.transportRouteId);
         if (r) {
-          monthlyRate = currentStudent.transportTripType === 'One Side' ? r.fareOneSide : r.fareTwoSide;
+          monthlyBaseRate = currentStudent.transportTripType === 'One Side' ? r.fareOneSide : r.fareTwoSide;
         }
       }
 
-      const totalTransportDemand = monthlyRate * monthsToCalculate.length;
+      grossTransportDemand = monthlyBaseRate * monthsToCalculate.length;
+
+      // Determine active transport concession
+      let effectiveDiscountType: 'None' | 'Percentage' | 'Fixed' = 'None';
+      let effectiveDiscountVal = 0;
+      let effectiveReason = '';
+
+      if (transportDiscountMode === 'profile') {
+        effectiveDiscountType = (currentStudent.transportDiscountType || 'None') as any;
+        effectiveDiscountVal = Number(currentStudent.transportDiscountValue) || 0;
+        effectiveReason = currentStudent.transportDiscountReason || 'Profile Concession';
+      } else if (transportDiscountMode === 'percent_100') {
+        effectiveDiscountType = 'Percentage';
+        effectiveDiscountVal = 100;
+        effectiveReason = '100% Full Route Waiver';
+      } else if (transportDiscountMode === 'percent_50') {
+        effectiveDiscountType = 'Percentage';
+        effectiveDiscountVal = 50;
+        effectiveReason = '50% Sibling Concession';
+      } else if (transportDiscountMode === 'percent_25') {
+        effectiveDiscountType = 'Percentage';
+        effectiveDiscountVal = 25;
+        effectiveReason = '25% Route Allowance';
+      } else if (transportDiscountMode === 'custom_percent') {
+        effectiveDiscountType = 'Percentage';
+        effectiveDiscountVal = customTransportDiscountVal;
+        effectiveReason = customTransportDiscountReason || 'Custom % Discount';
+      } else if (transportDiscountMode === 'custom_fixed') {
+        effectiveDiscountType = 'Fixed';
+        effectiveDiscountVal = customTransportDiscountVal;
+        effectiveReason = customTransportDiscountReason || 'Custom Fixed Discount';
+      }
+
+      if (effectiveDiscountType === 'Percentage' && effectiveDiscountVal > 0) {
+        const discountPerMonth = Math.round(monthlyBaseRate * (Math.min(100, Math.max(0, effectiveDiscountVal)) / 100));
+        transportConcessionTotal = discountPerMonth * monthsToCalculate.length;
+        transportDiscountNote = `${effectiveDiscountVal}% Concession (${effectiveReason})`;
+      } else if (effectiveDiscountType === 'Fixed' && effectiveDiscountVal > 0) {
+        const discountPerMonth = Math.min(monthlyBaseRate, effectiveDiscountVal);
+        transportConcessionTotal = discountPerMonth * monthsToCalculate.length;
+        transportDiscountNote = `₹${effectiveDiscountVal}/mo Concession (${effectiveReason})`;
+      }
+
+      netTransportDemand = Math.max(0, grossTransportDemand - transportConcessionTotal);
+
+      // Reconcile already paid transport fees
       let totalTransportPaid = 0;
       userReceipts.forEach(receipt => {
         receipt.items?.forEach(item => {
@@ -250,74 +356,212 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
           }
         });
       });
-      transportDue = Math.max(0, totalTransportDemand - totalTransportPaid);
+
+      transportDue = Math.max(0, netTransportDemand - totalTransportPaid);
+
       const tripLabel = currentStudent.transportTripType ? ` (${currentStudent.transportTripType})` : '';
       const routeLabel = currentStudent.transportRouteName ? ` - ${currentStudent.transportRouteName}` : '';
-      transportHeadName = `Transport Fee${tripLabel}${routeLabel}`;
+      transportHeadLabel = `Transport Fee${tripLabel}${routeLabel}`;
     }
 
     const newRows: FeeHeadRow[] = [];
     newRows.push({ id: 'last-year-due', name: 'Last Year Dues', dueAmount: 0, paidAmount: 0, selected: false });
-    headMap.forEach((due, name) => { if (due > 0) newRows.push({ id: name, name, dueAmount: due, paidAmount: due, selected: true }); });
-    if (transportDue > 0) {
+    
+    headMap.forEach((due, name) => { 
+      if (due > 0) newRows.push({ id: name, name, dueAmount: due, paidAmount: due, selected: true }); 
+    });
+
+    if (isTransport && (transportDue > 0 || grossTransportDemand > 0)) {
       newRows.push({
         id: 'transport-fee',
-        name: transportHeadName,
+        name: transportHeadLabel,
         dueAmount: transportDue,
         paidAmount: transportDue,
-        selected: true
+        selected: transportDue > 0,
+        isTransport: true,
+        grossTransportDue: grossTransportDemand,
+        transportDiscountAmount: transportConcessionTotal,
+        transportDiscountNote: transportDiscountNote,
       });
     }
+
     newRows.push({ id: 'late-fine', name: 'Late Fine', dueAmount: 0, paidAmount: 0, selected: false });
     setFeeHeads(newRows);
-    toast({ title: 'Dues Calculated', description: isTransport ? `Included Transport Fee (${transportHeadName}).` : undefined });
-  }, [currentStudent, feeStructures, selectedMonth, userReceipts, transportRoutes, toast]);
 
-  const subtotal = React.useMemo(() => feeHeads.reduce((sum, h) => sum + (h.selected ? Number(h.paidAmount || 0) : 0), 0), [feeHeads]);
-  const activeDiscount = React.useMemo(() => selectedDiscountId === 'none' ? null : feeDiscounts?.find(d => d.id === selectedDiscountId), [selectedDiscountId, feeDiscounts]);
-  const calculatedDiscountValue = React.useMemo(() => {
-    if (!activeDiscount) return manualDiscountAmount;
-    return activeDiscount.discountType === 'Percentage' ? Math.round(subtotal * (activeDiscount.value / 100)) : activeDiscount.value;
-  }, [activeDiscount, subtotal, manualDiscountAmount]);
+    toast({ 
+      title: 'Assessment Dues Computed 🟢', 
+      description: isTransport 
+        ? `Computed ${monthsToCalculate.length} month(s). Included ${transportHeadLabel}${transportConcessionTotal > 0 ? ` with -₹${transportConcessionTotal} transport concession` : ''}.` 
+        : `Computed ${monthsToCalculate.length} month(s) up to ${selectedMonth}.`
+    });
+  }, [currentStudent, feeStructures, selectedMonth, userReceipts, transportRoutes, transportDiscountMode, customTransportDiscountVal, customTransportDiscountReason, toast]);
 
-  const depositAmount = Math.max(0, subtotal - calculatedDiscountValue);
+  // Subtotal of selected components
+  const subtotal = React.useMemo(() => 
+    feeHeads.reduce((sum, h) => sum + (h.selected ? Number(h.paidAmount || 0) : 0), 0), 
+  [feeHeads]);
 
+  // Tuition Concession Calculation
+  const activeTuitionDiscount = React.useMemo(() => 
+    selectedDiscountId === 'none' || selectedDiscountId === 'manual' 
+      ? null 
+      : feeDiscounts?.find(d => d.id === selectedDiscountId), 
+  [selectedDiscountId, feeDiscounts]);
+
+  const calculatedTuitionDiscountValue = React.useMemo(() => {
+    if (selectedDiscountId === 'manual') return manualDiscountAmount;
+    if (!activeTuitionDiscount) return 0;
+    const nonTransportSubtotal = feeHeads
+      .filter(h => h.selected && !h.isTransport)
+      .reduce((sum, h) => sum + Number(h.paidAmount || 0), 0);
+    return activeTuitionDiscount.discountType === 'Percentage' 
+      ? Math.round(nonTransportSubtotal * (activeTuitionDiscount.value / 100)) 
+      : activeTuitionDiscount.value;
+  }, [activeTuitionDiscount, selectedDiscountId, manualDiscountAmount, feeHeads]);
+
+  // Transport row concession value
+  const transportRow = React.useMemo(() => feeHeads.find(h => h.isTransport && h.selected), [feeHeads]);
+  const calculatedTransportDiscountTotal = React.useMemo(() => transportRow?.transportDiscountAmount || 0, [transportRow]);
+
+  // Net deposit payable amount
+  const depositAmount = Math.max(0, subtotal - calculatedTuitionDiscountValue);
+
+  // Quick save transport concession to student record
+  const handleSaveTransportConcessionToProfile = async () => {
+    if (!currentStudent) return;
+    setIsSavingTransportToProfile(true);
+    try {
+      let tType: 'None' | 'Percentage' | 'Fixed' = 'None';
+      let tVal = 0;
+      let tReason = '';
+
+      if (transportDiscountMode === 'percent_100') {
+        tType = 'Percentage'; tVal = 100; tReason = '100% Full Route Waiver';
+      } else if (transportDiscountMode === 'percent_50') {
+        tType = 'Percentage'; tVal = 50; tReason = '50% Sibling Concession';
+      } else if (transportDiscountMode === 'percent_25') {
+        tType = 'Percentage'; tVal = 25; tReason = '25% Route Allowance';
+      } else if (transportDiscountMode === 'custom_percent') {
+        tType = 'Percentage'; tVal = customTransportDiscountVal; tReason = customTransportDiscountReason || 'Custom % Concession';
+      } else if (transportDiscountMode === 'custom_fixed') {
+        tType = 'Fixed'; tVal = customTransportDiscountVal; tReason = customTransportDiscountReason || 'Custom Fixed Concession';
+      }
+
+      await updateStudent(currentStudent.id, {
+        transportDiscountType: tType,
+        transportDiscountValue: tVal,
+        transportDiscountReason: tReason,
+      });
+
+      setCurrentStudent(prev => prev ? ({
+        ...prev,
+        transportDiscountType: tType,
+        transportDiscountValue: tVal,
+        transportDiscountReason: tReason,
+      }) : null);
+
+      toast({
+        title: 'Concession Saved to Profile 🟢',
+        description: `Permanently saved ${tVal}${tType === 'Percentage' ? '%' : ' INR'} transport concession for ${currentStudent.name}.`,
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save concession.' });
+    } finally {
+      setIsSavingTransportToProfile(false);
+    }
+  };
+
+  // Generate Receipt Action
   const handleDepositFee = async () => {
     if (!currentStudent || !depositAmount) return;
-    if (!manualReceiptNo.trim()) { toast({ variant: 'destructive', title: 'Receipt No. Required' }); return; }
-    if (['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0) {
-        toast({ variant: 'destructive', title: 'Audit Failure', description: 'Institutional scan/screenshot required for digital/cheque modes.' });
-        return;
+    if (!manualReceiptNo.trim()) { 
+      toast({ variant: 'destructive', title: 'Receipt No. Required' }); 
+      return; 
     }
+    if (['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0) {
+      toast({ 
+        variant: 'destructive', 
+        title: 'Audit Mandate', 
+        description: 'Institutional payment screenshot / scan proof required for digital & cheque modes.' 
+      });
+      return;
+    }
+
     setIsProcessing(true);
     try {
-        const items = feeHeads.filter(h => h.selected).map(h => ({ headId: h.id, headName: h.name, dueAmount: h.dueAmount, paidAmount: h.paidAmount }));
-        if (calculatedDiscountValue > 0) items.push({ headId: 'discount', headName: activeDiscount ? `Discount: ${activeDiscount.name}` : 'Manual Discount', dueAmount: 0, paidAmount: -Math.abs(calculatedDiscountValue) });
-        
-        const receiptData: any = {
-            studentId: currentStudent.id, 
-            receiptNo: manualReceiptNo.trim(), 
-            amount: depositAmount, 
-            balanceAmount: 0, 
-            mode: paymentMode, 
-            receivedOn: new Date().toISOString(), 
-            transactionDate: new Date(collectionDate).toISOString(), 
-            period: `April to ${selectedMonth}`, 
-            items: items, 
-            proofs: receiptProofs,
-            branchId: currentStudent.branchId,
-            chequeNo: paymentMode === 'Cheque' ? referenceNo : undefined,
-            sourceBank: sourceBankName,
-            transactionId: referenceNo
-        };
-        if (receivingBankId) receiptData.bankAccountId = receivingBankId;
-        if (authorizedBy && authorizedBy !== 'Not Selected') receiptData.authorizedBy = authorizedBy;
-        if (narration) receiptData.narration = narration;
+      const items = feeHeads
+        .filter(h => h.selected && Number(h.paidAmount) > 0)
+        .map(h => ({ 
+          headId: h.id, 
+          headName: h.name, 
+          dueAmount: h.dueAmount, 
+          paidAmount: Number(h.paidAmount) 
+        }));
 
-        await addStudentReceipt(receiptData);
-        toast({ title: 'Success', description: 'Receipt generated and instrument logged if applicable.' });
-        setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`); setFeeHeads([]); setNarration(''); setReferenceNo(''); setReceiptProofs([]);
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); } finally { setIsProcessing(false); }
+      // Tuition Concession line item
+      if (calculatedTuitionDiscountValue > 0) {
+        items.push({ 
+          headId: 'tuition-discount', 
+          headName: activeTuitionDiscount ? `Fee Concession: ${activeTuitionDiscount.name}` : 'Manual Tuition Concession', 
+          dueAmount: 0, 
+          paidAmount: -Math.abs(calculatedTuitionDiscountValue) 
+        });
+      }
+
+      // Transport Concession line item
+      if (calculatedTransportDiscountTotal > 0) {
+        items.push({
+          headId: 'transport-concession',
+          headName: `Transport Concession: ${transportRow?.transportDiscountNote || 'Route Subsidy'}`,
+          dueAmount: 0,
+          paidAmount: -Math.abs(calculatedTransportDiscountTotal)
+        });
+      }
+      
+      const receiptData: any = {
+        studentId: currentStudent.id, 
+        studentName: currentStudent.name,
+        admissionNo: currentStudent.admissionNo,
+        className: studentClass?.name || currentStudent.className || '',
+        receiptNo: manualReceiptNo.trim(), 
+        amount: depositAmount, 
+        balanceAmount: 0, 
+        mode: paymentMode, 
+        paymentMode: paymentMode,
+        receivedOn: new Date().toISOString(), 
+        transactionDate: new Date(collectionDate).toISOString(), 
+        period: `April to ${selectedMonth}`, 
+        items: items, 
+        proofs: receiptProofs,
+        branchId: currentStudent.branchId,
+        chequeNo: paymentMode === 'Cheque' ? referenceNo : undefined,
+        sourceBank: sourceBankName,
+        transactionId: referenceNo,
+        referenceNo: referenceNo,
+      };
+
+      if (receivingBankId) receiptData.bankAccountId = receivingBankId;
+      if (authorizedBy && authorizedBy !== 'Not Selected') receiptData.authorizedBy = authorizedBy;
+      if (narration) receiptData.narration = narration;
+
+      await addStudentReceipt(receiptData);
+
+      toast({ 
+        title: 'SGPC Receipt Logged 🟢', 
+        description: `Receipt ${manualReceiptNo} created for ₹${currencyFormatter.format(depositAmount)}.` 
+      });
+
+      // Prepare for next transaction
+      setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`); 
+      setFeeHeads([]); 
+      setNarration(''); 
+      setReferenceNo(''); 
+      setReceiptProofs([]);
+    } catch (e: any) { 
+      toast({ variant: 'destructive', title: 'Receipt Failed', description: e.message }); 
+    } finally { 
+      setIsProcessing(false); 
+    }
   };
 
   const handlePrintReceipt = (receipt: StudentReceipt) => {
@@ -325,177 +569,828 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
     setPrintReceipt(receipt);
   };
 
+  const handleStudentUpdated = (updatedStudent: Student) => {
+    setCurrentStudent(updatedStudent);
+    setTimeout(() => {
+      handleGetFee();
+    }, 150);
+  };
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 text-slate-900 pb-20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-            <h1 className="text-2xl font-black tracking-tight">Student Fee Registry</h1>
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase text-muted-foreground tracking-widest">
-                <span className="cursor-pointer hover:text-primary" onClick={onBack}>HUB</span> <ChevronRight className="h-2.5 w-2.5" /> 
-                <span className="text-orange-600">LEDGER</span>
-            </div>
+    <div className="space-y-6 animate-in fade-in duration-300 text-slate-900 pb-20 max-w-[1600px] mx-auto">
+      
+      {/* SGPC Institutional Header Banner */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white p-7 rounded-3xl shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="space-y-1.5 relative z-10">
+          <div className="flex items-center gap-2 text-amber-400 font-black uppercase tracking-[0.2em] text-[11px]">
+            <Landmark className="h-4 w-4" />
+            SGPC Institutional Financial Ledger & Audit Bureau
+          </div>
+          <h1 className="text-3xl font-black tracking-tight text-white flex items-center gap-3">
+            <span>Student Fee Registry & Ledger</span>
+            {currentStudent && (
+              <Badge className="bg-sky-500/20 text-sky-200 border-sky-400/30 text-xs font-mono font-bold px-3 py-1">
+                {currentStudent.admissionNo}
+              </Badge>
+            )}
+          </h1>
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
+            <span className="cursor-pointer hover:text-white transition-colors" onClick={onBack}>Hub</span>
+            <ChevronRight className="h-3 w-3 text-slate-500" />
+            <span className="cursor-pointer hover:text-white transition-colors" onClick={onBack}>Student Registry</span>
+            <ChevronRight className="h-3 w-3 text-slate-500" />
+            <span className="text-amber-400">Live Fee Assessment & Concessions</span>
+          </div>
         </div>
-        <div className="flex items-center gap-3 ml-auto">
-          {currentStudent && <StudentPaymentQrDialog student={currentStudent} />}
-          <Button variant="ghost" size="icon" onClick={onBack} className="rounded-full h-10 w-10 p-0 hover:bg-slate-200"><X className="h-5 w-5" /></Button>
+
+        <div className="flex items-center gap-3 relative z-10 flex-wrap">
+          {currentStudent && (
+            <>
+              {/* Override Student Details Button */}
+              <OverrideStudentDetailsDialog 
+                student={currentStudent} 
+                onSaved={handleStudentUpdated}
+                trigger={
+                  <Button 
+                    className="h-10 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-black text-xs uppercase tracking-wider px-4 shadow-lg gap-2"
+                  >
+                    <UserCog className="h-4 w-4 text-sky-700" />
+                    <span>Override Student Details</span>
+                  </Button>
+                }
+              />
+              <StudentPaymentQrDialog 
+                student={currentStudent} 
+                defaultAmount={activeTotalPaying > 0 ? activeTotalPaying : (outstandingBalance > 0 ? outstandingBalance : 0)} 
+              />
+            </>
+          )}
+          <Button 
+            variant="outline" 
+            size="icon" 
+            onClick={onBack} 
+            className="rounded-2xl h-10 w-10 border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-white shadow-sm"
+          >
+            <X className="h-5 w-5" />
+          </Button>
         </div>
       </div>
 
-      <Card className="rounded-xl border shadow-sm bg-white overflow-hidden text-slate-900">
-        <CardHeader className="py-2 px-6 bg-slate-50 border-b"><CardTitle className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Registry Selection</CardTitle></CardHeader>
+      {/* Registry Selector */}
+      <Card className="rounded-2xl border border-slate-200/80 shadow-sm bg-white overflow-hidden text-slate-900">
+        <CardHeader className="py-2.5 px-6 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Search className="h-3.5 w-3.5 text-slate-500" />
+            <CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider">
+              Student Registry Selector
+            </CardTitle>
+          </div>
+          <span className="text-[11px] font-bold text-slate-500">
+            {students?.length || 0} Registered Scholars
+          </span>
+        </CardHeader>
         <CardContent className="p-4 flex flex-col md:flex-row gap-4 items-center">
-            <div className="relative flex-1">
-                <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
-                    <PopoverTrigger asChild><Button variant="outline" className="w-full justify-between h-10 bg-white rounded-md px-4 border-slate-200 font-bold text-slate-900"><div className="flex items-center gap-2"><Search className="h-4 w-4 text-muted-foreground" /><span className="text-slate-900">{currentStudent ? `${currentStudent.name} (${currentStudent.admissionNo})` : "Lookup Student..."}</span></div><ChevronRight className={cn("h-4 w-4 shrink-0 opacity-50 transition-transform", isSearchOpen && "rotate-90")} /></Button></PopoverTrigger>
-                    <PopoverContent className="w-[600px] p-0" align="start">
-                        <Command className="text-slate-900">
-                            <CommandInput placeholder="Type name or ID..." />
-                            <CommandList>
-                                <CommandEmpty>No records identified.</CommandEmpty>
-                                <CommandGroup>
-                                    {(students || []).map((s) => (
-                                        <CommandItem key={s.id} value={`${s.name} ${s.admissionNo}`} onSelect={() => { setCurrentStudent(s); setManualReceiptNo(''); setIsSearchOpen(false); }} className="cursor-pointer font-bold text-slate-900">
-                                            {s.name} ({s.admissionNo})
-                                        </CommandItem>
-                                    ))}
-                                </CommandGroup>
-                            </CommandList>
-                        </Command>
-                    </PopoverContent>
-                </Popover>
-            </div>
+          <div className="relative flex-1 w-full">
+            <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+              <PopoverTrigger asChild>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-between h-11 bg-white rounded-xl px-4 border-slate-200 font-bold text-slate-900 hover:bg-slate-50 shadow-sm"
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <Search className="h-4 w-4 text-sky-600 shrink-0" />
+                    <span className="text-slate-900 truncate">
+                      {currentStudent ? `${currentStudent.name} (Adm: ${currentStudent.admissionNo} • Class: ${studentClass?.name || 'Class'})` : "Lookup Student in SGPC Registry..."}
+                    </span>
+                  </div>
+                  <ChevronRight className={cn("h-4 w-4 shrink-0 opacity-50 transition-transform", isSearchOpen && "rotate-90")} />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[650px] p-0 shadow-2xl rounded-2xl" align="start">
+                <Command className="text-slate-900">
+                  <CommandInput placeholder="Search student by name, admission no, roll no..." className="h-11 font-medium" />
+                  <CommandList className="max-h-[300px]">
+                    <CommandEmpty>No records identified in registry.</CommandEmpty>
+                    <CommandGroup heading="Active Scholars">
+                      {(students || []).map((s) => (
+                        <CommandItem 
+                          key={s.id} 
+                          value={`${s.name} ${s.admissionNo} ${s.rollNo || ''}`} 
+                          onSelect={() => { 
+                            setCurrentStudent(s); 
+                            setManualReceiptNo(''); 
+                            setIsSearchOpen(false); 
+                          }} 
+                          className="cursor-pointer font-bold text-slate-900 py-2.5 px-4 flex items-center justify-between"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <UserCircle2 className="h-5 w-5 text-sky-600" />
+                            <div>
+                              <div className="font-bold text-slate-900">{s.name}</div>
+                              <div className="text-[11px] font-normal text-slate-500">
+                                Adm: {s.admissionNo} {s.rollNo ? `• Roll: ${s.rollNo}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            {s.className || 'Class'}
+                          </Badge>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
         </CardContent>
       </Card>
 
+      {/* Row 1: Profile Abstract & Historical Audit Journal */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        {/* Left Column: Profile Abstract & Logic */}
         <div className="space-y-6">
-            <Card className="rounded-xl border shadow-lg overflow-hidden">
-                <CardHeader className="bg-orange-500 py-2.5 px-6"><CardTitle className="text-sm font-black text-white uppercase tracking-wider">Profile Abstract</CardTitle></CardHeader>
-                <CardContent className="p-0 bg-white">
-                  <div className="p-6 flex gap-8">
-                    <div className="flex-1 space-y-0.5">
-                      {[
-                        { label: 'Name', value: currentStudent?.name },
-                        { label: 'Class', value: studentClass?.name },
-                        { label: 'ID', value: currentStudent?.admissionNo },
-                        { label: 'Type', value: currentStudent?.studentType },
-                        {
-                          label: 'Transport',
-                          value: currentStudent?.transportEnrolled
-                            ? `${currentStudent.transportTripType || 'Both Sides'} • ${currentStudent.transportRouteName || 'Enrolled'} (₹${currentStudent.transportFare || 0}/mo)`
-                            : 'None (Private)'
-                        }
-                      ].map((item, i) => (
-                        <div key={i} className="grid grid-cols-12 gap-2 text-[13px] border-b border-slate-100 py-1.5 last:border-0">
-                          <span className="col-span-4 font-bold text-slate-700">{item.label}</span>
-                          <span className="col-span-1 text-center">:</span>
-                          <span className="col-span-7 font-medium text-slate-600 truncate">{item.value || '-'}</span>
-                        </div>
-                      ))}
+          
+          {/* Profile Abstract Card (SGPC Institutional Styling) */}
+          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
+            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-sky-400" />
+                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
+                  Profile Abstract & Dossier
+                </CardTitle>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {currentStudent && (
+                  <>
+                    <Badge variant="outline" className="text-[10px] font-bold border-sky-400/40 text-sky-300 bg-sky-950/50">
+                      {currentStudent.studentType === 'New' ? 'New Admission' : 'Continuing'}
+                    </Badge>
+                    <OverrideStudentDetailsDialog 
+                      student={currentStudent} 
+                      onSaved={handleStudentUpdated}
+                      trigger={
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          className="h-7 px-2.5 text-[11px] font-black rounded-lg bg-sky-600/30 text-sky-200 hover:bg-sky-600 hover:text-white transition-all gap-1 border border-sky-500/30"
+                        >
+                          <UserCog className="h-3 w-3" />
+                          <span>Override</span>
+                        </Button>
+                      }
+                    />
+                  </>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 bg-white">
+              <div className="flex flex-col sm:flex-row gap-6 items-start">
+                <div className="flex-1 space-y-1 w-full">
+                  {[
+                    { label: 'Full Name', value: currentStudent?.name },
+                    { label: 'Admission No', value: currentStudent?.admissionNo },
+                    { label: 'Class & Section', value: `${studentClass?.name || currentStudent?.className || '-'} ${currentStudent?.section ? `(Sec ${currentStudent.section})` : ''}` },
+                    { label: 'Roll Number', value: currentStudent?.rollNo || currentStudent?.rollNumber || '-' },
+                    { label: 'Student Type', value: currentStudent?.studentType ? `${currentStudent.studentType} Admission` : '-' },
+                    { label: "Father's Name", value: currentStudent?.fatherName },
+                    { label: 'Parent Mobile', value: currentStudent?.phoneNumber || currentStudent?.fatherPhone },
+                    { 
+                      label: 'Transport Status', 
+                      value: currentStudent?.transportEnrolled 
+                        ? `${currentStudent.transportTripType || 'Both Sides'} • ${currentStudent.transportRouteName || 'Fleet Enrolled'} (₹${currentStudent.transportFare || 0}/mo)`
+                        : 'Private / No Bus' 
+                    },
+                    {
+                      label: 'Bus Concession',
+                      value: currentStudent?.transportDiscountType && currentStudent.transportDiscountType !== 'None'
+                        ? `${currentStudent.transportDiscountValue}${currentStudent.transportDiscountType === 'Percentage' ? '%' : ' ₹'} off (${currentStudent.transportDiscountReason || 'Concession'})`
+                        : 'Standard Fare (No Concession)'
+                    }
+                  ].map((item, i) => (
+                    <div key={i} className="grid grid-cols-12 gap-2 text-[12px] border-b border-slate-100 py-1.5 last:border-0 items-center">
+                      <span className="col-span-4 font-bold text-slate-700">{item.label}</span>
+                      <span className="col-span-1 text-center text-slate-400">:</span>
+                      <span className="col-span-7 font-medium text-slate-900 truncate">
+                        {item.value || '—'}
+                      </span>
                     </div>
-                    <div className="shrink-0">
-                      <div className="h-36 w-32 rounded-lg border-4 border-slate-50 overflow-hidden bg-slate-100 relative shadow-inner">
-                        {currentStudent?.photoUrl ? <Image src={currentStudent.photoUrl} alt="Student" fill className="object-cover" /> : <UserCircle2 className="h-full w-full text-slate-200" />}
-                      </div>
+                  ))}
+                </div>
+
+                <div className="shrink-0 mx-auto sm:mx-0">
+                  <div className="h-32 w-28 rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50 relative shadow-sm flex items-center justify-center">
+                    {currentStudent?.photoUrl ? (
+                      <Image src={currentStudent.photoUrl} alt="Student" fill className="object-cover" />
+                    ) : (
+                      <UserCircle2 className="h-16 w-16 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="text-center mt-2">
+                    <Badge variant="outline" className="text-[10px] font-bold text-slate-600 border-slate-300">
+                      {currentStudent?.status || 'Active'}
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Audit Logic & Period Parameters */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* Logic Card */}
+            <Card className="rounded-2xl border border-slate-200/80 shadow-sm bg-white overflow-hidden">
+              <CardHeader className="py-2.5 px-6 bg-slate-50 border-b border-slate-200">
+                <CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider flex items-center gap-2">
+                  <Calendar className="h-3.5 w-3.5 text-sky-600" />
+                  Audit Period & Compute
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-5 space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-black uppercase text-slate-500">End Month</Label>
+                    <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                      <SelectTrigger className="h-9 bg-white border-slate-200 font-bold text-xs rounded-xl">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        {MONTHS.map(m => <SelectItem key={m} value={m} className="font-bold text-xs">{m}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-black uppercase text-slate-500">Receipt Date</Label>
+                    <Input 
+                      type="date" 
+                      value={collectionDate} 
+                      onChange={e => setSelectedDate(e.target.value)} 
+                      className="h-9 bg-white border-slate-200 font-bold text-xs rounded-xl" 
+                    />
+                  </div>
+                </div>
+
+                <Button 
+                  className="w-full bg-slate-900 hover:bg-slate-800 font-black uppercase tracking-wider text-xs h-10 shadow-md text-white rounded-xl gap-2" 
+                  onClick={handleGetFee}
+                >
+                  <Calculator className="h-4 w-4 text-sky-400" /> 
+                  COMPUTE DUES & CONCESSIONS
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Waiver Protocol & Individual Transport Discount Selector */}
+            <Card className="rounded-2xl border border-slate-200/80 shadow-sm bg-white overflow-hidden text-slate-900">
+              <CardHeader className="py-2.5 px-6 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
+                <CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider flex items-center gap-2">
+                  <TicketPercent className="h-3.5 w-3.5 text-emerald-600" />
+                  Waiver & Concession Protocol
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-5 space-y-4">
+                
+                {/* 1. Academic Tuition Concession */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-black uppercase text-slate-500">Tuition Waiver Scheme</Label>
+                    {calculatedTuitionDiscountValue > 0 && (
+                      <span className="text-[10px] font-black text-emerald-700">
+                        -₹{currencyFormatter.format(calculatedTuitionDiscountValue)}
+                      </span>
+                    )}
+                  </div>
+                  <Select value={selectedDiscountId} onValueChange={setSelectedDiscountId}>
+                    <SelectTrigger className="h-9 bg-white border-slate-200 text-slate-900 font-bold text-xs rounded-xl">
+                      <SelectValue placeholder="No discount" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl text-slate-900">
+                      <SelectItem value="none" className="italic">Standard (No Tuition Concession)</SelectItem>
+                      {feeDiscounts?.filter(d => d.isActive).map(d => (
+                        <SelectItem key={d.id} value={d.id} className="font-bold text-xs">
+                          {d.name} ({d.value}{d.discountType === 'Percentage' ? '%' : ' INR'})
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="manual" className="font-bold text-emerald-700 text-xs">Custom Manual Amount</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {selectedDiscountId === 'manual' && (
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-black uppercase text-slate-500">Manual Concession (₹)</Label>
+                    <Input 
+                      type="number" 
+                      value={manualDiscountAmount} 
+                      onChange={e => setManualDiscountAmount(Number(e.target.value))} 
+                      className="h-9 bg-white border-slate-200 font-black text-xs rounded-xl" 
+                    />
+                  </div>
+                )}
+
+                {/* 2. Individual Transport Concession Selector */}
+                <div className="space-y-1 pt-1 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-black uppercase text-amber-900 flex items-center gap-1">
+                      <BusFront className="h-3 w-3 text-amber-600" />
+                      Transport Concession (Per-Student)
+                    </Label>
+                    {calculatedTransportDiscountTotal > 0 && (
+                      <span className="text-[10px] font-black text-emerald-700">
+                        -₹{currencyFormatter.format(calculatedTransportDiscountTotal)}
+                      </span>
+                    )}
+                  </div>
+                  <Select 
+                    value={transportDiscountMode} 
+                    onValueChange={(val: any) => setTransportDiscountMode(val)}
+                  >
+                    <SelectTrigger className="h-9 bg-amber-50/50 border-amber-200 text-amber-950 font-bold text-xs rounded-xl">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl text-slate-900">
+                      <SelectItem value="profile" className="font-bold text-xs">
+                        From Student Profile {currentStudent?.transportDiscountType && currentStudent.transportDiscountType !== 'None' ? `(${currentStudent.transportDiscountValue}${currentStudent.transportDiscountType === 'Percentage' ? '%' : ' ₹'})` : '(None configured)'}
+                      </SelectItem>
+                      <SelectItem value="none" className="italic text-xs">No Transport Concession (0%)</SelectItem>
+                      <SelectItem value="percent_100" className="font-bold text-emerald-700 text-xs">100% Free Bus (Full Waiver)</SelectItem>
+                      <SelectItem value="percent_50" className="font-bold text-emerald-700 text-xs">50% Sibling Concession</SelectItem>
+                      <SelectItem value="percent_25" className="font-bold text-emerald-700 text-xs">25% Route Allowance</SelectItem>
+                      <SelectItem value="custom_percent" className="font-bold text-xs">Custom Percentage (%)</SelectItem>
+                      <SelectItem value="custom_fixed" className="font-bold text-xs">Custom Fixed Amount (₹ / month)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {(transportDiscountMode === 'custom_percent' || transportDiscountMode === 'custom_fixed') && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-[10px] font-black uppercase text-slate-500">
+                        {transportDiscountMode === 'custom_percent' ? 'Discount %' : 'Discount ₹ / mo'}
+                      </Label>
+                      <Input 
+                        type="number"
+                        value={customTransportDiscountVal}
+                        onChange={e => setCustomTransportDiscountVal(Number(e.target.value) || 0)}
+                        className="h-8 bg-white border-amber-300 font-bold text-xs rounded-lg"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] font-black uppercase text-slate-500">Reason</Label>
+                      <Input 
+                        value={customTransportDiscountReason}
+                        onChange={e => setCustomTransportDiscountReason(e.target.value)}
+                        placeholder="e.g. Staff Child"
+                        className="h-8 bg-white border-amber-300 font-bold text-xs rounded-lg"
+                      />
                     </div>
                   </div>
-                </CardContent>
+                )}
+
+                {transportDiscountMode !== 'profile' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isSavingTransportToProfile}
+                    onClick={handleSaveTransportConcessionToProfile}
+                    className="w-full h-8 text-[10px] font-black rounded-lg border-emerald-300 text-emerald-700 hover:bg-emerald-50 gap-1.5"
+                  >
+                    <Save className="h-3 w-3" />
+                    <span>Save This Concession To Student Profile</span>
+                  </Button>
+                )}
+              </CardContent>
             </Card>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card className="rounded-xl border shadow-md overflow-hidden bg-[#F5F7FA]"><CardHeader className="py-2.5 px-6 bg-slate-100 border-b"><CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider">Audit Logic</CardTitle></CardHeader><CardContent className="p-6 space-y-6"><div className="grid grid-cols-2 gap-4"><div className="space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">End Month</Label><Select value={selectedMonth} onValueChange={setSelectedMonth}><SelectTrigger className="h-9 bg-white border-slate-200"><SelectValue /></SelectTrigger><SelectContent className="rounded-xl">{MONTHS.map(m => <SelectItem key={m} value={m} className="font-bold">{m}</SelectItem>)}</SelectContent></Select></div><div className="space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">Receipt Date</Label><Input type="date" value={collectionDate} onChange={e => setSelectedDate(e.target.value)} className="h-9 bg-white border-slate-200 font-bold text-xs" /></div></div><Button className="w-full bg-orange-500 hover:bg-orange-600 font-black uppercase tracking-widest text-[10px] h-10 shadow-lg text-white" onClick={handleGetFee}><Calculator className="mr-2 h-4 w-4" /> COMPUTE DUES</Button></CardContent></Card>
-                <Card className="rounded-xl border shadow-md overflow-hidden bg-[#F5F7FA] text-slate-900"><CardHeader className="py-2.5 px-6 bg-slate-100 border-b"><CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider">Waiver Protocol</CardTitle></CardHeader><CardContent className="p-6 space-y-4"><div className="space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">Discount Rule</Label><Select value={selectedDiscountId} onValueChange={setSelectedDiscountId}><SelectTrigger className="h-9 bg-white border-slate-200 text-slate-900"><SelectValue placeholder="No discount" /></SelectTrigger><SelectContent className="rounded-xl text-slate-900"><SelectItem value="none" className="italic">Standard (No Discount)</SelectItem>{feeDiscounts?.filter(d => d.isActive).map(d => (<SelectItem key={d.id} value={d.id}>{d.name} ({d.value}{d.discountType === 'Percentage' ? '%' : ' INR'})</SelectItem>))}<SelectItem value="manual" className="font-bold text-orange-600">Manual Correction</SelectItem></SelectContent></Select></div>{selectedDiscountId === 'manual' && (<div className="space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">Manual Amount</Label><Input type="number" value={manualDiscountAmount} onChange={e => setManualDiscountAmount(Number(e.target.value))} className="h-9 bg-white border-slate-200 font-black" /></div>)}{calculatedDiscountValue > 0 && (<div className="flex items-center gap-2 p-2 rounded-lg bg-orange-50 border border-orange-100"><TicketPercent className="h-4 w-4 text-orange-600" /><span className="text-[10px] font-black text-orange-700 uppercase">Saving: {currencyFormatter.format(calculatedDiscountValue)}</span></div>)}</CardContent></Card>
-            </div>
+          </div>
         </div>
+
+        {/* Right Column: Historical Audit Journal */}
         <div className="space-y-6">
-            <Card className="rounded-xl border shadow-lg overflow-hidden h-full flex flex-col"><CardHeader className="bg-orange-500 py-2.5 px-6 shrink-0"><CardTitle className="text-sm font-black text-white uppercase tracking-wider">Historical Audit Journal</CardTitle></CardHeader><CardContent className="p-0 bg-white flex-1 overflow-auto"><Table><TableBody>{userReceipts.length > 0 ? userReceipts.map((r) => (<TableRow key={r.id} className="border-b border-slate-100 hover:bg-orange-50/30 transition-all text-slate-900"><TableCell className="pl-6 py-3 font-mono text-[10px] font-black text-orange-600">
-  <div className="flex items-center gap-1.5">
-    <span>{r.receiptNo}</span>
-    {((r as any).gateway === 'razorpay' || r.mode === 'Razorpay') ? (
-      <Badge variant="outline" className="text-[8px] font-black px-1.5 py-0 h-4 border-orange-500/30 text-orange-600 bg-orange-50">
-        Razorpay
-      </Badge>
-    ) : (r.mode === 'UPI' || (r as any).source === 'online_upi') ? (
-      <Badge variant="outline" className="text-[8px] font-black px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-600 bg-emerald-50">
-        UPI
-      </Badge>
-    ) : null}
-  </div>
-</TableCell><TableCell className="py-3 font-black text-[13px]">{currencyFormatter.format(r.amount)}</TableCell><TableCell className="py-3 text-[10px] font-bold text-slate-500">{format(new Date(r.receivedOn), 'dd/MM/yyyy')}</TableCell><TableCell className="pr-6 py-3 text-right"><div className="flex justify-end gap-2">{canManageReceipts && <EditReceiptDialog receipt={r} />}{canManageReceipts && (<AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 rounded-full border text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Receipt?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">Permanently remove receipt <b>{r.receiptNo}</b>.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold h-12 px-8">Keep Record</AlertDialogCancel><AlertDialogAction
-  onClick={async () => {
-    try {
-      await deleteStudentReceipt(r.id);
-      toast({
-        title: 'Fee Receipt Deleted 🟢',
-        description: `Receipt ${r.receiptNo} has been removed. Student fee dues recalculated.`,
-      });
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Delete Failed',
-        description: err?.message || 'Could not delete receipt.',
-      });
-    }
-  }}
-  className="rounded-2xl font-black bg-destructive text-white h-12 px-10 shadow-lg border-none"
->
-  Delete
-</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>)}<Button variant="ghost" size="icon" className="h-7 w-7 rounded-full border text-primary" onClick={() => handlePrintReceipt(r)}><Printer className="h-3.5 w-3.5" /></Button></div></TableCell></TableRow>)) : (<TableRow><TableCell colSpan={4} className="h-64 text-center opacity-20 uppercase font-black text-[10px]">No records found</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden h-full flex flex-col bg-white">
+            <CardHeader className="bg-slate-900 text-white py-3 px-6 shrink-0 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Receipt className="h-4 w-4 text-sky-400" />
+                <CardTitle className="text-xs font-black text-white uppercase tracking-wider">
+                  Historical Audit Journal
+                </CardTitle>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-xs font-bold">
+                  Total Paid: ₹{currencyFormatter.format(totalHistoricalReceipts)}
+                </Badge>
+                <Badge variant="outline" className="text-slate-300 border-slate-700 text-xs">
+                  {userReceipts.length} Receipts
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0 bg-white flex-1 overflow-auto">
+              <Table>
+                <TableHeader className="bg-slate-50 border-b border-slate-200">
+                  <TableRow className="border-none">
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600 pl-6">Receipt No.</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Amount</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Date</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600 text-right pr-6">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {userReceipts.length > 0 ? (
+                    userReceipts.map((r) => (
+                      <TableRow key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80 transition-all text-slate-900">
+                        <TableCell className="pl-6 py-3 font-mono text-xs font-bold text-slate-900">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-black text-sky-800">{r.receiptNo}</span>
+                            {((r as any).gateway === 'razorpay' || r.mode === 'Razorpay') ? (
+                              <Badge variant="outline" className="text-[9px] font-bold px-1.5 py-0 h-4 border-sky-400/40 text-sky-700 bg-sky-50">
+                                Razorpay
+                              </Badge>
+                            ) : (r.mode === 'UPI' || (r as any).source === 'online_upi') ? (
+                              <Badge variant="outline" className="text-[9px] font-bold px-1.5 py-0 h-4 border-emerald-400/40 text-emerald-700 bg-emerald-50">
+                                UPI
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[9px] font-bold px-1.5 py-0 h-4 border-slate-200 text-slate-600">
+                                {r.mode}
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3 font-black text-sm text-slate-900">
+                          ₹{currencyFormatter.format(r.amount)}
+                        </TableCell>
+                        <TableCell className="py-3 text-[11px] font-bold text-slate-500">
+                          {format(new Date(r.receivedOn), 'dd/MM/yyyy')}
+                        </TableCell>
+                        <TableCell className="pr-6 py-3 text-right">
+                          <div className="flex justify-end gap-1.5">
+                            {canManageReceipts && <EditReceiptDialog receipt={r} />}
+                            {canManageReceipts && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl border border-red-200 text-red-600 hover:bg-red-50">
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border border-slate-200 shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle className="text-xl font-black">Archive Fee Receipt?</AlertDialogTitle>
+                                    <AlertDialogDescription className="font-medium text-sm text-slate-600">
+                                      Permanently delete receipt <b>{r.receiptNo}</b> for ₹{currencyFormatter.format(r.amount)}. Dues will be restored.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel className="rounded-2xl font-bold h-11 px-6">Keep Record</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={async () => {
+                                        try {
+                                          await deleteStudentReceipt(r.id);
+                                          toast({
+                                            title: 'Fee Receipt Deleted 🟢',
+                                            description: `Receipt ${r.receiptNo} removed. Student fee dues recalculated.`,
+                                          });
+                                        } catch (err: any) {
+                                          toast({
+                                            variant: 'destructive',
+                                            title: 'Delete Failed',
+                                            description: err?.message || 'Could not delete receipt.',
+                                          });
+                                        }
+                                      }}
+                                      className="rounded-2xl font-black bg-red-600 hover:bg-red-700 text-white h-11 px-6 shadow-md"
+                                    >
+                                      Delete Receipt
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
+                            <Button 
+                              variant="outline" 
+                              size="icon" 
+                              className="h-8 w-8 rounded-xl border border-slate-200 text-sky-700 hover:bg-sky-50 shadow-sm" 
+                              onClick={() => handlePrintReceipt(r)}
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4} className="h-64 text-center opacity-30 uppercase font-black text-xs text-slate-500">
+                        No previous receipts identified in registry
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </div>
       </div>
 
+      {/* Row 2: Assessment Ledger / Component Analysis & Settlement Gateway */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="space-y-4">
-              <div className="bg-orange-500 text-white py-2 px-6 rounded-t-xl text-[10px] font-black uppercase tracking-widest shadow-lg">Component Analysis</div>
-              <Card className="rounded-b-xl border-t-0 shadow-xl overflow-hidden"><CardContent className="p-0 text-slate-900"><Table><TableHeader className="bg-orange-50/50"><TableRow className="border-none"><TableHead className="w-12 pl-6"></TableHead><TableHead className="text-[10px] font-black uppercase text-slate-900">Component</TableHead><TableHead className="text-[10px] font-black uppercase text-right pr-6 text-slate-900">Adjustment</TableHead></TableRow></TableHeader><TableBody>{feeHeads.length > 0 ? feeHeads.map((head, idx) => (<TableRow key={head.id} className="border-slate-50 text-slate-900"><TableCell className="pl-6"><Checkbox checked={head.selected} onCheckedChange={(val) => { const newHeads = [...feeHeads]; newHeads[idx].selected = !!val; setFeeHeads(newHeads); }}/></TableCell><TableCell className="font-bold text-sm text-slate-700">{head.name}</TableCell><TableCell className="text-right pr-6"><Input type="number" className="h-8 w-24 text-right ml-auto bg-muted/30 border-none font-black text-slate-900 shadow-inner" value={head.paidAmount} onChange={(e) => { const newHeads = [...feeHeads]; newHeads[idx].paidAmount = Number(e.target.value); setFeeHeads(newHeads); }}/></TableCell></TableRow>)) : (<TableRow><TableCell colSpan={3} className="h-32 text-center text-muted-foreground italic">Prepare dues first.</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
-          </div>
-          <div className="space-y-4">
-              <div className="bg-orange-500 text-white py-2 px-6 rounded-t-xl text-[10px] font-black uppercase tracking-widest shadow-lg">Settlement Gateway</div>
-              <Card className="rounded-b-xl border-t-0 shadow-xl overflow-hidden bg-slate-50">
-                  <CardContent className="p-6 grid grid-cols-2 gap-x-6 gap-y-4 text-slate-900">
-                      <div className="space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">Receipt Number*</Label><Input value={manualReceiptNo} onChange={e => setManualReceiptNo(e.target.value)} className="bg-white border-slate-200 font-black h-11 shadow-sm" /></div>
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Payment Mode</Label>
-                        <Select value={paymentMode} onValueChange={(v: any) => setPaymentMode(v)}>
-                            <SelectTrigger className="bg-white border-slate-200 h-11 font-bold text-slate-900">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl shadow-2xl text-slate-900">
-                                <SelectItem value="Cash" className="font-bold">Cash In Hand</SelectItem>
-                                <SelectItem value="Razorpay" className="font-bold text-orange-600">⚡ Razorpay Online Gateway</SelectItem>
-                                <SelectItem value="UPI" className="font-bold">UPI / Digital</SelectItem>
-                                <SelectItem value="NEFT" className="font-bold">NEFT / RTGS</SelectItem>
-                                <SelectItem value="Cheque" className="font-bold">Clearing Cheque</SelectItem>
-                                <SelectItem value="Card" className="font-bold">Card Swiped</SelectItem>
-                            </SelectContent>
-                        </Select>
+        
+        {/* Component Analysis / Assessment Ledger */}
+        <div className="space-y-4">
+          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
+            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-sky-400" />
+                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
+                  Assessment Ledger & Component Analysis
+                </CardTitle>
+              </div>
+              <Badge variant="outline" className="text-xs text-sky-200 border-sky-400/40">
+                {feeHeads.filter(h => h.selected).length} Active Heads
+              </Badge>
+            </CardHeader>
+            <CardContent className="p-0 text-slate-900">
+              <Table>
+                <TableHeader className="bg-slate-50 border-b border-slate-200">
+                  <TableRow className="border-none">
+                    <TableHead className="w-12 pl-6"></TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Fee Component</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600 text-right">Computed Due</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right pr-6 text-slate-600">Adjustment / Realized</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {feeHeads.length > 0 ? (
+                    feeHeads.map((head, idx) => (
+                      <TableRow key={head.id} className="border-b border-slate-100 hover:bg-slate-50/50 text-slate-900">
+                        <TableCell className="pl-6">
+                          <Checkbox 
+                            checked={head.selected} 
+                            onCheckedChange={(val) => { 
+                              const newHeads = [...feeHeads]; 
+                              newHeads[idx].selected = !!val; 
+                              setFeeHeads(newHeads); 
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <div className="font-bold text-sm text-slate-800">{head.name}</div>
+                          {head.isTransport && head.transportDiscountAmount && head.transportDiscountAmount > 0 ? (
+                            <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
+                              <TicketPercent className="h-3 w-3" />
+                              <span>{head.transportDiscountNote || 'Transport Concession'}: -₹{head.transportDiscountAmount}</span>
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-xs text-slate-500">
+                          ₹{currencyFormatter.format(head.dueAmount)}
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <Input 
+                            type="number" 
+                            className="h-8 w-28 text-right ml-auto bg-slate-50 border border-slate-200 font-black text-slate-900 rounded-lg shadow-sm" 
+                            value={head.paidAmount} 
+                            onChange={(e) => { 
+                              const newHeads = [...feeHeads]; 
+                              newHeads[idx].paidAmount = Number(e.target.value); 
+                              setFeeHeads(newHeads); 
+                            }}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4} className="h-36 text-center text-slate-400 italic font-medium">
+                        Click "COMPUTE DUES & CONCESSIONS" above to load fee components.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Settlement Gateway / Receipt Creation */}
+        <div className="space-y-4">
+          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
+            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-sky-400" />
+                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
+                  Settlement & Receipt Gateway
+                </CardTitle>
+              </div>
+              <Badge className="bg-sky-500/20 text-sky-200 border-sky-400/30 text-xs font-bold">
+                SGPC Direct Recovery
+              </Badge>
+            </CardHeader>
+            <CardContent className="p-6 grid grid-cols-2 gap-x-5 gap-y-4 text-slate-900">
+              
+              <div className="space-y-1">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Receipt Number *</Label>
+                <Input 
+                  value={manualReceiptNo} 
+                  onChange={e => setManualReceiptNo(e.target.value)} 
+                  className="bg-white border-slate-200 font-mono font-black h-10 rounded-xl shadow-sm" 
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Payment Instrument / Mode</Label>
+                <Select value={paymentMode} onValueChange={(v: any) => setPaymentMode(v)}>
+                  <SelectTrigger className="bg-white border-slate-200 h-10 font-bold text-slate-900 rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
+                    <SelectItem value="Cash" className="font-bold">Cash In Hand</SelectItem>
+                    <SelectItem value="Razorpay" className="font-bold text-sky-700">⚡ Razorpay Online Gateway</SelectItem>
+                    <SelectItem value="UPI" className="font-bold">UPI / QR Transfer</SelectItem>
+                    <SelectItem value="NEFT" className="font-bold">NEFT / RTGS / Bank Wire</SelectItem>
+                    <SelectItem value="Cheque" className="font-bold">Clearing Cheque</SelectItem>
+                    <SelectItem value="Card" className="font-bold">Debit / Credit Card Swiped</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Financial Calculation Summary Tiles */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5 shadow-sm">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Computed Gross Fees</Label>
+                <div className="font-black text-base text-slate-600">
+                  ₹{currencyFormatter.format(subtotal)}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-0.5 shadow-sm">
+                <Label className="text-[10px] font-black uppercase text-emerald-800 flex items-center gap-1">
+                  <TicketPercent className="h-3 w-3" />
+                  Total Concessions
+                </Label>
+                <div className="font-black text-base text-emerald-700">
+                  -₹{currencyFormatter.format(calculatedTuitionDiscountValue + calculatedTransportDiscountTotal)}
+                </div>
+              </div>
+
+              {/* Net Payable Banner (SGPC Deep Navy Institutional Style) */}
+              <div className="col-span-2 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white space-y-1 shadow-lg text-center relative overflow-hidden border border-sky-900/50">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
+                <Label className="text-[10px] font-black uppercase text-sky-300 tracking-[0.2em] relative z-10">
+                  Net Realized Receipt Amount
+                </Label>
+                <div className="text-3xl font-black tracking-tight text-white relative z-10">
+                  ₹{currencyFormatter.format(depositAmount)}
+                </div>
+              </div>
+
+              {/* Audit Proof / Verification */}
+              <div className="col-span-2 space-y-2 pt-1">
+                <div className="flex items-center justify-between text-slate-900">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">
+                    Audit Verification Evidence
+                  </Label>
+                  <div className="flex gap-2">
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-7 text-xs rounded-lg font-bold bg-white" 
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload className="mr-1.5 h-3 w-3 text-sky-600" /> Upload
+                    </Button>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-7 text-xs rounded-lg font-bold bg-white" 
+                      onClick={handleCameraOpen}
+                    >
+                      <Camera className="mr-1.5 h-3 w-3 text-sky-600" /> Capture
+                    </Button>
+                  </div>
+                  <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*" onChange={handleFileChange} />
+                </div>
+
+                {receiptProofs.length > 0 ? (
+                  <div className="grid grid-cols-4 gap-2">
+                    {receiptProofs.map((p, i) => (
+                      <div key={i} className="relative group aspect-square rounded-xl overflow-hidden border bg-white shadow-sm">
+                        <Image src={p.dataUrl} alt="Proof" fill className="object-cover" />
+                        <Button 
+                          type="button" 
+                          variant="destructive" 
+                          size="icon" 
+                          className="absolute top-0.5 right-0.5 h-5 w-5 rounded-md opacity-0 group-hover:opacity-100" 
+                          onClick={() => setReceiptProofs(prev => prev.filter((_, idx) => idx !== i))}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
                       </div>
-                      <div className="p-4 rounded-xl bg-white border space-y-1 shadow-sm"><Label className="text-[10px] font-black uppercase text-muted-foreground">Computed Gross</Label><div className="font-black text-lg text-slate-400 line-through decoration-slate-300">{currencyFormatter.format(subtotal)}</div></div>
-                      <div className="p-4 rounded-xl bg-orange-50 border border-orange-100 space-y-1 shadow-sm"><Label className="text-[10px] font-black uppercase text-orange-600 flex items-center gap-1.5"><TicketPercent className="h-3 w-3" /> Waiver Deduction</Label><div className="font-black text-lg text-orange-600">-{currencyFormatter.format(calculatedDiscountValue)}</div></div>
-                      <div className="col-span-2 p-6 rounded-2xl bg-orange-500 text-white space-y-1 shadow-inner text-center"><Label className="text-[10px] font-black uppercase text-white/60 tracking-[0.2em]">Net Realized Receipt</Label><div className="text-4xl font-black tracking-tighter">{currencyFormatter.format(depositAmount)}</div></div>
-                      <div className="col-span-2 space-y-3 pt-2">
-                          <div className='flex items-center justify-between text-slate-900'><div className="flex items-center gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground">Audit Evidence</Label></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" className="h-8 rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-3.5 w-3.5" /> Upload</Button><Button type="button" variant="outline" size="sm" className="h-8 rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-3.5 w-3.5" /> Capture</Button></div><input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*" onChange={handleFileChange} /></div>
-                          {receiptProofs.length > 0 ? (<div className="grid grid-cols-4 gap-2">{receiptProofs.map((p, i) => (<div key={i} className="relative group aspect-square rounded-xl overflow-hidden border bg-white shadow-sm"><Image src={p.dataUrl} alt="Proof" fill className="object-cover" /><Button type="button" variant="destructive" size="icon" className="absolute top-0.5 right-0.5 h-5 w-5 rounded-md opacity-0 group-hover:opacity-100" onClick={() => setReceiptProofs(prev => prev.filter((_, idx) => idx !== i))}><X className="h-3 w-3" /></Button></div>))}</div>) : (<div className={cn("h-24 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center text-muted-foreground/40 gap-2 transition-all", ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && "border-destructive/30 bg-destructive/5")}><ShieldAlert className={cn("h-6 w-6 opacity-20 transition-all", ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && "text-destructive opacity-100")} /><p className="text-[9px] font-black uppercase tracking-widest">{['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) ? 'Evidence mandated' : 'Digital registry'}</p></div>)}
-                      </div>
-                      <div className="col-span-2 space-y-1">
-                          <Label className="text-[10px] font-black uppercase text-muted-foreground">Ref No / Cheque No / Bank</Label>
-                          <div className='flex gap-2'>
-                              <Input value={referenceNo} onChange={e => setReferenceNo(e.target.value)} className="bg-white border-slate-200 h-11 font-bold flex-1" placeholder="Ref / Cheque #" />
-                              <Input value={sourceBankName} onChange={e => setSourceBankName(e.target.value)} className="bg-white border-slate-200 h-11 font-bold flex-1" placeholder="Issuing Bank" />
-                          </div>
-                      </div>
-                      <div className="col-span-2 space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">Audit Remarks</Label><Textarea value={narration} onChange={e => setNarration(e.target.value)} className="bg-white border-slate-200 min-h-[60px] resize-none rounded-xl shadow-sm text-slate-900" placeholder="Any manual overrides or concessions..." /></div>
-                      <div className="col-span-2 pt-4"><Button className="w-full h-14 bg-orange-600 hover:bg-orange-700 text-white font-black text-base uppercase tracking-widest shadow-xl active:scale-95 transition-all" onClick={handleDepositFee} disabled={isProcessing || !depositAmount || (['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0)}>{isProcessing ? <RotateCcw className="mr-2 h-5 w-5 animate-spin" /> : <Printer className="mr-2 h-5 w-5" />}GENERATE RECEIPT</Button></div>
-                  </CardContent>
-              </Card>
-          </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={cn(
+                    "h-20 rounded-xl border border-dashed flex flex-col items-center justify-center text-muted-foreground/60 gap-1 transition-all bg-slate-50",
+                    ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && "border-amber-300 bg-amber-50/30 text-amber-900"
+                  )}>
+                    <ShieldAlert className={cn(
+                      "h-5 w-5 opacity-40",
+                      ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && "text-amber-600 opacity-100"
+                    )} />
+                    <p className="text-[10px] font-bold uppercase tracking-wider">
+                      {['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) 
+                        ? 'Screenshot/slip mandated for digital modes' 
+                        : 'Optional verification capture'}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Reference & Remarks */}
+              <div className="col-span-2 space-y-1">
+                <Label className="text-[10px] font-black uppercase text-slate-500">
+                  Ref No / Cheque No / Bank Name
+                </Label>
+                <div className="flex gap-2">
+                  <Input 
+                    value={referenceNo} 
+                    onChange={e => setReferenceNo(e.target.value)} 
+                    className="bg-white border-slate-200 h-10 font-bold flex-1 rounded-xl text-xs" 
+                    placeholder="Ref / Cheque #" 
+                  />
+                  <Input 
+                    value={sourceBankName} 
+                    onChange={e => setSourceBankName(e.target.value)} 
+                    className="bg-white border-slate-200 h-10 font-bold flex-1 rounded-xl text-xs" 
+                    placeholder="Issuing Bank" 
+                  />
+                </div>
+              </div>
+
+              <div className="col-span-2 space-y-1">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Audit Remarks / Concession Notes</Label>
+                <Textarea 
+                  value={narration} 
+                  onChange={e => setNarration(e.target.value)} 
+                  className="bg-white border-slate-200 min-h-[50px] resize-none rounded-xl shadow-sm text-slate-900 text-xs" 
+                  placeholder="Record justification for transport waiver or concessions..." 
+                />
+              </div>
+
+              {/* Generate Receipt Action Button */}
+              <div className="col-span-2 pt-2">
+                <Button 
+                  className="w-full h-12 bg-slate-900 hover:bg-slate-800 text-white font-black text-sm uppercase tracking-wider rounded-xl shadow-xl active:scale-[0.99] transition-all gap-2" 
+                  onClick={handleDepositFee} 
+                  disabled={isProcessing || !depositAmount || (['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0)}
+                >
+                  {isProcessing ? (
+                    <RotateCcw className="mr-2 h-4 w-4 animate-spin text-sky-400" />
+                  ) : (
+                    <Printer className="mr-2 h-4 w-4 text-amber-400" />
+                  )}
+                  CONFIRM & GENERATE SGPC RECEIPT
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
-      {showCamera && (<div className='fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm'><div className='bg-background p-6 rounded-[2.5rem] space-y-4 w-full max-w-lg shadow-2xl'><div className="flex justify-between items-center"><h3 className="text-xl font-black text-slate-900">Lens Capture</h3><Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full"><X className="h-5 w-5" /></Button></div><video ref={videoRef} className="w-full aspect-video rounded-2xl bg-black" autoPlay muted playsInline /><div className='flex gap-3 pt-2'><Button className="flex-1 h-12 rounded-2xl font-bold" onClick={handleCapture}>Take Snap</Button><Button className="flex-1 h-12 rounded-2xl font-bold" variant="outline" onClick={stopCamera}>Cancel</Button></div></div></div>)}
+
+      {/* Camera Capture Modal */}
+      {showCamera && (
+        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-white p-6 rounded-3xl space-y-4 w-full max-w-lg shadow-2xl border border-slate-200 text-slate-900">
+            <div className="flex justify-between items-center">
+              <h3 className="text-lg font-black text-slate-900">Audit Lens Capture</h3>
+              <Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full">
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+            <video ref={videoRef} className="w-full aspect-video rounded-2xl bg-black" autoPlay muted playsInline />
+            <div className="flex gap-3 pt-2">
+              <Button className="flex-1 h-11 rounded-xl font-bold bg-slate-900 text-white" onClick={handleCapture}>
+                Capture Snap
+              </Button>
+              <Button className="flex-1 h-11 rounded-xl font-bold" variant="outline" onClick={stopCamera}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Print Receipt Dialog */}
       <PrintReceiptDialog
-          open={!!printReceipt}
-          onOpenChange={(open) => !open && setPrintReceipt(null)}
-          receipt={printReceipt}
-          student={currentStudent}
-          studentClass={studentClass || null}
+        open={!!printReceipt}
+        onOpenChange={(open) => !open && setPrintReceipt(null)}
+        receipt={printReceipt}
+        student={currentStudent}
+        studentClass={studentClass || null}
       />
     </div>
   );

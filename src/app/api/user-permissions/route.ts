@@ -20,10 +20,10 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { userId, featureId, visible, updates: batchUpdates, assignedDuties, assignedPresetId, granularPermissions, branchBoundaryUpdates, targetBranchId } = body;
 
-    // Handle Admin updating Branch Boundaries
+    // Handle Admin or Super Admin updating Branch Boundaries
     if (branchBoundaryUpdates && typeof branchBoundaryUpdates === 'object' && targetBranchId) {
-      if (!requester.isAdmin) {
-        return NextResponse.json({ success: false, error: 'Only Central Admin can configure Branch Permission Boundaries.' }, { status: 403 });
+      if (!requester.isAdmin && !requester.isSuperAdmin) {
+        return NextResponse.json({ success: false, error: 'Administrator clearance required to configure Branch Permission Boundaries.' }, { status: 403 });
       }
 
       const db = getAdminDb();
@@ -189,14 +189,14 @@ export async function POST(req: Request) {
     if (['executive', 'secretary_education', 'assistant_director'].includes(requestedTargetRole) && !requester.isSuperAdmin) {
       return NextResponse.json({ success: false, error: 'Only Developer / Super Admin can control Secretary Education and Assistant Director portal permissions.' }, { status: 403 });
     }
-    if (requestedTargetRole === 'head_office' && !requester.isAdmin) {
-      return NextResponse.json({ success: false, error: 'Only Admin can control Head Office portal permissions.' }, { status: 403 });
+    if (requestedTargetRole === 'head_office' && !requester.isAdmin && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Admin / Super Admin can control Head Office portal permissions.' }, { status: 403 });
     }
-    if (['branch', 'branch_manager', 'principal'].includes(requestedTargetRole) && !requester.isAdmin) {
-      return NextResponse.json({ success: false, error: 'Only Admin can control Branch and Principal portal permissions.' }, { status: 403 });
+    if (['branch', 'branch_manager', 'principal'].includes(requestedTargetRole) && !requester.isAdmin && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Admin / Super Admin can control Branch and Principal portal permissions.' }, { status: 403 });
     }
-    if (['user', 'staff', 'student'].includes(requestedTargetRole) && !requester.isBranch) {
-      return NextResponse.json({ success: false, error: 'Only the assigned Branch can control Staff and Student portal permissions.' }, { status: 403 });
+    if (['user', 'staff', 'student'].includes(requestedTargetRole) && !requester.isBranch && !requester.isAdmin && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only the assigned Branch, Admin, or Super Admin can control Staff and Student portal permissions.' }, { status: 403 });
     }
 
     // Staff cannot modify their own permissions or duties
@@ -214,9 +214,9 @@ export async function POST(req: Request) {
     ].filter((value): value is string => Boolean(value))));
 
     if (requester.isSuperAdmin) {
-      allowed = ['executive', 'secretary_education', 'assistant_director'].includes(requestedTargetRole);
+      allowed = true; // Super Admin has supreme root authority across all portals and roles
     } else if (requester.isAdmin) {
-      allowed = ['head_office', 'branch', 'branch_manager', 'principal'].includes(requestedTargetRole);
+      allowed = ['head_office', 'branch', 'branch_manager', 'principal', 'user', 'staff'].includes(requestedTargetRole);
     } else if (requester.isBranch) {
       // Branch team records live in two places: the per-branch subcollection and
       // the legacy top-level teamMembers collection (written by create-user and

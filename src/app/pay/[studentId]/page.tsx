@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { use, useEffect, useState } from 'react';
+import { use, useEffect, useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { doc, getDoc, collection, addDoc, query, where, getDocs, updateDoc } from 'firebase/firestore';
 import { 
   QrCode, CheckCircle2, AlertTriangle, Loader2, IndianRupee, Copy, 
@@ -38,8 +39,10 @@ function generateQrUrl(upiLink: string, size = 260) {
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
-export default function PaymentPage({ params }: { params: Promise<{ studentId: string }> }) {
-  const { studentId } = use(params);
+function PaymentPageContent({ studentId }: { studentId: string }) {
+  const searchParams = useSearchParams();
+  const prefilledAmount = searchParams?.get('amount') || '';
+  const prefilledPeriod = searchParams?.get('period') || '';
 
   const [student, setStudent] = useState<Student | null>(null);
   const [upiVpa, setUpiVpa] = useState('');
@@ -102,8 +105,12 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
         setPayerName(st.fatherName || '');
         setPayerPhone(st.fatherPhone || st.phoneNumber || '');
 
-        const currentMonth = new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
+        const currentMonth = prefilledPeriod || new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
         setPeriod(currentMonth);
+
+        if (prefilledAmount && !isNaN(parseFloat(prefilledAmount)) && parseFloat(prefilledAmount) > 0) {
+          setAmount(prefilledAmount);
+        }
 
         // 2. Load UPI config
         try {
@@ -115,15 +122,28 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
             vpa = data?.branches?.[st.branchId]?.vpa || data?.globalVpa || '';
             instName = data?.branches?.[st.branchId]?.name || data?.globalName || 'SGPC Institution';
           }
+          if (!vpa) {
+            // Also check coupi_config or default institutional VPA
+            const coupiSnap = await getDoc(doc(db, 'system_settings', 'coupi_config'));
+            if (coupiSnap.exists()) {
+              const cData = coupiSnap.data();
+              vpa = cData?.branches?.[st.branchId]?.receivingUpiId || cData?.receivingUpiId || cData?.upiId || '';
+              if (!instName || instName === 'SGPC Institution') {
+                instName = cData?.branches?.[st.branchId]?.instituteName || cData?.instituteName || instName;
+              }
+            }
+          }
+          if (!vpa) {
+            vpa = 'sgpccollection@sbi';
+          }
           setUpiVpa(vpa);
           setInstituteName(instName);
 
-          if (vpa) {
-            const note = `Fee ${st.admissionNo} ${currentMonth}`;
-            const link = generateUpiLink(vpa, instName, 0, note);
-            setUpiLink(link);
-            setQrUrl(generateQrUrl(link));
-          }
+          const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
+          const note = `Fee ${st.admissionNo} ${currentMonth}`;
+          const link = generateUpiLink(vpa, instName, initialAmt, note);
+          setUpiLink(link);
+          setQrUrl(generateQrUrl(link));
         } catch (_) {}
 
         // 3. Load Razorpay gateway status from API
@@ -149,9 +169,15 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
               setCoupiLabel(coupiData.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)');
               setCoupiCheckoutUrl(coupiData.checkoutUrl || '');
               setActivePaymentTab('coupi');
+            } else {
+              setActivePaymentTab('bank_qr');
             }
+          } else {
+            setActivePaymentTab('bank_qr');
           }
-        } catch (_) {}
+        } catch (_) {
+          setActivePaymentTab('bank_qr');
+        }
 
         setLoading(false);
       } catch (e: any) {
@@ -164,9 +190,10 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
 
   const handleAmountChange = (val: string) => {
     setAmount(val);
-    if (upiVpa && student && val) {
+    const effectiveVpa = upiVpa || 'sgpccollection@sbi';
+    if (student) {
       const note = `Fee ${student.admissionNo} ${period}`;
-      const link = generateUpiLink(upiVpa, instituteName, parseFloat(val) || 0, note);
+      const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
       setUpiLink(link);
       setQrUrl(generateQrUrl(link));
     }
@@ -378,7 +405,7 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
         gateway: 'upi',
         createdAt: new Date().toISOString(),
         period: period || 'Current Cycle',
-        narration: `Direct UPI QR manual transfer by parent for ${student.name} (${student.admissionNo})`,
+        narration: `Bank QR direct transfer by parent for ${student.name} (${student.admissionNo})`,
       };
       const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
 
@@ -395,7 +422,7 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
         period: period || 'Current Cycle',
         items: [{ headId: 'online-tuition', headName: 'Tuition Fee', dueAmount: numAmount, paidAmount: numAmount }],
         transactionId: cleanUtr,
-        narration: `Parent Direct UPI Submission — UTR: ${cleanUtr} (${payerName.trim()})`,
+        narration: `Parent Bank QR UPI Submission — UTR: ${cleanUtr} (${payerName.trim()})`,
         source: 'online_upi' as const,
         gateway: 'upi',
         utrNumber: cleanUtr,
@@ -405,13 +432,35 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
       const receiptRef = await addDoc(collection(db, 'student_receipts'), receiptData);
       await updateDoc(paymentRef, { receiptId: receiptRef.id });
 
+      // 3. Trigger bank webhook matching in background
+      let isAutoVerified = false;
+      try {
+        const matchRes = await fetch('/api/coupi/bank-webhook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'match_utr',
+            utrNumber: cleanUtr,
+            amount: numAmount,
+            studentId: student.id,
+            branchId: student.branchId,
+            receiptId: receiptRef.id,
+            paymentId: paymentRef.id,
+          }),
+        });
+        const matchData = await matchRes.json();
+        if (matchData?.matched) {
+          isAutoVerified = true;
+        }
+      } catch (_) {}
+
       setReceiptInfo({
         receiptNo: `UPI-${cleanUtr.slice(-6)}`,
         amount: numAmount,
-        method: 'Direct UPI Transfer',
+        method: 'Bank QR / Direct UPI',
         transactionId: cleanUtr,
         date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-        isInstantVerified: false,
+        isInstantVerified: isAutoVerified,
       });
       setSubmitted(true);
     } catch (err: any) {
@@ -627,29 +676,29 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${coupiEnabled ? 'grid-cols-3' : 'grid-cols-2'} h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl`}>
+            <TabsList className={`grid ${coupiEnabled ? 'grid-cols-3' : 'grid-cols-2'} h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl gap-1`}>
               {coupiEnabled && (
                 <TabsTrigger 
                   value="coupi" 
-                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-400 transition-all"
+                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
                 >
-                  <Sparkles className="h-4 w-4 text-emerald-400" />
-                  <span>COUPI UPI (0% Fee)</span>
+                  <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span className="truncate">SGPC Gateway (0% Fee)</span>
                 </TabsTrigger>
               )}
               <TabsTrigger 
-                value="razorpay" 
-                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-white text-slate-400 transition-all"
+                value="bank_qr" 
+                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-sky-600 data-[state=active]:text-white text-slate-400 transition-all truncate"
               >
-                <CreditCard className="h-4 w-4" />
-                <span>Online Gateway (Razorpay)</span>
+                <QrCode className="h-4 w-4 text-sky-400 shrink-0" />
+                <span className="truncate">Bank Own QR Code</span>
               </TabsTrigger>
               <TabsTrigger 
-                value="upi_qr" 
-                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-white text-slate-400 transition-all"
+                value="razorpay" 
+                className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-white text-slate-400 transition-all truncate"
               >
-                <QrCode className="h-4 w-4" />
-                <span>Direct UPI Scan</span>
+                <CreditCard className="h-4 w-4 shrink-0" />
+                <span className="truncate">Cards & NetBanking</span>
               </TabsTrigger>
             </TabsList>
 
@@ -699,7 +748,7 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
                     {isCoupiProcessing ? (
                       <><Loader2 className="h-5 w-5 animate-spin" /> Preparing Sovereign UPI Checkout...</>
                     ) : (
-                      <><Sparkles className="h-5 w-5" /> Pay {amount && !isNaN(parseFloat(amount)) ? INR(parseFloat(amount)) : 'Now'} via COUPI UPI</>
+                      <><Sparkles className="h-5 w-5" /> Pay {amount && !isNaN(parseFloat(amount)) ? INR(parseFloat(amount)) : 'Now'} via SGPC Gateway</>
                     )}
                   </Button>
 
@@ -710,6 +759,144 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
                 </div>
               </TabsContent>
             )}
+
+            {/* TAB 1: BANK OWN QR CODE */}
+            <TabsContent value="bank_qr" className="pt-2 focus-visible:ring-0">
+              <div className="bg-slate-900 border border-sky-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
+                
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-base font-black text-white">Bank Institutional QR Code</h3>
+                      <Badge className="bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[9px] font-black uppercase">
+                        🏛️ Direct Bank Settlement
+                      </Badge>
+                      <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
+                        0% Surcharge
+                      </Badge>
+                    </div>
+                    <p className="text-slate-400 text-xs mt-1">
+                      Scan using any UPI app to pay directly into the official bank account of {instituteName}.
+                    </p>
+                  </div>
+                  {upiVpa && (
+                    <div className="bg-slate-950/80 border border-slate-800 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+                      <div>
+                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Official Bank VPA</p>
+                        <p className="text-xs font-mono font-bold text-sky-400">{upiVpa}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          navigator.clipboard.writeText(upiVpa);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 2000);
+                        }}
+                        className="h-8 w-8 p-0 rounded-xl hover:bg-slate-800 text-slate-300"
+                        title="Copy VPA"
+                      >
+                        {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {/* QR Display Card */}
+                <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 justify-center">
+                  <div className="bg-white p-4 rounded-2xl shadow-xl shadow-black/40 flex flex-col items-center shrink-0">
+                    {qrUrl ? (
+                      <img 
+                        src={qrUrl} 
+                        alt="Bank Payment QR Code" 
+                        className="w-48 h-48 md:w-56 md:h-56 object-contain" 
+                      />
+                    ) : (
+                      <div className="w-48 h-48 flex items-center justify-center bg-slate-100 rounded-xl">
+                        <QrCode className="h-16 w-16 text-slate-400" />
+                      </div>
+                    )}
+                    <p className="text-[10px] font-black tracking-wider text-slate-600 mt-2 uppercase">
+                      Scan with Any UPI App
+                    </p>
+                  </div>
+
+                  <div className="space-y-4 text-center md:text-left flex-1 max-w-sm">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Payable Amount</span>
+                      <p className="text-3xl font-black text-emerald-400">
+                        {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : 'Enter Amount Above'}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-1">
+                        Beneficiary: <strong className="text-white">{instituteName}</strong>
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                      <p className="text-slate-300 font-bold flex items-center gap-1.5 justify-center md:justify-start">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" /> Instant Direct Bank Settlement
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Works with Google Pay, PhonePe, Paytm, BHIM, Cred, and all mobile banking apps.
+                      </p>
+                    </div>
+
+                    {upiLink && (
+                      <a
+                        href={upiLink}
+                        className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-sky-600/20 active:scale-95"
+                      >
+                        <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Step 3: Enter UTR to Generate Receipt */}
+                <form onSubmit={handleUpiSubmit} className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                        Step 3: Enter 12-Digit Bank UTR / Reference Number
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        After completing payment in your UPI app, enter the 12-digit transaction reference number to log the fee and print your receipt.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2 space-y-1">
+                      <Input
+                        value={utrNumber}
+                        onChange={e => setUtrNumber(e.target.value.replace(/[^0-9a-zA-Z]/g, '').toUpperCase())}
+                        placeholder="e.g. 429182749102"
+                        maxLength={22}
+                        className="h-12 bg-slate-900 border-slate-700 text-white font-mono text-sm uppercase placeholder:text-slate-600 rounded-xl focus:border-sky-500"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting || !utrNumber.trim() || utrNumber.trim().length < 6 || !amount || parseFloat(amount) <= 0}
+                      className="h-12 bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-sky-600/20 gap-2"
+                    >
+                      {isSubmitting ? (
+                        <><Loader2 className="h-4 w-4 animate-spin" /> Verifying...</>
+                      ) : (
+                        <><CheckCircle2 className="h-4 w-4" /> Submit & Get Receipt</>
+                      )}
+                    </Button>
+                  </div>
+
+                  <p className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                    <Shield className="h-3 w-3 text-sky-400 shrink-0" />
+                    UTR is verified automatically against incoming bank credit notifications and posted to student ledger.
+                  </p>
+                </form>
+              </div>
+            </TabsContent>
+
 
             {/* TAB 1: RAZORPAY GATEWAY */}
             <TabsContent value="razorpay" className="pt-2 focus-visible:ring-0">
@@ -760,76 +947,6 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
                 </p>
               </div>
             </TabsContent>
-
-            {/* TAB 2: DIRECT UPI QR SCAN */}
-            <TabsContent value="upi_qr" className="pt-2 focus-visible:ring-0">
-              <div className="bg-slate-900 border border-slate-800/80 rounded-3xl p-6 space-y-6 shadow-xl">
-                <div className="text-center space-y-1">
-                  <h3 className="text-base font-black text-white">Direct Institutional UPI QR</h3>
-                  <p className="text-slate-400 text-xs">Scan the QR code with any UPI application and submit the 12-digit UTR reference below.</p>
-                </div>
-
-                {upiVpa ? (
-                  <div className="flex flex-col items-center gap-4">
-                    <div className="bg-white p-4 rounded-3xl shadow-2xl border-4 border-slate-800">
-                      {qrUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={qrUrl} alt="UPI QR Code" width={220} height={220} className="rounded-xl" />
-                      ) : (
-                        <div className="h-[220px] w-[220px] flex items-center justify-center text-slate-400 text-xs">Generating QR...</div>
-                      )}
-                    </div>
-                    <div className="text-center space-y-1">
-                      <p className="text-xs text-slate-400 font-mono">
-                        VPA: <span className="text-orange-400 font-black">{upiVpa}</span>
-                      </p>
-                      <p className="text-[11px] text-slate-500">{instituteName}</p>
-                    </div>
-
-                    {upiLink && (
-                      <a
-                        href={upiLink}
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs uppercase tracking-wider transition-all"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" /> Open in UPI App
-                      </a>
-                    )}
-                  </div>
-                ) : (
-                  <div className="p-6 bg-slate-950/60 rounded-2xl text-center text-slate-400 text-xs">
-                    Institutional UPI VPA is being initialized. Please use the Razorpay gateway tab above.
-                  </div>
-                )}
-
-                <form onSubmit={handleUpiSubmit} className="space-y-4 pt-4 border-t border-slate-800">
-                  <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                      UTR / Transaction Reference (12 Digits) *
-                    </Label>
-                    <Input
-                      value={utrNumber}
-                      onChange={e => setUtrNumber(e.target.value)}
-                      placeholder="e.g. 426812345678"
-                      required
-                      className="h-12 bg-slate-950/80 border-slate-800 text-white font-mono font-bold text-sm rounded-2xl focus:border-orange-500"
-                    />
-                    <p className="text-[10px] text-slate-500">Visible in Google Pay / PhonePe / Paytm transaction receipt history</p>
-                  </div>
-
-                  <Button
-                    type="submit"
-                    disabled={isSubmitting || !utrNumber.trim() || !amount}
-                    className="w-full h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs uppercase tracking-wider transition-all"
-                  >
-                    {isSubmitting ? (
-                      <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Logging submission...</>
-                    ) : (
-                      <><CheckCircle2 className="h-4 w-4 mr-2" /> Submit UPI Confirmation</>
-                    )}
-                  </Button>
-                </form>
-              </div>
-            </TabsContent>
           </Tabs>
         </div>
 
@@ -849,5 +966,18 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
         </div>
       </main>
     </div>
+  );
+}
+
+export default function PaymentPage({ params }: { params: Promise<{ studentId: string }> }) {
+  const { studentId } = use(params);
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
+        <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
+      </div>
+    }>
+      <PaymentPageContent studentId={studentId} />
+    </Suspense>
   );
 }

@@ -75,12 +75,14 @@ export function OnlinePaymentPortal() {
   const [copied, setCopied] = useState<string | null>(null);
 
   // Filter states
-  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'upi' | 'coupi'>('all');
+  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
 
   // Selected student for payment link
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [linkAmount, setLinkAmount] = useState<string>('');
+  const [linkPeriod, setLinkPeriod] = useState<string>('');
 
   // Load Razorpay config
   const loadRazorpayConfig = useCallback(async () => {
@@ -373,13 +375,27 @@ export function OnlinePaymentPortal() {
     return (students || []).filter(s => s.name.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q)).slice(0, 6);
   }, [students, searchQuery]);
 
-  const getPaymentLink = (student: Student) => `${typeof window !== 'undefined' ? window.location.origin : ''}/pay/${student.id}`;
+  const getPaymentLink = (student: Student, customAmt?: string, customPeriod?: string) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const base = `${origin}/pay/${student.id}`;
+    const params = new URLSearchParams();
+    const effectiveAmt = customAmt !== undefined ? customAmt : linkAmount;
+    const num = parseFloat(effectiveAmt);
+    if (num && !isNaN(num) && num > 0) {
+      params.set('amount', num.toString());
+    }
+    const effectivePeriod = customPeriod !== undefined ? customPeriod : linkPeriod;
+    if (effectivePeriod?.trim()) {
+      params.set('period', effectivePeriod.trim());
+    }
+    const q = params.toString();
+    return q ? `${base}?${q}` : base;
+  };
 
   const filteredPayments = useMemo(() => {
     return payments.filter(p => {
       if (selectedGateway === 'razorpay' && p.gateway !== 'razorpay') return false;
       if (selectedGateway === 'coupi' && p.gateway !== 'coupi') return false;
-      if (selectedGateway === 'upi' && (p.gateway === 'razorpay' || p.gateway === 'coupi')) return false;
       if (selectedStatus !== 'all' && p.status !== selectedStatus) return false;
       return true;
     });
@@ -389,9 +405,8 @@ export function OnlinePaymentPortal() {
     const totalCollected = payments.filter(p => p.status === 'verified').reduce((sum, p) => sum + p.amount, 0);
     const razorpayTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'razorpay').reduce((sum, p) => sum + p.amount, 0);
     const coupiTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'coupi').reduce((sum, p) => sum + p.amount, 0);
-    const upiTotal = payments.filter(p => p.status === 'verified' && p.gateway !== 'razorpay' && p.gateway !== 'coupi').reduce((sum, p) => sum + p.amount, 0);
     const pendingCount = payments.filter(p => p.status === 'pending').length;
-    return { totalCollected, razorpayTotal, coupiTotal, upiTotal, pendingCount };
+    return { totalCollected, razorpayTotal, coupiTotal, pendingCount };
   }, [payments]);
 
   return (
@@ -451,24 +466,21 @@ export function OnlinePaymentPortal() {
         <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
           <CardContent className="p-5">
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Smartphone className="h-3 w-3 text-blue-500" /> Direct UPI Volume
+              <Sparkles className="h-3 w-3 text-emerald-600" /> SGPC Gateway (COUPI)
             </p>
-            <p className="text-2xl font-black text-slate-800 tracking-tight mt-1">{INR(stats.upiTotal)}</p>
-            <p className="text-[10px] text-slate-500 font-medium mt-1">Manual QR submissions</p>
+            <p className="text-2xl font-black text-emerald-600 tracking-tight mt-1">{INR(stats.coupiTotal)}</p>
+            <p className="text-[10px] text-slate-500 font-medium mt-1">Zero-fee sovereign UPI direct collection</p>
           </CardContent>
         </Card>
         <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
           <CardContent className="p-5">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Active Gateways</p>
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Institutional Gateways</p>
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
               <Badge className={coupiEnabled ? "bg-emerald-100 text-emerald-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
-                SGPC Gateway {coupiEnabled ? (coupiTestMode ? '(Test)' : '(Live)') : '(Off)'}
+                COUPI {coupiEnabled ? (coupiTestMode ? '(Sandbox)' : '(Live 0%)') : '(Disabled)'}
               </Badge>
               <Badge className={razorpayKeyId ? "bg-orange-100 text-orange-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
-                Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Off)'}
-              </Badge>
-              <Badge className={upiVpa ? "bg-blue-100 text-blue-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
-                UPI QR {upiVpa ? 'Active' : 'Off'}
+                Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Disabled)'}
               </Badge>
             </div>
           </CardContent>
@@ -487,21 +499,18 @@ export function OnlinePaymentPortal() {
                 </div>
                 <div>
                   <CardTitle className="text-sm font-black text-slate-900">Gateway Configuration</CardTitle>
-                  <CardDescription className="text-xs">Setup Razorpay and Direct UPI credentials</CardDescription>
+                  <CardDescription className="text-xs">Setup SGPC Gateway (COUPI) and Razorpay credentials</CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="p-5">
               <Tabs defaultValue="coupi" className="w-full">
-                <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
+                <TabsList className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-4">
                   <TabsTrigger value="coupi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">
                     SGPC Gateway (0%)
                   </TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
                     Razorpay
-                  </TabsTrigger>
-                  <TabsTrigger value="upi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-blue-600">
-                    Direct UPI
                   </TabsTrigger>
                 </TabsList>
 
@@ -611,28 +620,53 @@ export function OnlinePaymentPortal() {
                     />
                   </div>
 
-                  {/* Webhook Endpoint Info Box */}
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
-                    <div className="font-bold text-slate-700 text-[11px] flex items-center justify-between">
-                      <span>Server Webhook Destination:</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/coupi/webhook`;
-                          navigator.clipboard.writeText(url);
-                          toast({ title: 'Webhook URL Copied' });
-                        }}
-                        className="text-emerald-600 hover:underline text-[10px] font-mono"
-                      >
-                        Copy
-                      </button>
+                  {/* Webhook Endpoint Info Boxes */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
+                      <div className="font-bold text-slate-700 text-[11px] flex items-center justify-between">
+                        <span>COUPI Server Webhook:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/coupi/webhook`;
+                            navigator.clipboard.writeText(url);
+                            toast({ title: 'COUPI Webhook URL Copied' });
+                          }}
+                          className="text-emerald-600 hover:underline text-[10px] font-mono"
+                        >
+                          Copy
+                        </button>
+                      </div>
+                      <code className="block bg-white p-1.5 rounded border border-slate-200 font-mono text-[10px] text-slate-600 break-all select-all">
+                        {typeof window !== 'undefined' ? `${window.location.origin}/api/coupi/webhook` : '/api/coupi/webhook'}
+                      </code>
+                      <p className="text-[10px] text-slate-400 leading-tight">
+                        Paste in COUPI Merchant Admin Webhook settings.
+                      </p>
                     </div>
-                    <code className="block bg-white p-1.5 rounded border border-slate-200 font-mono text-[10px] text-slate-600 break-all select-all">
-                      {typeof window !== 'undefined' ? `${window.location.origin}/api/coupi/webhook` : '/api/coupi/webhook'}
-                    </code>
-                    <p className="text-[10px] text-slate-400 leading-tight">
-                      Paste this URL in your COUPI Merchant Admin Webhooks settings.
-                    </p>
+
+                    <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 text-xs space-y-1">
+                      <div className="font-bold text-emerald-900 text-[11px] flex items-center justify-between">
+                        <span>Bank Email &amp; UTR Webhook:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/coupi/bank-webhook`;
+                            navigator.clipboard.writeText(url);
+                            toast({ title: 'Bank Email Webhook URL Copied' });
+                          }}
+                          className="text-emerald-700 hover:underline text-[10px] font-mono font-bold"
+                        >
+                          Copy
+                        </button>
+                      </div>
+                      <code className="block bg-white p-1.5 rounded border border-emerald-200 font-mono text-[10px] text-emerald-700 break-all select-all">
+                        {typeof window !== 'undefined' ? `${window.location.origin}/api/coupi/bank-webhook` : '/api/coupi/bank-webhook'}
+                      </code>
+                      <p className="text-[10px] text-emerald-600 leading-tight">
+                        For bank email/SMS forwarders to auto-match UTR and confirm payments.
+                      </p>
+                    </div>
                   </div>
 
                     {/* Actions */}
@@ -719,49 +753,11 @@ export function OnlinePaymentPortal() {
                     {isSavingRazorpay ? 'Saving...' : '💾 Save Razorpay Keys'}
                   </Button>
                 </TabsContent>
-
-                {/* UPI CONFIG */}
-                <TabsContent value="upi" className="space-y-4 m-0 focus-visible:ring-0">
-                  <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">UPI VPA / Handle *</Label>
-                    <Input
-                      value={upiVpa}
-                      onChange={e => setUpiVpa(e.target.value)}
-                      placeholder="institution@sbi or 9876543210@upi"
-                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Institution Display Name</Label>
-                    <Input
-                      value={instituteName}
-                      onChange={e => setInstituteName(e.target.value)}
-                      placeholder="e.g. SGPC Senior Secondary School"
-                      className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
-                    />
-                  </div>
-
-                  {upiVpa && (
-                    <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={generateQrUrl(generateUpiLink(upiVpa, instituteName || 'SGPC Institution'), 140)} alt="UPI QR" width={140} height={140} className="rounded-xl" />
-                    </div>
-                  )}
-
-                  <Button
-                    onClick={saveUpiConfig}
-                    disabled={isSavingUpi}
-                    className="w-full h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider"
-                  >
-                    {isSavingUpi ? 'Saving...' : '💾 Save UPI Config'}
-                  </Button>
-                </TabsContent>
               </Tabs>
             </CardContent>
           </Card>
 
-          {/* Payment Link Generator */}
+          {/* Payment Link Generator with Online Collection Prefill */}
           <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
@@ -770,7 +766,7 @@ export function OnlinePaymentPortal() {
                 </div>
                 <div>
                   <CardTitle className="text-sm font-black text-slate-900">Direct Payment Link</CardTitle>
-                  <CardDescription className="text-xs">Generate and share payment link with parents</CardDescription>
+                  <CardDescription className="text-xs">Generate instant gateway link with prefilled fee amounts</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -812,6 +808,29 @@ export function OnlinePaymentPortal() {
                     <CheckCircle2 className="h-4 w-4 text-orange-600" />
                   </div>
 
+                  {/* Online Collection Prefill Amount & Cycle */}
+                  <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <div className="space-y-1">
+                      <Label className="text-[9px] font-black uppercase tracking-wider text-slate-500">Prefill Amount (₹)</Label>
+                      <Input
+                        type="number"
+                        placeholder="e.g. 4500"
+                        value={linkAmount}
+                        onChange={e => setLinkAmount(e.target.value)}
+                        className="h-8 text-xs font-bold bg-white border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[9px] font-black uppercase tracking-wider text-slate-500">Fee Cycle / Period</Label>
+                      <Input
+                        placeholder="e.g. April 2026"
+                        value={linkPeriod}
+                        onChange={e => setLinkPeriod(e.target.value)}
+                        className="h-8 text-xs font-bold bg-white border-slate-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
                   <div className="bg-slate-100 rounded-xl p-2.5 font-mono text-[11px] text-slate-700 break-all select-all">
                     {getPaymentLink(selectedStudent)}
                   </div>
@@ -841,13 +860,13 @@ export function OnlinePaymentPortal() {
             <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-base font-black text-slate-900">Incoming Online Collections</CardTitle>
-                <CardDescription className="text-xs">Real-time ledger of Razorpay and UPI transactions</CardDescription>
+                <CardDescription className="text-xs">Real-time ledger of SGPC Gateway (COUPI) and Razorpay transactions</CardDescription>
               </div>
 
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-                  {(['all', 'coupi', 'razorpay', 'upi'] as const).map(gw => (
+                  {(['all', 'coupi', 'razorpay'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -855,7 +874,7 @@ export function OnlinePaymentPortal() {
                         selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'SGPC Gateway (0%)' : gw === 'razorpay' ? 'Razorpay' : 'UPI QR'}
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'SGPC Gateway (0%)' : 'Razorpay'}
                     </button>
                   ))}
                 </div>
