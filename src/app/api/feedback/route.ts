@@ -16,7 +16,10 @@ export async function GET(req: Request) {
     const isPrivilegedReviewer = ['developer', 'superadmin', 'admin'].includes(role);
     const snapshot = await db.collection('staff_grievances').orderBy('createdAt', 'desc').limit(500).get();
     const tickets = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    const visible = tickets.filter((ticket: any) => ticket.staffUid === decoded.uid || (portalByRole[role] && ticket.targetPortal === portalByRole[role]) || (isPrivilegedReviewer && ticket.targetPortal));
+    const branchId = String(profile.branchId || profile.branchCode || '').trim();
+    const visible = ['branch', 'branch_manager', 'branch_admin'].includes(role)
+      ? tickets.filter((ticket: any) => Boolean(branchId) && String(ticket.branchId || '') === branchId)
+      : tickets.filter((ticket: any) => ticket.staffUid === decoded.uid || (portalByRole[role] && ticket.targetPortal === portalByRole[role]) || (isPrivilegedReviewer && ticket.targetPortal));
     return NextResponse.json({ success: true, tickets: visible }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error: any) {
     console.error('[Feedback GET] Failed:', error);
@@ -73,6 +76,10 @@ export async function POST(req: Request) {
     }
     const userDoc = await db.collection('users').doc(decoded.uid).get();
     const userData = userDoc.exists ? userDoc.data() : null;
+    const requesterRole = String(userData?.role || userData?.systemRole || '').toLowerCase().replace(/[\\s-]+/g, '_');
+    if (['branch', 'branch_manager', 'branch_admin'].includes(requesterRole)) {
+      return NextResponse.json({ success: false, error: 'Branch portal access is view-only for Feedback & Grievance. Please contact the authorized office to submit a grievance.' }, { status: 403 });
+    }
 
     const resolvedBranchId = branchId || userData?.branchId || userData?.branchCode || 'HEAD_OFFICE';
     const resolvedBranchName = branchName || userData?.branchName || 'Institutional Branch';
