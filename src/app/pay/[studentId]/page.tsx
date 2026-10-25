@@ -297,31 +297,45 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
   };
 
+  // Keep both QR payloads synchronized with the authoritative amount, student,
+  // fee period, and currently configured beneficiary. This also covers amounts
+  // applied from the calculated outstanding balance, not just manual typing.
+  useEffect(() => {
+    if (!student) {
+      setUpiLink('');
+      setQrUrl('');
+      setSgpcUpiLink('');
+      setSgpcQrUrl('');
+      return;
+    }
+
+    const numericAmount = Number.parseFloat(amount);
+    const safeAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
+    const note = `Fee ${student.admissionNo} ${student.name} ${period}`.replace(/\s+/g, ' ').trim().slice(0, 80);
+    const effectiveVpa = upiVpa.trim();
+
+    if (effectiveVpa) {
+      const link = generateUpiLink(effectiveVpa, instituteName || 'SGPC Institution', safeAmount, note);
+      setUpiLink(link);
+      setQrUrl(generateQrUrl(link));
+    } else {
+      setUpiLink('');
+      setQrUrl('');
+    }
+
+    const sgpcVpa = String(sgpcConfig?.upiVpa || '').trim();
+    if (sgpcConfigured && sgpcVpa) {
+      const sgpcLink = generateUpiLink(sgpcVpa, sgpcConfig?.payeeName || instituteName || 'SGPC Institution', safeAmount, note);
+      setSgpcUpiLink(sgpcLink);
+      setSgpcQrUrl(generateQrUrl(sgpcLink));
+    } else {
+      setSgpcUpiLink('');
+      setSgpcQrUrl('');
+    }
+  }, [amount, period, student, upiVpa, instituteName, sgpcConfig, sgpcConfigured]);
+
   const handleAmountChange = (val: string) => {
     setAmount(val);
-    const effectiveVpa = upiVpa.trim();
-    if (student) {
-      const note = `SGPC Fee ${student.admissionNo} ${period}`.slice(0, 80);
-      if (effectiveVpa) {
-        const link = generateUpiLink(effectiveVpa, instituteName, parseFloat(val) || 0, note);
-        setUpiLink(link);
-        setQrUrl(generateQrUrl(link));
-      } else {
-        setUpiLink('');
-        setQrUrl('');
-      }
-
-      if (sgpcConfig && sgpcConfigured && String(sgpcConfig.upiVpa || '').trim()) {
-        const sgpcVpa = String(sgpcConfig.upiVpa).trim();
-        const note = `SGPC Fee ${student.admissionNo} ${period}`.slice(0, 80);
-        const sLink = generateUpiLink(sgpcVpa, sgpcConfig.payeeName || instituteName, parseFloat(val) || 0, note);
-        setSgpcUpiLink(sLink);
-        setSgpcQrUrl(generateQrUrl(sLink));
-      } else {
-        setSgpcUpiLink('');
-        setSgpcQrUrl('');
-      }
-    }
   };
 
   // Launch Razorpay Checkout Flow
