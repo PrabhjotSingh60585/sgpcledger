@@ -355,3 +355,11 @@ html[data-sgpc-immersive='1'] .app-content-shell {
 }
 
 }
+
+
+/* Professional Fee Reports Hub: restrained motion and accessibility. */
+.reports-hub .reports-kpi-grid > * { transition: border-color 220ms ease, transform 220ms ease; }
+.reports-hub .reports-kpi-grid > *:hover { transform: translateY(-2px); }
+.reports-hub .report-format-item { min-width: 0; }
+.reports-hub .report-format-item:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .reports-hub *, .reports-hub *::before, .reports-hub *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
