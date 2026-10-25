@@ -15,7 +15,8 @@ export type FeeReportCategory =
   | 'cheque-list'
   | 'transport-audit'
   | 'previous-dues'
-  | 'fee-activity';
+  | 'fee-activity'
+  | 'receipt-report';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -117,6 +118,15 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     description: 'Current demand, paid amount and remaining balance calculated from active student and fee records.',
     badge: 'Arrears Ageing',
     accentColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+  },
+  {
+    id: 'receipt-report',
+    title: 'Receipt Report',
+    shortTitle: 'Receipt Report',
+    sourceFile: 'Live Fee Hub · Receipt Head Breakdown',
+    description: 'Receipt-wise cash and online payment totals split across every fee head, with a grand total for each receipt.',
+    badge: 'Receipt Report',
+    accentColor: 'text-teal-500 bg-teal-500/10 border-teal-500/20',
   },
   {
     id: 'fee-activity',
@@ -313,6 +323,53 @@ export function generateLiveDatabaseReport(
       break;
     }
 
+    case 'receipt-report': {
+      const headNames = Array.from(new Set(receiptList.flatMap(receipt =>
+        (receipt.items || []).map(item => String(item.headName || '').trim()).filter(Boolean)
+      ))).sort((a, b) => a.localeCompare(b));
+      const paymentModes = Array.from(new Set(receiptList.map(receipt => String(receipt.mode || 'Other').trim() || 'Other')))
+        .sort((a, b) => a.localeCompare(b));
+      const isCashMode = (mode: string) => /^cash$/i.test(mode);
+      const onlineModes = paymentModes.filter(mode => !isCashMode(mode));
+      headers = [
+        'Receipt No.', 'Date', 'Student Name', 'Class & Section',
+        ...headNames.map(head => 'Cash · ' + head),
+        ...onlineModes.flatMap(mode => headNames.map(head => mode + ' · ' + head)),
+        'Grand Total'
+      ];
+      const sortedReceipts = [...receiptList].sort((a, b) =>
+        new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime()
+      );
+      rows = sortedReceipts.map(receipt => {
+        const student = studentList.find(item => item.id === receipt.studentId);
+        const mode = String(receipt.mode || 'Other').trim() || 'Other';
+        const itemAmounts = new Map<string, number>();
+        (receipt.items || []).forEach(item => {
+          const head = String(item.headName || '').trim();
+          if (head) itemAmounts.set(head, (itemAmounts.get(head) || 0) + (Number(item.paidAmount) || 0));
+        });
+        const itemTotal = Array.from(itemAmounts.values()).reduce((sum, amount) => sum + amount, 0);
+        const receiptAmount = Number(receipt.amount) || 0;
+        const effectiveTotal = receiptAmount || itemTotal;
+        const headValues = headNames.map(head => itemAmounts.get(head) || 0);
+        const cashValues = headNames.map((head, index) => isCashMode(mode) ? headValues[index] : 0);
+        const paymentValues = onlineModes.flatMap(paymentMode =>
+          headNames.map((head, index) => paymentMode === mode ? headValues[index] : 0)
+        );
+        totalCollected += effectiveTotal;
+        return [
+          receipt.receiptNo || '—',
+          receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
+          student?.name || 'Record unavailable',
+          student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : '—',
+          ...cashValues,
+          ...paymentValues,
+          effectiveTotal
+        ];
+      });
+      totalDemand = totalCollected;
+      break;
+    }
     case 'cheque-list': {
       headers = ['S.No', 'Date', 'Receipt No.', 'Student ID', 'Payment Mode', 'Amount'];
       const chequeReceipts = receiptList.filter(receipt => /cheque/i.test(String(receipt.mode || '')));
