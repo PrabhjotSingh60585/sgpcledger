@@ -268,7 +268,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const computedFeeReport = student && feeStructures.length
     ? buildStudentFeeReport({
         student,
-        studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled'),
+        studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
         feeStructures,
         monthsElapsed: tillMonthIndex + 1,
       })
@@ -861,7 +861,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   const idx = FISCAL_MONTHS.indexOf(nextMonth as (typeof FISCAL_MONTHS)[number]);
                   const report = student && feeStructures.length ? buildStudentFeeReport({
                     student,
-                    studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled'),
+                    studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
                     feeStructures,
                     monthsElapsed: idx + 1,
                   }) : null;
