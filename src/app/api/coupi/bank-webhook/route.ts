@@ -385,7 +385,7 @@ export async function POST(request: Request) {
       const paymentData = matchedPaymentDoc.data();
       const paymentId = matchedPaymentDoc.id;
       const verifiedUtr = extractedUtr || paymentData.utrNumber || paymentId;
-      const receiptNo = `CPI-${verifiedUtr.slice(-6).toUpperCase()}`;
+      const receiptNo = `${String(paymentData.gateway || 'sgpc').toLowerCase() === 'sgpc' ? 'SGPC' : 'UPI'}-${verifiedUtr.slice(-6).toUpperCase()}`;
 
       // Check if receipt already exists to prevent duplicate receipts
       const existingReceipts = await db
@@ -427,7 +427,7 @@ export async function POST(request: Request) {
           gateway: 'coupi',
           utrNumber: verifiedUtr,
           onlinePaymentStatus: 'verified',
-          authorizedBy: 'COUPI Bank Email UTR Matcher',
+          authorizedBy: 'Trusted Bank Credit Reconciliation',
           narration: `Automated Bank Credit Verification (UTR: ${verifiedUtr}, Amount: ₹${extractedAmount.amountStr})`,
           createdAt: nowIso,
         };
@@ -450,6 +450,19 @@ export async function POST(request: Request) {
         },
         { merge: true }
       );
+
+      await recordVerifiedFeeAccountingEvent(db, {
+        provider: String(paymentData.gateway || 'sgpc'),
+        paymentId,
+        receiptId,
+        receiptNo,
+        branchId: String(paymentData.branchId || ''),
+        studentId: String(paymentData.studentId || ''),
+        amount: extractedAmount.amountNum,
+        accountingDate: nowIso.slice(0, 10),
+        items: Array.isArray(paymentData.feeHeads) && paymentData.feeHeads.length ? paymentData.feeHeads : [{ headId: 'tuition-fee', headName: 'Tuition Fee', paidAmount: extractedAmount.amountNum }],
+        narration: `Verified bank credit ${verifiedUtr}`,
+      });
 
       return NextResponse.json({
         success: true,
