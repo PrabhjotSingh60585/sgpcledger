@@ -49,9 +49,13 @@ export function validateAccountingSourceEvent(value: unknown): PostingValidation
   if (!event.sourceRecordId?.trim() || !event.branchId?.trim()) {
     return { ok: false, error: 'Source record and branch identifiers are required.' };
   }
-  if (!event.accountingDate || !/^\d{4}-\d{2}-\d{2}$/.test(event.accountingDate) ||
-      Number.isNaN(Date.parse(event.accountingDate))) {
+  if (!event.accountingDate || !/^\d{4}-\d{2}-\d{2}$/.test(event.accountingDate)) {
     return { ok: false, error: 'Accounting date must use YYYY-MM-DD.' };
+  }
+  const [year, month, day] = event.accountingDate.split('-').map(Number);
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+  if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 || parsedDate.getUTCDate() !== day) {
+    return { ok: false, error: 'Accounting date must be a real calendar date.' };
   }
   if (event.status !== 'approved' && event.status !== 'ready_to_post') {
     return { ok: false, error: 'Only an approved source event can be posted.' };
