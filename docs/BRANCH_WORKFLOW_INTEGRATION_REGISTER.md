@@ -192,3 +192,20 @@ Do not treat differently-cased UI strings such as `Pending`, `IN_SUMMARY`, `Appr
 ## 10. Implementation status
 
 This register defines the intended integration contract and the audit checklist. It does **not** claim that every portal has already been inspected in a live browser, that Firestore migration is complete, or that end-to-end tests have passed. Mark each item complete only with code references and test evidence. The current open PR's own description notes that the General Ledger still uses browser localStorage and that build/runtime/PDF/2FA verification is outstanding.
+
+
+## Follow-up hardening (2026-10-26)
+
+- Accounting posting now authorizes the source branch before returning an idempotent/already-posted response, preventing cross-branch event-ID probing. Existing journal/source branch mismatches are flagged for audit reconciliation.
+- Accounting source events now reject impossible calendar dates (for example, 30 February) instead of relying on permissive JavaScript date parsing.
+- The deployed root `firestore.rules` no longer grants broad Super Admin write access through its generic wildcard. Reads remain available for system visibility; writes must pass explicit collection rules.
+- The legacy `sgpcledger/firestore.rules` copy has been aligned so Super Admin/Developer is not implicitly treated as Operational Admin or Branch, and its generic wildcard is read-only.
+- Added an isolated GitHub Actions workflow for `npm run test:accounting`.
+
+### Verification still required
+
+The latest GitHub Actions runs are reporting failure before test results are available through the current run output, and Vercel continues to report a deployment rate limit. Do not treat the accounting integration or ERP migration as production-ready until the test workflow, typecheck/build, Firestore emulator/rules tests, and branch-scoped end-to-end tests have succeeded.
+
+### ERP work still pending
+
+The authoritative chart of accounts and legacy Journal Voucher/Day Book data still need migration from browser localStorage to branch-scoped Firestore. Payroll disbursements, advance disbursement/recovery, bill payment, purchase/vendor payment, bank-statement reconciliation and Tally import must each create approved source events from server-verified state and use the same idempotent posting engine. These must not be marked complete merely because the generic posting endpoint exists.
