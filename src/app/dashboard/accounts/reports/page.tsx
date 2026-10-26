@@ -181,7 +181,7 @@ export default function AccountsReportsPage() {
 
     // General Ledger is built from posted journal lines and legacy Day Book entries.
     // Only match Day Book names exactly to avoid accidental partial-name collisions.
-    jvs.filter(jv => jv.status === 'Posted' || jv.status === 'Approved').forEach(jv => {
+    jvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date >= fy.startDate).forEach(jv => {
       jv.entries.filter(entry => entry.accountId === selectedAccount.id).forEach(entry => {
         const signed = debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit;
         list.push({
@@ -197,7 +197,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    dayBook.forEach(entry => {
+    dayBook.filter(entry => entry.date >= fy.startDate).forEach(entry => {
       const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       if (!isDebit && !isCredit) return;
