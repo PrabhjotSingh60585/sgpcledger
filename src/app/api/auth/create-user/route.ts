@@ -163,6 +163,13 @@ export async function POST(req: Request) {
           inviteStatus: isInviteMode ? 'pending' : 'active',
           status: 'active',
           twoFactorEnabled: targetRole === 'user' || targetRole === 'staff',
+          ...(targetRole === 'branch' && !isExistingUser ? {
+            branchSetupCompleted: false,
+            branchSetupCompletedSteps: [],
+            branchSetupCurrentStep: 'branch-profile',
+            branchSetupDismissedAt: null,
+            branchSetupStartedAt: new Date().toISOString(),
+          } : {}),
           updatedAt: new Date().toISOString(),
           verificationStatus: employeeId ? 'verified' : (targetRole === 'user' ? 'pending_verification' : undefined),
           verificationRemarks: employeeId ? 'Matched directly with Staff Dossier' : (targetRole === 'user' ? 'Pending staff dossier verification' : undefined),
