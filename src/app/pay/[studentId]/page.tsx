@@ -1409,7 +1409,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       )}
                     </Button>
                   </form>
-                </div>
             </TabsContent>
 
             {/* TAB 0: COUPI PG V2 GATEWAY */}
