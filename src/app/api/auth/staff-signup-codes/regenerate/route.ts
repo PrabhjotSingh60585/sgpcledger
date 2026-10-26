@@ -5,7 +5,8 @@ import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-const hashCode = (code: string) => createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
+const normalizeCode = (value: unknown) => String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+const hashCode = (code: string) => createHash('sha256').update(normalizeCode(code)).digest('hex');
 const clean = (value: unknown) => String(value ?? '').trim().toLowerCase();
 const makeBranchCode = (branchCodeOrPrefix?: string) => {
   const cleanPrefix = String(branchCodeOrPrefix || 'STF').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) || 'STF';

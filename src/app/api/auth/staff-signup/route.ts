@@ -29,17 +29,150 @@ function escapeEmailHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char] || char));
 }
 
+function normalizeStaffCode(value: unknown): string {
+  return String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 function signupCodeHash(code: string): string {
   return createHash('sha256').update(normalizeStaffCode(code)).digest('hex');
 }
 
-async function isRetiredSignupCode(adminDb: any, code: string): Promise<boolean> {
-  const retired = await adminDb.collection('staffSignupCodeHistory').doc(signupCodeHash(code)).get();
-  return retired.exists;
+interface SignupCodeValidationResult {
+  isInvalid: boolean;
+  isRetired: boolean;
+  isExpired: boolean;
+  isConsumed: boolean;
+  httpStatus: number;
+  error?: string;
 }
 
-function normalizeStaffCode(value: unknown): string {
-  return String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+/**
+ * Validates signup code against staffSignupCodeHistory and optional employee doc.
+ * Accurately distinguishes between:
+ * - 'active': newly generated or freshly regenerated code within validity period
+ * - 'expired': code whose expiresAt has passed
+ * - 'consumed': code already redeemed
+ * - 'retired' / 'revoked': old code replaced by admin regeneration or account deletion
+ */
+async function validateSignupCodeLifecycle(
+  adminDb: any,
+  cleanCode: string,
+  employeeData?: any
+): Promise<SignupCodeValidationResult> {
+  const norm = normalizeStaffCode(cleanCode);
+  if (!norm) {
+    return {
+      isInvalid: true,
+      isRetired: false,
+      isExpired: false,
+      isConsumed: false,
+      httpStatus: 400,
+      error: 'Signup code is required.',
+    };
+  }
+
+  const codeHash = signupCodeHash(norm);
+
+  // 1. Check permanent history registry
+  try {
+    const historyDoc = await adminDb.collection('staffSignupCodeHistory').doc(codeHash).get();
+    if (historyDoc.exists) {
+      const hData = historyDoc.data() || {};
+      const status = String(hData.status || '').trim().toLowerCase();
+
+      // Explicitly retired or revoked codes can NEVER be used
+      if (status === 'retired' || status.includes('revoked')) {
+        return {
+          isInvalid: true,
+          isRetired: true,
+          isExpired: false,
+          isConsumed: false,
+          httpStatus: 410,
+          error: 'This signup code has been retired and can never be reused. Request a newly generated code from an authorized administrator.',
+        };
+      }
+
+      // Explicitly consumed / redeemed codes
+      if (status === 'consumed' || status === 'redeemed') {
+        return {
+          isInvalid: true,
+          isRetired: false,
+          isExpired: false,
+          isConsumed: true,
+          httpStatus: 409,
+          error: 'This signup code has already been used and cannot be reused, even if the linked account was later deleted. Contact your Branch Administrator for a new code.',
+        };
+      }
+
+      // Active status: check expiry date
+      if (status === 'active') {
+        if (hData.expiresAt) {
+          const expTime = new Date(hData.expiresAt).getTime();
+          if (Number.isFinite(expTime) && Date.now() > expTime) {
+            return {
+              isInvalid: true,
+              isRetired: false,
+              isExpired: true,
+              isConsumed: false,
+              httpStatus: 410,
+              error: 'This signup code has expired. Request a newly generated code from an authorized administrator.',
+            };
+          }
+        }
+        // It is actively valid!
+      } else if (!status) {
+        // Legacy entries in staffSignupCodeHistory created before status field existed were exclusively retired codes
+        return {
+          isInvalid: true,
+          isRetired: true,
+          isExpired: false,
+          isConsumed: false,
+          httpStatus: 410,
+          error: 'This signup code has been retired and can never be reused. Request a newly generated code from an authorized administrator.',
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[Staff Signup] History lookup notice:', err);
+  }
+
+  // 2. Validate against employee record if provided
+  if (employeeData) {
+    // If the employee doc still marks the code as consumed
+    if (employeeData.signupCodeConsumed === true || employeeData.signupRedeemedAt || employeeData.signupRedeemedBy) {
+      return {
+        isInvalid: true,
+        isRetired: false,
+        isExpired: false,
+        isConsumed: true,
+        httpStatus: 409,
+        error: 'This signup code has already been used and cannot be reused, even if the linked account was later deleted. Contact your Branch Administrator for a new code.',
+      };
+    }
+
+    // Check expiration recorded on employee document
+    if (employeeData.signupCodeExpiresAt) {
+      const expTime = new Date(employeeData.signupCodeExpiresAt).getTime();
+      if (Number.isFinite(expTime) && Date.now() > expTime) {
+        return {
+          isInvalid: true,
+          isRetired: false,
+          isExpired: true,
+          isConsumed: false,
+          httpStatus: 410,
+          error: 'This signup code has expired. Request a newly generated code from an authorized administrator.',
+        };
+      }
+    }
+  }
+
+  return {
+    isInvalid: false,
+    isRetired: false,
+    isExpired: false,
+    isConsumed: false,
+    httpStatus: 200,
+  };
 }
 
 async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
@@ -203,8 +336,14 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
     }
 
-    if (await isRetiredSignupCode(adminDb, cleanCode)) {
-      return NextResponse.json({ success: false, error: 'This signup code has been retired and can never be reused. Request a newly generated code from an authorized administrator.', isRedeemed: true }, { status: 410 });
+    const directCodeCheck = await validateSignupCodeLifecycle(adminDb, cleanCode);
+    if (directCodeCheck.isInvalid) {
+      return NextResponse.json({
+        success: false,
+        error: directCodeCheck.error,
+        isRedeemed: directCodeCheck.isRetired || directCodeCheck.isConsumed,
+        isExpired: directCodeCheck.isExpired,
+      }, { status: directCodeCheck.httpStatus });
     }
 
     const employeeDoc = await findEmployeeByCodeOrId(adminDb, cleanCode);
@@ -217,8 +356,15 @@ export async function GET(req: Request) {
 
     const data = employeeDoc.data();
 
-    if (data.signupCodeConsumed === true || data.signupRedeemedAt || data.signupRedeemedBy) {
-      return NextResponse.json({ success: false, error: 'This signup code has already been used and cannot be reused, even if the linked account was later deleted. Contact your Branch Administrator for a new code.', isRedeemed: true }, { status: 409 });
+    const canonicalCode = data.signupCode ? normalizeStaffCode(data.signupCode) : cleanCode;
+    const employeeCodeCheck = await validateSignupCodeLifecycle(adminDb, canonicalCode, data);
+    if (employeeCodeCheck.isInvalid) {
+      return NextResponse.json({
+        success: false,
+        error: employeeCodeCheck.error,
+        isRedeemed: employeeCodeCheck.isRetired || employeeCodeCheck.isConsumed,
+        isExpired: employeeCodeCheck.isExpired,
+      }, { status: employeeCodeCheck.httpStatus });
     }
 
     if (data.status && data.status.toLowerCase() === 'inactive') {
@@ -352,9 +498,13 @@ export async function POST(req: Request) {
       );
     }
 
-    // A retired code remains unusable forever, even if its former staff account is deleted.
-    if (await isRetiredSignupCode(adminDb, cleanCode)) {
-      return NextResponse.json({ success: false, error: 'This signup code has been retired and can never be reused. Request a newly generated code from an authorized administrator.' }, { status: 410 });
+    const directCheck = await validateSignupCodeLifecycle(adminDb, cleanCode);
+    if (directCheck.isInvalid) {
+      return NextResponse.json({
+        success: false,
+        error: directCheck.error,
+        isExpired: directCheck.isExpired,
+      }, { status: directCheck.httpStatus });
     }
 
     // 1. Find employee by signupCode or Staff ID
@@ -372,9 +522,14 @@ export async function POST(req: Request) {
     const employeeData = employeeDoc.data();
     const employeeId = employeeDoc.id;
 
-    // A redeemed code is permanently consumed. Deleting an account must not reset this flag.
-    if (employeeData.signupCodeConsumed === true || employeeData.signupRedeemedAt || employeeData.signupRedeemedBy) {
-      return NextResponse.json({ success: false, error: 'This signup code has already been used and cannot be reused, even if the linked account was later deleted. Contact your Branch Administrator for a new code.' }, { status: 409 });
+    const canonicalCode = employeeData.signupCode ? normalizeStaffCode(employeeData.signupCode) : cleanCode;
+    const empCheck = await validateSignupCodeLifecycle(adminDb, canonicalCode, employeeData);
+    if (empCheck.isInvalid) {
+      return NextResponse.json({
+        success: false,
+        error: empCheck.error,
+        isExpired: empCheck.isExpired,
+      }, { status: empCheck.httpStatus });
     }
 
     // Check status
@@ -501,6 +656,33 @@ export async function POST(req: Request) {
         verificationStatus: 'verified',
         onboardedAt: nowIso,
       });
+
+      // Atomically mark signup code consumed in permanent history
+      const histRef = adminDb.collection('staffSignupCodeHistory').doc(signupCodeHash(canonicalCode));
+      transaction.set(histRef, {
+        codeHash: signupCodeHash(canonicalCode),
+        employeeId,
+        staffId: canonicalStaffId,
+        branchId,
+        status: 'consumed',
+        redeemedAt: nowIso,
+        redeemedBy: finalUid,
+        userEmail: cleanEmail,
+      }, { merge: true });
+
+      if (cleanCode && cleanCode !== canonicalCode) {
+        const inputHistRef = adminDb.collection('staffSignupCodeHistory').doc(signupCodeHash(cleanCode));
+        transaction.set(inputHistRef, {
+          codeHash: signupCodeHash(cleanCode),
+          employeeId,
+          staffId: canonicalStaffId,
+          branchId,
+          status: 'consumed',
+          redeemedAt: nowIso,
+          redeemedBy: finalUid,
+          userEmail: cleanEmail,
+        }, { merge: true });
+      }
 
       // Every signup-code staff account receives a safe self-service baseline.
       // Existing explicit dossier assignments are merged last, so branch-authorized

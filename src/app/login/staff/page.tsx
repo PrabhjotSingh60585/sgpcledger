@@ -263,6 +263,21 @@ export default function StaffLoginPage() {
               setCodeLookupError('This staff record is currently inactive.');
               return;
             }
+            if (empData.signupCodeConsumed === true || empData.signupRedeemedAt || empData.signupRedeemedBy) {
+              setVerifiedStaffInfo(null);
+              setIsCodeVerified(false);
+              setCodeLookupError('This signup code has already been used and cannot be reused. Contact your Branch Administrator for a new code.');
+              return;
+            }
+            if (empData.signupCodeExpiresAt) {
+              const expTime = new Date(empData.signupCodeExpiresAt).getTime();
+              if (Number.isFinite(expTime) && Date.now() > expTime) {
+                setVerifiedStaffInfo(null);
+                setIsCodeVerified(false);
+                setCodeLookupError('This signup code has expired. Request a newly generated code from an administrator.');
+                return;
+              }
+            }
             const offName = empData.name || '';
             const empDocId = empSnap.docs[0].id;
             setVerifiedStaffInfo({
