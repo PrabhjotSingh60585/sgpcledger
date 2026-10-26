@@ -103,7 +103,13 @@ export default function ChartOfAccountsPage() {
     const opBal = parseFloat(formData.openingBalance) || 0;
 
     if (editingAccount) {
-      const hasPostedActivity = Math.abs((editingAccount.currentBalance || 0) - (editingAccount.openingBalance || 0)) > 0.009;
+      const hasPostedActivity =
+        Math.abs((editingAccount.currentBalance || 0) - (editingAccount.openingBalance || 0)) > 0.009 ||
+        getStoredJournalVouchers().some(voucher => voucher.entries.some(entry => entry.accountId === editingAccount.id)) ||
+        getStoredDayBook().some(entry =>
+          entry.debitAccount.trim().toLowerCase() === editingAccount.name.trim().toLowerCase() ||
+          entry.creditAccount.trim().toLowerCase() === editingAccount.name.trim().toLowerCase()
+        );
       const openingChanged = Math.abs(opBal - editingAccount.openingBalance) > 0.009 || formData.balanceType !== editingAccount.balanceType;
       const categoryChanged = formData.category !== editingAccount.category;
       if (hasPostedActivity && categoryChanged) {
