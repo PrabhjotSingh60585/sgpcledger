@@ -809,7 +809,10 @@ export async function commitTallyImportBatch({
       const before = currentAccounts.find(item => item.id === account.id);
       if (before) {
         const differs = Math.abs(before.openingBalance - ledger.openingBalance) > 0.009;
-        const hasActivity = Math.abs(before.currentBalance - before.openingBalance) > 0.009;
+        const hasActivity =
+          Math.abs(before.currentBalance - before.openingBalance) > 0.009 ||
+          currentJVs.some(voucher => voucher.entries.some(entry => entry.accountId === before.id)) ||
+          currentDayBook.some(entry => entry.debitAccount.trim().toLowerCase() === before.name.trim().toLowerCase() || entry.creditAccount.trim().toLowerCase() === before.name.trim().toLowerCase());
         if (differs && (before.openingBalance !== 0 || hasActivity)) {
           return { success: false, batchId, postedCount: 0, message: 'Opening balance conflict for "' + before.name + '". Reconcile the existing balance before importing; no records were changed.' };
         }
@@ -852,7 +855,7 @@ export async function commitTallyImportBatch({
       voucherNumber: voucher.voucherNumber,
       date: voucher.date,
       referenceNumber: voucher.reference || 'TALLY:' + voucher.voucherNumber,
-      narration: voucher.narration || 'Tally ' + voucher.voucherType + ' ' + voucher.voucherNumber,
+      narration: '[Tally ' + voucher.voucherType + ' | ' + companyName + '] ' + (voucher.narration || voucher.voucherType + ' ' + voucher.voucherNumber),
       entries,
       totalDebit: Math.round(debit * 100) / 100,
       totalCredit: Math.round(credit * 100) / 100,
