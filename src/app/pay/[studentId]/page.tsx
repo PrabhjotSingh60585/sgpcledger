@@ -929,6 +929,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 <Badge variant="outline" className="text-[10px] border-slate-200 text-slate-700 bg-white/50">
                   <Calendar className="h-3 w-3 mr-1 text-slate-500" /> Cycle: {period}
                 </Badge>
+                <Badge variant="outline" className="text-[10px] border-slate-200 text-slate-700 bg-white/50">
+                  <BookOpen className="h-3 w-3 mr-1 text-slate-500" /> Class: {student?.className || student?.currentClass || student?.class || 'N/A'}{student?.section ? '-' + student.section : ''}
+                </Badge>
               </div>
             </div>
           </div>
@@ -1169,97 +1172,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     {/* Right Column: Trust Bank Details & Student Details */}
                     <div className="lg:col-span-7 space-y-4">
                       
-                      {/* Student & Fee Particulars Card */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                          <div className="flex items-center gap-2">
-                            <User className="h-4 w-4 text-blue-600" />
-                            <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                              Student &amp; Fee Details
-                            </span>
-                          </div>
-                          <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[9px] uppercase font-bold">
-                            Fee Record
-                          </Badge>
-                        </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Student Name</span>
-                            <p className="font-bold text-slate-900 text-xs truncate">{student.name}</p>
-                          </div>
-
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Admission No</span>
-                            <div className="flex items-center justify-between gap-1">
-                              <p className="font-mono font-bold text-slate-900 text-xs truncate">{student.admissionNo}</p>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(student.admissionNo);
-                                  setCopiedKey('student_adm');
-                                  setTimeout(() => setCopiedKey(null), 2000);
-                                }}
-                                className="h-5 w-5 p-0 text-slate-500 hover:text-slate-900 shrink-0"
-                                title="Copy Admission Number"
-                              >
-                                {copiedKey === 'student_adm' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                              </Button>
-                            </div>
-                          </div>
-
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Class &amp; Section</span>
-                            <p className="font-bold text-slate-900 text-xs truncate">
-                              {student.class || 'N/A'}{student.section ? ` - ${student.section}` : ''}
-                            </p>
-                          </div>
-
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Father / Guardian</span>
-                            <p className="font-bold text-slate-900 text-xs truncate">{student.fatherName || 'Guardian'}</p>
-                          </div>
-
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Fee Period</span>
-                            <p className="font-bold text-slate-900 text-xs truncate">{period || 'Current Session'}</p>
-                          </div>
-
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Payable Fee</span>
-                            <p className="font-black text-amber-600 text-xs truncate">
-                              {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 ? INR(parseFloat(amount)) : '₹0'}
-                            </p>
-                          </div>
-                        </div>
-
-                        {sgpcOrderRef && (
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                            <div>
-                              <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
-                                Payment Transaction Reference
-                              </span>
-                              <p className="font-mono text-[11px] font-bold text-slate-800 truncate">
-                                {sgpcOrderRef}
-                              </p>
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                navigator.clipboard.writeText(sgpcOrderRef);
-                                setCopiedKey('sgpc_order_ref');
-                                setTimeout(() => setCopiedKey(null), 2000);
-                              }}
-                              className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
-                              title="Copy Transaction Ref"
-                            >
-                              {copiedKey === 'sgpc_order_ref' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                            </Button>
-                          </div>
-                        )}
-                      </div>                      {/* Trust Bank Account Details Card */}
+                      {/* Trust Bank Account Details Card */}
                       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                           <div className="flex items-center gap-2">
