@@ -824,8 +824,14 @@ export async function commitTallyImportBatch({
         if (differs) touchedAccountIds.add(before.id);
       }
       account.openingBalance = Math.abs(ledger.openingBalance);
-      account.balanceType = ledger.balanceType;
-      account.currentBalance = Math.abs(ledger.openingBalance);
+      if (before && hasActivity) {
+        // Opening balance matches the source, but current balance already includes posted activity.
+        account.balanceType = before.balanceType;
+        account.currentBalance = before.currentBalance;
+      } else {
+        account.balanceType = ledger.balanceType;
+        account.currentBalance = Math.abs(ledger.openingBalance);
+      }
     }
   }
 
