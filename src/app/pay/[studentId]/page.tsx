@@ -1063,11 +1063,12 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
                   </div>
 
-                  {/* Main Grid: Dynamic UPI QR Code (left) + Trust Bank Details & Student Details (right) */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  {/* Unified compact payment box: QR and trust bank details share one container */}
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-2 sm:p-3 shadow-md">
+                    <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:grid-cols-12 gap-2 sm:gap-4 items-start">
                     
                     {/* Left Column: Dynamic UPI QR Code */}
-                    <div className="lg:col-span-5 bg-gradient-to-b from-slate-50 to-white border border-slate-200 rounded-2xl p-5 flex flex-col items-center shadow-md">
+                    <div className="lg:col-span-5 bg-transparent border-0 rounded-xl p-1 sm:p-3 flex flex-col items-center shadow-none min-w-0">
                       <div className="w-full flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                           <QrCode className="h-3.5 w-3.5 text-amber-600" /> Dynamic Fee QR Code
@@ -1085,15 +1086,15 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </div>
 
                       {/* Scannable QR Code Image */}
-                      <div className="bg-white p-3 rounded-2xl border-2 border-amber-500/30 shadow-lg shadow-black/5 flex flex-col items-center shrink-0">
+                      <div className="bg-white p-1.5 sm:p-2 rounded-xl border border-amber-500/30 shadow-sm flex flex-col items-center shrink-0">
                         {sgpcQrUrl ? (
                           <img 
                             src={sgpcQrUrl} 
                             alt={`SGPC Payment QR for ${student.name} - ${amount ? INR(parseFloat(amount)) : ''}`} 
-                            className="w-52 h-52 md:w-60 md:h-60 object-contain rounded-lg" 
+                            className="w-28 h-28 sm:w-40 sm:h-40 lg:w-52 lg:h-52 object-contain rounded-lg" 
                           />
                         ) : (
-                          <div className="w-52 h-52 md:w-60 md:h-60 flex flex-col items-center justify-center bg-slate-100 rounded-xl gap-2 text-center p-4">
+                          <div className="w-28 h-28 sm:w-40 sm:h-40 lg:w-52 lg:h-52 flex flex-col items-center justify-center bg-slate-100 rounded-xl gap-2 text-center p-2 sm:p-4">
                             <QrCode className="h-16 w-16 text-slate-400 animate-pulse" />
                             <span className="text-xs font-bold text-slate-500">Generating Dynamic QR...</span>
                           </div>
@@ -1170,10 +1171,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     </div>
 
                     {/* Right Column: Trust Bank Details & Student Details */}
-                    <div className="lg:col-span-7 space-y-4">
+                    <div className="lg:col-span-7 space-y-2 min-w-0">
                       
                       {/* Trust Bank Account Details Card */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                      <div className="bg-transparent border-0 rounded-xl p-1 sm:p-3 space-y-2">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                           <div className="flex items-center gap-2">
                             <Landmark className="h-4 w-4 text-amber-600" />
@@ -1283,6 +1284,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </div>
 
 
+                    </div>
                     </div>
                   </div>
 
