@@ -73,6 +73,7 @@ import { ReceiptDesigner } from './receipt-designer';
 import { BulkOperationsDialog } from './bulk-operations-dialog';
 import { ImportFeeCollectionDialog } from './import-fee-collection-dialog';
 import { AIReportGenerator } from './ai-report-generator';
+import FineConfigurationTab from './fine-configuration-tab';
 
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -884,6 +885,9 @@ export function FeesHub() {
                                 <TabsTrigger value="receipt_designer" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
                                     3. Receipt Designer
                                 </TabsTrigger>
+                                <TabsTrigger value="fine_configuration" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+                                    4. Fine Configuration
+                                </TabsTrigger>
                             </TabsList>
                         </div>
 
@@ -947,6 +951,11 @@ export function FeesHub() {
                         {/* 4. Receipt Designer */}
                         <TabsContent value="receipt_designer" className="m-0 focus-visible:ring-0">
                             <ReceiptDesigner />
+                        </TabsContent>
+
+                        {/* Fine policy configuration */}
+                        <TabsContent value="fine_configuration" className="m-0 focus-visible:ring-0">
+                            <FineConfigurationTab />
                         </TabsContent>
                     </Tabs>
                 </TabsContent>
