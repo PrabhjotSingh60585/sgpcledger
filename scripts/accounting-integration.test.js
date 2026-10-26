@@ -48,6 +48,15 @@ test('accepts a balanced journal with explicit accounts', () => {
   });
 });
 
+
+test('rejects impossible calendar dates instead of normalizing them', () => {
+  for (const accountingDate of ['2026-02-30', '2026-13-01', '2026-04-31']) {
+    const result = validateAccountingSourceEvent(balancedEvent({ accountingDate }));
+    assert.equal(result.ok, false, accountingDate);
+    assert.match(result.error, /calendar date|YYYY-MM-DD/i);
+  }
+});
+
 test('rejects unbalanced journals', () => {
   const result = validateAccountingSourceEvent(balancedEvent({
     lines: [
