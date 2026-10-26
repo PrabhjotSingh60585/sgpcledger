@@ -103,6 +103,29 @@ export function DeveloperSecurityCenter() {
         </CardContent>
       </Card>
 
+      <div className="space-y-3">
+        <h3 className="text-sm font-black">System-wide control roadmap</h3>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[
+            ['Server-side login throttling', 'Enforce account and trusted-IP limits on the server; record failed attempts without exposing account existence.'],
+            ['Revocable sessions', 'Track server-issued sessions, expiry and device metadata; support immediate revoke-one and revoke-all.'],
+            ['System health & error monitoring', 'Collect sanitized API errors, service availability, scheduled-job failures, payment verification failures and biometric sync health.'],
+            ['Release & regression gates', 'Run build, typecheck, Firestore rules tests, accounting tests and portal smoke tests before production release.'],
+            ['Financial anomaly detection', 'Flag duplicate receipts, unusual refunds, payment mismatches, edits to closed periods and approval bypass attempts.'],
+            ['Branch isolation auditor', 'Test cross-branch reads/writes and prove Developer configuration access cannot bypass operational approval workflows.'],
+            ['Backup & recovery centre', 'Track backup freshness, integrity verification, restore drills and recovery objectives.'],
+            ['Configuration change history', 'Record actor, time, before/after summary and approval for permission, fee, workflow and security changes.'],
+            ['Integration health & secrets', 'Check payment, email and biometric integrations without rendering secret values; warn about expired or missing configuration.'],
+            ['Privacy & retention controls', 'Apply approved retention windows, restricted evidence export and access logs for sensitive investigations.']
+          ].map(([title, description]) => (
+            <div key={title} className="rounded-xl border p-4">
+              <p className="text-xs font-bold">{title}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5">
         <CardContent className="flex gap-3 p-4">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
