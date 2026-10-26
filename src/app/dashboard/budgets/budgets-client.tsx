@@ -118,6 +118,16 @@ export function BudgetsClient() {
 
   // Navigation
   const [activeTab, setActiveTab] = React.useState<string>('builder');
+  const [twoFactorPassedForBudget, setTwoFactorPassedForBudget] = React.useState(false);
+
+  React.useEffect(() => {
+    const email = (currentUserProfile?.email || currentUser?.email || '').toLowerCase().trim();
+    if (typeof window !== 'undefined' && email && currentUserProfile?.twoFactorEnabled) {
+      setTwoFactorPassedForBudget(window.sessionStorage.getItem('sgpc_2fa_passed_' + email) === 'true');
+    } else {
+      setTwoFactorPassedForBudget(false);
+    }
+  }, [currentUserProfile?.email, currentUserProfile?.twoFactorEnabled, currentUser?.email]);
 
   // Budget Documents & Registries
   const [budgets, setBudgets] = React.useState<BudgetDocument[]>([SEED_SGPC_BUDGET]);
@@ -230,6 +240,8 @@ export function BudgetsClient() {
     return calculateBudgetActualsFromLedger(activeBudgetRaw, allTransactions || []);
   }, [activeBudgetRaw, allTransactions]);
   const canManageBudgetLocks = currentUserRole === 'admin' &&
+    currentUserProfile?.twoFactorEnabled === true &&
+    twoFactorPassedForBudget &&
     Boolean(currentBranchId && [activeBudget.branchId, activeBudget.institutionId].includes(currentBranchId));
 
   // Handle active budget update in state
@@ -529,7 +541,7 @@ export function BudgetsClient() {
             <span className="text-xs uppercase tracking-wider text-brand-200">Directorate of Education SGPC</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-3">
-            {isPunjabi ? 'ਸੰਸਥਾਗਤ ਬਜਟ ਬਿਲਡਰ ਅਤੇ ਰਜਿਸਟਰ' : 'Institutional Budget Builder'}
+            {isPunjabi ? 'ਬਜਟ ਅਲਾਟਮੈਂਟ ਅਤੇ ਰਜਿਸਟਰ' : 'Budget Allocation & Registry'}
           </h1>
           <p className="text-xs text-brand-200 mt-1 max-w-2xl">
             {isPunjabi
@@ -707,6 +719,10 @@ export function BudgetsClient() {
               <Layers className="w-4 h-4 md:w-5 md:h-5 text-brand-600" />
               <span>{isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ' : '1. Budget Builder'}</span>
             </TabsTrigger>
+            <TabsTrigger value="approved_budget" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <ShieldCheck className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
+              <span>{isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : 'Approved Budget'}</span>
+            </TabsTrigger>
             <TabsTrigger value="actuals" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
               <span>{isPunjabi ? '੨. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '2. Actual vs Budget'}</span>
@@ -728,6 +744,12 @@ export function BudgetsClient() {
 
         {/* Tab 1: Builder Grid */}
         <TabsContent value="builder">
+          {!twoFactorPassedForBudget && currentUserProfile?.twoFactorEnabled && currentUserRole === 'admin' && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Budget row and column locking is disabled until this login has completed 2FA. Sign out and complete the configured OTP challenge, then reopen Budget Allocation.</div>
+          )}
+          {currentUserRole === 'admin' && !currentUserProfile?.twoFactorEnabled && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Enable 2FA for this account before using budget lock controls.</div>
+          )}
           <BudgetBuilderGrid
             budget={activeBudget}
             onUpdateBudget={handleUpdateActiveBudget}
@@ -736,6 +758,52 @@ export function BudgetsClient() {
             canManageLocks={canManageBudgetLocks}
             lockAdminId={currentUser?.uid}
           />
+        </TabsContent>
+
+        <TabsContent value="approved_budget">
+          <Card className="border-emerald-200 dark:border-emerald-900">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-emerald-600" /> Approved Budget Register</CardTitle>
+              <CardDescription>Browse current and historical approved budget versions. Download the official PDF or Excel copy. To revise figures, create a revision or import an updated Excel file into a new budget version; approved records remain read-only.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {budgets.filter(b => ['APPROVED', 'REGISTERED', 'ACTIVE', 'SUPERSEDED', 'CLOSED'].includes(b.status)).length ? (
+                <div className="space-y-3">
+                  {budgets.filter(b => ['APPROVED', 'REGISTERED', 'ACTIVE', 'SUPERSEDED', 'CLOSED'].includes(b.status))
+                    .sort((a, b) => (b.approvedAt || b.updatedAt || '').localeCompare(a.approvedAt || a.updatedAt || ''))
+                    .map(budget => (
+                      <div key={budget.id} className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border p-4">
+                        <div className="min-w-0">
+                          <div className="font-bold">{budget.budgetName}</div>
+                          <div className="text-xs text-muted-foreground">{budget.institutionName} · FY {budget.financialYear} · {budget.budgetId} · v{budget.version}</div>
+                          <div className="mt-1 flex flex-wrap gap-2">
+                            <Badge variant="outline">{budget.status}</Badge>
+                            <Badge variant="secondary">Approved total: ₹{Number(budget.approvedTotal || 0).toLocaleString('en-IN')}</Badge>
+                            {budget.approvedAt && <span className="text-xs text-muted-foreground">Approved {new Date(budget.approvedAt).toLocaleDateString('en-IN')}</span>}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2 shrink-0">
+                          <Button size="sm" variant="outline" onClick={() => {
+                            const bytes = exportBudgetToExcelFile(budget);
+                            const blob = new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                            const url = URL.createObjectURL(blob);
+                            const anchor = document.createElement('a');
+                            anchor.href = url;
+                            anchor.download = `${budget.budgetId}-approved-budget.xlsx`;
+                            anchor.click();
+                            URL.revokeObjectURL(url);
+                          }}><FileSpreadsheet className="mr-1.5 h-4 w-4" /> Excel</Button>
+                          <Button size="sm" onClick={() => generateBudgetSummaryPdf(budget).save(`${budget.budgetId}-approved-budget.pdf`)}><FileDown className="mr-1.5 h-4 w-4" /> PDF</Button>
+                          <Button size="sm" variant="outline" onClick={() => { setSelectedBudgetId(budget.budgetId); setActiveTab('report'); }}><Printer className="mr-1.5 h-4 w-4" /> View report</Button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-muted-foreground">No approved budget versions found yet.</div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Tab 3: Actuals Real-time Tracking */}
