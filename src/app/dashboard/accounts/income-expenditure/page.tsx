@@ -55,16 +55,6 @@ export default function IncomeExpenditurePage() {
             <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />
             Automatic Transaction Integration (Zero Duplication)
           </Badge>
-          <Link href="/dashboard/accounts/excel-ledger">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 px-3 rounded-xl font-black text-xs border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 gap-1.5 shadow-sm"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-              <span>In-App Excel Studio</span>
-            </Button>
-          </Link>
         </div>
       </div>
 
