@@ -105,6 +105,15 @@ export default function ChartOfAccountsPage() {
     if (editingAccount) {
       const hasPostedActivity = Math.abs((editingAccount.currentBalance || 0) - (editingAccount.openingBalance || 0)) > 0.009;
       const openingChanged = Math.abs(opBal - editingAccount.openingBalance) > 0.009 || formData.balanceType !== editingAccount.balanceType;
+      const categoryChanged = formData.category !== editingAccount.category;
+      if (hasPostedActivity && categoryChanged) {
+        toast({
+          variant: 'destructive',
+          title: 'Account Classification Locked',
+          description: 'This account has posted activity. Changing its category could alter normal-balance calculations; create a reclassification Journal Voucher instead.',
+        });
+        return;
+      }
       if (hasPostedActivity && openingChanged) {
         toast({
           variant: 'destructive',
