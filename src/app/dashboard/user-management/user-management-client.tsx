@@ -1488,13 +1488,13 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
         </Card>
       </TabsContent>
 
-      {(isAdmin || isBranch) && (
+      {(isAdmin || isBranch || isSuperAdmin) && (
         <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
           <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
         </TabsContent>
       )}
 
-      {(isAdmin || isBranch) && (
+      {(isAdmin || isBranch || isSuperAdmin) && (
         <>
           <TabsContent value="roles" className="m-0 focus-visible:ring-0">
             {activeTab === 'roles' && <RoleManagementTab />}
