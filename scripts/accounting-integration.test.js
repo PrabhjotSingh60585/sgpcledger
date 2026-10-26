@@ -86,11 +86,18 @@ test('bill above ₹5,000 requires Principal, Admin and Secretary Education appr
   assert.match(result.error, /secretary_education/i);
 });
 
-test('bill at ₹5,000 does not require Secretary Education approval under threshold rule', () => {
-  const result = validateAccountingSourceEvent(balancedEvent({
+test('bill at ₹5,000 still requires Principal and Admin but skips Secretary Education', () => {
+  const missingLocalApprovals = validateAccountingSourceEvent(balancedEvent({
     sourceModule: 'bill_payment',
     amount: 5000,
     completedApprovals: [],
+  }));
+  assert.equal(missingLocalApprovals.ok, false);
+
+  const result = validateAccountingSourceEvent(balancedEvent({
+    sourceModule: 'bill_payment',
+    amount: 5000,
+    completedApprovals: ['principal', 'admin'],
   }));
   assert.equal(result.ok, true);
 });
