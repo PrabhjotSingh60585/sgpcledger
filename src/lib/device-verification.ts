@@ -20,7 +20,6 @@ export interface DeviceInfo {
 
 const STORAGE_KEY_DEVICE_ID = 'sgpc_hardware_device_id';
 const STORAGE_KEY_TRUSTED_DEVICES = 'sgpc_trusted_superadmin_devices';
-const MASTER_ROOT_PINS = ['65117', '651170', '98150', '623976', '965412', '777888']; // Emergency root hardware authorization keys
 
 /**
  * Generate or retrieve persistent hardware device ID
@@ -353,9 +352,6 @@ export function getTrustedDevicesList(): any[] {
 export function verifyDevicePasscode(code: string, dynamicSessionOtp?: string): boolean {
   const clean = (code || '').trim();
   if (!clean) return false;
-
-  // Root Master PINs
-  if (MASTER_ROOT_PINS.includes(clean)) return true;
 
   // Dynamic OTP match
   if (dynamicSessionOtp && clean === dynamicSessionOtp.trim()) return true;
