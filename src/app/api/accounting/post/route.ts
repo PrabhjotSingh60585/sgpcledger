@@ -171,7 +171,7 @@ export async function GET(request: Request) {
   const pageLimit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(500, Math.floor(requestedLimit))) : 300;
 
   try {
-    let query: FirebaseFirestore.Query = db.collection('accounting_journal_entries').where('status', '==', 'posted');
+    let query: any = db.collection('accounting_journal_entries').where('status', '==', 'posted');
     if (branchId) query = query.where('branchId', '==', branchId);
     const snapshot = await query.limit(pageLimit).get();
     const entries = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
