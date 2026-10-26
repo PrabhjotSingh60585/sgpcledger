@@ -114,7 +114,7 @@ export async function recordVerifiedFeeAccountingEvent(
       eventId, sourceModule: 'fee_collection', sourceRecordId: receiptId, branchId,
       accountingDate: payment.accountingDate, currency: 'INR', narration: payment.narration || '',
       amount, studentId: payment.studentId || '', receiptNo: payment.receiptNo || '',
-      provider: payment.provider, externalReference: cleanPaymentId, status: 'ready_to_post',
+      provider: payment.provider, externalReference: cleanPaymentId, status: mappingReady ? 'ready_to_post' : 'awaiting_mapping',
       postingStatus: mappingReady ? 'posted' : 'awaiting_mapping', lines,
       createdAt: eventSnap.exists ? (eventSnap.data()?.createdAt || now) : now,
       updatedAt: now,
