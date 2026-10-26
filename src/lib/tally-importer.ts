@@ -837,7 +837,9 @@ export async function commitTallyImportBatch({
     }
   }
 
-  const ledgerByName = new Map(resolvedLedgers.map(ledger => [ledger.tallyName.trim().toLowerCase(), ledger]));
+  const ledgerByName = new Map<string, ParsedTallyLedger>(
+    resolvedLedgers.map(ledger => [ledger.tallyName.trim().toLowerCase(), ledger] as const)
+  );
   const newJVs: JournalVoucher[] = [];
   for (const voucher of vouchersToPost) {
     const entries: JournalVoucherEntry[] = [];
