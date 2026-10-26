@@ -322,6 +322,7 @@ export async function POST(request: Request) {
 
     // 3. Search for matching pending online payments in online_fee_payments
     let matchedPaymentDoc: any = null;
+    let exactUtrCandidateFound = false;
 
     if (extractedUtr) {
       const utrQuery = await db
@@ -331,14 +332,27 @@ export async function POST(request: Request) {
         .get();
 
       if (!utrQuery.empty) {
-        matchedPaymentDoc = utrQuery.docs[0];
+        const candidate = utrQuery.docs[0];
+        const candidateData = candidate.data() || {};
+        exactUtrCandidateFound = true;
+        const amountMatches = Math.round(Number(candidateData.amount || 0) * 100) === extractedAmount.amountPaise;
+        const branchMatches = !payload.branchId || !candidateData.branchId || String(payload.branchId) === String(candidateData.branchId);
+        if (!amountMatches || !branchMatches) {
+          return NextResponse.json({
+            success: false,
+            verified: false,
+            matched: false,
+            error: 'UTR found but the credited amount or branch does not match this payment session. No receipt was issued.',
+          }, { status: 409 });
+        }
+        matchedPaymentDoc = candidate;
       }
     }
 
     // Strategy B: Match by exact amount only when the candidate is unique,
     // or when the bank notification itself identifies the student. Never choose
     // an arbitrary first session when multiple students paid the same amount.
-    if (!matchedPaymentDoc) {
+    if (!matchedPaymentDoc && !exactUtrCandidateFound) {
       const pendingByAmount = await db
         .collection('online_fee_payments')
         .where('status', '==', 'pending')
@@ -346,7 +360,10 @@ export async function POST(request: Request) {
         .get();
 
       if (!pendingByAmount.empty) {
-        const candidates = pendingByAmount.docs;
+        const candidates = pendingByAmount.docs.filter((candidate: any) => {
+          const data = candidate.data() || {};
+          return !payload.branchId || !data.branchId || String(payload.branchId) === String(data.branchId);
+        });
         const identified = candidates.filter((candidate: any) => {
           const data = candidate.data() || {};
           const text = combinedText.toLowerCase();
