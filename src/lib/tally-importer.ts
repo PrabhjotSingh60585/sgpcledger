@@ -441,9 +441,14 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     const key = clean.toLowerCase();
     const existing = ledgersMap.get(key);
     if (existing) {
-      if (parent && parent !== 'Unclassified — map before posting') existing.tallyParent = parent;
-      if (openingBalance > 0) existing.openingBalance = openingBalance;
-      if (side) existing.balanceType = side;
+      if (parent && parent !== 'Unclassified — map before posting') {
+        existing.tallyParent = parent;
+        existing.balanceType = side;
+      }
+      if (openingBalance > 0) {
+        existing.openingBalance = openingBalance;
+        existing.balanceType = side;
+      }
       return;
     }
     ledgersMap.set(key, {
