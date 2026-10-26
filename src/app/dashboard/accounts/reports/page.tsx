@@ -219,7 +219,11 @@ export default function AccountsReportsPage() {
     let running = signedOpening;
     return list.map((tx, index) => {
       if (index > 0) running += tx.balance;
-      return { ...tx, balance: Math.abs(running) };
+      return {
+        ...tx,
+        balance: Math.abs(running),
+        balanceSide: running >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      };
     });
   }, [selectedAccount, dayBook, jvs, fy.startDate]);
 
@@ -647,7 +651,7 @@ export default function AccountsReportsPage() {
                           {tx.credit > 0 ? currencyFormatter.format(tx.credit) : '-'}
                         </TableCell>
                         <TableCell className="text-right font-mono font-black text-xs text-slate-900">
-                          {currencyFormatter.format(tx.balance)}
+                          {currencyFormatter.format(tx.balance)} {tx.balanceSide}
                         </TableCell>
                       </TableRow>
                     ))}
