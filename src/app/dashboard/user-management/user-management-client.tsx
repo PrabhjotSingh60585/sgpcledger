@@ -42,7 +42,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { sendEmailInvitationAction } from '@/app/actions';
 import { cn } from '@/lib/utils';
-import { isTeachingStaff } from '@/lib/permission-presets';
+import { isTeachingStaff as isTeachingStaffDesignation } from '@/lib/permission-presets';
 import type { VisibilityState } from '@tanstack/react-table';
 
 function Bulk2FADialog({
@@ -601,7 +601,7 @@ export function UserManagementClient() {
       let authoritativeCategory = rawCat;
       if (!authoritativeCategory) {
         const desig = (u.designation || linkedEmp?.designation || '').toLowerCase();
-        if (isTeachingStaff(desig)) {
+        if (isTeachingStaffDesignation(desig)) {
           authoritativeCategory = 'Academic Faculty';
         } else if (desig.includes('account') || desig.includes('cashier') || desig.includes('bursar') || desig.includes('finance')) {
           authoritativeCategory = 'Accounts & Finance';
