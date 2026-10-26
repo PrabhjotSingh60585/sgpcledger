@@ -295,9 +295,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       setReceiptInfo({
         receiptNo: String(data.receiptNo),
         amount: Number(data.amount || amount || 0),
-        method: 'SGPC Gateway — verified by bank reconciliation',
-        transactionId: String(data.utrNumber || utrNumber || ''),
-        date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+        method: String(data.gateway || '').toLowerCase() === 'razorpay'
+          ? 'Razorpay — server verified'
+          : String(data.gateway || '').toLowerCase() === 'upi'
+            ? 'Direct UPI — bank verified'
+            : 'SGPC Gateway — bank verified',
+        transactionId: String(data.utrNumber || utrNumber || data.razorpayPaymentId || ''),
+        date: new Date(data.verifiedAt || data.updatedAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
         isInstantVerified: true,
       });
       setSubmitted(true);
