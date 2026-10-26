@@ -42,6 +42,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { sendEmailInvitationAction } from '@/app/actions';
 import { cn } from '@/lib/utils';
+import { isTeachingStaff } from '@/lib/permission-presets';
 import type { VisibilityState } from '@tanstack/react-table';
 
 function Bulk2FADialog({
