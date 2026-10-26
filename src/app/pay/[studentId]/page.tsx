@@ -1214,12 +1214,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     </div>
                   )}
 
-                    <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-                      <strong>Payment status: checking automatically.</strong>
-                      <p className="mt-1">Return here after paying. The official receipt will appear when the bank confirms the credit. If you cancelled or payment failed, no receipt will be issued; without an authoritative gateway/bank failure callback, the status may remain pending until reconciliation checks complete.</p>
-                    </div>
-                  )}
-
               </TabsContent>
             )}
 
