@@ -530,6 +530,18 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         description: 'Access granted to SGPC Institutional ERP.',
       });
       
+      // Best-effort server-side audit; authentication succeeds even if audit storage is temporarily unavailable.
+      try {
+        const idToken = await user.getIdToken();
+        await fetch('/api/security/login-event', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${idToken}` },
+          cache: 'no-store',
+        });
+      } catch (auditError) {
+        console.warn('Login security audit could not be recorded.');
+      }
+
       router.push(getPortalLandingPath(activeRole));
     } catch (error: any) {
       console.warn('Firebase primary sign-in attempt result:', error?.code || error?.message);
@@ -669,6 +681,20 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           description: 'Access granted to SGPC Institutional ERP.',
         });
         
+        // Best-effort server-side audit after successful credential/profile verification.
+        try {
+          const idToken = await auth.currentUser?.getIdToken();
+          if (idToken) {
+            await fetch('/api/security/login-event', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${idToken}` },
+              cache: 'no-store',
+            });
+          }
+        } catch (auditError) {
+          console.warn('Login security audit could not be recorded.');
+        }
+
         router.push(getPortalLandingPath(activeRole));
         return;
       }
