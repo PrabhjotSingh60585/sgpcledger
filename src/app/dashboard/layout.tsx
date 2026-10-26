@@ -95,7 +95,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   // Super Admin strict governance isolation: cannot access any operational routes (never applies to Central Admin iadesgpc@gmail.com)
   useEffect(() => {
     const userEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    if (!isProfileLoading && isSuperAdmin && userEmail !== 'iadesgpc@gmail.com' && pathname && pathname !== '/dashboard/super-admin') {
+    if (!isProfileLoading && isSuperAdmin && userEmail !== 'iadesgpc@gmail.com' && pathname && pathname !== '/dashboard/super-admin' && pathname !== '/dashboard/help' && pathname !== '/dashboard/surveys') {
       router.replace('/dashboard/super-admin');
     }
   }, [isSuperAdmin, isProfileLoading, pathname, router, currentUserProfile]);
