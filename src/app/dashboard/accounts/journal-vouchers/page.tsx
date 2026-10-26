@@ -28,6 +28,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { JournalVoucher, JournalVoucherEntry } from '@/lib/types';
+import { useData } from '@/context/data-context';
 import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -38,7 +39,10 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function JournalVouchersPage() {
   const { toast } = useToast();
-  const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
+  const { currentUser, currentBranchId } = useData();
+  const [localVouchers, setLocalVouchers] = useState<JournalVoucher[]>([]);
+  const [serverVouchers, setServerVouchers] = useState<JournalVoucher[]>([]);
+  const vouchers = useMemo(() => [...serverVouchers, ...localVouchers], [serverVouchers, localVouchers]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -56,12 +60,70 @@ export default function JournalVouchersPage() {
   ]);
 
   useEffect(() => {
-    setVouchers(getStoredJournalVouchers());
+    setLocalVouchers(getStoredJournalVouchers());
   }, []);
 
+  // Server-posted entries are the authoritative accounting feed. They are displayed
+  // here as read-only vouchers; legacy localStorage vouchers remain separate.
+  useEffect(() => {
+    let cancelled = false;
+    const loadServerVouchers = async () => {
+      if (!currentUser) {
+        setServerVouchers([]);
+        return;
+      }
+      try {
+        const token = await currentUser.getIdToken();
+        const branchQuery = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}&limit=500` : '?limit=500';
+        const response = await fetch(`/api/accounting/post${branchQuery}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.entries)) {
+          throw new Error(result.error || 'Unable to load server-posted accounting journals.');
+        }
+        const mapped: JournalVoucher[] = result.entries.map((journal: any) => ({
+          id: `server-jv:${String(journal.id || journal.eventId || '')}`,
+          voucherNumber: `ACC-${String(journal.sourceModule || 'JOURNAL').toUpperCase()}-${String(journal.id || journal.eventId || '').slice(0, 12)}`,
+          date: String(journal.accountingDate || ''),
+          referenceNumber: String(journal.sourceRecordId || ''),
+          narration: String(journal.narration || ''),
+          entries: (Array.isArray(journal.lines) ? journal.lines : []).map((line: any, index: number) => {
+            const account = accounts.find(item => item.id === String(line.accountId || ''));
+            return {
+              id: String(line.lineNo || index + 1),
+              accountId: String(line.accountId || ''),
+              accountName: account?.name || String(line.accountId || 'Unmapped account'),
+              accountCode: account?.code || '',
+              debit: Number(line.debit || 0),
+              credit: Number(line.credit || 0),
+              particulars: String(line.narration || journal.narration || ''),
+            };
+          }),
+          totalDebit: Number(journal.totalDebit || 0),
+          totalCredit: Number(journal.totalCredit || 0),
+          status: 'Posted',
+          preparedBy: String(journal.postedBy || 'Accounting service'),
+          branchId: String(journal.branchId || ''),
+          createdAt: String(journal.postedAt || journal.createdAt || ''),
+        }));
+        if (!cancelled) setServerVouchers(mapped);
+      } catch (error) {
+        if (!cancelled) {
+          setServerVouchers([]);
+          console.error('[Journal Vouchers] Server journal feed unavailable', error);
+        }
+      }
+    };
+    void loadServerVouchers();
+    return () => { cancelled = true; };
+  }, [currentUser, currentBranchId, accounts]);
+
   const handleSave = (updated: JournalVoucher[]) => {
-    setVouchers(updated);
-    saveStoredJournalVouchers(updated);
+    const onlyLocal = updated.filter(voucher => !String(voucher.id || '').startsWith('server-jv:'));
+    setLocalVouchers(onlyLocal);
+    saveStoredJournalVouchers(onlyLocal);
   };
 
   const applyVoucherToBalances = (source: typeof accounts, voucher: JournalVoucher, direction: 1 | -1) =>
@@ -188,6 +250,10 @@ export default function JournalVouchersPage() {
   };
 
   const handleDelete = (id: string, vchNo: string) => {
+    if (String(id).startsWith('server-jv:')) {
+      toast({ variant: 'destructive', title: 'Server Journal Is Read-Only', description: 'Server-posted accounting journals cannot be voided from the legacy voucher screen. Use the audited reversal workflow.' });
+      return;
+    }
     const target = vouchers.find(v => v.id === id);
     if (!target) return;
     if (target.status === 'Voided') {
