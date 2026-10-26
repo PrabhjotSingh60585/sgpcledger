@@ -397,8 +397,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     }
   }, [amount, period, student, upiVpa, instituteName, sgpcConfig, sgpcConfigured, receivingAccount]);
 
-  const handleAmountChange = (val: string) => {
-    setAmount(val);
+  const handleAmountChange = (val: string) => {    setAmount(val);
   };
   const validateSelectedPaymentAmount = (numAmount: number) => {
     if (paymentMode !== 'custom') return true;
@@ -797,8 +796,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             <AlertTriangle className="h-8 w-8 text-red-400" />
           </div>
           <h1 className="text-2xl font-black text-slate-900">Payment Portal Notice</h1>
-          <p className="text-slate-600 text-sm leading-relaxed">{error}</p>
-        </div>      </div>
+          <p className="text-slate-600 text-sm leading-relaxed">{error}</p>        </div>      </div>
     );
   }
 
@@ -974,7 +972,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   }) : null;
                   if (report?.hasFeeStructure) {
                     setPeriod(`April–${nextMonth} ${new Date().getFullYear()}`);
-                    handleAmountChange(String(Math.max(0, Math.round(report.totalBalance * 100) / 100)));
+                    if (paymentMode === 'full') handleAmountChange(String(Math.max(0, Math.round(report.totalBalance * 100) / 100)));
                   }
                 }}
                 className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
@@ -1197,8 +1195,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               }
                             }}
                             className="h-9 text-[11px] font-bold rounded-xl border-slate-200 text-slate-700 gap-1.5"
-                          >
-                            <Download className="h-3.5 w-3.5" /> Save QR Image
+                          >                            <Download className="h-3.5 w-3.5" /> Save QR Image
                           </Button>
                         </div>                      </div>
 
