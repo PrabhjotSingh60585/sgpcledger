@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, Mail, Wallet, SlidersHorizontal, Columns, Phone, CreditCard, Calendar, CheckSquare, KeyRound } from 'lucide-react';
+import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, Mail, Wallet, SlidersHorizontal, Columns, Phone, CreditCard, Calendar, CheckSquare, KeyRound as KeyRoundIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -1478,7 +1478,7 @@ export default function EmployeesTab() {
                             title={`Generate / Regenerate Signup Code for ${employee.name}`}
                             className="h-8 px-2.5 rounded-xl border-amber-200 bg-amber-50/80 hover:bg-amber-100 text-amber-700 font-bold text-xs flex items-center gap-1 shadow-xs"
                           >
-                            <KeyRound className="h-3.5 w-3.5 text-amber-600" />
+                            <KeyRoundIcon className="h-3.5 w-3.5 text-amber-600" />
                             <span>Code</span>
                           </Button>
                         }
