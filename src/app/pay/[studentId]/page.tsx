@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { use, useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { doc, getDoc, collection, addDoc, query, where, getDocs, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, addDoc, query, where, getDocs, updateDoc, onSnapshot } from 'firebase/firestore';
 import { 
   QrCode, CheckCircle2, AlertTriangle, Loader2, IndianRupee, Copy, 
   Download, ArrowLeft, Phone, User, BookOpen, Calendar, Shield, 
@@ -94,6 +94,8 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
   const [isReadingScreenshot, setIsReadingScreenshot] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState('');
+  const [autoConfirmWhenVerified, setAutoConfirmWhenVerified] = useState(true);
+  const [pendingPaymentId, setPendingPaymentId] = useState('');
   const [payerName, setPayerName] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
   const [period, setPeriod] = useState('');
@@ -265,6 +267,27 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     };
     load();
   }, [studentId]);
+
+  // Optional automatic confirmation: listen only to the server-updated payment
+  // session. A screenshot or typed UTR never marks a payment as paid.
+  useEffect(() => {
+    if (!db || !pendingPaymentId || !autoConfirmWhenVerified) return;
+    const paymentRef = doc(db, 'online_fee_payments', pendingPaymentId);
+    return onSnapshot(paymentRef, snap => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      if (data.status !== 'verified' || !data.receiptNo) return;
+      setReceiptInfo({
+        receiptNo: String(data.receiptNo),
+        amount: Number(data.amount || amount || 0),
+        method: 'SGPC Gateway — verified by bank reconciliation',
+        transactionId: String(data.utrNumber || utrNumber || ''),
+        date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+        isInstantVerified: true,
+      });
+      setSubmitted(true);
+    }, error => console.error('Payment verification listener failed:', error));
+  }, [pendingPaymentId, autoConfirmWhenVerified, amount, utrNumber]);
 
   const tillMonthIndex = Math.max(0, FISCAL_MONTHS.indexOf(tillMonth as (typeof FISCAL_MONTHS)[number]));
   const computedFeeReport = student && feeStructures.length
@@ -564,6 +587,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         narration: `Bank QR direct transfer by parent for ${student.name} (${student.admissionNo})`,
       };
       const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
+      setPendingPaymentId(paymentRef.id);
 
       // 2. Trigger bank webhook matching & server-side receipt generation
       let isAutoVerified = false;
@@ -641,6 +665,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         narration: `SGPC Official Gateway Fee Payment for ${student.name} (${student.admissionNo}) — Merchant: ${sgpcConfig?.merchantId || 'SGPC'}`,
       };
       const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
+      setPendingPaymentId(paymentRef.id);
 
       // 2. Trigger bank matching & server-side receipt generation
       let isAutoVerified = false;
@@ -1339,7 +1364,16 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         {screenshotPreview && <p className="text-[11px] text-slate-500">Screenshot attached: {paymentScreenshot?.name}</p>}
                       </div>
                     </div>
-                    <p className="text-[11px] text-slate-500">After submission, SGPC Ledger checks the UTR against bank/gateway records. A screenshot alone never marks a payment as verified.</p>
+                    <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={autoConfirmWhenVerified}
+                        onChange={e => setAutoConfirmWhenVerified(e.target.checked)}
+                        className="mt-0.5 accent-amber-600"
+                      />
+                      <span><strong>Auto-confirm when bank verification arrives.</strong> SGPC Ledger will watch this payment session and show the official receipt only after the trusted bank reconciliation route marks it verified.</span>
+                    </label>
+                    <p className="text-[11px] text-slate-500">A screenshot only helps read the UTR; it cannot prove payment. If bank confirmation has not arrived, the payment remains pending for reconciliation.</p>
 
                     <Button
                       type="submit"
