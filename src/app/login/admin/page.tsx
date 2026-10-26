@@ -48,7 +48,7 @@ export default function AdminLoginPage() {
           if (snap.exists()) {
             const role = snap.data()?.role;
             if (role === 'admin') {
-              router.push('/dashboard');
+              router.push('/dashboard/auditor');
             } else {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This account is not an Admin account. Please use the correct login portal.' });
@@ -105,7 +105,7 @@ export default function AdminLoginPage() {
         }
         clearLoginLockout(cleanEmail);
         toast({ title: '⚡ Offline Auditor Portal', description: 'Auditor access granted via cached credentials.' });
-        router.push('/dashboard');
+        router.push('/dashboard/auditor');
         setIsSubmitting(false);
         return;
       }
@@ -146,7 +146,7 @@ export default function AdminLoginPage() {
         trustDevice,
       });
       toast({ title: 'Auditor Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Auditor clearance granted.` });
-      router.push('/dashboard');
+      router.push('/dashboard/auditor');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
@@ -360,7 +360,7 @@ export default function AdminLoginPage() {
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog open={isTwoFactorOpen} onOpenChange={setIsTwoFactorOpen} config={twoFactorConfig}
-          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setIsTwoFactorPending(false); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard'); }}
+          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setIsTwoFactorPending(false); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard/auditor'); }}
           onCancel={() => { setIsTwoFactorPending(false); setIsTwoFactorOpen(false); auth?.signOut(); }}
         />
       )}
