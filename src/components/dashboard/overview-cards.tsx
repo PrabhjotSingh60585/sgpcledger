@@ -11,7 +11,11 @@ import {
     AlertCircle,
     AlertTriangle,
     IndianRupee,
-    GraduationCap
+    GraduationCap,
+    Clock,
+    FileText,
+    ClipboardList,
+    CalendarClock
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
@@ -99,6 +103,12 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         .filter(a => a.status === 'Approved' && ((Number(a.approvedAmount || a.amount) || 0) - (Number(a.adjustedAmount) || 0) > 0))
         .reduce((sum, a) => sum + ((Number(a.approvedAmount || a.amount) || 0) - (Number(a.adjustedAmount) || 0)), 0);
 
+    // Operational queues shown as counts; approval/settlement states remain distinct.
+    const pendingAdvances = (advances || []).filter(a => /pending|submitted|under review/i.test(String(a.status || ''))).length;
+    const pendingExpenses = (expenses || []).filter(e => /pending|submitted|under review/i.test(String(e.status || ''))).length;
+    const openPurchases = (purchaseOrders || []).filter(po => !['Paid', 'Closed', 'Rejected by Branch', 'Rejected by Admin', 'Rejected'].includes(String(po.status || ''))).length;
+    const pendingPayroll = (salaries || []).filter(s => /pending|submitted|under review/i.test(String(s.status || ''))).length;
+
     return {
         corpus,
         vaultBalance: totalCredits - totalOutflow,
@@ -108,6 +118,10 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         poValue,
         payrollNet,
         totalOutstanding,
+        pendingAdvances,
+        pendingExpenses,
+        openPurchases,
+        pendingPayroll,
     };
   }, [advances, expenses, parties, salaries, interval, purchaseOrders, studentReceipts]);
 
@@ -167,6 +181,42 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         color="bg-green-600 text-white" 
         footerLabel="State"
         footerValue="COMMITTED"
+      />
+      <StatCard
+        title="Pending Advances"
+        value={String(stats.pendingAdvances)}
+        subtext="Awaiting Review"
+        icon={Clock}
+        color="bg-violet-600 text-white"
+        footerLabel="Queue"
+        footerValue="REVIEW"
+      />
+      <StatCard
+        title="Pending Bills"
+        value={String(stats.pendingExpenses)}
+        subtext="Awaiting Action"
+        icon={FileText}
+        color="bg-rose-600 text-white"
+        footerLabel="Queue"
+        footerValue="OPEN"
+      />
+      <StatCard
+        title="Open Purchases"
+        value={String(stats.openPurchases)}
+        subtext="Not Paid or Closed"
+        icon={ClipboardList}
+        color="bg-cyan-700 text-white"
+        footerLabel="Procurement"
+        footerValue="ACTIVE"
+      />
+      <StatCard
+        title="Pending Salary"
+        value={String(stats.pendingPayroll)}
+        subtext="Awaiting Approval"
+        icon={CalendarClock}
+        color="bg-blue-700 text-white"
+        footerLabel="Payroll"
+        footerValue="REVIEW"
       />
       <StatCard 
         title="Staff Outstandings" 
