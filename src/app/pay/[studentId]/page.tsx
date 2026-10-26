@@ -91,6 +91,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   })();
   const [tillMonth, setTillMonth] = useState<string>(currentFiscalMonth);
   const [utrNumber, setUtrNumber] = useState('');
+  const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
+  const [isReadingScreenshot, setIsReadingScreenshot] = useState(false);
+  const [screenshotPreview, setScreenshotPreview] = useState('');
   const [payerName, setPayerName] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
   const [period, setPeriod] = useState('');
@@ -1271,7 +1274,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   </div>
 
                   {/* Submission form */}
-                  <form onSubmit={handleSgpcSubmit} className="bg-white border border-amber-500/20 rounded-2xl p-5 space-y-4">
+                  <form onSubmit={handleSgpcSubmit} className="bg-white border border-amber-500/20 rounded-xl p-3 sm:p-4 space-y-3">
                     <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
                       <CheckCircle2 className="h-4 w-4 text-amber-400" />
                       <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
@@ -1282,22 +1285,66 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       After completing the transaction via UPI or NetBanking to the branch account above, enter your 12-digit UTR or Transaction Reference number below.
                     </p>
 
-                    <div className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">
-                        Bank Transaction Reference / UTR Number *
-                      </Label>
-                      <Input
-                        value={utrNumber}
-                        onChange={e => setUtrNumber(e.target.value.toUpperCase())}
-                        placeholder="e.g. 429810294821 or UPI Ref ID"
-                        className="h-12 font-mono text-sm uppercase font-bold bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-xl focus:border-amber-500"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">
+                          Bank Transaction Reference / UTR *
+                        </Label>
+                        <Input
+                          value={utrNumber}
+                          onChange={e => setUtrNumber(e.target.value.toUpperCase())}
+                          placeholder="Enter UTR / reference"
+                          className="h-10 font-mono text-sm uppercase font-bold bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-lg focus:border-amber-500"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">
+                          Payment screenshot (optional)
+                        </Label>
+                        <Input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="h-10 text-xs bg-white border-slate-200 text-slate-900 rounded-lg file:mr-2 file:rounded file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-xs"
+                          onChange={async e => {
+                            const file = e.target.files?.[0] || null;
+                            setPaymentScreenshot(file);
+                            setScreenshotPreview(file ? URL.createObjectURL(file) : '');
+                            if (!file) return;
+                            if (file.size > 8 * 1024 * 1024) {
+                              alert('Please upload an image smaller than 8 MB.');
+                              setPaymentScreenshot(null);
+                              setScreenshotPreview('');
+                              e.target.value = '';
+                              return;
+                            }
+                            setIsReadingScreenshot(true);
+                            try {
+                              const formData = new FormData();
+                              formData.append('image', file);
+                              const res = await fetch('/api/payments/ocr-utr', { method: 'POST', body: formData });
+                              const data = await res.json();
+                              if (res.ok && data.utr) {
+                                setUtrNumber(String(data.utr).toUpperCase());
+                              } else {
+                                alert(data.error || 'Could not confidently read the UTR. Please enter it manually.');
+                              }
+                            } catch {
+                              alert('Screenshot reading is unavailable. Please enter the UTR manually.');
+                            } finally {
+                              setIsReadingScreenshot(false);
+                            }
+                          }}
+                        />
+                        {isReadingScreenshot && <p className="text-[11px] text-amber-700">Reading transaction reference…</p>}
+                        {screenshotPreview && <p className="text-[11px] text-slate-500">Screenshot attached: {paymentScreenshot?.name}</p>}
+                      </div>
                     </div>
+                    <p className="text-[11px] text-slate-500">After submission, SGPC Ledger checks the UTR against bank/gateway records. A screenshot alone never marks a payment as verified.</p>
 
                     <Button
                       type="submit"
                       disabled={isSubmitting || !utrNumber.trim() || !amount || parseFloat(amount) <= 0}
-                      className="w-full h-12 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-600/20 active:scale-98 transition-all gap-2"
+                      className="w-full h-10 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-600/20 active:scale-98 transition-all gap-2"
                     >
                       {isSubmitting ? (
                         <><Loader2 className="h-4 w-4 animate-spin" /> Verifying &amp; Generating Receipt...</>
