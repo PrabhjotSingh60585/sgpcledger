@@ -471,6 +471,20 @@ export function AppSidebar() {
             color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
           },
           {
+            tab: 'notices',
+            href: `${executivePortalPath}?tab=notices`,
+            label: isPunjabi ? 'ਸਰਕਾਰੀ ਨੋਟਿਸ ਅਤੇ ਸਰਕੂਲਰ' : 'Notices & Circulars',
+            icon: Send,
+            color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800',
+          },
+          {
+            tab: 'compliance',
+            href: `${executivePortalPath}?tab=compliance`,
+            label: isPunjabi ? 'ਪਾਲਣਾ ਅਤੇ ਕਾਨੂੰਨੀ ਹਵਾਲੇ' : 'Compliance & Legal Referrals',
+            icon: ShieldAlert,
+            color: 'bg-gradient-to-br from-rose-500 via-red-600 to-rose-800',
+          },
+          {
             tab: 'records',
             href: `${executivePortalPath}?tab=records`,
             label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ' : 'Branch Records',
