@@ -188,7 +188,10 @@ export default function AccountsHubPage() {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-lg font-black tracking-tight text-slate-900">Accounting workbench</h2><p className="text-xs text-slate-500">Core masters first, daily posting next, then statements and integrations.</p></div><Badge variant="outline" className="w-fit border-slate-300 bg-white text-slate-600">Financial year {new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1}-{new Date().getMonth() >= 3 ? new Date().getFullYear() + 1 : new Date().getFullYear()}</Badge></div>
       {/* MODULE TILES GRID */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {MODULES.map((mod, idx) => {
+        {MODULES.slice().sort((a, b) => {
+          const order = ['Chart of Accounts', 'Day Book', 'Journal Vouchers', 'Bank Statement Import', 'Reports', 'Ledger Report', 'Profit & Loss (Income & Expenditure)', 'Bill Payable', 'Day Book (Old)', 'TallyPrime Live Gateway'];
+          return order.indexOf(a.title) - order.indexOf(b.title);
+        }).map((mod, idx) => {
           const Icon = mod.icon;
           return (
             <Link key={idx} href={mod.href} className="group block">
