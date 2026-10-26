@@ -48,16 +48,9 @@ targetDirs.forEach((dir) => {
     path.join(dir, 'build')
   );
 
-  // 4. Copy environment configuration
-  const envLocal = path.join(rootDir, '.env.local');
-  if (fs.existsSync(envLocal)) {
-    fs.copyFileSync(envLocal, path.join(dir, '.env.local'));
-    fs.copyFileSync(envLocal, path.join(dir, '.env.production'));
-  }
-  const envFile = path.join(rootDir, '.env');
-  if (fs.existsSync(envFile)) {
-    fs.copyFileSync(envFile, path.join(dir, '.env'));
-  }
+  // Never copy .env files into standalone output. Production secrets must be
+  // injected by the runtime environment, not embedded in distributable artifacts.
+  // This also avoids copying the same potentially large config files repeatedly.
 
   // 5. Copy biometric configurations and local database
   const bioConfig = path.join(rootDir, 'biometric.config.json');
