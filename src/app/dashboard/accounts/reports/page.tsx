@@ -167,7 +167,8 @@ export default function AccountsReportsPage() {
   const ledgerTransactions = useMemo(() => {
     if (!selectedAccount) return [];
     const debitNormal = selectedAccount.category === 'Asset' || selectedAccount.category === 'Expense';
-    const signedOpening = selectedAccount.balanceType === 'Dr' ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
+    const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+    const signedOpening = selectedAccount.balanceType === normalSide ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
     const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [{
       date: fy.startDate,
       vchNo: 'OP-BAL',
