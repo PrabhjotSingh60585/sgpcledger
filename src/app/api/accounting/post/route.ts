@@ -48,23 +48,31 @@ export async function POST(request: Request) {
         return { status: 404, payload: { success: false, error: 'Approved accounting source event was not found.' } };
       }
 
+      const source = sourceSnapshot.data() || {};
+      const branchId = String(source.branchId || '');
+
+      // Authorize branch access before returning even idempotent status. Otherwise
+      // an authenticated user who guesses an event ID could probe another branch.
+      if (!canPostAccountingEvent(principal, branchId)) {
+        return { status: 403, payload: { success: false, error: 'You cannot post accounting entries for this branch.' } };
+      }
+
       if (journalSnapshot.exists) {
         const existing = journalSnapshot.data() || {};
+        // A journal must remain tied to the source branch; inconsistent legacy
+        // records require audit reconciliation rather than exposing their totals.
+        if (String(existing.branchId || '') !== branchId) {
+          return { status: 409, payload: { success: false, error: 'Journal/source branch mismatch. Audit reconciliation is required.' } };
+        }
         return {
           status: 200,
           payload: { success: true, alreadyPosted: true, journalEntryId: journalRef.id, sourceEventId: eventId, totalDebit: existing.totalDebit, totalCredit: existing.totalCredit },
         };
       }
 
-      const source = sourceSnapshot.data() || {};
       const validation = validateAccountingSourceEvent(source);
       if (!validation.ok) {
         return { status: 422, payload: { success: false, error: validation.error } };
-      }
-
-      const branchId = String(source.branchId || '');
-      if (!canPostAccountingEvent(principal, branchId)) {
-        return { status: 403, payload: { success: false, error: 'You cannot post accounting entries for this branch.' } };
       }
 
       if (source.postingStatus === 'posted') {
