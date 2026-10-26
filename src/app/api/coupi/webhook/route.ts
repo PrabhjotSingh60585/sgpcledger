@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCoupiCredentials, verifyCoupiWebhookSignature } from '@/lib/coupi-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -206,6 +207,24 @@ export async function POST(request: Request) {
         period,
         narration: `COUPI Sovereign UPI Verified (Bank UTR: ${verifiedUtr})`,
       }, { merge: true });
+
+      // A cryptographically verified payment now drives its accounting event.
+      // If the branch's explicit chart mappings are incomplete, the helper
+      // records an exception for accounting review and deliberately posts no journal.
+      await recordVerifiedFeeAccountingEvent(db, {
+        provider: 'coupi',
+        paymentId: paymentId || targetDocId,
+        receiptId,
+        receiptNo,
+        branchId: targetBranchId || existingPaymentData?.branchId || '',
+        studentId,
+        amount: numAmount,
+        accountingDate: now.slice(0, 10),
+        items: Array.isArray(feeHeads) && feeHeads.length > 0
+          ? feeHeads
+          : [{ headId: 'tuition-fee', headName: 'Tuition Fee', paidAmount: numAmount }],
+        narration: `Verified COUPI fee payment ${paymentId || targetDocId}`,
+      });
 
     } else if (['FAILED', 'EXPIRED', 'CANCELLED'].includes(normalizedEvent)) {
       // Mark as failed or expired without creating duplicate ledger impact

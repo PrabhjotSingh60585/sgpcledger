@@ -2257,6 +2257,8 @@ export type AccountHead = {
   subCategory: string;
   parentAccountId?: string | null;
   openingBalance: number;
+  /** Normal side of the opening balance, preserved separately from the current balance side. */
+  openingBalanceType?: 'Dr' | 'Cr';
   balanceType: 'Dr' | 'Cr';
   currentBalance: number;
   description?: string;
@@ -2284,7 +2286,7 @@ export type JournalVoucher = {
   entries: JournalVoucherEntry[];
   totalDebit: number;
   totalCredit: number;
-  status: 'Draft' | 'Posted' | 'Approved';
+  status: 'Draft' | 'Posted' | 'Approved' | 'Voided';
   preparedBy: string;
   approvedBy?: string;
   branchId?: string;

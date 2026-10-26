@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { AccountHead, AccountCategory } from '@/lib/types';
-import { getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
+import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -103,8 +103,41 @@ export default function ChartOfAccountsPage() {
     const opBal = parseFloat(formData.openingBalance) || 0;
 
     if (editingAccount) {
-      const updated = accounts.map(a => 
-        a.id === editingAccount.id 
+      const hasPostedActivity =
+        Math.abs((editingAccount.currentBalance || 0) - (editingAccount.openingBalance || 0)) > 0.009 ||
+        getStoredJournalVouchers().some(voucher => voucher.entries.some(entry => entry.accountId === editingAccount.id)) ||
+        getStoredDayBook().some(entry =>
+          entry.debitAccount.trim().toLowerCase() === editingAccount.name.trim().toLowerCase() ||
+          entry.creditAccount.trim().toLowerCase() === editingAccount.name.trim().toLowerCase()
+        );
+      const openingChanged = Math.abs(opBal - editingAccount.openingBalance) > 0.009 || formData.balanceType !== editingAccount.balanceType;
+      const categoryChanged = formData.category !== editingAccount.category;
+      if (hasPostedActivity && categoryChanged) {
+        toast({
+          variant: 'destructive',
+          title: 'Account Classification Locked',
+          description: 'This account has posted activity. Changing its category could alter normal-balance calculations; create a reclassification Journal Voucher instead.',
+        });
+        return;
+      }
+      if (hasPostedActivity && openingChanged) {
+        toast({
+          variant: 'destructive',
+          title: 'Opening Balance Locked',
+          description: 'This account has posted activity. Use a Journal Voucher to adjust its balance instead of overwriting the opening balance.',
+        });
+        return;
+      }
+      if (accounts.some(a => a.id !== editingAccount.id && a.code.trim() === formData.code.trim())) {
+        toast({ variant: 'destructive', title: 'Duplicate Code', description: 'Another account already uses this account code.' });
+        return;
+      }
+      if (accounts.some(a => a.id !== editingAccount.id && a.name.trim().toLowerCase() === formData.name.trim().toLowerCase())) {
+        toast({ variant: 'destructive', title: 'Duplicate Account', description: 'Another account already uses this account name.' });
+        return;
+      }
+      const updated = accounts.map(a =>
+        a.id === editingAccount.id
           ? {
               ...a,
               code: formData.code.trim(),
@@ -113,8 +146,9 @@ export default function ChartOfAccountsPage() {
               category: formData.category,
               subCategory: formData.subCategory.trim(),
               openingBalance: opBal,
-              balanceType: formData.balanceType,
-              currentBalance: opBal, // synced
+              openingBalanceType: formData.balanceType,
+              balanceType: hasPostedActivity ? a.balanceType : formData.balanceType,
+              currentBalance: hasPostedActivity ? a.currentBalance : opBal,
               description: formData.description.trim(),
             }
           : a
@@ -123,9 +157,13 @@ export default function ChartOfAccountsPage() {
       toast({ title: 'Account Updated', description: `${formData.name} has been updated.` });
       setEditingAccount(null);
     } else {
-      // Check duplicate code
-      if (accounts.some(a => a.code === formData.code.trim())) {
+      // Prevent duplicate codes and names in the chart.
+      if (accounts.some(a => a.code.trim() === formData.code.trim())) {
         toast({ variant: 'destructive', title: 'Duplicate Code', description: 'An account with this code already exists.' });
+        return;
+      }
+      if (accounts.some(a => a.name.trim().toLowerCase() === formData.name.trim().toLowerCase())) {
+        toast({ variant: 'destructive', title: 'Duplicate Account', description: 'An account with this name already exists.' });
         return;
       }
 
@@ -137,6 +175,7 @@ export default function ChartOfAccountsPage() {
         category: formData.category,
         subCategory: formData.subCategory.trim(),
         openingBalance: opBal,
+        openingBalanceType: formData.balanceType,
         balanceType: formData.balanceType,
         currentBalance: opBal,
         description: formData.description.trim(),
@@ -171,13 +210,30 @@ export default function ChartOfAccountsPage() {
       category: acc.category,
       subCategory: acc.subCategory,
       openingBalance: String(acc.openingBalance),
-      balanceType: acc.balanceType,
+      balanceType: acc.openingBalanceType || acc.balanceType,
       description: acc.description || '',
     });
     setIsAddOpen(true);
   };
 
   const handleDelete = (id: string, name: string) => {
+    const account = accounts.find(item => item.id === id);
+    if (!account) return;
+    const usedByVoucher = getStoredJournalVouchers().some(voucher =>
+      voucher.entries.some(entry => entry.accountId === id)
+    );
+    const usedByDayBook = getStoredDayBook().some(entry =>
+      entry.debitAccount.trim().toLowerCase() === name.trim().toLowerCase() ||
+      entry.creditAccount.trim().toLowerCase() === name.trim().toLowerCase()
+    );
+    if (usedByVoucher || usedByDayBook) {
+      toast({
+        variant: 'destructive',
+        title: 'Account Has Transaction History',
+        description: 'This account is referenced by existing accounting entries and cannot be deleted. Keep it in the Chart of Accounts to preserve the audit trail.',
+      });
+      return;
+    }
     if (confirm(`Are you sure you want to remove ${name} from Chart of Accounts?`)) {
       const updated = accounts.filter(a => a.id !== id);
       handleSaveAccounts(updated);

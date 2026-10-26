@@ -205,7 +205,7 @@ export default function DashboardPage() {
             </TabsTrigger>
             {isBranch && canSeeSlide('budget') && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
-                    <Wallet className="h-4 w-4" /> Budget Builder
+                    <Wallet className="h-4 w-4" /> Budget Allocation
                 </TabsTrigger>
             )}
             {isBranch && canSeeSlide('fee') && (

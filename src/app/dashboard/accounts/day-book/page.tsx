@@ -34,7 +34,8 @@ import {
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { DayBookEntry } from '@/lib/types';
-import { getStoredDayBook, saveStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
+import { useData } from '@/context/data-context';
+import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -44,10 +45,13 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function DayBookPage() {
   const { toast } = useToast();
+  const { currentUser, currentBranchId } = useData();
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     return new Date().toISOString().split('T')[0];
   });
-  const [entries, setEntries] = useState<DayBookEntry[]>([]);
+  const [localEntries, setLocalEntries] = useState<DayBookEntry[]>([]);
+  const [serverEntries, setServerEntries] = useState<DayBookEntry[]>([]);
+  const entries = useMemo(() => [...serverEntries, ...localEntries], [serverEntries, localEntries]);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -66,12 +70,64 @@ export default function DayBookPage() {
   const accounts = useMemo(() => getStoredAccounts(), []);
 
   useEffect(() => {
-    setEntries(getStoredDayBook());
+    setLocalEntries(getStoredDayBook());
   }, []);
 
+  // Include only server-posted journals from the authoritative accounting ledger.
+  // These are read-only in the Day Book and are never copied into localStorage.
+  useEffect(() => {
+    let cancelled = false;
+    const loadServerJournals = async () => {
+      if (!currentUser) {
+        setServerEntries([]);
+        return;
+      }
+      try {
+        const token = await currentUser.getIdToken();
+        const branchQuery = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}&limit=500` : '?limit=500';
+        const response = await fetch(`/api/accounting/post${branchQuery}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.entries)) {
+          throw new Error(result.error || 'Unable to load server-posted journals.');
+        }
+        const mapped: DayBookEntry[] = result.entries.flatMap((journal: any) =>
+          (Array.isArray(journal.lines) ? journal.lines : []).map((line: any, index: number) => ({
+            id: `accounting-journal:${journal.id}:${line.lineNo || index + 1}`,
+            date: String(journal.accountingDate || ''),
+            time: String(journal.postedAt || ''),
+            voucherNumber: String(journal.id || journal.eventId || ''),
+            voucherNo: String(journal.id || journal.eventId || ''),
+            voucherType: 'Journal' as const,
+            debitAccount: Number(line.debit || 0) > 0 ? String(line.accountId || '') : '',
+            creditAccount: Number(line.credit || 0) > 0 ? String(line.accountId || '') : '',
+            particulars: String(line.narration || journal.narration || ''),
+            paymentMode: 'Journal' as const,
+            chequeOrRefNo: String(journal.sourceRecordId || ''),
+            amount: Math.max(Number(line.debit || 0), Number(line.credit || 0)),
+            sourceType: 'manual' as const,
+            sourceId: `accounting-journal:${journal.id}`,
+            branchId: String(journal.branchId || ''),
+          }))
+        );
+        if (!cancelled) setServerEntries(mapped);
+      } catch (error) {
+        if (!cancelled) {
+          setServerEntries([]);
+          console.error('[Day Book] Server journal feed unavailable', error);
+        }
+      }
+    };
+    void loadServerJournals();
+    return () => { cancelled = true; };
+  }, [currentUser, currentBranchId]);
+
   const handleSaveEntries = (updated: DayBookEntry[]) => {
-    setEntries(updated);
-    saveStoredDayBook(updated);
+    const onlyLocalEntries = updated.filter(entry => !String(entry.id || '').startsWith('accounting-journal:'));
+    setLocalEntries(onlyLocalEntries);
+    saveStoredDayBook(onlyLocalEntries);
   };
 
   // Quick Date Navigation
@@ -114,8 +170,14 @@ export default function DayBookPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseFloat(formData.amount);
-    if (!amt || amt <= 0 || !formData.particulars.trim()) {
-      toast({ variant: 'destructive', title: 'Invalid Entry', description: 'Amount and particulars are required.' });
+    const debitAccount = accounts.find(account => account.name === formData.debitAccount);
+    const creditAccount = accounts.find(account => account.name === formData.creditAccount);
+    if (!amt || amt <= 0 || !formData.particulars.trim() || !debitAccount || !creditAccount) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid or Unmapped Entry',
+        description: 'Amount, particulars, and valid debit and credit accounts selected from the Chart of Accounts are required.',
+      });
       return;
     }
 
@@ -128,8 +190,8 @@ export default function DayBookPage() {
       time: nowTime,
       voucherNumber: newVoucherNumber,
       voucherType: formData.voucherType,
-      debitAccount: formData.debitAccount || (formData.voucherType === 'Receipt' ? 'Cash in Hand (General Golak & Counter)' : 'Langar / General Expense'),
-      creditAccount: formData.creditAccount || (formData.voucherType === 'Payment' ? 'Cash in Hand (General Golak & Counter)' : 'Golak & Gurdwara Offerings'),
+      debitAccount: debitAccount.name,
+      creditAccount: creditAccount.name,
       particulars: formData.particulars.trim(),
       paymentMode: formData.paymentMode,
       chequeOrRefNo: formData.chequeOrRefNo.trim() || undefined,
@@ -139,7 +201,23 @@ export default function DayBookPage() {
 
     const updated = [newEntry, ...entries];
     handleSaveEntries(updated);
-    toast({ title: 'Voucher Posted', description: `${newVoucherNumber} posted successfully in Day Book.` });
+    const updatedAccounts = accounts.map(account => {
+      const debitNormal = account.category === 'Asset' || account.category === 'Expense';
+      const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+      const debit = account.id === debitAccount.id ? amt : 0;
+      const credit = account.id === creditAccount.id ? amt : 0;
+      const delta = debitNormal ? debit - credit : credit - debit;
+      if (!delta) return account;
+      const nextNormalBalance = currentNormalBalance + delta;
+      return {
+        ...account,
+        currentBalance: Math.abs(nextNormalBalance),
+        balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      };
+    });
+    saveStoredAccounts(updatedAccounts);
+    toast({ title: 'Voucher Posted', description: `${newVoucherNumber} posted successfully in Day Book and account balances updated.` });
     setIsAddOpen(false);
     setFormData({
       voucherType: 'Receipt',

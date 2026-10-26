@@ -32,6 +32,9 @@ import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { useData } from '@/context/data-context';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -41,6 +44,11 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function AccountsReportsPage() {
   const { toast } = useToast();
+  const db = useFirestore();
+  const { currentUserProfile, currentBranchId } = useData();
+  type ServerJournalLine = { accountId: string; debit: number; credit: number; narration?: string };
+  type ServerJournal = { id: string; branchId: string; accountingDate: string; narration: string; sourceModule: string; sourceRecordId: string; lines: ServerJournalLine[]; totalDebit: number; totalCredit: number };
+  const [serverJournalEntries, setServerJournalEntries] = useState<ServerJournal[]>([]);
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
   const [jvs, setJvs] = useState<JournalVoucher[]>([]);
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
@@ -64,6 +72,52 @@ export default function AccountsReportsPage() {
     setDayBook(getStoredDayBook());
   }, []);
 
+  // Pull server-posted journals into the same reports as legacy local vouchers.
+  // Branch users are always scoped to their active branch; central audit roles
+  // may review institution-wide posted entries.
+  useEffect(() => {
+    if (!db) {
+      setServerJournalEntries([]);
+      return;
+    }
+    const role = String(currentUserProfile?.role || '').toLowerCase();
+    const canReadAllBranches = ['superadmin', 'super-admin', 'admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(role);
+    if (!canReadAllBranches && !currentBranchId) {
+      setServerJournalEntries([]);
+      return;
+    }
+    const journalsQuery = canReadAllBranches
+      ? collection(db, 'accounting_journal_entries')
+      : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
+    return onSnapshot(journalsQuery, (snapshot) => {
+      const rows: ServerJournal[] = snapshot.docs.map((entryDoc) => {
+        const value = entryDoc.data() as Record<string, any>;
+        const lines = Array.isArray(value.lines) ? value.lines.map((line: any) => ({
+          accountId: String(line.accountId || ''),
+          debit: Number(line.debit || 0),
+          credit: Number(line.credit || 0),
+          narration: String(line.narration || ''),
+        })) : [];
+        return {
+          id: entryDoc.id,
+          branchId: String(value.branchId || ''),
+          accountingDate: String(value.accountingDate || ''),
+          narration: String(value.narration || ''),
+          sourceModule: String(value.sourceModule || ''),
+          sourceRecordId: String(value.sourceRecordId || ''),
+          lines,
+          totalDebit: Number(value.totalDebit || 0),
+          totalCredit: Number(value.totalCredit || 0),
+        };
+      }).filter((entry) => entry.lines.length > 0 && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005);
+      setServerJournalEntries(rows);
+    }, (error) => {
+      console.error('[Accounts reports] Could not load server-posted journals', error);
+      setServerJournalEntries([]);
+      toast({ title: 'Accounting sync unavailable', description: 'Server-posted journals could not be loaded. Local report data is still available.', variant: 'destructive' });
+    });
+  }, [db, currentUserProfile?.role, currentBranchId, toast]);
+
   useEffect(() => {
     const tabFromHash = window.location.hash.slice(1);
     if (['ledger-statement', 'group-report'].includes(tabFromHash)) {
@@ -74,15 +128,20 @@ export default function AccountsReportsPage() {
   // Trial Balance Calculations
   const trialBalanceRows = useMemo(() => {
     return accounts.map(acc => {
-      const isDr = acc.balanceType === 'Dr' || acc.category === 'Asset' || acc.category === 'Expense';
-      const balance = acc.currentBalance || acc.openingBalance;
+      const balance = Number.isFinite(acc.currentBalance) ? acc.currentBalance : acc.openingBalance;
+      const signedLocalBalance = acc.balanceType === 'Dr' ? balance : -balance;
+      const serverMovement = serverJournalEntries.reduce((total, journal) => total + journal.lines.reduce((sum, line) => {
+        if (line.accountId !== acc.id) return sum;
+        return sum + line.debit - line.credit;
+      }, 0), 0);
+      const signedBalance = signedLocalBalance + serverMovement;
       return {
         ...acc,
-        debit: isDr ? balance : 0,
-        credit: !isDr ? balance : 0,
+        debit: Math.max(0, Number(signedBalance.toFixed(2))),
+        credit: Math.max(0, Number((-signedBalance).toFixed(2))),
       };
     });
-  }, [accounts]);
+  }, [accounts, serverJournalEntries]);
 
   const totalTrialDebit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.debit, 0), [trialBalanceRows]);
   const totalTrialCredit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.credit, 0), [trialBalanceRows]);
@@ -166,46 +225,80 @@ export default function AccountsReportsPage() {
 
   const ledgerTransactions = useMemo(() => {
     if (!selectedAccount) return [];
-    let running = selectedAccount.openingBalance;
-    const list: any[] = [];
-
-    // Add opening balance row
-    list.push({
+    const debitNormal = selectedAccount.category === 'Asset' || selectedAccount.category === 'Expense';
+    const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+    const openingSide = selectedAccount.openingBalanceType || selectedAccount.balanceType;
+    const signedOpening = openingSide === normalSide ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
+    const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [{
       date: fy.startDate,
       vchNo: 'OP-BAL',
       particulars: 'Opening Balance B/F',
-      debit: selectedAccount.balanceType === 'Dr' ? selectedAccount.openingBalance : 0,
-      credit: selectedAccount.balanceType === 'Cr' ? selectedAccount.openingBalance : 0,
-      balance: running,
+      debit: openingSide === 'Dr' ? selectedAccount.openingBalance : 0,
+      credit: openingSide === 'Cr' ? selectedAccount.openingBalance : 0,
+      balance: selectedAccount.openingBalance,
+      order: -1,
+    }];
+
+    // General Ledger is built from posted journal lines and legacy Day Book entries.
+    // Only match Day Book names exactly to avoid accidental partial-name collisions.
+    jvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date >= fy.startDate).forEach(jv => {
+      jv.entries.filter(entry => entry.accountId === selectedAccount.id).forEach(entry => {
+        const signed = debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit;
+        list.push({
+          date: jv.date,
+          vchNo: jv.voucherNumber,
+          particulars: [jv.narration, entry.particulars].filter(Boolean).join(' — '),
+          debit: entry.debit,
+          credit: entry.credit,
+          balance: 0,
+          order: 0,
+        });
+        list[list.length - 1].balance = signed;
+      });
     });
 
-    // Scan Day Book entries matching account
-    dayBook.forEach(e => {
-      if (e.debitAccount.includes(selectedAccount.name) || selectedAccount.name.includes(e.debitAccount)) {
-        running += e.amount;
+    serverJournalEntries.filter(entry => entry.accountingDate >= fy.startDate).forEach(journal => {
+      journal.lines.filter(line => line.accountId === selectedAccount.id).forEach(line => {
         list.push({
-          date: e.date,
-          vchNo: e.voucherNumber,
-          particulars: e.particulars,
-          debit: e.amount,
-          credit: 0,
-          balance: running,
+          date: journal.accountingDate,
+          vchNo: `AUTO-${journal.id}`,
+          particulars: [journal.narration, line.narration, `Source: ${journal.sourceModule} / ${journal.sourceRecordId}`, `Branch: ${journal.branchId}`].filter(Boolean).join(' — '),
+          debit: line.debit,
+          credit: line.credit,
+          balance: debitNormal ? line.debit - line.credit : line.credit - line.debit,
+          order: 1,
         });
-      } else if (e.creditAccount.includes(selectedAccount.name) || selectedAccount.name.includes(e.creditAccount)) {
-        running -= e.amount;
-        list.push({
-          date: e.date,
-          vchNo: e.voucherNumber,
-          particulars: e.particulars,
-          debit: 0,
-          credit: e.amount,
-          balance: running,
-        });
-      }
+      });
     });
 
-    return list;
-  }, [selectedAccount, dayBook]);
+    dayBook.filter(entry => entry.date >= fy.startDate).forEach(entry => {
+      const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
+      const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
+      if (!isDebit && !isCredit) return;
+      const debit = isDebit ? entry.amount : 0;
+      const credit = isCredit ? entry.amount : 0;
+      list.push({
+        date: entry.date,
+        vchNo: entry.voucherNumber,
+        particulars: entry.particulars,
+        debit,
+        credit,
+        balance: debitNormal ? debit - credit : credit - debit,
+        order: 0,
+      });
+    });
+
+    list.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || a.vchNo.localeCompare(b.vchNo));
+    let running = signedOpening;
+    return list.map((tx, index) => {
+      if (index > 0) running += tx.balance;
+      return {
+        ...tx,
+        balance: Math.abs(running),
+        balanceSide: running >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      };
+    });
+  }, [selectedAccount, dayBook, jvs, serverJournalEntries, fy.startDate]);
 
   const parseLedgerStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -377,8 +470,15 @@ export default function AccountsReportsPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 text-xs font-black uppercase px-3 py-1">
-                  <CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Books Reconciled
+                <Badge
+                  variant="outline"
+                  className={Math.abs(totalTrialDebit - totalTrialCredit) < 0.05
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 text-xs font-black uppercase px-3 py-1'
+                    : 'bg-rose-50 text-rose-800 border-rose-300 text-xs font-black uppercase px-3 py-1'}
+                >
+                  {Math.abs(totalTrialDebit - totalTrialCredit) < 0.05
+                    ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Books Reconciled</>
+                    : <>Variance: {currencyFormatter.format(Math.abs(totalTrialDebit - totalTrialCredit))}</>}
                 </Badge>
               </div>
             </CardHeader>
@@ -624,7 +724,7 @@ export default function AccountsReportsPage() {
                           {tx.credit > 0 ? currencyFormatter.format(tx.credit) : '-'}
                         </TableCell>
                         <TableCell className="text-right font-mono font-black text-xs text-slate-900">
-                          {currencyFormatter.format(tx.balance)}
+                          {currencyFormatter.format(tx.balance)} {tx.balanceSide}
                         </TableCell>
                       </TableRow>
                     ))}

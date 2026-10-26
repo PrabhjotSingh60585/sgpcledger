@@ -85,6 +85,8 @@ export interface TallyImportBatch {
   status: 'Active' | 'Rolled Back';
   rolledBackAt?: string;
   rolledBackBy?: string;
+  createdAccountIds?: string[];
+  openingBalanceSnapshots?: { accountId: string; openingBalance: number; openingBalanceType?: 'Dr' | 'Cr'; balanceType: 'Dr' | 'Cr'; currentBalance: number }[];
 }
 
 export const TALLY_BATCHES_STORAGE_KEY = 'sgpc_tally_import_batches';
@@ -417,87 +419,145 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
 } {
   const ledgersMap = new Map<string, ParsedTallyLedger>();
   const vouchersMap = new Map<string, ParsedTallyVoucher>();
-
-  const normalizeKey = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normalizeKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const parseAmount = (value: unknown) => {
+    const normalized = String(value ?? '').replace(/[₹,$,\s]/g, '').replace(/\(([^)]+)\)/, '-$1');
+    const number = Number(normalized);
+    return Number.isFinite(number) ? Math.abs(number) : 0;
+  };
+  const parseDate = (value: unknown) => {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const excelDate = XLSX.SSF.parse_date_code(value);
+      if (excelDate) return `${excelDate.y}-${String(excelDate.m).padStart(2, '0')}-${String(excelDate.d).padStart(2, '0')}`;
+    }
+    const raw = String(value ?? '').trim();
+    if (/^\d{8}$/.test(raw)) return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+    const parsed = raw ? new Date(raw) : new Date(NaN);
+    return !Number.isNaN(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : '';
+  };
+  const addLedger = (name: string, side: 'Dr' | 'Cr' = 'Dr', parent = 'Unclassified — map before posting', openingBalance = 0) => {
+    const clean = name.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    const existing = ledgersMap.get(key);
+    if (existing) {
+      if (parent && parent !== 'Unclassified — map before posting') {
+        existing.tallyParent = parent;
+        existing.balanceType = side;
+      }
+      if (openingBalance > 0) {
+        existing.openingBalance = openingBalance;
+        existing.balanceType = side;
+      }
+      return;
+    }
+    ledgersMap.set(key, {
+      id: 'leg-' + (ledgersMap.size + 1),
+      tallyName: clean,
+      tallyParent: parent,
+      openingBalance,
+      balanceType: side,
+      confidence: 0,
+      matchType: 'unmapped',
+    });
+  };
 
   rows.forEach((row, idx) => {
-    // Detect row columns
     const find = (aliases: string[]) => {
-      const match = Object.keys(row).find(k => aliases.includes(normalizeKey(k)));
+      const match = Object.keys(row || {}).find(key => aliases.includes(normalizeKey(key)));
       return match ? row[match] : '';
     };
-
-    const dateRaw = String(find(['date', 'voucherdate', 'entrydate', 'txndate']) || '');
-    const vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'refno', 'ref']) || `IMP-${idx + 1}`);
-    const vchType = String(find(['vouchertype', 'type', 'vtype']) || 'Journal');
-    const debitAcc = String(find(['debitaccount', 'debit', 'drledger', 'particulars', 'accounthead']) || '');
-    const creditAcc = String(find(['creditaccount', 'credit', 'crledger']) || '');
-    const debitAmt = Math.abs(parseFloat(String(find(['debitamount', 'dramount', 'inflow', 'debit']) || '0')) || 0);
-    const creditAmt = Math.abs(parseFloat(String(find(['creditamount', 'cramount', 'outflow', 'credit']) || '0')) || 0);
-    const singleAmt = Math.abs(parseFloat(String(find(['amount', 'value', 'total']) || '0')) || 0);
-    const narration = String(find(['narration', 'particulars', 'description', 'remarks']) || 'Tally Imported Entry');
-
-    // Parse date
-    let formattedDate = new Date().toISOString().slice(0, 10);
-    if (dateRaw) {
-      const d = new Date(dateRaw);
-      if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
+    const date = parseDate(find(['date', 'voucherdate', 'entrydate', 'txndate']));
+    const vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'transactionid']) || '').trim();
+    const vchType = String(find(['vouchertype', 'type', 'vtype']) || 'Journal').trim();
+    const debitAcc = String(find(['debitaccount', 'drledger', 'debitledger', 'accountdebited']) || '').trim();
+    const creditAcc = String(find(['creditaccount', 'crledger', 'creditledger', 'accountcredited']) || '').trim();
+    const ledgerName = String(find(['ledgername', 'accountname', 'accounthead', 'particulars']) || '').trim();
+    const sideRaw = String(find(['drcr', 'debitcredit', 'entrytype', 'side', 'isdeemedpositive']) || '').trim().toLowerCase();
+    const debitAmt = parseAmount(find(['debitamount', 'dramount', 'debitvalue', 'debit', 'dr']));
+    const creditAmt = parseAmount(find(['creditamount', 'cramount', 'creditvalue', 'credit', 'cr']));
+    const singleAmt = parseAmount(find(['amount', 'value', 'total', 'closingamount']));
+    const narration = String(find(['narration', 'description', 'remarks', 'memo']) || '').trim();
+    const reference = String(find(['reference', 'referenceno', 'refno', 'chequeno', 'instrumentno']) || '').trim();
+    const masterName = String(find(['ledgername', 'accountname', 'ledger', 'mastername']) || '').trim();
+    const masterParent = String(find(['tallyparentgroup', 'parentgroup', 'parent', 'group']) || '').trim();
+    const masterOpeningBalance = parseAmount(find(['openingbalance', 'openingbal', 'opbalance']));
+    const masterBalanceSide = String(find(['balancetype', 'drcr', 'balanceflag']) || '').trim().toLowerCase();
+    if (masterName && (masterParent || masterOpeningBalance > 0)) {
+      addLedger(masterName, masterBalanceSide.includes('cr') ? 'Cr' : 'Dr', masterParent || 'Unclassified — map before posting', masterOpeningBalance);
     }
+    if (!date || !vchNo) return;
 
-    // Register ledgers
-    if (debitAcc && !ledgersMap.has(debitAcc.toLowerCase())) {
-      ledgersMap.set(debitAcc.toLowerCase(), {
-        id: `leg-${ledgersMap.size + 1}`,
-        tallyName: debitAcc,
-        tallyParent: 'Current Assets',
-        openingBalance: 0,
-        balanceType: 'Dr',
-        confidence: 0,
-        matchType: 'unmapped',
-      });
-    }
-    if (creditAcc && !ledgersMap.has(creditAcc.toLowerCase())) {
-      ledgersMap.set(creditAcc.toLowerCase(), {
-        id: `leg-${ledgersMap.size + 1}`,
-        tallyName: creditAcc,
-        tallyParent: 'Current Liabilities',
-        openingBalance: 0,
-        balanceType: 'Cr',
-        confidence: 0,
-        matchType: 'unmapped',
-      });
-    }
-
-    // Build or group vouchers
-    const finalDebit = debitAmt || singleAmt;
-    const finalCredit = creditAmt || singleAmt;
-
-    const vKey = `${vchNo}-${formattedDate}`;
-    if (!vouchersMap.has(vKey)) {
-      vouchersMap.set(vKey, {
+    const key = `${vchNo.toLowerCase()}|${date}`;
+    let voucher = vouchersMap.get(key);
+    if (!voucher) {
+      voucher = {
         id: `vch-${vouchersMap.size + 1}`,
         sourceCompany: companyName,
         voucherNumber: vchNo,
         voucherType: vchType,
-        date: formattedDate,
+        date,
         narration,
-        totalDebit: finalDebit,
-        totalCredit: finalCredit,
-        isBalanced: Math.abs(finalDebit - finalCredit) < 0.05,
-        variance: Math.abs(finalDebit - finalCredit),
-        validationStatus: Math.abs(finalDebit - finalCredit) < 0.05 ? 'Valid' : 'Unbalanced',
-        entries: [
-          { id: `e-${idx}-1`, ledgerName: debitAcc || 'Debit Leg', amount: finalDebit, isDebit: true },
-          { id: `e-${idx}-2`, ledgerName: creditAcc || 'Credit Leg', amount: finalCredit, isDebit: false },
-        ],
-      });
+        reference: reference || undefined,
+        totalDebit: 0,
+        totalCredit: 0,
+        isBalanced: false,
+        variance: 0,
+        validationStatus: 'Unbalanced',
+        entries: [],
+      };
+      vouchersMap.set(key, voucher);
+    } else {
+      if (narration && !voucher.narration) voucher.narration = narration;
+      if (reference && !voucher.reference) voucher.reference = reference;
+    }
+
+    const addEntry = (name: string, amount: number, isDebit: boolean) => {
+      if (!name || amount <= 0) return;
+      addLedger(name, isDebit ? 'Dr' : 'Cr');
+      voucher!.entries.push({ id: `e-${idx}-${voucher!.entries.length + 1}`, ledgerName: name, amount, isDebit });
+      if (isDebit) voucher!.totalDebit += amount;
+      else voucher!.totalCredit += amount;
+    };
+
+    if (debitAcc && creditAcc) {
+      if (debitAmt > 0 || creditAmt > 0) {
+        addEntry(debitAcc, debitAmt, true);
+        addEntry(creditAcc, creditAmt, false);
+      } else if (singleAmt > 0) {
+        addEntry(debitAcc, singleAmt, true);
+        addEntry(creditAcc, singleAmt, false);
+      }
+    } else if (ledgerName && (debitAmt > 0 || creditAmt > 0 || singleAmt > 0)) {
+      if (debitAmt > 0 || creditAmt > 0) {
+        addEntry(ledgerName, debitAmt, true);
+        addEntry(ledgerName, creditAmt, false);
+      } else {
+        const isDebit = ['dr', 'debit', 'yes', 'true', '1'].includes(sideRaw) || sideRaw.includes('debit');
+        const isCredit = ['cr', 'credit', 'no', 'false', '0'].includes(sideRaw) || sideRaw.includes('credit');
+        if (isDebit) addEntry(ledgerName, singleAmt, true);
+        else if (isCredit) addEntry(ledgerName, singleAmt, false);
+      }
     }
   });
 
-  return {
-    ledgers: Array.from(ledgersMap.values()),
-    vouchers: Array.from(vouchersMap.values()),
-  };
+  const vouchers = Array.from(vouchersMap.values()).map(voucher => {
+    const debit = Math.round(voucher.totalDebit * 100) / 100;
+    const credit = Math.round(voucher.totalCredit * 100) / 100;
+    const variance = Math.round(Math.abs(debit - credit) * 100) / 100;
+    const balanced = voucher.entries.length >= 2 && debit > 0 && variance < 0.05;
+    return {
+      ...voucher,
+      totalDebit: debit,
+      totalCredit: credit,
+      variance,
+      isBalanced: balanced,
+      validationStatus: balanced ? 'Valid' as const : 'Unbalanced' as const,
+      validationMessage: balanced ? undefined : 'Excel voucher rows are incomplete or debit and credit totals do not balance.',
+    };
+  });
+
+  return { ledgers: Array.from(ledgersMap.values()), vouchers };
 }
 
 /**
@@ -529,7 +589,7 @@ export function autoMapTallyLedgers(
     // 2. Normalized Match (90% confidence)
     const normMatch = existingAccounts.find(a => {
       const normA = normalize(a.name);
-      return normA === normTally || normA.includes(normTally) || normTally.includes(normA);
+      return normA === normTally;
     });
     if (normMatch) {
       return {
@@ -542,36 +602,8 @@ export function autoMapTallyLedgers(
       };
     }
 
-    // 3. Category match based on Tally Parent
-    const parentLower = (tLedger.tallyParent || '').toLowerCase();
-    if (parentLower.includes('bank') || normTally.includes('sbi') || normTally.includes('pnb') || normTally.includes('hdfc')) {
-      const bankHead = existingAccounts.find(a => a.code === '1020') || existingAccounts.find(a => a.subCategory.includes('Bank'));
-      if (bankHead) {
-        return {
-          ...tLedger,
-          mappedAccountId: bankHead.id,
-          mappedAccountName: bankHead.name,
-          mappedAccountCode: bankHead.code,
-          confidence: 75,
-          matchType: 'category',
-        };
-      }
-    }
-
-    if (parentLower.includes('cash') || normTally.includes('cash')) {
-      const cashHead = existingAccounts.find(a => a.code === '1010');
-      if (cashHead) {
-        return {
-          ...tLedger,
-          mappedAccountId: cashHead.id,
-          mappedAccountName: cashHead.name,
-          mappedAccountCode: cashHead.code,
-          confidence: 85,
-          matchType: 'category',
-        };
-      }
-    }
-
+    // Do not guess bank or cash mappings by category. Multiple bank accounts may exist;
+    // an uncertain match must be mapped manually to prevent posting to the wrong account.
     return {
       ...tLedger,
       confidence: 0,
@@ -641,7 +673,7 @@ export function validateTallyVouchers(
     // Check mapped accounts
     const hasUnmapped = v.entries.some(e => {
       const mapping = ledgerMap.get(e.ledgerName.toLowerCase());
-      return !mapping || !mapping.mappedAccountId;
+      return !mapping || (!mapping.mappedAccountId && !mapping.isNewAccountProposed);
     });
 
     if (hasUnmapped) {
@@ -704,120 +736,188 @@ export async function commitTallyImportBatch({
   currentBranchId?: string;
   currentUserName?: string;
   importMode?: 'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH';
-}): Promise<{
-  success: boolean;
-  batchId: string;
-  postedCount: number;
-  message: string;
-}> {
-  const batchId = `TBATCH-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
+}): Promise<{ success: boolean; batchId: string; postedCount: number; message: string }> {
+  const batchId = 'TBATCH-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
   const currentAccounts = getStoredAccounts();
   const currentDayBook = getStoredDayBook();
   const currentJVs = getStoredJournalVouchers();
+  const incomingKeys = new Set<string>();
+  const vouchersToPost = importMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
 
-  // 1. Process proposed new accounts if any
-  const updatedAccounts = [...currentAccounts];
-  ledgers.forEach(l => {
-    if (l.isNewAccountProposed && !updatedAccounts.some(a => a.name.toLowerCase() === l.tallyName.toLowerCase())) {
-      const nextCode = String(4100 + updatedAccounts.length);
-      updatedAccounts.push({
-        id: `acc-tally-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        code: nextCode,
-        name: l.tallyName,
-        category: l.tallyParent.toLowerCase().includes('income') ? 'Income' 
-          : l.tallyParent.toLowerCase().includes('asset') ? 'Asset'
-          : l.tallyParent.toLowerCase().includes('liabilit') ? 'Liability' : 'Expense',
-        subCategory: l.tallyParent || 'Tally Masters',
-        openingBalance: importMode !== 'HISTORICAL_TRANSACTIONS' ? l.openingBalance : 0,
-        balanceType: l.balanceType,
-        currentBalance: importMode !== 'HISTORICAL_TRANSACTIONS' ? l.openingBalance : 0,
-        isActive: true,
-        createdAt: new Date().toISOString().slice(0, 10),
-      });
-    } else if (importMode === 'OPENING_BALANCES_ONLY' || importMode === 'BOTH') {
-      const existing = updatedAccounts.find(a => a.id === l.mappedAccountId);
-      if (existing && l.openingBalance > 0) {
-        existing.openingBalance = l.openingBalance;
-        existing.balanceType = l.balanceType;
+  // Stop before writing anything if a valid row is malformed or duplicated.
+  for (const voucher of vouchersToPost) {
+    const key = voucher.voucherNumber.trim().toLowerCase() + '|' + voucher.date;
+    if (incomingKeys.has(key)) {
+      return { success: false, batchId, postedCount: 0, message: 'Import stopped: duplicate voucher ' + voucher.voucherNumber + ' occurs more than once in this file.' };
+    }
+    incomingKeys.add(key);
+    const existingJV = currentJVs.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
+    const existingDayBook = currentDayBook.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
+    if (existingJV || existingDayBook) {
+      return { success: false, batchId, postedCount: 0, message: 'Import stopped: voucher ' + voucher.voucherNumber + ' on ' + voucher.date + ' already exists in SGPC records.' };
+    }
+    if (!voucher.isBalanced || Math.abs(voucher.totalDebit - voucher.totalCredit) >= 0.05 || voucher.entries.length < 2 || voucher.totalDebit <= 0) {
+      return { success: false, batchId, postedCount: 0, message: 'Import stopped: voucher ' + voucher.voucherNumber + ' is not a valid balanced double-entry voucher.' };
+    }
+  }
+
+  const updatedAccounts = currentAccounts.map(account => ({ ...account }));
+  const createdAccountIds: string[] = [];
+  const inferCategory = (parent: string, name: string): AccountHead['category'] => {
+    const text = (parent + ' ' + name).toLowerCase();
+    if (/capital|equity|reserve|retained earnings/.test(text)) return 'Equity';
+    if (/income|revenue|sales|grant|donation|offering|fee collection/.test(text)) return 'Income';
+    if (/expense|purchase|cost|salary|wages|rent|repair|utility/.test(text)) return 'Expense';
+    if (/liabilit|creditor|payable|loan|deposit|duties/.test(text)) return 'Liability';
+    return 'Asset';
+  };
+
+  // Resolve existing mappings and proposed new heads without guessing a fallback account.
+  const resolvedLedgers = ledgers.map(ledger => {
+    if (ledger.mappedAccountId) {
+      const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
+      if (account) return { ...ledger, mappedAccountId: account.id, mappedAccountName: account.name, mappedAccountCode: account.code };
+    }
+    if (!ledger.isNewAccountProposed) return ledger;
+    const existing = updatedAccounts.find(item => item.name.trim().toLowerCase() === ledger.tallyName.trim().toLowerCase());
+    if (existing) return { ...ledger, mappedAccountId: existing.id, mappedAccountName: existing.name, mappedAccountCode: existing.code };
+    const usedCodes = new Set(updatedAccounts.map(item => item.code));
+    let nextCode = 4100;
+    while (usedCodes.has(String(nextCode))) nextCode += 1;
+    const openingBalance = importMode === 'HISTORICAL_TRANSACTIONS' ? 0 : Math.abs(ledger.openingBalance || 0);
+    const account: AccountHead = {
+      id: 'acc-tally-' + batchId + '-' + (createdAccountIds.length + 1),
+      code: String(nextCode),
+      name: ledger.tallyName.trim(),
+      category: inferCategory(ledger.tallyParent, ledger.tallyName),
+      subCategory: ledger.tallyParent || 'Tally Masters',
+      openingBalance,
+      openingBalanceType: ledger.balanceType,
+      balanceType: ledger.balanceType,
+      currentBalance: openingBalance,
+      description: 'Imported from Tally company ' + companyName,
+      isActive: true,
+      branchId: currentBranchId,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    updatedAccounts.push(account);
+    createdAccountIds.push(account.id);
+    return { ...ledger, mappedAccountId: account.id, mappedAccountName: account.name, mappedAccountCode: account.code };
+  });
+
+  const openingBalanceSnapshots: NonNullable<TallyImportBatch['openingBalanceSnapshots']> = [];
+  const touchedAccountIds = new Set<string>();
+  if (importMode === 'OPENING_BALANCES_ONLY' || importMode === 'BOTH') {
+    for (const ledger of resolvedLedgers) {
+      if (!ledger.mappedAccountId || !(ledger.openingBalance > 0)) continue;
+      const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
+      if (!account) return { success: false, batchId, postedCount: 0, message: 'Opening balance import stopped: account mapping for "' + ledger.tallyName + '" no longer exists.' };
+      const before = currentAccounts.find(item => item.id === account.id);
+      if (before) {
+        const differs = Math.abs(before.openingBalance - ledger.openingBalance) > 0.009;
+        const hasActivity =
+          Math.abs(before.currentBalance - before.openingBalance) > 0.009 ||
+          currentJVs.some(voucher => voucher.entries.some(entry => entry.accountId === before.id)) ||
+          currentDayBook.some(entry => entry.debitAccount.trim().toLowerCase() === before.name.trim().toLowerCase() || entry.creditAccount.trim().toLowerCase() === before.name.trim().toLowerCase());
+        if (differs && (before.openingBalance !== 0 || hasActivity)) {
+          return { success: false, batchId, postedCount: 0, message: 'Opening balance conflict for "' + before.name + '". Reconcile the existing balance before importing; no records were changed.' };
+        }
+        if (differs) touchedAccountIds.add(before.id);
       }
+      account.openingBalance = Math.abs(ledger.openingBalance);
+      account.openingBalanceType = ledger.balanceType;
+      if (before && hasActivity) {
+        // Opening balance matches the source, but current balance already includes posted activity.
+        account.balanceType = before.balanceType;
+        account.currentBalance = before.currentBalance;
+      } else {
+        account.balanceType = ledger.balanceType;
+        account.currentBalance = Math.abs(ledger.openingBalance);
+      }
+    }
+  }
+
+  const ledgerByName = new Map<string, ParsedTallyLedger>(
+    resolvedLedgers.map(ledger => [ledger.tallyName.trim().toLowerCase(), ledger] as const)
+  );
+  const newJVs: JournalVoucher[] = [];
+  for (const voucher of vouchersToPost) {
+    const entries: JournalVoucherEntry[] = [];
+    for (const [index, line] of voucher.entries.entries()) {
+      const ledger = ledgerByName.get(line.ledgerName.trim().toLowerCase());
+      const account = ledger?.mappedAccountId ? updatedAccounts.find(item => item.id === ledger.mappedAccountId) : undefined;
+      if (!account) {
+        return { success: false, batchId, postedCount: 0, message: 'Import stopped: "' + line.ledgerName + '" in voucher ' + voucher.voucherNumber + ' is not mapped to a Chart of Accounts account. No records were saved.' };
+      }
+      entries.push({
+        id: 'tentry-' + batchId + '-' + voucher.id + '-' + index,
+        accountId: account.id,
+        accountName: account.name,
+        accountCode: account.code,
+        debit: line.isDebit ? line.amount : 0,
+        credit: line.isDebit ? 0 : line.amount,
+        particulars: line.ledgerName,
+      });
+      touchedAccountIds.add(account.id);
+    }
+    const debit = entries.reduce((sum, entry) => sum + entry.debit, 0);
+    const credit = entries.reduce((sum, entry) => sum + entry.credit, 0);
+    if (debit <= 0 || Math.abs(debit - credit) >= 0.05) {
+      return { success: false, batchId, postedCount: 0, message: 'Import stopped: mapped debit and credit totals for ' + voucher.voucherNumber + ' do not balance. No records were saved.' };
+    }
+    newJVs.push({
+      id: 'tjv-' + batchId + '-' + voucher.id,
+      voucherNumber: voucher.voucherNumber,
+      date: voucher.date,
+      referenceNumber: voucher.reference || 'TALLY:' + voucher.voucherNumber,
+      narration: '[Tally ' + voucher.voucherType + ' | ' + companyName + '] ' + (voucher.narration || voucher.voucherType + ' ' + voucher.voucherNumber),
+      entries,
+      totalDebit: Math.round(debit * 100) / 100,
+      totalCredit: Math.round(credit * 100) / 100,
+      status: 'Posted',
+      preparedBy: currentUserName || 'Tally Import Hub',
+      branchId: currentBranchId,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  // Snapshot only accounts affected by this batch, before applying any imported activity.
+  currentAccounts.forEach(account => {
+    if (touchedAccountIds.has(account.id)) {
+      openingBalanceSnapshots.push({
+        accountId: account.id,
+        openingBalance: account.openingBalance,
+        openingBalanceType: account.openingBalanceType,
+        balanceType: account.balanceType,
+        currentBalance: account.currentBalance,
+      });
     }
   });
 
+  // Apply posted voucher movements using each account's normal balance side.
+  const deltas = new Map<string, number>();
+  newJVs.forEach(voucher => voucher.entries.forEach(entry => {
+    const account = updatedAccounts.find(item => item.id === entry.accountId);
+    if (!account) return;
+    const debitNormal = account.category === 'Asset' || account.category === 'Expense';
+    const delta = debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit;
+    deltas.set(account.id, (deltas.get(account.id) || 0) + delta);
+  }));
+  updatedAccounts.forEach(account => {
+    if (!deltas.has(account.id)) return;
+    const debitNormal = account.category === 'Asset' || account.category === 'Expense';
+    const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+    const signedCurrent = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+    const next = signedCurrent + (deltas.get(account.id) || 0);
+    account.balanceType = next >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr');
+    account.currentBalance = Math.abs(next);
+  });
+
+  // Commit only after validation and account mapping succeed. Tally posts as Journal Vouchers only.
   saveStoredAccounts(updatedAccounts);
+  if (newJVs.length) saveStoredJournalVouchers([...currentJVs, ...newJVs]);
 
-  // 2. Post Vouchers
-  const newDayBookEntries: DayBookEntry[] = [];
-  const newJVs: JournalVoucher[] = [];
-  let postedCount = 0;
-
-  if (importMode !== 'OPENING_BALANCES_ONLY') {
-    const validVouchers = vouchers.filter(v => v.validationStatus === 'Valid' || v.validationStatus === 'Period Warning');
-
-    for (const v of validVouchers) {
-      postedCount++;
-      const isBankOrCash = v.voucherType === 'Receipt' || v.voucherType === 'Payment' || v.voucherType === 'Contra';
-
-      // Always create Journal Voucher record
-      const jvEntries: JournalVoucherEntry[] = v.entries.map((e, idx) => {
-        const mappedAcc = updatedAccounts.find(a => a.name.toLowerCase() === e.ledgerName.toLowerCase() || a.id === ledgers.find(l => l.tallyName.toLowerCase() === e.ledgerName.toLowerCase())?.mappedAccountId) || updatedAccounts[0];
-        return {
-          id: `tentry-${v.id}-${idx}`,
-          accountId: mappedAcc.id,
-          accountName: mappedAcc.name,
-          accountCode: mappedAcc.code,
-          debit: e.isDebit ? e.amount : 0,
-          credit: !e.isDebit ? e.amount : 0,
-          particulars: `${e.ledgerName} (${v.voucherType})`,
-        };
-      });
-
-      newJVs.push({
-        id: `tjv-${batchId}-${v.id}`,
-        voucherNumber: v.voucherNumber,
-        date: v.date,
-        referenceNumber: v.reference || `TALLY:${v.voucherNumber}`,
-        narration: `[Tally Import: ${companyName}] ${v.narration}`,
-        entries: jvEntries,
-        totalDebit: v.totalDebit,
-        totalCredit: v.totalCredit,
-        status: 'Posted',
-        preparedBy: currentUserName || 'Tally Import Hub',
-        branchId: currentBranchId || undefined,
-        createdAt: new Date().toISOString(),
-      });
-
-      // If it's a cash/bank transaction, also record into DayBook
-      if (isBankOrCash && v.entries.length >= 2) {
-        const debitLeg = v.entries.find(e => e.isDebit) || v.entries[0];
-        const creditLeg = v.entries.find(e => !e.isDebit) || v.entries[1];
-
-        newDayBookEntries.push({
-          id: `tdb-${batchId}-${v.id}`,
-          date: v.date,
-          time: '12:00:00',
-          voucherNumber: v.voucherNumber,
-          voucherNo: v.voucherNumber,
-          voucherType: v.voucherType === 'Receipt' ? 'Receipt' : v.voucherType === 'Payment' ? 'Payment' : 'Contra',
-          type: v.voucherType === 'Receipt' ? 'Receipt' : v.voucherType === 'Payment' ? 'Payment' : 'Contra',
-          debitAccount: debitLeg.ledgerName,
-          creditAccount: creditLeg.ledgerName,
-          accountHead: debitLeg.ledgerName,
-          particulars: `[Tally Import: ${companyName}] ${v.narration}`,
-          paymentMode: debitLeg.ledgerName.toLowerCase().includes('cash') || creditLeg.ledgerName.toLowerCase().includes('cash') ? 'Cash' : 'Bank',
-          chequeOrRefNo: v.reference || v.voucherNumber,
-          amount: v.totalDebit,
-          sourceType: 'voucher',
-          sourceId: batchId,
-          branchId: currentBranchId || undefined,
-        });
-      }
-    }
-
-    saveStoredJournalVouchers([...currentJVs, ...newJVs]);
-    saveStoredDayBook([...currentDayBook, ...newDayBookEntries]);
-  }
-
-  // 3. Save Batch Log for Full Rollback Capability
+  const postedCount = newJVs.length;
   const newBatch: TallyImportBatch = {
     id: batchId,
     importedAt: new Date().toISOString(),
@@ -830,59 +930,68 @@ export async function commitTallyImportBatch({
     totalVouchersCount: vouchers.length,
     postedVouchersCount: postedCount,
     quarantinedCount: vouchers.length - postedCount,
-    totalDebitSum: vouchers.reduce((s, v) => s + v.totalDebit, 0),
-    totalCreditSum: vouchers.reduce((s, v) => s + v.totalCredit, 0),
+    totalDebitSum: newJVs.reduce((sum, voucher) => sum + voucher.totalDebit, 0),
+    totalCreditSum: newJVs.reduce((sum, voucher) => sum + voucher.totalCredit, 0),
     status: 'Active',
+    createdAccountIds,
+    openingBalanceSnapshots,
   };
-
-  const batches = getStoredTallyBatches();
-  saveStoredTallyBatches([newBatch, ...batches]);
-
+  saveStoredTallyBatches([newBatch, ...getStoredTallyBatches()]);
   return {
     success: true,
     batchId,
     postedCount,
-    message: `Batch ${batchId} posted successfully with ${postedCount} vouchers committed to General Ledger & DayBook.`,
+    message: 'Batch ' + batchId + ' posted ' + postedCount + ' balanced Journal Vouchers. Receipt, Payment, and Contra Day Book records were not created. ' + (vouchers.length - postedCount) + ' rows were quarantined for review.',
   };
 }
 
 /**
  * 7. Safe Rollback of an Imported Tally Batch
  */
-export function rollbackTallyImportBatch(batchId: string, userName?: string): {
-  success: boolean;
-  message: string;
-} {
+export function rollbackTallyImportBatch(batchId: string, userName?: string): { success: boolean; message: string } {
   const currentDayBook = getStoredDayBook();
   const currentJVs = getStoredJournalVouchers();
   const batches = getStoredTallyBatches();
+  const targetBatch = batches.find(batch => batch.id === batchId);
+  if (!targetBatch) return { success: false, message: 'Batch not found.' };
+  if (targetBatch.status === 'Rolled Back') return { success: false, message: 'Batch has already been rolled back.' };
 
-  const targetBatch = batches.find(b => b.id === batchId);
-  if (!targetBatch) {
-    return { success: false, message: 'Batch not found.' };
-  }
-  if (targetBatch.status === 'Rolled Back') {
-    return { success: false, message: 'Batch has already been rolled back.' };
+  const filteredDayBook = currentDayBook.filter(entry => entry.sourceId !== batchId && !entry.id.includes(batchId));
+  const filteredJVs = currentJVs.filter(voucher => !voucher.id.includes(batchId) && !voucher.referenceNumber?.includes(batchId));
+  const snapshotIds = new Set([...(targetBatch.openingBalanceSnapshots?.map(snapshot => snapshot.accountId) || []), ...(targetBatch.createdAccountIds || [])]);
+  const laterJV = filteredJVs.some(voucher =>
+    new Date(voucher.createdAt).getTime() > new Date(targetBatch.importedAt).getTime() &&
+    voucher.entries.some(entry => snapshotIds.has(entry.accountId))
+  );
+  const importDate = targetBatch.importedAt.slice(0, 10);
+  const accountsBeforeRollback = getStoredAccounts();
+  const laterDayBook = filteredDayBook.some(entry => entry.date >= importDate && accountsBeforeRollback.some(account =>
+    snapshotIds.has(account.id) && (entry.debitAccount === account.name || entry.creditAccount === account.name)
+  ));
+  if (laterJV || laterDayBook) {
+    return { success: false, message: 'Rollback blocked: later accounting activity uses accounts changed by this batch. Reverse or reconcile later entries first to avoid overwriting balances.' };
   }
 
-  // Clean DayBook entries belonging exclusively to this batch
-  const filteredDayBook = currentDayBook.filter(d => d.sourceId !== batchId && !d.id.includes(batchId));
+  const restoredAccounts = accountsBeforeRollback
+    .filter(account => {
+      if (!targetBatch.createdAccountIds?.includes(account.id)) return true;
+      const usedByJV = filteredJVs.some(voucher => voucher.entries.some(entry => entry.accountId === account.id));
+      const usedByDayBook = filteredDayBook.some(entry => entry.debitAccount === account.name || entry.creditAccount === account.name);
+      return usedByJV || usedByDayBook;
+    })
+    .map(account => {
+      const snapshot = targetBatch.openingBalanceSnapshots?.find(item => item.accountId === account.id);
+      return snapshot ? { ...account, openingBalance: snapshot.openingBalance, openingBalanceType: snapshot.openingBalanceType, balanceType: snapshot.balanceType, currentBalance: snapshot.currentBalance } : account;
+    });
+
   saveStoredDayBook(filteredDayBook);
-
-  // Clean Journal Vouchers belonging exclusively to this batch
-  const filteredJVs = currentJVs.filter(j => !j.id.includes(batchId) && !j.referenceNumber?.includes(batchId));
   saveStoredJournalVouchers(filteredJVs);
-
-  // Update Batch record
+  saveStoredAccounts(restoredAccounts);
   targetBatch.status = 'Rolled Back';
   targetBatch.rolledBackAt = new Date().toISOString();
   targetBatch.rolledBackBy = userName || 'Admin Auditor';
   saveStoredTallyBatches(batches);
-
-  return {
-    success: true,
-    message: `Batch ${batchId} successfully rolled back. Reverted ${targetBatch.postedVouchersCount} vouchers cleanly without touching existing transactions.`,
-  };
+  return { success: true, message: 'Batch ' + batchId + ' rolled back; imported Journal Vouchers were removed and affected account balances restored.' };
 }
 
 /**

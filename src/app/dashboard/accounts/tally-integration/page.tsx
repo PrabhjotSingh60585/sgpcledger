@@ -376,7 +376,7 @@ export default function TallyIntegrationPage() {
         setImportStep(5);
         toast({
           title: 'Batch Posted Successfully! 🟢',
-          description: `${res.postedCount} vouchers committed to General Ledger & DayBook.`,
+          description: `${res.postedCount} balanced Journal Vouchers posted to General Ledger. Receipt, Payment and Contra Day Book entries are not created by Tally import.`,
         });
       } else {
         toast({

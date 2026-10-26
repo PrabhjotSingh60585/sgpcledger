@@ -28,7 +28,8 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { JournalVoucher, JournalVoucherEntry } from '@/lib/types';
-import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
+import { useData } from '@/context/data-context';
+import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -38,7 +39,10 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function JournalVouchersPage() {
   const { toast } = useToast();
-  const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
+  const { currentUser, currentBranchId } = useData();
+  const [localVouchers, setLocalVouchers] = useState<JournalVoucher[]>([]);
+  const [serverVouchers, setServerVouchers] = useState<JournalVoucher[]>([]);
+  const vouchers = useMemo(() => [...serverVouchers, ...localVouchers], [serverVouchers, localVouchers]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -56,13 +60,88 @@ export default function JournalVouchersPage() {
   ]);
 
   useEffect(() => {
-    setVouchers(getStoredJournalVouchers());
+    setLocalVouchers(getStoredJournalVouchers());
   }, []);
 
+  // Server-posted entries are the authoritative accounting feed. They are displayed
+  // here as read-only vouchers; legacy localStorage vouchers remain separate.
+  useEffect(() => {
+    let cancelled = false;
+    const loadServerVouchers = async () => {
+      if (!currentUser) {
+        setServerVouchers([]);
+        return;
+      }
+      try {
+        const token = await currentUser.getIdToken();
+        const branchQuery = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}&limit=500` : '?limit=500';
+        const response = await fetch(`/api/accounting/post${branchQuery}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.entries)) {
+          throw new Error(result.error || 'Unable to load server-posted accounting journals.');
+        }
+        const mapped: JournalVoucher[] = result.entries.map((journal: any) => ({
+          id: `server-jv:${String(journal.id || journal.eventId || '')}`,
+          voucherNumber: `ACC-${String(journal.sourceModule || 'JOURNAL').toUpperCase()}-${String(journal.id || journal.eventId || '').slice(0, 12)}`,
+          date: String(journal.accountingDate || ''),
+          referenceNumber: String(journal.sourceRecordId || ''),
+          narration: String(journal.narration || ''),
+          entries: (Array.isArray(journal.lines) ? journal.lines : []).map((line: any, index: number) => {
+            const account = accounts.find(item => item.id === String(line.accountId || ''));
+            return {
+              id: String(line.lineNo || index + 1),
+              accountId: String(line.accountId || ''),
+              accountName: account?.name || String(line.accountId || 'Unmapped account'),
+              accountCode: account?.code || '',
+              debit: Number(line.debit || 0),
+              credit: Number(line.credit || 0),
+              particulars: String(line.narration || journal.narration || ''),
+            };
+          }),
+          totalDebit: Number(journal.totalDebit || 0),
+          totalCredit: Number(journal.totalCredit || 0),
+          status: 'Posted',
+          preparedBy: String(journal.postedBy || 'Accounting service'),
+          branchId: String(journal.branchId || ''),
+          createdAt: String(journal.postedAt || journal.createdAt || ''),
+        }));
+        if (!cancelled) setServerVouchers(mapped);
+      } catch (error) {
+        if (!cancelled) {
+          setServerVouchers([]);
+          console.error('[Journal Vouchers] Server journal feed unavailable', error);
+        }
+      }
+    };
+    void loadServerVouchers();
+    return () => { cancelled = true; };
+  }, [currentUser, currentBranchId, accounts]);
+
   const handleSave = (updated: JournalVoucher[]) => {
-    setVouchers(updated);
-    saveStoredJournalVouchers(updated);
+    const onlyLocal = updated.filter(voucher => !String(voucher.id || '').startsWith('server-jv:'));
+    setLocalVouchers(onlyLocal);
+    saveStoredJournalVouchers(onlyLocal);
   };
+
+  const applyVoucherToBalances = (source: typeof accounts, voucher: JournalVoucher, direction: 1 | -1) =>
+    source.map(account => {
+      const debitNormal = account.category === 'Asset' || account.category === 'Expense';
+      const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+      const delta = voucher.entries
+        .filter(entry => entry.accountId === account.id)
+        .reduce((sum, entry) => sum + (debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit), 0);
+      if (!delta) return account;
+      const nextNormalBalance = currentNormalBalance + delta * direction;
+      return {
+        ...account,
+        currentBalance: Math.abs(nextNormalBalance),
+        balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      };
+    });
 
   const totalDebit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0), [lines]);
   const totalCredit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0), [lines]);
@@ -156,6 +235,7 @@ export default function JournalVouchersPage() {
 
     const updated = [newVoucher, ...vouchers];
     handleSave(updated);
+    saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), newVoucher, 1));
     toast({ title: 'Voucher Posted', description: `${nextVchNumber} posted successfully in double-entry ledger.` });
     setIsCreateOpen(false);
 
@@ -170,11 +250,56 @@ export default function JournalVouchersPage() {
   };
 
   const handleDelete = (id: string, vchNo: string) => {
-    if (confirm(`Are you sure you want to void / delete ${vchNo}?`)) {
-      const updated = vouchers.filter(v => v.id !== id);
-      handleSave(updated);
-      toast({ title: 'Voucher Deleted', description: `${vchNo} has been removed.` });
+    if (String(id).startsWith('server-jv:')) {
+      toast({ variant: 'destructive', title: 'Server Journal Is Read-Only', description: 'Server-posted accounting journals cannot be voided from the legacy voucher screen. Use the audited reversal workflow.' });
+      return;
     }
+    const target = vouchers.find(v => v.id === id);
+    if (!target) return;
+    if (target.status === 'Voided') {
+      toast({ variant: 'destructive', title: 'Already Voided', description: 'This voucher has already been voided and cannot be changed again.' });
+      return;
+    }
+    const isPosted = target.status !== 'Draft';
+    const message = isPosted
+      ? `Void ${vchNo} by creating a permanent reversal? The original voucher will remain in the audit trail.`
+      : `Delete draft ${vchNo}? Drafts have no posted ledger effect.`;
+    if (!confirm(message)) return;
+
+    if (!isPosted) {
+      handleSave(vouchers.filter(v => v.id !== id));
+      toast({ title: 'Draft Deleted', description: `${vchNo} draft removed.` });
+      return;
+    }
+
+    const reversalId = `jv-reversal-${target.id}`;
+    if (vouchers.some(v => v.id === reversalId)) {
+      toast({ variant: 'destructive', title: 'Reversal Already Exists', description: 'A reversal for this voucher is already recorded.' });
+      return;
+    }
+    const reversal: JournalVoucher = {
+      ...target,
+      id: reversalId,
+      voucherNumber: `JV-REV-${target.voucherNumber}`,
+      referenceNumber: target.voucherNumber,
+      narration: `Reversal of ${target.voucherNumber}: ${target.narration}`,
+      entries: target.entries.map((line, index) => ({
+        ...line,
+        id: `rev-${index + 1}-${line.id}`,
+        debit: Number(line.credit || 0),
+        credit: Number(line.debit || 0),
+        particulars: `Reversal: ${line.particulars || target.narration}`,
+      })),
+      status: 'Posted',
+      preparedBy: 'System Reversal',
+      createdAt: new Date().toISOString(),
+    };
+    const voidedOriginal: JournalVoucher = { ...target, status: 'Voided' };
+    handleSave([reversal, ...vouchers.map(v => v.id === id ? voidedOriginal : v)]);
+    // Apply the reversal once to the legacy balance cache. The original and its
+    // reversal remain visible in the register, so reports can audit the net-zero pair.
+    saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), target, -1));
+    toast({ title: 'Voucher Reversed', description: `${vchNo} retained as voided; ${reversal.voucherNumber} records the reversing entry.` });
   };
 
   const filteredVouchers = useMemo(() => {
