@@ -168,13 +168,14 @@ export default function AccountsReportsPage() {
     if (!selectedAccount) return [];
     const debitNormal = selectedAccount.category === 'Asset' || selectedAccount.category === 'Expense';
     const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
-    const signedOpening = selectedAccount.balanceType === normalSide ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
+    const openingSide = selectedAccount.openingBalanceType || selectedAccount.balanceType;
+    const signedOpening = openingSide === normalSide ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
     const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [{
       date: fy.startDate,
       vchNo: 'OP-BAL',
       particulars: 'Opening Balance B/F',
-      debit: selectedAccount.balanceType === 'Dr' ? selectedAccount.openingBalance : 0,
-      credit: selectedAccount.balanceType === 'Cr' ? selectedAccount.openingBalance : 0,
+      debit: openingSide === 'Dr' ? selectedAccount.openingBalance : 0,
+      credit: openingSide === 'Cr' ? selectedAccount.openingBalance : 0,
       balance: selectedAccount.openingBalance,
       order: -1,
     }];
