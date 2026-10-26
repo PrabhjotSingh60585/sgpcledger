@@ -2286,7 +2286,7 @@ export type JournalVoucher = {
   entries: JournalVoucherEntry[];
   totalDebit: number;
   totalCredit: number;
-  status: 'Draft' | 'Posted' | 'Approved';
+  status: 'Draft' | 'Posted' | 'Approved' | 'Voided';
   preparedBy: string;
   approvedBy?: string;
   branchId?: string;
