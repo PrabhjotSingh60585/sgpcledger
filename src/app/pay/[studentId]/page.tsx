@@ -1166,18 +1166,18 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </div>
 
                       <div className="w-full mt-3 pt-3 border-t border-slate-200 flex items-center justify-center gap-1.5 text-[10px] text-slate-500 font-medium">
-                        <Shield className="h-3.5 w-3.                   <span>
-                            <strong>Direct Institutional Bank Settlement:</strong> NetBanking, IMPS, NEFT, Google Pay, PhonePe, and Paytm supported. Funds are credited directly into the trust bank account.
-                          </span>
-                        </div>
+                        <Shield className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Direct Bank Credit • Zero Surcharge</span>
                       </div>
-
-
-                    </div>
                     </div>
                   </div>
-
                   {pendingPaymentId && !submitted && (
+                    <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                      <strong>Payment status: checking automatically.</strong>
+                      <p className="mt-1">Return here after paying. The official receipt will appear when the bank confirms the credit. If you cancelled or payment failed, no receipt will be issued; without an authoritative gateway/bank failure callback, the status may remain pending until reconciliation checks complete.</p>
+                    </div>
+                  )}
+
                     <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
                       <strong>Payment status: checking automatically.</strong>
                       <p className="mt-1">Return here after paying. The official receipt will appear when the bank confirms the credit. If you cancelled or payment failed, no receipt will be issued; without an authoritative gateway/bank failure callback, the status may remain pending until reconciliation checks complete.</p>
