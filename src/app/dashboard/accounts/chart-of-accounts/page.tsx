@@ -213,7 +213,7 @@ export default function ChartOfAccountsPage() {
       toast({
         variant: 'destructive',
         title: 'Account Has Transaction History',
-        description: 'This account is referenced by existing accounting entries and cannot be deleted. Edit it and mark it inactive instead.',
+        description: 'This account is referenced by existing accounting entries and cannot be deleted. Keep it in the Chart of Accounts to preserve the audit trail.',
       });
       return;
     }
