@@ -399,6 +399,21 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     setAmount(val);
   };
 
+  const validateSelectedPaymentAmount = (numAmount: number) => {
+    if (paymentMode !== 'custom') return true;
+    if (!selectedFeeHeadIds.length) {
+      alert('Select at least one fee head for a custom payment.');
+      return false;
+    }
+    const selectedDue = computedFeeReport?.heads
+      .filter(head => selectedFeeHeadIds.includes(String(head.headId || head.headName)))
+      .reduce((sum, head) => sum + Math.max(0, head.balanceAmount), 0) || 0;
+    if (numAmount > selectedDue + 0.009) {
+      alert(`The custom amount cannot exceed the selected fee-head balance of ${INR(selectedDue)}.`);
+      return false;
+    }
+    return true;
+  };
   // Launch Razorpay Checkout Flow
   const handleRazorpayPayment = async () => {
     const numAmount = parseFloat(amount);
@@ -406,7 +421,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert('Please enter a valid fee amount.');
       return;
     }
-    if (!student) return;
+    if (!student || !validateSelectedPaymentAmount(numAmount)) return;
 
     setIsRazorpayProcessing(true);
     try {
@@ -640,6 +655,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert('Please enter a valid payment amount.');
       return;
     }
+    if (!validateSelectedPaymentAmount(numAmount)) return;
     setIsSubmitting(true);
     try {
       const paymentId = await savePendingBankPayment('upi', cleanUtr, numAmount);
@@ -675,6 +691,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert('Please enter a valid payment amount.');
       return;
     }
+    if (!validateSelectedPaymentAmount(numAmount)) return;
     setIsSubmitting(true);
     try {
       const paymentId = await savePendingBankPayment('sgpc', cleanUtr, numAmount);
@@ -706,6 +723,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert('Please enter a valid payment amount before paying.');
       return;
     }
+    if (!validateSelectedPaymentAmount(numAmount)) return;
     try {
       // Create a pending session before leaving for the UPI app so trusted
       // bank notifications can match this exact student, amount and fee-head split.
@@ -797,8 +815,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             <Badge className={receiptInfo.isInstantVerified ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-black uppercase" : "bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs font-black uppercase"}>
               {receiptInfo.isInstantVerified ? '⚡ Instant Auto-Verified' : '⏳ Pending Office Verification'}
             </Badge>
-            <h1 className="text-3xl font-black text-slate-900 mt-3">
-              {receiptInfo.isInstantVerified ? 'Payment Successful!' : 'Payment Logged!'}
+            <h1 className="text-3xl font-black text-slate-900 mt-3">              {receiptInfo.isInstantVerified ? 'Payment Successful!' : 'Payment Logged!'}
             </h1>
             <p className="text-slate-600 text-xs mt-1.5">
               {receiptInfo.isInstantVerified 
@@ -1197,7 +1214,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       <p className="mt-1">Return here after paying. The official receipt will appear when the bank confirms the credit. If you cancelled or payment failed, no receipt will be issued; without an authoritative gateway/bank failure callback, the status may remain pending until reconciliation checks complete.</p>
                     </div>
                   )}
-
               </TabsContent>
             )}
 
