@@ -471,6 +471,20 @@ export function AppSidebar() {
             color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
           },
           {
+            tab: 'notices',
+            href: `${executivePortalPath}?tab=notices`,
+            label: isPunjabi ? 'ਸਰਕਾਰੀ ਨੋਟਿਸ ਅਤੇ ਸਰਕੂਲਰ' : 'Notices & Circulars',
+            icon: Send,
+            color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800',
+          },
+          {
+            tab: 'compliance',
+            href: `${executivePortalPath}?tab=compliance`,
+            label: isPunjabi ? 'ਪਾਲਣਾ ਅਤੇ ਕਾਨੂੰਨੀ ਹਵਾਲੇ' : 'Compliance & Legal Referrals',
+            icon: ShieldAlert,
+            color: 'bg-gradient-to-br from-rose-500 via-red-600 to-rose-800',
+          },
+          {
             tab: 'records',
             href: `${executivePortalPath}?tab=records`,
             label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ' : 'Branch Records',
@@ -599,6 +613,7 @@ export function AppSidebar() {
     ...(isAdmin ? [{
       label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ' : 'BRANCH OVERSIGHT',
       items: [
+        { href: '/dashboard/auditor', label: isPunjabi ? 'ਆਡੀਟਰ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Auditor Control Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800' },
         { href: '/dashboard?tab=approvals', label: isPunjabi ? 'ਸ਼ਾਖਾ ਮਨਜ਼ੂਰੀਆਂ' : 'Branch Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800', notificationCount: pendingApprovalsCount },
         { href: '/dashboard?tab=data-access', label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ (ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ)' : 'Branch Records (Read Only)', icon: ClipboardList, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800' },
       ],

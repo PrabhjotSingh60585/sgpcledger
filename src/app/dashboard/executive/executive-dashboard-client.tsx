@@ -35,6 +35,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { OfficeNotesPanel } from '@/components/office/office-notes-panel';
+import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import {
   Building2,
@@ -59,6 +60,8 @@ import {
   XCircle,
   FileText,
   AlertTriangle,
+  ShieldAlert,
+  Send,
   GraduationCap,
   Banknote,
   PiggyBank,
@@ -136,7 +139,7 @@ export function ExecutiveDashboardClient() {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('ALL');
   const [selectedFy, setSelectedFy] = useState<string>(() => getFiscalYear());
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
-  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals' | 'office-notes' | 'records'>('financials');
+  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals' | 'office-notes' | 'records' | 'notices' | 'compliance'>('financials');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
 
   // Sync tabParam from URL query to corresponding mainTab and subTab
@@ -163,6 +166,10 @@ export function ExecutiveDashboardClient() {
       setFinancialSubTab('overview');
     } else if (tabParam === 'records') {
       setActiveMainTab('records');
+    } else if (tabParam === 'notices') {
+      setActiveMainTab('notices');
+    } else if (tabParam === 'compliance') {
+      setActiveMainTab('compliance');
     } else if (tabParam === 'dashboard') {
       setActiveMainTab('financials');
       setFinancialSubTab('overview');
@@ -752,7 +759,13 @@ export function ExecutiveDashboardClient() {
             <FileText className="h-4 w-4 mr-2" /> Office Notes
           </TabsTrigger>
           <TabsTrigger value="records" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
-            <Building2 className="h-4 w-4 mr-2" /> Branch Records
+            <Building2 className="h-4 w-4 mr-2" /> Branch & Individual Records
+          </TabsTrigger>
+          <TabsTrigger value="notices" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+            <Send className="h-4 w-4 mr-2" /> Notices & Circulars
+          </TabsTrigger>
+          <TabsTrigger value="compliance" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+            <AlertTriangle className="h-4 w-4 mr-2" /> Compliance & Legal Referrals
           </TabsTrigger>
         </TabsList>
 
@@ -1896,6 +1909,23 @@ export function ExecutiveDashboardClient() {
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="notices" className="space-y-6">
+          <Card className="border-sky-200 bg-sky-50/50">
+            <CardHeader><CardTitle className="flex items-center gap-2"><Send className="h-5 w-5 text-sky-700" /> Official Notices & Circulars</CardTitle><CardDescription>Use the institutional dispatch workflow to prepare, authorize, distribute and retain notices for relevant portal staff. Confirm recipient scope and approval before sending.</CardDescription></CardHeader>
+          </Card>
+          <DispatchClient />
+        </TabsContent>
+        <TabsContent value="compliance" className="space-y-6">
+          <Card className="border-rose-200 bg-rose-50/40">
+            <CardHeader><CardTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-rose-700" /> Compliance Review & Legal Referral</CardTitle><CardDescription>Record suspected irregularities, preserve source records and evidence, request explanations, and refer substantiated matters to the competent legal or disciplinary authority. A dashboard flag is not a finding of fraud and does not itself initiate legal proceedings.</CardDescription></CardHeader>
+            <CardContent className="grid gap-3 md:grid-cols-3">
+              <div className="rounded-xl border bg-background p-4"><p className="text-xs font-semibold text-muted-foreground">Returned / rejected workflow items</p><p className="mt-2 text-2xl font-black">{approvalRequests.filter((r: any) => ['Rejected', 'Sent Back'].includes(String(r.status || ''))).length}</p><p className="mt-1 text-xs text-muted-foreground">Review queue only; not a fraud determination.</p></div>
+              <div className="rounded-xl border bg-background p-4"><p className="text-xs font-semibold text-muted-foreground">Branches in current registry</p><p className="mt-2 text-2xl font-black">{branches.length}</p><p className="mt-1 text-xs text-muted-foreground">Use Branch Records to inspect institution or individual records.</p></div>
+              <div className="rounded-xl border bg-background p-4"><p className="text-xs font-semibold text-muted-foreground">Required safeguards</p><p className="mt-2 text-sm font-bold">Evidence · Notice · Reply · Review · Referral</p><p className="mt-1 text-xs text-muted-foreground">Keep an auditable chronology and give the subject a fair opportunity to respond.</p></div>
+            </CardContent>
+          </Card>
+          <Card><CardHeader><CardTitle>Recommended case handling</CardTitle><CardDescription>Do not edit or delete original financial records to conceal a discrepancy.</CardDescription></CardHeader><CardContent><ol className="list-decimal space-y-2 pl-5 text-sm"><li>Identify the exact branch, account, transaction, period and source reference.</li><li>Preserve the original record, attachments and change history.</li><li>Issue a show-cause / evidence request through the authorized notice workflow, with a reply deadline.</li><li>Review the response independently and document the reasoned finding.</li><li>Refer a substantiated matter to the competent legal, disciplinary or statutory authority; only authorized officials determine and commence legal action.</li></ol></CardContent></Card>
         </TabsContent>
         <TabsContent value="office-notes" className="space-y-6">
           <OfficeNotesPanel />
