@@ -419,87 +419,128 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
 } {
   const ledgersMap = new Map<string, ParsedTallyLedger>();
   const vouchersMap = new Map<string, ParsedTallyVoucher>();
-
-  const normalizeKey = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normalizeKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const parseAmount = (value: unknown) => {
+    const normalized = String(value ?? '').replace(/[₹,$,\s]/g, '').replace(/\(([^)]+)\)/, '-$1');
+    const number = Number(normalized);
+    return Number.isFinite(number) ? Math.abs(number) : 0;
+  };
+  const parseDate = (value: unknown) => {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const excelDate = XLSX.SSF.parse_date_code(value);
+      if (excelDate) return `${excelDate.y}-${String(excelDate.m).padStart(2, '0')}-${String(excelDate.d).padStart(2, '0')}`;
+    }
+    const raw = String(value ?? '').trim();
+    if (/^\d{8}$/.test(raw)) return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+    const parsed = raw ? new Date(raw) : new Date(NaN);
+    return !Number.isNaN(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : '';
+  };
+  const addLedger = (name: string, side: 'Dr' | 'Cr' = 'Dr') => {
+    const clean = name.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!ledgersMap.has(key)) {
+      ledgersMap.set(key, {
+        id: `leg-${ledgersMap.size + 1}`,
+        tallyName: clean,
+        tallyParent: 'Unclassified — map before posting',
+        openingBalance: 0,
+        balanceType: side,
+        confidence: 0,
+        matchType: 'unmapped',
+      });
+    }
+  };
 
   rows.forEach((row, idx) => {
-    // Detect row columns
     const find = (aliases: string[]) => {
-      const match = Object.keys(row).find(k => aliases.includes(normalizeKey(k)));
+      const match = Object.keys(row || {}).find(key => aliases.includes(normalizeKey(key)));
       return match ? row[match] : '';
     };
+    const date = parseDate(find(['date', 'voucherdate', 'entrydate', 'txndate']));
+    const vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'transactionid']) || '').trim();
+    const vchType = String(find(['vouchertype', 'type', 'vtype']) || 'Journal').trim();
+    const debitAcc = String(find(['debitaccount', 'drledger', 'debitledger', 'accountdebited']) || '').trim();
+    const creditAcc = String(find(['creditaccount', 'crledger', 'creditledger', 'accountcredited']) || '').trim();
+    const ledgerName = String(find(['ledgername', 'accountname', 'accounthead', 'particulars']) || '').trim();
+    const sideRaw = String(find(['drcr', 'debitcredit', 'entrytype', 'side', 'isdeemedpositive']) || '').trim().toLowerCase();
+    const debitAmt = parseAmount(find(['debitamount', 'dramount', 'debitvalue', 'dr']));
+    const creditAmt = parseAmount(find(['creditamount', 'cramount', 'creditvalue', 'cr']));
+    const singleAmt = parseAmount(find(['amount', 'value', 'total', 'closingamount']));
+    const narration = String(find(['narration', 'description', 'remarks', 'memo']) || '').trim();
+    const reference = String(find(['reference', 'referenceno', 'refno', 'chequeno', 'instrumentno']) || '').trim();
+    if (!date || !vchNo) return;
 
-    const dateRaw = String(find(['date', 'voucherdate', 'entrydate', 'txndate']) || '');
-    const vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'refno', 'ref']) || `IMP-${idx + 1}`);
-    const vchType = String(find(['vouchertype', 'type', 'vtype']) || 'Journal');
-    const debitAcc = String(find(['debitaccount', 'debit', 'drledger', 'particulars', 'accounthead']) || '');
-    const creditAcc = String(find(['creditaccount', 'credit', 'crledger']) || '');
-    const debitAmt = Math.abs(parseFloat(String(find(['debitamount', 'dramount', 'inflow', 'debit']) || '0')) || 0);
-    const creditAmt = Math.abs(parseFloat(String(find(['creditamount', 'cramount', 'outflow', 'credit']) || '0')) || 0);
-    const singleAmt = Math.abs(parseFloat(String(find(['amount', 'value', 'total']) || '0')) || 0);
-    const narration = String(find(['narration', 'particulars', 'description', 'remarks']) || 'Tally Imported Entry');
-
-    // Parse date
-    let formattedDate = new Date().toISOString().slice(0, 10);
-    if (dateRaw) {
-      const d = new Date(dateRaw);
-      if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
-    }
-
-    // Register ledgers
-    if (debitAcc && !ledgersMap.has(debitAcc.toLowerCase())) {
-      ledgersMap.set(debitAcc.toLowerCase(), {
-        id: `leg-${ledgersMap.size + 1}`,
-        tallyName: debitAcc,
-        tallyParent: 'Current Assets',
-        openingBalance: 0,
-        balanceType: 'Dr',
-        confidence: 0,
-        matchType: 'unmapped',
-      });
-    }
-    if (creditAcc && !ledgersMap.has(creditAcc.toLowerCase())) {
-      ledgersMap.set(creditAcc.toLowerCase(), {
-        id: `leg-${ledgersMap.size + 1}`,
-        tallyName: creditAcc,
-        tallyParent: 'Current Liabilities',
-        openingBalance: 0,
-        balanceType: 'Cr',
-        confidence: 0,
-        matchType: 'unmapped',
-      });
-    }
-
-    // Build or group vouchers
-    const finalDebit = debitAmt || singleAmt;
-    const finalCredit = creditAmt || singleAmt;
-
-    const vKey = `${vchNo}-${formattedDate}`;
-    if (!vouchersMap.has(vKey)) {
-      vouchersMap.set(vKey, {
+    const key = `${vchNo.toLowerCase()}|${date}`;
+    let voucher = vouchersMap.get(key);
+    if (!voucher) {
+      voucher = {
         id: `vch-${vouchersMap.size + 1}`,
         sourceCompany: companyName,
         voucherNumber: vchNo,
         voucherType: vchType,
-        date: formattedDate,
+        date,
         narration,
-        totalDebit: finalDebit,
-        totalCredit: finalCredit,
-        isBalanced: Math.abs(finalDebit - finalCredit) < 0.05,
-        variance: Math.abs(finalDebit - finalCredit),
-        validationStatus: Math.abs(finalDebit - finalCredit) < 0.05 ? 'Valid' : 'Unbalanced',
-        entries: [
-          { id: `e-${idx}-1`, ledgerName: debitAcc || 'Debit Leg', amount: finalDebit, isDebit: true },
-          { id: `e-${idx}-2`, ledgerName: creditAcc || 'Credit Leg', amount: finalCredit, isDebit: false },
-        ],
-      });
+        reference: reference || undefined,
+        totalDebit: 0,
+        totalCredit: 0,
+        isBalanced: false,
+        variance: 0,
+        validationStatus: 'Unbalanced',
+        entries: [],
+      };
+      vouchersMap.set(key, voucher);
+    } else {
+      if (narration && !voucher.narration) voucher.narration = narration;
+      if (reference && !voucher.reference) voucher.reference = reference;
+    }
+
+    const addEntry = (name: string, amount: number, isDebit: boolean) => {
+      if (!name || amount <= 0) return;
+      addLedger(name, isDebit ? 'Dr' : 'Cr');
+      voucher!.entries.push({ id: `e-${idx}-${voucher!.entries.length + 1}`, ledgerName: name, amount, isDebit });
+      if (isDebit) voucher!.totalDebit += amount;
+      else voucher!.totalCredit += amount;
+    };
+
+    if (debitAcc && creditAcc) {
+      if (debitAmt > 0 || creditAmt > 0) {
+        addEntry(debitAcc, debitAmt, true);
+        addEntry(creditAcc, creditAmt, false);
+      } else if (singleAmt > 0) {
+        addEntry(debitAcc, singleAmt, true);
+        addEntry(creditAcc, singleAmt, false);
+      }
+    } else if (ledgerName && (debitAmt > 0 || creditAmt > 0 || singleAmt > 0)) {
+      if (debitAmt > 0 || creditAmt > 0) {
+        addEntry(ledgerName, debitAmt, true);
+        addEntry(ledgerName, creditAmt, false);
+      } else {
+        const isDebit = ['dr', 'debit', 'yes', 'true', '1'].includes(sideRaw) || sideRaw.includes('debit');
+        const isCredit = ['cr', 'credit', 'no', 'false', '0'].includes(sideRaw) || sideRaw.includes('credit');
+        if (isDebit) addEntry(ledgerName, singleAmt, true);
+        else if (isCredit) addEntry(ledgerName, singleAmt, false);
+      }
     }
   });
 
-  return {
-    ledgers: Array.from(ledgersMap.values()),
-    vouchers: Array.from(vouchersMap.values()),
-  };
+  const vouchers = Array.from(vouchersMap.values()).map(voucher => {
+    const debit = Math.round(voucher.totalDebit * 100) / 100;
+    const credit = Math.round(voucher.totalCredit * 100) / 100;
+    const variance = Math.round(Math.abs(debit - credit) * 100) / 100;
+    const balanced = voucher.entries.length >= 2 && debit > 0 && variance < 0.05;
+    return {
+      ...voucher,
+      totalDebit: debit,
+      totalCredit: credit,
+      variance,
+      isBalanced: balanced,
+      validationStatus: balanced ? 'Valid' as const : 'Unbalanced' as const,
+      validationMessage: balanced ? undefined : 'Excel voucher rows are incomplete or debit and credit totals do not balance.',
+    };
+  });
+
+  return { ledgers: Array.from(ledgersMap.values()), vouchers };
 }
 
 /**
