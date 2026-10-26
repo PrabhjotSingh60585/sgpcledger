@@ -60,7 +60,26 @@
 | Feedback/grievance | Inbox, assignment, reply, evidence attachments, resolution history and notification | Branch users may view their own branch cases; do not expose cross-branch evidence without permission |
 | Academic/homework/exam modules | Student/class context, approval workflow, progress/reporting and notifications | Academic records must not write financial ledgers unless an explicit fee/charge event is created |
 
-## 4. Accounting event contract (target design)
+## 4. Implemented accounting integration slice
+
+The current branch now includes:
+- `src/lib/accounting-integration.ts`: validates source-event state, explicit account IDs, balanced debit/credit lines, and the required Secretary Education approval for bills above ₹5,000; it also separates operational posting roles from the Developer/Super Admin role.
+- `src/app/api/accounting/post/route.ts`: loads source events from Firestore (does not accept journal lines from the browser), validates and posts them transactionally, prevents duplicate posting by event ID, and records an audit event.
+- `src/lib/verified-fee-accounting.ts`: converts verified gateway fee receipts into idempotent accounting events. It auto-posts only when an explicit branch bank-clearing account and fee-income mapping exist. Otherwise it records an open mapping exception and does not invent a ledger account.
+- `src/app/api/coupi/webhook/route.ts` and `src/app/api/razorpay/verify/route.ts`: invoke the fee-accounting integration only after their payment verification path has succeeded; retries reuse the deterministic event ID.
+
+### Required branch accounting mapping document
+
+Configure `accounting_posting_mappings/{branchId}` with:
+- `bankClearingAccountId`: explicit chart-of-accounts ID for verified gateway settlement/clearing.
+- `feeIncomeAccountId`: optional default fee income account ID.
+- `feeHeadAccountMap`: optional object mapping each fee `headId` to its specific income account ID.
+
+If the bank account or any fee head is unmapped, the event is stored under `accounting_source_events` with `postingStatus: awaiting_mapping` and an open record in `accounting_posting_exceptions`. Do not manually mark such an event posted. A future mapping-resolution UI should validate the mapping and safely retry the same event ID.
+
+**Not yet complete:** this is the first integrated financial path, not all-module completion. Payroll, advances, bill payment, procurement, bank statement imports, Tally imports and the localStorage-based General Ledger still need to be connected to the same source-of-truth posting boundary. Runtime/build verification remains blocked by the current Vercel build-rate-limit status; the new code has not been confirmed by a successful CI build.
+
+## 5. Accounting event contract (target design)
 
 Every module that creates a financial event should call one server-side posting boundary instead of writing balances or reports directly.
 
@@ -83,7 +102,7 @@ Posting boundary must:
 
 **Migration constraint:** `src/lib/accounts-store.ts` currently uses browser `localStorage` (per current code review). It cannot serve as the shared official ledger across users/devices/branches. Move authoritative accounting records to branch-aware Firestore/server-side operations before treating consolidated financial reports as authoritative. Keep local storage, if needed, as a UI cache only.
 
-## 5. Workflow state contract
+## 6. Workflow state contract
 
 Use a single normalized server-side state vocabulary and explicit allowed transitions:
 - `draft` → `submitted`
@@ -96,7 +115,7 @@ Use a single normalized server-side state vocabulary and explicit allowed transi
 
 Do not treat differently-cased UI strings such as `Pending`, `IN_SUMMARY`, `Approved`, `Posted` and lowercase workflow stages as equivalent without a server-side normalization/migration map. Every transition records actor, role, timestamp, previous/new state, reason and branch.
 
-## 6. Existing code areas to audit before changing business logic
+## 7. Existing code areas to audit before changing business logic
 
 - `src/lib/workflow-role-matrix.ts`: current canonical role list and approval path definitions include Super Admin as a possible final operational signer. Align them with the role boundaries above and the bill-threshold exception.
 - `src/lib/permission-presets.ts`: review all permission predicates and role aliases. A UI-level permission result must never be the sole authorization check.
@@ -107,7 +126,7 @@ Do not treat differently-cased UI strings such as `Pending`, `IN_SUMMARY`, `Appr
 - `src/app/api/tally/route.ts`, banking/payment webhooks, salary, advance, purchase and bill routes: apply idempotency, authoritative verification, explicit mappings and common audit metadata.
 - Dashboard tabs/slides: inventory each visible control and trace its actual handler to a collection/API, permission, workflow, accounting event and report output. A visible tab is not evidence that its workflow is fully connected.
 
-## 7. Delivery phases and exit gates
+## 8. Delivery phases and exit gates
 
 ### Phase 0 — Route/tab/permission inventory
 - Record every portal, tab, subtab, button/action, API route, backing collection, branch scope, allowed roles, workflow stages, financial outputs and report dependencies.
@@ -137,7 +156,7 @@ Do not treat differently-cased UI strings such as `Pending`, `IN_SUMMARY`, `Appr
 - Pilot one branch, reconcile totals to source documents and bank evidence, then roll out by branch.
 - Exit: signed reconciliation checklist, role-specific acceptance tests, error/retry tests and deployment verification.
 
-## 8. Minimum acceptance test matrix
+## 9. Minimum acceptance test matrix
 
 | Test | Expected result |
 |---|---|
@@ -159,6 +178,6 @@ Do not treat differently-cased UI strings such as `Pending`, `IN_SUMMARY`, `Appr
 | Report vs General Ledger | Source totals reconcile with no duplicate postings |
 | PDF/email export fails after successful posting | Posting remains once; export retry does not post again |
 
-## 9. Implementation status
+## 10. Implementation status
 
 This register defines the intended integration contract and the audit checklist. It does **not** claim that every portal has already been inspected in a live browser, that Firestore migration is complete, or that end-to-end tests have passed. Mark each item complete only with code references and test evidence. The current open PR's own description notes that the General Ledger still uses browser localStorage and that build/runtime/PDF/2FA verification is outstanding.
