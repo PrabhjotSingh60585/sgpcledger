@@ -60,6 +60,8 @@ import {
   XCircle,
   FileText,
   AlertTriangle,
+  ShieldAlert,
+  Send,
   GraduationCap,
   Banknote,
   PiggyBank,
