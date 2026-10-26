@@ -123,3 +123,15 @@ test('branch-scoped roles cannot post to another branch and system Super Admin i
   assert.equal(canPostAccountingEvent(branchPrincipal, 'branch-2'), false);
   assert.equal(canPostAccountingEvent({ ...branchPrincipal, isSuperAdmin: true, role: 'superadmin' }, 'branch-1'), false);
 });
+
+test('branch authorization normalizes branch identifiers without widening scope', () => {
+  const principal = {
+    uid: 'principal-1',
+    role: 'principal',
+    branchId: 'Branch-A',
+    profile: { uid: 'principal-1', role: 'principal', branchId: 'Branch-A' },
+    isSuperAdmin: false,
+  };
+  assert.equal(canPostAccountingEvent(principal, 'branch-a'), true);
+  assert.equal(canPostAccountingEvent(principal, 'branch-b'), false);
+});
