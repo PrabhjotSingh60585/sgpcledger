@@ -213,3 +213,5 @@ The authoritative chart of accounts and legacy Journal Voucher/Day Book data sti
 
 - The Day Book now also reads server-posted accounting journal lines through the authenticated, branch-scoped accounting journal API. Server entries remain read-only in that screen and are not copied back into localStorage, avoiding a second copy during normal entry saves.
 - Posted legacy Journal Vouchers are no longer physically deleted by the screen action: voiding keeps the original as `Voided` and records a reversing voucher in the register. This legacy UI remains localStorage-backed pending the authoritative Firestore migration.
+
+- The Journal Voucher register now reads the same server-posted journal feed as the Day Book and reports. Server entries are read-only from the legacy voucher UI; reversal must use an audited reversal workflow rather than editing the source journal.
