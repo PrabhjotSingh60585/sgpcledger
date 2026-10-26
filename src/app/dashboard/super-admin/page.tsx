@@ -47,6 +47,7 @@ import { ActivityLogStream } from '@/components/super-admin/activity-log-stream'
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
 import { GlobalBroadcastManager } from '@/components/super-admin/global-broadcast-manager';
 import { DeviceIpTracker } from '@/components/super-admin/device-ip-tracker';
+import { DeveloperSecurityCenter } from '@/components/super-admin/developer-security-center';
 import { FYERollover } from '@/components/super-admin/fye-rollover';
 import { SecurityGeoFence } from '@/components/super-admin/security-geo-fence';
 import { CustomReportBuilder } from '@/components/super-admin/custom-report-builder';
@@ -170,6 +171,20 @@ type SlideMeta = {
 };
 
 const SLIDES_META: SlideMeta[] = [
+  {
+    id: 'security_center',
+    category: 'security',
+    categoryLabelEn: 'Security & Policies',
+    categoryLabelPa: 'ਸੁਰੱਖਿਆ ਅਤੇ ਨਿਯਮਾਵਲੀ',
+    titleEn: 'Developer Security Command Centre',
+    titlePa: 'ਡਿਵੈਲਪਰ ਸੁਰੱਖਿਆ ਕਮਾਂਡ ਸੈਂਟਰ',
+    descEn: 'Central login history, access governance, and security operations overview.',
+    descPa: 'ਕੇਂਦਰੀ ਲੌਗਇਨ ਇਤਿਹਾਸ, ਪਹੁੰਚ ਨਿਯੰਤਰਣ ਅਤੇ ਸੁਰੱਖਿਆ ਕਾਰਵਾਈਆਂ।',
+    icon: ShieldCheck,
+    color: 'from-rose-500 via-red-600 to-indigo-700',
+    badgeEn: 'Security Hub',
+    badgePa: 'ਸੁਰੱਖਿਆ ਹੱਬ',
+  },
   // CORE GOVERNANCE
   {
     id: 'smtp_super_control',
@@ -595,6 +610,10 @@ function SuperAdminPageContent() {
 
       {/* DEDICATED SINGLE-SLIDE WORKSPACE */}
       <div className="rounded-3xl border bg-card p-6 md:p-8 shadow-sm relative min-h-[520px]">
+        {activeTab === 'security_center' && (
+          <div className="space-y-4"><DeveloperSecurityCenter /></div>
+        )}
+
         {/* SLIDE 1: STAFF PORTAL */}
         {activeTab === 'staff_portal' && (
           <div className="space-y-4">
