@@ -575,6 +575,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         admissionNo: student.admissionNo,
         branchId: student.branchId,
         amount: numAmount,
+        feeHeads: calculatedFeeHeads,
         utrNumber: cleanUtr,
         payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
         payerPhone: payerPhone.trim(),
