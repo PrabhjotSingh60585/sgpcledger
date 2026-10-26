@@ -57,7 +57,7 @@ export async function recordVerifiedFeeAccountingEvent(
   }
 
   const itemTotal = Number([...headAmounts.values()].reduce((sum, value) => sum + value, 0).toFixed(2));
-  if (Math.abs(itemTotal - amount) > 0.01) {
+  if (Math.abs(itemTotal - Number(amount.toFixed(2))) > 0.005) {
     return db.runTransaction(async (tx) => {
       const existing = await tx.get(eventRef);
       if (existing.exists && existing.data()?.postingStatus === 'posted') {
