@@ -146,7 +146,8 @@ export default function ChartOfAccountsPage() {
               category: formData.category,
               subCategory: formData.subCategory.trim(),
               openingBalance: opBal,
-              balanceType: formData.balanceType,
+              openingBalanceType: formData.balanceType,
+              balanceType: hasPostedActivity ? a.balanceType : formData.balanceType,
               currentBalance: hasPostedActivity ? a.currentBalance : opBal,
               description: formData.description.trim(),
             }
@@ -174,6 +175,7 @@ export default function ChartOfAccountsPage() {
         category: formData.category,
         subCategory: formData.subCategory.trim(),
         openingBalance: opBal,
+        openingBalanceType: formData.balanceType,
         balanceType: formData.balanceType,
         currentBalance: opBal,
         description: formData.description.trim(),
@@ -208,7 +210,7 @@ export default function ChartOfAccountsPage() {
       category: acc.category,
       subCategory: acc.subCategory,
       openingBalance: String(acc.openingBalance),
-      balanceType: acc.balanceType,
+      balanceType: acc.openingBalanceType || acc.balanceType,
       description: acc.description || '',
     });
     setIsAddOpen(true);
