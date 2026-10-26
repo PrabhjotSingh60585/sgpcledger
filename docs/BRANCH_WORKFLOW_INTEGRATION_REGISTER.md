@@ -70,7 +70,18 @@ The current branch now includes:
 
 ### Required branch accounting mapping document
 
-Configure `accounting_posting_mappings/{branchId}` with:
+Configure `accounting_posting_mappings/{branchId}` using authenticated `POST /api/accounting/mappings` with:
+
+```json
+{
+  "branchId": "BRANCH_DOCUMENT_ID",
+  "bankClearingAccountId": "CHART_ACCOUNT_ID",
+  "feeIncomeAccountId": "OPTIONAL_DEFAULT_FEE_INCOME_ACCOUNT_ID",
+  "feeHeadAccountMap": { "tuition-fee": "CHART_ACCOUNT_ID" }
+}
+```
+
+The example IDs are placeholders, not real account identifiers. Use existing approved chart-of-accounts IDs.
 - `bankClearingAccountId`: explicit chart-of-accounts ID for verified gateway settlement/clearing.
 - `feeIncomeAccountId`: optional default fee income account ID.
 - `feeHeadAccountMap`: optional object mapping each fee `headId` to its specific income account ID.
