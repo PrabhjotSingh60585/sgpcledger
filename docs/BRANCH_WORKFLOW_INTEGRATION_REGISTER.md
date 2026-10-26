@@ -209,3 +209,7 @@ The latest GitHub Actions runs are reporting failure before test results are ava
 ### ERP work still pending
 
 The authoritative chart of accounts and legacy Journal Voucher/Day Book data still need migration from browser localStorage to branch-scoped Firestore. Payroll disbursements, advance disbursement/recovery, bill payment, purchase/vendor payment, bank-statement reconciliation and Tally import must each create approved source events from server-verified state and use the same idempotent posting engine. These must not be marked complete merely because the generic posting endpoint exists.
+
+
+- The Day Book now also reads server-posted accounting journal lines through the authenticated, branch-scoped accounting journal API. Server entries remain read-only in that screen and are not copied back into localStorage, avoiding a second copy during normal entry saves.
+- Posted legacy Journal Vouchers are no longer physically deleted by the screen action: voiding keeps the original as `Voided` and records a reversing voucher in the register. This legacy UI remains localStorage-backed pending the authoritative Firestore migration.
