@@ -96,6 +96,8 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
   // Form input state
   const [amount, setAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState<'full' | 'custom'>('full');
+  const [selectedFeeHeadIds, setSelectedFeeHeadIds] = useState<string[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
   const [feeReceipts, setFeeReceipts] = useState<StudentReceipt[]>([]);
   const [feeDataLoaded, setFeeDataLoaded] = useState(false);
@@ -320,26 +322,26 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const computedAmountDue = computedFeeReport?.totalBalance ?? 0;
   const calculatedFeeHeads = React.useMemo(() => {
     if (!computedFeeReport?.heads?.length) return [];
+    const eligibleHeads = computedFeeReport.heads.filter(head => head.balanceAmount > 0 && (paymentMode === 'full' || selectedFeeHeadIds.includes(String(head.headId || head.headName))));
     let remaining = Math.max(0, Number(amount) || 0);
-    return computedFeeReport.heads
-      .filter(head => head.balanceAmount > 0)
-      .map(head => {
-        const allocated = Math.min(head.balanceAmount, remaining);
-        remaining = Math.max(0, remaining - allocated);
-        return {
-          headId: head.headId,
-          headName: head.headName,
-          dueAmount: head.balanceAmount,
-          paidAmount: allocated,
-        };
-      });
-  }, [computedFeeReport, amount]);
+    return eligibleHeads.map(head => {
+      const allocated = Math.min(head.balanceAmount, remaining);
+      remaining = Math.max(0, remaining - allocated);
+      return { headId: head.headId, headName: head.headName, dueAmount: head.balanceAmount, paidAmount: allocated };
+    });
+  }, [computedFeeReport, amount, paymentMode, selectedFeeHeadIds]);
   const applyComputedAmount = () => {
     if (!computedFeeReport?.hasFeeStructure) return;
     const nextPeriod = `April–${tillMonth} ${new Date().getFullYear()}`;
     setPeriod(nextPeriod);
-    handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
+    if (paymentMode === 'full') handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
   };
+
+  useEffect(() => {
+    if (paymentMode === 'full' && computedFeeReport?.hasFeeStructure && (!amount || Number(amount) <= 0)) {
+      handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
+    }
+  }, [paymentMode, computedAmountDue, computedFeeReport?.hasFeeStructure, amount]);
 
   // Keep both QR payloads synchronized with the authoritative amount, student,
   // fee period, and currently configured beneficiary. This also covers amounts
@@ -398,7 +400,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const handleAmountChange = (val: string) => {
     setAmount(val);
   };
-
   const validateSelectedPaymentAmount = (numAmount: number) => {
     if (paymentMode !== 'custom') return true;
     if (!selectedFeeHeadIds.length) {
@@ -797,8 +798,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           </div>
           <h1 className="text-2xl font-black text-slate-900">Payment Portal Notice</h1>
           <p className="text-slate-600 text-sm leading-relaxed">{error}</p>
-        </div>
-      </div>
+        </div>      </div>
     );
   }
 
@@ -940,12 +940,18 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3 shadow-md">
           <div className="flex items-center justify-between pb-2 border-b border-slate-200">
             <div>
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Step 1: Specify Payment Amount</Label>
-              <p className="text-xs text-slate-500">Enter tuition fee, admission dues or installment amount</p>
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Step 1: Choose Fee Payment Type</Label>
+              <p className="text-xs text-slate-500">Custom amount entry and fee-head selection appear only for Custom Amount.</p>
             </div>
-            {amount && !isNaN(parseFloat(amount)) && (
-              <span className="text-xl font-black text-emerald-700">{INR(parseFloat(amount))}</span>
-            )}
+            {amount && !isNaN(parseFloat(amount)) && <span className="text-xl font-black text-emerald-700">{INR(parseFloat(amount))}</span>}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" onClick={() => { setPaymentMode('full'); setSelectedFeeHeadIds([]); if (computedFeeReport?.hasFeeStructure) handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100))); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'full' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
+              <span className="block text-sm font-black text-slate-900">Full Fee</span><span className="block text-xs text-slate-600 mt-1">Pay all outstanding dues: {INR(computedAmountDue)}</span>
+            </button>
+            <button type="button" onClick={() => { setPaymentMode('custom'); setSelectedFeeHeadIds(prev => prev.length ? prev : (computedFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName))); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
+              <span className="block text-sm font-black text-slate-900">Custom Amount</span><span className="block text-xs text-slate-600 mt-1">Select fee heads and pay a partial amount</span>
+            </button>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white/70 p-3 space-y-2">
@@ -1029,25 +1035,22 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 <p className="text-[10px] text-slate-500">Only configured fee heads and recorded discount details are shown. Any fine appears only when a fine amount is available in the fee calculation.</p>
               </div>
             )}
-            <p className="text-[11px] text-slate-600">A lower amount is recorded as a partial payment for the selected period; the unpaid balance must remain outstanding until verified and reconciled.</p>
+            <p className="text-[11px] text-slate-600">A lower amount is recorded as a partial payment for the selected period; the unpaid balance remains outstanding until verified and reconciled.</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
+          {paymentMode === 'custom' && computedFeeReport?.hasFeeStructure && <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+            <div><Label className="text-[10px] font-black uppercase tracking-widest text-slate-700">Select fee heads to pay</Label><p className="text-xs text-slate-600 mt-1">Only selected heads receive payment allocation.</p></div>
+            {computedFeeReport.heads.filter(head => head.balanceAmount > 0).map(head => { const id = String(head.headId || head.headName); return <label key={id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 cursor-pointer"><span className="flex items-center gap-2 min-w-0"><input type="checkbox" checked={selectedFeeHeadIds.includes(id)} onChange={e => setSelectedFeeHeadIds(prev => e.target.checked ? Array.from(new Set([...prev, id])) : prev.filter(x => x !== id))} className="h-4 w-4 accent-amber-600"/><span className="text-sm font-semibold text-slate-800">{head.headName}</span></span><span className="text-sm font-black text-slate-900">{INR(head.balanceAmount)}</span></label>; })}
+          </div>}
+
+          {paymentMode === 'custom' && <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <div className="space-y-1.5 md:col-span-1">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Amount (₹) *</Label>
-              <div className="relative">
-                <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-700" />
-                <Input
-                  type="number"
-                  placeholder="e.g. 3500"
-                  value={amount}
-                  onChange={e => handleAmountChange(e.target.value)}
-                  className="pl-10 h-12 text-lg font-black bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-2xl focus:border-orange-500"
-                />
-              </div>
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Custom Amount (₹) *</Label>
+              <div className="relative"><IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-700"/><Input type="number" min="1" step="0.01" placeholder="Enter custom partial amount" value={amount} onChange={e => handleAmountChange(e.target.value)} className="pl-10 h-12 text-lg font-black bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-2xl focus:border-orange-500"/></div>
+              <p className="text-xs text-slate-600">Selected outstanding balance: {INR(computedFeeReport?.heads.filter(h => selectedFeeHeadIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + h.balanceAmount, 0) || computedAmountDue)}. You may pay any smaller amount.</p>
             </div>
-
-          </div>
+          </div>}
+          {paymentMode === 'full' && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-center justify-between gap-3"><div><p className="text-sm font-black text-emerald-900">Full outstanding fee</p><p className="text-xs text-emerald-800">Calculated from the current fee ledger.</p></div><span className="text-lg font-black text-emerald-800">{INR(computedAmountDue)}</span></div>}
         </div>
 
         {/* Payment Methods Selection */}
@@ -1197,13 +1200,26 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           >
                             <Download className="h-3.5 w-3.5" /> Save QR Image
                           </Button>
-                        </div>
-                      </div>
+                        </div>                      </div>
 
                       <div className="w-full mt-3 pt-3 border-t border-slate-200 flex items-center justify-center gap-1.5 text-[10px] text-slate-500 font-medium">
                         <Shield className="h-3.5 w-3.5 text-emerald-600" />
                         <span>Direct Bank Credit • Zero Surcharge</span>
                       </div>
+                    </div>
+                    {/* Screenshot upload sits in the previously empty space beside the QR. */}
+                    <div className="lg:col-span-7 min-w-0 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-4 sm:p-5 space-y-3">
+                      <div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-amber-700"/><h4 className="text-sm font-black text-slate-900">Upload Payment Confirmation</h4></div>
+                      <p className="text-xs text-slate-600">After paying, upload the UPI/bank success screenshot. The transaction reference may be read automatically; the screenshot alone is not payment confirmation.</p>
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-700">Payment screenshot (PNG, JPG, WEBP · max 8 MB)</Label>
+                      <Input type="file" accept="image/png,image/jpeg,image/webp" className="h-auto min-h-11 text-xs bg-white border-slate-200 text-slate-900 rounded-lg file:mr-2 file:rounded file:border-0 file:bg-slate-100 file:px-2 file:py-2 file:text-xs" onChange={async e => {
+                        const file=e.target.files?.[0]||null; setPaymentScreenshot(file); setScreenshotPreview(file?URL.createObjectURL(file):''); if(!file)return;
+                        if(file.size>8*1024*1024){alert('Please upload an image smaller than 8 MB.');setPaymentScreenshot(null);setScreenshotPreview('');e.target.value='';return;}
+                        setIsReadingScreenshot(true);try{const fd=new FormData();fd.append('image',file);const res=await fetch('/api/payments/ocr-utr',{method:'POST',body:fd});const data=await res.json();if(res.ok&&data.utr)setUtrNumber(String(data.utr).toUpperCase());else alert(data.error||'Could not confidently read the UTR. Please upload a clearer screenshot.');}catch{alert('Screenshot reading is unavailable. Please try again with a clear screenshot.');}finally{setIsReadingScreenshot(false);}
+                      }}/>
+                      {isReadingScreenshot&&<p className="text-xs text-amber-800">Reading transaction reference…</p>}
+                      {screenshotPreview&&<div className="rounded-lg border border-slate-200 bg-white p-2"><p className="text-xs font-semibold text-slate-700 truncate">{paymentScreenshot?.name}</p><img src={screenshotPreview} alt="Payment screenshot preview" className="mt-2 max-h-48 max-w-full rounded-lg object-contain"/></div>}
+                      <div className="rounded-lg bg-white border border-amber-200 p-3"><p className="text-xs text-slate-700">{utrNumber?<>Transaction reference detected: <strong className="font-mono">{utrNumber}</strong></>:'Transaction reference will appear here when readable from the screenshot.'}</p><p className="mt-1 text-[10px] text-slate-500">Receipt remains pending until trusted bank/gateway verification.</p></div>
                     </div>
                   </div>
                 </div>
@@ -1349,47 +1365,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         </Label>
                         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">{utrNumber ? <>Extracted UTR: <strong className="font-mono">{utrNumber}</strong></> : 'Upload a payment screenshot to extract the UTR automatically. Manual entry is disabled.'}</div>
                       </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">
-                          Payment screenshot — required to extract UTR
-                        </Label>
-                        <Input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="h-10 text-xs bg-white border-slate-200 text-slate-900 rounded-lg file:mr-2 file:rounded file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-xs"
-                          onChange={async e => {
-                            const file = e.target.files?.[0] || null;
-                            setPaymentScreenshot(file);
-                            setScreenshotPreview(file ? URL.createObjectURL(file) : '');
-                            if (!file) return;
-                            if (file.size > 8 * 1024 * 1024) {
-                              alert('Please upload an image smaller than 8 MB.');
-                              setPaymentScreenshot(null);
-                              setScreenshotPreview('');
-                              e.target.value = '';
-                              return;
-                            }
-                            setIsReadingScreenshot(true);
-                            try {
-                              const formData = new FormData();
-                              formData.append('image', file);
-                              const res = await fetch('/api/payments/ocr-utr', { method: 'POST', body: formData });
-                              const data = await res.json();
-                              if (res.ok && data.utr) {
-                                setUtrNumber(String(data.utr).toUpperCase());
-                              } else {
-                                alert(data.error || 'Could not confidently read the UTR. Please upload a clearer screenshot.');
-                              }
-                            } catch {
-                              alert('Screenshot reading is unavailable. Please try again with a clear screenshot.');
-                            } finally {
-                              setIsReadingScreenshot(false);
-                            }
-                          }}
-                        />
-                        {isReadingScreenshot && <p className="text-[11px] text-amber-700">Reading transaction reference…</p>}
-                        {screenshotPreview && <p className="text-[11px] text-slate-500">Screenshot attached: {paymentScreenshot?.name}</p>}
-                      </div>
+                      <div className="space-y-1.5"><p className="text-xs text-slate-600">Upload your payment screenshot in the panel beside the SGPC QR code above. The screenshot can help read the UTR but does not itself confirm payment.</p></div>
                     </div>
                     <div className="rounded-lg border border-sky-200 bg-sky-50 p-2.5 text-xs text-sky-900">
                       <strong>Automatic payment status is always enabled.</strong> SGPC Ledger checks the bank/gateway result and automatically displays the official fee receipt after verified settlement. A payment screenshot is required to extract the UTR.
