@@ -2257,6 +2257,8 @@ export type AccountHead = {
   subCategory: string;
   parentAccountId?: string | null;
   openingBalance: number;
+  /** Normal side of the opening balance, preserved separately from the current balance side. */
+  openingBalanceType?: 'Dr' | 'Cr';
   balanceType: 'Dr' | 'Cr';
   currentBalance: number;
   description?: string;
