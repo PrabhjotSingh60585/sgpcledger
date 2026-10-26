@@ -994,6 +994,42 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             ) : (
               <p className="text-xs text-amber-300">{feeDataMessage || (feeDataLoaded ? 'No matching fee structure found. Contact the school office to confirm dues.' : 'Loading student fee structure and receipt history…')}</p>
             )}
+            {computedFeeReport?.hasFeeStructure && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-700">Fee Head Breakdown</h4>
+                  <span className="text-[10px] text-slate-500">Through {tillMonth}</span>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {computedFeeReport.heads.filter(head => head.dueAmount > 0 || head.paidAmount > 0).map(head => (
+                    <div key={head.headId || head.headName} className="flex items-center justify-between gap-3 py-2 text-xs">
+                      <span className="min-w-0 truncate text-slate-700">{head.headName}</span>
+                      <div className="shrink-0 text-right">
+                        <span className="font-bold text-slate-900">{INR(head.dueAmount)}</span>
+                        {head.paidAmount > 0 && <span className="ml-2 text-[10px] text-emerald-700">Paid {INR(head.paidAmount)}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs font-black">
+                  <span className="text-slate-700">Total fee due</span>
+                  <span className="text-slate-900">{INR(computedFeeReport.totalDue)}</span>
+                </div>
+                {student?.discountName && Number(student.discountValue) > 0 && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
+                    <span className="text-emerald-800">Discount — {student.discountName} ({student.discountType === 'Percentage' ? student.discountValue + '%' : INR(Number(student.discountValue))})</span>
+                    <span className="font-bold text-emerald-800">Applied</span>
+                  </div>
+                )}
+                {!student?.discountName && computedFeeReport.discountLabel && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
+                    <span className="text-emerald-800">Discount — {computedFeeReport.discountLabel}</span>
+                    <span className="font-bold text-emerald-800">Assigned</span>
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-500">Only configured fee heads and recorded discount details are shown. Any fine appears only when a fine amount is available in the fee calculation.</p>
+              </div>
+            )}
             <p className="text-[11px] text-slate-600">A lower amount is recorded as a partial payment for the selected period; the unpaid balance must remain outstanding until verified and reconciled.</p>
           </div>
 
