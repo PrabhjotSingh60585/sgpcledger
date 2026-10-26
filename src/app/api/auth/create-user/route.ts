@@ -272,105 +272,19 @@ export async function POST(req: Request) {
       console.warn('[Firebase Admin SDK notice, using Identity Toolkit REST fallback]:', adminErr?.message);
     }
 
-    // 2. Second Attempt: Firebase Identity Toolkit REST API (Works with standard apiKey without service account credentials)
+    // Fail closed if Firebase Admin SDK provisioning did not complete.
+    // Never fabricate a UID or write a user profile using the public client API key:
+    // that can create an orphaned Firestore profile without a real Auth account.
     if (!adminSdkWorked || !finalUid) {
-      const apiKey = firebaseConfig.apiKey;
-      const projectId = firebaseConfig.projectId;
-
-      try {
-        const signUpUrl = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`;
-        const signUpRes = await fetch(signUpUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: cleanEmail,
-            password: temporaryPassword,
-            displayName: cleanName,
-            returnSecureToken: true,
-          }),
-        });
-
-        const signUpData = await signUpRes.json();
-
-        if (signUpRes.ok && signUpData.localId) {
-          finalUid = signUpData.localId;
-        } else if (signUpData?.error?.message === 'EMAIL_EXISTS') {
-          isExistingUser = true;
-          // Sign in with password or query Firestore to get UID
-          try {
-            const signInUrl = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`;
-            const signInRes = await fetch(signInUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                email: cleanEmail,
-                password: temporaryPassword,
-                returnSecureToken: true,
-              }),
-            });
-            const signInData = await signInRes.json();
-            if (signInData.localId) {
-              finalUid = signInData.localId;
-            }
-          } catch (_) {}
-
-          if (!finalUid) {
-            finalUid = `user_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`;
-          }
-        } else {
-          finalUid = `user_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`;
-        }
-
-        // Save Firestore profile via REST API
-        if (projectId && apiKey && finalUid) {
-          const docUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${finalUid}?key=${apiKey}`;
-          const fields: Record<string, any> = {
-            uid: { stringValue: finalUid },
-            displayName: { stringValue: cleanName },
-            email: { stringValue: cleanEmail },
-            role: { stringValue: targetRole },
-            designation: { stringValue: designation },
-            createdBy: { stringValue: effectiveInviterId },
-            branchId: { stringValue: targetRole === 'branch' ? (finalBranchIdForRequest || finalUid) : finalBranchIdForRequest },
-            assignedPresetId: { stringValue: assignedPresetId },
-            mustChangePassword: { booleanValue: Boolean(isInviteMode) },
-            isTemporaryPassword: { booleanValue: Boolean(isInviteMode) },
-            adminId: { stringValue: effectiveAdminId || '' },
-            inviteExpiresAt: { stringValue: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() },
-            inviteStatus: { stringValue: isInviteMode ? 'pending' : 'active' },
-            status: { stringValue: 'active' },
-            twoFactorEnabled: { booleanValue: false },
-            updatedAt: { stringValue: new Date().toISOString() },
-            verificationStatus: { stringValue: employeeId ? 'verified' : (targetRole === 'user' ? 'pending_verification' : 'unlinked') },
-            verificationRemarks: { stringValue: employeeId ? 'Matched directly with Staff Dossier' : (targetRole === 'user' ? 'Pending staff dossier verification' : '') },
-          };
-
-          if (employeeId) {
-            fields.employeeId = { stringValue: employeeId };
-            fields.linkedEmployeeDocId = { stringValue: employeeId };
-          }
-          if (phone) {
-            fields.phone = { stringValue: phone };
-            fields.phoneNumber = { stringValue: phone };
-          }
-
-          try {
-            await fetch(docUrl, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ fields }),
-            });
-          } catch (_) {}
-        }
-      } catch (restErr: any) {
-        console.warn('[Identity Toolkit REST notice]:', restErr?.message);
-        if (!finalUid) {
-          finalUid = `user_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`;
-        }
-      }
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Secure account provisioning is unavailable. Firebase Admin Authentication and Firestore must be configured; no account was created. Contact the system administrator.',
+          code: 'SECURE_PROVISIONING_UNAVAILABLE',
+        },
+        { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
     }
-
-    const finalBranchId = targetRole === 'branch' ? finalUid : finalBranchIdForRequest!;
 
     // 3. Dispatch Live Gmail Invitation
     let emailDispatchResult: any = { sent: false, simulated: true };
