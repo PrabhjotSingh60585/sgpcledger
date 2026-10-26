@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -187,22 +188,89 @@ export async function POST(request: Request) {
         );
       }
 
-      // Do not create a receipt in this client-claim path. Trusted bank
-      // reconciliation must process the bank observation and issue the receipt.
-      return NextResponse.json(
-        {
-          success: false,
-          verified: false,
-          matched: false,
-          error: 'Bank credit found, but it must be processed through the trusted bank reconciliation workflow. No receipt was issued by this request.',
-        },
-        { status: 409 }
-      );
+      const existingReceiptQuery = await db.collection('student_receipts')
+        .where('transactionId', '==', paymentId)
+        .limit(1)
+        .get();
+      let receiptId = '';
+      let receiptNo = String(session.receiptNo || `SGPC-${cleanUtr.slice(-6)}`).toUpperCase();
+      const items = Array.isArray(session.feeHeads) && session.feeHeads.length
+        ? session.feeHeads
+        : [{ headId: 'tuition-fee', headName: 'Tuition Fee (Bank Verified)', dueAmount: Number(session.amount), paidAmount: Number(session.amount) }];
+
+      if (!existingReceiptQuery.empty) {
+        const existingReceipt = existingReceiptQuery.docs[0];
+        receiptId = existingReceipt.id;
+        receiptNo = String(existingReceipt.data().receiptNo || receiptNo);
+      } else {
+        const receiptRef = db.collection('student_receipts').doc();
+        receiptId = receiptRef.id;
+        await receiptRef.set({
+          id: receiptId,
+          studentId: session.studentId || '',
+          studentName: session.studentName || 'Student',
+          admissionNo: session.admissionNo || '',
+          branchId: session.branchId || '',
+          receiptNo,
+          amount: Number(session.amount),
+          balanceAmount: 0,
+          mode: 'UPI',
+          receivedOn: nowIso,
+          transactionDate: nowIso,
+          period: session.period || 'Current Cycle',
+          items,
+          transactionId: paymentId,
+          source: 'online_upi',
+          gateway: session.gateway || 'sgpc',
+          utrNumber: cleanUtr,
+          onlinePaymentStatus: 'verified',
+          authorizedBy: 'Trusted Bank Credit Reconciliation',
+          narration: `Bank credit matched to payment session (UTR: ${cleanUtr}, Amount: ₹${Number(session.amount).toFixed(2)})`,
+          createdAt: nowIso,
+        });
+      }
+
+      await sessionRef.set({
+        status: 'verified',
+        utrNumber: cleanUtr,
+        verifiedBy: 'Trusted Bank Credit Reconciliation',
+        verifiedAt: nowIso,
+        receiptId,
+        receiptNo,
+        updatedAt: nowIso,
+      }, { merge: true });
+      await matchingCredit.ref.set({ matchedPaymentId: paymentId, status: 'matched', matchedAt: nowIso }, { merge: true });
+      await recordVerifiedFeeAccountingEvent(db, {
+        provider: 'sgpc_bank',
+        paymentId,
+        receiptId,
+        receiptNo,
+        branchId: String(session.branchId || ''),
+        studentId: String(session.studentId || ''),
+        amount: Number(session.amount),
+        accountingDate: nowIso.slice(0, 10),
+        items,
+        narration: `Verified SGPC bank payment ${cleanUtr}`,
+      });
+      return NextResponse.json({ success: true, verified: true, matched: true, paymentId, receiptId, receiptNo, amount: Number(session.amount), utr: cleanUtr, message: 'Trusted bank credit matched; official receipt issued.' });
     }
 
     // =========================================================================
     // MODE 2: Automated Bank Notification / Email Parsing
     // =========================================================================
+    // Only authenticated bank-notification integrations may trigger automatic settlement.
+    // Configure BANK_WEBHOOK_SECRET in the server environment and send it in
+    // the x-bank-webhook-secret header (or Authorization: Bearer <secret>).
+    const expectedWebhookSecret = process.env.BANK_WEBHOOK_SECRET;
+    const suppliedWebhookSecret = request.headers.get('x-bank-webhook-secret') ||
+      (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    if (!expectedWebhookSecret) {
+      return NextResponse.json({ success: false, error: 'Bank webhook is not configured. Set BANK_WEBHOOK_SECRET before enabling automatic bank confirmation.' }, { status: 503 });
+    }
+    if (!suppliedWebhookSecret || suppliedWebhookSecret !== expectedWebhookSecret) {
+      return NextResponse.json({ success: false, error: 'Unauthenticated bank notification. No payment was verified.' }, { status: 401 });
+    }
+
     const combinedText = `
       ${payload.subject || ''} 
       ${payload.body || payload.text || payload.content || payload.message || payload['body-plain'] || payload.stripped_text || ''}
@@ -392,7 +460,10 @@ export async function POST(request: Request) {
       status: 'unmatched',
       receivedAt: nowIso,
       createdAt: nowIso,
-      source: payload.source || 'bank_email',
+      source: 'BANK_WEBHOOK_AUTHENTICATED',
+      verificationSource: 'BANK_WEBHOOK_AUTHENTICATED',
+      direction: 'credit',
+      branchId: String(payload.branchId || ''),
     };
     await obsRef.set(obsData);
 
