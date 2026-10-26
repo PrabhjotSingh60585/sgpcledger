@@ -140,3 +140,50 @@ export async function POST(request: Request) {
     return jsonError('Unable to post accounting event. No success was reported; check the audit log before retrying.', 500);
   }
 }
+
+/**
+ * Read-only Day Book feed from the authoritative server-posted journal.
+ * Branch users are always constrained to their own branch; central finance roles
+ * may request one branch or the institution-wide register.
+ */
+export async function GET(request: Request) {
+  const principal = await getRequestPrincipal(request);
+  if (!principal) return jsonError('Authentication required.', 401);
+
+  const role = String(principal.role || '').toLowerCase();
+  const centralRoles = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'];
+  const branchRoles = ['branch', 'branch_manager', 'principal'];
+  if (principal.isSuperAdmin || (!centralRoles.includes(role) && !branchRoles.includes(role))) {
+    return jsonError('You do not have permission to view accounting journals.', 403);
+  }
+
+  const db = getAdminDb();
+  if (!db) return jsonError('Accounting database is unavailable.', 503);
+
+  const requestedBranch = new URL(request.url).searchParams.get('branchId')?.trim() || '';
+  const ownBranch = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '');
+  if (branchRoles.includes(role) && (!ownBranch || (requestedBranch && requestedBranch !== ownBranch))) {
+    return jsonError('You can only view accounting journals for your own branch.', 403);
+  }
+
+  const branchId = branchRoles.includes(role) ? ownBranch : requestedBranch;
+  const requestedLimit = Number(new URL(request.url).searchParams.get('limit') || 300);
+  const pageLimit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(500, Math.floor(requestedLimit))) : 300;
+
+  try {
+    let query: FirebaseFirestore.Query = db.collection('accounting_journal_entries').where('status', '==', 'posted');
+    if (branchId) query = query.where('branchId', '==', branchId);
+    const snapshot = await query.limit(pageLimit).get();
+    const entries = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    entries.sort((a: any, b: any) =>
+      String(b.accountingDate || '').localeCompare(String(a.accountingDate || '')) ||
+      String(b.postedAt || '').localeCompare(String(a.postedAt || ''))
+    );
+    return NextResponse.json({ success: true, entries }, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  } catch (error) {
+    console.error('[Accounting journal list] Failed to read journals', error);
+    return jsonError('Unable to load server-posted accounting journals.', 500);
+  }
+}
