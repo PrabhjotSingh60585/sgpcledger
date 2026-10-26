@@ -60,3 +60,47 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unable to record login event' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   }
 }
+
+/** Only Developer/Super Admin can read the institution-wide login audit. */
+export async function GET(req: Request) {
+  try {
+    const authorization = req.headers.get('authorization') || '';
+    const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+
+    const auth = getAdminAuth();
+    const db = getAdminDb();
+    if (!auth || !db) return NextResponse.json({ error: 'Audit service unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+
+    const decoded = await auth.verifyIdToken(token);
+    const profileSnapshot = await db.collection('users').doc(decoded.uid).get();
+    const profile = profileSnapshot.data() || {};
+    const role = String(profile.role || '').toLowerCase().replace(/[\\s-]+/g, '_');
+    if (!profileSnapshot.exists || !['superadmin', 'developer'].includes(role) ||
+        ['suspended', 'deleted'].includes(String(profile.status || '').toLowerCase())) {
+      return NextResponse.json({ error: 'Developer access required' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    }
+
+    const url = new URL(req.url);
+    const requestedLimit = Number(url.searchParams.get('limit') || 50);
+    const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.floor(requestedLimit))) : 50;
+    const snapshot = await db.collection('security_login_events').orderBy('createdAtEpochMs', 'desc').limit(limit).get();
+    const events = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        email: typeof data.email === 'string' ? data.email : '',
+        role: typeof data.role === 'string' ? data.role : 'unknown',
+        branchId: typeof data.branchId === 'string' ? data.branchId : null,
+        event: typeof data.event === 'string' ? data.event : 'login_success',
+        ip: typeof data.ip === 'string' ? data.ip : null,
+        userAgent: typeof data.userAgent === 'string' ? data.userAgent : '',
+        createdAt: typeof data.createdAt === 'string' ? data.createdAt : null,
+        location: null,
+      };
+    });
+    return NextResponse.json({ events }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to load login history' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  }
+}
