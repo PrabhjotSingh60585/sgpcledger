@@ -540,9 +540,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // Check if already redeemed by an ACTIVE user account
+    // Check if already redeemed by an ACTIVE user account (different email)
     const activeLinkedUser = await checkActiveLinkedUser(adminDb, employeeData.userId);
-    if (activeLinkedUser) {
+    if (activeLinkedUser && activeLinkedUser.email?.toLowerCase() !== cleanEmail.toLowerCase()) {
       return NextResponse.json(
         {
           success: false,
@@ -560,24 +560,44 @@ export async function POST(req: Request) {
     try {
       const adminAuth = getAdminAuth();
       if (adminAuth) {
-        const userRecord = await adminAuth.createUser({
-          email: cleanEmail,
-          password: password,
-          displayName: cleanName,
-          phoneNumber: cleanPhone ? (cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone.replace(/^0+/, '')}`) : undefined,
-        });
-        finalUid = userRecord.uid;
+        try {
+          const userRecord = await adminAuth.createUser({
+            email: cleanEmail,
+            password: password,
+            displayName: cleanName,
+            phoneNumber: cleanPhone ? (cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone.replace(/^0+/, '')}`) : undefined,
+          });
+          finalUid = userRecord.uid;
+        } catch (createErr: any) {
+          if (createErr?.code === 'auth/email-already-exists' || createErr?.message?.includes('email-already-in-use')) {
+            // Check if this Auth user has NO profile or is linked to this exact employee
+            const existingUser = await adminAuth.getUserByEmail(cleanEmail);
+            const userDocSnap = await adminDb.collection('users').doc(existingUser.uid).get();
+            const existingProfile = userDocSnap.exists ? userDocSnap.data() : null;
+
+            // If user has no Firestore profile, or was previously tied to this employee record
+            if (!existingProfile || !existingProfile.branchId || employeeData.userId === existingUser.uid) {
+              // Update password & displayName to match current signup attempt
+              await adminAuth.updateUser(existingUser.uid, {
+                password: password,
+                displayName: cleanName,
+              });
+              finalUid = existingUser.uid;
+            } else {
+              return NextResponse.json(
+                {
+                  success: false,
+                  error: 'An account with this email address already exists. Please sign in instead.',
+                },
+                { status: 409 }
+              );
+            }
+          } else {
+            throw createErr;
+          }
+        }
       }
     } catch (authErr: any) {
-      if (authErr?.code === 'auth/email-already-exists' || authErr?.message?.includes('email-already-in-use')) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'An account with this email address already exists. Please sign in instead.',
-          },
-          { status: 409 }
-        );
-      }
       console.warn('[Staff Signup Admin Auth Notice, trying REST API]:', authErr?.message);
     }
 
@@ -634,13 +654,17 @@ export async function POST(req: Request) {
         throw new Error('Staff record no longer exists.');
       }
       const latestEmp = latestEmpSnap.data()!;
-      if (latestEmp.signupCodeConsumed === true || latestEmp.signupRedeemedAt || latestEmp.signupRedeemedBy || (latestEmp.userId && latestEmp.userId !== finalUid)) {
-        throw new Error('This signup code has already been redeemed and cannot be reused. Contact your Branch Administrator for a new code.');
-      }
-      if (latestEmp.userId && latestEmp.userId !== finalUid) {
-        const activeOwner = await checkActiveLinkedUser(adminDb, latestEmp.userId);
-        if (activeOwner) {
-          throw new Error('Signup code was just redeemed by another active user session.');
+      // Allow re-linking if the code was linked to this same user/UID or if previous transaction aborted
+      const isSameUser = latestEmp.userId === finalUid || latestEmp.userEmail?.toLowerCase() === cleanEmail.toLowerCase();
+      if (!isSameUser) {
+        if (latestEmp.signupCodeConsumed === true || latestEmp.signupRedeemedAt || latestEmp.signupRedeemedBy) {
+          throw new Error('This signup code has already been redeemed and cannot be reused. Contact your Branch Administrator for a new code.');
+        }
+        if (latestEmp.userId) {
+          const activeOwner = await checkActiveLinkedUser(adminDb, latestEmp.userId);
+          if (activeOwner) {
+            throw new Error('Signup code was just redeemed by another active user session.');
+          }
         }
       }
 
@@ -733,8 +757,8 @@ export async function POST(req: Request) {
         signupCode: cleanCode,
         designation: employeeData.designation || 'Staff Member',
         staffCategory: employeeData.staffCategory || employeeData.facultyType || (isTeachingStaff(employeeData.designation) ? 'Academic Faculty' : (employeeData.groupName || 'General Staff')),
-        phone: cleanPhone || undefined,
-        phoneNumber: cleanPhone || undefined,
+        phone: cleanPhone || '',
+        phoneNumber: cleanPhone || '',
         verificationStatus: 'verified',
         verificationRemarks: `Registered via Staff Signup Code (${cleanCode}) linked to ${employeeData.name || 'Dossier'}`,
         assignedDuties: inheritedAssignedDuties,

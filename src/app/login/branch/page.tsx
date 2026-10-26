@@ -221,7 +221,7 @@ export default function BranchLoginPage() {
         <div className="absolute top-0 right-[30%] w-px h-full bg-gradient-to-b from-transparent via-amber-400/8 to-transparent" />
       </div>
 
-      <div className="relative z-10 w-full max-w-[440px]">
+      <div className="relative z-10 w-full max-w-[560px]">
         {/* Top Header: Official SGPC Logo + Portal Navigation */}
         <div className="flex items-center justify-between gap-3 mb-6">
           <Link href="/login" aria-label="SGPC Ledger login portals" className="transition-transform hover:scale-[1.02]">

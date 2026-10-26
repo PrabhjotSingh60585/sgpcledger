@@ -599,6 +599,33 @@ export default function StaffLoginPage() {
         } catch (empErr) {
           console.warn('[Staff Employee Lookup Notice]:', empErr);
         }
+        // If profile or employee dossier mapping is missing, attempt automatic branch linking recovery
+        if (!profile || !matchedEmpData) {
+          try {
+            const repairRes = await fetch('/api/auth/staff-repair', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: cleanEmail, uid: cred.user.uid }),
+            });
+            if (repairRes.ok) {
+              const repairData = await repairRes.json();
+              if (repairData.success) {
+                // Re-fetch profile and employee after repair
+                const updatedSnap = await getDoc(doc(firestore, 'users', cred.user.uid));
+                if (updatedSnap.exists()) {
+                  profile = updatedSnap.data();
+                }
+                const empSnap = await getDocs(query(collection(firestore, 'employees'), where('userId', '==', cred.user.uid)));
+                if (!empSnap.empty) {
+                  matchedEmpDocId = empSnap.docs[0].id;
+                  matchedEmpData = empSnap.docs[0].data();
+                }
+              }
+            }
+          } catch (repairErr) {
+            console.warn('[Staff Auto-Repair Attempt Notice]:', repairErr);
+          }
+        }
       }
 
       // STRICT SERVER-SIDE AUTHORIZATION:
@@ -615,7 +642,7 @@ export default function StaffLoginPage() {
         toast({
           variant: 'destructive',
           title: 'Access Denied 🚫',
-          description: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+          description: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code or use Staff Registration with your code.',
         });
         setIsSubmitting(false);
         return;
@@ -710,7 +737,7 @@ export default function StaffLoginPage() {
         <div className="absolute top-0 right-[28%] w-px h-full bg-gradient-to-b from-transparent via-teal-400/8 to-transparent" />
       </div>
 
-      <div className="relative z-10 w-full max-w-[440px] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-6 motion-safe:duration-700 motion-reduce:animate-none">
+      <div className="relative z-10 w-full max-w-[620px] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-6 motion-safe:duration-700 motion-reduce:animate-none">
         {/* Top Header: SGPC Ledger logo + return to login portal selector */}
         <div className="flex items-center justify-between gap-3 mb-6">
           <Link href="/login" aria-label="SGPC Ledger home of all login portals" className="transition-transform hover:scale-[1.02]">
@@ -718,7 +745,7 @@ export default function StaffLoginPage() {
           </Link>
           <Link
             href="/login"
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-200 shadow-sm transition-all duration-200 hover:-translate-x-0.5 hover:border-emerald-400/50 hover:bg-emerald-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 motion-reduce:transform-none"
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-200 shadow-sm transition-all duration-200 hover:-translate-x-0.5 hover:border-emerald-400/50 hover:bg-emerald-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 motion-reduce:transform-none"
             aria-label="Back to login and all portals"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -727,13 +754,13 @@ export default function StaffLoginPage() {
         </div>
 
         {/* Card */}
-        <div className="relative rounded-[28px] overflow-hidden shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-500 motion-reduce:animate-none"
+        <div className="relative rounded-[32px] overflow-hidden shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-500 motion-reduce:animate-none"
           style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(16,185,129,0.22)', boxShadow: '0 0 60px rgba(16,185,129,0.09), 0 32px 64px rgba(0,0,0,0.55)' }}>
 
           {/* Top accent bar */}
-          <div className="h-1 w-full bg-gradient-to-r from-emerald-700 via-teal-400 to-emerald-500" />
+          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-700 via-teal-400 to-emerald-500" />
 
-          <div className="p-8 pt-7">
+          <div className="p-8 sm:p-10 pt-8">
             {/* Header */}
             <div className="flex flex-col items-center gap-4 mb-7">
               {/* Icon badge */}

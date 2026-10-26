@@ -49,6 +49,7 @@ export interface ParsedTallyVoucher {
   voucherType: 'Receipt' | 'Payment' | 'Contra' | 'Journal' | 'Sales' | 'Purchase' | string;
   date: string; // YYYY-MM-DD
   effectiveDate?: string;
+  financialYear?: string;
   narration: string;
   reference?: string;
   guid?: string;
@@ -66,6 +67,13 @@ export interface ParsedTallyVoucher {
     mappedAccountCode?: string;
     mappedAccountName?: string;
   }[];
+}
+
+export function getFinancialYear(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (!d || isNaN(d.getTime())) return 'Unknown FY';
+  const year = d.getFullYear();
+  return d.getMonth() >= 3 ? `${year}-${String(year + 1).slice(-2)}` : `${year - 1}-${String(year).slice(-2)}`;
 }
 
 export interface TallyImportBatch {
@@ -316,18 +324,29 @@ export function parseTallyXml(xmlContent: string): {
     if (cmpNode && cmpNode.textContent) companyName = cmpNode.textContent.trim();
 
     // 1. Extract Ledgers
-    const ledgerNodes = doc.querySelectorAll('LEDGER');
+    const ledgerNodes = doc.querySelectorAll('LEDGER, TALLYMESSAGE > LEDGER');
+    const existingLedgerNames = new Set<string>();
+
     ledgerNodes.forEach((node, idx) => {
-      const name = node.getAttribute('NAME') || node.querySelector('NAME')?.textContent || `Ledger-${idx + 1}`;
-      const parent = node.querySelector('PARENT')?.textContent || 'Current Assets';
+      let name = node.getAttribute('NAME') || node.querySelector('NAME')?.textContent || '';
+      if (!name) {
+        const nestedName = node.querySelector('LANGUAGENAME\\.LIST NAME, NAME\\.LIST NAME');
+        if (nestedName && nestedName.textContent) name = nestedName.textContent;
+      }
+      if (!name) name = `Ledger-${idx + 1}`;
+      name = name.trim();
+      if (!name || existingLedgerNames.has(name.toLowerCase())) return;
+      existingLedgerNames.add(name.toLowerCase());
+
+      const parent = node.querySelector('PARENT')?.textContent?.trim() || 'Current Assets';
       const opBalStr = node.querySelector('OPENINGBALANCE')?.textContent || '0';
       const opNum = parseFloat(opBalStr.replace(/[^\d.-]/g, '')) || 0;
       const isDr = opBalStr.startsWith('-') || opBalStr.toLowerCase().includes('dr') || opNum < 0;
 
       ledgers.push({
-        id: `tledger-${idx + 1}`,
-        tallyName: name.trim(),
-        tallyParent: parent.trim(),
+        id: `tledger-${ledgers.length + 1}`,
+        tallyName: name,
+        tallyParent: parent,
         openingBalance: Math.abs(opNum),
         balanceType: isDr ? 'Dr' : 'Cr',
         confidence: 0,
@@ -336,7 +355,7 @@ export function parseTallyXml(xmlContent: string): {
     });
 
     // 2. Extract Vouchers
-    const voucherNodes = doc.querySelectorAll('VOUCHER');
+    const voucherNodes = doc.querySelectorAll('VOUCHER, TALLYMESSAGE > VOUCHER');
     voucherNodes.forEach((vNode, vIdx) => {
       const vchType = vNode.getAttribute('VCHTYPE') || vNode.querySelector('VOUCHERTYPENAME')?.textContent || 'Journal';
       const vchNo = vNode.querySelector('VOUCHERNUMBER')?.textContent || `TVCH-${vIdx + 1}`;
@@ -361,7 +380,13 @@ export function parseTallyXml(xmlContent: string): {
 
       const entryNodes = vNode.querySelectorAll('ALLLEDGERENTRIES\\.LIST, LEDGERENTRIES\\.LIST');
       entryNodes.forEach((eNode, eIdx) => {
-        const lName = eNode.querySelector('LEDGERNAME')?.textContent?.trim() || 'General Ledger';
+        let lName = eNode.querySelector('LEDGERNAME')?.textContent?.trim() || '';
+        if (!lName) {
+          const nested = eNode.querySelector('LANGUAGENAME\\.LIST NAME, NAME');
+          if (nested && nested.textContent) lName = nested.textContent.trim();
+        }
+        if (!lName) lName = 'General Ledger';
+
         const isDeemedPositive = eNode.querySelector('ISDEEMEDPOSITIVE')?.textContent?.toLowerCase() === 'yes';
         const amtStr = eNode.querySelector('AMOUNT')?.textContent || '0';
         const rawAmt = parseFloat(amtStr.replace(/[^\d.-]/g, '')) || 0;
@@ -372,6 +397,20 @@ export function parseTallyXml(xmlContent: string): {
 
         if (isDebit) totalDr += amount;
         else totalCr += amount;
+
+        // Auto-register unique ledger in master list if not present
+        if (!existingLedgerNames.has(lName.toLowerCase())) {
+          existingLedgerNames.add(lName.toLowerCase());
+          ledgers.push({
+            id: `tledger-${ledgers.length + 1}`,
+            tallyName: lName,
+            tallyParent: 'Tally Voucher Ledger',
+            openingBalance: 0,
+            balanceType: isDebit ? 'Dr' : 'Cr',
+            confidence: 0,
+            matchType: 'unmapped',
+          });
+        }
 
         entries.push({
           id: `entry-${vIdx}-${eIdx}`,
@@ -615,6 +654,21 @@ export function autoMapTallyLedgers(
 /**
  * 5. Validate Vouchers against Balances, Period & Duplicates
  */
+export interface TallyYearBreakdown {
+  financialYear: string;
+  count: number;
+  totalDebit: number;
+  totalCredit: number;
+  balanced: boolean;
+  validCount: number;
+  unbalancedCount: number;
+  duplicateCount: number;
+}
+
+/**
+ * 5. Validate Vouchers against Balances, Period & Duplicates
+ * Supports "ALL" financial years with automatic date detection and per-year reconciliation.
+ */
 export function validateTallyVouchers(
   vouchers: ParsedTallyVoucher[],
   ledgerMap: Map<string, ParsedTallyLedger>,
@@ -629,14 +683,17 @@ export function validateTallyVouchers(
   unmappedCount: number;
   totalDebitSum: number;
   totalCreditSum: number;
+  yearBreakdown: Record<string, TallyYearBreakdown>;
+  financialYearsDetected: string[];
 } {
   const existingVchKeys = new Set<string>();
   existingDayBook.forEach(d => existingVchKeys.add(`${d.voucherNumber.toLowerCase()}-${d.date}`));
   existingJVs.forEach(j => existingVchKeys.add(`${j.voucherNumber.toLowerCase()}-${j.date}`));
 
-  const startYear = parseInt(financialYear.slice(0, 4));
-  const fyStartDate = `${startYear}-04-01`;
-  const fyEndDate = `${startYear + 1}-03-31`;
+  const isAllYears = !financialYear || financialYear === 'ALL' || financialYear === 'ALL_YEARS';
+  const startYear = !isAllYears ? parseInt(financialYear.slice(0, 4)) : 0;
+  const fyStartDate = !isAllYears ? `${startYear}-04-01` : '';
+  const fyEndDate = !isAllYears ? `${startYear + 1}-03-31` : '';
 
   let validCount = 0;
   let unbalancedCount = 0;
@@ -645,13 +702,37 @@ export function validateTallyVouchers(
   let totalDebitSum = 0;
   let totalCreditSum = 0;
 
+  const yearBreakdown: Record<string, TallyYearBreakdown> = {};
+
   const validatedVouchers = vouchers.map(v => {
     totalDebitSum += v.totalDebit;
     totalCreditSum += v.totalCredit;
 
+    const vFy = getFinancialYear(v.date);
+    v.financialYear = vFy;
+
+    if (!yearBreakdown[vFy]) {
+      yearBreakdown[vFy] = {
+        financialYear: vFy,
+        count: 0,
+        totalDebit: 0,
+        totalCredit: 0,
+        balanced: true,
+        validCount: 0,
+        unbalancedCount: 0,
+        duplicateCount: 0,
+      };
+    }
+    const yb = yearBreakdown[vFy];
+    yb.count++;
+    yb.totalDebit = Math.round((yb.totalDebit + v.totalDebit) * 100) / 100;
+    yb.totalCredit = Math.round((yb.totalCredit + v.totalCredit) * 100) / 100;
+
     // Check balance
     if (!v.isBalanced) {
       unbalancedCount++;
+      yb.unbalancedCount++;
+      yb.balanced = false;
       return {
         ...v,
         validationStatus: 'Unbalanced' as const,
@@ -663,6 +744,7 @@ export function validateTallyVouchers(
     const vKey = `${v.voucherNumber.toLowerCase()}-${v.date}`;
     if (existingVchKeys.has(vKey)) {
       duplicateCount++;
+      yb.duplicateCount++;
       return {
         ...v,
         validationStatus: 'Duplicate' as const,
@@ -685,21 +767,27 @@ export function validateTallyVouchers(
       };
     }
 
-    // Check financial year
-    if (v.date < fyStartDate || v.date > fyEndDate) {
+    // Check financial year constraint only if a single specific year was selected
+    if (!isAllYears && (v.date < fyStartDate || v.date > fyEndDate)) {
       return {
         ...v,
         validationStatus: 'Period Warning' as const,
-        validationMessage: `Transaction date ${v.date} falls outside selected FY ${financialYear} (${fyStartDate} to ${fyEndDate}).`,
+        validationMessage: `Transaction date ${v.date} (FY ${vFy}) falls outside selected FY ${financialYear}. Select "All Financial Years" to verify and upload all years.`,
       };
     }
 
     validCount++;
+    yb.validCount++;
     return {
       ...v,
       validationStatus: 'Valid' as const,
-      validationMessage: 'Verified: Perfectly balanced, mapped, and within accounting window.',
+      validationMessage: `Verified: Balanced & mapped for FY ${vFy}.`,
     };
+  });
+
+  // Calculate balanced status for each detected financial year
+  Object.values(yearBreakdown).forEach(yb => {
+    yb.balanced = Math.abs(yb.totalDebit - yb.totalCredit) < 0.05 && yb.unbalancedCount === 0;
   });
 
   return {
@@ -710,6 +798,8 @@ export function validateTallyVouchers(
     unmappedCount,
     totalDebitSum: Math.round(totalDebitSum * 100) / 100,
     totalCreditSum: Math.round(totalCreditSum * 100) / 100,
+    yearBreakdown,
+    financialYearsDetected: Object.keys(yearBreakdown).filter(fy => fy !== 'Unknown FY').sort(),
   };
 }
 
@@ -742,7 +832,9 @@ export async function commitTallyImportBatch({
   const currentDayBook = getStoredDayBook();
   const currentJVs = getStoredJournalVouchers();
   const incomingKeys = new Set<string>();
-  const vouchersToPost = importMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
+  const isMasterOnly = vouchers.length === 0 && ledgers.length > 0;
+  const effectiveImportMode = isMasterOnly ? 'BOTH' : importMode;
+  const vouchersToPost = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
 
   // Stop before writing anything if a valid row is malformed or duplicated.
   for (const voucher of vouchersToPost) {
@@ -784,7 +876,7 @@ export async function commitTallyImportBatch({
     const usedCodes = new Set(updatedAccounts.map(item => item.code));
     let nextCode = 4100;
     while (usedCodes.has(String(nextCode))) nextCode += 1;
-    const openingBalance = importMode === 'HISTORICAL_TRANSACTIONS' ? 0 : Math.abs(ledger.openingBalance || 0);
+    const openingBalance = effectiveImportMode === 'HISTORICAL_TRANSACTIONS' ? 0 : Math.abs(ledger.openingBalance || 0);
     const account: AccountHead = {
       id: 'acc-tally-' + batchId + '-' + (createdAccountIds.length + 1),
       code: String(nextCode),
@@ -807,7 +899,7 @@ export async function commitTallyImportBatch({
 
   const openingBalanceSnapshots: NonNullable<TallyImportBatch['openingBalanceSnapshots']> = [];
   const touchedAccountIds = new Set<string>();
-  if (importMode === 'OPENING_BALANCES_ONLY' || importMode === 'BOTH') {
+  if (effectiveImportMode === 'OPENING_BALANCES_ONLY' || effectiveImportMode === 'BOTH') {
     for (const ledger of resolvedLedgers) {
       if (!ledger.mappedAccountId || !(ledger.openingBalance > 0)) continue;
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
@@ -918,6 +1010,11 @@ export async function commitTallyImportBatch({
   if (newJVs.length) saveStoredJournalVouchers([...currentJVs, ...newJVs]);
 
   const postedCount = newJVs.length;
+  const detectedYears = Array.from(new Set(newJVs.map(jv => getFinancialYear(jv.date)))).filter(y => y !== 'Unknown FY').sort();
+  const effectiveFY = financialYear === 'ALL' || !financialYear
+    ? (detectedYears.length > 0 ? `All Years (${detectedYears.join(', ')})` : (isMasterOnly ? 'Master Chart of Accounts' : 'All Financial Years'))
+    : financialYear;
+
   const newBatch: TallyImportBatch = {
     id: batchId,
     importedAt: new Date().toISOString(),
@@ -926,9 +1023,9 @@ export async function commitTallyImportBatch({
     sourceFileName,
     sourceCompany: companyName,
     formatType,
-    financialYear,
+    financialYear: isMasterOnly ? 'Master Chart of Accounts' : effectiveFY,
     totalVouchersCount: vouchers.length,
-    postedVouchersCount: postedCount,
+    postedVouchersCount: isMasterOnly ? ledgers.length : postedCount,
     quarantinedCount: vouchers.length - postedCount,
     totalDebitSum: newJVs.reduce((sum, voucher) => sum + voucher.totalDebit, 0),
     totalCreditSum: newJVs.reduce((sum, voucher) => sum + voucher.totalCredit, 0),
@@ -937,11 +1034,16 @@ export async function commitTallyImportBatch({
     openingBalanceSnapshots,
   };
   saveStoredTallyBatches([newBatch, ...getStoredTallyBatches()]);
+
+  const successMessage = isMasterOnly
+    ? `Master data batch ${batchId} committed successfully. Created ${createdAccountIds.length} new Chart of Accounts heads and linked ${ledgers.length} Tally ledgers.`
+    : `Batch ${batchId} posted ${postedCount} balanced Journal Vouchers across ${detectedYears.length || 1} financial years. Created ${createdAccountIds.length} new Chart of Accounts heads.`;
+
   return {
     success: true,
     batchId,
-    postedCount,
-    message: 'Batch ' + batchId + ' posted ' + postedCount + ' balanced Journal Vouchers. Receipt, Payment, and Contra Day Book records were not created. ' + (vouchers.length - postedCount) + ' rows were quarantined for review.',
+    postedCount: isMasterOnly ? ledgers.length : postedCount,
+    message: successMessage,
   };
 }
 

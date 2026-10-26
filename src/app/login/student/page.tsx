@@ -103,7 +103,7 @@ export default function StudentLoginPage() {
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4" style={{ background: 'linear-gradient(135deg,#050b14 0%,#0a1930 45%,#062b4f 100%)' }}>
-      <div className="w-full max-w-[440px]">
+      <div className="w-full max-w-[560px]">
         <div className="mb-6 flex items-center justify-between gap-3">
           <Link href="/login"><Logo size="sm" /></Link>
           <Link href="/login" className="rounded-full border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-bold text-white/80">← Back to Login · All Portals</Link>

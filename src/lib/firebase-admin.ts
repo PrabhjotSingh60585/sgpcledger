@@ -20,7 +20,11 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
   try {
     if (getApps().length > 0) {
       const app = getApp();
-      cachedAdminResult = { app, auth: getAuth(app), db: getFirestore(app) };
+      const db = getFirestore(app);
+      try {
+        db.settings({ ignoreUndefinedProperties: true });
+      } catch (_) {}
+      cachedAdminResult = { app, auth: getAuth(app), db };
       return cachedAdminResult;
     }
 
@@ -73,10 +77,15 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
       });
     }
 
+    const db = getFirestore(app);
+    try {
+      db.settings({ ignoreUndefinedProperties: true });
+    } catch (_) {}
+
     cachedAdminResult = {
       app,
       auth: getAuth(app),
-      db: getFirestore(app),
+      db,
     };
     return cachedAdminResult;
   } catch (err: any) {

@@ -146,8 +146,70 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (action === 'fetch_masters' || action === 'fetch_vouchers' || action === 'fetch_all') {
-      const reportName = action === 'fetch_masters' ? 'All Masters' : (action === 'fetch_vouchers' ? 'Day Book' : 'Vouchers');
+    if (action === 'fetch_all') {
+      const fromDate = body.fromDate ? String(body.fromDate).replace(/-/g, '') : '';
+      const toDate = body.toDate ? String(body.toDate).replace(/-/g, '') : '';
+
+      const mastersPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>All Masters</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+      const dayBookPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Day Book</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${fromDate ? `<SVFROMDATE>${fromDate}</SVFROMDATE>` : ''}${toDate ? `<SVTODATE>${toDate}</SVTODATE>` : ''}</STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+
+      try {
+        let mastersText = '';
+        let dayBookText = '';
+        let hostUsed = cleanHost;
+
+        try {
+          const mResult = await executeWithFallback(cleanHost, parsedPort, mastersPayload, 25000);
+          mastersText = mResult.text || '';
+          hostUsed = mResult.hostUsed;
+        } catch (mErr: any) {
+          console.warn('[Tally Proxy] Masters fetch notice:', mErr?.message);
+        }
+
+        try {
+          const vResult = await executeWithFallback(cleanHost, parsedPort, dayBookPayload, 30000);
+          dayBookText = vResult.text || '';
+          hostUsed = vResult.hostUsed || hostUsed;
+        } catch (vErr: any) {
+          console.warn('[Tally Proxy] Vouchers fetch notice:', vErr?.message);
+        }
+
+        if (!mastersText && !dayBookText) {
+          throw new Error(`Could not retrieve masters or vouchers from TallyPrime at ${cleanHost}:${parsedPort}. Verify Tally is open.`);
+        }
+
+        // Combine both XML responses into a clean unified envelope
+        const cleanMasters = mastersText
+          .replace(/<\/?ENVELOPE>/gi, '')
+          .replace(/<HEADER>[\s\S]*?<\/HEADER>/gi, '')
+          .replace(/<\/?BODY>/gi, '')
+          .replace(/<\/?EXPORTDATA>/gi, '');
+        const cleanDayBook = dayBookText
+          .replace(/<\/?ENVELOPE>/gi, '')
+          .replace(/<HEADER>[\s\S]*?<\/HEADER>/gi, '')
+          .replace(/<\/?BODY>/gi, '')
+          .replace(/<\/?EXPORTDATA>/gi, '');
+
+        const combinedXml = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA>${cleanMasters}\n${cleanDayBook}</EXPORTDATA></BODY></ENVELOPE>`;
+
+        return NextResponse.json({
+          success: true,
+          targetUrl: `http://${hostUsed}:${parsedPort}`,
+          xml: combinedXml,
+          length: combinedXml.length,
+          hasMasters: Boolean(mastersText),
+          hasVouchers: Boolean(dayBookText),
+        }, { headers: { 'Cache-Control': 'no-store' } });
+      } catch (fetchErr: any) {
+        return NextResponse.json({
+          success: false,
+          error: fetchErr.message || 'Error fetching data from TallyPrime',
+        }, { status: 200 });
+      }
+    }
+
+    if (action === 'fetch_masters' || action === 'fetch_vouchers') {
+      const reportName = action === 'fetch_masters' ? 'All Masters' : 'Day Book';
       const fromDate = body.fromDate ? String(body.fromDate).replace(/-/g, '') : '';
       const toDate = body.toDate ? String(body.toDate).replace(/-/g, '') : '';
 

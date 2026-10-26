@@ -67,6 +67,8 @@ import {
   rollbackTallyImportBatch, 
   getStoredTallyBatches, 
   downloadTallyImportTemplate,
+  getFinancialYear,
+  TallyYearBreakdown,
   ParsedTallyLedger, 
   ParsedTallyVoucher, 
   TallyImportBatch, 
@@ -83,12 +85,10 @@ const escapeXml = (value: unknown) => String(value ?? '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&apos;');
 
-const getFinancialYear = (date: Date) => {
-  const year = date.getFullYear();
-  return date.getMonth() >= 3 ? `${year}-${String(year + 1).slice(-2)}` : `${year - 1}-${String(year).slice(-2)}`;
-};
-
 const getFinancialYearDates = (financialYear: string) => {
+  if (!financialYear || financialYear === 'ALL') {
+    return { start: undefined, end: undefined };
+  }
   const startYear = Number(financialYear.slice(0, 4));
   return {
     start: `${startYear}-04-01`,
@@ -116,8 +116,13 @@ export default function TallyIntegrationPage() {
 
   // Selected configurations
   const [targetBranch, setTargetBranch] = useState(() => currentUserProfile?.branchName || 'Main Campus');
-  const [selectedFinancialYear, setSelectedFinancialYear] = useState(() => getFinancialYear(new Date()));
-  const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('HISTORICAL_TRANSACTIONS');
+  const [selectedFinancialYear, setSelectedFinancialYear] = useState<string>('ALL');
+  const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('BOTH');
+
+  // Multi-Year Tracking States
+  const [activeYearTab, setActiveYearTab] = useState<string>('ALL');
+  const [detectedYears, setDetectedYears] = useState<string[]>([]);
+  const [yearBreakdown, setYearBreakdown] = useState<Record<string, TallyYearBreakdown>>({});
 
   // Analysis result
   const [analysisResult, setAnalysisResult] = useState<{
@@ -160,6 +165,15 @@ export default function TallyIntegrationPage() {
   const [ledgerMappingFilter, setLedgerMappingFilter] = useState<'ALL' | 'UNMAPPED' | 'MAPPED' | 'PROPOSED'>('ALL');
   const [validationFilter, setValidationFilter] = useState<'ALL' | 'VALID' | 'ISSUES'>('ALL');
 
+  const detectedYearsInRaw = useMemo(() => {
+    const set = new Set<string>();
+    rawVouchers.forEach(v => {
+      const y = v.financialYear || getFinancialYear(v.date);
+      if (y && y !== 'Unknown FY') set.add(y);
+    });
+    return Array.from(set).sort();
+  }, [rawVouchers]);
+
   // Posting & Commit state
   const [isPostingBatch, setIsPostingBatch] = useState(false);
   const [postedBatchResult, setPostedBatchResult] = useState<{
@@ -192,10 +206,14 @@ export default function TallyIntegrationPage() {
 
   const financialYearOptions = useMemo(() => {
     const currentStartYear = Number(getFinancialYear(new Date()).slice(0, 4));
-    return Array.from({ length: 6 }, (_, index) => {
+    const years = Array.from({ length: 6 }, (_, index) => {
       const startYear = currentStartYear - 3 + index;
       return `${startYear}-${String(startYear + 1).slice(-2)}`;
     });
+    return [
+      { value: 'ALL', label: '✨ All Financial Years (Auto-Detected from Dates)' },
+      ...years.map(y => ({ value: y, label: `FY ${y}` })),
+    ];
   }, []);
 
   // =========================================================================
@@ -211,16 +229,23 @@ export default function TallyIntegrationPage() {
       setAnalysisResult(result);
 
       if (result.canDirectImport) {
+        let ldgs: ParsedTallyLedger[] = [];
+        let vchs: ParsedTallyVoucher[] = [];
         if (result.extractedXml) {
           const parsed = parseTallyXml(result.extractedXml);
           setCompanyName(parsed.companyName || file.name.replace(/\.[^/.]+$/, ''));
-          setRawLedgers(parsed.ledgers);
-          setRawVouchers(parsed.vouchers);
+          ldgs = parsed.ledgers;
+          vchs = parsed.vouchers;
         } else if (result.extractedExcelData) {
           const parsed = parseExcelTallyData(result.extractedExcelData, file.name.replace(/\.[^/.]+$/, ''));
           setCompanyName(file.name.replace(/\.[^/.]+$/, ''));
-          setRawLedgers(parsed.ledgers);
-          setRawVouchers(parsed.vouchers);
+          ldgs = parsed.ledgers;
+          vchs = parsed.vouchers;
+        }
+        setRawLedgers(ldgs);
+        setRawVouchers(vchs);
+        if (vchs.length === 0 && ldgs.length > 0) {
+          setImportMode('BOTH');
         }
       }
     } catch (err: any) {
@@ -327,15 +352,19 @@ export default function TallyIntegrationPage() {
       totalDebitSum: valResult.totalDebitSum,
       totalCreditSum: valResult.totalCreditSum,
     });
+    setYearBreakdown(valResult.yearBreakdown || {});
+    setDetectedYears(valResult.financialYearsDetected || []);
+    setActiveYearTab('ALL');
     setImportStep(4);
   };
 
   // Export Reconciliation Report as CSV
   const handleDownloadReconciliationCsv = () => {
-    const headers = ['Voucher Number', 'Date', 'Type', 'Status', 'Debit Total', 'Credit Total', 'Variance', 'Validation Message', 'Narration'];
+    const headers = ['Voucher Number', 'Date', 'Financial Year', 'Type', 'Status', 'Debit Total', 'Credit Total', 'Variance', 'Validation Message', 'Narration'];
     const rows = validatedVouchers.map(v => [
       `"${v.voucherNumber}"`,
       v.date,
+      `"${v.financialYear || getFinancialYear(v.date)}"`,
       v.voucherType,
       v.validationStatus,
       v.totalDebit,
@@ -490,12 +519,13 @@ export default function TallyIntegrationPage() {
     const targetPort = Number(tallyPort) || 9000;
 
     try {
-      const dates = getFinancialYearDates(selectedFinancialYear);
+      const isAll = selectedFinancialYear === 'ALL';
+      const dates = !isAll ? getFinancialYearDates(selectedFinancialYear) : { start: undefined, end: undefined };
       const res = await fetch('/api/tally', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'fetch_vouchers',
+          action: 'fetch_all',
           host: targetHost,
           port: targetPort,
           fromDate: dates.start,
@@ -509,18 +539,21 @@ export default function TallyIntegrationPage() {
         setCompanyName(parsed.companyName || 'TallyPrime Live Company');
         setRawLedgers(parsed.ledgers);
         setRawVouchers(parsed.vouchers);
+        if (parsed.vouchers.length === 0 && parsed.ledgers.length > 0) {
+          setImportMode('BOTH');
+        }
         setAnalysisResult({
           format: 'TALLY_XML',
-          title: 'Live TallyPrime XML Stream',
-          summary: `Directly fetched ${parsed.vouchers.length} vouchers and ${parsed.ledgers.length} ledgers from ${targetHost}:${targetPort}.`,
+          title: 'Live TallyPrime Stream (Masters & Day Book)',
+          summary: `Directly fetched ${parsed.vouchers.length} vouchers and ${parsed.ledgers.length} Chart of Account heads across ${isAll ? 'all financial years' : `FY ${selectedFinancialYear}`} from ${targetHost}:${targetPort}.`,
           canDirectImport: true,
           extractedXml: data.xml,
         });
         setActiveTab('import');
         setImportStep(2);
         toast({
-          title: 'Live Data Loaded! 🟢',
-          description: `Extracted ${parsed.vouchers.length} vouchers from live Tally connection.`,
+          title: 'Live Tally Stream Loaded! 🟢',
+          description: `Extracted ${parsed.vouchers.length} vouchers and ${parsed.ledgers.length} master heads from live Tally connection.`,
         });
       } else {
         toast({
@@ -937,7 +970,7 @@ ${bodyData}
                           </SelectTrigger>
                           <SelectContent>
                             {financialYearOptions.map(fy => (
-                              <SelectItem key={fy} value={fy}>{fy}</SelectItem>
+                              <SelectItem key={fy.value} value={fy.value}>{fy.label}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
@@ -1130,9 +1163,17 @@ ${bodyData}
                               </p>
                             </div>
                           </div>
-                          <Badge className="bg-emerald-600 text-white font-mono text-xs">
-                            Format Ready for Extraction
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            {rawVouchers.length === 0 && rawLedgers.length > 0 ? (
+                              <Badge className="bg-blue-600 text-white font-mono text-xs">
+                                📦 Master Heads & Balances Mode
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-emerald-600 text-white font-mono text-xs">
+                                Format Ready for Extraction
+                              </Badge>
+                            )}
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-white border border-emerald-200 text-xs">
@@ -1145,21 +1186,33 @@ ${bodyData}
                             <p className="font-mono font-black text-slate-900 mt-0.5">{rawVouchers.length} Records</p>
                           </div>
                           <div>
-                            <span className="text-[10px] font-black uppercase text-muted-foreground">Ledgers Detected:</span>
-                            <p className="font-mono font-black text-slate-900 mt-0.5">{rawLedgers.length} Heads</p>
+                            <span className="text-[10px] font-black uppercase text-muted-foreground">Master Heads:</span>
+                            <p className="font-mono font-black text-blue-700 mt-0.5">{rawLedgers.length} Heads</p>
                           </div>
                           <div>
-                            <span className="text-[10px] font-black uppercase text-muted-foreground">Selected FY:</span>
-                            <p className="font-bold text-orange-600 mt-0.5">{selectedFinancialYear}</p>
+                            <span className="text-[10px] font-black uppercase text-muted-foreground">Accounting FY:</span>
+                            <p className="font-bold text-orange-600 mt-0.5">
+                              {selectedFinancialYear === 'ALL' ? '✨ All Financial Years' : `FY ${selectedFinancialYear}`}
+                            </p>
                           </div>
                         </div>
+
+                        {rawVouchers.length === 0 && rawLedgers.length > 0 && (
+                          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between">
+                            <span className="font-semibold">
+                              💡 Master Data file detected ({rawLedgers.length} ledgers). Opening balances (Total: ₹{rawLedgers.reduce((s, l) => s + (l.openingBalance || 0), 0).toLocaleString('en-IN')}) will be imported into Chart of Accounts.
+                            </span>
+                          </div>
+                        )}
 
                         <div className="flex justify-end pt-2">
                           <Button
                             onClick={handleProceedToPreview}
                             className="h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
                           >
-                            Proceed to Data Preview
+                            {rawVouchers.length === 0 && rawLedgers.length > 0
+                              ? `Proceed to Master Heads Preview (${rawLedgers.length} Heads)`
+                              : 'Proceed to Data Preview'}
                             <ArrowRight className="h-4 w-4 ml-2" />
                           </Button>
                         </div>
@@ -1246,124 +1299,267 @@ ${bodyData}
           {importStep === 2 && (
             <div className="space-y-6 animate-in fade-in duration-300">
               {/* Summary Metrics */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
-                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Source Company</p>
-                  <p className="text-base font-black text-slate-900 mt-1 truncate" title={companyName}>{companyName}</p>
-                </Card>
-                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
-                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Vouchers Extracted</p>
-                  <p className="text-2xl font-black text-slate-900 mt-1 font-mono">{rawVouchers.length}</p>
-                </Card>
-                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
-                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Total Debit Volume</p>
-                  <p className="text-2xl font-black text-emerald-700 mt-1 font-mono">
-                    ₹{rawVouchers.reduce((s, v) => s + v.totalDebit, 0).toLocaleString('en-IN')}
-                  </p>
-                </Card>
-                <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
-                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Ledgers Identified</p>
-                  <p className="text-2xl font-black text-blue-700 mt-1 font-mono">{rawLedgers.length}</p>
-                </Card>
-              </div>
+              {rawVouchers.length === 0 && rawLedgers.length > 0 ? (
+                /* Master-Only Metric Cards */
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Source Company</p>
+                    <p className="text-base font-black text-slate-900 mt-1 truncate" title={companyName}>{companyName}</p>
+                  </Card>
+                  <Card className="rounded-3xl p-5 shadow-sm border-blue-200 bg-blue-50/40">
+                    <p className="text-[10px] font-black uppercase text-blue-900 tracking-wider">Master Heads Extracted</p>
+                    <p className="text-2xl font-black text-blue-800 mt-1 font-mono">{rawLedgers.length} Heads</p>
+                  </Card>
+                  <Card className="rounded-3xl p-5 shadow-sm border-emerald-200 bg-emerald-50/40">
+                    <p className="text-[10px] font-black uppercase text-emerald-900 tracking-wider">Opening Dr Balances</p>
+                    <p className="text-2xl font-black text-emerald-700 mt-1 font-mono">
+                      ₹{rawLedgers.filter(l => (l.balanceType || l.openingBalanceType) === 'Dr').reduce((s, l) => s + (l.openingBalance || 0), 0).toLocaleString('en-IN')}
+                    </p>
+                  </Card>
+                  <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Opening Cr Balances</p>
+                    <p className="text-2xl font-black text-slate-800 mt-1 font-mono">
+                      ₹{rawLedgers.filter(l => (l.balanceType || l.openingBalanceType) === 'Cr').reduce((s, l) => s + (l.openingBalance || 0), 0).toLocaleString('en-IN')}
+                    </p>
+                  </Card>
+                </div>
+              ) : (
+                /* Standard Vouchers Metric Cards */
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Source Company</p>
+                    <p className="text-base font-black text-slate-900 mt-1 truncate" title={companyName}>{companyName}</p>
+                  </Card>
+                  <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Vouchers Extracted</p>
+                    <p className="text-2xl font-black text-slate-900 mt-1 font-mono">{rawVouchers.length}</p>
+                  </Card>
+                  <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Total Debit Volume</p>
+                    <p className="text-2xl font-black text-emerald-700 mt-1 font-mono">
+                      ₹{rawVouchers.reduce((s, v) => s + v.totalDebit, 0).toLocaleString('en-IN')}
+                    </p>
+                  </Card>
+                  <Card className="rounded-3xl p-5 shadow-sm border-slate-200 bg-white">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Master Heads</p>
+                    <p className="text-2xl font-black text-blue-700 mt-1 font-mono">{rawLedgers.length}</p>
+                  </Card>
+                </div>
+              )}
 
-              {/* Table of Extracted Vouchers */}
-              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
-                <CardHeader className="p-5 pb-3 border-b bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-base font-black uppercase text-slate-900">
-                      Extracted Voucher Registry
-                    </CardTitle>
-                    <CardDescription className="text-xs font-medium">
-                      Review parsed transactions before establishing Chart of Accounts mappings.
-                    </CardDescription>
-                  </div>
+              {/* Master Data Heads Table (When vouchers === 0) */}
+              {rawVouchers.length === 0 && rawLedgers.length > 0 ? (
+                <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                  <CardHeader className="p-5 pb-3 border-b bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Layers className="h-5 w-5 text-blue-600" />
+                        <CardTitle className="text-base font-black uppercase text-slate-900">
+                          Extracted Master Heads & Opening Balances Registry
+                        </CardTitle>
+                      </div>
+                      <CardDescription className="text-xs font-medium">
+                        Review Chart of Accounts heads and initial ledger balances parsed from your Tally master archive.
+                      </CardDescription>
+                    </div>
 
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="relative w-48">
+                    <div className="relative w-64">
                       <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-muted-foreground" />
                       <Input
-                        value={voucherSearch}
-                        onChange={e => setVoucherSearch(e.target.value)}
-                        placeholder="Search voucher..."
+                        value={ledgerSearch}
+                        onChange={e => setLedgerSearch(e.target.value)}
+                        placeholder="Search master head..."
                         className="h-9 pl-8 rounded-xl font-bold text-xs"
                       />
                     </div>
-                    <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
-                      <SelectTrigger className="h-9 w-32 rounded-xl font-bold text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ALL">All Types</SelectItem>
-                        <SelectItem value="Receipt">Receipts</SelectItem>
-                        <SelectItem value="Payment">Payments</SelectItem>
-                        <SelectItem value="Contra">Contras</SelectItem>
-                        <SelectItem value="Journal">Journals</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="max-h-[420px] overflow-y-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
-                        <tr>
-                          <th className="p-3 pl-5">Date</th>
-                          <th className="p-3">Vch No</th>
-                          <th className="p-3">Type</th>
-                          <th className="p-3">Narration / Particulars</th>
-                          <th className="p-3 text-right">Debit (₹)</th>
-                          <th className="p-3 text-right">Credit (₹)</th>
-                          <th className="p-3 text-center pr-5">Balance Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 font-medium">
-                        {rawVouchers
-                          .filter(v => {
-                            if (voucherTypeFilter !== 'ALL' && v.voucherType.toLowerCase() !== voucherTypeFilter.toLowerCase()) return false;
-                            if (voucherSearch) {
-                              const q = voucherSearch.toLowerCase();
-                              return v.voucherNumber.toLowerCase().includes(q) || v.narration.toLowerCase().includes(q);
-                            }
-                            return true;
-                          })
-                          .slice(0, 100)
-                          .map((v, i) => (
-                            <tr key={v.id || i} className="hover:bg-slate-50/80 transition-colors">
-                              <td className="p-3 pl-5 font-mono text-[11px] text-slate-600">{v.date}</td>
-                              <td className="p-3 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
-                              <td className="p-3">
-                                <Badge variant="outline" className="font-bold text-[10px] uppercase">
-                                  {v.voucherType}
-                                </Badge>
-                              </td>
-                              <td className="p-3 max-w-xs truncate text-slate-700" title={v.narration}>
-                                {v.narration}
-                              </td>
-                              <td className="p-3 text-right font-mono font-bold text-emerald-700">
-                                ₹{v.totalDebit.toLocaleString('en-IN')}
-                              </td>
-                              <td className="p-3 text-right font-mono font-bold text-slate-800">
-                                ₹{v.totalCredit.toLocaleString('en-IN')}
-                              </td>
-                              <td className="p-3 text-center pr-5">
-                                {v.isBalanced ? (
-                                  <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 font-mono text-[9px]">
-                                    Balanced
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="max-h-[420px] overflow-y-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                          <tr>
+                            <th className="p-3 pl-5">Tally Ledger Name</th>
+                            <th className="p-3">Parent / Group</th>
+                            <th className="p-3">SGPC Proposed Category</th>
+                            <th className="p-3 text-right">Opening Balance</th>
+                            <th className="p-3 text-center pr-5">Balance Type</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-medium">
+                          {rawLedgers
+                            .filter(l => !ledgerSearch || l.tallyName.toLowerCase().includes(ledgerSearch.toLowerCase()) || (l.tallyGroup || '').toLowerCase().includes(ledgerSearch.toLowerCase()))
+                            .map((l, i) => (
+                              <tr key={l.id || i} className="hover:bg-slate-50/80 transition-colors">
+                                <td className="p-3 pl-5 font-bold text-slate-900">{l.tallyName}</td>
+                                <td className="p-3 font-mono text-[11px] text-slate-600">{l.tallyGroup || 'Primary'}</td>
+                                <td className="p-3">
+                                  <Badge variant="outline" className="font-bold text-[10px] uppercase">
+                                    {l.proposedClassification || 'General Ledger'}
                                   </Badge>
-                                ) : (
-                                  <Badge className="bg-rose-100 text-rose-800 border border-rose-300 font-mono text-[9px]">
-                                    Mismatch ₹{v.variance}
+                                </td>
+                                <td className="p-3 text-right font-mono font-bold text-slate-900">
+                                  {l.openingBalance > 0 ? `₹${l.openingBalance.toLocaleString('en-IN')}` : '₹0'}
+                                </td>
+                                <td className="p-3 text-center pr-5">
+                                  {l.openingBalance > 0 ? (
+                                    <Badge className={l.balanceType === 'Dr' || l.openingBalanceType === 'Dr' ? 'bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]' : 'bg-slate-100 text-slate-800 border-slate-300 font-mono text-[9px]'}>
+                                      {l.balanceType || l.openingBalanceType || 'Dr'}
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-slate-400 text-[10px] font-mono">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                /* Table of Extracted Vouchers */
+                <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                  <CardHeader className="p-5 pb-3 border-b bg-slate-50 space-y-3">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-base font-black uppercase text-slate-900">
+                          Extracted Voucher Registry
+                        </CardTitle>
+                        <CardDescription className="text-xs font-medium">
+                          Review parsed transactions across all financial years before establishing Chart of Accounts mappings.
+                        </CardDescription>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <div className="relative w-48">
+                          <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-muted-foreground" />
+                          <Input
+                            value={voucherSearch}
+                            onChange={e => setVoucherSearch(e.target.value)}
+                            placeholder="Search voucher..."
+                            className="h-9 pl-8 rounded-xl font-bold text-xs"
+                          />
+                        </div>
+                        <Select value={voucherTypeFilter} onValueChange={setVoucherTypeFilter}>
+                          <SelectTrigger className="h-9 w-32 rounded-xl font-bold text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ALL">All Types</SelectItem>
+                            <SelectItem value="Receipt">Receipts</SelectItem>
+                            <SelectItem value="Payment">Payments</SelectItem>
+                            <SelectItem value="Contra">Contras</SelectItem>
+                            <SelectItem value="Journal">Journals</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {/* Multi-Year Quick Filter Pills */}
+                    {detectedYearsInRaw.length > 0 && (
+                      <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-1">
+                        <span className="text-[10px] font-black uppercase text-slate-500 mr-1 flex items-center gap-1 shrink-0">
+                          <Calendar className="h-3 w-3" /> Financial Year:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveYearTab('ALL')}
+                          className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                            activeYearTab === 'ALL'
+                              ? 'bg-orange-600 text-white shadow-sm'
+                              : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          All Years ({rawVouchers.length})
+                        </button>
+                        {detectedYearsInRaw.map(fy => {
+                          const count = rawVouchers.filter(v => (v.financialYear || getFinancialYear(v.date)) === fy).length;
+                          return (
+                            <button
+                              key={fy}
+                              type="button"
+                              onClick={() => setActiveYearTab(fy)}
+                              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                                activeYearTab === fy
+                                  ? 'bg-orange-600 text-white shadow-sm'
+                                  : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              FY {fy} ({count})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="max-h-[420px] overflow-y-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                          <tr>
+                            <th className="p-3 pl-5">Date</th>
+                            <th className="p-3">FY</th>
+                            <th className="p-3">Vch No</th>
+                            <th className="p-3">Type</th>
+                            <th className="p-3">Narration / Particulars</th>
+                            <th className="p-3 text-right">Debit (₹)</th>
+                            <th className="p-3 text-right">Credit (₹)</th>
+                            <th className="p-3 text-center pr-5">Balance Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-medium">
+                          {rawVouchers
+                            .filter(v => {
+                              const vFy = v.financialYear || getFinancialYear(v.date);
+                              if (activeYearTab !== 'ALL' && vFy !== activeYearTab) return false;
+                              if (voucherTypeFilter !== 'ALL' && v.voucherType.toLowerCase() !== voucherTypeFilter.toLowerCase()) return false;
+                              if (voucherSearch) {
+                                const q = voucherSearch.toLowerCase();
+                                return v.voucherNumber.toLowerCase().includes(q) || v.narration.toLowerCase().includes(q);
+                              }
+                              return true;
+                            })
+                            .slice(0, 100)
+                            .map((v, i) => (
+                              <tr key={v.id || i} className="hover:bg-slate-50/80 transition-colors">
+                                <td className="p-3 pl-5 font-mono text-[11px] text-slate-600">{v.date}</td>
+                                <td className="p-3 font-mono text-[10px] text-orange-700 font-bold">
+                                  {v.financialYear || getFinancialYear(v.date)}
+                                </td>
+                                <td className="p-3 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
+                                <td className="p-3">
+                                  <Badge variant="outline" className="font-bold text-[10px] uppercase">
+                                    {v.voucherType}
                                   </Badge>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </CardContent>
-              </Card>
+                                </td>
+                                <td className="p-3 max-w-xs truncate text-slate-700" title={v.narration}>
+                                  {v.narration}
+                                </td>
+                                <td className="p-3 text-right font-mono font-bold text-emerald-700">
+                                  ₹{v.totalDebit.toLocaleString('en-IN')}
+                                </td>
+                                <td className="p-3 text-right font-mono font-bold text-slate-800">
+                                  ₹{v.totalCredit.toLocaleString('en-IN')}
+                                </td>
+                                <td className="p-3 text-center pr-5">
+                                  {v.isBalanced ? (
+                                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
+                                      Balanced
+                                    </Badge>
+                                  ) : (
+                                    <Badge className="bg-rose-100 text-rose-800 border-rose-300 font-mono text-[9px]">
+                                      Mismatch ₹{v.variance}
+                                    </Badge>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Navigation Controls */}
               <div className="flex items-center justify-between pt-2">
@@ -1566,122 +1762,358 @@ ${bodyData}
              ------------------------------------------------------------- */}
           {importStep === 4 && (
             <div className="space-y-6 animate-in fade-in duration-300">
-              {/* Reconciliation Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card className="rounded-3xl p-5 shadow-sm border-emerald-300 bg-emerald-50/50">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">Valid for Posting</p>
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  </div>
-                  <p className="text-3xl font-black text-emerald-950 mt-1 font-mono">{validationStats.validCount}</p>
-                  <p className="text-[10px] text-emerald-700 font-semibold mt-1">Balanced & mapped vouchers</p>
-                </Card>
+              {/* MASTER-ONLY VALIDATION DASHBOARD */}
+              {rawVouchers.length === 0 && mappedLedgers.length > 0 ? (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Card className="rounded-3xl p-5 shadow-sm border-blue-300 bg-blue-50/50">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-blue-800 tracking-wider">Total Master Heads</p>
+                        <Layers className="h-4 w-4 text-blue-600" />
+                      </div>
+                      <p className="text-3xl font-black text-blue-950 mt-1 font-mono">{mappedLedgers.length}</p>
+                      <p className="text-[10px] text-blue-700 font-semibold mt-1">Ready for Chart of Accounts</p>
+                    </Card>
 
-                <Card className="rounded-3xl p-5 shadow-sm border-rose-300 bg-rose-50/50">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-black uppercase text-rose-800 tracking-wider">Unbalanced Mismatches</p>
-                    <AlertCircle className="h-4 w-4 text-rose-600" />
-                  </div>
-                  <p className="text-3xl font-black text-rose-950 mt-1 font-mono">{validationStats.unbalancedCount}</p>
-                  <p className="text-[10px] text-rose-700 font-semibold mt-1">Debit &ne; Credit (Quarantined)</p>
-                </Card>
+                    <Card className="rounded-3xl p-5 shadow-sm border-emerald-300 bg-emerald-50/50">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">Proposed New Heads</p>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      </div>
+                      <p className="text-3xl font-black text-emerald-950 mt-1 font-mono">
+                        {mappedLedgers.filter(l => l.isNewAccountProposed).length}
+                      </p>
+                      <p className="text-[10px] text-emerald-700 font-semibold mt-1">Will be automatically created</p>
+                    </Card>
 
-                <Card className="rounded-3xl p-5 shadow-sm border-amber-300 bg-amber-50/50">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-black uppercase text-amber-800 tracking-wider">Duplicates Detected</p>
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  </div>
-                  <p className="text-3xl font-black text-amber-950 mt-1 font-mono">{validationStats.duplicateCount}</p>
-                  <p className="text-[10px] text-amber-700 font-semibold mt-1">Already present in SGPC Books</p>
-                </Card>
+                    <Card className="rounded-3xl p-5 shadow-sm border-amber-300 bg-amber-50/50">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-amber-800 tracking-wider">Existing Heads Linked</p>
+                        <ShieldCheck className="h-4 w-4 text-amber-600" />
+                      </div>
+                      <p className="text-3xl font-black text-amber-950 mt-1 font-mono">
+                        {mappedLedgers.filter(l => l.mappedAccountId && !l.isNewAccountProposed).length}
+                      </p>
+                      <p className="text-[10px] text-amber-700 font-semibold mt-1">Mapped to SGPC Accounts</p>
+                    </Card>
 
-                <Card className="rounded-3xl p-5 shadow-sm border-slate-300 bg-white">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Trial Balance Diff</p>
-                    <PieChart className="h-4 w-4 text-slate-500" />
-                  </div>
-                  <p className="text-3xl font-black text-slate-900 mt-1 font-mono">
-                    ₹{Math.abs(validationStats.totalDebitSum - validationStats.totalCreditSum).toFixed(2)}
-                  </p>
-                  <p className="text-[10px] text-slate-500 font-semibold mt-1">Total Dr: ₹{validationStats.totalDebitSum.toLocaleString()} | Cr: ₹{validationStats.totalCreditSum.toLocaleString()}</p>
-                </Card>
-              </div>
-
-              {/* Detailed Validation Findings Table */}
-              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
-                <CardHeader className="p-4 bg-slate-50 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-sm font-black uppercase text-slate-900">
-                      Audit Validation Findings & Quarantine Ledger
-                    </CardTitle>
-                    <CardDescription className="text-xs font-medium">
-                      Every transaction is verified against balance equality, accounting periods, and duplicates.
-                    </CardDescription>
+                    <Card className="rounded-3xl p-5 shadow-sm border-slate-300 bg-white">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Opening Balances Volume</p>
+                        <PieChart className="h-4 w-4 text-slate-500" />
+                      </div>
+                      <p className="text-2xl font-black text-slate-900 mt-1 font-mono">
+                        ₹{mappedLedgers.reduce((s, l) => s + (l.openingBalance || 0), 0).toLocaleString('en-IN')}
+                      </p>
+                      <p className="text-[10px] text-slate-500 font-semibold mt-1">Dr & Cr Balances Preserved</p>
+                    </Card>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Button
-                      onClick={handleDownloadReconciliationCsv}
-                      variant="outline"
-                      size="sm"
-                      className="h-9 px-3 rounded-xl font-bold text-xs uppercase"
-                    >
-                      <Download className="h-3.5 w-3.5 mr-1.5" />
-                      Export Audit CSV
-                    </Button>
+                  {/* Master Heads Review Table */}
+                  <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                    <CardHeader className="p-4 bg-slate-50 border-b">
+                      <CardTitle className="text-sm font-black uppercase text-slate-900">
+                        Chart of Accounts Integration Review
+                      </CardTitle>
+                      <CardDescription className="text-xs font-medium">
+                        Verify all Tally master heads and their opening balances before committing to your Chart of Accounts.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                      <div className="max-h-[380px] overflow-y-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                            <tr>
+                              <th className="p-3 pl-5">Tally Ledger Name</th>
+                              <th className="p-3">Parent Group</th>
+                              <th className="p-3">Integration Action</th>
+                              <th className="p-3">Assigned Head</th>
+                              <th className="p-3 text-right pr-5">Opening Balance</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 font-medium">
+                            {mappedLedgers.map((l, i) => (
+                              <tr key={l.id || i} className="hover:bg-slate-50/80 transition-colors">
+                                <td className="p-3 pl-5 font-bold text-slate-900">{l.tallyName}</td>
+                                <td className="p-3 font-mono text-[11px] text-slate-600">{l.tallyGroup || 'Primary'}</td>
+                                <td className="p-3">
+                                  {l.isNewAccountProposed ? (
+                                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
+                                      + Auto-Create New Head
+                                    </Badge>
+                                  ) : (
+                                    <Badge className="bg-blue-100 text-blue-800 border-blue-300 font-mono text-[9px]">
+                                      Link to Existing
+                                    </Badge>
+                                  )}
+                                </td>
+                                <td className="p-3 font-semibold text-slate-800">
+                                  {l.mappedAccountName || l.tallyName}
+                                </td>
+                                <td className="p-3 text-right pr-5 font-mono font-bold text-slate-900">
+                                  {l.openingBalance > 0 ? (
+                                    <span className={l.balanceType === 'Dr' || l.openingBalanceType === 'Dr' ? 'text-emerald-700' : 'text-slate-700'}>
+                                      ₹{l.openingBalance.toLocaleString('en-IN')} {l.balanceType || l.openingBalanceType || 'Dr'}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400">₹0</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </>
+              ) : (
+                /* MULTI-YEAR TRANSACTION RECONCILIATION DASHBOARD */
+                <>
+                  {/* Top Stats Cards */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Card className="rounded-3xl p-5 shadow-sm border-emerald-300 bg-emerald-50/50">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">Valid for Posting</p>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      </div>
+                      <p className="text-3xl font-black text-emerald-950 mt-1 font-mono">{validationStats.validCount}</p>
+                      <p className="text-[10px] text-emerald-700 font-semibold mt-1">Balanced & mapped vouchers</p>
+                    </Card>
+
+                    <Card className="rounded-3xl p-5 shadow-sm border-rose-300 bg-rose-50/50">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-rose-800 tracking-wider">Unbalanced Mismatches</p>
+                        <AlertCircle className="h-4 w-4 text-rose-600" />
+                      </div>
+                      <p className="text-3xl font-black text-rose-950 mt-1 font-mono">{validationStats.unbalancedCount}</p>
+                      <p className="text-[10px] text-rose-700 font-semibold mt-1">Debit &ne; Credit (Quarantined)</p>
+                    </Card>
+
+                    <Card className="rounded-3xl p-5 shadow-sm border-amber-300 bg-amber-50/50">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-amber-800 tracking-wider">Duplicates Detected</p>
+                        <AlertTriangle className="h-4 w-4 text-amber-600" />
+                      </div>
+                      <p className="text-3xl font-black text-amber-950 mt-1 font-mono">{validationStats.duplicateCount}</p>
+                      <p className="text-[10px] text-amber-700 font-semibold mt-1">Already present in SGPC Books</p>
+                    </Card>
+
+                    <Card className="rounded-3xl p-5 shadow-sm border-slate-300 bg-white">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Trial Balance Diff</p>
+                        <PieChart className="h-4 w-4 text-slate-500" />
+                      </div>
+                      <p className="text-3xl font-black text-slate-900 mt-1 font-mono">
+                        ₹{Math.abs(validationStats.totalDebitSum - validationStats.totalCreditSum).toFixed(2)}
+                      </p>
+                      <p className="text-[10px] text-slate-500 font-semibold mt-1">Total Dr: ₹{validationStats.totalDebitSum.toLocaleString()} | Cr: ₹{validationStats.totalCreditSum.toLocaleString()}</p>
+                    </Card>
                   </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="max-h-[380px] overflow-y-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
-                        <tr>
-                          <th className="p-3 pl-5">Vch Number</th>
-                          <th className="p-3">Date</th>
-                          <th className="p-3">Type</th>
-                          <th className="p-3">Validation Status</th>
-                          <th className="p-3">Finding / Message</th>
-                          <th className="p-3 text-right pr-5">Amount (₹)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 font-medium">
-                        {validatedVouchers.slice(0, 100).map((v, i) => (
-                          <tr key={v.id || i} className="hover:bg-slate-50/80 transition-colors">
-                            <td className="p-3 pl-5 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
-                            <td className="p-3 font-mono text-[11px] text-slate-600">{v.date}</td>
-                            <td className="p-3 font-semibold">{v.voucherType}</td>
-                            <td className="p-3">
-                              {v.validationStatus === 'Valid' ? (
-                                <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
-                                  Valid & Ready
-                                </Badge>
-                              ) : v.validationStatus === 'Duplicate' ? (
-                                <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-mono text-[9px]">
-                                  Duplicate
-                                </Badge>
-                              ) : v.validationStatus === 'Period Warning' ? (
-                                <Badge className="bg-blue-100 text-blue-800 border-blue-300 font-mono text-[9px]">
-                                  Period Warning
-                                </Badge>
-                              ) : (
-                                <Badge className="bg-rose-100 text-rose-800 border-rose-300 font-mono text-[9px]">
-                                  {v.validationStatus}
-                                </Badge>
-                              )}
-                            </td>
-                            <td className="p-3 text-slate-600 text-[11px]">
-                              {v.validationMessage}
-                            </td>
-                            <td className="p-3 text-right pr-5 font-mono font-bold text-slate-900">
-                              ₹{v.totalDebit.toLocaleString('en-IN')}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </CardContent>
-              </Card>
+
+                  {/* MULTI-YEAR AUDIT & VERIFICATION BREAKDOWN CARD */}
+                  {Object.keys(yearBreakdown).length > 0 && (
+                    <Card className="rounded-3xl border-slate-200 shadow-sm p-5 bg-gradient-to-r from-slate-50 via-white to-orange-50/40 space-y-4">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-orange-600" />
+                            <h4 className="text-sm font-black uppercase text-slate-900 tracking-tight">
+                              Multi-Year Balance & Reconciliation Audit
+                            </h4>
+                            <Badge className="bg-orange-600 text-white font-mono text-[9px]">
+                              {Object.keys(yearBreakdown).length} Financial Years Detected
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-1">
+                            SGPC Ledger verified debit and credit equality across each individual financial year. Verify year balances before committing.
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => setActiveYearTab('ALL')}
+                            className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+                              activeYearTab === 'ALL'
+                                ? 'bg-orange-600 text-white shadow-sm'
+                                : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            All Years ({rawVouchers.length})
+                          </button>
+                          {Object.keys(yearBreakdown).sort().map(fy => {
+                            const yb = yearBreakdown[fy];
+                            return (
+                              <button
+                                key={fy}
+                                type="button"
+                                onClick={() => setActiveYearTab(fy)}
+                                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                                  activeYearTab === fy
+                                    ? 'bg-orange-600 text-white shadow-sm'
+                                    : yb.balanced
+                                    ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                                    : 'bg-rose-50 border border-rose-300 text-rose-800 hover:bg-rose-100'
+                                }`}
+                              >
+                                <span>FY {fy} ({yb.count})</span>
+                                {yb.balanced ? (
+                                  <CheckCircle2 className="h-3 w-3 text-emerald-600 inline" />
+                                ) : (
+                                  <AlertCircle className="h-3 w-3 text-rose-600 inline" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-1">
+                        {Object.keys(yearBreakdown).sort().map(fy => {
+                          const yb = yearBreakdown[fy];
+                          const diff = Math.abs(yb.totalDebit - yb.totalCredit);
+                          return (
+                            <div
+                              key={fy}
+                              className={`p-3.5 rounded-2xl border transition-all ${
+                                activeYearTab === fy ? 'ring-2 ring-orange-500 bg-white shadow-sm' : 'bg-white/80'
+                              } ${yb.balanced ? 'border-emerald-200' : 'border-rose-300 bg-rose-50/40'}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-black text-xs text-slate-900">FY {fy}</span>
+                                {yb.balanced ? (
+                                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[9px] font-mono">
+                                    Balanced ✓
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[9px] font-mono">
+                                    Diff ₹{diff.toFixed(2)}
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="mt-2 text-xs space-y-1">
+                                <div className="flex justify-between text-muted-foreground">
+                                  <span>Vouchers:</span>
+                                  <span className="font-bold text-slate-800 font-mono">{yb.count}</span>
+                                </div>
+                                <div className="flex justify-between text-muted-foreground">
+                                  <span>Total Debit:</span>
+                                  <span className="font-bold text-emerald-700 font-mono">₹{yb.totalDebit.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex justify-between text-muted-foreground">
+                                  <span>Total Credit:</span>
+                                  <span className="font-bold text-slate-800 font-mono">₹{yb.totalCredit.toLocaleString('en-IN')}</span>
+                                </div>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setActiveYearTab(fy)}
+                                className="w-full mt-2 h-7 rounded-lg text-[10px] font-bold text-orange-600 hover:bg-orange-50"
+                              >
+                                View FY {fy} Vouchers &rarr;
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </Card>
+                  )}
+
+                  {/* Detailed Validation Findings Table */}
+                  <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                    <CardHeader className="p-4 bg-slate-50 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-sm font-black uppercase text-slate-900">
+                          Audit Validation Findings & Quarantine Ledger
+                          {activeYearTab !== 'ALL' && (
+                            <Badge className="ml-2 bg-orange-600 text-white font-mono text-[10px]">
+                              Filtered: FY {activeYearTab}
+                            </Badge>
+                          )}
+                        </CardTitle>
+                        <CardDescription className="text-xs font-medium">
+                          Every transaction is verified against balance equality, accounting periods, and duplicates.
+                        </CardDescription>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          onClick={handleDownloadReconciliationCsv}
+                          variant="outline"
+                          size="sm"
+                          className="h-9 px-3 rounded-xl font-bold text-xs uppercase"
+                        >
+                          <Download className="h-3.5 w-3.5 mr-1.5" />
+                          Export Audit CSV
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                      <div className="max-h-[380px] overflow-y-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
+                            <tr>
+                              <th className="p-3 pl-5">Vch Number</th>
+                              <th className="p-3">Date</th>
+                              <th className="p-3">FY</th>
+                              <th className="p-3">Type</th>
+                              <th className="p-3">Validation Status</th>
+                              <th className="p-3">Finding / Message</th>
+                              <th className="p-3 text-right pr-5">Amount (₹)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 font-medium">
+                            {validatedVouchers
+                              .filter(v => {
+                                const vFy = v.financialYear || getFinancialYear(v.date);
+                                if (activeYearTab !== 'ALL' && vFy !== activeYearTab) return false;
+                                return true;
+                              })
+                              .slice(0, 100)
+                              .map((v, i) => (
+                                <tr key={v.id || i} className="hover:bg-slate-50/80 transition-colors">
+                                  <td className="p-3 pl-5 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
+                                  <td className="p-3 font-mono text-[11px] text-slate-600">{v.date}</td>
+                                  <td className="p-3 font-mono text-[10px] text-orange-700 font-bold">
+                                    {v.financialYear || getFinancialYear(v.date)}
+                                  </td>
+                                  <td className="p-3 font-semibold">{v.voucherType}</td>
+                                  <td className="p-3">
+                                    {v.validationStatus === 'Valid' ? (
+                                      <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
+                                        Valid & Ready
+                                      </Badge>
+                                    ) : v.validationStatus === 'Duplicate' ? (
+                                      <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-mono text-[9px]">
+                                        Duplicate
+                                      </Badge>
+                                    ) : v.validationStatus === 'Period Warning' ? (
+                                      <Badge className="bg-blue-100 text-blue-800 border-blue-300 font-mono text-[9px]">
+                                        Period Warning
+                                      </Badge>
+                                    ) : (
+                                      <Badge className="bg-rose-100 text-rose-800 border-rose-300 font-mono text-[9px]">
+                                        {v.validationStatus}
+                                      </Badge>
+                                    )}
+                                  </td>
+                                  <td className="p-3 text-slate-600 text-[11px]">
+                                    {v.validationMessage}
+                                  </td>
+                                  <td className="p-3 text-right pr-5 font-mono font-bold text-slate-900">
+                                    ₹{v.totalDebit.toLocaleString('en-IN')}
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </>
+              )}
 
               {/* Navigation Controls */}
               <div className="flex items-center justify-between pt-2">
@@ -1695,11 +2127,16 @@ ${bodyData}
 
                 <Button
                   onClick={handleCommitBatch}
-                  disabled={isPostingBatch || validationStats.validCount === 0}
+                  disabled={
+                    isPostingBatch ||
+                    (rawVouchers.length === 0 ? mappedLedgers.length === 0 : validationStats.validCount === 0)
+                  }
                   className="h-11 px-7 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-lg active:scale-95 transition-all"
                 >
                   {isPostingBatch ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
-                  Authorize & Commit Batch to General Ledger ({validationStats.validCount} Vouchers)
+                  {rawVouchers.length === 0
+                    ? `Authorize & Commit Master Heads to Chart of Accounts (${mappedLedgers.length} Heads)`
+                    : `Authorize & Commit Batch to General Ledger (${validationStats.validCount} Vouchers across ${detectedYears.length || 1} Years)`}
                 </Button>
               </div>
             </div>
@@ -1730,8 +2167,12 @@ ${bodyData}
                     <span className="font-mono font-black text-orange-600">{postedBatchResult.batchId}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground font-semibold">Committed Transactions:</span>
-                    <span className="font-mono font-bold text-slate-900">{postedBatchResult.postedCount} Vouchers</span>
+                    <span className="text-muted-foreground font-semibold">
+                      {rawVouchers.length === 0 ? 'Committed Master Heads:' : 'Committed Transactions:'}
+                    </span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {postedBatchResult.postedCount} {rawVouchers.length === 0 ? 'Heads' : 'Vouchers'}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground font-semibold">Accounting Period:</span>
