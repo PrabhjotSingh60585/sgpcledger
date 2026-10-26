@@ -86,7 +86,7 @@ export interface TallyImportBatch {
   rolledBackAt?: string;
   rolledBackBy?: string;
   createdAccountIds?: string[];
-  openingBalanceSnapshots?: { accountId: string; openingBalance: number; balanceType: 'Dr' | 'Cr'; currentBalance: number }[];
+  openingBalanceSnapshots?: { accountId: string; openingBalance: number; openingBalanceType?: 'Dr' | 'Cr'; balanceType: 'Dr' | 'Cr'; currentBalance: number }[];
 }
 
 export const TALLY_BATCHES_STORAGE_KEY = 'sgpc_tally_import_batches';
@@ -792,6 +792,7 @@ export async function commitTallyImportBatch({
       category: inferCategory(ledger.tallyParent, ledger.tallyName),
       subCategory: ledger.tallyParent || 'Tally Masters',
       openingBalance,
+      openingBalanceType: ledger.balanceType,
       balanceType: ledger.balanceType,
       currentBalance: openingBalance,
       description: 'Imported from Tally company ' + companyName,
@@ -824,6 +825,7 @@ export async function commitTallyImportBatch({
         if (differs) touchedAccountIds.add(before.id);
       }
       account.openingBalance = Math.abs(ledger.openingBalance);
+      account.openingBalanceType = ledger.balanceType;
       if (before && hasActivity) {
         // Opening balance matches the source, but current balance already includes posted activity.
         account.balanceType = before.balanceType;
@@ -883,6 +885,7 @@ export async function commitTallyImportBatch({
       openingBalanceSnapshots.push({
         accountId: account.id,
         openingBalance: account.openingBalance,
+        openingBalanceType: account.openingBalanceType,
         balanceType: account.balanceType,
         currentBalance: account.currentBalance,
       });
@@ -976,7 +979,7 @@ export function rollbackTallyImportBatch(batchId: string, userName?: string): { 
     })
     .map(account => {
       const snapshot = targetBatch.openingBalanceSnapshots?.find(item => item.accountId === account.id);
-      return snapshot ? { ...account, openingBalance: snapshot.openingBalance, balanceType: snapshot.balanceType, currentBalance: snapshot.currentBalance } : account;
+      return snapshot ? { ...account, openingBalance: snapshot.openingBalance, openingBalanceType: snapshot.openingBalanceType, balanceType: snapshot.balanceType, currentBalance: snapshot.currentBalance } : account;
     });
 
   saveStoredDayBook(filteredDayBook);
