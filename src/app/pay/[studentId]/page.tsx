@@ -538,19 +538,12 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         paymentId: orderData.paymentId,
         checkoutUrl: orderData.checkoutUrl,
         onSuccess: (result: { status?: string; utr?: string; order_id?: string }) => {
-          // Note: UI display only updates upon authoritative verified status
-          setReceiptInfo({
-            receiptNo: result?.utr ? `UPI-${result.utr.slice(-6)}` : `COUPI-${orderData.paymentId.slice(-6)}`,
-            amount: numAmount,
-            method: 'COUPI Sovereign UPI — awaiting authoritative verification',
-            transactionId: result?.utr || orderData.paymentId,
-            date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-            // A browser checkout callback is not proof of bank settlement.
-            // Only the signed gateway webhook / bank-credit matcher may verify the receipt.
-            isInstantVerified: false,
-          });
-          setSubmitted(true);
+          // Browser callback is not proof of settlement. Wait for server-side verification.
+          setPendingPaymentId(orderData.paymentId);
+          setReceiptInfo(null);
+          setSubmitted(false);
           setIsCoupiProcessing(false);
+          alert('Payment response received. Waiting for trusted gateway/bank confirmation before issuing the official receipt.');
         },
         onDismiss: () => {
           setIsCoupiProcessing(false);
@@ -565,6 +558,68 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert(err?.message || 'Could not start COUPI payment session. Please try Razorpay or Direct UPI.');
       setIsCoupiProcessing(false);
     }
+  };
+
+  // Reuse the payment session created before opening the SGPC UPI app. This keeps
+  // bank-credit matching and the live verification listener attached to the same record.
+  const savePendingBankPayment = async (gateway: 'upi' | 'sgpc', cleanUtr: string, numAmount: number) => {
+    if (!db || !student) throw new Error('Payment service is unavailable.');
+    const now = new Date().toISOString();
+    const paymentData = {
+      studentId: student.id,
+      studentName: student.name,
+      admissionNo: student.admissionNo,
+      branchId: student.branchId,
+      amount: numAmount,
+      feeHeads: calculatedFeeHeads,
+      utrNumber: cleanUtr,
+      payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
+      payerPhone: payerPhone.trim(),
+      paymentDate: now.slice(0, 10),
+      status: 'pending',
+      gateway,
+      updatedAt: now,
+      period: period || 'Current Cycle',
+      narration: gateway === 'sgpc'
+        ? `SGPC Official Gateway payment details submitted for ${student.name} (${student.admissionNo}); awaiting trusted bank confirmation.`
+        : `Direct UPI payment details submitted for ${student.name} (${student.admissionNo}); awaiting trusted bank confirmation.`,
+    };
+
+    if (pendingPaymentId) {
+      const existingRef = doc(db, 'online_fee_payments', pendingPaymentId);
+      const existingSnap = await getDoc(existingRef);
+      if (existingSnap.exists()) {
+        const existing = existingSnap.data();
+        if (existing.status === 'verified' && existing.receiptNo && existing.receiptId) {
+          setReceiptInfo({
+            receiptNo: String(existing.receiptNo),
+            amount: Number(existing.amount || numAmount),
+            method: gateway === 'sgpc' ? 'SGPC Gateway — bank verified' : 'Direct UPI — bank verified',
+            transactionId: String(existing.utrNumber || cleanUtr),
+            date: new Date(existing.verifiedAt || existing.updatedAt || now).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+            isInstantVerified: true,
+          });
+          setSubmitted(true);
+          return pendingPaymentId;
+        }
+        const samePayment = existing.studentId === student.id &&
+          Math.round(Number(existing.amount || 0) * 100) === Math.round(numAmount * 100) &&
+          existing.status === 'pending';
+        if (samePayment) {
+          await updateDoc(existingRef, paymentData);
+          return pendingPaymentId;
+        }
+        if (existing.status === 'pending') {
+          await updateDoc(existingRef, { status: 'superseded', updatedAt: now, supersededReason: 'A new payment session was created for a different amount or student.' });
+        }
+      }
+    }
+
+    const paymentRef = await addDoc(collection(db, 'online_fee_payments'), { ...paymentData, createdAt: now });
+    setPendingPaymentId(paymentRef.id);
+    setReceiptInfo(null);
+    setSubmitted(false);
+    return paymentRef.id;
   };
 
   // Manual UPI confirmation submission
@@ -583,61 +638,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     }
     setIsSubmitting(true);
     try {
-      // 1. Post to online_fee_payments collection
-      const payment: Omit<OnlineFeePayment, 'id'> = {
-        studentId: student.id,
-        studentName: student.name,
-        admissionNo: student.admissionNo,
-        branchId: student.branchId,
-        amount: numAmount,
-        feeHeads: calculatedFeeHeads,
-        utrNumber: cleanUtr,
-        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
-        payerPhone: payerPhone.trim(),
-        paymentDate: new Date().toISOString().split('T')[0],
-        status: 'pending',
-        gateway: 'upi',
-        createdAt: new Date().toISOString(),
-        period: period || 'Current Cycle',
-        narration: `Bank QR direct transfer by parent for ${student.name} (${student.admissionNo})`,
-      };
-      const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
-      setPendingPaymentId(paymentRef.id);
-
-      // 2. Trigger bank webhook matching & server-side receipt generation
-      let isAutoVerified = false;
-      let verifiedReceiptNo = `UPI-${cleanUtr.slice(-6)}`;
+      const paymentId = await savePendingBankPayment('upi', cleanUtr, numAmount);
       try {
-        const matchRes = await fetch('/api/coupi/bank-webhook', {
+        await fetch('/api/coupi/bank-webhook', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'match_utr',
-            utrNumber: cleanUtr,
-            amount: numAmount,
-            studentId: student.id,
-            branchId: student.branchId,
-            paymentId: paymentRef.id,
-          }),
+          body: JSON.stringify({ action: 'match_utr', utrNumber: cleanUtr, amount: numAmount, studentId: student.id, branchId: student.branchId, paymentId }),
         });
-        const matchData = await matchRes.json();
-        if (matchData?.matched) {
-          isAutoVerified = true;
-          if (matchData.receiptNo) {
-            verifiedReceiptNo = matchData.receiptNo;
-          }
-        }
-      } catch (_) {}
-
-      setReceiptInfo({
-        receiptNo: verifiedReceiptNo,
-        amount: numAmount,
-        method: 'Bank QR / Direct UPI',
-        transactionId: cleanUtr,
-        date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-        isInstantVerified: isAutoVerified,
-      });
-      setSubmitted(true);
+      } catch (_) {
+        // Keep the session pending; a trusted bank notification can still verify it later.
+      }
+      alert('Payment details recorded. Your official receipt will appear automatically after the bank credit is verified. A typed UTR or screenshot alone is not confirmation.');
     } catch (err: any) {
       console.error('Payment submission failed:', err);
       alert('Submission failed. Please check your internet connection and try again.');
@@ -662,60 +673,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     }
     setIsSubmitting(true);
     try {
-      // 1. Post to online_fee_payments collection
-      const payment: Omit<OnlineFeePayment, 'id'> = {
-        studentId: student.id,
-        studentName: student.name,
-        admissionNo: student.admissionNo,
-        branchId: student.branchId,
-        amount: numAmount,
-        utrNumber: cleanUtr,
-        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
-        payerPhone: payerPhone.trim(),
-        paymentDate: new Date().toISOString().split('T')[0],
-        status: 'pending',
-        gateway: 'sgpc',
-        createdAt: new Date().toISOString(),
-        period: period || 'Current Cycle',
-        narration: `SGPC Official Gateway Fee Payment for ${student.name} (${student.admissionNo}) — Merchant: ${sgpcConfig?.merchantId || 'SGPC'}`,
-      };
-      const paymentRef = await addDoc(collection(db, 'online_fee_payments'), payment);
-      setPendingPaymentId(paymentRef.id);
-
-      // 2. Trigger bank matching & server-side receipt generation
-      let isAutoVerified = false;
-      let verifiedReceiptNo = `SGPC-${cleanUtr.slice(-6)}`;
+      const paymentId = await savePendingBankPayment('sgpc', cleanUtr, numAmount);
       try {
-        const matchRes = await fetch('/api/coupi/bank-webhook', {
+        await fetch('/api/coupi/bank-webhook', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'match_utr',
-            utrNumber: cleanUtr,
-            amount: numAmount,
-            studentId: student.id,
-            branchId: student.branchId,
-            paymentId: paymentRef.id,
-          }),
+          body: JSON.stringify({ action: 'match_utr', utrNumber: cleanUtr, amount: numAmount, studentId: student.id, branchId: student.branchId, paymentId }),
         });
-        const matchData = await matchRes.json();
-        if (matchData?.matched) {
-          isAutoVerified = true;
-          if (matchData.receiptNo) {
-            verifiedReceiptNo = matchData.receiptNo;
-          }
-        }
-      } catch (_) {}
-
-      setReceiptInfo({
-        receiptNo: verifiedReceiptNo,
-        amount: numAmount,
-        method: `SGPC Official Gateway (${sgpcConfig?.merchantId || 'Direct Settlement'})`,
-        transactionId: cleanUtr,
-        date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-        isInstantVerified: isAutoVerified,
-      });
-      setSubmitted(true);
+      } catch (_) {
+        // Keep the session pending; a trusted bank notification can still verify it later.
+      }
+      alert('Payment details recorded. Your official receipt will appear automatically after the bank credit is verified. A typed UTR or screenshot alone is not confirmation.');
     } catch (err: any) {
       console.error('SGPC Gateway payment submission failed:', err);
       alert('Submission failed. Please check your internet connection and try again.');
@@ -813,7 +781,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   }
 
   // Receipt / Success state
-  if (submitted && receiptInfo) {
+  if (submitted && receiptInfo && receiptInfo.isInstantVerified) {
     return (
       <div className="min-h-screen bg-white text-slate-900 flex items-center justify-center p-4">
         <div className="max-w-lg w-full bg-white border border-slate-200 rounded-[2.5rem] p-8 space-y-6 shadow-2xl text-center">
@@ -907,6 +875,16 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+        {pendingPaymentId && !submitted && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 flex items-start gap-3" role="status" aria-live="polite">
+            <RefreshCw className="h-5 w-5 mt-0.5 shrink-0 animate-pulse" />
+            <div className="min-w-0 flex-1">
+              <p className="font-black text-sm">Payment confirmation pending</p>
+              <p className="mt-1 text-xs leading-relaxed">This payment session is being monitored. The official fee receipt and printable slip will appear automatically only after the bank/gateway confirms the credit. Do not pay again while this payment is pending.</p>
+              <p className="mt-2 text-[10px] font-mono break-all text-amber-800">Reference: {pendingPaymentId}</p>
+            </div>
+          </div>
+        )}
         {/* Student Profile Card */}
         <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-48 h-48 bg-orange-500/5 rounded-full blur-3xl pointer-events-none" />
