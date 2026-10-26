@@ -188,15 +188,52 @@ export default function JournalVouchersPage() {
   };
 
   const handleDelete = (id: string, vchNo: string) => {
-    if (confirm(`Are you sure you want to void / delete ${vchNo}?`)) {
-      const target = vouchers.find(v => v.id === id);
-      const updated = vouchers.filter(v => v.id !== id);
-      handleSave(updated);
-      if (target && target.status !== 'Draft') {
-        saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), target, -1));
-      }
-      toast({ title: 'Voucher Deleted', description: `${vchNo} has been removed and its posted balance effect reversed.` });
+    const target = vouchers.find(v => v.id === id);
+    if (!target) return;
+    if (target.status === 'Voided') {
+      toast({ variant: 'destructive', title: 'Already Voided', description: 'This voucher has already been voided and cannot be changed again.' });
+      return;
     }
+    const isPosted = target.status !== 'Draft';
+    const message = isPosted
+      ? `Void ${vchNo} by creating a permanent reversal? The original voucher will remain in the audit trail.`
+      : `Delete draft ${vchNo}? Drafts have no posted ledger effect.`;
+    if (!confirm(message)) return;
+
+    if (!isPosted) {
+      handleSave(vouchers.filter(v => v.id !== id));
+      toast({ title: 'Draft Deleted', description: `${vchNo} draft removed.` });
+      return;
+    }
+
+    const reversalId = `jv-reversal-${target.id}`;
+    if (vouchers.some(v => v.id === reversalId)) {
+      toast({ variant: 'destructive', title: 'Reversal Already Exists', description: 'A reversal for this voucher is already recorded.' });
+      return;
+    }
+    const reversal: JournalVoucher = {
+      ...target,
+      id: reversalId,
+      voucherNumber: `JV-REV-${target.voucherNumber}`,
+      referenceNumber: target.voucherNumber,
+      narration: `Reversal of ${target.voucherNumber}: ${target.narration}`,
+      entries: target.entries.map((line, index) => ({
+        ...line,
+        id: `rev-${index + 1}-${line.id}`,
+        debit: Number(line.credit || 0),
+        credit: Number(line.debit || 0),
+        particulars: `Reversal: ${line.particulars || target.narration}`,
+      })),
+      status: 'Posted',
+      preparedBy: 'System Reversal',
+      createdAt: new Date().toISOString(),
+    };
+    const voidedOriginal: JournalVoucher = { ...target, status: 'Voided' };
+    handleSave([reversal, ...vouchers.map(v => v.id === id ? voidedOriginal : v)]);
+    // Apply the reversal once to the legacy balance cache. The original and its
+    // reversal remain visible in the register, so reports can audit the net-zero pair.
+    saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), target, -1));
+    toast({ title: 'Voucher Reversed', description: `${vchNo} retained as voided; ${reversal.voucherNumber} records the reversing entry.` });
   };
 
   const filteredVouchers = useMemo(() => {
