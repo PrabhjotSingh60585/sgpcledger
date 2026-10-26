@@ -36,13 +36,20 @@ function generateUpiLink(vpa: string, name: string, amount: number, note: string
   return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
 }
 
-function formatClassRemark(student: { className?: unknown; currentClass?: unknown; class?: unknown; section?: unknown }) {
+function formatClassRemark(student: { name?: unknown; fatherName?: unknown; className?: unknown; currentClass?: unknown; class?: unknown; section?: unknown }) {
   const rawClass = String(student.className || student.currentClass || student.class || '').trim();
   const className = rawClass.replace(/^class\s*/i, '').trim();
   const section = String(student.section || '').trim();
-  if (!className) return section;
-  if (!section || className.toLowerCase().endsWith(\`-\${section.toLowerCase()}\`)) return className;
-  return \`\${className}-\${section}\`;
+  let classSection = className;
+  if (className && section && !className.toLowerCase().endsWith('-' + section.toLowerCase())) {
+    classSection = className + '-' + section;
+  } else if (!className) {
+    classSection = section;
+  }
+  const studentName = String(student.name || '').replace(/\s+/g, ' ').trim();
+  const fatherName = String(student.fatherName || '').replace(/\s+/g, ' ').trim();
+  return ('Name- ' + studentName + ' S/D of ' + fatherName + ' Class- ' + classSection)
+    .replace(/\s+/g, ' ').trim().slice(0, 80);
 }
 
 function generateQrUrl(upiLink: string, size = 260) {
