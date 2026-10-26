@@ -57,18 +57,8 @@ targetDirs.forEach((dir) => {
   if (fs.existsSync(bioConfig)) {
     fs.copyFileSync(bioConfig, path.join(dir, 'biometric.config.json'));
   }
-  const bioDb = path.join(rootDir, 'local_biometric_db.json');
-  if (fs.existsSync(bioDb)) {
-    fs.copyFileSync(bioDb, path.join(dir, 'local_biometric_db.json'));
-  }
-
-  // 6. Copy permanent SMTP configuration
-  const smtpConfig = path.join(rootDir, 'src', 'lib', 'smtp-config.json');
-  if (fs.existsSync(smtpConfig)) {
-    const targetLib = path.join(dir, 'src', 'lib');
-    if (!fs.existsSync(targetLib)) fs.mkdirSync(targetLib, { recursive: true });
-    fs.copyFileSync(smtpConfig, path.join(targetLib, 'smtp-config.json'));
-  }
+  // Runtime biometric records and SMTP credentials must be provisioned securely
+  // at runtime; never embed private data or mail credentials in desktop artifacts.
 });
 
 // Sync FULL offline bundle to Android assets folder
