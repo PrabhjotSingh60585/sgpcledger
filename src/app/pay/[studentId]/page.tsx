@@ -94,7 +94,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
   const [isReadingScreenshot, setIsReadingScreenshot] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState('');
-  const [autoConfirmWhenVerified, setAutoConfirmWhenVerified] = useState(true);
   const [pendingPaymentId, setPendingPaymentId] = useState('');
   const [payerName, setPayerName] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
@@ -271,7 +270,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   // Optional automatic confirmation: listen only to the server-updated payment
   // session. A screenshot or typed UTR never marks a payment as paid.
   useEffect(() => {
-    if (!db || !pendingPaymentId || !autoConfirmWhenVerified) return;
+    if (!db || !pendingPaymentId) return;
     const paymentRef = doc(db, 'online_fee_payments', pendingPaymentId);
     return onSnapshot(paymentRef, snap => {
       if (!snap.exists()) return;
@@ -287,7 +286,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       });
       setSubmitted(true);
     }, error => console.error('Payment verification listener failed:', error));
-  }, [pendingPaymentId, autoConfirmWhenVerified, amount, utrNumber]);
+  }, [pendingPaymentId, amount, utrNumber]);
 
   const tillMonthIndex = Math.max(0, FISCAL_MONTHS.indexOf(tillMonth as (typeof FISCAL_MONTHS)[number]));
   const computedFeeReport = student && feeStructures.length
@@ -709,6 +708,65 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     }
   };
 
+  const handleOpenSgpcUpi = async () => {
+    if (!db || !student || !sgpcUpiLink) {
+      alert('The payment link is not ready. Please refresh and try again.');
+      return;
+    }
+    const numAmount = Number(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      alert('Please enter a valid payment amount before paying.');
+      return;
+    }
+    try {
+      // Create a pending session before leaving for the UPI app so trusted
+      // bank notifications can match this exact student, amount and fee-head split.
+      const sessionRef = await addDoc(collection(db, 'online_fee_payments'), {
+        studentId: student.id,
+        studentName: student.name || 'Student',
+        admissionNo: student.admissionNo || '',
+        branchId: student.branchId || '',
+        amount: numAmount,
+        feeHeads: calculatedFeeHeads,
+        utrNumber: '',
+        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
+        payerPhone: payerPhone.trim(),
+        paymentDate: new Date().toISOString().split('T')[0],
+        status: 'pending',
+        gateway: 'sgpc',
+        createdAt: new Date().toISOString(),
+        period: period || 'Current Cycle',
+        narration: `SGPC UPI intent started for ${student.name || 'Student'}; awaiting trusted bank confirmation.`,
+      });
+      setPendingPaymentId(sessionRef.id);
+      setReceiptInfo(null);
+      setSubmitted(false);
+      // Open the UPI app only after the pending session exists.
+      window.location.href = sgpcUpiLink;
+    } catch (err) {
+      console.error('Could not create pending UPI payment session:', err);
+      alert('Could not start secure payment tracking. Please try again.');
+    }
+  };
+
+  // When the payer returns from an external UPI app, re-check the server-owned
+  // session. A direct UPI URI cannot reliably report failure/success to a browser;
+  // absent bank confirmation is shown as pending, never falsely as success/failure.
+  useEffect(() => {
+    const refreshStatus = () => {
+      if (document.visibilityState === 'visible' && pendingPaymentId) {
+        // Firestore onSnapshot remains the source of truth; this event only
+        // prompts the page to remain ready for the latest server-side status.
+      }
+    };
+    window.addEventListener('focus', refreshStatus);
+    document.addEventListener('visibilitychange', refreshStatus);
+    return () => {
+      window.removeEventListener('focus', refreshStatus);
+      document.removeEventListener('visibilitychange', refreshStatus);
+    };
+  }, [pendingPaymentId]);
+
   const handlePrintConfirmation = () => {
     window.print();
   };
@@ -1033,12 +1091,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       {/* Intent & Quick Actions */}
                       <div className="w-full mt-4 space-y-2">
                         {sgpcUpiLink && (
-                          <a
-                            href={sgpcUpiLink}
-                            className="inline-flex w-full items-center justify-center gap-2 h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-amber-600/20 active:scale-98"
+                          <button
+                            type="button"
+                            onClick={handleOpenSgpcUpi}
+                            className="inline-flex w-full items-center justify-center gap-2 h-10 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-amber-600/20 active:scale-98"
                           >
-                            <ExternalLink className="h-4 w-4" /> Open In Mobile UPI App
-                          </a>
+                            <ExternalLink className="h-4 w-4" /> Pay with UPI — Auto-Check Status
+                          </button>
                         )}
 
                         <div className="grid grid-cols-2 gap-2">
@@ -1298,6 +1357,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     </div>
                   </div>
 
+                  {pendingPaymentId && !submitted && (
+                    <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                      <strong>Payment status: checking automatically.</strong>
+                      <p className="mt-1">Return here after paying. The official receipt will appear when the bank confirms the credit. If you cancelled or payment failed, no receipt will be issued; without an authoritative gateway/bank failure callback, the status may remain pending until reconciliation checks complete.</p>
+                    </div>
+                  )}
+
                   {/* Submission form */}
                   <form onSubmit={handleSgpcSubmit} className="bg-white border border-amber-500/20 rounded-xl p-3 sm:p-4 space-y-3">
                     <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
@@ -1364,16 +1430,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         {screenshotPreview && <p className="text-[11px] text-slate-500">Screenshot attached: {paymentScreenshot?.name}</p>}
                       </div>
                     </div>
-                    <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={autoConfirmWhenVerified}
-                        onChange={e => setAutoConfirmWhenVerified(e.target.checked)}
-                        className="mt-0.5 accent-amber-600"
-                      />
-                      <span><strong>Auto-confirm when bank verification arrives.</strong> SGPC Ledger will watch this payment session and show the official receipt only after the trusted bank reconciliation route marks it verified.</span>
-                    </label>
-                    <p className="text-[11px] text-slate-500">A screenshot only helps read the UTR; it cannot prove payment. If bank confirmation has not arrived, the payment remains pending for reconciliation.</p>
+                    <div className="rounded-lg border border-sky-200 bg-sky-50 p-2.5 text-xs text-sky-900">
+                      <strong>Automatic payment status is always enabled.</strong> SGPC Ledger checks the bank/gateway result and automatically displays the official fee receipt after verified settlement. A screenshot is optional and is used only to read the UTR.
+                    </div>
 
                     <Button
                       type="submit"
