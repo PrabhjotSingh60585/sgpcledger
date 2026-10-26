@@ -186,6 +186,38 @@ const SLIDES_META: SlideMeta[] = [
     badgePa: 'ਈਮੇਲ ਹੱਬ',
   },
 
+  // Newly exposed governance slides were previously present in navigation but absent from metadata.
+  {
+    id: 'workflow_smtp_control', category: 'core', categoryLabelEn: 'Core Governance', categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
+    titleEn: 'Workflow Alerts & Delivery', titlePa: 'ਵਰਕਫਲੋ ਸੂਚਨਾਵਾਂ',
+    descEn: 'Inspect institutional email delivery controls used for workflow notifications.', descPa: 'ਵਰਕਫਲੋ ਸੂਚਨਾਵਾਂ ਲਈ ਸੰਸਥਾਗਤ ਈਮੇਲ ਕੰਟਰੋਲ ਵੇਖੋ।',
+    icon: MessageSquare, color: 'from-violet-500 via-purple-600 to-indigo-800', badgeEn: 'Workflow Alerts', badgePa: 'ਵਰਕਫਲੋ ਸੂਚਨਾਵਾਂ',
+  },
+  {
+    id: 'workflow_management', category: 'core', categoryLabelEn: 'Core Governance', categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
+    titleEn: 'Approval Workflow Oversight', titlePa: 'ਮਨਜ਼ੂਰੀ ਵਰਕਫਲੋ ਨਿਗਰਾਨੀ',
+    descEn: 'Open the central audit, notices, reporting, and security controls related to workflow governance.', descPa: 'ਵਰਕਫਲੋ ਨਿਗਰਾਨੀ ਲਈ ਆਡਿਟ, ਨੋਟਿਸ, ਰਿਪੋਰਟ ਅਤੇ ਸੁਰੱਖਿਆ ਕੰਟਰੋਲ ਖੋਲ੍ਹੋ।',
+    icon: ShieldCheck, color: 'from-blue-500 via-indigo-600 to-blue-800', badgeEn: 'Approvals', badgePa: 'ਮਨਜ਼ੂਰੀਆਂ',
+  },
+  {
+    id: 'root_engine', category: 'infra', categoryLabelEn: 'Audit & Infrastructure', categoryLabelPa: 'ਆਡਿਟ ਅਤੇ ਸਿਸਟਮ ਰਿਕਾਰਡ',
+    titleEn: 'Root Engine & Platform Health', titlePa: 'ਰੂਟ ਇੰਜਣ ਅਤੇ ਪਲੇਟਫਾਰਮ ਸਿਹਤ',
+    descEn: 'Access root database, audit trail, disaster recovery, and platform feature controls.', descPa: 'ਰੂਟ ਡਾਟਾਬੇਸ, ਆਡਿਟ ਟ੍ਰੇਲ, ਬੈਕਅੱਪ ਅਤੇ ਪਲੇਟਫਾਰਮ ਕੰਟਰੋਲ ਖੋਲ੍ਹੋ।',
+    icon: Cpu, color: 'from-fuchsia-500 via-purple-600 to-pink-700', badgeEn: 'Root Engine', badgePa: 'ਰੂਟ ਇੰਜਣ',
+  },
+  {
+    id: 'branches', category: 'infra', categoryLabelEn: 'Audit & Infrastructure', categoryLabelPa: 'ਆਡਿਟ ਅਤੇ ਸਿਸਟਮ ਰਿਕਾਰਡ',
+    titleEn: 'Branch Governance Overview', titlePa: 'ਸ਼ਾਖਾ ਪ੍ਰਬੰਧਕੀ ਸੰਖੇਪ',
+    descEn: 'Open central audit and reporting tools for branch-level oversight.', descPa: 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਲਈ ਕੇਂਦਰੀ ਆਡਿਟ ਅਤੇ ਰਿਪੋਰਟਿੰਗ ਟੂਲ ਖੋਲ੍ਹੋ।',
+    icon: Building2, color: 'from-emerald-400 via-teal-600 to-green-800', badgeEn: 'Branches', badgePa: 'ਸ਼ਾਖਾਵਾਂ',
+  },
+  {
+    id: 'role_matrix', category: 'security', categoryLabelEn: 'Security & Policies', categoryLabelPa: 'ਸੁਰੱਖਿਆ ਅਤੇ ਨਿਯਮਾਵਲੀ',
+    titleEn: 'Role & Permission Governance', titlePa: 'ਭੂਮਿਕਾ ਅਤੇ ਅਧਿਕਾਰ ਨਿਯਮਾਵਲੀ',
+    descEn: 'Open the security and feature-policy controls used for role governance.', descPa: 'ਭੂਮਿਕਾ ਨਿਯਮਾਵਲੀ ਲਈ ਸੁਰੱਖਿਆ ਅਤੇ ਫੀਚਰ ਕੰਟਰੋਲ ਖੋਲ੍ਹੋ।',
+    icon: Users, color: 'from-orange-400 via-rose-500 to-red-700', badgeEn: 'Permissions', badgePa: 'ਅਧਿਕਾਰ',
+  },
+
   // SECURITY & POLICIES
   {
     id: 'auth',
@@ -363,8 +395,9 @@ function SuperAdminPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedTab = searchParams?.get('tab');
-  const restrictedOperationalTabs = ['workflow_smtp_control', 'workflow_management', 'root_engine', 'role_matrix', 'branches'];
-  const currentTabParam = requestedTab && !restrictedOperationalTabs.includes(requestedTab) ? requestedTab : 'activity_trail';
+  // Accept every registered governance slide ID from the sidebar. Unknown IDs safely fall back to the audit trail.
+  const registeredTabIds = new Set(SLIDES_META.map((slide) => slide.id));
+  const currentTabParam = requestedTab && registeredTabIds.has(requestedTab) ? requestedTab : 'activity_trail';
   const [activeTab, setActiveTab] = useState(currentTabParam);
 
   const db = useFirestore();
@@ -389,7 +422,7 @@ function SuperAdminPageContent() {
 
   // Find active slide metadata
   const currentSlide = useMemo(() => {
-    return SLIDES_META.find((s) => s.id === activeTab) || SLIDES_META[2]; // Default to approvals
+    return SLIDES_META.find((s) => s.id === activeTab) || SLIDES_META.find((s) => s.id === 'activity_trail') || SLIDES_META[0];
   }, [activeTab]);
 
   // Load existing config on mount
@@ -893,6 +926,36 @@ function SuperAdminPageContent() {
               checked={config.logAllUserActions}
               onChange={(v) => updateConfig('logAllUserActions', v)}
             />
+          </div>
+        )}
+
+        {['workflow_smtp_control', 'workflow_management', 'root_engine', 'branches', 'role_matrix'].includes(activeTab) && (
+          <div className="space-y-5">
+            <div className="rounded-2xl border bg-card p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><h2 className="text-lg font-black">{currentSlide.titleEn}</h2><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{currentSlide.descEn}</p></div>
+                <Badge variant="outline">Developer governance</Badge>
+              </div>
+              <p className="mt-4 text-sm text-muted-foreground">This slide is registered and opens correctly. Use the connected governance controls below. Operational approvals and branch permissions remain subject to their assigned portals and existing access rules.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {([
+                { id: 'activity_trail', title: 'Audit Trail', description: 'Review recorded administrative activity.', icon: Terminal },
+                { id: 'database', title: 'Database Console', description: 'Inspect database collections and platform records.', icon: Database },
+                { id: 'broadcast', title: 'Notices & Broadcasts', description: 'Open institutional notices and circular controls.', icon: Radio },
+                { id: 'report_builder', title: 'Central Reports', description: 'Build cross-module reports and exports.', icon: FileSpreadsheet },
+                { id: 'disaster_recovery', title: 'Backup & Recovery', description: 'Open backup and recovery tools.', icon: AlertTriangle },
+                { id: 'features', title: 'Feature Registry', description: 'Review registered system feature flags.', icon: Sparkles },
+                { id: 'auth', title: 'Authentication Policy', description: 'Review two-factor authentication policies.', icon: KeyRound },
+                { id: 'security', title: 'Session & Security', description: 'Review session timeout and audit retention settings.', icon: LockKeyhole },
+                { id: 'smtp_super_control', title: 'Email Gateway', description: 'Open the institutional SMTP control.', icon: Mail },
+              ] as const).map(({ id, title, description, icon: Icon }) => (
+                <button key={id} type="button" onClick={() => handleTabChange(id)} className="group rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <div className="flex items-center gap-3"><span className="rounded-xl bg-primary/10 p-2 text-primary"><Icon className="h-5 w-5" /></span><span className="font-bold">{title}</span><ArrowRight className="ml-auto h-4 w-4 opacity-50 transition-transform group-hover:translate-x-1" /></div>
+                  <p className="mt-3 text-sm text-muted-foreground">{description}</p>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
