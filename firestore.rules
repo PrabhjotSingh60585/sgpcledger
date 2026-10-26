@@ -123,9 +123,10 @@ service cloud.firestore {
     }
 
     function isAdminForBranch(branchId) {
-      // Institutional Admin has read/management access across all registered branches.
-      // Super Admin's separate system-level access is handled outside operational workflows.
-      return isAdmin() || isSuperAdmin();
+      // Only operational Admin has institution-wide branch authority. Super Admin /
+      // Developer is a system-configuration role and must not inherit branch workflow
+      // approval or branch-data authority through this helper.
+      return isAdmin();
     }
 
     function canAccessBranch(branchId) {
