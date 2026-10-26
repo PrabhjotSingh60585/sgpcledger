@@ -186,7 +186,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           setInstituteName(instName);
 
           const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
-          const note = `Fee ${st.admissionNo} ${currentMonth}`;
+          const note = `Student: ${st.name || ''} Father: ${st.fatherName || ''} Class: ${st.className || st.currentClass || st.class || ''} Section: ${st.section || ''}`.replace(/\s+/g, ' ').trim().slice(0, 80);
           if (vpa) {
             const link = generateUpiLink(vpa, instName, initialAmt, note);
             setUpiLink(link);
@@ -224,7 +224,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 setInstituteName(sgpcData.config.payeeName);
               }
               const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
-              const note = `Fee ${st.admissionNo} ${st.name || ''} ${currentMonth}`.replace(/\s+/g, ' ').trim().slice(0, 80);
+              const note = `Student: ${st.name || ''} Father: ${st.fatherName || ''} Class: ${st.className || st.currentClass || st.class || ''} Section: ${st.section || ''}`.replace(/\s+/g, ' ').trim().slice(0, 80);
               const gVpa = String(sgpcData.config.upiVpa || vpa || 'babaajapalsingh@psb').trim();
               const initialOrderRef = `SGPC-${st.admissionNo ? st.admissionNo.replace(/[^a-zA-Z0-9]/g, '') : 'FEE'}-${initialAmt > 0 ? Math.round(initialAmt) : '0'}-${Date.now().toString(36).toUpperCase()}`;
               setSgpcOrderRef(initialOrderRef);
@@ -310,10 +310,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
     const numericAmount = Number.parseFloat(amount);
     const safeAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
-    // UPI remarks (tn) should prefill student name, father's name, class and
-    // a stable student reference. UPI apps commonly limit remarks to ~80 chars.
-    const studentReference = String(student.admissionNo || student.id || '').replace(/\s+/g, '').slice(0, 20);
-    const note = `Student:${student.name || ''} Father:${student.fatherName || ''} Class:${student.className || student.currentClass || ''} Ref:${studentReference}`
+    // UPI remarks contain student name, father's name, class and section only.
+    // Never expose admission IDs or internal student IDs in payment remarks.
+    const note = `Student: ${student.name || ''} Father: ${student.fatherName || ''} Class: ${student.className || student.currentClass || student.class || ''} Section: ${student.section || ''}`
       .replace(/\s+/g, ' ').trim().slice(0, 80);
     const effectiveVpa = (upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb').trim();
 
@@ -957,26 +956,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </p>
                     </div>
 
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
-                      <div>
-                        <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Verified UPI ID (VPA)</p>
-                        <p className="text-xs font-mono font-bold text-amber-700">{sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb'}</p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          const v = sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb';
-                          navigator.clipboard.writeText(v);
-                          setCopiedKey('sgpc_vpa_header');
-                          setTimeout(() => setCopiedKey(null), 2000);
-                        }}
-                        className="h-8 w-8 p-0 rounded-xl hover:bg-slate-200 text-slate-700"
-                        title="Copy VPA"
-                      >
-                        {copiedKey === 'sgpc_vpa_header' ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
-                      </Button>
-                    </div>
                   </div>
 
                   {/* Main Grid: Dynamic UPI QR Code (left) + Trust Bank Details & Student Details (right) */}
@@ -1187,31 +1166,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             </div>
                           </div>
 
-                          {/* Verified UPI VPA */}
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
-                              Trust UPI ID (VPA)
-                            </span>
-                            <div className="flex items-center justify-between gap-1">
-                              <p className="font-mono font-bold text-amber-700 text-xs truncate">
-                                {sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb'}
-                              </p>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  const v = sgpcConfig.upiVpa || upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb';
-                                  navigator.clipboard.writeText(v);
-                                  setCopiedKey('sgpc_vpa');
-                                  setTimeout(() => setCopiedKey(null), 2000);
-                                }}
-                                className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
-                                title="Copy UPI VPA"
-                              >
-                                {copiedKey === 'sgpc_vpa' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                              </Button>
-                            </div>
-                          </div>
                         </div>
 
                         <div className="bg-white border border-amber-500/20 rounded-xl p-2.5 text-[11px] text-slate-600 flex items-start gap-2">
