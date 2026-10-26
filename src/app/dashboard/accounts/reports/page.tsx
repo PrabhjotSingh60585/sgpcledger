@@ -392,8 +392,15 @@ export default function AccountsReportsPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 text-xs font-black uppercase px-3 py-1">
-                  <CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Books Reconciled
+                <Badge
+                  variant="outline"
+                  className={Math.abs(totalTrialDebit - totalTrialCredit) < 0.05
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 text-xs font-black uppercase px-3 py-1'
+                    : 'bg-rose-50 text-rose-800 border-rose-300 text-xs font-black uppercase px-3 py-1'}
+                >
+                  {Math.abs(totalTrialDebit - totalTrialCredit) < 0.05
+                    ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Books Reconciled</>
+                    : <>Variance: {currencyFormatter.format(Math.abs(totalTrialDebit - totalTrialCredit))}</>}
                 </Badge>
               </div>
             </CardHeader>
