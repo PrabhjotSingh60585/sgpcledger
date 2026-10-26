@@ -74,8 +74,8 @@ export default function AccountsReportsPage() {
   // Trial Balance Calculations
   const trialBalanceRows = useMemo(() => {
     return accounts.map(acc => {
-      const isDr = acc.balanceType === 'Dr' || acc.category === 'Asset' || acc.category === 'Expense';
-      const balance = acc.currentBalance || acc.openingBalance;
+      const isDr = acc.balanceType === 'Dr';
+      const balance = Number.isFinite(acc.currentBalance) ? acc.currentBalance : acc.openingBalance;
       return {
         ...acc,
         debit: isDr ? balance : 0,
@@ -166,46 +166,60 @@ export default function AccountsReportsPage() {
 
   const ledgerTransactions = useMemo(() => {
     if (!selectedAccount) return [];
-    let running = selectedAccount.openingBalance;
-    const list: any[] = [];
-
-    // Add opening balance row
-    list.push({
+    const debitNormal = selectedAccount.category === 'Asset' || selectedAccount.category === 'Expense';
+    const signedOpening = selectedAccount.balanceType === 'Dr' ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
+    const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [{
       date: fy.startDate,
       vchNo: 'OP-BAL',
       particulars: 'Opening Balance B/F',
       debit: selectedAccount.balanceType === 'Dr' ? selectedAccount.openingBalance : 0,
       credit: selectedAccount.balanceType === 'Cr' ? selectedAccount.openingBalance : 0,
-      balance: running,
+      balance: selectedAccount.openingBalance,
+      order: -1,
+    }];
+
+    // General Ledger is built from posted journal lines and legacy Day Book entries.
+    // Only match Day Book names exactly to avoid accidental partial-name collisions.
+    jvs.filter(jv => jv.status === 'Posted' || jv.status === 'Approved').forEach(jv => {
+      jv.entries.filter(entry => entry.accountId === selectedAccount.id).forEach(entry => {
+        const signed = debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit;
+        list.push({
+          date: jv.date,
+          vchNo: jv.voucherNumber,
+          particulars: [jv.narration, entry.particulars].filter(Boolean).join(' — '),
+          debit: entry.debit,
+          credit: entry.credit,
+          balance: 0,
+          order: 0,
+        });
+        list[list.length - 1].balance = signed;
+      });
     });
 
-    // Scan Day Book entries matching account
-    dayBook.forEach(e => {
-      if (e.debitAccount.includes(selectedAccount.name) || selectedAccount.name.includes(e.debitAccount)) {
-        running += e.amount;
-        list.push({
-          date: e.date,
-          vchNo: e.voucherNumber,
-          particulars: e.particulars,
-          debit: e.amount,
-          credit: 0,
-          balance: running,
-        });
-      } else if (e.creditAccount.includes(selectedAccount.name) || selectedAccount.name.includes(e.creditAccount)) {
-        running -= e.amount;
-        list.push({
-          date: e.date,
-          vchNo: e.voucherNumber,
-          particulars: e.particulars,
-          debit: 0,
-          credit: e.amount,
-          balance: running,
-        });
-      }
+    dayBook.forEach(entry => {
+      const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
+      const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
+      if (!isDebit && !isCredit) return;
+      const debit = isDebit ? entry.amount : 0;
+      const credit = isCredit ? entry.amount : 0;
+      list.push({
+        date: entry.date,
+        vchNo: entry.voucherNumber,
+        particulars: entry.particulars,
+        debit,
+        credit,
+        balance: debitNormal ? debit - credit : credit - debit,
+        order: 0,
+      });
     });
 
-    return list;
-  }, [selectedAccount, dayBook]);
+    list.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || a.vchNo.localeCompare(b.vchNo));
+    let running = signedOpening;
+    return list.map((tx, index) => {
+      if (index > 0) running += tx.balance;
+      return { ...tx, balance: Math.abs(running) };
+    });
+  }, [selectedAccount, dayBook, jvs, fy.startDate]);
 
   const parseLedgerStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
