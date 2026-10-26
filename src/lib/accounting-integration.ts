@@ -82,12 +82,14 @@ export function validateAccountingSourceEvent(value: unknown): PostingValidation
     return { ok: false, error: 'Journal is unbalanced. Total debit must equal total credit.' };
   }
 
-  if (event.sourceModule === 'bill_payment' && Number(event.amount || 0) > 5000) {
+  if (event.sourceModule === 'bill_payment') {
     const completed = new Set((event.completedApprovals || []).map((role) => String(role).toLowerCase()));
-    const required = ['principal', 'admin', 'secretary_education'];
+    const required = ['principal', 'admin'];
+    if (Number(event.amount || 0) > 5000) required.push('secretary_education');
     const missing = required.filter((role) => !completed.has(role));
     if (missing.length) {
-      return { ok: false, error: `Bill above ₹5,000 is missing required approvals: ${missing.join(', ')}.` };
+      const thresholdText = Number(event.amount || 0) > 5000 ? 'Bill above ₹5,000' : 'Bill at or below ₹5,000';
+      return { ok: false, error: `${thresholdText} is missing required approvals: ${missing.join(', ')}.` };
     }
   }
 
