@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,19 +19,17 @@ import {
   ShieldCheck,
   TrendingUp,
   FileSpreadsheet,
-  Wallet
+  Wallet,
+  Activity,
+  CheckCircle2,
+  AlertTriangle,
+  ClipboardList,
+  ReceiptText
 } from 'lucide-react';
+import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 
 const MODULES = [
-  {
-    title: 'In-App Excel Ledger Studio',
-    punjabi: 'ਇਨ-ਐਪ ਐਕਸਲ ਲੇਜ਼ਰ ਸਟੂਡੀਓ',
-    desc: 'Multi-sheet interactive spreadsheet with real-time balance calculations, .xlsx file import/export, and offline ledger database sync.',
-    href: '/dashboard/accounts/excel-ledger',
-    icon: FileSpreadsheet,
-    badge: 'Live Spreadsheet',
-    color: 'from-emerald-600/20 to-teal-600/20 border-emerald-500/40 text-emerald-800',
-  },
   {
     title: 'Profit & Loss (Income & Expenditure)',
     punjabi: 'ਆਮਦਨ ਅਤੇ ਖਰਚਾ ਲੇਖਾ',
@@ -104,15 +103,6 @@ const MODULES = [
     color: 'from-violet-500/10 to-indigo-500/10 border-violet-500/30 text-violet-700',
   },
   {
-    title: 'Group Reports',
-    punjabi: 'ਗਰੁੱਪ ਰਿਪੋਰਟਾਂ',
-    desc: 'Review account balances summarized by account category and chart-of-accounts group.',
-    href: '/dashboard/accounts/reports#group-report',
-    icon: Layers,
-    badge: 'Group Summary',
-    color: 'from-cyan-500/10 to-blue-500/10 border-cyan-500/30 text-cyan-700',
-  },
-  {
     title: 'Bill Payable',
     punjabi: 'ਭੁਗਤਾਨ ਯੋਗ ਬਿੱਲ',
     desc: 'Open the existing purchase disbursement workflow to review approved bills awaiting payment.',
@@ -133,6 +123,25 @@ const MODULES = [
 ];
 
 export default function AccountsHubPage() {
+  const [accounts, setAccounts] = useState<AccountHead[]>([]);
+  const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
+  const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
+  useEffect(() => {
+    setAccounts(getStoredAccounts());
+    setVouchers(getStoredJournalVouchers());
+    setDayBook(getStoredDayBook());
+  }, []);
+  const health = useMemo(() => {
+    const totals = accounts.reduce((sum, account) => {
+      const balance = Number.isFinite(account.currentBalance) ? account.currentBalance : account.openingBalance;
+      if (account.balanceType === 'Cr') sum.credit += Number(balance || 0);
+      else sum.debit += Number(balance || 0);
+      return sum;
+    }, { debit: 0, credit: 0 });
+    const difference = Math.abs(totals.debit - totals.credit);
+    return { ...totals, difference, balanced: accounts.length > 0 && difference < 0.05 };
+  }, [accounts]);
+  const inr = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value);
   return (
     <div className="space-y-6 text-slate-900 pb-16">
       {/* HEADER */}
@@ -158,13 +167,32 @@ export default function AccountsHubPage() {
         </Badge>
       </div>
 
+      {/* ACCOUNTANT DESK OVERVIEW */}
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-200 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-800 px-5 py-5 text-white md:flex-row md:items-center md:justify-between md:px-7">
+          <div>
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-amber-300"><Activity className="h-4 w-4" /> Accountant desk</div>
+            <h2 className="mt-1 text-xl font-black tracking-tight md:text-2xl">General Ledger Control Centre</h2>
+            <p className="mt-1 max-w-2xl text-xs text-slate-300">A practical working view for ledger integrity, daily books, vouchers and financial statements.</p>
+          </div>
+          <Link href="/dashboard/accounts/reports"><Button className="rounded-xl bg-amber-400 font-bold text-slate-950 hover:bg-amber-300">Open Financial Reports <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
+        </div>
+        <div className="grid grid-cols-1 gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="bg-white p-5"><div className="flex items-center justify-between text-xs font-bold text-slate-500"><span>Ledger accounts</span><Building2 className="h-4 w-4 text-slate-400" /></div><div className="mt-2 text-2xl font-black tabular-nums text-slate-900">{accounts.length}</div><p className="mt-1 text-[11px] text-slate-500">Chart of Accounts records</p></div>
+          <div className="bg-white p-5"><div className="flex items-center justify-between text-xs font-bold text-slate-500"><span>Journal vouchers</span><ClipboardList className="h-4 w-4 text-blue-600" /></div><div className="mt-2 text-2xl font-black tabular-nums text-slate-900">{vouchers.length}</div><p className="mt-1 text-[11px] text-slate-500">Local ledger snapshot</p></div>
+          <div className="bg-white p-5"><div className="flex items-center justify-between text-xs font-bold text-slate-500"><span>Day book entries</span><ReceiptText className="h-4 w-4 text-emerald-600" /></div><div className="mt-2 text-2xl font-black tabular-nums text-slate-900">{dayBook.length}</div><p className="mt-1 text-[11px] text-slate-500">Cash and bank activity</p></div>
+          <div className="bg-white p-5"><div className="flex items-center justify-between text-xs font-bold text-slate-500"><span>Ledger balance check</span>{health.balanced ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}</div><div className={\`mt-2 text-2xl font-black tabular-nums \${health.balanced ? 'text-emerald-700' : 'text-amber-700'}\`}>{health.balanced ? 'Balanced' : 'Review'}</div><p className="mt-1 text-[11px] text-slate-500">Dr {inr(health.debit)} · Cr {inr(health.credit)}</p></div>
+        </div>
+        <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 text-[11px] text-slate-600 md:flex-row md:items-center md:justify-between"><span>Balance difference: <strong className={health.difference < 0.05 ? 'text-emerald-700' : 'text-amber-700'}>{inr(health.difference)}</strong></span><span className="flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Local snapshot only — reconcile posted journals and bank statements before audit sign-off.</span></div>
+      </section>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-lg font-black tracking-tight text-slate-900">Accounting workbench</h2><p className="text-xs text-slate-500">Core masters first, daily posting next, then statements and integrations.</p></div><Badge variant="outline" className="w-fit border-slate-300 bg-white text-slate-600">Financial year {new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1}-{new Date().getMonth() >= 3 ? new Date().getFullYear() + 1 : new Date().getFullYear()}</Badge></div>
       {/* MODULE TILES GRID */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {MODULES.map((mod, idx) => {
           const Icon = mod.icon;
           return (
             <Link key={idx} href={mod.href} className="group block">
-              <Card className="rounded-3xl border transition-all duration-300 hover:shadow-xl hover:-translate-y-1 bg-gradient-to-br from-white to-slate-50/70 border-slate-200 overflow-hidden relative h-full flex flex-col justify-between">
+              <Card className="rounded-2xl border transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 bg-white border-slate-200 overflow-hidden relative h-full flex flex-col justify-between">
                 <CardHeader className="p-6 pb-4">
                   <div className="flex items-center justify-between mb-3">
                     <div className={`h-12 w-12 rounded-2xl bg-gradient-to-br ${mod.color} flex items-center justify-center shadow-sm`}>
