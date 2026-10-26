@@ -115,6 +115,6 @@ export function canPostAccountingEvent(principal: RequestPrincipal, branchId: st
 
   const branchRoles = ['branch', 'branch_manager', 'principal'];
   if (!branchRoles.includes(role)) return false;
-  const ownBranch = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '');
-  return Boolean(ownBranch && ownBranch === branchId);
+  const ownBranch = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '').trim().toLowerCase();
+  return Boolean(ownBranch && ownBranch === String(branchId || '').trim().toLowerCase());
 }
