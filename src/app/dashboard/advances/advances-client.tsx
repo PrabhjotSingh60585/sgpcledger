@@ -19,6 +19,8 @@ import { hasPermission } from '@/lib/permission-presets';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import MonthlySummaryReport from './summary-report';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { format, subMonths, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -99,6 +101,70 @@ export function AdvancesClient() {
     const pendingAdminAdvances = React.useMemo(() => {
         return (advances || []).filter(a => a.status === 'IN_SUMMARY').sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [advances]);
+
+    // Immutable, downloadable archive of approved advance summaries grouped by owner and approval month.
+    const approvedSummaryGroups = React.useMemo(() => {
+        const groups = new Map<string, { key: string; userId: string; period: string; items: Advance[] }>();
+        (advances || []).filter(a => a.status === 'Approved').forEach(a => {
+            const rawDate = a.approvedAt || a.date;
+            const parsed = new Date(rawDate);
+            if (Number.isNaN(parsed.getTime())) return;
+            const period = format(parsed, 'yyyy-MM');
+            const key = `${a.userId}__${period}`;
+            const existing = groups.get(key) || { key, userId: a.userId, period, items: [] };
+            existing.items.push(a);
+            groups.set(key, existing);
+        });
+        return Array.from(groups.values()).map(group => ({
+            ...group,
+            items: group.items.sort((a, b) => new Date(a.approvedAt || a.date).getTime() - new Date(b.approvedAt || b.date).getTime()),
+            total: group.items.reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0), 0),
+        })).sort((a, b) => b.period.localeCompare(a.period) || getEntityName(a.userId).localeCompare(getEntityName(b.userId)));
+    }, [advances, getEntityName]);
+
+    const downloadApprovedAdvanceSummaryPdf = (group: { userId: string; period: string; items: Advance[]; total: number }) => {
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
+        const title = `APPROVED ADVANCE SUMMARY — ${getEntityName(group.userId)}`;
+        const monthLabel = format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.text(title, doc.internal.pageSize.getWidth() / 2, 36, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(`Approval period: ${monthLabel}  |  Records: ${group.items.length}  |  Total approved: INR ${group.total.toLocaleString('en-IN')}`, 36, 58);
+        doc.text('Read-only archive generated from approved records. Amounts and adjustment fields are reproduced as recorded; this export does not edit or recalculate deductions.', 36, 74);
+        (doc as any).autoTable({
+            startY: 90,
+            theme: 'grid',
+            head: [['S.No', 'Request / Reference', 'Request Date', 'Budget Head', 'Purpose / Description', 'Requested (INR)', 'Approved (INR)', 'Adjusted / Recovered (INR)', 'Remaining (INR)', 'Approval Date', 'Approved By', 'Remarks']],
+            body: group.items.map((a, index) => {
+                const approved = Number(a.approvedAmount ?? a.amount) || 0;
+                const adjusted = Number(a.adjustedAmount) || 0;
+                return [
+                    index + 1,
+                    a.requestId || a.id,
+                    a.date || '',
+                    a.budget || '',
+                    a.purpose || a.description || '',
+                    (Number(a.amount) || 0).toLocaleString('en-IN'),
+                    approved.toLocaleString('en-IN'),
+                    adjusted.toLocaleString('en-IN'),
+                    (approved - adjusted).toLocaleString('en-IN'),
+                    a.approvedAt ? format(new Date(a.approvedAt), 'dd MMM yyyy') : '',
+                    a.approvedBy || '',
+                    a.remarks || '',
+                ];
+            }),
+            styles: { fontSize: 7, cellPadding: 4, overflow: 'linebreak' },
+            headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+            didDrawPage: () => {
+                const page = (doc as any).internal.getNumberOfPages();
+                doc.setFontSize(8);
+                doc.text(`Page ${page} • SGPC Ledger • Read-only approved summary`, doc.internal.pageSize.getWidth() - 36, doc.internal.pageSize.getHeight() - 18, { align: 'right' });
+            },
+        });
+        doc.save(`approved-advance-summary-${group.userId}-${group.period}.pdf`);
+    };
 
     const handleDeleteDraft = async (advance: Advance) => {
         try {
@@ -369,6 +435,10 @@ export function AdvancesClient() {
                                 Monthly Summaries
                                 <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none text-[10px] font-black">{totalSummaries}</Badge>
                             </TabsTrigger>
+                            <TabsTrigger value="approved-pdfs" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
+                                Approved Summary PDFs
+                                <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{approvedSummaryGroups.length}</Badge>
+                            </TabsTrigger>
                             <TabsTrigger value="requests" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
                                 Individual Requests
                                 <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none text-[10px] font-black">{pendingAdminAdvances.length}</Badge>
@@ -407,6 +477,35 @@ export function AdvancesClient() {
                                 <p className="text-sm">All branch summaries have been reviewed.</p>
                             </div>
                         )}
+                    </TabsContent>
+
+                    <TabsContent value="approved-pdfs" className="m-0 focus-visible:ring-0">
+                        <Card className="border-emerald-200 dark:border-emerald-900 shadow-sm">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2"><FileDown className="h-5 w-5 text-emerald-600" /> Approved Advance Summary Archive</CardTitle>
+                                <CardDescription>Download current or historical approved summaries as read-only PDFs. The report reproduces recorded amounts and adjustment/recovery values without editing deductions.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                {approvedSummaryGroups.length ? (
+                                    <div className="space-y-3">
+                                        {approvedSummaryGroups.map(group => (
+                                            <div key={group.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-4 bg-background">
+                                                <div className="space-y-1">
+                                                    <div className="font-bold">{getEntityName(group.userId)}</div>
+                                                    <div className="text-sm text-muted-foreground">{format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy')} · {group.items.length} approved record(s)</div>
+                                                    <div className="text-sm font-black text-emerald-700">Approved total: {currencyFormatter.format(group.total)}</div>
+                                                </div>
+                                                <Button onClick={() => downloadApprovedAdvanceSummaryPdf(group)} className="gap-2 shrink-0">
+                                                    <FileDown className="h-4 w-4" /> Download PDF
+                                                </Button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="py-12 text-center text-muted-foreground">No approved advance records are available for PDF export yet.</div>
+                                )}
+                            </CardContent>
+                        </Card>
                     </TabsContent>
 
                     <TabsContent value="requests" className="m-0 focus-visible:ring-0">
