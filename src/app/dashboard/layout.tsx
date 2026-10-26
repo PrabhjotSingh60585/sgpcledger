@@ -28,6 +28,7 @@ import { LanguageProvider } from '@/context/language-context';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
 import { normalizePortalRole } from '@/lib/portal-access';
 import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
+import { BranchFirstLoginSetup } from '@/components/branch/branch-first-login-setup';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
@@ -444,6 +445,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             {!isImmersive && <Header />}
             <GlobalBroadcastBanner />
             <main className="flex-1 overflow-auto custom-scrollbar min-h-0 relative">
+                <BranchFirstLoginSetup />
                 <div className={cn(
                     "app-content-shell w-full mx-auto pb-32 animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out",
                     isImmersive 
