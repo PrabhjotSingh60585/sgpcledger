@@ -764,7 +764,7 @@ export function BudgetsClient() {
           <Card className="border-emerald-200 dark:border-emerald-900">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-emerald-600" /> Approved Budget Register</CardTitle>
-              <CardDescription>Browse current and historical approved budget versions. Download the official PDF or Excel copy. To revise figures, create a revision or import an updated Excel file into a new budget version; approved records remain read-only.</CardDescription>
+              <CardDescription>Browse current and historical approved budget versions. Download the official PDF or Excel copy. To revise figures, create a revision or import an Excel workbook as a separate draft; approved records remain read-only.</CardDescription>
             </CardHeader>
             <CardContent>
               {budgets.filter(b => ['APPROVED', 'REGISTERED', 'ACTIVE', 'SUPERSEDED', 'CLOSED'].includes(b.status)).length ? (
