@@ -34,6 +34,7 @@ import {
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { DayBookEntry } from '@/lib/types';
+import { useData } from '@/context/data-context';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -44,10 +45,13 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function DayBookPage() {
   const { toast } = useToast();
+  const { currentUser, currentBranchId } = useData();
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     return new Date().toISOString().split('T')[0];
   });
-  const [entries, setEntries] = useState<DayBookEntry[]>([]);
+  const [localEntries, setLocalEntries] = useState<DayBookEntry[]>([]);
+  const [serverEntries, setServerEntries] = useState<DayBookEntry[]>([]);
+  const entries = useMemo(() => [...serverEntries, ...localEntries], [serverEntries, localEntries]);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -66,12 +70,64 @@ export default function DayBookPage() {
   const accounts = useMemo(() => getStoredAccounts(), []);
 
   useEffect(() => {
-    setEntries(getStoredDayBook());
+    setLocalEntries(getStoredDayBook());
   }, []);
 
+  // Include only server-posted journals from the authoritative accounting ledger.
+  // These are read-only in the Day Book and are never copied into localStorage.
+  useEffect(() => {
+    let cancelled = false;
+    const loadServerJournals = async () => {
+      if (!currentUser) {
+        setServerEntries([]);
+        return;
+      }
+      try {
+        const token = await currentUser.getIdToken();
+        const branchQuery = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}&limit=500` : '?limit=500';
+        const response = await fetch(`/api/accounting/post${branchQuery}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.entries)) {
+          throw new Error(result.error || 'Unable to load server-posted journals.');
+        }
+        const mapped: DayBookEntry[] = result.entries.flatMap((journal: any) =>
+          (Array.isArray(journal.lines) ? journal.lines : []).map((line: any, index: number) => ({
+            id: `accounting-journal:${journal.id}:${line.lineNo || index + 1}`,
+            date: String(journal.accountingDate || ''),
+            time: String(journal.postedAt || ''),
+            voucherNumber: String(journal.id || journal.eventId || ''),
+            voucherNo: String(journal.id || journal.eventId || ''),
+            voucherType: 'Journal' as const,
+            debitAccount: Number(line.debit || 0) > 0 ? String(line.accountId || '') : '',
+            creditAccount: Number(line.credit || 0) > 0 ? String(line.accountId || '') : '',
+            particulars: String(line.narration || journal.narration || ''),
+            paymentMode: 'Journal' as const,
+            chequeOrRefNo: String(journal.sourceRecordId || ''),
+            amount: Math.max(Number(line.debit || 0), Number(line.credit || 0)),
+            sourceType: 'manual' as const,
+            sourceId: `accounting-journal:${journal.id}`,
+            branchId: String(journal.branchId || ''),
+          }))
+        );
+        if (!cancelled) setServerEntries(mapped);
+      } catch (error) {
+        if (!cancelled) {
+          setServerEntries([]);
+          console.error('[Day Book] Server journal feed unavailable', error);
+        }
+      }
+    };
+    void loadServerJournals();
+    return () => { cancelled = true; };
+  }, [currentUser, currentBranchId]);
+
   const handleSaveEntries = (updated: DayBookEntry[]) => {
-    setEntries(updated);
-    saveStoredDayBook(updated);
+    const onlyLocalEntries = updated.filter(entry => !String(entry.id || '').startsWith('accounting-journal:'));
+    setLocalEntries(onlyLocalEntries);
+    saveStoredDayBook(onlyLocalEntries);
   };
 
   // Quick Date Navigation
