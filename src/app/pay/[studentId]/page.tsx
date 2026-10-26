@@ -1207,6 +1207,8 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </div>
                     </div>
                   </div>
+                </div>
+              </div>
                   {pendingPaymentId && !submitted && (
                     <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
                       <strong>Payment status: checking automatically.</strong>
