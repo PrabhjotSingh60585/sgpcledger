@@ -1,4 +1,4 @@
-import type { FirebaseFirestore } from 'firebase-admin/firestore';
+import type { Firestore } from 'firebase-admin/firestore';
 
 type FeeItem = { headId?: string; headName?: string; paidAmount?: number | string; amount?: number | string };
 
@@ -22,7 +22,7 @@ type VerifiedFeePayment = {
  * exception instead of inventing an income or bank account.
  */
 export async function recordVerifiedFeeAccountingEvent(
-  db: FirebaseFirestore.Firestore,
+  db: Firestore,
   payment: VerifiedFeePayment
 ): Promise<{ status: 'posted' | 'awaiting_mapping' | 'already_processed'; eventId: string; reason?: string }> {
   const cleanPaymentId = String(payment.paymentId || '').trim();
