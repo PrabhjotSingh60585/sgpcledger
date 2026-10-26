@@ -435,21 +435,26 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     const parsed = raw ? new Date(raw) : new Date(NaN);
     return !Number.isNaN(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : '';
   };
-  const addLedger = (name: string, side: 'Dr' | 'Cr' = 'Dr') => {
+  const addLedger = (name: string, side: 'Dr' | 'Cr' = 'Dr', parent = 'Unclassified — map before posting', openingBalance = 0) => {
     const clean = name.trim();
     if (!clean) return;
     const key = clean.toLowerCase();
-    if (!ledgersMap.has(key)) {
-      ledgersMap.set(key, {
-        id: `leg-${ledgersMap.size + 1}`,
-        tallyName: clean,
-        tallyParent: 'Unclassified — map before posting',
-        openingBalance: 0,
-        balanceType: side,
-        confidence: 0,
-        matchType: 'unmapped',
-      });
+    const existing = ledgersMap.get(key);
+    if (existing) {
+      if (parent && parent !== 'Unclassified — map before posting') existing.tallyParent = parent;
+      if (openingBalance > 0) existing.openingBalance = openingBalance;
+      if (side) existing.balanceType = side;
+      return;
     }
+    ledgersMap.set(key, {
+      id: 'leg-' + (ledgersMap.size + 1),
+      tallyName: clean,
+      tallyParent: parent,
+      openingBalance,
+      balanceType: side,
+      confidence: 0,
+      matchType: 'unmapped',
+    });
   };
 
   rows.forEach((row, idx) => {
@@ -469,6 +474,13 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     const singleAmt = parseAmount(find(['amount', 'value', 'total', 'closingamount']));
     const narration = String(find(['narration', 'description', 'remarks', 'memo']) || '').trim();
     const reference = String(find(['reference', 'referenceno', 'refno', 'chequeno', 'instrumentno']) || '').trim();
+    const masterName = String(find(['ledgername', 'accountname', 'ledger', 'mastername']) || '').trim();
+    const masterParent = String(find(['tallyparentgroup', 'parentgroup', 'parent', 'group']) || '').trim();
+    const masterOpeningBalance = parseAmount(find(['openingbalance', 'openingbal', 'opbalance']));
+    const masterBalanceSide = String(find(['balancetype', 'drcr', 'balanceflag']) || '').trim().toLowerCase();
+    if (masterName && (masterParent || masterOpeningBalance > 0)) {
+      addLedger(masterName, masterBalanceSide.includes('cr') ? 'Cr' : 'Dr', masterParent || 'Unclassified — map before posting', masterOpeningBalance);
+    }
     if (!date || !vchNo) return;
 
     const key = `${vchNo.toLowerCase()}|${date}`;
