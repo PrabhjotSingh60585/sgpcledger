@@ -1,0 +1,37 @@
+name: Accounting Integration Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/accounting-integration.ts'
+      - 'src/app/api/accounting/**'
+      - 'src/lib/verified-fee-accounting.ts'
+      - 'scripts/accounting-integration.test.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/accounting-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  accounting-tests:
+    name: Accounting posting validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Validate accounting integration
+        run: npm run test:accounting
