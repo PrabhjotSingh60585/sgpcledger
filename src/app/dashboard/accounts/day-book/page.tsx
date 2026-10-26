@@ -34,7 +34,7 @@ import {
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { DayBookEntry } from '@/lib/types';
-import { getStoredDayBook, saveStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
+import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -114,8 +114,14 @@ export default function DayBookPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseFloat(formData.amount);
-    if (!amt || amt <= 0 || !formData.particulars.trim()) {
-      toast({ variant: 'destructive', title: 'Invalid Entry', description: 'Amount and particulars are required.' });
+    const debitAccount = accounts.find(account => account.name === formData.debitAccount);
+    const creditAccount = accounts.find(account => account.name === formData.creditAccount);
+    if (!amt || amt <= 0 || !formData.particulars.trim() || !debitAccount || !creditAccount) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid or Unmapped Entry',
+        description: 'Amount, particulars, and valid debit and credit accounts selected from the Chart of Accounts are required.',
+      });
       return;
     }
 
@@ -128,8 +134,8 @@ export default function DayBookPage() {
       time: nowTime,
       voucherNumber: newVoucherNumber,
       voucherType: formData.voucherType,
-      debitAccount: formData.debitAccount || (formData.voucherType === 'Receipt' ? 'Cash in Hand (General Golak & Counter)' : 'Langar / General Expense'),
-      creditAccount: formData.creditAccount || (formData.voucherType === 'Payment' ? 'Cash in Hand (General Golak & Counter)' : 'Golak & Gurdwara Offerings'),
+      debitAccount: debitAccount.name,
+      creditAccount: creditAccount.name,
       particulars: formData.particulars.trim(),
       paymentMode: formData.paymentMode,
       chequeOrRefNo: formData.chequeOrRefNo.trim() || undefined,
@@ -139,7 +145,23 @@ export default function DayBookPage() {
 
     const updated = [newEntry, ...entries];
     handleSaveEntries(updated);
-    toast({ title: 'Voucher Posted', description: `${newVoucherNumber} posted successfully in Day Book.` });
+    const updatedAccounts = accounts.map(account => {
+      const debitNormal = account.category === 'Asset' || account.category === 'Expense';
+      const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+      const debit = account.id === debitAccount.id ? amt : 0;
+      const credit = account.id === creditAccount.id ? amt : 0;
+      const delta = debitNormal ? debit - credit : credit - debit;
+      if (!delta) return account;
+      const nextNormalBalance = currentNormalBalance + delta;
+      return {
+        ...account,
+        currentBalance: Math.abs(nextNormalBalance),
+        balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      };
+    });
+    saveStoredAccounts(updatedAccounts);
+    toast({ title: 'Voucher Posted', description: `${newVoucherNumber} posted successfully in Day Book and account balances updated.` });
     setIsAddOpen(false);
     setFormData({
       voucherType: 'Receipt',
