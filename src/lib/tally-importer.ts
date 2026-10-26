@@ -939,7 +939,7 @@ export function rollbackTallyImportBatch(batchId: string, userName?: string): { 
 
   const filteredDayBook = currentDayBook.filter(entry => entry.sourceId !== batchId && !entry.id.includes(batchId));
   const filteredJVs = currentJVs.filter(voucher => !voucher.id.includes(batchId) && !voucher.referenceNumber?.includes(batchId));
-  const snapshotIds = new Set(targetBatch.openingBalanceSnapshots?.map(snapshot => snapshot.accountId) || []);
+  const snapshotIds = new Set([...(targetBatch.openingBalanceSnapshots?.map(snapshot => snapshot.accountId) || []), ...(targetBatch.createdAccountIds || [])]);
   const laterJV = filteredJVs.some(voucher =>
     new Date(voucher.createdAt).getTime() > new Date(targetBatch.importedAt).getTime() &&
     voucher.entries.some(entry => snapshotIds.has(entry.accountId))
