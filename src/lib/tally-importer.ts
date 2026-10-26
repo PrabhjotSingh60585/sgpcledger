@@ -544,36 +544,8 @@ export function autoMapTallyLedgers(
       };
     }
 
-    // 3. Category match based on Tally Parent
-    const parentLower = (tLedger.tallyParent || '').toLowerCase();
-    if (parentLower.includes('bank') || normTally.includes('sbi') || normTally.includes('pnb') || normTally.includes('hdfc')) {
-      const bankHead = existingAccounts.find(a => a.code === '1020') || existingAccounts.find(a => a.subCategory.includes('Bank'));
-      if (bankHead) {
-        return {
-          ...tLedger,
-          mappedAccountId: bankHead.id,
-          mappedAccountName: bankHead.name,
-          mappedAccountCode: bankHead.code,
-          confidence: 75,
-          matchType: 'category',
-        };
-      }
-    }
-
-    if (parentLower.includes('cash') || normTally.includes('cash')) {
-      const cashHead = existingAccounts.find(a => a.code === '1010');
-      if (cashHead) {
-        return {
-          ...tLedger,
-          mappedAccountId: cashHead.id,
-          mappedAccountName: cashHead.name,
-          mappedAccountCode: cashHead.code,
-          confidence: 85,
-          matchType: 'category',
-        };
-      }
-    }
-
+    // Do not guess bank or cash mappings by category. Multiple bank accounts may exist;
+    // an uncertain match must be mapped manually to prevent posting to the wrong account.
     return {
       ...tLedger,
       confidence: 0,
@@ -875,8 +847,17 @@ export function rollbackTallyImportBatch(batchId: string, userName?: string): {
   const filteredJVs = currentJVs.filter(j => !j.id.includes(batchId) && !j.referenceNumber?.includes(batchId));
   saveStoredJournalVouchers(filteredJVs);
 
-  // Restore opening balances changed by this batch and remove only batch-created accounts
-  // that are no longer referenced by any remaining voucher or day-book record.
+  // Refuse a destructive restore if later journal activity depends on balances affected by this batch.
+  const snapshotIds = new Set(targetBatch.openingBalanceSnapshots?.map(item => item.accountId) || []);
+  const laterVoucherUsesSnapshot = filteredJVs.some(jv =>
+    new Date(jv.createdAt).getTime() > new Date(targetBatch.importedAt).getTime() &&
+    jv.entries.some(entry => snapshotIds.has(entry.accountId))
+  );
+  if (laterVoucherUsesSnapshot) {
+    return { success: false, message: 'Rollback blocked: later posted journal vouchers use accounts changed by this batch. Reverse the later entries or reconcile balances before rolling back.' };
+  }
+
+  // Restore exact pre-batch account balances and remove batch-created accounts only when unused.
   const currentAccounts = getStoredAccounts();
   const restoredAccounts = currentAccounts
     .filter(account => {
