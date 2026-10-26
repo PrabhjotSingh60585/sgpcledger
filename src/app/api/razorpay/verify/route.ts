@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyRazorpaySignature } from '@/lib/razorpay-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
 
 export async function POST(request: Request) {
   try {
@@ -60,6 +61,22 @@ export async function POST(request: Request) {
 
     if (!existingPaymentSnap.empty) {
       const existingDoc = existingPaymentSnap.docs[0].data();
+      if (existingDoc.receiptId) {
+        await recordVerifiedFeeAccountingEvent(db, {
+          provider: 'razorpay',
+          paymentId,
+          receiptId: String(existingDoc.receiptId),
+          receiptNo: `RZP-${paymentId.slice(-6).toUpperCase()}`,
+          branchId: String(existingDoc.branchId || branchId || ''),
+          studentId: String(existingDoc.studentId || studentId || ''),
+          amount: Number(existingDoc.amount || amount || 0),
+          accountingDate: String(existingDoc.paymentDate || new Date().toISOString().slice(0, 10)),
+          items: Array.isArray(feeHeads) && feeHeads.length > 0
+            ? feeHeads
+            : [{ headId: 'tuition-fee', headName: 'Tuition Fee', paidAmount: Number(existingDoc.amount || amount || 0) }],
+          narration: `Verified Razorpay fee payment ${paymentId}`,
+        });
+      }
       return NextResponse.json({
         success: true,
         message: 'Payment already processed and verified.',
@@ -129,6 +146,19 @@ export async function POST(request: Request) {
       updatedAt: now,
     };
     await paymentRef.set(paymentData, { merge: true });
+
+    await recordVerifiedFeeAccountingEvent(db, {
+      provider: 'razorpay',
+      paymentId,
+      receiptId: receiptRef.id,
+      receiptNo,
+      branchId: branchId || '',
+      studentId,
+      amount: numAmount,
+      accountingDate: now.slice(0, 10),
+      items,
+      narration: `Verified Razorpay fee payment ${paymentId}`,
+    });
 
     return NextResponse.json({
       success: true,
