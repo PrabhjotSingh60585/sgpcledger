@@ -103,8 +103,26 @@ export default function ChartOfAccountsPage() {
     const opBal = parseFloat(formData.openingBalance) || 0;
 
     if (editingAccount) {
-      const updated = accounts.map(a => 
-        a.id === editingAccount.id 
+      const hasPostedActivity = Math.abs((editingAccount.currentBalance || 0) - (editingAccount.openingBalance || 0)) > 0.009;
+      const openingChanged = Math.abs(opBal - editingAccount.openingBalance) > 0.009 || formData.balanceType !== editingAccount.balanceType;
+      if (hasPostedActivity && openingChanged) {
+        toast({
+          variant: 'destructive',
+          title: 'Opening Balance Locked',
+          description: 'This account has posted activity. Use a Journal Voucher to adjust its balance instead of overwriting the opening balance.',
+        });
+        return;
+      }
+      if (accounts.some(a => a.id !== editingAccount.id && a.code.trim() === formData.code.trim())) {
+        toast({ variant: 'destructive', title: 'Duplicate Code', description: 'Another account already uses this account code.' });
+        return;
+      }
+      if (accounts.some(a => a.id !== editingAccount.id && a.name.trim().toLowerCase() === formData.name.trim().toLowerCase())) {
+        toast({ variant: 'destructive', title: 'Duplicate Account', description: 'Another account already uses this account name.' });
+        return;
+      }
+      const updated = accounts.map(a =>
+        a.id === editingAccount.id
           ? {
               ...a,
               code: formData.code.trim(),
@@ -114,7 +132,7 @@ export default function ChartOfAccountsPage() {
               subCategory: formData.subCategory.trim(),
               openingBalance: opBal,
               balanceType: formData.balanceType,
-              currentBalance: opBal, // synced
+              currentBalance: hasPostedActivity ? a.currentBalance : opBal,
               description: formData.description.trim(),
             }
           : a
