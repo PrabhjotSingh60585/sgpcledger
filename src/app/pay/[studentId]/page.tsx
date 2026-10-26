@@ -36,6 +36,15 @@ function generateUpiLink(vpa: string, name: string, amount: number, note: string
   return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
 }
 
+function formatClassRemark(student: { className?: unknown; currentClass?: unknown; class?: unknown; section?: unknown }) {
+  const rawClass = String(student.className || student.currentClass || student.class || '').trim();
+  const className = rawClass.replace(/^class\s*/i, '').trim();
+  const section = String(student.section || '').trim();
+  if (!className) return section;
+  if (!section || className.toLowerCase().endsWith(\`-\${section.toLowerCase()}\`)) return className;
+  return \`\${className}-\${section}\`;
+}
+
 function generateQrUrl(upiLink: string, size = 260) {
   return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(upiLink)}&margin=2`;
 }
@@ -190,7 +199,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           setInstituteName(instName);
 
           const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
-          const note = `Student: ${st.name || ''} Father: ${st.fatherName || ''} Class: ${st.className || st.currentClass || st.class || ''} Section: ${st.section || ''}`.replace(/\s+/g, ' ').trim().slice(0, 80);
+          const note = formatClassRemark(st).slice(0, 80);
           if (vpa) {
             const link = generateUpiLink(vpa, instName, initialAmt, note);
             setUpiLink(link);
@@ -228,7 +237,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 setInstituteName(sgpcData.config.payeeName);
               }
               const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
-              const note = `Student: ${st.name || ''} Father: ${st.fatherName || ''} Class: ${st.className || st.currentClass || st.class || ''} Section: ${st.section || ''}`.replace(/\s+/g, ' ').trim().slice(0, 80);
+              const note = formatClassRemark(st).slice(0, 80);
               const gVpa = String(sgpcData.config.upiVpa || vpa || 'babaajapalsingh@psb').trim();
               const initialOrderRef = `SGPC-${st.admissionNo ? st.admissionNo.replace(/[^a-zA-Z0-9]/g, '') : 'FEE'}-${initialAmt > 0 ? Math.round(initialAmt) : '0'}-${Date.now().toString(36).toUpperCase()}`;
               setSgpcOrderRef(initialOrderRef);
@@ -337,8 +346,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     const safeAmount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0;
     // UPI remarks contain student name, father's name, class and section only.
     // Never expose admission IDs or internal student IDs in payment remarks.
-    const note = `Student: ${student.name || ''} Father: ${student.fatherName || ''} Class: ${student.className || student.currentClass || student.class || ''} Section: ${student.section || ''}`
-      .replace(/\s+/g, ' ').trim().slice(0, 80);
+    const note = formatClassRemark(student).slice(0, 80);
     const effectiveVpa = (upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb').trim();
 
     if (effectiveVpa) {
