@@ -42,30 +42,24 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (isSuperAdmin() || (
+      // Operational Admin is distinct from system Super Admin / Developer.
+      return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        (
-          currentProfile().data.get('role', '') == 'admin' ||
-          (request.auth.token.email != null && (
-            request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
-            request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
-          ))
-        ) &&
+        currentProfile().data.get('role', '') == 'admin' &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended'
-      ));
+        currentProfile().data.get('status', 'active') != 'suspended';
     }
 
     function isBranch() {
-      return isSignedIn() && (isSuperAdmin() || (
+      // Branch workflow authority requires an active Branch profile; no Super Admin bypass.
+      return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
           currentProfile().data.get('role', '') == 'branch' ||
           currentProfile().data.get('role', '') == 'branch_manager'
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended'
-      ));
+        currentProfile().data.get('status', 'active') != 'suspended';
     }
 
     function isActiveUser() {
@@ -88,7 +82,8 @@ service cloud.firestore {
     }
 
     function isAdminForBranch(branchId) {
-      return isSuperAdmin() || isExecutive() || (
+      // Executive may review globally; Admin writes remain within governed branches.
+      return isExecutive() || (
         isAdmin() &&
         currentProfile().data.get('governedBranchIds', []).hasAny([branchId])
       );
@@ -141,7 +136,9 @@ service cloud.firestore {
 
     // --- Broad Access ---
     match /{document=**} {
-      allow read, write: if isSuperAdmin() && document != 'system_settings/user_permission_overrides' && !document.matches('student_portal_secrets/.*') && !document.matches('student_portal_challenges/.*');
+      // Super Admin has system-level visibility only. Writes must pass explicit rules.
+      allow read: if isSuperAdmin() && !document.matches('student_portal_secrets/.*') && !document.matches('student_portal_challenges/.*');
+      allow write: if false;
     }
 
     // --- System Settings, SMTP Email Gateway & Institutional Config ---
