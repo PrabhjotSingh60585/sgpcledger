@@ -267,7 +267,9 @@ export async function POST(request: Request) {
       }
     }
 
-    // Strategy B: Match pending online payment matching this exact amount
+    // Strategy B: Match by exact amount only when the candidate is unique,
+    // or when the bank notification itself identifies the student. Never choose
+    // an arbitrary first session when multiple students paid the same amount.
     if (!matchedPaymentDoc) {
       const pendingByAmount = await db
         .collection('online_fee_payments')
@@ -276,19 +278,20 @@ export async function POST(request: Request) {
         .get();
 
       if (!pendingByAmount.empty) {
-        let bestDoc = pendingByAmount.docs[0];
-        for (const doc of pendingByAmount.docs) {
-          const data = doc.data();
-          if (data.admissionNo && combinedText.toLowerCase().includes(data.admissionNo.toLowerCase())) {
-            bestDoc = doc;
-            break;
-          }
-          if (data.studentName && combinedText.toLowerCase().includes(data.studentName.toLowerCase())) {
-            bestDoc = doc;
-            break;
-          }
+        const candidates = pendingByAmount.docs;
+        const identified = candidates.filter((candidate: any) => {
+          const data = candidate.data() || {};
+          const text = combinedText.toLowerCase();
+          const admissionMatches = data.admissionNo && text.includes(String(data.admissionNo).toLowerCase());
+          const nameMatches = data.studentName && text.includes(String(data.studentName).toLowerCase());
+          return Boolean(admissionMatches || nameMatches);
+        });
+        if (identified.length === 1) {
+          matchedPaymentDoc = identified[0];
+        } else if (identified.length === 0 && candidates.length === 1) {
+          matchedPaymentDoc = candidates[0];
         }
-        matchedPaymentDoc = bestDoc;
+        // Ambiguous same-amount payments stay unmatched for safe reconciliation.
       }
     }
 
