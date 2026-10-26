@@ -85,6 +85,8 @@ export interface TallyImportBatch {
   status: 'Active' | 'Rolled Back';
   rolledBackAt?: string;
   rolledBackBy?: string;
+  createdAccountIds?: string[];
+  openingBalanceSnapshots?: { accountId: string; openingBalance: number; balanceType: 'Dr' | 'Cr'; currentBalance: number }[];
 }
 
 export const TALLY_BATCHES_STORAGE_KEY = 'sgpc_tally_import_batches';
@@ -641,7 +643,7 @@ export function validateTallyVouchers(
     // Check mapped accounts
     const hasUnmapped = v.entries.some(e => {
       const mapping = ledgerMap.get(e.ledgerName.toLowerCase());
-      return !mapping || !mapping.mappedAccountId;
+      return !mapping || (!mapping.mappedAccountId && !mapping.isNewAccountProposed);
     });
 
     if (hasUnmapped) {
@@ -872,6 +874,22 @@ export function rollbackTallyImportBatch(batchId: string, userName?: string): {
   // Clean Journal Vouchers belonging exclusively to this batch
   const filteredJVs = currentJVs.filter(j => !j.id.includes(batchId) && !j.referenceNumber?.includes(batchId));
   saveStoredJournalVouchers(filteredJVs);
+
+  // Restore opening balances changed by this batch and remove only batch-created accounts
+  // that are no longer referenced by any remaining voucher or day-book record.
+  const currentAccounts = getStoredAccounts();
+  const restoredAccounts = currentAccounts
+    .filter(account => {
+      if (!targetBatch.createdAccountIds?.includes(account.id)) return true;
+      const usedByJV = filteredJVs.some(jv => jv.entries.some(entry => entry.accountId === account.id));
+      const usedByDayBook = filteredDayBook.some(entry => entry.debitAccount === account.name || entry.creditAccount === account.name);
+      return usedByJV || usedByDayBook;
+    })
+    .map(account => {
+      const snapshot = targetBatch.openingBalanceSnapshots?.find(item => item.accountId === account.id);
+      return snapshot ? { ...account, openingBalance: snapshot.openingBalance, balanceType: snapshot.balanceType, currentBalance: snapshot.currentBalance } : account;
+    });
+  saveStoredAccounts(restoredAccounts);
 
   // Update Batch record
   targetBatch.status = 'Rolled Back';
