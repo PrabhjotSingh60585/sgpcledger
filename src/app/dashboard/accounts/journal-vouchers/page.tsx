@@ -28,7 +28,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { JournalVoucher, JournalVoucherEntry } from '@/lib/types';
-import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
+import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -63,6 +63,23 @@ export default function JournalVouchersPage() {
     setVouchers(updated);
     saveStoredJournalVouchers(updated);
   };
+
+  const applyVoucherToBalances = (source: typeof accounts, voucher: JournalVoucher, direction: 1 | -1) =>
+    source.map(account => {
+      const debitNormal = account.category === 'Asset' || account.category === 'Expense';
+      const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+      const delta = voucher.entries
+        .filter(entry => entry.accountId === account.id)
+        .reduce((sum, entry) => sum + (debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit), 0);
+      if (!delta) return account;
+      const nextNormalBalance = currentNormalBalance + delta * direction;
+      return {
+        ...account,
+        currentBalance: Math.abs(nextNormalBalance),
+        balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      };
+    });
 
   const totalDebit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0), [lines]);
   const totalCredit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0), [lines]);
@@ -156,6 +173,7 @@ export default function JournalVouchersPage() {
 
     const updated = [newVoucher, ...vouchers];
     handleSave(updated);
+    saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), newVoucher, 1));
     toast({ title: 'Voucher Posted', description: `${nextVchNumber} posted successfully in double-entry ledger.` });
     setIsCreateOpen(false);
 
@@ -171,9 +189,13 @@ export default function JournalVouchersPage() {
 
   const handleDelete = (id: string, vchNo: string) => {
     if (confirm(`Are you sure you want to void / delete ${vchNo}?`)) {
+      const target = vouchers.find(v => v.id === id);
       const updated = vouchers.filter(v => v.id !== id);
       handleSave(updated);
-      toast({ title: 'Voucher Deleted', description: `${vchNo} has been removed.` });
+      if (target && target.status !== 'Draft') {
+        saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), target, -1));
+      }
+      toast({ title: 'Voucher Deleted', description: `${vchNo} has been removed and its posted balance effect reversed.` });
     }
   };
 
