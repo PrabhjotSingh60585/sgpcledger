@@ -1020,7 +1020,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${sgpcConfigured ? 'grid-cols-2' : 'grid-cols-1'} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
+            <TabsList className={`grid ${sgpcConfigured ? 'grid-cols-3' : 'grid-cols-1'} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
               {sgpcConfigured && sgpcConfig && (
                 <TabsTrigger 
                   value="sgpc" 
@@ -1030,6 +1030,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <span className="truncate">SGPC Gateway</span>
                 </TabsTrigger>
               )}
+              <TabsTrigger value="directbank" className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-600 transition-all truncate"><Landmark className="h-4 w-4 shrink-0" /><span className="truncate">Direct Bank</span></TabsTrigger>
               <TabsTrigger 
                 value="razorpay" 
                 className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-slate-900 text-slate-600 transition-all truncate"
@@ -1165,15 +1166,31 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </div>
 
                       <div className="w-full mt-3 pt-3 border-t border-slate-200 flex items-center justify-center gap-1.5 text-[10px] text-slate-500 font-medium">
-                        <Shield className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Direct Bank Credit • Zero Surcharge</span>
+                        <Shield className="h-3.5 w-3.                   <span>
+                            <strong>Direct Institutional Bank Settlement:</strong> NetBanking, IMPS, NEFT, Google Pay, PhonePe, and Paytm supported. Funds are credited directly into the trust bank account.
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Right Column: Trust Bank Details & Student Details */}
-                    <div className="lg:col-span-7 space-y-2 min-w-0">
-                      
-                      {/* Trust Bank Account Details Card */}
+
+                    </div>
+                    </div>
+                  </div>
+
+                  {pendingPaymentId && !submitted && (
+                    <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                      <strong>Payment status: checking automatically.</strong>
+                      <p className="mt-1">Return here after paying. The official receipt will appear when the bank confirms the credit. If you cancelled or payment failed, no receipt will be issued; without an authoritative gateway/bank failure callback, the status may remain pending until reconciliation checks complete.</p>
+                    </div>
+                  )}
+
+              </TabsContent>
+            )}
+
+            <TabsContent value="directbank" className="pt-2 focus-visible:ring-0 space-y-3">
+              <div className="bg-white border border-emerald-200 rounded-2xl p-3 sm:p-4 space-y-3 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-2"><Landmark className="h-4 w-4 text-emerald-700" /><h3 className="text-xs font-black uppercase tracking-wider text-slate-900">Trust Bank Details</h3></div>
+                {/* Trust Bank Account Details Card */}
                       <div className="bg-transparent border-0 rounded-xl p-1 sm:p-3 space-y-2">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                           <div className="flex items-center gap-2">
@@ -1282,20 +1299,8 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           </span>
                         </div>
                       </div>
-
-
-                    </div>
-                    </div>
-                  </div>
-
-                  {pendingPaymentId && !submitted && (
-                    <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-                      <strong>Payment status: checking automatically.</strong>
-                      <p className="mt-1">Return here after paying. The official receipt will appear when the bank confirms the credit. If you cancelled or payment failed, no receipt will be issued; without an authoritative gateway/bank failure callback, the status may remain pending until reconciliation checks complete.</p>
-                    </div>
-                  )}
-
-                  {/* Submission form */}
+              </div>
+              {/* Submission form */}
                   <form onSubmit={handleSgpcSubmit} className="bg-white border border-amber-500/20 rounded-xl p-3 sm:p-4 space-y-3">
                     <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
                       <CheckCircle2 className="h-4 w-4 text-amber-400" />
@@ -1312,16 +1317,11 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">
                           Bank Transaction Reference / UTR *
                         </Label>
-                        <Input
-                          value={utrNumber}
-                          onChange={e => setUtrNumber(e.target.value.toUpperCase())}
-                          placeholder="Enter UTR / reference"
-                          className="h-10 font-mono text-sm uppercase font-bold bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-lg focus:border-amber-500"
-                        />
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">{utrNumber ? <>Extracted UTR: <strong className="font-mono">{utrNumber}</strong></> : 'Upload a payment screenshot to extract the UTR automatically. Manual entry is disabled.'}</div>
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">
-                          Payment screenshot (optional)
+                          Payment screenshot — required to extract UTR
                         </Label>
                         <Input
                           type="file"
@@ -1348,10 +1348,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               if (res.ok && data.utr) {
                                 setUtrNumber(String(data.utr).toUpperCase());
                               } else {
-                                alert(data.error || 'Could not confidently read the UTR. Please enter it manually.');
+                                alert(data.error || 'Could not confidently read the UTR. Please upload a clearer screenshot.');
                               }
                             } catch {
-                              alert('Screenshot reading is unavailable. Please enter the UTR manually.');
+                              alert('Screenshot reading is unavailable. Please try again with a clear screenshot.');
                             } finally {
                               setIsReadingScreenshot(false);
                             }
@@ -1362,12 +1362,12 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </div>
                     </div>
                     <div className="rounded-lg border border-sky-200 bg-sky-50 p-2.5 text-xs text-sky-900">
-                      <strong>Automatic payment status is always enabled.</strong> SGPC Ledger checks the bank/gateway result and automatically displays the official fee receipt after verified settlement. A screenshot is optional and is used only to read the UTR.
+                      <strong>Automatic payment status is always enabled.</strong> SGPC Ledger checks the bank/gateway result and automatically displays the official fee receipt after verified settlement. A payment screenshot is required to extract the UTR.
                     </div>
 
                     <Button
                       type="submit"
-                      disabled={isSubmitting || !utrNumber.trim() || !amount || parseFloat(amount) <= 0}
+                      disabled={isSubmitting || !paymentScreenshot || !utrNumber.trim() || !amount || parseFloat(amount) <= 0}
                       className="w-full h-10 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-900 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-600/20 active:scale-98 transition-all gap-2"
                     >
                       {isSubmitting ? (
@@ -1378,8 +1378,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     </Button>
                   </form>
                 </div>
-              </TabsContent>
-            )}
+            </TabsContent>
 
             {/* TAB 0: COUPI PG V2 GATEWAY */}
             {coupiEnabled && (
