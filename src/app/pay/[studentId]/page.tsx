@@ -938,7 +938,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         </div>
 
         {/* Amount & Payer Details Box */}
-        <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-xl">
+        <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3 shadow-md">
           <div className="flex items-center justify-between pb-2 border-b border-slate-200">
             <div>
               <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Step 1: Specify Payment Amount</Label>
@@ -949,7 +949,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-white/70 p-3 space-y-2">
             <div className="space-y-1">
               <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Pay fees up to month</Label>
               <p className="text-xs text-slate-500">Choose the last month to include. The total is calculated from the assigned fee structure and recorded receipts.</p>
@@ -1092,10 +1092,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           <img 
                             src={sgpcQrUrl} 
                             alt={`SGPC Payment QR for ${student.name} - ${amount ? INR(parseFloat(amount)) : ''}`} 
-                            className="w-28 h-28 sm:w-40 sm:h-40 lg:w-52 lg:h-52 object-contain rounded-lg" 
+                            className="w-48 h-48 sm:w-56 sm:h-56 lg:w-64 lg:h-64 object-contain rounded-lg" 
                           />
                         ) : (
-                          <div className="w-28 h-28 sm:w-40 sm:h-40 lg:w-52 lg:h-52 flex flex-col items-center justify-center bg-slate-100 rounded-xl gap-2 text-center p-2 sm:p-4">
+                          <div className="w-48 h-48 sm:w-56 sm:h-56 lg:w-64 lg:h-64 flex flex-col items-center justify-center bg-slate-100 rounded-xl gap-2 text-center p-2 sm:p-4">
                             <QrCode className="h-16 w-16 text-slate-400 animate-pulse" />
                             <span className="text-xs font-bold text-slate-500">Generating Dynamic QR...</span>
                           </div>
