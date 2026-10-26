@@ -332,16 +332,7 @@ export default function DayBookPage() {
             </Button>
           </div>
 
-          <Link href="/dashboard/accounts/excel-ledger">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-emerald-500/50 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 shadow-sm flex items-center gap-1.5"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-              <span>In-App Excel Studio</span>
-            </Button>
-          </Link>
+
 
           <Button
             variant="outline"
