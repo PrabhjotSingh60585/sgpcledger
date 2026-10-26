@@ -1065,10 +1065,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
                   {/* Unified compact payment box: QR and trust bank details share one container */}
                   <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-2 sm:p-3 shadow-md">
-                    <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:grid-cols-12 gap-2 sm:gap-4 items-start">
+                    <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:grid-cols-12 gap-2 sm:gap-3 items-start bg-white border border-amber-500/20 rounded-2xl p-2 sm:p-3 shadow-sm">
                     
                     {/* Left Column: Dynamic UPI QR Code */}
-                    <div className="lg:col-span-5 bg-transparent border-0 rounded-xl p-1 sm:p-3 flex flex-col items-center shadow-none min-w-0">
+                    <div className="lg:col-span-5 bg-transparent border-0 rounded-xl p-0 sm:p-1 flex flex-col items-center shadow-none min-w-0">
                       <div className="w-full flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                           <QrCode className="h-3.5 w-3.5 text-amber-600" /> Dynamic Fee QR Code
