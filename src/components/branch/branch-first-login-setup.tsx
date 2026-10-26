@@ -34,7 +34,7 @@ export function BranchFirstLoginSetup() {
   const completedSteps: string[] = Array.isArray((currentUserProfile as any)?.branchSetupCompletedSteps)
     ? (currentUserProfile as any).branchSetupCompletedSteps
     : [];
-  const isComplete = (currentUserProfile as any)?.branchSetupCompleted === true;
+  // Existing branches are not interrupted: the wizard is enabled only for accounts explicitly initialized by branch provisioning.\n  const isComplete = (currentUserProfile as any)?.branchSetupCompleted !== false;
   const dismissedAt = (currentUserProfile as any)?.branchSetupDismissedAt;
   const currentStepId = String((currentUserProfile as any)?.branchSetupCurrentStep || SETUP_STEPS[0].id);
   const currentIndex = Math.max(0, SETUP_STEPS.findIndex((step) => step.id === currentStepId));
