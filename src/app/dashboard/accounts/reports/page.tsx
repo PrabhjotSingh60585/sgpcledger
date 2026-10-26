@@ -25,7 +25,6 @@ import {
   BookOpen, 
   Search,
   ArrowRight,
-  Layers
 } from 'lucide-react';
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
@@ -61,7 +60,6 @@ export default function AccountsReportsPage() {
   const [activeTab, setActiveTab] = useState('trial-balance');
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
   const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
-  const [groupSearchTerm, setGroupSearchTerm] = useState('');
   const ledgerStatementFileRef = React.useRef<HTMLInputElement>(null);
   const [parsedLedgerRows, setParsedLedgerRows] = useState<Array<{ date: string; voucherNo: string; particulars: string; debit: number; credit: number; reference?: string }>>([]);
   const [ledgerImportFileName, setLedgerImportFileName] = useState('');
@@ -120,7 +118,7 @@ export default function AccountsReportsPage() {
 
   useEffect(() => {
     const tabFromHash = window.location.hash.slice(1);
-    if (['ledger-statement', 'group-report'].includes(tabFromHash)) {
+    if (tabFromHash === 'ledger-statement') {
       setActiveTab(tabFromHash);
     }
   }, []);
@@ -451,9 +449,7 @@ export default function AccountsReportsPage() {
           <TabsTrigger value="ledger-statement" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
             <BookOpen className="h-3.5 w-3.5 mr-2 text-purple-600" /> General Ledger Drill-Down (ਖਾਤਾ ਬਹੀ)
           </TabsTrigger>
-          <TabsTrigger value="group-report" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            <Layers className="h-3.5 w-3.5 mr-2 text-cyan-600" /> Group Reports (ਗਰੁੱਪ ਰਿਪੋਰਟਾਂ)
-          </TabsTrigger>
+
         </TabsList>
 
         {/* TAB 1: TRIAL BALANCE */}
@@ -743,99 +739,7 @@ export default function AccountsReportsPage() {
         </TabsContent>
 
         {/* TAB 5: ACCOUNT GROUP SUMMARY */}
-        <TabsContent value="group-report" className="space-y-4">
-          <Card className="rounded-2xl shadow-sm border-slate-200">
-            <CardHeader className="p-4 md:p-6 border-b">
-              <CardTitle className="text-lg font-black uppercase">Account Group Summary</CardTitle>
-              <CardDescription className="text-xs font-medium">
-                Current account balances grouped by chart-of-accounts category and subcategory.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-4">
-              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Card className="rounded-xl border-slate-200 shadow-none">
-                  <CardContent className="p-4">
-                    <p className="text-[10px] font-black uppercase text-muted-foreground">Account Groups</p>
-                    <p className="mt-1 text-xl font-black text-slate-900">{groupSummaryTotals.groupCount}</p>
-                  </CardContent>
-                </Card>
-                <Card className="rounded-xl border-slate-200 shadow-none">
-                  <CardContent className="p-4">
-                    <p className="text-[10px] font-black uppercase text-muted-foreground">Ledger Accounts</p>
-                    <p className="mt-1 text-xl font-black text-slate-900">{groupSummaryTotals.accountCount}</p>
-                  </CardContent>
-                </Card>
-                <Card className="rounded-xl border-emerald-200 bg-emerald-50/50 shadow-none">
-                  <CardContent className="p-4">
-                    <p className="text-[10px] font-black uppercase text-emerald-800">Total Debit (Dr)</p>
-                    <p className="mt-1 text-base font-black text-emerald-800">{currencyFormatter.format(groupSummaryTotals.debit)}</p>
-                  </CardContent>
-                </Card>
-                <Card className="rounded-xl border-rose-200 bg-rose-50/50 shadow-none">
-                  <CardContent className="p-4">
-                    <p className="text-[10px] font-black uppercase text-rose-800">Total Credit (Cr)</p>
-                    <p className="mt-1 text-base font-black text-rose-800">{currencyFormatter.format(groupSummaryTotals.credit)}</p>
-                  </CardContent>
-                </Card>
-              </div>
-              <div className="relative mb-4 max-w-md">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={groupSearchTerm}
-                  onChange={event => setGroupSearchTerm(event.target.value)}
-                  placeholder="Search account group or category"
-                  aria-label="Search account groups"
-                  className="h-10 rounded-xl pl-9 text-xs"
-                />
-              </div>
-              <div className="rounded-xl border overflow-hidden">
-                <Table>
-                  <TableHeader className="bg-slate-50">
-                    <TableRow>
-                      <TableHead className="text-[10px] font-black uppercase">Category</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase">Account Group</TableHead>
-                      <TableHead className="text-right text-[10px] font-black uppercase">Accounts</TableHead>
-                      <TableHead className="text-right text-[10px] font-black uppercase">Debit Balance (Dr) ₹</TableHead>
-                      <TableHead className="text-right text-[10px] font-black uppercase">Credit Balance (Cr) ₹</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredAccountGroups.map(group => (
-                      <TableRow key={`${group.category}:${group.name}`}>
-                        <TableCell>
-                          <Badge variant="secondary" className="text-[9px] font-bold">{group.category}</Badge>
-                        </TableCell>
-                        <TableCell className="text-xs font-bold">{group.name}</TableCell>
-                        <TableCell className="text-right font-mono text-xs">{group.accounts.length}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs text-emerald-700">
-                          {group.debit > 0 ? currencyFormatter.format(group.debit) : '-'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs text-rose-700">
-                          {group.credit > 0 ? currencyFormatter.format(group.credit) : '-'}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredAccountGroups.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
-                          {accountGroups.length === 0 ? 'No account groups are available.' : 'No groups match your search.'}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow className="font-black">
-                      <TableCell colSpan={2}>All Groups Total</TableCell>
-                      <TableCell className="text-right font-mono">{groupSummaryTotals.accountCount}</TableCell>
-                      <TableCell className="text-right font-mono">{currencyFormatter.format(groupSummaryTotals.debit)}</TableCell>
-                      <TableCell className="text-right font-mono">{currencyFormatter.format(groupSummaryTotals.credit)}</TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+
       </Tabs>
     </div>
   );
