@@ -1012,6 +1012,14 @@ function TwoFactorSecurityCard() {
   const targetEmail = currentUserProfile?.email || 'babaajapalsingh@gmail.com';
 
   const handleToggle2FA = async (enabled: boolean) => {
+    if (!enabled && currentUserProfile?.twoFactorMethod === 'google_authenticator') {
+      toast({
+        variant: 'destructive',
+        title: 'Authenticator verification required',
+        description: 'Enter a valid current authenticator code in the Google Authenticator section to disable this method.',
+      });
+      return;
+    }
     setIsUpdating(true);
     try {
       await updateUserProfile({
