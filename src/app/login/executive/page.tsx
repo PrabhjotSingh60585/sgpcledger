@@ -34,6 +34,13 @@ export default function ExecutiveLoginPage() {
   const { toast } = useToast();
   const auth = useAuth();
 
+  // Remove legacy saved credentials for this privileged portal on its login page.
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('sgpc_remembered_executive');
+    } catch (_) {}
+  }, []);
+
 
   useEffect(() => {
     let active = true;
