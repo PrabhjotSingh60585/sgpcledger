@@ -545,13 +545,20 @@ function ExperienceCard() {
             <CardContent className="p-8 space-y-6">
                 <div className="grid gap-4">
                     {[
-                        { id: 'hardwareAcceleration', label: 'GPU Acceleration', icon: Zap },
-                        { id: 'reducedMotion', label: 'Reduced Motion', icon: Activity },
-                        { id: 'highDensityMode', label: 'High Density Mode', icon: LayoutGrid }
+                        { id: 'hardwareAcceleration', label: 'Hardware-Accelerated Rendering Preference', description: 'Save preference for GPU-friendly rendering where the runtime supports it.', icon: Zap, defaultValue: true },
+                        { id: 'reducedMotion', label: 'Reduced Motion', description: 'Reduce decorative motion and animation where the interface honors this preference.', icon: Activity, defaultValue: false },
+                        { id: 'disableSidebarAnimation', label: 'Disable Sidebar Animation', description: 'Use simpler sidebar transitions for lower-powered devices.', icon: LayoutGrid, defaultValue: false },
+                        { id: 'disableFooterAnimation', label: 'Disable Footer Animation', description: 'Reduce non-essential footer animation.', icon: Activity, defaultValue: false },
+                        { id: 'highDensityMode', label: 'High Density Mode', description: 'Show more information in the same screen area.', icon: Monitor, defaultValue: false },
+                        { id: 'lowBandwidthMode', label: 'Low-Bandwidth Mode', description: 'Save a preference for lighter data usage in supported modules.', icon: Server, defaultValue: false },
+                        { id: 'deferHeavyPanels', label: 'Defer Heavy Panels', description: 'Save a preference to prioritize core screens before optional panels in supported modules.', icon: RefreshCw, defaultValue: false }
                     ].map(s => (
-                        <div key={s.id} className="flex items-center justify-between p-4 rounded-2xl bg-white border shadow-sm">
-                            <Label className="text-sm font-black uppercase tracking-tight flex items-center gap-2"><s.icon className="h-3 w-3" />{s.label}</Label>
-                            <Switch checked={(settings as any)[s.id] ?? true} onCheckedChange={(val) => setSettings(prev => ({ ...prev, [s.id]: val }))} className="data-[state=checked]:bg-primary" />
+                        <div key={s.id} className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-white border shadow-sm">
+                            <div className="min-w-0 space-y-1">
+                                <Label className="text-sm font-black tracking-tight flex items-center gap-2"><s.icon className="h-3.5 w-3.5 shrink-0 text-primary" />{s.label}</Label>
+                                <p className="text-xs text-muted-foreground leading-relaxed">{s.description}</p>
+                            </div>
+                            <Switch checked={(settings as any)[s.id] ?? s.defaultValue} onCheckedChange={(val) => setSettings(prev => ({ ...prev, [s.id]: val }))} className="data-[state=checked]:bg-primary" />
                         </div>
                     ))}
                 </div>
