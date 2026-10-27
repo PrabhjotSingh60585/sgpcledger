@@ -165,18 +165,17 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           if (profileDoc.exists()) {
             const data = profileDoc.data();
             if (data.twoFactorEnabled) {
-              const passed = sessionStorage.getItem(`sgpc_2fa_passed_${user.email}`);
-              if (!passed) {
-                // Show 2FA challenge instead of redirecting
-                setTwoFactorConfig({
-                  email: user.email!,
-                  method: 'gmail_otp',
-                  totpSecret: data.twoFactorSecret,
-                });
-                setIsTwoFactorPending(true);
-                setIsTwoFactorOpen(true);
-                return;
-              }
+              // Never trust a browser-stored "passed" flag to skip 2FA.
+              // A signed-in Firebase session is not proof that the second factor
+              // was completed for this login flow.
+              setTwoFactorConfig({
+                email: user.email!,
+                method: data.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+                totpSecret: data.twoFactorSecret,
+              });
+              setIsTwoFactorPending(true);
+              setIsTwoFactorOpen(true);
+              return;
             }
           }
         } catch (e) {
