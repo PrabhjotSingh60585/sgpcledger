@@ -377,7 +377,10 @@ const handleVerify = async (e: React.FormEvent) => {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  onCancel?.();
+                  onOpenChange(false);
+                }}
                 className="w-full h-10 rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground"
               >
                 Cancel Login
