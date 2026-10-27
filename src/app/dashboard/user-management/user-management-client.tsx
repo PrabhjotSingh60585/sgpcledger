@@ -170,6 +170,9 @@ export function UserManagementClient() {
   const [isSmtpDialogOpen, setIsSmtpDialogOpen] = React.useState(false);
   const [branchCode, setBranchCode] = React.useState(currentUserProfile?.branchCode || '');
   const [isSavingBranchCode, setIsSavingBranchCode] = React.useState(false);
+// Module-level verification cache with 5-minute TTL to prevent continuous /api/auth/verify-users spam
+const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string>; timestamp: number }>();
+
   const rawDirectoryUserIds = React.useMemo(
     () => Array.from(new Set([
       ...(allUsers || []).map((user) => user.uid).filter(Boolean),
@@ -177,10 +180,12 @@ export function UserManagementClient() {
     ])).sort(),
     [allUsers, teamMembers]
   );
-  const directoryUserIdsKey = rawDirectoryUserIds.join(',');
-  const directoryUserIds = React.useMemo(() => rawDirectoryUserIds, [directoryUserIdsKey]);
-  const [verifiedDirectoryUserIds, setVerifiedDirectoryUserIds] = React.useState<Set<string> | null>(null);
-  const [isVerifyingDirectoryAccounts, setIsVerifyingDirectoryAccounts] = React.useState(true);
+  const directoryUserIdsKey = React.useMemo(() => rawDirectoryUserIds.join(','), [rawDirectoryUserIds]);
+  const [verifiedDirectoryUserIds, setVerifiedDirectoryUserIds] = React.useState<Set<string> | null>(() => {
+    const cached = directoryAuthVerificationCache.get(directoryUserIdsKey);
+    return cached ? cached.verifiedIds : null;
+  });
+  const [isVerifyingDirectoryAccounts, setIsVerifyingDirectoryAccounts] = React.useState(false);
   const [directoryVerificationFailed, setDirectoryVerificationFailed] = React.useState(false);
   const [directoryVerificationError, setDirectoryVerificationError] = React.useState<string | null>(null);
   const [refreshKey, setRefreshKey] = React.useState(0);
@@ -210,32 +215,37 @@ export function UserManagementClient() {
     let cancelled = false;
 
     const verifyDirectoryAccounts = async () => {
-      setIsVerifyingDirectoryAccounts(true);
-      setDirectoryVerificationFailed(false);
-      setDirectoryVerificationError(null);
-      setVerifiedDirectoryUserIds(null);
-      if (!currentUser) {
-        setVerifiedDirectoryUserIds(new Set());
-        setIsVerifyingDirectoryAccounts(false);
-        return;
-      }
-      if (directoryUserIds.length === 0) {
+      if (!currentUser || rawDirectoryUserIds.length === 0) {
         setVerifiedDirectoryUserIds(new Set());
         setIsVerifyingDirectoryAccounts(false);
         return;
       }
 
+      // Check cache if not explicitly forced by refreshKey
+      if (refreshKey === 0) {
+        const cached = directoryAuthVerificationCache.get(directoryUserIdsKey);
+        if (cached && Date.now() - cached.timestamp < 5 * 60 * 1000) {
+          setVerifiedDirectoryUserIds(cached.verifiedIds);
+          setIsVerifyingDirectoryAccounts(false);
+          return;
+        }
+      }
+
+      setIsVerifyingDirectoryAccounts(true);
+      setDirectoryVerificationFailed(false);
+      setDirectoryVerificationError(null);
+
       try {
         const token = await currentUser.getIdToken();
         const verifiedIds = new Set<string>();
-        for (let index = 0; index < directoryUserIds.length; index += 500) {
+        for (let index = 0; index < rawDirectoryUserIds.length; index += 500) {
           const response = await fetch('/api/auth/verify-users', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({ userIds: directoryUserIds.slice(index, index + 500) }),
+            body: JSON.stringify({ userIds: rawDirectoryUserIds.slice(index, index + 500) }),
           });
           const responseText = await response.text();
           let result: { success?: boolean; error?: string; userIds?: unknown };
@@ -257,15 +267,19 @@ export function UserManagementClient() {
             if (typeof id === 'string') verifiedIds.add(id);
           });
         }
-        if (!cancelled) setVerifiedDirectoryUserIds(verifiedIds);
+        if (!cancelled) {
+          directoryAuthVerificationCache.set(directoryUserIdsKey, {
+            verifiedIds,
+            timestamp: Date.now(),
+          });
+          setVerifiedDirectoryUserIds(verifiedIds);
+        }
       } catch (error) {
         console.warn('[User Directory] Backend account verification failed:', error);
         if (!cancelled) {
           // Fail-open: keep the authenticated Firestore directory visible when
           // Auth verification is unavailable (offline, static export, or a
-          // hosting redirect). The API warning remains in the console for
-          // deployment diagnostics, but it must not hide account management.
-          setVerifiedDirectoryUserIds(null);
+          // hosting redirect).
           setDirectoryVerificationFailed(false);
           setDirectoryVerificationError(null);
         }
@@ -276,7 +290,7 @@ export function UserManagementClient() {
 
     void verifyDirectoryAccounts();
     return () => { cancelled = true; };
-  }, [currentUser, directoryUserIds, refreshKey]);
+  }, [currentUser?.uid, directoryUserIdsKey, refreshKey]);
 
   const normalizedRole = String(currentUserRole || currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const isAdmin = normalizedRole === 'admin' || normalizedRole === 'administrator';
@@ -729,7 +743,7 @@ export function UserManagementClient() {
     }
 
     return list.sort((a, b) => a.name.localeCompare(b.name));
-  }, [allUsers, teamMembers, isBranch, isAdmin, isSuperAdmin, currentUser, currentUserProfile, filterRole, searchQuery, verifiedDirectoryUserIds, directoryVerificationFailed]);
+  }, [allUsers, teamMembers, isBranch, isAdmin, isSuperAdmin, currentUser, currentUserProfile, filterRole, searchQuery]);
 
   const pendingInvites = React.useMemo(() => {
     return usersToDisplay.filter(u => u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending');
@@ -1088,7 +1102,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <PartiesTable
               columns={columns}
               data={usersToDisplay as any}
-              isLoading={isLoading || isVerifyingDirectoryAccounts}
+              isLoading={isLoading}
               noResultsMessage={directoryVerificationFailed
                 ? `Backend account verification failed: ${directoryVerificationError || 'Please refresh and try again.'}`
                 : 'No accounts identified in the selected scope.'}

@@ -32,8 +32,11 @@ export interface ParsedTallyLedger {
   id: string;
   tallyName: string;
   tallyParent: string;
+  tallyGroup?: string;
+  proposedClassification?: string;
   openingBalance: number;
   balanceType: 'Dr' | 'Cr';
+  openingBalanceType?: 'Dr' | 'Cr';
   mappedAccountId?: string;
   mappedAccountName?: string;
   mappedAccountCode?: string;
@@ -82,6 +85,7 @@ export interface TallyImportBatch {
   importedBy: string;
   branchId?: string;
   sourceFileName: string;
+  fileName?: string;
   sourceCompany: string;
   formatType: TallyDetectedFormat;
   financialYear: string;
@@ -95,7 +99,10 @@ export interface TallyImportBatch {
   rolledBackBy?: string;
   createdAccountIds?: string[];
   openingBalanceSnapshots?: { accountId: string; openingBalance: number; openingBalanceType?: 'Dr' | 'Cr'; balanceType: 'Dr' | 'Cr'; currentBalance: number }[];
+  vouchers?: any[];
+  ledgers?: any[];
 }
+
 
 export const TALLY_BATCHES_STORAGE_KEY = 'sgpc_tally_import_batches';
 
@@ -905,9 +912,10 @@ export async function commitTallyImportBatch({
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
       if (!account) return { success: false, batchId, postedCount: 0, message: 'Opening balance import stopped: account mapping for "' + ledger.tallyName + '" no longer exists.' };
       const before = currentAccounts.find(item => item.id === account.id);
+      let hasActivity = false;
       if (before) {
         const differs = Math.abs(before.openingBalance - ledger.openingBalance) > 0.009;
-        const hasActivity =
+        hasActivity =
           Math.abs(before.currentBalance - before.openingBalance) > 0.009 ||
           currentJVs.some(voucher => voucher.entries.some(entry => entry.accountId === before.id)) ||
           currentDayBook.some(entry => entry.debitAccount.trim().toLowerCase() === before.name.trim().toLowerCase() || entry.creditAccount.trim().toLowerCase() === before.name.trim().toLowerCase());

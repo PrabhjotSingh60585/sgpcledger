@@ -1477,7 +1477,7 @@ export function FixedAssetsTab() {
                     <SelectItem value="none">-- Select from Approved Bills --</SelectItem>
                     {bills.map(b => (
                       <SelectItem key={b.id} value={b.id}>
-                        {b.billNumber} • {currencyFormatter.format(b.totalAmount)} ({b.vendorName || 'Vendor'}) • {b.billDate ? format(parseISO(b.billDate), 'dd MMM yyyy') : ''}
+                        {b.billNumber || 'Bill'} • {currencyFormatter.format(b.totalAmount || 0)} ({b.vendorName || 'Vendor'}) • {b.billDate ? format(parseISO(b.billDate), 'dd MMM yyyy') : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1817,7 +1817,7 @@ export function FixedAssetsTab() {
                       <SelectItem value="none">-- No Bill Linked --</SelectItem>
                       {bills.map(b => (
                         <SelectItem key={b.id} value={b.id}>
-                          {b.billNumber} • {currencyFormatter.format(b.totalAmount)} ({b.vendorName || 'Vendor'})
+                          {b.billNumber || 'Bill'} • {currencyFormatter.format(b.totalAmount || 0)} ({b.vendorName || 'Vendor'})
                         </SelectItem>
                       ))}
                     </SelectContent>

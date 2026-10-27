@@ -28,6 +28,7 @@ import { format } from 'date-fns';
 import { Suspense } from 'react';
 import { cn } from '@/lib/utils';
 import { ReportsHub } from '@/components/fees/reports-hub';
+import { calculateStudentFeeSummary } from '@/lib/fee-calculation';
 import {
   OFFICIAL_SGPC_FEE_DATA_2024_25,
   OFFICIAL_SGPC_FEE_DATA_2025_26,
@@ -52,7 +53,7 @@ const numberFormatter = new Intl.NumberFormat('en-IN', {
 
 function ClassFeeSummaryContent() {
   const { isPunjabi } = useLanguage();
-  const { classFees, currentUser, studentReceipts, students } = useData();
+  const { classFees, currentUser, studentReceipts, students, feeStructures, feeDiscounts } = useData();
   const { toast } = useToast();
 
   // Active view tab:
@@ -66,13 +67,37 @@ function ClassFeeSummaryContent() {
   // Compute live current system database class fee data
   const liveSystemDataset: SgpcFeeSessionDataset = React.useMemo(() => {
     const rows: SgpcFeeSessionRow[] = (classFees || []).map((cf, index) => {
-      const perStudent = (cf.fees || []).reduce((sum, f) => sum + (f.amount || 0), 0);
-      const studentCount = cf.numberOfStudents || 0;
-      const totalFee = perStudent * studentCount;
-      const collected = (studentReceipts || [])
-        .filter(r => (students || []).find(s => s.id === r.studentId)?.classId === cf.id)
-        .reduce((sum, r) => sum + (r.amount || 0), 0);
-      const outstanding = Math.max(0, totalFee - collected);
+      const classStudents = (students || []).filter(s => s.classId === cf.id);
+      const studentCount = classStudents.length || cf.numberOfStudents || 0;
+
+      let totalGrossFee = 0;
+      let totalConcession = 0;
+      let totalFines = 0;
+      let totalPaid = 0;
+
+      if (classStudents.length > 0) {
+        classStudents.forEach(st => {
+          const summary = calculateStudentFeeSummary({
+            student: st,
+            studentReceipts: studentReceipts || [],
+            feeStructures: feeStructures || [],
+            feeDiscounts: feeDiscounts || []
+          });
+          totalGrossFee += summary.grossDues;
+          totalConcession += summary.approvedDiscount;
+          totalFines += summary.effectiveFine;
+          totalPaid += summary.paidAmount;
+        });
+      } else {
+        const perStudentBase = (cf.fees || []).reduce((sum, f) => sum + (f.amount || 0), 0);
+        totalGrossFee = perStudentBase * studentCount;
+        totalPaid = (studentReceipts || [])
+          .filter(r => (students || []).find(s => s.id === r.studentId)?.classId === cf.id)
+          .reduce((sum, r) => sum + (r.amount || 0), 0);
+      }
+
+      const perStudent = studentCount > 0 ? Math.round(totalGrossFee / studentCount) : 0;
+      const outstanding = Math.max(0, totalGrossFee - totalConcession + totalFines - totalPaid);
 
       return {
         srNo: cf.srNo || index + 1,
@@ -80,17 +105,17 @@ function ClassFeeSummaryContent() {
         classNameEnglish: `${cf.name} - ${cf.section}`,
         studentCount,
         perStudentFeeRate: perStudent,
-        totalCollectibleFee: totalFee,
-        feeCollected: collected,
+        totalCollectibleFee: totalGrossFee + totalFines,
+        feeCollected: totalPaid,
         outstandingFee: outstanding,
-        feeConcession: 0,
+        feeConcession: totalConcession,
         dropoutCount: 0,
         uncollectibleBadDebts: 0,
         netRealizableArrears: outstanding,
         priorArrearsBeforeDate: 0,
         priorArrearsCollectedInSession: 0,
         priorArrearsRemainingAtCutoff: 0,
-        totalFeeCollectedInSession: collected,
+        totalFeeCollectedInSession: totalPaid,
         carryoverArrearsToNextSession: outstanding
       };
     });
@@ -99,6 +124,7 @@ function ClassFeeSummaryContent() {
     const totalCollectible = rows.reduce((s, r) => s + r.totalCollectibleFee, 0);
     const totalCollected = rows.reduce((s, r) => s + r.feeCollected, 0);
     const totalOutstanding = rows.reduce((s, r) => s + r.outstandingFee, 0);
+    const totalConcessions = rows.reduce((s, r) => s + r.feeConcession, 0);
 
     return {
       session: 'Live Active Academic Year',
@@ -116,7 +142,7 @@ function ClassFeeSummaryContent() {
         totalCollectibleFee: totalCollectible,
         feeCollected: totalCollected,
         outstandingFee: totalOutstanding,
-        feeConcession: 0,
+        feeConcession: totalConcessions,
         dropoutCount: 0,
         uncollectibleBadDebts: 0,
         netRealizableArrears: totalOutstanding,
@@ -127,7 +153,7 @@ function ClassFeeSummaryContent() {
         carryoverArrearsToNextSession: totalOutstanding
       }
     };
-  }, [classFees, studentReceipts, students]);
+  }, [classFees, studentReceipts, students, feeStructures, feeDiscounts]);
 
   const activeDataset: SgpcFeeSessionDataset = React.useMemo(() => {
     switch (selectedSessionTab) {

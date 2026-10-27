@@ -24,6 +24,10 @@ __pycache__/
 .env.local
 .env.*.local
 *.pem
+*.keystore
+*.jks
+*.p12
+*.pfx
 serviceAccountKey*.json
 *service_account*.json
 *adminsdk*.json
@@ -34,6 +38,8 @@ studio-*.json
 assets/*.exe
 assets/*.zip
 Api_Realtime.com/Application/bin/
+Attendance.in/
+sgpcledger/
 
 # Inspection/Temp artifacts (do not commit)
 _inspect*.txt

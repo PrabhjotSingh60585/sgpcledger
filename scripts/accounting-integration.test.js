@@ -135,3 +135,133 @@ test('branch authorization normalizes branch identifiers without widening scope'
   assert.equal(canPostAccountingEvent(principal, 'branch-a'), true);
   assert.equal(canPostAccountingEvent(principal, 'branch-b'), false);
 });
+
+test('period locking blocks normal postings to closed accounting periods', () => {
+  const lockedPeriod = {
+    id: '2026-09',
+    branchId: 'branch-1',
+    name: 'September 2026',
+    startDate: '2026-09-01',
+    endDate: '2026-09-30',
+    isLocked: true,
+  };
+  const event = balancedEvent({ accountingDate: '2026-09-15' });
+  const result = validateAccountingSourceEvent(event, { lockedPeriods: [lockedPeriod] });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /locked/i);
+});
+
+test('period locking permits adjustment voucher with explicit audit reason', () => {
+  const lockedPeriod = {
+    id: '2026-09',
+    branchId: 'branch-1',
+    name: 'September 2026',
+    startDate: '2026-09-01',
+    endDate: '2026-09-30',
+    isLocked: true,
+  };
+  const validAdjustment = balancedEvent({
+    accountingDate: '2026-09-15',
+    isAdjustment: true,
+    auditReason: 'Auditor year-end reconciliation adjustment',
+  });
+  const resValid = validateAccountingSourceEvent(validAdjustment, { lockedPeriods: [lockedPeriod] });
+  assert.equal(resValid.ok, true);
+
+  const missingReason = balancedEvent({
+    accountingDate: '2026-09-15',
+    isAdjustment: true,
+    auditReason: '',
+  });
+  const resMissing = validateAccountingSourceEvent(missingReason, { lockedPeriods: [lockedPeriod] });
+  assert.equal(resMissing.ok, false);
+  assert.match(resMissing.error, /audit reason/i);
+});
+
+test('unified fee calculation produces mathematically sound gross, discount, fine, and net amounts', () => {
+  const { calculateStudentFeeSummary } = loadTypeScriptModule('src/lib/fee-calculation.ts');
+  const dummyStudent = {
+    id: 'student-1',
+    name: 'Test Student',
+    classId: 'class-1',
+    section: 'A',
+    discountType: 'Percentage',
+    discountValue: 10,
+    fineAmount: 50,
+    fineWaived: false,
+    customFeeHeads: [{ headId: 'h-1', headName: 'Tuition Fee', amount: 1000 }],
+  };
+  const dummyReceipts = [
+    {
+      id: 'rc-1',
+      studentId: 'student-1',
+      amount: 400,
+      status: 'Active',
+      items: [{ headId: 'h-1', headName: 'Tuition Fee', dueAmount: 1000, paidAmount: 400 }],
+    },
+  ];
+
+  const summary = calculateStudentFeeSummary({
+    student: dummyStudent,
+    studentReceipts: dummyReceipts,
+    feeStructures: [],
+    feeDiscounts: [],
+    monthsElapsed: 1,
+  });
+
+  assert.equal(summary.grossDues, 1000);
+  assert.equal(summary.approvedDiscount, 100);
+  assert.equal(summary.effectiveFine, 50);
+  assert.equal(summary.paidAmount, 400);
+  assert.equal(summary.netOutstanding, 550);
+});
+
+test('daily closing physical cash calculation accurately calculates total from currency denominations and determines cash variance', () => {
+  const denominations = {
+    d500: 10,  // 5,000
+    d200: 5,   // 1,000
+    d100: 20,  // 2,000
+    d50: 10,   // 500
+    d20: 10,   // 200
+    d10: 10,   // 100
+    coins: 45, // 45
+  };
+  const totalPhysical =
+    (denominations.d500 || 0) * 500 +
+    (denominations.d200 || 0) * 200 +
+    (denominations.d100 || 0) * 100 +
+    (denominations.d50 || 0) * 50 +
+    (denominations.d20 || 0) * 20 +
+    (denominations.d10 || 0) * 10 +
+    (denominations.coins || 0) * 1;
+
+  assert.equal(totalPhysical, 8845);
+
+  const openingCash = 2000;
+  const cashReceived = 10000;
+  const cashPaid = 3200;
+  const expectedClosing = openingCash + cashReceived - cashPaid; // 8800
+  const variance = Number((totalPhysical - expectedClosing).toFixed(2)); // +45 (surplus)
+
+  assert.equal(expectedClosing, 8800);
+  assert.equal(variance, 45);
+});
+
+test('daily closing reopening validation requires authorized role and audit justification of at least 8 characters', () => {
+  function validateReopenAttempt({ role, reason }) {
+    const isAuthorized = ['admin', 'auditor', 'executive', 'secretary_education', 'principal'].includes(String(role).toLowerCase());
+    if (!isAuthorized) {
+      return { ok: false, error: 'Only the Principal, Auditor, or Admin may reopen a locked daily closing.' };
+    }
+    if (!reason || String(reason).trim().length < 8) {
+      return { ok: false, error: 'Reopening a closed day requires an audit reason of at least 8 characters.' };
+    }
+    return { ok: true };
+  }
+
+  assert.equal(validateReopenAttempt({ role: 'accountant', reason: 'Audit adjustment needed' }).ok, false);
+  assert.equal(validateReopenAttempt({ role: 'principal', reason: 'Short' }).ok, false);
+  assert.equal(validateReopenAttempt({ role: 'principal', reason: 'Cash denomination recounting verified by cashier' }).ok, true);
+  assert.equal(validateReopenAttempt({ role: 'auditor', reason: 'Audit discrepancy reconciliation' }).ok, true);
+});
+

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { Clock } from './clock';
 import { ClientOnly } from '../client-only';
 import { useData } from '@/context/data-context';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';

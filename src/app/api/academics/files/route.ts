@@ -215,6 +215,7 @@ export async function GET(request: Request) {
     if (!fileId) return err('fileId is required.');
 
     const db = getAdminDb();
+    if (!db) return err('Database unavailable.', 503);
     const snap = await db.collection(FILES).doc(fileId).get();
     if (!snap.exists) return err('File not found.', 404);
     const meta = { id: snap.id, ...(snap.data() as object) } as AcademicFileDoc;

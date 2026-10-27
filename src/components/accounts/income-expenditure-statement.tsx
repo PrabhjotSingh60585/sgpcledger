@@ -35,6 +35,8 @@ import {
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import type { UniversalReportPayload, ReportColumn, ReportKpi, ExcelSheetDefinition } from '@/lib/reporting';
 import {
   buildIntegratedFinancialLedger,
   computeIncomeAndExpenditureStatement,
@@ -64,6 +66,7 @@ export function IncomeExpenditureStatement() {
     parties,
     branches,
     currentBranchId,
+    currentUserProfile,
     currentUserRole,
     isSuperAdmin,
   } = useData();
@@ -245,75 +248,129 @@ export function IncomeExpenditureStatement() {
     });
   }, [statement.transactions, auditTypeFilter, auditSourceFilter, auditSearchQuery]);
 
+  const resolvedBranch = useMemo(() => {
+    return resolveAuthenticatedBranchName(
+      currentUserProfile,
+      branches,
+      selectedBranchId !== 'ALL' ? selectedBranchId : currentBranchId
+    );
+  }, [currentUserProfile, branches, selectedBranchId, currentBranchId]);
+
+  const resolvedBranchName = resolvedBranch.name;
+
   // Handle Export to Excel
   const handleExportExcel = () => {
     try {
-      const wb = XLSX.utils.book_new();
-
-      // Sheet 1: Summary & Category Statement
-      const summaryRows = [
-        ['SGPC LEDGER - PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT'],
-        ['Financial Year', selectedFiscalYear],
-        ['Period', statement.periodLabel],
-        ['Institution / Branch', selectedBranchId === 'ALL' ? 'All Branches (Institutional Consolidated)' : selectedBranchId],
-        ['Report Generated At', new Date().toLocaleString()],
-        [],
-        ['SUMMARY FINANCIAL METRICS'],
-        ['Metric', 'Amount (INR)'],
-        ['Total Revenue & Income', statement.totalIncome],
-        ['Total Institutional Expenditure', statement.totalExpenditure],
-        ['Net Operational Surplus / (Deficit)', statement.netSurplus],
-        [],
-        ['INCOME CATEGORIES BREAKDOWN'],
-        ['Category', 'Amount (INR)', 'Transactions', 'Share (%)'],
-        ...statement.incomeCategories.map(c => [c.category, c.amount, c.transactionCount, `${c.percentage}%`]),
-        ['Total Income', statement.totalIncome, '', '100%'],
-        [],
-        ['EXPENDITURE CATEGORIES BREAKDOWN'],
-        ['Category', 'Amount (INR)', 'Transactions', 'Share (%)'],
-        ...statement.expenditureCategories.map(c => [c.category, c.amount, c.transactionCount, `${c.percentage}%`]),
-        ['Total Expenditure', statement.totalExpenditure, '', '100%'],
+      const summaryColumns: ReportColumn[] = [
+        { id: 'type', header: 'Account Classification', align: 'left' },
+        { id: 'category', header: 'Category / Budget Head', align: 'left' },
+        { id: 'count', header: 'Voucher / Tx Count', align: 'center', type: 'number' },
+        { id: 'share', header: 'Revenue / Expense Share (%)', align: 'center' },
+        { id: 'amount', header: 'Realized Volume (INR)', align: 'right', type: 'currency' },
       ];
 
-      const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-      XLSX.utils.book_append_sheet(wb, wsSummary, 'Income & Expenditure');
-
-      // Sheet 2: Quarterly & Monthly Breakdown
-      const periodRows = [
-        ['QUARTERLY FINANCIAL BREAKDOWN'],
-        ['Quarter', 'Income (INR)', 'Expenditure (INR)', 'Net Surplus / (Deficit)'],
-        ...quarterlyBreakdown.map(q => [q.name, q.income, q.expenditure, q.netSurplus]),
-        [],
-        ['MONTHLY PROGRESSIVE BREAKDOWN'],
-        ['Month', 'Income (INR)', 'Expenditure (INR)', 'Net Surplus / (Deficit)'],
-        ...monthlyBreakdown.map(m => [m.monthName, m.income, m.expenditure, m.netSurplus]),
+      const summaryRows: any[][] = [
+        ...statement.incomeCategories.map(c => ['INCOME', c.category, c.transactionCount, `${c.percentage}%`, c.amount]),
+        ['SUBTOTAL', 'Total Income & Revenue', statement.incomeCategories.reduce((s, c) => s + c.transactionCount, 0), '100%', statement.totalIncome],
+        ...statement.expenditureCategories.map(c => ['EXPENDITURE', c.category, c.transactionCount, `${c.percentage}%`, c.amount]),
+        ['SUBTOTAL', 'Total Institutional Expenditure', statement.expenditureCategories.reduce((s, c) => s + c.transactionCount, 0), '100%', statement.totalExpenditure],
       ];
-      const wsPeriod = XLSX.utils.aoa_to_sheet(periodRows);
-      XLSX.utils.book_append_sheet(wb, wsPeriod, 'Periodic Breakdown');
 
-      // Sheet 3: Full Audit Trail (Zero duplicate underlying transactions)
-      const auditRows = [
-        ['Date', 'Type', 'Source Stream', 'Voucher / Ref No', 'Particulars / Description', 'Budget Head / Category', 'Payment Mode', 'Amount (INR)', 'Status'],
-        ...statement.transactions.map(t => [
-          t.date,
-          t.type.toUpperCase(),
-          t.source.replace('_', ' ').toUpperCase(),
-          t.referenceNo,
-          t.particulars,
-          t.budgetHeadName || t.category,
-          t.paymentMode,
-          t.amount,
-          t.status,
-        ]),
+      const periodColumns: ReportColumn[] = [
+        { id: 'period', header: 'Financial Period', align: 'left' },
+        { id: 'income', header: 'Income (INR)', align: 'right', type: 'currency' },
+        { id: 'expenditure', header: 'Expenditure (INR)', align: 'right', type: 'currency' },
+        { id: 'netSurplus', header: 'Net Operational Surplus / (Deficit) (INR)', align: 'right', type: 'currency' },
       ];
-      const wsAudit = XLSX.utils.aoa_to_sheet(auditRows);
-      XLSX.utils.book_append_sheet(wb, wsAudit, 'Audit Transactions');
 
-      XLSX.writeFile(wb, `SGPC_Profit_and_Loss_${selectedFiscalYear}_${selectedPeriod}.xlsx`);
+      const quarterlySheetRows = quarterlyBreakdown.map(q => [q.name, q.income, q.expenditure, q.netSurplus]);
+      const monthlySheetRows = monthlyBreakdown.map(m => [m.monthName, m.income, m.expenditure, m.netSurplus]);
+
+      const auditColumns: ReportColumn[] = [
+        { id: 'date', header: 'Date', align: 'center', type: 'date' },
+        { id: 'type', header: 'Type', align: 'center' },
+        { id: 'source', header: 'Stream', align: 'left' },
+        { id: 'referenceNo', header: 'Voucher / Ref No', align: 'center' },
+        { id: 'particulars', header: 'Description / Narration', align: 'left' },
+        { id: 'head', header: 'Budget Head / Category', align: 'left' },
+        { id: 'paymentMode', header: 'Mode', align: 'center' },
+        { id: 'amount', header: 'Amount (INR)', align: 'right', type: 'currency' },
+        { id: 'status', header: 'Status', align: 'center' },
+      ];
+
+      const auditSheetRows = statement.transactions.map(t => [
+        t.date,
+        t.type.toUpperCase(),
+        t.source.replace('_', ' ').toUpperCase(),
+        t.referenceNo,
+        t.particulars,
+        t.budgetHeadName || t.category,
+        t.paymentMode,
+        t.amount,
+        t.status,
+      ]);
+
+      const additionalSheets: ExcelSheetDefinition[] = [
+        {
+          name: 'Periodic_Breakdown',
+          title: 'QUARTERLY & MONTHLY PROGRESSION',
+          subtitle: `Session FY ${selectedFiscalYear} | Branch: ${resolvedBranchName}`,
+          columns: periodColumns,
+          rows: [...quarterlySheetRows, ['', '', '', ''], ...monthlySheetRows],
+          freezeHeader: true,
+          enableFilters: true,
+        },
+        {
+          name: 'Audit_Transactions',
+          title: 'TRANSACTION AUDIT TRAIL',
+          subtitle: `Session FY ${selectedFiscalYear} | ${statement.transactions.length} Verified Entries`,
+          columns: auditColumns,
+          rows: auditSheetRows,
+          freezeHeader: true,
+          enableFilters: true,
+        },
+      ];
+
+      const kpis: ReportKpi[] = [
+        { label: 'Total Revenue', value: statement.totalIncome, color: 'emerald', rawNumber: statement.totalIncome },
+        { label: 'Total Expenditure', value: statement.totalExpenditure, color: 'rose', rawNumber: statement.totalExpenditure },
+        { label: 'Net Surplus / Deficit', value: statement.netSurplus, color: statement.netSurplus >= 0 ? 'emerald' : 'rose', rawNumber: statement.netSurplus },
+        { label: 'Operating Margin', value: `${statement.totalIncome > 0 ? ((statement.netSurplus / statement.totalIncome) * 100).toFixed(1) + '%' : '0%'}`, color: 'blue' },
+      ];
+
+      const payload: UniversalReportPayload = {
+        metadata: {
+          title: 'PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT',
+          subtitle: `Financial Performance & Institutional Ledger Summary | Period: ${statement.periodLabel}`,
+          category: 'Institutional Accounts',
+          branchName: resolvedBranchName,
+          sessionOrPeriod: `FY ${selectedFiscalYear}`,
+          dateRange: statement.periodLabel,
+          generatedDate: new Date().toLocaleDateString('en-IN'),
+          includeQrCode: true,
+          qrPayload: `https://sgpc-ledger.web.app/verify?type=PL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${selectedFiscalYear}&income=${statement.totalIncome}&expense=${statement.totalExpenditure}&surplus=${statement.netSurplus}`,
+          kpis,
+          signatories: [
+            { title: 'Accountant / Bursar', designation: 'Accounts Directorate' },
+            { title: 'Auditor / Superintendent', designation: 'Audit Section' },
+            { title: 'Secretary Education / Director', designation: 'SGPC Central Office' },
+          ],
+        },
+        tableData: {
+          columns: summaryColumns,
+          rows: summaryRows,
+          totalsRow: ['NET OPERATIONAL SURPLUS / (DEFICIT)', statement.netSurplus >= 0 ? 'Net Operating Surplus' : 'Net Operating Deficit', '', '', statement.netSurplus],
+        },
+        filename: `Profit_Loss_Statement_${selectedFiscalYear}_${selectedPeriod}`,
+        orientation: 'portrait',
+        additionalSheets,
+      };
+
+      downloadExcelReport(payload);
 
       toast({
         title: 'Excel Export Complete 🟢',
-        description: 'Comprehensive Profit & Loss / Income & Expenditure workbook downloaded.',
+        description: 'Comprehensive Profit & Loss workbook with multi-sheet audit details downloaded.',
       });
     } catch (err: any) {
       toast({
@@ -325,70 +382,62 @@ export function IncomeExpenditureStatement() {
   };
 
   // Handle Export to PDF
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     try {
-      const doc = new jsPDF('p', 'pt', 'a4');
-      doc.setFontSize(16);
-      doc.text('SGPC LEDGER', 40, 40);
-      doc.setFontSize(12);
-      doc.text(`Profit & Loss / Income & Expenditure Statement - ${selectedFiscalYear}`, 40, 58);
-      doc.setFontSize(9);
-      doc.text(`Period: ${statement.periodLabel} | Branch: ${selectedBranchId}`, 40, 72);
+      const columns: ReportColumn[] = [
+        { id: 'type', header: 'Section', align: 'left', width: 22 },
+        { id: 'category', header: 'Accounting Head / Category', align: 'left', width: 45 },
+        { id: 'count', header: 'Tx Count', align: 'center', width: 15 },
+        { id: 'share', header: 'Share (%)', align: 'center', width: 18 },
+        { id: 'amount', header: 'Amount (INR)', align: 'right', type: 'currency', width: 28 },
+      ];
 
-      // Summary Table
-      (doc as any).autoTable({
-        startY: 85,
-        head: [['Financial Metric', 'Amount (INR)', 'Remarks']],
-        body: [
-          ['Total Income & Fee Collections', currencyFormatter.format(statement.totalIncome), 'Auto-integrated fee receipts & revenue'],
-          ['Total Institutional Expenditure', currencyFormatter.format(statement.totalExpenditure), 'Auto-integrated purchases, bills & payroll'],
-          ['Net Operational Surplus / (Deficit)', currencyFormatter.format(statement.netSurplus), statement.netSurplus >= 0 ? 'Operating Surplus' : 'Operating Deficit'],
-        ],
-        theme: 'striped',
-        headStyles: { fillColor: [245, 158, 11] },
-      });
+      const rows: any[][] = [
+        ...statement.incomeCategories.map(c => ['INCOME', c.category, c.transactionCount, `${c.percentage}%`, c.amount]),
+        ['SUBTOTAL', 'Total Revenue & Fee Realization', statement.incomeCategories.reduce((s, c) => s + c.transactionCount, 0), '100%', statement.totalIncome],
+        ...statement.expenditureCategories.map(c => ['EXPENDITURE', c.category, c.transactionCount, `${c.percentage}%`, c.amount]),
+        ['SUBTOTAL', 'Total Operational & Payroll Expenditure', statement.expenditureCategories.reduce((s, c) => s + c.transactionCount, 0), '100%', statement.totalExpenditure],
+      ];
 
-      // Income Categories Table
-      const currentY1 = (doc as any).lastAutoTable.finalY + 15;
-      doc.setFontSize(11);
-      doc.text('Income Categories Breakdown', 40, currentY1);
+      const kpis: ReportKpi[] = [
+        { label: 'Total Revenue', value: statement.totalIncome, color: 'emerald', rawNumber: statement.totalIncome },
+        { label: 'Total Expenditure', value: statement.totalExpenditure, color: 'rose', rawNumber: statement.totalExpenditure },
+        { label: 'Net Surplus / (Deficit)', value: statement.netSurplus, color: statement.netSurplus >= 0 ? 'emerald' : 'rose', rawNumber: statement.netSurplus },
+        { label: 'Margin', value: `${statement.totalIncome > 0 ? ((statement.netSurplus / statement.totalIncome) * 100).toFixed(1) + '%' : '0%'}`, color: 'amber' },
+      ];
 
-      (doc as any).autoTable({
-        startY: currentY1 + 8,
-        head: [['Category', 'Amount (INR)', 'Transactions', 'Share']],
-        body: statement.incomeCategories.map(c => [
-          c.category,
-          currencyFormatter.format(c.amount),
-          c.transactionCount,
-          `${c.percentage}%`,
-        ]),
-        theme: 'grid',
-        headStyles: { fillColor: [16, 185, 129] },
-      });
+      const payload: UniversalReportPayload = {
+        metadata: {
+          title: 'PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT',
+          subtitle: `Verified Institutional Financial Statement | Period: ${statement.periodLabel}`,
+          category: 'Institutional Accounts',
+          branchName: resolvedBranchName,
+          sessionOrPeriod: `FY ${selectedFiscalYear}`,
+          dateRange: statement.periodLabel,
+          generatedDate: new Date().toLocaleDateString('en-IN'),
+          includeQrCode: true,
+          qrPayload: `https://sgpc-ledger.web.app/verify?type=PL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${selectedFiscalYear}&income=${statement.totalIncome}&expense=${statement.totalExpenditure}&surplus=${statement.netSurplus}`,
+          kpis,
+          signatories: [
+            { title: 'Accountant / Bursar', designation: 'Accounts Directorate' },
+            { title: 'Auditor / Superintendent', designation: 'Audit Section' },
+            { title: 'Secretary Education / Director', designation: 'SGPC Central Office' },
+          ],
+        },
+        tableData: {
+          columns,
+          rows,
+          totalsRow: ['NET OPERATIONAL SURPLUS / (DEFICIT)', statement.netSurplus >= 0 ? 'Net Operating Surplus' : 'Net Operating Deficit', '', '', statement.netSurplus],
+        },
+        filename: `Profit_Loss_Statement_${selectedFiscalYear}_${selectedPeriod}`,
+        orientation: 'portrait',
+      };
 
-      // Expenditure Categories Table
-      const currentY2 = (doc as any).lastAutoTable.finalY + 15;
-      doc.setFontSize(11);
-      doc.text('Expenditure Categories Breakdown', 40, currentY2);
-
-      (doc as any).autoTable({
-        startY: currentY2 + 8,
-        head: [['Category', 'Amount (INR)', 'Transactions', 'Share']],
-        body: statement.expenditureCategories.map(c => [
-          c.category,
-          currencyFormatter.format(c.amount),
-          c.transactionCount,
-          `${c.percentage}%`,
-        ]),
-        theme: 'grid',
-        headStyles: { fillColor: [225, 29, 72] },
-      });
-
-      doc.save(`SGPC_Profit_and_Loss_${selectedFiscalYear}.pdf`);
+      await downloadPdfReport(payload);
 
       toast({
         title: 'PDF Export Complete 🟢',
-        description: 'Profit & Loss / Income & Expenditure PDF statement saved.',
+        description: 'Official SGPC Profit & Loss statement saved with institutional headers and signatures.',
       });
     } catch (err: any) {
       toast({

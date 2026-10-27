@@ -42,6 +42,7 @@ import Image from 'next/image';
 import { v4 as uuidv4 } from 'uuid';
 import type { AdvanceProof, BankStatementTransaction, CashBookEntry, JournalVoucher, DayBookEntry, AccountHead } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook, saveStoredJournalVouchers, saveStoredDayBook } from '@/lib/accounts-store';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { hasPermission } from '@/lib/permission-presets';
 import { cn } from '@/lib/utils';
@@ -290,9 +291,10 @@ function resolveBankAssetGLAccount(bankName: string, accountNumber: string, acco
   const bankAccounts = accountsList.filter(a => a.subCategory === 'Bank Accounts' || (a.category === 'Asset' && /bank/i.test(a.name)));
   
   if (normAccNo) {
-    const byAcc = bankAccounts.find(a => a.name.includes(normAccNo.slice(-4)) || a.description.includes(normAccNo.slice(-4)));
+    const byAcc = bankAccounts.find(a => a.name.includes(normAccNo.slice(-4)) || (a.description || '').includes(normAccNo.slice(-4)));
     if (byAcc) return byAcc;
   }
+
 
   if (normBankName.includes('state bank') || normBankName.includes('sbi')) {
     const sbi = accountsList.find(a => a.code === '1020') || bankAccounts.find(a => /sbi|state bank/i.test(a.name));
@@ -445,6 +447,8 @@ export function BRSClient() {
   const [accountsList, setAccountsList] = React.useState<AccountHead[]>([]);
   const [dayBookList, setDayBookList] = React.useState<DayBookEntry[]>([]);
   const [journalVouchersList, setJournalVouchersList] = React.useState<JournalVoucher[]>([]);
+  const [serverVouchers, setServerVouchers] = React.useState<JournalVoucher[]>([]);
+  const allJournalVouchers = React.useMemo(() => [...serverVouchers, ...journalVouchersList], [serverVouchers, journalVouchersList]);
 
   React.useEffect(() => {
     try {
@@ -455,6 +459,55 @@ export function BRSClient() {
       console.warn('Could not read stored accounts data:', err);
     }
   }, []);
+
+  // Listen to authoritative server-posted journals from Firestore
+  React.useEffect(() => {
+    if (!firestore) return;
+    const role = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
+    const canReadAll = ['superadmin', 'super-admin', 'admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(role);
+
+    try {
+      const q = canReadAll || !currentBranchId
+        ? collection(firestore, 'accounting_journal_entries')
+        : query(collection(firestore, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
+
+      const unsub = onSnapshot(q, (snapshot) => {
+        const mapped: JournalVoucher[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data() as any;
+          return {
+            id: docSnap.id,
+            voucherNumber: `ACC-${String(data.sourceModule || 'JOURNAL').toUpperCase()}-${docSnap.id.slice(0, 10)}`,
+            date: String(data.accountingDate || ''),
+            referenceNumber: String(data.sourceRecordId || data.eventId || docSnap.id),
+            narration: String(data.narration || ''),
+            entries: (Array.isArray(data.lines) ? data.lines : []).map((line: any, idx: number) => {
+              const account = accountsList.find((item) => item.id === String(line.accountId || ''));
+              return {
+                id: String(line.lineNo || idx + 1),
+                accountId: String(line.accountId || ''),
+                accountName: account?.name || String(line.accountId || 'Bank/Cash Account'),
+                accountCode: account?.code || '',
+                debit: Number(line.debit || 0),
+                credit: Number(line.credit || 0),
+                particulars: line.narration || data.narration || '',
+              };
+            }),
+            totalDebit: Number(data.totalDebit || 0),
+            totalCredit: Number(data.totalCredit || 0),
+            status: 'Approved',
+            preparedBy: String(data.postedBy || 'System Accounting Engine'),
+            branchId: String(data.branchId || ''),
+            createdAt: String(data.postedAt || data.createdAt || new Date().toISOString()),
+          };
+        });
+        setServerVouchers(mapped);
+      }, (err) => console.warn('[BRS] Firestore journal listener failed:', err));
+
+      return () => unsub();
+    } catch (e) {
+      console.warn('[BRS] Could not subscribe to server journals:', e);
+    }
+  }, [firestore, currentUserProfile?.role, currentUserRole, currentBranchId, accountsList]);
   
   const [stagingTarget, setStagingTarget] = React.useState<'bank' | 'cash'>('bank');
   const [stagedTransactions, setStagedTransactions] = React.useState<any[]>([]);
@@ -537,14 +590,14 @@ export function BRSClient() {
             description: entry.particulars || `${entry.voucherType || 'Entry'} - ${entry.accountHead || 'Bank Ledger'}`,
             amount: isDeposit ? Math.abs(entry.amount) : -Math.abs(entry.amount),
             bankReferenceNumber: refNo,
-            reconciled: false,
+            isReconciled: false,
           });
         }
       }
     });
 
-    // 2. Ingest Journal Vouchers bank entries
-    (journalVouchersList || []).forEach(jv => {
+    // 2. Ingest Journal Vouchers bank entries (both local drafts and server-posted journals)
+    (allJournalVouchers || []).forEach(jv => {
       (jv.entries || []).forEach((line, idx) => {
         if (matchesAccount(line.accountName, line.accountCode)) {
           const isDeposit = (line.debit || 0) > 0;
@@ -560,7 +613,7 @@ export function BRSClient() {
               description: line.particulars || jv.narration || `JV ${jv.voucherNumber}`,
               amount: isDeposit ? Math.abs(amount) : -Math.abs(amount),
               bankReferenceNumber: jv.referenceNumber || jv.voucherNumber || jv.id,
-              reconciled: false,
+              isReconciled: false,
             });
           }
         }
@@ -568,7 +621,7 @@ export function BRSClient() {
     });
 
     return list;
-  }, [dayBookList, journalVouchersList, accountsList, bankDetails, selectedBankId]);
+  }, [dayBookList, allJournalVouchers, accountsList, bankDetails, selectedBankId]);
 
   const reconData = React.useMemo(() => {
     if (!startDate || !endDate) return null;
@@ -891,9 +944,12 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 status: 'Processed'
             }, transactions);
 
-            const existingCashRefs = new Set((cashBookEntries || []).map(entry => entry.internalReference).filter(Boolean));
             const journalVouchers = getStoredJournalVouchers();
             const dayBookEntries = getStoredDayBook();
+            const existingCashRefs = new Set((cashBookEntries || []).map(entry => entry.internalReference).filter(Boolean));
+            const existingServerRefs = new Set((serverVouchers || []).map(v => v.referenceNumber).filter(Boolean));
+            const existingJournalRefs = new Set((journalVouchers || []).map(v => v.referenceNumber).filter(Boolean));
+            const existingDayBookRefs = new Set((dayBookEntries || []).map(e => e.chequeOrRefNo).filter(Boolean));
             const accountsList = getStoredAccounts();
             const bankDetail = bankDetails.find(bank => bank.id === bankId);
             const bankName = bankDetail?.bankName || newBankName || 'Imported Bank Account';
@@ -905,7 +961,14 @@ Please suggest potential matched pairs, explain why they match, and point out an
             for (const transaction of transactions) {
                 const reference = transaction.bankReferenceNumber;
                 const automationReference = `AI-BANK:${reference}`;
-                if (existingCashRefs.has(automationReference)) continue;
+                // Authoritative duplicate prevention: Skip if already accounted for in server journals, local vouchers, daybook or cashbook
+                if (
+                    existingCashRefs.has(automationReference) ||
+                    existingCashRefs.has(reference) ||
+                    existingServerRefs.has(reference) ||
+                    existingJournalRefs.has(reference) ||
+                    existingDayBookRefs.has(reference)
+                ) continue;
                 const isDeposit = transaction.amount >= 0;
                 const amount = Math.abs(transaction.amount);
                 const glAccount = resolveBankGLAccount(transaction.description, isDeposit, accountsList);

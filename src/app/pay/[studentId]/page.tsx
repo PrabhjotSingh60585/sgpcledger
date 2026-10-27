@@ -256,14 +256,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               }
               const initialAmt = prefilledAmount && !isNaN(parseFloat(prefilledAmount)) ? parseFloat(prefilledAmount) : 0;
               const note = formatClassRemark(st).slice(0, 80);
-              const gVpa = String(sgpcData.config.upiVpa || vpa || 'babaajapalsingh@psb').trim();
+              const gVpa = String(sgpcData.config.upiVpa || 'babaajapalsingh@psb').trim();
               const initialOrderRef = `SGPC-${st.admissionNo ? st.admissionNo.replace(/[^a-zA-Z0-9]/g, '') : 'FEE'}-${initialAmt > 0 ? Math.round(initialAmt) : '0'}-${Date.now().toString(36).toUpperCase()}`;
               setSgpcOrderRef(initialOrderRef);
 
               if (gVpa) {
                 const sParams = new URLSearchParams({
                   pa: gVpa,
-                  pn: sgpcData.config.payeeName || instName || 'Baba Ajapal Singh Khalsa Public School, Nabha',
+                  pn: sgpcData.config.payeeName || 'Baba Ajapal Singh Khalsa Public School, Nabha',
                   cu: 'INR',
                   tn: note,
                   tr: initialOrderRef,
@@ -938,7 +938,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <Calendar className="h-3 w-3 mr-1 text-slate-500" /> Cycle: {period}
                 </Badge>
                 <Badge variant="outline" className="text-[10px] border-slate-200 text-slate-700 bg-white/50">
-                  <BookOpen className="h-3 w-3 mr-1 text-slate-500" /> Class: {student?.className || student?.currentClass || student?.class || 'N/A'}{student?.section ? '-' + student.section : ''}
+                  <BookOpen className="h-3 w-3 mr-1 text-slate-500" /> Class: {student?.className || (student as any)?.currentClass || (student as any)?.class || 'N/A'}{student?.section ? '-' + student.section : ''}
                 </Badge>
               </div>
             </div>
@@ -1147,7 +1147,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         {sgpcQrUrl ? (
                           <img 
                             src={sgpcQrUrl} 
-                            alt={`SGPC Payment QR for ${student.name} - ${amount ? INR(parseFloat(amount)) : ''}`} 
+                            alt={`SGPC Payment QR for ${student?.name || 'Student'} - ${amount ? INR(parseFloat(amount)) : ''}`} 
                             className="w-48 h-48 sm:w-56 sm:h-56 lg:w-64 lg:h-64 object-contain rounded-lg" 
                           />
                         ) : (
@@ -1291,15 +1291,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             </span>
                             <div className="flex items-center justify-between gap-2">
                               <p className="font-bold text-slate-900 text-xs sm:text-sm">
-                                {sgpcConfig.payeeName}
+                                {sgpcConfig?.payeeName || 'SGPC Central Office'}
                               </p>
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => {
-                                  navigator.clipboard.writeText(sgpcConfig.payeeName);
-                                  setCopiedKey('sgpc_payee');
-                                  setTimeout(() => setCopiedKey(null), 2000);
+                                  if (sgpcConfig?.payeeName) {
+                                    navigator.clipboard.writeText(sgpcConfig.payeeName);
+                                    setCopiedKey('sgpc_payee');
+                                    setTimeout(() => setCopiedKey(null), 2000);
+                                  }
                                 }}
                                 className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
                                 title="Copy Payee Name"
@@ -1315,7 +1317,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                               Settlement Bank
                             </span>
                             <p className="font-bold text-slate-900 text-xs truncate">
-                              {sgpcConfig.bankName || 'Punjab & Sind Bank'}
+                              {sgpcConfig?.bankName || 'Punjab & Sind Bank'}
                             </p>
                           </div>
 
@@ -1326,15 +1328,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             </span>
                             <div className="flex items-center justify-between gap-1">
                               <p className="font-mono font-black text-amber-700 text-xs sm:text-sm truncate">
-                                {sgpcConfig.accountNumber}
+                                {sgpcConfig?.accountNumber || ''}
                               </p>
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => {
-                                  navigator.clipboard.writeText(sgpcConfig.accountNumber);
-                                  setCopiedKey('sgpc_acc');
-                                  setTimeout(() => setCopiedKey(null), 2000);
+                                  if (sgpcConfig?.accountNumber) {
+                                    navigator.clipboard.writeText(sgpcConfig.accountNumber);
+                                    setCopiedKey('sgpc_acc');
+                                    setTimeout(() => setCopiedKey(null), 2000);
+                                  }
                                 }}
                                 className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
                                 title="Copy Account Number"
@@ -1351,15 +1355,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             </span>
                             <div className="flex items-center justify-between gap-1">
                               <p className="font-mono font-black text-amber-700 text-xs sm:text-sm">
-                                {sgpcConfig.ifscCode}
+                                {sgpcConfig?.ifscCode || ''}
                               </p>
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => {
-                                  navigator.clipboard.writeText(sgpcConfig.ifscCode);
-                                  setCopiedKey('sgpc_ifsc');
-                                  setTimeout(() => setCopiedKey(null), 2000);
+                                  if (sgpcConfig?.ifscCode) {
+                                    navigator.clipboard.writeText(sgpcConfig.ifscCode);
+                                    setCopiedKey('sgpc_ifsc');
+                                    setTimeout(() => setCopiedKey(null), 2000);
+                                  }
                                 }}
                                 className="h-6 w-6 p-0 text-slate-500 hover:text-slate-900 shrink-0"
                                 title="Copy IFSC"

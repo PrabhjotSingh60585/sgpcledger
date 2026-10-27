@@ -76,7 +76,7 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
   {
     id: 'communication',
     title: 'Communication & Outward Dispatch',
-    category: 'Governance & Communication',
+    category: 'Governance & DAK',
     tagline: 'Outward Dispatch workflow with document uploads and Head Office duty tracking',
     description: 'Consolidated institutional communication terminal managing official outward dispatches, document uploads, postal consignment tracking, Head Office duty assignment, and compliance tracking.',
     keyFeatures: [

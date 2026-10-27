@@ -8,7 +8,10 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import type { Party, Advance, Expense } from '@/lib/types';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
-import { Loader2, Printer } from 'lucide-react';
+import { Loader2, Printer, Download, FileSpreadsheet } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import type { UniversalReportPayload, ReportColumn, ReportKpi, ExcelSheetDefinition } from '@/lib/reporting';
 import { Suspense } from 'react';
 
 export const dynamic = 'force-dynamic';
@@ -41,7 +44,8 @@ const LedgerRow = ({ transaction, getEntityName }: { transaction: LedgerTransact
 }
 
 function LedgerReportContent() {
-  const { parties, advances, expenses, currentUser, getEntityName } = useData();
+  const { toast } = useToast();
+  const { parties, advances, expenses, currentUser, currentUserProfile, currentBranchId, branches, getEntityName } = useData();
 
   const partyLedgers = React.useMemo(() => {
     if (!currentUser) return [];
@@ -99,20 +103,214 @@ function LedgerReportContent() {
     }).filter(l => l.totalAdvance > 0 || l.totalUtilized > 0);
   }, [parties, advances, expenses, currentUser]);
 
+  const resolvedBranch = React.useMemo(() => {
+    return resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
+  }, [currentUserProfile, branches, currentBranchId]);
+
+  const resolvedBranchName = resolvedBranch.name;
+
+  const handleExportExcel = () => {
+    try {
+      const summaryColumns: ReportColumn[] = [
+        { id: 'partyName', header: 'Party / Staff Name', align: 'left' },
+        { id: 'type', header: 'Entity Type', align: 'left' },
+        { id: 'advance', header: 'Total Advance (Credit) (INR)', align: 'right', type: 'currency' },
+        { id: 'utilized', header: 'Total Utilized (Debit) (INR)', align: 'right', type: 'currency' },
+        { id: 'balance', header: 'Closing Balance (INR)', align: 'right', type: 'currency' },
+      ];
+
+      const summaryRows = partyLedgers.map(l => [
+        l.party.id === currentUser?.uid ? (currentUser.displayName || 'My Ledger') : getEntityName(l.party.id),
+        l.party.type,
+        l.totalAdvance,
+        l.totalUtilized,
+        l.balance,
+      ]);
+
+      const totalAdvance = partyLedgers.reduce((s, l) => s + l.totalAdvance, 0);
+      const totalUtilized = partyLedgers.reduce((s, l) => s + l.totalUtilized, 0);
+      const totalBalance = partyLedgers.reduce((s, l) => s + l.balance, 0);
+
+      const detailColumns: ReportColumn[] = [
+        { id: 'date', header: 'Date', align: 'center', type: 'date' },
+        { id: 'partyName', header: 'Associated Party', align: 'left' },
+        { id: 'description', header: 'Particulars / Description', align: 'left' },
+        { id: 'type', header: 'Tx Type', align: 'center' },
+        { id: 'advance', header: 'Advance (Credit) (INR)', align: 'right', type: 'currency' },
+        { id: 'expense', header: 'Expense (Debit) (INR)', align: 'right', type: 'currency' },
+        { id: 'balance', header: 'Running Balance (INR)', align: 'right', type: 'currency' },
+      ];
+
+      const detailRows: any[][] = [];
+      partyLedgers.forEach(l => {
+        const partyTitle = l.party.id === currentUser?.uid ? (currentUser.displayName || 'My Ledger') : getEntityName(l.party.id);
+        l.transactions.forEach(t => {
+          const isAdv = t.type === 'advance';
+          const amt = isAdv ? (t as Advance).approvedAmount || t.amount : t.amount;
+          const desc = isAdv ? `${(t as Advance).type === 'manual_credit' ? 'Manual Credit' : 'Advance/Budget'}: ${(t as Advance).budget}` : t.description;
+          detailRows.push([
+            format(new Date(t.date), 'yyyy-MM-dd'),
+            partyTitle,
+            desc,
+            isAdv ? 'ADVANCE' : 'EXPENSE',
+            isAdv ? amt : 0,
+            isAdv ? 0 : amt,
+            t.runningBalance,
+          ]);
+        });
+      });
+
+      const additionalSheets: ExcelSheetDefinition[] = [
+        {
+          name: 'Itemized_Transactions',
+          title: 'PARTY TRANSACTION REGISTER',
+          subtitle: `Branch: ${resolvedBranchName} | Verified Ledger Entries`,
+          columns: detailColumns,
+          rows: detailRows,
+          freezeHeader: true,
+          enableFilters: true,
+        },
+      ];
+
+      const kpis: ReportKpi[] = [
+        { label: 'Active Parties', value: partyLedgers.length, color: 'blue' },
+        { label: 'Total Advances', value: totalAdvance, color: 'blue', rawNumber: totalAdvance },
+        { label: 'Total Utilized', value: totalUtilized, color: 'emerald', rawNumber: totalUtilized },
+        { label: 'Net Balance', value: totalBalance, color: totalBalance >= 0 ? 'amber' : 'rose', rawNumber: totalBalance },
+      ];
+
+      const payload: UniversalReportPayload = {
+        metadata: {
+          title: 'PARTY-WISE LEDGER SUMMARY & AUDIT REGISTER',
+          subtitle: 'Institutional Advance Disbursal & Expenditure Adjustment Ledger',
+          category: 'Party & Vendor Accounting',
+          branchName: resolvedBranchName,
+          generatedDate: new Date().toLocaleDateString('en-IN'),
+          includeQrCode: true,
+          qrPayload: `https://sgpc-ledger.web.app/verify?type=PARTY_LEDGER&branch=${encodeURIComponent(resolvedBranchName)}&parties=${partyLedgers.length}&adv=${totalAdvance}&exp=${totalUtilized}`,
+          kpis,
+          signatories: [
+            { title: 'Prepared by: Bursar / Cashier', designation: 'General Accounts' },
+            { title: 'Checked by: Superintendent', designation: 'Audit Directorate' },
+            { title: 'Approved by: Principal / Director', designation: 'Head of Institution' },
+          ],
+        },
+        tableData: {
+          columns: summaryColumns,
+          rows: summaryRows,
+          totalsRow: ['GRAND TOTAL', '', totalAdvance, totalUtilized, totalBalance],
+        },
+        filename: `Party_Ledger_Summary_${format(new Date(), 'yyyyMMdd')}`,
+        orientation: 'portrait',
+        additionalSheets,
+      };
+
+      downloadExcelReport(payload);
+      toast({ title: 'Excel Downloaded', description: 'Party-wise ledger exported to formatted Excel.' });
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message || 'Could not export Excel.', variant: 'destructive' });
+    }
+  };
+
+  const handleExportPdf = async () => {
+    try {
+      const summaryColumns: ReportColumn[] = [
+        { id: 'partyName', header: 'Party / Staff Name', align: 'left', width: 45 },
+        { id: 'type', header: 'Type', align: 'left', width: 20 },
+        { id: 'advance', header: 'Advance (Credit)', align: 'right', type: 'currency', width: 28 },
+        { id: 'utilized', header: 'Utilized (Debit)', align: 'right', type: 'currency', width: 28 },
+        { id: 'balance', header: 'Closing Balance', align: 'right', type: 'currency', width: 28 },
+      ];
+
+      const summaryRows = partyLedgers.map(l => [
+        l.party.id === currentUser?.uid ? (currentUser.displayName || 'My Ledger') : getEntityName(l.party.id),
+        l.party.type,
+        l.totalAdvance,
+        l.totalUtilized,
+        l.balance,
+      ]);
+
+      const totalAdvance = partyLedgers.reduce((s, l) => s + l.totalAdvance, 0);
+      const totalUtilized = partyLedgers.reduce((s, l) => s + l.totalUtilized, 0);
+      const totalBalance = partyLedgers.reduce((s, l) => s + l.balance, 0);
+
+      const kpis: ReportKpi[] = [
+        { label: 'Active Parties', value: partyLedgers.length, color: 'blue' },
+        { label: 'Total Advances', value: totalAdvance, color: 'blue', rawNumber: totalAdvance },
+        { label: 'Total Utilized', value: totalUtilized, color: 'emerald', rawNumber: totalUtilized },
+        { label: 'Net Balance', value: totalBalance, color: totalBalance >= 0 ? 'amber' : 'rose', rawNumber: totalBalance },
+      ];
+
+      const payload: UniversalReportPayload = {
+        metadata: {
+          title: 'PARTY-WISE LEDGER SUMMARY & AUDIT REGISTER',
+          subtitle: 'Institutional Advance Disbursal & Expenditure Adjustment Ledger',
+          category: 'Party & Vendor Accounting',
+          branchName: resolvedBranchName,
+          generatedDate: new Date().toLocaleDateString('en-IN'),
+          includeQrCode: true,
+          qrPayload: `https://sgpc-ledger.web.app/verify?type=PARTY_LEDGER&branch=${encodeURIComponent(resolvedBranchName)}&parties=${partyLedgers.length}&adv=${totalAdvance}&exp=${totalUtilized}`,
+          kpis,
+          signatories: [
+            { title: 'Prepared by: Bursar / Cashier', designation: 'General Accounts' },
+            { title: 'Checked by: Superintendent', designation: 'Audit Directorate' },
+            { title: 'Approved by: Principal / Director', designation: 'Head of Institution' },
+          ],
+        },
+        tableData: {
+          columns: summaryColumns,
+          rows: summaryRows,
+          totalsRow: ['GRAND TOTAL', '', totalAdvance, totalUtilized, totalBalance],
+        },
+        filename: `Party_Ledger_Summary_${format(new Date(), 'yyyyMMdd')}`,
+        orientation: 'portrait',
+      };
+
+      await downloadPdfReport(payload);
+      toast({ title: 'PDF Downloaded', description: 'Party-wise ledger exported to official PDF.' });
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message || 'Could not export PDF.', variant: 'destructive' });
+    }
+  };
+
   return (
     <div className="space-y-8 text-slate-900">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-          Party-wise Ledger Report
-        </h1>
-        <Button 
-          variant="outline" 
-          onClick={() => window.print()}
-          className="rounded-xl font-bold h-11 px-6 border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm"
-          title="Print Ledger Report"
-        >
-          <Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Ledger
-        </Button>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+            Party-wise Ledger Report
+          </h1>
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+            ਪਾਰਟੀ-ਵਾਰ ਖਾਤਾ ਵਹੀ • Vendor & Advance Disbursal Ledger
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportExcel}
+            className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Export Excel
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPdf}
+            className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
+          >
+            <Download className="h-3.5 w-3.5 mr-2 text-rose-600" /> Export PDF
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => window.print()}
+            className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm"
+            title="Print Ledger Report"
+          >
+            <Printer className="mr-2 h-3.5 w-3.5 text-sky-600" /> Print
+          </Button>
+        </div>
       </div>
       <Card>
         <CardHeader>

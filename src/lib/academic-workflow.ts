@@ -407,7 +407,7 @@ export function validateAcademicFile(file: {
 
 export function parseDataUrl(dataUrl?: string | null): { mimeType: string; base64: string } | null {
   if (!dataUrl) return null;
-  const match = /^data:([^;,]+);base64,(.+)$/s.exec(dataUrl.trim());
+  const match = /^data:([^;,]+);base64,([\s\S]+)$/.exec(dataUrl.trim());
   if (!match) return null;
   return { mimeType: match[1].toLowerCase(), base64: match[2] };
 }

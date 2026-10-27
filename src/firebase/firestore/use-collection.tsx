@@ -39,13 +39,55 @@ export interface InternalQuery extends Query<DocumentData> {
 }
 
 /**
- * Global Ultra-Fast In-Memory Cache (L1 Cache)
- * Provides 0ms instantaneous reads on page navigation, tab switches, and re-renders.
+ * Global Bounded In-Memory Cache (L1 Cache) with LRU eviction and 5-minute TTL.
+ * Avoids main-thread blocking synchronous localStorage serialization of entire collections
+ * (which exceeds the 5MB browser quota and triggers UI freezes).
  */
-const globalQueryMemoryCache = new Map<string, any[]>();
-const globalQueryTimestampCache = new Map<string, number>();
+const MAX_QUERY_CACHE_SIZE = 50;
+const QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
 
-/** Helper to extract a unique, canonical cache key from a CollectionRef or Query */
+class BoundedQueryCache {
+  private cache = new Map<string, { data: any[]; timestamp: number }>();
+
+  get(key: string): any[] | null {
+    const entry = this.cache.get(key);
+    if (!entry) return null;
+    if (Date.now() - entry.timestamp > QUERY_CACHE_TTL_MS) {
+      this.cache.delete(key);
+      return null;
+    }
+    // Refresh LRU order
+    this.cache.delete(key);
+    this.cache.set(key, entry);
+    return entry.data;
+  }
+
+  set(key: string, data: any[]): void {
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    } else if (this.cache.size >= MAX_QUERY_CACHE_SIZE) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey) this.cache.delete(oldestKey);
+    }
+    this.cache.set(key, { data, timestamp: Date.now() });
+  }
+
+  clear(): void {
+    this.cache.clear();
+  }
+
+  size(): number {
+    return this.cache.size;
+  }
+
+  keys(): string[] {
+    return Array.from(this.cache.keys());
+  }
+}
+
+const globalQueryMemoryCache = new BoundedQueryCache();
+
+/** Helper to extract a unique, canonical cache key from a CollectionRef or Query without deep circular serialization */
 export function getQueryCacheKey(refOrQuery: any): string | null {
   if (!refOrQuery) return null;
   try {
@@ -57,10 +99,13 @@ export function getQueryCacheKey(refOrQuery: any): string | null {
         ? refOrQuery._query.path.canonicalString()
         : refOrQuery._query.path.toString();
       
-      // Include stringified constraints if present
-      const constraints = refOrQuery._query?.explicitOrderBy || [];
-      const filters = refOrQuery._query?.filters || [];
-      return `${pathStr}__${JSON.stringify(constraints)}__${JSON.stringify(filters)}`;
+      const constraints = Array.isArray(refOrQuery._query?.explicitOrderBy)
+        ? refOrQuery._query.explicitOrderBy.map((c: any) => `${c.field?.canonicalString?.() || c.field || ''}:${c.dir || ''}`).join(';')
+        : '';
+      const filters = Array.isArray(refOrQuery._query?.filters)
+        ? refOrQuery._query.filters.map((f: any) => `${f.field?.canonicalString?.() || f.field || ''}:${f.op || ''}:${String(f.value ?? '')}`).join(';')
+        : '';
+      return `${pathStr}__${constraints}__${filters}`;
     }
     return String(refOrQuery);
   } catch {
@@ -71,20 +116,19 @@ export function getQueryCacheKey(refOrQuery: any): string | null {
 /** Clear all in-memory query caches */
 export function clearGlobalQueryCache() {
   globalQueryMemoryCache.clear();
-  globalQueryTimestampCache.clear();
 }
 
 /** Get cache statistics */
 export function getGlobalQueryCacheStats() {
   return {
-    cachedQueriesCount: globalQueryMemoryCache.size,
-    keys: Array.from(globalQueryMemoryCache.keys()),
+    cachedQueriesCount: globalQueryMemoryCache.size(),
+    keys: globalQueryMemoryCache.keys(),
   };
 }
 
 /**
  * React hook to subscribe to a Firestore collection or query in real-time.
- * Features an Ultra-Fast Memory Cache for 0ms instantaneous rendering.
+ * Features a bounded memory cache for 0ms instantaneous rendering.
  */
 export function useCollection<T = any>(
   memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & { __memo?: boolean }) | null | undefined,
@@ -95,24 +139,10 @@ export function useCollection<T = any>(
   const cacheKey = getQueryCacheKey(memoizedTargetRefOrQuery);
   const initialCachedData = React.useMemo<StateDataType>(() => {
     if (!cacheKey) return null;
-    const mem = globalQueryMemoryCache.get(cacheKey) as StateDataType;
-    if (mem) return mem;
-    if (typeof window !== 'undefined') {
-      try {
-        const disk = localStorage.getItem(`sgpc_l2_q_${cacheKey}`);
-        if (disk) {
-          const parsed = JSON.parse(disk);
-          if (Array.isArray(parsed)) {
-            globalQueryMemoryCache.set(cacheKey, parsed);
-            return parsed;
-          }
-        }
-      } catch (_) {}
-    }
-    return null;
+    return globalQueryMemoryCache.get(cacheKey) as StateDataType;
   }, [cacheKey]);
 
-  // Initialize with cached memory/disk data for 0ms initial render!
+  // Initialize with cached memory data for 0ms initial render
   const [data, setData] = useState<StateDataType>(initialCachedData || null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialCachedData && !!memoizedTargetRefOrQuery);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
@@ -135,18 +165,7 @@ export function useCollection<T = any>(
     }
 
     const key = getQueryCacheKey(memoizedTargetRefOrQuery);
-    let cached = key ? (globalQueryMemoryCache.get(key) as StateDataType) : null;
-    if (!cached && key && typeof window !== 'undefined') {
-      try {
-        const disk = localStorage.getItem(`sgpc_l2_q_${key}`);
-        if (disk) {
-          cached = JSON.parse(disk);
-          if (Array.isArray(cached)) {
-            globalQueryMemoryCache.set(key, cached);
-          }
-        }
-      } catch (_) {}
-    }
+    const cached = key ? (globalQueryMemoryCache.get(key) as StateDataType) : null;
 
     if (cached) {
       setData(cached);
@@ -156,7 +175,7 @@ export function useCollection<T = any>(
     }
     setError(null);
 
-    // Stale-While-Revalidate onSnapshot listener
+    // Live onSnapshot listener
     const unsubscribe = onSnapshot(
       memoizedTargetRefOrQuery,
       { includeMetadataChanges: false },
@@ -166,23 +185,9 @@ export function useCollection<T = any>(
           results.push({ ...(doc.data() as T), id: doc.id });
         }
 
-        // Store into global ultra-fast memory cache
+        // Store into global bounded memory cache
         if (key) {
           globalQueryMemoryCache.set(key, results);
-          globalQueryTimestampCache.set(key, Date.now());
-          // Offload synchronous disk serialization off the critical render frame
-          if (typeof window !== 'undefined') {
-            const saveToDisk = () => {
-              try {
-                localStorage.setItem(`sgpc_l2_q_${key}`, JSON.stringify(results));
-              } catch (_) {}
-            };
-            if ('requestIdleCallback' in window) {
-              (window as any).requestIdleCallback(saveToDisk, { timeout: 1000 });
-            } else {
-              setTimeout(saveToDisk, 50);
-            }
-          }
         }
 
         if (isMountedRef.current) {
@@ -222,8 +227,7 @@ export function useCollection<T = any>(
     );
 
     return () => {
-      // Delay unsubscription slightly to avoid Firebase SDK HMR target ID (ca9/b815) races
-      setTimeout(() => unsubscribe(), 10);
+      unsubscribe();
     };
   }, [memoizedTargetRefOrQuery]);
 

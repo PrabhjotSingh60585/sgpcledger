@@ -617,7 +617,7 @@ export function HoDutyActionDialog({
                             Department Pool
                           </SelectItem>
                           {safeNonAdminUsers?.map((u) => (
-                            <SelectItem key={u.id} value={u.id} className="text-xs">
+                            <SelectItem key={u.id || u.uid} value={u.id || u.uid} className="text-xs">
                               {u.displayName || u.email}
                             </SelectItem>
                           ))}

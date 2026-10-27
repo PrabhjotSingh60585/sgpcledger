@@ -107,22 +107,22 @@ export function InactivityGuard() {
     isLoggingOutRef.current = false;
     lastActivityRef.current = Date.now();
 
-    const interval = setInterval(() => {
+    const checkInactivity = () => {
       const elapsed = Date.now() - lastActivityRef.current;
       const remainingMs = INACTIVITY_TIMEOUT_MS - elapsed;
       const secondsLeft = Math.max(0, Math.ceil(remainingMs / 1000));
 
-      setRemainingSeconds(secondsLeft);
-
       if (secondsLeft <= 0) {
-        clearInterval(interval);
         handleAutoLogout();
       } else if (secondsLeft <= WARNING_THRESHOLD_SECONDS) {
+        setRemainingSeconds(secondsLeft);
         setShowWarning(true);
       } else {
-        setShowWarning(false);
+        setShowWarning((prev) => (prev ? false : prev));
       }
-    }, 1000);
+    };
+
+    const interval = setInterval(checkInactivity, 1000);
 
     return () => clearInterval(interval);
   }, [isSessionActive, handleAutoLogout]);

@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const userIds = Array.isArray(body?.userIds) ? [...new Set(body.userIds.map((id: unknown) => String(id || '').trim()).filter(Boolean))].slice(0, 500) : [];
+    const userIds: string[] = Array.isArray(body?.userIds) ? ([...new Set(body.userIds.map((id: unknown) => String(id || '').trim()).filter(Boolean))] as string[]).slice(0, 500) : [];
     const activeUserIds: string[] = [];
     const deletedUserIds: string[] = [];
     for (const uid of userIds) {

@@ -263,7 +263,7 @@ export function StaffVerificationDashboard() {
         if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(inviteMessage);
         toast({
           title: 'Invitation Prepared',
-          description: `Invitation status recorded for ${emp.name}. Instructions ${navigator.clipboard?.writeText ? 'were copied to your clipboard' : 'are ready to share'}${email ? ` for ${email}` : ''}. No email was sent automatically by this action.`,
+          description: `Invitation status recorded for ${emp.name}. Instructions ${Boolean(navigator.clipboard?.writeText) ? 'were copied to your clipboard' : 'are ready to share'}${email ? ` for ${email}` : ''}. No email was sent automatically by this action.`,
         });
       } catch {
         toast({ title: 'Invitation Prepared', description: `Status recorded for ${emp.name}. Share the staff signup code and login instructions manually.` });

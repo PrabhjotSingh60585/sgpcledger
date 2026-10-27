@@ -114,14 +114,14 @@ export function SgpcOfficialBudgetSchedule2026() {
         ['INCOME HEADS', '2023-24 (Actual)', '2024-25 (Actual)', '2025-26 (9M to 31-12)', '2025-26 (3M Est.)', '2025-26 (Full Year)', '2026-27 (Proposed Demand)']
       ];
 
-      d.incomeStatement.incomeRows.forEach(r => {
+      d.incomeStatement.incomeRows.forEach((r: any) => {
         incExpData.push([r.namePa, r.y23, r.y24, r.m9, r.m3, r.fy25, r.demand26]);
       });
 
       incExpData.push([]);
       incExpData.push(['EXPENDITURE HEADS', '2023-24', '2024-25', '2025-26 (9M)', '2025-26 (3M)', '2025-26 (Full Year)', '2026-27 (Demand)']);
 
-      d.incomeStatement.expenseRows.forEach(r => {
+      d.incomeStatement.expenseRows.forEach((r: any) => {
         incExpData.push([r.namePa, r.y23, r.y24, r.m9, r.m3, r.fy25, r.demand26]);
       });
 
@@ -136,7 +136,7 @@ export function SgpcOfficialBudgetSchedule2026() {
         ['Sr.', 'Category', 'Regular', 'Contract', '89-Day', 'Daily', 'Total Staff', 'Nov 2025 Salary (Paid)', 'Apr 2026 Est. Salary']
       ];
 
-      d.staffStrengthAndSalary.forEach(s => {
+      d.staffStrengthAndSalary.forEach((s: any) => {
         staffData.push([
           s.srNo,
           s.categoryNameEn,
@@ -189,7 +189,7 @@ export function SgpcOfficialBudgetSchedule2026() {
         ['Sr.', 'Bank Name', 'Account Number', 'Balance as of 31-12-2025 (INR)', 'Purpose / Account Type']
       ];
 
-      d.bankBalancesDec2025.forEach(b => {
+      d.bankBalancesDec2025.forEach((b: any) => {
         bankData.push([b.srNo, b.bankName, b.accountNumber, b.balanceAsOfCutoff, b.purposeOrAccountType]);
       });
       bankData.push(['TOTAL', '', '', d.totalBankBalance, 'Verified via Bank Statements']);
@@ -205,7 +205,7 @@ export function SgpcOfficialBudgetSchedule2026() {
         ['Sr.', 'Requirement / Proposal', 'Count / Quantity', 'Estimated Demand (INR)', 'Fund Source', 'Justification / Remarks']
       ];
 
-      d.infrastructureEstimates2026_27.forEach(inf => {
+      d.infrastructureEstimates2026_27.forEach((inf: any) => {
         infraData.push([inf.srNo, inf.requirementItemEn, inf.quantityOrCount, inf.estimatedCostNumeric, inf.fundSource, inf.remarks]);
       });
 
@@ -327,7 +327,7 @@ export function SgpcOfficialBudgetSchedule2026() {
                         ੧. ਆਮਦਨ ਸਬੰਧੀ ਵੇਰਵਾ (INSTITUTIONAL REVENUE HEADS)
                       </td>
                     </tr>
-                    {d.incomeStatement.incomeRows.map((r, i) => (
+                    {d.incomeStatement.incomeRows.map((r: any, i: number) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-amber-50/60 dark:bg-amber-950/30 font-black' : ''}`}>
                         <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-medium">{renderEditable(['incomeStatement','incomeRows',i,'namePa'], r.namePa, false)}</td>
                         <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
@@ -344,7 +344,7 @@ export function SgpcOfficialBudgetSchedule2026() {
                         ੨. ਖ਼ਰਚਿਆਂ ਸਬੰਧੀ ਵੇਰਵਾ (OPERATING EXPENDITURE HEADS)
                       </td>
                     </tr>
-                    {d.incomeStatement.expenseRows.map((r, i) => (
+                    {d.incomeStatement.expenseRows.map((r: any, i: number) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-slate-200/60 dark:bg-slate-800 font-black' : i === 5 ? 'bg-emerald-50/70 dark:bg-emerald-950/40 font-black text-emerald-800 dark:text-emerald-300' : ''}`}>
                         <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-medium">{renderEditable(['incomeStatement','expenseRows',i,'namePa'], r.namePa, false)}</td>
                         <td className="p-2.5 text-right border-r border-slate-200 dark:border-slate-800 font-mono">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
@@ -417,7 +417,7 @@ export function SgpcOfficialBudgetSchedule2026() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {d.staffStrengthAndSalary.map((s, idx) => (
+                    {d.staffStrengthAndSalary.map((s: any, idx: number) => (
                       <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                         <td className="p-2.5 text-center border-r border-slate-200 dark:border-slate-800 font-mono">{s.srNo}</td>
                         <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-semibold">{s.categoryNamePa}</td>
@@ -477,7 +477,7 @@ export function SgpcOfficialBudgetSchedule2026() {
                 <CardTitle className="text-xs font-bold">ਲੜੀ 6.3: ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਮ੍ਰਿਤਸਰ ਤੋਂ ਪ੍ਰਾਪਤ ਕੁੱਲ ਸਹਾਇਤਾ ਰਾਸ਼ੀ</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-2 text-xs">
-                {d.sgpcAidReceived.map((aid, i) => (
+                {d.sgpcAidReceived.map((aid: any, i: number) => (
                   <div key={i} className="flex justify-between py-1 border-b">
                     <span>{aid.purpose}:</span>
                     <span className="font-mono font-bold">{currencyFormatter.format(aid.amount)}</span>
@@ -590,7 +590,7 @@ export function SgpcOfficialBudgetSchedule2026() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {d.bankBalancesDec2025.map(b => (
+                  {d.bankBalancesDec2025.map((b: any) => (
                     <tr key={b.srNo} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="p-2.5 text-center border-r border-slate-200 dark:border-slate-800 font-mono">{b.srNo}</td>
                       <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-bold">{b.bankName}</td>
@@ -644,7 +644,7 @@ export function SgpcOfficialBudgetSchedule2026() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {d.infrastructureEstimates2026_27.map(inf => (
+                  {d.infrastructureEstimates2026_27.map((inf: any) => (
                     <tr key={inf.srNo} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="p-2.5 text-center border-r border-slate-200 dark:border-slate-800 font-mono">{inf.srNo}</td>
                       <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-semibold">{inf.requirementItemPa}</td>

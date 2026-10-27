@@ -70,7 +70,19 @@ export async function POST(request: Request) {
         };
       }
 
-      const validation = validateAccountingSourceEvent(source);
+      let lockedPeriods: any[] = [];
+      try {
+        const periodSnap = await db.collection('accounting_periods')
+          .where('isLocked', '==', true)
+          .get();
+        lockedPeriods = periodSnap.docs
+          .map(d => ({ id: d.id, ...(d.data() as any) }))
+          .filter((p: any) => !p.branchId || p.branchId === 'all' || p.branchId === branchId);
+      } catch (err) {
+        console.warn('[Accounting post] Could not query locked periods', err);
+      }
+
+      const validation = validateAccountingSourceEvent(source, { lockedPeriods });
       if (!validation.ok) {
         return { status: 422, payload: { success: false, error: validation.error } };
       }
@@ -101,6 +113,9 @@ export async function POST(request: Request) {
         totalDebit: validation.totalDebit,
         totalCredit: validation.totalCredit,
         status: 'posted',
+        isPeriodAdjustment: Boolean(source.isAdjustment || source.reversalOfVoucherId),
+        reversalOfVoucherId: source.reversalOfVoucherId || null,
+        auditReason: source.auditReason || null,
         postedBy: principal.uid,
         postedRole: principal.role,
         postedAt: now,
@@ -174,7 +189,7 @@ export async function GET(request: Request) {
     let query: any = db.collection('accounting_journal_entries').where('status', '==', 'posted');
     if (branchId) query = query.where('branchId', '==', branchId);
     const snapshot = await query.limit(pageLimit).get();
-    const entries = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const entries = snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
     entries.sort((a: any, b: any) =>
       String(b.accountingDate || '').localeCompare(String(a.accountingDate || '')) ||
       String(b.postedAt || '').localeCompare(String(a.postedAt || ''))

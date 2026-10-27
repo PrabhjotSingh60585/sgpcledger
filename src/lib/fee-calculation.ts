@@ -1,0 +1,385 @@
+/**
+ * SGPC Ledger — Unified Fee & Concession Accounting Engine
+ *
+ * Implements strict accounting fee calculations across:
+ * - Student / Parent Portal
+ * - Cash-Desk Fee Receipts & Ledgers
+ * - S.G.P.C. 16-Column Session Reports
+ * - General Ledger Posting
+ *
+ * Formula:
+ * Net Outstanding = Gross Dues - Approved Discounts + Effective Fines - Verified Paid
+ */
+
+import type { Student, StudentReceipt, FeeStructure, FeeDiscount } from '@/lib/types';
+
+export const FISCAL_MONTHS = [
+  'April', 'May', 'June', 'July', 'August', 'September',
+  'October', 'November', 'December', 'January', 'February', 'March',
+] as const;
+
+export type FiscalMonth = (typeof FISCAL_MONTHS)[number];
+
+export type FeeHeadSummary = {
+  headId: string;
+  headName: string;
+  dueAmount: number;
+  paidAmount: number;
+  balanceAmount: number;
+  isTransport?: boolean;
+};
+
+export type StudentFeeAccountingSummary = {
+  studentId: string;
+  studentName: string;
+  classId: string;
+  section?: string;
+  admissionNo?: string;
+  heads: FeeHeadSummary[];
+  grossDues: number;
+  tuitionDiscount: number;
+  transportDiscount: number;
+  approvedDiscount: number;
+  fineAmount: number;
+  fineWaived: boolean;
+  fineWaiverReason?: string;
+  effectiveFine: number;
+  paidAmount: number;
+  netOutstanding: number;
+  discountLabel?: string;
+  hasFeeStructure: boolean;
+  receipts: StudentReceipt[];
+  pendingReceipts: StudentReceipt[];
+};
+
+export type ClassFeeAccountingSummary = {
+  classId: string;
+  className: string;
+  section: string;
+  studentCount: number;
+  grossDues: number;
+  approvedDiscounts: number;
+  finesApplied: number;
+  feeCollected: number;
+  netOutstanding: number;
+  perStudentAverageRate: number;
+  collectionRatePercent: number;
+};
+
+/**
+ * Filter receipts that count toward official paid totals.
+ * Cancelled and rejected receipts are strictly excluded.
+ */
+export function isCountableReceipt(receipt: StudentReceipt): boolean {
+  if (!receipt) return false;
+  const statusStr = String(receipt.status || '').toLowerCase();
+  if (statusStr === 'cancelled' || statusStr === 'rejected') return false;
+  const onlineStatusStr = String(receipt.onlinePaymentStatus || '').toLowerCase();
+  if (onlineStatusStr === 'cancelled' || onlineStatusStr === 'rejected') return false;
+  return true;
+}
+
+/**
+ * Resolve the applicable FeeStructure for a student.
+ */
+export function resolveStudentFeeStructure(
+  student: Student,
+  feeStructures: FeeStructure[] = []
+): FeeStructure | undefined {
+  if (!student || !feeStructures?.length) return undefined;
+  if (student.feeStructureId) {
+    const assigned = feeStructures.find((fs) => fs.id === student.feeStructureId);
+    if (assigned) return assigned;
+  }
+  return (
+    feeStructures.find(
+      (fs) =>
+        fs.classId === student.classId &&
+        (fs.section === student.section || fs.section === 'All' || !fs.section)
+    ) || feeStructures.find((fs) => fs.classId === student.classId)
+  );
+}
+
+/**
+ * Calculate the complete, mathematically reconciled fee accounting summary
+ * for an individual student.
+ */
+export function calculateStudentFeeSummary({
+  student,
+  studentReceipts = [],
+  feeStructures = [],
+  feeDiscounts = [],
+  monthsElapsed,
+}: {
+  student: Student;
+  studentReceipts?: StudentReceipt[];
+  feeStructures?: FeeStructure[];
+  feeDiscounts?: FeeDiscount[];
+  monthsElapsed?: number;
+}): StudentFeeAccountingSummary {
+  if (!student) {
+    return {
+      studentId: '',
+      studentName: '',
+      classId: '',
+      heads: [],
+      grossDues: 0,
+      tuitionDiscount: 0,
+      transportDiscount: 0,
+      approvedDiscount: 0,
+      fineAmount: 0,
+      fineWaived: false,
+      effectiveFine: 0,
+      paidAmount: 0,
+      netOutstanding: 0,
+      hasFeeStructure: false,
+      receipts: [],
+      pendingReceipts: [],
+    };
+  }
+
+  // 1. Gather all countable receipts for this student
+  const myReceipts = (studentReceipts || [])
+    .filter((r) => r.studentId === student.id)
+    .sort(
+      (a, b) =>
+        new Date(b.receivedOn || b.transactionDate || 0).getTime() -
+        new Date(a.receivedOn || a.transactionDate || 0).getTime()
+    );
+
+  const activeReceipts = myReceipts.filter(isCountableReceipt);
+  const pendingReceipts = activeReceipts.filter(
+    (r) =>
+      r.onlinePaymentStatus === 'pending_verification' ||
+      r.source === 'online_upi' ||
+      r.source === 'parent_portal'
+  );
+
+  // 2. Index payments by fee head name
+  const paidByHead = new Map<string, number>();
+  activeReceipts.forEach((receipt) => {
+    (receipt.items || []).forEach((item) => {
+      const paid = Number(item.paidAmount) || 0;
+      if (paid > 0) {
+        const key = (item.headName || '').trim().toLowerCase();
+        paidByHead.set(key, (paidByHead.get(key) || 0) + paid);
+      }
+    });
+  });
+
+  const structure = resolveStudentFeeStructure(student, feeStructures);
+
+  // 3. Determine billable fiscal months
+  const currentMonthName = new Date().toLocaleString('en-US', { month: 'long' });
+  const currentMonthIndex = FISCAL_MONTHS.indexOf(currentMonthName as FiscalMonth);
+  const billableMonthsCount =
+    typeof monthsElapsed === 'number'
+      ? Math.max(0, Math.min(FISCAL_MONTHS.length, monthsElapsed))
+      : currentMonthIndex === -1
+        ? FISCAL_MONTHS.length
+        : currentMonthIndex + 1;
+  const billedMonthNames = FISCAL_MONTHS.slice(0, billableMonthsCount);
+
+  const heads: FeeHeadSummary[] = [];
+
+  // 4. Calculate dues from structured fee heads
+  if (structure?.heads?.length) {
+    structure.heads.forEach((head) => {
+      const dueAmount = billedMonthNames.reduce(
+        (sum, month) => sum + (Number(head.monthlyAmounts?.[month]) || 0),
+        0
+      );
+      const paidAmount = paidByHead.get(head.name.trim().toLowerCase()) || 0;
+      heads.push({
+        headId: head.id,
+        headName: head.name,
+        dueAmount,
+        paidAmount,
+        balanceAmount: Math.max(0, dueAmount - paidAmount),
+        isTransport: false,
+      });
+    });
+  }
+
+  // 5. Add custom fee heads attached to student record
+  (student.customFeeHeads || []).forEach((customHead) => {
+    const dueAmount = Number(customHead.amount) || 0;
+    const paidAmount = paidByHead.get((customHead.headName || '').trim().toLowerCase()) || 0;
+    heads.push({
+      headId: customHead.headId,
+      headName: customHead.headName,
+      dueAmount,
+      paidAmount,
+      balanceAmount: Math.max(0, dueAmount - paidAmount),
+      isTransport: false,
+    });
+  });
+
+  // 6. Add transport fare if student is enrolled in transport
+  if (student.transportEnrolled && Number(student.transportFare || 0) > 0) {
+    const transportMonthlyRate = Number(student.transportFare) || 0;
+    const transportDue = transportMonthlyRate * billableMonthsCount;
+    const transportPaid = paidByHead.get('transport') || paidByHead.get('bus fee') || 0;
+    heads.push({
+      headId: 'head-transport',
+      headName: 'Transport Fee',
+      dueAmount: transportDue,
+      paidAmount: transportPaid,
+      balanceAmount: Math.max(0, transportDue - transportPaid),
+      isTransport: true,
+    });
+  }
+
+  // 7. Calculate gross dues
+  const grossDues = heads.reduce((sum, h) => sum + h.dueAmount, 0);
+
+  // 8. Calculate Tuition / General Discount
+  let tuitionDiscount = 0;
+  let discountLabel: string | undefined;
+
+  // Resolve discount definition
+  let resolvedDiscount: FeeDiscount | undefined;
+  if (student.discountId) {
+    resolvedDiscount = feeDiscounts.find((d) => d.id === student.discountId && d.isActive !== false);
+  }
+
+  const nonTransportGross = heads
+    .filter((h) => !h.isTransport)
+    .reduce((sum, h) => sum + h.dueAmount, 0);
+
+  if (resolvedDiscount) {
+    discountLabel = resolvedDiscount.name;
+    if (resolvedDiscount.discountType === 'Percentage') {
+      tuitionDiscount = Math.round(nonTransportGross * (Number(resolvedDiscount.value) / 100));
+    } else {
+      tuitionDiscount = Math.min(nonTransportGross, Number(resolvedDiscount.value) || 0);
+    }
+  } else if (student.discountValue && Number(student.discountValue) > 0) {
+    discountLabel = student.discountName || 'Special Concession';
+    if (student.discountType === 'Percentage') {
+      tuitionDiscount = Math.round(nonTransportGross * (Number(student.discountValue) / 100));
+    } else {
+      tuitionDiscount = Math.min(nonTransportGross, Number(student.discountValue) || 0);
+    }
+  }
+
+  // 9. Calculate Transport Concession
+  let transportDiscount = 0;
+  const transportHead = heads.find((h) => h.isTransport);
+  if (transportHead && transportHead.dueAmount > 0) {
+    if (student.transportDiscountType === 'Percentage' && Number(student.transportDiscountValue) > 0) {
+      transportDiscount = Math.round(transportHead.dueAmount * (Number(student.transportDiscountValue) / 100));
+    } else if (student.transportDiscountType === 'Fixed' && Number(student.transportDiscountValue) > 0) {
+      transportDiscount = Math.min(transportHead.dueAmount, Number(student.transportDiscountValue) || 0);
+    }
+  }
+
+  const approvedDiscount = tuitionDiscount + transportDiscount;
+
+  // 10. Calculate Applied Fines
+  const rawFine = Number((student as any).fineAmount || (student as any).lateFine || 0);
+  const fineWaived = Boolean((student as any).fineWaived);
+  const fineWaiverReason = (student as any).fineWaiverReason || '';
+  const effectiveFine = fineWaived ? 0 : Math.max(0, rawFine);
+
+  // 11. Calculate Total Paid
+  const sumHeadPaid = heads.reduce((sum, h) => sum + h.paidAmount, 0);
+  const totalReceiptsPaid = activeReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  const paidAmount = Math.max(sumHeadPaid, totalReceiptsPaid);
+
+  // 12. Net Outstanding calculation:
+  // Net Outstanding = Gross Dues - Approved Discount + Effective Fine - Paid Amount
+  const netOutstanding = Math.max(0, grossDues - approvedDiscount + effectiveFine - paidAmount);
+
+  return {
+    studentId: student.id,
+    studentName: student.name || 'Unnamed Student',
+    classId: student.classId,
+    section: student.section,
+    admissionNo: student.admissionNo,
+    heads,
+    grossDues,
+    tuitionDiscount,
+    transportDiscount,
+    approvedDiscount,
+    fineAmount: rawFine,
+    fineWaived,
+    fineWaiverReason,
+    effectiveFine,
+    paidAmount,
+    netOutstanding,
+    discountLabel,
+    hasFeeStructure: Boolean(structure || heads.length > 0),
+    receipts: activeReceipts,
+    pendingReceipts,
+  };
+}
+
+/**
+ * Calculate aggregate class fee statistics incorporating real student concessions,
+ * fines, and receipts.
+ */
+export function calculateClassFeeSummary({
+  classId,
+  className,
+  section,
+  students = [],
+  studentReceipts = [],
+  feeStructures = [],
+  feeDiscounts = [],
+  monthsElapsed,
+}: {
+  classId: string;
+  className: string;
+  section: string;
+  students: Student[];
+  studentReceipts: StudentReceipt[];
+  feeStructures: FeeStructure[];
+  feeDiscounts: FeeDiscount[];
+  monthsElapsed?: number;
+}): ClassFeeAccountingSummary {
+  const classStudents = students.filter(
+    (s) => s.classId === classId && (!section || s.section === section || section === 'All')
+  );
+
+  let grossDues = 0;
+  let approvedDiscounts = 0;
+  let finesApplied = 0;
+  let feeCollected = 0;
+  let netOutstanding = 0;
+
+  classStudents.forEach((student) => {
+    const summary = calculateStudentFeeSummary({
+      student,
+      studentReceipts,
+      feeStructures,
+      feeDiscounts,
+      monthsElapsed,
+    });
+    grossDues += summary.grossDues;
+    approvedDiscounts += summary.approvedDiscount;
+    finesApplied += summary.effectiveFine;
+    feeCollected += summary.paidAmount;
+    netOutstanding += summary.netOutstanding;
+  });
+
+  const studentCount = classStudents.length;
+  const perStudentAverageRate = studentCount > 0 ? Math.round(grossDues / studentCount) : 0;
+  const collectibleTarget = grossDues - approvedDiscounts + finesApplied;
+  const collectionRatePercent =
+    collectibleTarget > 0 ? Math.round((feeCollected / collectibleTarget) * 100) : 0;
+
+  return {
+    classId,
+    className,
+    section,
+    studentCount,
+    grossDues,
+    approvedDiscounts,
+    finesApplied,
+    feeCollected,
+    netOutstanding,
+    perStudentAverageRate,
+    collectionRatePercent,
+  };
+}

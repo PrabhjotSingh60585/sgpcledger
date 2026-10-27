@@ -3,6 +3,8 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { generateQrDataUrl } from '@/lib/qr-code';
 import type { Student, StudentReceipt, ClassFee, FeeStructure } from '@/lib/types';
+import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
+import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
 
 export type FeeReportCategory = 
   | 'sgpc-comparative-2025-26'
@@ -193,12 +195,22 @@ export function generateLiveDatabaseReport(
   const getStudentDemand = (student: Student) => {
     const structure = structureList.find(fs => fs.classId === student.classId && fs.section === student.section)
       || structureList.find(fs => fs.classId === student.classId);
+    let gross = 0;
     if (structure?.heads?.length) {
-      return structure.heads.reduce((sum, head) =>
+      gross = structure.heads.reduce((sum, head) =>
         sum + Object.values(head.monthlyAmounts || {}).reduce((sub, amount) => sub + (Number(amount) || 0), 0), 0);
+    } else {
+      const classFee = classList.find(cf => cf.id === student.classId);
+      gross = (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
     }
-    const classFee = classList.find(cf => cf.id === student.classId);
-    return (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+    let discount = 0;
+    if (student.discountType === 'Percentage' && Number(student.discountValue) > 0) {
+      discount = Math.round(gross * (Number(student.discountValue) / 100));
+    } else if (student.discountType === 'Fixed' && Number(student.discountValue) > 0) {
+      discount = Math.min(gross, Number(student.discountValue));
+    }
+    const fine = student.fineWaived ? 0 : Number(student.fineAmount || student.lateFine || 0);
+    return Math.max(0, gross - discount + fine);
   };
   const getStudentPaid = (studentId: string) => receiptList
     .filter(receipt => receipt.studentId === studentId)
@@ -499,198 +511,112 @@ export async function parseUploadedSpreadsheet(file: File, branchName: string): 
   };
 }
 
-// Export formatted Excel (.xlsx)
-export function exportReportToExcel(reportData: FeeReportData, branchName: string, session: string) {
-  const wb = XLSX.utils.book_new();
-  
-  // Format rows with metadata banner
-  const worksheetData: any[][] = [
-    ['SHIROMANI GURDWARA PARBANDHAK COMMITTEE - DIRECTORATE OF EDUCATION'],
-    [branchName.toUpperCase()],
-    [`REPORT: ${reportData.title.toUpperCase()} | SESSION: ${session}`],
-    [`Audit Verification Date: ${reportData.generatedDate} | System Source: SGPC ERP Hub`],
-    [], // empty row
-    reportData.headers,
-    ...reportData.rows,
-    [], // empty row
-    ['STATISTICAL SUMMARY', '', '', '', ''],
-    ['Total Enrolled Strength', reportData.stats.totalStudents],
-    ['Total Demanded Volume (INR)', reportData.stats.totalDemand],
-    ['Total Realized Inflow (INR)', reportData.stats.totalCollected],
-    ['Total Outstanding Arrears (INR)', reportData.stats.totalOutstanding],
-    ['Audit Recovery Percentage', `${reportData.stats.recoveryRate}%`]
+export function buildFeeReportPayload(
+  reportData: FeeReportData,
+  branchName: string,
+  session: string,
+  qrCodeUrl?: string
+): UniversalReportPayload {
+  const columns: ReportColumn[] = reportData.headers.map((header, idx) => {
+    const lower = header.toLowerCase();
+    const isCurrency =
+      lower.includes('amount') ||
+      lower.includes('fee') ||
+      lower.includes('demand') ||
+      lower.includes('collected') ||
+      lower.includes('outstanding') ||
+      lower.includes('due') ||
+      lower.includes('concession') ||
+      lower.includes('discount') ||
+      lower.includes('paid') ||
+      lower.includes('balance') ||
+      lower.includes('total') ||
+      lower.includes('charges') ||
+      lower.includes('inr') ||
+      lower.includes('tuition');
+
+    const isCenter =
+      lower.includes('sr') ||
+      lower.includes('s.no') ||
+      lower.includes('roll') ||
+      lower.includes('class') ||
+      lower.includes('section') ||
+      lower.includes('status') ||
+      lower.includes('date');
+
+    return {
+      id: `col_${idx}`,
+      header: header,
+      align: isCurrency ? 'right' : isCenter ? 'center' : 'left',
+      type: isCurrency ? 'currency' : 'text',
+    };
+  });
+
+  const kpis: ReportKpi[] = [
+    { label: 'Total Enrolled', value: reportData.stats.totalStudents, color: 'blue' },
+    { label: 'Total Demand', value: reportData.stats.totalDemand, color: 'blue', rawNumber: reportData.stats.totalDemand },
+    { label: 'Realized Fees', value: reportData.stats.totalCollected, color: 'emerald', rawNumber: reportData.stats.totalCollected },
+    { label: 'Outstanding Dues', value: reportData.stats.totalOutstanding, color: 'rose', rawNumber: reportData.stats.totalOutstanding },
+    { label: 'Recovery Rate', value: `${reportData.stats.recoveryRate}%`, color: 'amber' },
   ];
 
-  const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+  const qrPayload = qrCodeUrl || `https://sgpc-ledger.web.app/verify?type=FEE_AUDIT&branch=${encodeURIComponent(branchName)}&report=${encodeURIComponent(reportData.title)}&demand=${reportData.stats.totalDemand}&collected=${reportData.stats.totalCollected}&date=${reportData.generatedDate}`;
 
-  // Set column widths
-  ws['!cols'] = reportData.headers.map(() => ({ wch: 18 }));
+  // Calculate totals row across numeric columns
+  const totalsRow: any[] = columns.map((col, cIdx) => {
+    if (cIdx === 0) return 'TOTAL';
+    if (col.type === 'currency') {
+      const sum = reportData.rows.reduce((acc, row) => {
+        const val = row[cIdx];
+        const num = typeof val === 'number' ? val : parseFloat(String(val || '').replace(/[^0-9.-]/g, ''));
+        return acc + (isNaN(num) ? 0 : num);
+      }, 0);
+      return sum > 0 ? sum : '';
+    }
+    return '';
+  });
 
-  XLSX.utils.book_append_sheet(wb, ws, 'Audit_Report');
-  const safeFilename = `${reportData.title.replace(/[^a-zA-Z0-9]/g, '_')}_${session}.xlsx`;
-  XLSX.writeFile(wb, safeFilename);
+  return {
+    metadata: {
+      title: reportData.title,
+      subtitle: `Official Academic & Financial Audit Report | Source: ${reportData.sourceType.toUpperCase()} DATA`,
+      category: 'Fee Collection & Audit',
+      branchName: branchName,
+      branchAddress: reportData.branchAddress,
+      sessionOrPeriod: session,
+      generatedDate: reportData.generatedDate,
+      includeQrCode: true,
+      qrPayload,
+      kpis,
+      signatories: [
+        { title: 'Bursar / Cashier', designation: 'Fee Counter' },
+        { title: 'Superintendent / Accountant', designation: 'Audit Section' },
+        { title: 'Principal / Director', designation: 'Head of Institution' },
+      ],
+    },
+    tableData: {
+      columns,
+      rows: reportData.rows,
+      totalsRow: totalsRow.some((val, idx) => idx > 0 && typeof val === 'number' && val > 0) ? totalsRow : undefined,
+    },
+    filename: `${reportData.title}_${session}`,
+    orientation: columns.length > 7 ? 'landscape' : 'portrait',
+  };
 }
 
-// Export formatted PDF with QR Code and SGPC Banner
+// Export formatted Excel (.xlsx) using universal standard
+export function exportReportToExcel(reportData: FeeReportData, branchName: string, session: string) {
+  const payload = buildFeeReportPayload(reportData, branchName, session);
+  downloadExcelReport(payload);
+}
+
+// Export formatted PDF with QR Code and SGPC Banner using universal standard
 export async function exportReportToPdf(
   reportData: FeeReportData, 
   branchName: string, 
   session: string,
   qrCodeUrl?: string
 ) {
-  // Determine orientation
-  const isWide = reportData.headers.length > 7;
-  const doc = new jsPDF({
-    orientation: isWide ? 'landscape' : 'portrait',
-    unit: 'pt',
-    format: 'a4',
-  });
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-
-  // Generate QR Code if not supplied
-  const qrPayload = qrCodeUrl || `https://sgpc-ledger.web.app/verify?type=FEE_AUDIT&branch=${encodeURIComponent(branchName)}&report=${encodeURIComponent(reportData.title)}&demand=${reportData.stats.totalDemand}&collected=${reportData.stats.totalCollected}&date=${reportData.generatedDate}`;
-  const qrDataUrl = await generateQrDataUrl(qrPayload, 120);
-
-  // Draw Header Banner
-  doc.setFillColor(15, 23, 42); // slate-900
-  doc.rect(0, 0, pageWidth, 75, 'F');
-
-  // Gold accent line
-  doc.setFillColor(245, 158, 11); // amber-500
-  doc.rect(0, 75, pageWidth, 4, 'F');
-
-  // Header Typography
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE - DIRECTORATE OF EDUCATION', 40, 25);
-
-  doc.setFontSize(14);
-  doc.setTextColor(245, 158, 11); // gold
-  doc.text(branchName.toUpperCase(), 40, 45);
-
-  doc.setFontSize(9);
-  doc.setTextColor(203, 213, 225); // slate-300
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Official Academic & Financial Audit Report | Session: ${session}`, 40, 60);
-
-  // Embed QR Code
-  try {
-    doc.addImage(qrDataUrl, 'PNG', pageWidth - 80, 8, 60, 60);
-  } catch (err) {
-    console.error('QR code insertion failed:', err);
-  }
-
-  // Report Title Box
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(13);
-  doc.setFont('helvetica', 'bold');
-  doc.text(reportData.title.toUpperCase(), 40, 105);
-
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Generated on: ${reportData.generatedDate} | Classification: Verified Institutional Audit Document`, 40, 118);
-
-  // Executive KPI summary boxes
-  const boxWidth = (pageWidth - 80 - 30) / 4;
-  const kpis = [
-    { label: 'Total Demand', val: `₹${reportData.stats.totalDemand.toLocaleString('en-IN')}`, color: [59, 130, 246] },
-    { label: 'Realized Fees', val: `₹${reportData.stats.totalCollected.toLocaleString('en-IN')}`, color: [16, 185, 129] },
-    { label: 'Outstanding Dues', val: `₹${reportData.stats.totalOutstanding.toLocaleString('en-IN')}`, color: [239, 68, 68] },
-    { label: 'Recovery Rate', val: `${reportData.stats.recoveryRate}%`, color: [245, 158, 11] },
-  ];
-
-  kpis.forEach((kpi, idx) => {
-    const x = 40 + idx * (boxWidth + 10);
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(x, 128, boxWidth, 38, 4, 4, 'FD');
-
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(100, 116, 139);
-    doc.text(kpi.label.toUpperCase(), x + 8, 142);
-
-    doc.setFontSize(11);
-    doc.setTextColor(kpi.color[0], kpi.color[1], kpi.color[2]);
-    doc.text(kpi.val, x + 8, 157);
-  });
-
-  // Table creation via autoTable
-  const isUltraWide = reportData.headers.length > 12;
-  const sanitizedHeaders = reportData.headers.map(h => {
-    // Extract concise English heading if header contains bilingual separator
-    const english = h.split('/')[0].trim();
-    return english.toUpperCase();
-  });
-
-  const bodyRows = reportData.rows.slice(0, 300).map(r => r.map((c, colIdx) => {
-    if (typeof c === 'number') {
-      return Number.isInteger(c) && c > 500 ? `₹${c.toLocaleString('en-IN')}` : String(c);
-    }
-    const str = String(c);
-    // Sanitize class names for PDF font
-    if (colIdx === 1 && str.includes('(')) {
-      return str.split('(')[0].trim();
-    }
-    return str;
-  }));
-
-  (doc as any).autoTable({
-    head: [sanitizedHeaders],
-    body: bodyRows,
-    startY: 176,
-    theme: 'grid',
-    styles: {
-      fontSize: isUltraWide ? 5.5 : 7.5,
-      cellPadding: isUltraWide ? 2.5 : 4,
-      textColor: [15, 23, 42],
-      lineColor: [226, 232, 240],
-      lineWidth: 0.5,
-      halign: isUltraWide ? 'right' : 'left',
-    },
-    headStyles: {
-      fillColor: [15, 23, 42],
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: isUltraWide ? 5.5 : 7.5,
-      halign: 'center',
-    },
-    columnStyles: isUltraWide ? {
-      0: { halign: 'center' },
-      1: { halign: 'left' }
-    } : undefined,
-    alternateRowStyles: {
-      fillColor: [248, 250, 252],
-    },
-    margin: { left: isUltraWide ? 20 : 40, right: isUltraWide ? 20 : 40, bottom: 65 },
-    didDrawPage: (data: any) => {
-      // Footer page numbering and security watermark
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text(`Page ${data.pageNumber} of ${doc.getNumberOfPages()}`, pageWidth - 90, pageHeight - 20);
-      doc.text('SGPC Central Accounts Directorate · Official Certified Statement · QR Secure Tracked', 40, pageHeight - 20);
-    }
-  });
-
-  // Signatures on last page
-  const finalY = (doc as any).lastAutoTable.finalY + 30;
-  if (finalY < pageHeight - 70) {
-    const sigWidth = (pageWidth - 80) / 3;
-    const sigTitles = ['Prepared by: Bursar / Cashier', 'Checked by: Superintendent', 'Approved by: Principal / Director'];
-    sigTitles.forEach((title, idx) => {
-      const sigX = 40 + idx * sigWidth;
-      doc.setDrawColor(148, 163, 184);
-      doc.line(sigX + 10, finalY + 20, sigX + sigWidth - 20, finalY + 20);
-      doc.setFontSize(8);
-      doc.setTextColor(71, 85, 105);
-      doc.text(title, sigX + 15, finalY + 32);
-    });
-  }
-
-  const safePdfName = `${reportData.title.replace(/[^a-zA-Z0-9]/g, '_')}_${session}.pdf`;
-  doc.save(safePdfName);
+  const payload = buildFeeReportPayload(reportData, branchName, session, qrCodeUrl);
+  await downloadPdfReport(payload);
 }

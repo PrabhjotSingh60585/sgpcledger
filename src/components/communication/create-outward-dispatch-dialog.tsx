@@ -793,7 +793,7 @@ export function CreateOutwardDispatchDialog({
                           Unassigned (Dept Pool)
                         </SelectItem>
                         {safeNonAdminUsers?.map((user) => (
-                          <SelectItem key={user.id} value={user.id} className="text-xs">
+                          <SelectItem key={user.id || user.uid} value={user.id || user.uid} className="text-xs">
                             {user.displayName || user.email}
                           </SelectItem>
                         ))}

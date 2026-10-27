@@ -37,8 +37,8 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const employeeIds = Array.isArray(body?.employeeIds)
-      ? [...new Set(body.employeeIds.map((id: unknown) => String(id ?? '').trim()).filter(Boolean))].slice(0, 300)
+    const employeeIds: string[] = Array.isArray(body?.employeeIds)
+      ? ([...new Set(body.employeeIds.map((id: unknown) => String(id ?? '').trim()).filter(Boolean))] as string[]).slice(0, 300)
       : [];
     if (!employeeIds.length) return NextResponse.json({ success: false, error: 'Select at least one staff record.' }, { status: 400 });
 

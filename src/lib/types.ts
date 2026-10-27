@@ -23,6 +23,7 @@ export type TeamMember = {
   name: string;
   email: string;
   role: string;
+  designation?: string;
   systemRole?: string;
   secondaryRole?: 'none' | 'superadmin' | 'admin' | 'branch' | 'user' | null;
   createdBy: string;
@@ -114,6 +115,7 @@ export type Branch = {
   id: string;
   branchId: string;
   branchCode?: string;
+  code?: string;
   branchName: string;
   name?: string;
   city?: string;
@@ -137,6 +139,7 @@ export type UserProfile = {
   name?: string;
   displayName?: string;
   email?: string;
+  createdAt?: string;
   phone?: string;
   phoneNumber?: string;
   department?: string;
@@ -362,6 +365,9 @@ export type Advance = {
   isLocked?: boolean;
   proofs?: AdvanceProof[];
   summaryId?: string;
+  paymentMode?: 'Bank' | 'Cash' | 'Cheque' | string;
+  settled?: boolean;
+  balanceRemaining?: number;
 };
 
 export type Expense = {
@@ -379,7 +385,7 @@ export type Expense = {
   userId: string;
   branchId: string;
   bankAccountId?: string | null;
-  status: 'Draft' | 'With Storekeeper' | 'With Accountant' | 'With Branch Manager' | 'Approved' | 'Rejected';
+  status: 'Draft' | 'With Storekeeper' | 'With Accountant' | 'With Branch Manager' | 'With Principal' | 'With Auditor' | 'With Secretary' | 'Pending' | 'Approved' | 'Rejected' | 'Returned for Correction' | string;
   autoAdjust?: boolean;
   srNo?: number;
   billNo?: string;
@@ -392,6 +398,9 @@ export type Expense = {
   purchasePermissionId?: string;
   verifiedGrnNumber?: string;
   linkedApprovalId?: string;
+  proofUrl?: string;
+  receiptUrl?: string;
+  billProofUrl?: string;
 };
 
 export type Bill = {
@@ -403,7 +412,13 @@ export type Bill = {
   fileType: string;
   uploadDate: string;
   uploadedBy: string;
-  status: 'Pending' | 'Passed' | 'Rejected';
+  status: 'Pending' | 'Passed' | 'Rejected' | 'Approved' | 'Draft' | string;
+  billNumber?: string;
+  vendorName?: string;
+  totalAmount?: number;
+  billDate?: string;
+  amount?: number;
+  description?: string;
 };
 
 export type BankSyncStatus = 'LIVE' | 'STALE' | 'NOT_CONNECTED' | 'SYNC_FAILED' | 'MANUAL_STATEMENT';
@@ -655,6 +670,8 @@ export type Employee = {
   empCode?: string;
   role?: string;
   staffCategory?: string;
+  groupName?: string;
+  userEmail?: string;
   privateVanMobile?: string;
   contractorId?: string;
   increments?: Increment[];
@@ -749,6 +766,7 @@ export type Employee = {
   eightyNineDayCycles?: EightyNineDayCycle[];
   // Branch-Prefixed Staff Signup Code
   signupCode?: string;
+  signupCodeConsumed?: boolean;
   signupStatus?: 'Not Registered' | 'Registered' | 'Inactive';
   signupRedeemedAt?: string;
   signupRedeemedBy?: string;
@@ -1424,17 +1442,17 @@ export type BankStatementUpload = {
 export type BankStatementTransaction = {
   id: string;
   bankStatementUploadId: string;
-  statementUploaderId: string;
-  branchId: string;
+  statementUploaderId?: string;
+  branchId?: string;
   bankAccountId?: string;
   transactionDate: string;
   description: string;
   bankReferenceNumber: string;
   amount: number;
-  type: 'Deposit' | 'Withdrawal';
-  isMatched: boolean;
+  type?: 'Deposit' | 'Withdrawal';
+  isMatched?: boolean;
   isReconciled?: boolean;
-  reconciliationItemIds: string[];
+  reconciliationItemIds?: string[];
 };
 
 export type CashBookEntry = {
@@ -1478,6 +1496,45 @@ export type ReconciliationItem = {
   bankStatementTransactionId?: string;
   cashBookEntryId?: string;
   isResolved: boolean;
+};
+
+export type CashDenominations = {
+  d500?: number;
+  d200?: number;
+  d100?: number;
+  d50?: number;
+  d20?: number;
+  d10?: number;
+  coins?: number;
+};
+
+export type DailyClosingRecord = {
+  id: string;
+  branchId: string;
+  closingDate: string;
+  openingCashBalance: number;
+  cashReceivedToday: number;
+  cashPaidToday: number;
+  expectedClosingCash: number;
+  actualPhysicalCash: number;
+  cashVariance: number;
+  bankReceiptsToday: number;
+  bankPaymentsToday: number;
+  digitalGatewayCollectionsToday: number;
+  unverifiedOnlinePaymentsCount: number;
+  vouchersGeneratedCount: number;
+  missingSupportingDocsCount: number;
+  status: 'draft' | 'submitted' | 'verified' | 'locked';
+  closedByUid: string;
+  closedByName: string;
+  closedAt: string;
+  verifiedByUid?: string;
+  verifiedAt?: string;
+  reopenedByUid?: string;
+  reopenedAt?: string;
+  reopenReason?: string;
+  notes?: string;
+  denominations: CashDenominations;
 };
 
 export type ChequeStatus =
@@ -1619,6 +1676,10 @@ export type Student = {
   discountType?: 'Percentage' | 'Fixed';
   discountValue?: number;
   customFeeHeads?: { headId: string; headName: string; amount: number }[];
+  fineAmount?: number;
+  fineWaived?: boolean;
+  fineWaiverReason?: string;
+  lateFine?: number;
 };
 
 export type ClassFee = {
@@ -1641,6 +1702,7 @@ export type ClassFee = {
 export type FeeStructure = {
   id: string;
   name?: string;
+  className?: string;
   branchId: string;
   classId: string;
   section: string;

@@ -90,7 +90,7 @@ export function DynamicUpiPaymentCard({
           studentId: student.id,
           studentName: student.name,
           admissionNo: student.admissionNo,
-          className: student.class || '',
+          className: student.className || (student as any).class || '',
           branchId: student.branchId,
           amount: targetAmount,
           feeHeads: feeHeads.map(h => ({
@@ -441,9 +441,9 @@ export function DynamicUpiPaymentCard({
               <div className="font-bold text-slate-900">
                 {student.name} <span className="text-slate-500 font-medium">({student.admissionNo})</span>
               </div>
-              {student.class && (
+              {(student.className || (student as any).class) && (
                 <div className="text-[11px] text-slate-600">
-                  Class: <span className="font-bold text-slate-800">{student.class}</span>
+                  Class: <span className="font-bold text-slate-800">{student.className || (student as any).class}</span>
                 </div>
               )}
               {session?.orderId && (

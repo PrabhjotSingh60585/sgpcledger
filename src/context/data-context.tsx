@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries } from '@/lib/types';
+import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries, DailyClosingRecord } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
@@ -94,6 +94,8 @@ interface DataContextType {
   feeStructures: FeeStructure[];
   feeDiscounts: FeeDiscount[];
   studentReceipts: StudentReceipt[];
+  dailyClosings: DailyClosingRecord[];
+  saveDailyClosing: (closing: Partial<DailyClosingRecord>) => Promise<void>;
   dispatchLetters: DispatchLetter[];
   receiptLetters: ReceiptLetter[];
   communications: OfficialCommunication[];
@@ -668,6 +670,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [isAdmin, isBranch, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile, user]);
 
   // Auto-heal active session if UID or branchId was erroneously set to an email address
+  const lastSyncedProfileSignatureRef = React.useRef<string>('');
   React.useEffect(() => {
     if (!db || !currentUserProfile?.email) return;
     const cleanEmail = currentUserProfile.email.trim().toLowerCase();
@@ -681,8 +684,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         }
       });
     } else {
-      // Keep cloud registry fresh with genuine profile
-      syncUserIdentityToCloud(db, currentUserProfile).catch(() => {});
+      const signature = `${cleanEmail}_${currentUserProfile.uid}_${currentUserProfile.role}_${currentUserProfile.branchId}`;
+      if (lastSyncedProfileSignatureRef.current !== signature) {
+        lastSyncedProfileSignatureRef.current = signature;
+        syncUserIdentityToCloud(db, currentUserProfile).catch(() => {});
+      }
     }
   }, [db, currentUserProfile]);
 
@@ -1144,6 +1150,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
     return branchRootId ? query(collection(db, 'student_receipts'), where('branchId', '==', branchRootId)) : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role, currentUserProfile?.studentId, students]));
+  const { data: dailyClosings } = useCollection<DailyClosingRecord>(useMemoFirebase(() => {
+    if (!db) return null;
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'daily_closings');
+    return branchRootId ? query(collection(db, 'daily_closings'), where('branchId', '==', branchRootId)) : null;
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: bankStatementUploads } = useCollection<BankStatementUpload>(useMemoFirebase(() => {
     if (!db) return null;
     if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementUploads');
@@ -1527,10 +1538,48 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       timestamp: now,
       comments: comments || ''
     }];
+    const updateSourceRecord = async (targetStatus: 'Approved' | 'Rejected' | 'Sent Back' | 'Pending') => {
+      try {
+        const refId = req.referenceId;
+        const bId = req.branchId || branchRootId;
+        if (!refId) return;
+
+        if (req.module === 'Expenditure' && bId) {
+          await updateDoc(doc(db, 'users', bId, 'expenses', refId), {
+            status: targetStatus === 'Approved' ? 'Approved' : targetStatus === 'Rejected' ? 'Rejected' : targetStatus === 'Sent Back' ? 'Draft' : 'Pending',
+            updatedAt: now,
+          });
+        } else if (req.module === 'Advance' && bId) {
+          await updateDoc(doc(db, 'users', bId, 'advances', refId), {
+            status: targetStatus === 'Approved' ? 'Approved' : targetStatus === 'Rejected' ? 'Rejected' : targetStatus === 'Sent Back' ? 'Draft' : 'IN_SUMMARY',
+            updatedAt: now,
+          });
+        } else if (req.module === 'Procurement') {
+          await updateDoc(doc(db, 'purchase_orders', refId), {
+            status: targetStatus === 'Approved' ? 'Approved' : targetStatus === 'Rejected' ? 'Rejected' : targetStatus === 'Sent Back' ? 'Draft' : 'Submitted',
+            updatedAt: now,
+          });
+        } else if (req.module === 'Salary') {
+          await updateDoc(doc(db, 'salaries', refId), {
+            status: targetStatus === 'Approved' ? 'approved' : targetStatus === 'Rejected' ? 'rejected' : 'review',
+            updatedAt: now,
+          });
+        } else if (req.module === 'Budget') {
+          await updateDoc(doc(db, 'fiscal_budgets', refId), {
+            status: targetStatus === 'Approved' ? 'approved' : targetStatus === 'Rejected' ? 'rejected' : 'under_review',
+            updatedAt: now,
+          });
+        }
+      } catch (err) {
+        console.warn('[processApprovalAction] Underlying record status update error:', err);
+      }
+    };
+
     if (action === 'Rejected') {
       await updateDoc(doc(db, 'approval_requests', requestId), {
         status: 'Rejected', approvalStage: 'rejected', history: newHistory, updatedAt: now
       });
+      await updateSourceRecord('Rejected');
       return;
     }
     if (action === 'Sent Back') {
@@ -1538,6 +1587,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await updateDoc(doc(db, 'approval_requests', requestId), {
         status: 'Sent Back', approvalStage: previousStage, history: newHistory, updatedAt: now
       });
+      await updateSourceRecord('Sent Back');
       return;
     }
     if (stage === 'principal') {
@@ -1546,19 +1596,23 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         principalApprovedBy: user.uid, principalApprovedByName: actorName, principalApprovedAt: now,
         history: newHistory, updatedAt: now
       });
+      await updateSourceRecord('Pending');
     } else if (stage === 'admin') {
+      const isUnderThresholdBill = ['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000;
       await updateDoc(doc(db, 'approval_requests', requestId), {
-        approvalStage: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000) ? 'complete' : 'secretary_education', currentStepIndex: req.currentStepIndex + 1, status: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000) ? 'Approved' : 'Pending',
+        approvalStage: isUnderThresholdBill ? 'complete' : 'secretary_education', currentStepIndex: req.currentStepIndex + 1, status: isUnderThresholdBill ? 'Approved' : 'Pending',
         adminApprovedBy: user.uid, adminApprovedByName: actorName, adminApprovedAt: now,
-        ...( (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000) ? { finalApprovedBy: user.uid, finalApprovedByName: actorName, finalApprovedAt: now } : {}),
+        ...( isUnderThresholdBill ? { finalApprovedBy: user.uid, finalApprovedByName: actorName, finalApprovedAt: now } : {}),
         history: newHistory, updatedAt: now
       });
+      await updateSourceRecord(isUnderThresholdBill ? 'Approved' : 'Pending');
     } else {
       await updateDoc(doc(db, 'approval_requests', requestId), {
         approvalStage: 'complete', currentStepIndex: req.currentStepIndex + 1, status: 'Approved',
         finalApprovedBy: user.uid, finalApprovedByName: actorName, finalApprovedAt: now,
         history: newHistory, updatedAt: now
       });
+      await updateSourceRecord('Approved');
     }
   }, [db, user, currentUserProfile, currentUserRole, isAdmin, isExecutive, approvalRequests]);
 
@@ -2613,6 +2667,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, sanitizeUpdate]);
   const updateStudentReceipt = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'student_receipts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteStudentReceipt = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'student_receipts', id)); }, [db]);
+  const saveDailyClosing = React.useCallback(async (closing: Partial<DailyClosingRecord>) => {
+    if (!db || !branchRootId || !closing.closingDate) return;
+    const id = closing.id || `CLOSING_${branchRootId}_${closing.closingDate}`;
+    const sanitized = sanitizeUpdate(closing);
+    await setDoc(doc(db, 'daily_closings', id), {
+      ...sanitized,
+      id,
+      branchId: sanitized.branchId || branchRootId,
+      updatedAt: new Date().toISOString(),
+    }, { merge: true });
+  }, [db, branchRootId, sanitizeUpdate]);
 
   const addClassFee = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'class_fees', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
   const updateClassFee = React.useCallback(async (id: string, updates: Partial<ClassFee>) => { if (db) await updateDoc(doc(db, 'class_fees', id), sanitizeUpdate(updates)); }, [db, sanitizeUpdate]);
@@ -2769,7 +2834,125 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   // Ultra-fast non-blocking loading: Only block if user profile is completely missing and resolving
   const isLoading = isProfileLoading && !currentUserProfile;
 
-  const contextValue: DataContextType = {
+  const keyboardShortcuts = React.useMemo(() => {
+    const userShortcuts = currentUserProfile?.keyboardShortcuts || [];
+    const userMap = new Map(userShortcuts.map(sc => [sc.key, sc]));
+    // Ensure all current application slides from defaultShortcutConfig are present
+    return defaultShortcutConfig.map(def => {
+      const existing = userMap.get(def.key);
+      if (existing) {
+        return { ...def, disabled: existing.disabled ?? false };
+      }
+      return { ...def, disabled: false };
+    });
+  }, [currentUserProfile?.keyboardShortcuts]);
+
+  const saveBranchPermissionBoundaries = React.useCallback(async (branchId: string, boundaries: GranularPermissionMap) => {
+    if (!user) throw new Error('Sign in again before updating branch boundaries.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/user-permissions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        targetBranchId: branchId,
+        branchBoundaryUpdates: boundaries,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result?.success) {
+      throw new Error(result?.error || 'Could not save branch boundaries.');
+    }
+  }, [user]);
+
+  const setUserPermissionOverride = React.useCallback(async (userId: string, featureId: string, value: boolean | null) => {
+    if (!user) throw new Error('Sign in again before changing slide visibility.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/user-permissions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ userId, featureId, visible: value !== false }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result?.success) {
+      throw new Error(result?.error || 'Could not update slide visibility.');
+    }
+  }, [user]);
+
+  const setUserPermissionOverridesBatch = React.useCallback(async (userId: string, updates: Record<string, boolean>) => {
+    if (!user) throw new Error('Sign in again before changing slide visibility.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/user-permissions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ userId, updates }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result?.success) {
+      throw new Error(result?.error || 'Could not update slide visibility.');
+    }
+  }, [user]);
+
+  const saveUserDutyPermissions = React.useCallback(async ({ userId, assignedDuties, assignedPresetId, slideUpdates, granularPermissions }: {
+    userId: string;
+    assignedDuties: Record<string, boolean>;
+    assignedPresetId?: string | null;
+    slideUpdates?: Record<string, boolean>;
+    granularPermissions?: GranularPermissionMap;
+  }) => {
+    if (!user) throw new Error('Sign in again before updating duty permissions.');
+
+    let apiSuccess = false;
+    let apiErrorMessage = '';
+
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch('/api/user-permissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          userId,
+          assignedDuties,
+          assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
+          updates: slideUpdates,
+          granularPermissions,
+        }),
+      });
+
+      const rawText = await response.text();
+      let result: any = null;
+      try {
+        result = JSON.parse(rawText);
+      } catch {
+        apiErrorMessage = `Server returned status ${response.status}`;
+      }
+
+      if (response.ok && result?.success) {
+        apiSuccess = true;
+      } else {
+        apiErrorMessage = result?.error || apiErrorMessage || 'API endpoint rejected permission update.';
+      }
+    } catch (networkOrFetchErr: any) {
+      apiErrorMessage = networkOrFetchErr?.message || 'Network request failed.';
+    }
+
+    if (!apiSuccess) {
+      throw new Error(apiErrorMessage || 'Could not save user duty permissions.');
+    }
+  }, [user]);
+
+  const contextValue: DataContextType = React.useMemo(() => ({
     updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches: branches || [], activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations: donations || [], golakCounts: golakCounts || [], addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
@@ -2783,22 +2966,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 
     fixedAssets: fixedAssets || [],
     stationerySets: stationerySets || [], purchasePermissions: purchasePermissions || [], 
-    keyboardShortcuts: React.useMemo(() => {
-      const userShortcuts = currentUserProfile?.keyboardShortcuts || [];
-      const userMap = new Map(userShortcuts.map(sc => [sc.key, sc]));
-      // Ensure all current application slides from defaultShortcutConfig are present
-      return defaultShortcutConfig.map(def => {
-        const existing = userMap.get(def.key);
-        if (existing) {
-          return { ...def, disabled: existing.disabled ?? false };
-        }
-        return { ...def, disabled: false };
-      });
-    }, [currentUserProfile?.keyboardShortcuts]), 
+    keyboardShortcuts, 
     biometricData: biometricData || null, holidays: holidays || null, 
     bankStatementUploads: bankStatementUploads || [], bankStatementTransactions: bankStatementTransactions || [], cashBookEntries: cashBookEntries || [], reconciliationEntries: reconciliationEntries || [], reconciliationItems: reconciliationItems || [],
-    notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], communications: communications || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [],
+    notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], communications: communications || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [], dailyClosings: dailyClosings || [],
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
+    saveDailyClosing,
     addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, updateDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
     addCommunication, updateCommunication, deleteCommunication,
@@ -2806,112 +2979,47 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     twoFactorPolicies, executeSecureAction,
     userPermissionOverrides,
     branchPermissionBoundaries,
-    saveBranchPermissionBoundaries: async (branchId: string, boundaries: GranularPermissionMap) => {
-      if (!user) throw new Error('Sign in again before updating branch boundaries.');
-      const token = await user.getIdToken();
-      const response = await fetch('/api/user-permissions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          targetBranchId: branchId,
-          branchBoundaryUpdates: boundaries,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.error || 'Could not save branch boundaries.');
-      }
-    },
+    saveBranchPermissionBoundaries,
     isSyncingCloudData,
     syncAllCloudDataToOffline,
     lastCloudSyncTime,
-    setUserPermissionOverride: async (userId: string, featureId: string, value: boolean | null) => {
-      if (!user) throw new Error('Sign in again before changing slide visibility.');
-      const token = await user.getIdToken();
-      const response = await fetch('/api/user-permissions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ userId, featureId, visible: value !== false }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.error || 'Could not update slide visibility.');
-      }
-    },
-    setUserPermissionOverridesBatch: async (userId: string, updates: Record<string, boolean>) => {
-      if (!user) throw new Error('Sign in again before changing slide visibility.');
-      const token = await user.getIdToken();
-      const response = await fetch('/api/user-permissions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ userId, updates }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.error || 'Could not update slide visibility.');
-      }
-    },
-    saveUserDutyPermissions: async ({ userId, assignedDuties, assignedPresetId, slideUpdates, granularPermissions }: {
-      userId: string;
-      assignedDuties: Record<string, boolean>;
-      assignedPresetId?: string | null;
-      slideUpdates?: Record<string, boolean>;
-      granularPermissions?: GranularPermissionMap;
-    }) => {
-      if (!user) throw new Error('Sign in again before updating duty permissions.');
-
-      let apiSuccess = false;
-      let apiErrorMessage = '';
-
-      try {
-        const token = await user.getIdToken();
-        const response = await fetch('/api/user-permissions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            userId,
-            assignedDuties,
-            assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
-            updates: slideUpdates,
-            granularPermissions,
-          }),
-        });
-
-        const rawText = await response.text();
-        let result: any = null;
-        try {
-          result = JSON.parse(rawText);
-        } catch {
-          // If the server returned an HTML error page, don't crash JSON parsing
-          apiErrorMessage = `Server returned status ${response.status}`;
-        }
-
-        if (response.ok && result?.success) {
-          apiSuccess = true;
-        } else {
-          apiErrorMessage = result?.error || apiErrorMessage || 'API endpoint rejected permission update.';
-        }
-      } catch (networkOrFetchErr: any) {
-        apiErrorMessage = networkOrFetchErr?.message || 'Network request failed.';
-      }
-
-      if (!apiSuccess) {
-        throw new Error(apiErrorMessage || 'Could not save user duty permissions.');
-      }
-    }
-  };
+    setUserPermissionOverride,
+    setUserPermissionOverridesBatch,
+    saveUserDutyPermissions,
+  }), [
+    updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isExecutive, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    branches, activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
+    donations, golakCounts, addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
+    rooms, guests, bookings, addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
+    vehicles, fuelLogs, vehicleMaintenances, transportRoutes, addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance, addTransportRoute, updateTransportRoute, deleteTransportRoute, assignStudentTransport,
+    fiscalBudgets, addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
+    workflowDefinitions, approvalRequests, addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction, deleteApprovalRequest,
+    parties, advances, expenses, bills, purchaseOrders, bankDetails,
+    canApproveSalaryAdvances,
+    salaries, employees, salaryStructures, employeeGroups, shifts,
+    teamMembers, roles, contractTypes, stockItems, stockCategories, stockLedgerEntries, stores, storeItems, storeLedgerEntries,
+    fixedAssets, stationerySets, purchasePermissions,
+    keyboardShortcuts,
+    biometricData, holidays,
+    bankStatementUploads, bankStatementTransactions, cashBookEntries, reconciliationEntries, reconciliationItems,
+    notifications, cheques, leaveRequests, staffProfileUpdateRequests, dispatchLetters, receiptLetters, communications, staffDocuments, students, classFees, feeStructures, feeDiscounts, studentReceipts, dailyClosings,
+    markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
+    saveDailyClosing,
+    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, updateDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument,
+    addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
+    addCommunication, updateCommunication, deleteCommunication,
+    authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
+    twoFactorPolicies, executeSecureAction,
+    userPermissionOverrides,
+    branchPermissionBoundaries,
+    saveBranchPermissionBoundaries,
+    isSyncingCloudData,
+    syncAllCloudDataToOffline,
+    lastCloudSyncTime,
+    setUserPermissionOverride,
+    setUserPermissionOverridesBatch,
+    saveUserDutyPermissions,
+  ]);
 
   return (
     <DataContext.Provider value={contextValue}>
@@ -3043,6 +3151,8 @@ const defaultFallbackContext: DataContextType = {
   feeStructures: [],
   feeDiscounts: [],
   studentReceipts: [],
+  dailyClosings: [],
+  saveDailyClosing: async () => {},
   dispatchLetters: [],
   receiptLetters: [],
   communications: [],

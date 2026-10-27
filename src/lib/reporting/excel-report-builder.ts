@@ -1,0 +1,221 @@
+import * as XLSX from 'xlsx';
+import {
+  UniversalReportPayload,
+  ReportColumn,
+  ExcelSheetDefinition,
+} from './report-types';
+import { REPORT_THEME } from './report-styles';
+import {
+  formatReportDate,
+  parseNumericValue,
+  sanitizeReportFilename,
+} from './report-formatters';
+
+export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook {
+  const { metadata, tableData, additionalSheets } = payload;
+  const wb = XLSX.utils.book_new();
+
+  // 1. Build Primary Worksheet
+  const primarySheet = createWorksheet({
+    name: metadata.title,
+    title: metadata.title,
+    subtitle: metadata.subtitle,
+    metadata: {
+      'Branch / Directorate': metadata.branchName || 'SGPC Central Directorate',
+      'Reporting Period': metadata.sessionOrPeriod || 'All Periods',
+      'Status': metadata.status || 'Verified',
+      'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN'),
+      'Document Ref': metadata.documentRef || 'SGPC-DOC',
+    },
+    columns: tableData.columns,
+    rows: tableData.rows,
+    totalsRow: tableData.totalsRow,
+    kpis: metadata.kpis,
+    freezeHeader: true,
+    enableFilters: true,
+  });
+
+  const safePrimaryName = sanitizeSheetName(metadata.title || 'Report');
+  XLSX.utils.book_append_sheet(wb, primarySheet, safePrimaryName);
+
+  // 2. Build Additional Sheets if provided (e.g. Summary, Reconciliation, Transactions)
+  if (additionalSheets && additionalSheets.length > 0) {
+    additionalSheets.forEach((sheetDef, idx) => {
+      const sheet = createWorksheet(sheetDef);
+      const safeName = sanitizeSheetName(sheetDef.name || `Sheet_${idx + 2}`);
+      XLSX.utils.book_append_sheet(wb, sheet, safeName);
+    });
+  }
+
+  return wb;
+}
+
+/**
+ * Creates a fully formatted worksheet with metadata banners, typed data cells, and grand totals
+ */
+function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
+  const { title, metadata, columns, rows, totalsRow, kpis, enableFilters } = sheetDef;
+
+  const aoaData: any[][] = [];
+
+  // 1. Institutional Title Banner
+  aoaData.push([REPORT_THEME.institution.fullName]);
+  aoaData.push([
+    metadata?.['Branch / Directorate']
+      ? `Branch / Directorate: ${metadata['Branch / Directorate']}`
+      : 'SGPC Institutional Reporting Desk',
+  ]);
+  aoaData.push([
+    `REPORT: ${(title || 'STATEMENT').toUpperCase()}${
+      metadata?.['Reporting Period'] ? `  |  PERIOD: ${metadata['Reporting Period']}` : ''
+    }${metadata?.['Status'] ? `  |  STATUS: [${metadata['Status'].toUpperCase()}]` : ''}`,
+  ]);
+  aoaData.push([
+    `Generated On: ${metadata?.['Generated On'] || new Date().toLocaleString('en-IN')}  |  Total Records: ${
+      rows.length
+    }  |  Official Certified Institutional Statement`,
+  ]);
+  aoaData.push([]); // Empty spacer row
+
+  // 2. Optional KPI Summary Row
+  if (kpis && kpis.length > 0) {
+    const kpiHeaders = kpis.map((k) => k.label.toUpperCase());
+    const kpiValues = kpis.map((k) => (k.rawNumber !== undefined ? k.rawNumber : k.value));
+    aoaData.push(['EXECUTIVE KPI SUMMARY:']);
+    aoaData.push(kpiHeaders);
+    aoaData.push(kpiValues);
+    aoaData.push([]); // Empty spacer row
+  }
+
+  // 3. Table Column Headers
+  const headerRowIndex = aoaData.length;
+  const headerTexts = columns.map((c) => c.header.toUpperCase());
+  aoaData.push(headerTexts);
+
+  // 4. Data Rows with strict typing
+  rows.forEach((row, rIdx) => {
+    const rowValues: any[] = [];
+
+    columns.forEach((col, cIdx) => {
+      let rawVal: any;
+      if (Array.isArray(row)) {
+        rawVal = row[cIdx];
+      } else {
+        rawVal = row[col.id];
+      }
+
+      // Check column data type for Excel cell representation
+      if (col.type === 'currency' || col.type === 'number') {
+        const num = parseNumericValue(rawVal);
+        rowValues.push({ t: 'n', v: num });
+      } else if (col.type === 'date') {
+        rowValues.push({ t: 's', v: formatReportDate(rawVal) });
+      } else {
+        // Text / Identifiers - strictly preserve as text (e.g. Account No, IFSC, Voucher No)
+        rowValues.push({
+          t: 's',
+          v: rawVal !== null && rawVal !== undefined ? String(rawVal) : '',
+        });
+      }
+    });
+
+    aoaData.push(rowValues);
+  });
+
+  // 5. Totals Row
+  if (totalsRow) {
+    const totalRowValues: any[] = [];
+    const isArrayTotals = Array.isArray(totalsRow);
+    const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, any>);
+
+    columns.forEach((col, cIdx) => {
+      if (cIdx === 0 && (!totalsObj || !totalsObj[col.id])) {
+        totalRowValues.push({ t: 's', v: 'GRAND TOTAL' });
+        return;
+      }
+
+      let val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
+      if (val === undefined || val === null || val === '') {
+        // Auto-sum numeric column if not explicitly supplied
+        if (col.type === 'currency' || col.type === 'number') {
+          const sum = rows.reduce((acc, r) => {
+            const v = Array.isArray(r) ? r[cIdx] : r[col.id];
+            return acc + parseNumericValue(v);
+          }, 0);
+          totalRowValues.push({ t: 'n', v: Math.round(sum) });
+        } else {
+          totalRowValues.push('');
+        }
+      } else if (col.type === 'currency' || col.type === 'number') {
+        totalRowValues.push({ t: 'n', v: parseNumericValue(val) });
+      } else {
+        totalRowValues.push({ t: 's', v: String(val) });
+      }
+    });
+
+    aoaData.push(totalRowValues);
+  }
+
+  // Generate Worksheet
+  const ws = XLSX.utils.aoa_to_sheet(aoaData);
+
+  // 6. Dynamic Auto Column Widths
+  const colWidths = columns.map((col, cIdx) => {
+    let maxLen = col.header.length;
+    // Inspect sample of up to 50 rows for width
+    rows.slice(0, 50).forEach((row) => {
+      const val = Array.isArray(row) ? row[cIdx] : row[col.id];
+      if (val !== undefined && val !== null) {
+        const s = String(val);
+        if (s.length > maxLen) maxLen = s.length;
+      }
+    });
+
+    const wch = col.width ? col.width : Math.min(Math.max(maxLen + 3, 10), 45);
+    return { wch };
+  });
+  ws['!cols'] = colWidths;
+
+  // 7. Auto-filter on Header Row
+  if (enableFilters !== false) {
+    const lastColLetter = getExcelColName(columns.length - 1);
+    const startRow = headerRowIndex + 1; // 1-based index in Excel
+    const endRow = aoaData.length;
+    ws['!autofilter'] = { ref: `A${startRow}:${lastColLetter}${endRow}` };
+  }
+
+  return ws;
+}
+
+/**
+ * Converts 0-based column index to Excel column name (0 -> A, 25 -> Z, 26 -> AA)
+ */
+function getExcelColName(index: number): string {
+  let temp = index;
+  let letter = '';
+  while (temp >= 0) {
+    letter = String.fromCharCode((temp % 26) + 65) + letter;
+    temp = Math.floor(temp / 26) - 1;
+  }
+  return letter;
+}
+
+/**
+ * Sanitizes worksheet name according to Excel 31-character limit and forbidden characters
+ */
+function sanitizeSheetName(name: string): string {
+  const clean = name
+    .replace(/[\\/?*[\]:]/g, '_')
+    .replace(/\s+/g, '_')
+    .slice(0, 31);
+  return clean || 'Report';
+}
+
+/**
+ * Convenience helper to build and trigger instant download of Excel workbook
+ */
+export function downloadExcelReport(payload: UniversalReportPayload): void {
+  const wb = buildExcelReport(payload);
+  const safeFilename = sanitizeReportFilename(payload.filename, 'xlsx');
+  XLSX.writeFile(wb, safeFilename);
+}

@@ -7,6 +7,19 @@ export type AccountingJournalLine = {
   narration?: string;
 };
 
+export type AccountingPeriod = {
+  id: string;
+  branchId: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  isLocked: boolean;
+  lockedAt?: string;
+  lockedBy?: string;
+  lockedRole?: string;
+  lockReason?: string;
+};
+
 export type AccountingSourceEvent = {
   id?: string;
   eventId?: string;
@@ -20,6 +33,9 @@ export type AccountingSourceEvent = {
   amount?: number;
   requiredApprovals?: string[];
   completedApprovals?: string[];
+  isAdjustment?: boolean;
+  reversalOfVoucherId?: string;
+  auditReason?: string;
   lines: AccountingJournalLine[];
 };
 
@@ -39,7 +55,27 @@ const ALLOWED_SOURCE_MODULES = new Set([
   'manual_journal',
 ]);
 
-export function validateAccountingSourceEvent(value: unknown): PostingValidation {
+/**
+ * Check if a calendar date falls within an explicitly locked accounting period.
+ */
+export function isAccountingDateLocked(
+  accountingDate: string,
+  periods: AccountingPeriod[] = []
+): { isLocked: boolean; lockedPeriod?: AccountingPeriod } {
+  if (!accountingDate || !periods.length) return { isLocked: false };
+  const locked = periods.find(
+    (p) => p.isLocked && accountingDate >= p.startDate && accountingDate <= p.endDate
+  );
+  return {
+    isLocked: Boolean(locked),
+    lockedPeriod: locked,
+  };
+}
+
+export function validateAccountingSourceEvent(
+  value: unknown,
+  options?: { lockedPeriods?: AccountingPeriod[] }
+): PostingValidation {
   if (!value || typeof value !== 'object') return { ok: false, error: 'Accounting source event is missing or invalid.' };
   const event = value as Partial<AccountingSourceEvent>;
 
@@ -57,6 +93,27 @@ export function validateAccountingSourceEvent(value: unknown): PostingValidation
   if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 || parsedDate.getUTCDate() !== day) {
     return { ok: false, error: 'Accounting date must be a real calendar date.' };
   }
+
+  // Period Locking Enforcement
+  if (options?.lockedPeriods?.length && event.accountingDate) {
+    const { isLocked, lockedPeriod } = isAccountingDateLocked(event.accountingDate, options.lockedPeriods);
+    if (isLocked) {
+      const isAdjustment = event.isAdjustment || event.sourceModule === 'manual_journal';
+      if (!isAdjustment && !event.reversalOfVoucherId) {
+        return {
+          ok: false,
+          error: `Accounting period '${lockedPeriod?.name || event.accountingDate.slice(0, 7)}' is locked. Normal postings are blocked; corrections require an authorized adjustment or reversal voucher.`,
+        };
+      }
+      if (!event.auditReason || event.auditReason.trim().length < 8) {
+        return {
+          ok: false,
+          error: `Postings to locked period '${lockedPeriod?.name || event.accountingDate.slice(0, 7)}' require an explicit audit reason of at least 8 characters.`,
+        };
+      }
+    }
+  }
+
   if (event.status !== 'approved' && event.status !== 'ready_to_post') {
     return { ok: false, error: 'Only an approved source event can be posted.' };
   }

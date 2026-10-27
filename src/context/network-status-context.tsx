@@ -24,11 +24,15 @@ export function NetworkStatusProvider({ children }: { children: ReactNode }) {
   const [wasOffline, setWasOffline] = useState<boolean>(false);
   const [lastOnlineAt, setLastOnlineAt] = useState<Date | null>(() => new Date());
   const [lastOfflineAt, setLastOfflineAt] = useState<Date | null>(null);
+  const isCheckingRef = React.useRef(false);
   const { toast } = useToast();
 
   const handleOnline = useCallback(() => {
-    setIsOnline(true);
-    setLastOnlineAt(new Date());
+    setIsOnline(prev => {
+      if (prev) return prev;
+      setLastOnlineAt(new Date());
+      return true;
+    });
     setWasOffline(prev => {
       if (prev) {
         toast({
@@ -42,9 +46,12 @@ export function NetworkStatusProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const handleOffline = useCallback(() => {
-    setIsOnline(false);
+    setIsOnline(prev => {
+      if (!prev) return prev;
+      setLastOfflineAt(new Date());
+      return false;
+    });
     setWasOffline(true);
-    setLastOfflineAt(new Date());
     toast({
       title: "⚡ Working in Offline Mode",
       description: "Internet disconnected. Local IndexedDB storage active. All records, salaries, and vouchers are saved securely on this device.",
@@ -54,12 +61,15 @@ export function NetworkStatusProvider({ children }: { children: ReactNode }) {
 
   const checkConnection = useCallback(async (): Promise<boolean> => {
     if (typeof window === 'undefined') return true;
+    if (isCheckingRef.current) return isOnline;
+
     if (!navigator.onLine) {
-      setIsOnline(false);
+      setIsOnline(prev => (prev ? false : prev));
       return false;
     }
+
+    isCheckingRef.current = true;
     try {
-      // Lightweight heartbeat ping to favicon/manifest with cache-busting
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3000);
       const res = await fetch(`/manifest.json?_ping=${Date.now()}`, {
@@ -69,13 +79,15 @@ export function NetworkStatusProvider({ children }: { children: ReactNode }) {
       });
       clearTimeout(timeoutId);
       const online = res.ok || res.status === 304;
-      setIsOnline(online);
+      setIsOnline(prev => (prev !== online ? online : prev));
       return online;
     } catch {
-      setIsOnline(false);
+      setIsOnline(prev => (prev ? false : prev));
       return false;
+    } finally {
+      isCheckingRef.current = false;
     }
-  }, []);
+  }, [isOnline]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -96,16 +108,19 @@ export function NetworkStatusProvider({ children }: { children: ReactNode }) {
     };
   }, [handleOnline, handleOffline, checkConnection]);
 
+  const contextValue = React.useMemo<NetworkStatusContextType>(
+    () => ({
+      isOnline,
+      wasOffline,
+      lastOnlineAt,
+      lastOfflineAt,
+      checkConnection,
+    }),
+    [isOnline, wasOffline, lastOnlineAt, lastOfflineAt, checkConnection]
+  );
+
   return (
-    <NetworkStatusContext.Provider
-      value={{
-        isOnline,
-        wasOffline,
-        lastOnlineAt,
-        lastOfflineAt,
-        checkConnection,
-      }}
-    >
+    <NetworkStatusContext.Provider value={contextValue}>
       {children}
     </NetworkStatusContext.Provider>
   );

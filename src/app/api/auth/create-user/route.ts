@@ -324,7 +324,7 @@ export async function POST(req: Request) {
           email: cleanEmail,
           role: targetRole,
           designation: designation,
-          branchId: finalBranchId,
+          branchId: finalBranchIdForRequest,
         },
         isExistingUser,
         emailDispatch: emailDispatchResult,

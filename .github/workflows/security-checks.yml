@@ -25,7 +25,7 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Dependency Vulnerability Scan
-        run: npm audit --audit-level=high || true
+        run: npm run audit:gate
 
       - name: Secret Detection
         run: |
@@ -70,10 +70,13 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Run RBAC Authorization Tests
-        run: npm run test:rbac || true
+        run: npm run test:rbac
+
+      - name: Run Accounting Integration Tests
+        run: npm run test:accounting
 
       - name: TypeScript Type Check
-        run: npm run typecheck || true
+        run: npm run typecheck
 
   firestore-rules-test:
     name: Firestore Rules Tests
@@ -83,19 +86,17 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Validate Firestore Rules Syntax
-        run: |
-          echo "Validating Firestore security rules..."
-          if [ -f sgpcledger/firestore.rules ]; then
-            echo "Firestore rules file found."
-            if grep -q "belongsToBranch" sgpcledger/firestore.rules; then
-              echo "Branch isolation function found in rules."
-            else
-              echo "::warning::belongsToBranch helper not found in Firestore rules."
-            fi
-          else
-            echo "::warning::Firestore rules file not found."
-          fi
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Validate Firestore Security Rules & Isolation
+        run: npm run test:rules
 
   production-build:
     name: Production Build & Obfuscation

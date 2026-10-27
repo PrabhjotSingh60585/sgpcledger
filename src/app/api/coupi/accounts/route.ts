@@ -54,8 +54,14 @@ export async function GET(request: Request) {
 
     // Combine remote and local, de-duping by ID or upiId
     const mergedMap = new Map<string, any>();
-    (remoteAccounts || []).forEach(a => mergedMap.set(a.id || a.upiId || a.accountNumber, a));
-    localAccounts.forEach(a => mergedMap.set(a.id || a.upiId || a.accountNumber, { ...(mergedMap.get(a.id || a.upiId || a.accountNumber) || {}), ...a }));
+    (remoteAccounts || []).forEach(a => {
+      const key = String(a.id || a.upiId || a.accountNumber || '').trim();
+      if (key) mergedMap.set(key, a);
+    });
+    localAccounts.forEach(a => {
+      const key = String(a.id || a.upiId || a.accountNumber || '').trim();
+      if (key) mergedMap.set(key, { ...(mergedMap.get(key) || {}), ...a });
+    });
     const accounts = Array.from(mergedMap.values());
 
     // Filter by branch if applicable

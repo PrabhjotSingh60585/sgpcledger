@@ -17,6 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase';
@@ -43,6 +44,10 @@ import {
   Search,
   CheckSquare,
   Square,
+  Calendar,
+  History,
+  Plus,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { Salary, Employee, EarningComponent, DeductionComponent } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -104,6 +109,37 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   currency: 'INR',
   maximumFractionDigits: 0,
 });
+
+function getMonthsInRange(
+  startPeriod: string,
+  endPeriod: string
+): { month: number; year: number; label: string }[] {
+  if (!startPeriod || !endPeriod) return [];
+  const [startYear, startMonth] = startPeriod.split('-').map(Number);
+  const [endYear, endMonth] = endPeriod.split('-').map(Number);
+  if (!startYear || !startMonth || !endYear || !endMonth) return [];
+
+  const list: { month: number; year: number; label: string }[] = [];
+  let curYear = startYear;
+  let curMonth = startMonth;
+
+  while (curYear < endYear || (curYear === endYear && curMonth <= endMonth)) {
+    const d = new Date(curYear, curMonth - 1, 1);
+    list.push({
+      month: curMonth,
+      year: curYear,
+      label: format(d, 'MMMM yyyy'),
+    });
+
+    curMonth++;
+    if (curMonth > 12) {
+      curMonth = 1;
+      curYear++;
+    }
+  }
+
+  return list;
+}
 
 export function ImportSalaryDialog({
   trigger,
@@ -186,13 +222,40 @@ export function ImportSalaryDialog({
   const [month, setMonth] = React.useState<number>(today.getMonth() + 1);
   const [year, setYear] = React.useState<number>(today.getFullYear());
 
-  // Historical Import Mode
+  // Historical Import Mode & Generation Scope ('single' target month vs 'range' multi-month)
   const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(defaultMode === 'historical');
-  // Historical import period filter (YYYY-MM, inclusive).
+  const [historicalPeriodMode, setHistoricalPeriodMode] = React.useState<'single' | 'range'>(
+    defaultMode === 'historical' ? 'range' : 'single'
+  );
+  // Default start period is 12 months ago for convenient multi-month salary archives
+  const defaultStartPeriod = `${today.getFullYear() - 1}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   const currentPeriod = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-  const [historyStartPeriod, setHistoryStartPeriod] = React.useState<string>('1990-01');
+  const [historyStartPeriod, setHistoryStartPeriod] = React.useState<string>(defaultStartPeriod);
   const [historyEndPeriod, setHistoryEndPeriod] = React.useState<string>(currentPeriod);
+  const [defaultIncrement, setDefaultIncrement] = React.useState<number>(0);
 
+  const isMultiMonth = isHistoricalMode && historicalPeriodMode === 'range';
+  const multiMonths = React.useMemo(() => {
+    return isMultiMonth
+      ? getMonthsInRange(historyStartPeriod, historyEndPeriod)
+      : [{ month, year, label: format(new Date(year, month - 1, 1), 'MMMM yyyy') }];
+  }, [isMultiMonth, historyStartPeriod, historyEndPeriod, month, year]);
+
+  const calculatedRowCount = filteredStaff.length * multiMonths.length;
+
+  const setQuickRange = (monthsBack: number) => {
+    const now = new Date();
+    const endStr = format(now, 'yyyy-MM');
+    const startDate = new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 1);
+    const startStr = format(startDate, 'yyyy-MM');
+    setHistoryStartPeriod(startStr);
+    setHistoryEndPeriod(endStr);
+  };
+
+  const setFiscalYearRange = (startYear: number) => {
+    setHistoryStartPeriod(`${startYear}-04`);
+    setHistoryEndPeriod(`${startYear + 1}-03`);
+  };
 
   // Configuration options
   const [autoCalculateMissing, setAutoCalculateMissing] = React.useState<boolean>(true);
@@ -243,55 +306,148 @@ export function ImportSalaryDialog({
     });
   };
 
-  // Inline attendance corrections recalculate payable days and salary before import.
-  const handleAttendanceEdit = (rowIndex: number, field: 'breakDays' | 'lwp', value: number) => {
+  // Editable fields updater: recalculates effective base, prorated salary, statutory components, and net pay
+  const handleRowFieldEdit = (
+    rowIndex: number,
+    field:
+      | 'increment'
+      | 'breakDays'
+      | 'lwp'
+      | 'baseAmount'
+      | 'epfDeduction'
+      | 'esiDeduction'
+      | 'tdsDeduction'
+      | 'professionalTax'
+      | 'recovery'
+      | 'otherDeductions',
+    value: number
+  ) => {
     const safeValue = Math.max(0, Number.isFinite(value) ? value : 0);
-    setParsedRows((previous) => previous.map((row) => {
-      if (row.rowIndex !== rowIndex) return row;
+    setParsedRows((previous) =>
+      previous.map((row) => {
+        if (row.rowIndex !== rowIndex) return row;
 
-      const breakDays = field === 'breakDays' ? safeValue : Math.max(0, Number(row.breakDays) || 0);
-      const lwp = field === 'lwp' ? safeValue : Math.max(0, Number(row.lwp) || 0);
-      const totalDays = Math.max(0, Number(row.totalDays) || 0);
-      const payableDays = Math.max(0, Math.min(totalDays, totalDays - breakDays - lwp));
-      const effectiveBase = (Number(row.baseAmount) || 0) + (Number(row.increment) || 0);
-      const proratedBasic = row.calculationSource === 'Daily Wage'
-        ? Math.round(effectiveBase * payableDays)
-        : totalDays > 0 ? Math.round((effectiveBase / totalDays) * payableDays) : 0;
+        const baseAmount = field === 'baseAmount' ? safeValue : Number(row.baseAmount) || 0;
+        const increment = field === 'increment' ? safeValue : Number(row.increment) || 0;
+        const breakDays = field === 'breakDays' ? safeValue : Math.max(0, Number(row.breakDays) || 0);
+        const lwp = field === 'lwp' ? safeValue : Math.max(0, Number(row.lwp) || 0);
+        const totalDays = Math.max(0, Number(row.totalDays) || 0);
+        const payableDays = Math.max(0, Math.min(totalDays, totalDays - breakDays - lwp));
+        const effectiveBase = baseAmount + increment;
 
-      let employerEpf = Number(row.employerEpf) || 0;
-      let epfDeduction = Number(row.epfDeduction) || 0;
-      let employerEsi = Number(row.employerEsi) || 0;
-      let esiDeduction = Number(row.esiDeduction) || 0;
-      if (autoCalculateMissing && row.calculationSource !== 'Monthly Rent') {
-        if (employerEpf === 0 && epfDeduction === 0 && proratedBasic > 0) {
-          employerEpf = proratedBasic >= 15000 ? 1800 : Math.round(Math.min(proratedBasic, 15000) * 0.12);
-          epfDeduction = employerEpf;
+        const proratedBasic =
+          row.calculationSource === 'Daily Wage'
+            ? Math.round(effectiveBase * payableDays)
+            : totalDays > 0
+            ? Math.round((effectiveBase / totalDays) * payableDays)
+            : 0;
+
+        let employerEpf = Number(row.employerEpf) || 0;
+        let epfDeduction = field === 'epfDeduction' ? safeValue : Number(row.epfDeduction) || 0;
+        let employerEsi = Number(row.employerEsi) || 0;
+        let esiDeduction = field === 'esiDeduction' ? safeValue : Number(row.esiDeduction) || 0;
+        let tdsDeduction = field === 'tdsDeduction' ? safeValue : Number(row.tdsDeduction) || 0;
+        let professionalTax = field === 'professionalTax' ? safeValue : Number(row.professionalTax) || 0;
+        let recovery = field === 'recovery' ? safeValue : Number(row.recovery) || 0;
+        let otherDeductions = field === 'otherDeductions' ? safeValue : Number(row.otherDeductions) || 0;
+
+        if (autoCalculateMissing && row.calculationSource !== 'Monthly Rent') {
+          if (employerEpf === 0 && field !== 'epfDeduction' && epfDeduction === 0 && proratedBasic > 0) {
+            employerEpf = proratedBasic >= 15000 ? 1800 : Math.round(Math.min(proratedBasic, 15000) * 0.12);
+            epfDeduction = employerEpf;
+          }
+          if (employerEsi === 0 && field !== 'esiDeduction' && esiDeduction === 0 && proratedBasic > 0 && proratedBasic <= 21000) {
+            employerEsi = Math.round(proratedBasic * 0.0325);
+            esiDeduction = Math.round(proratedBasic * 0.0075);
+          }
         }
-        if (employerEsi === 0 && esiDeduction === 0 && proratedBasic > 0 && proratedBasic <= 21000) {
-          employerEsi = Math.round(proratedBasic * 0.0075);
-          esiDeduction = employerEsi;
-        }
+
+        const grossSalary = Math.round(
+          proratedBasic +
+            employerEpf +
+            employerEsi +
+            (row.hra || 0) +
+            (row.da || 0) +
+            (row.medicalAllowance || 0) +
+            (row.otherAllowances || 0)
+        );
+        const totalDeductions = Math.round(
+          epfDeduction + esiDeduction + tdsDeduction + professionalTax + recovery + otherDeductions
+        );
+        const netSalary = Math.round(grossSalary - totalDeductions);
+
+        return {
+          ...row,
+          baseAmount,
+          increment,
+          breakDays,
+          lwp,
+          payableDays,
+          proratedBasic,
+          employerEpf,
+          epfDeduction,
+          employerEsi,
+          esiDeduction,
+          tdsDeduction,
+          professionalTax,
+          recovery,
+          otherDeductions,
+          grossSalary,
+          totalDeductions,
+          netSalary,
+        };
+      })
+    );
+  };
+
+  // Backward-compatible alias for attendance break / lwp edits
+  const handleAttendanceEdit = (rowIndex: number, field: 'breakDays' | 'lwp', value: number) => {
+    handleRowFieldEdit(rowIndex, field, value);
+  };
+
+  // Append next month row on the fly for an employee dossier
+  const handleAddNextMonthRow = (forRowIndex?: number) => {
+    setParsedRows((prev) => {
+      if (prev.length === 0) return prev;
+      const refRow = forRowIndex !== undefined ? prev.find((r) => r.rowIndex === forRowIndex) || prev[prev.length - 1] : prev[prev.length - 1];
+      const curM = refRow.rowMonth || month;
+      const curY = refRow.rowYear || year;
+      let nextM = curM + 1;
+      let nextY = curY;
+      if (nextM > 12) {
+        nextM = 1;
+        nextY += 1;
       }
+      const daysInNextMonth = new Date(nextY, nextM, 0).getDate();
+      const effectiveBase = (refRow.baseAmount || 0) + (refRow.increment || 0);
+      const prorated = refRow.calculationSource === 'Daily Wage' ? effectiveBase * daysInNextMonth : effectiveBase;
+      const epf = refRow.employerEpf || 0;
+      const esi = refRow.employerEsi || 0;
+      const gross = prorated + epf + esi;
+      const ded = (refRow.epfDeduction || 0) + (refRow.esiDeduction || 0) + (refRow.tdsDeduction || 0) + (refRow.otherDeductions || 0);
+      const net = gross - ded;
 
-      const grossSalary = Math.round(proratedBasic + employerEpf + employerEsi + row.hra + row.da + row.medicalAllowance + row.otherAllowances);
-      const totalDeductions = Math.round(epfDeduction + esiDeduction + row.tdsDeduction + row.professionalTax + row.recovery + row.otherDeductions);
-      const netSalary = Math.round(grossSalary - totalDeductions);
-
-      return {
-        ...row,
-        breakDays,
-        lwp,
-        payableDays,
-        proratedBasic,
-        employerEpf,
-        epfDeduction,
-        employerEsi,
-        esiDeduction,
-        grossSalary,
-        totalDeductions,
-        netSalary,
+      const newRow: ParsedSalaryRow = {
+        ...refRow,
+        rowIndex: Math.max(...prev.map((r) => r.rowIndex)) + 1,
+        rowMonth: nextM,
+        rowYear: nextY,
+        totalDays: daysInNextMonth,
+        payableDays: daysInNextMonth,
+        breakDays: 0,
+        lwp: 0,
+        proratedBasic: prorated,
+        grossSalary: gross,
+        totalDeductions: ded,
+        netSalary: net,
+        description: `Historical Salary: ${format(new Date(nextY, nextM - 1), 'MMMM yyyy')}`,
       };
-    }));
+      return [...prev, newRow];
+    });
+    toast({
+      title: 'Month Row Added',
+      description: 'Appended subsequent month record for employee dossier review.',
+    });
   };
 
   const handleSelectMatchedOnly = () => {
@@ -731,7 +887,19 @@ export function ImportSalaryDialog({
 
   // Download Sample Template with Real Working Excel Formulas and Dynamic Applied Structure Columns
   const handleDownloadSample = () => {
-    const totalDays = new Date(year, month, 0).getDate();
+    const isMultiMonth = isHistoricalMode && historicalPeriodMode === 'range';
+    const periods = isMultiMonth
+      ? getMonthsInRange(historyStartPeriod, historyEndPeriod)
+      : [{ month, year, label: format(new Date(year, month - 1, 1), 'MMMM yyyy') }];
+
+    if (periods.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Date Range',
+        description: 'Please select a valid month range for previous records.',
+      });
+      return;
+    }
 
     // Export staff as per selected group and contract filter
     const staffToExport =
@@ -891,6 +1059,14 @@ export function ImportSalaryDialog({
     const activeCols: ColDef[] = [
       { id: 'sr', header: 'SR.', width: 6 },
       { id: 'name', header: 'STAFF NAME*', width: 26 },
+    ];
+    if (isHistoricalMode || isMultiMonth) {
+      activeCols.push(
+        { id: 'year', header: 'YEAR*', width: 10 },
+        { id: 'month', header: 'MONTH*', width: 14 }
+      );
+    }
+    activeCols.push(
       { id: 'designation', header: 'DESIGNATION*', width: 20 },
       { id: 'group', header: 'DEPARTMENT / GROUP', width: 22 },
       { id: 'contract', header: 'CONTRACT TYPE*', width: 18 },
@@ -903,8 +1079,8 @@ export function ImportSalaryDialog({
       { id: 'breakDays', header: 'BREAK DAYS', width: 12 },
       { id: 'lwp', header: 'LWP', width: 8 },
       { id: 'payableDays', header: 'PAYABLE DAYS*', width: 15 },
-      { id: 'prorated', header: 'PRORATED SALARY', width: 18 },
-    ];
+      { id: 'prorated', header: 'PRORATED SALARY', width: 18 }
+    );
 
     // Conditional Earnings
     if (hasEmployerEpf) {
@@ -969,185 +1145,115 @@ export function ImportSalaryDialog({
 
     const dataRows: any[] = [];
 
-    if (staffToExport.length > 0) {
-      staffToExport.forEach((emp, i) => {
-        const r = i + 2; // Excel row index (1-based, headers at row 1)
-        const base = Math.round(Number(emp.amount) || 25000);
-        const isDailyWage = emp.calculationSource === 'Daily Wage';
-        const isRent = emp.calculationSource === 'Monthly Rent';
-        const isContractor =
-          emp.contractType?.toLowerCase().includes('contract') ||
-          emp.contractType?.toLowerCase().includes('adhoc');
+    if (step === 'preview' && parsedRows.length > 0) {
+      parsedRows.forEach((row, i) => {
+        const r = dataRows.length + 2; // Excel row index (1-based, headers at row 1)
+        const base = Math.round(Number(row.baseAmount) || 0);
+        const inc = Math.round(Number(row.increment) || 0);
+        const totalDays = Number(row.totalDays) || 30;
+        const rowYear = row.rowYear || year;
+        const rowMonth = row.rowMonth || month;
+        const rowMonthName = format(new Date(rowYear, rowMonth - 1, 1), 'MMMM');
+        const isRent = row.calculationSource === 'Monthly Rent';
+        const isDailyWage = row.calculationSource === 'Daily Wage';
 
-        const struct = activeStructures.find((s) => s.id === emp.salaryStructureId);
-
-        // Precalculated initial values
-        const proratedInitial = isDailyWage ? base * totalDays : base;
-        const epfInitial =
-          !isRent && base > 0
-            ? Math.round(Math.min(base, 15000) * 0.12)
-            : 0;
-        // Employer ESI at 3.25%
-        const esiInitial =
-          !isRent && base <= 21000 ? Math.round(base * 0.0325) : 0;
-
-        // Structure earning values
-        let hraInitial = 0;
-        if (hasHra && struct) {
-          const c = (struct.earnings || []).find((e) => e.name.toLowerCase().includes('hra'));
-          if (c && c.isApplicable !== false) {
-            hraInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
-          }
-        }
-
-        let daInitial = 0;
-        if (hasDa && struct) {
-          const c = (struct.earnings || []).find((e) => e.name.toLowerCase().includes('da'));
-          if (c && c.isApplicable !== false) {
-            daInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
-          }
-        }
-
-        let medicalInitial = 0;
-        if (hasMedical && struct) {
-          const c = (struct.earnings || []).find((e) => e.name.toLowerCase().includes('medical'));
-          if (c && c.isApplicable !== false) {
-            medicalInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
-          }
-        }
-
-        let otherAllowancesInitial = 0;
-        if (hasOtherAllowances && struct) {
-          const c = (struct.earnings || []).find(
-            (e) =>
-              !['employer epf', 'employer esi', 'hra', 'da', 'medical', 'basic salary'].some((k) =>
-                e.name.toLowerCase().includes(k)
-              ) && e.isApplicable !== false
-          );
-          if (c) {
-            otherAllowancesInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
-          }
-        }
-
-        const grossInitial =
-          proratedInitial +
-          epfInitial +
-          esiInitial +
-          hraInitial +
-          daInitial +
-          medicalInitial +
-          otherAllowancesInitial;
-
-        const empEpfInitial = epfInitial;
-        // Employee ESI at 0.75%
-        const empEsiInitial =
-          !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
-        const tdsInitial = isRent ? Math.round(base * 0.01) : 0;
-        const empAdvInfo = findActiveAdvancesForEmployee(emp, advances || []);
-        const recoveryInitial =
-          empAdvInfo.outstandingBalance > 0
-            ? Math.min(empAdvInfo.outstandingBalance, Math.round(proratedInitial * 0.5))
-            : 0;
-        const totalDedInitial = empEpfInitial + empEsiInitial + tdsInitial + recoveryInitial;
-        const netInitial = grossInitial - totalDedInitial;
-
-        // Build the row cell by cell according to activeCols
         const rowCells: any[] = [];
-
         activeCols.forEach((col) => {
           switch (col.id) {
             case 'sr':
-              rowCells.push(emp.srNo || i + 1);
+              rowCells.push(row.srNo || i + 1);
               break;
             case 'name':
-              rowCells.push(emp.name);
+              rowCells.push(row.name);
+              break;
+            case 'year':
+              rowCells.push(rowYear);
+              break;
+            case 'month':
+              rowCells.push(rowMonthName);
               break;
             case 'designation':
-              rowCells.push(emp.designation || 'Staff');
+              rowCells.push(row.designation || 'Staff');
               break;
             case 'group':
-              rowCells.push(getGroupName(emp.groupId));
+              rowCells.push(row.groupName || '');
               break;
             case 'contract':
-              rowCells.push(emp.contractType || 'Regular');
+              rowCells.push(row.contractType || 'Regular');
               break;
             case 'contractUpto':
-              rowCells.push(
-                emp.endOfContractDate ||
-                emp.contractEndDate ||
-                (emp.contractType === '89 Days' ? '89 Days Upto' : '-') ||
-                '-'
-              );
+              rowCells.push(row.contractUpto || '-');
               break;
             case 'base':
               rowCells.push(base);
               break;
             case 'increment':
-              rowCells.push(0);
+              rowCells.push(inc);
               break;
             case 'totalDays':
               rowCells.push(totalDays);
               break;
             case 'cl':
-              rowCells.push(0);
+              rowCells.push(row.cl || 0);
               break;
             case 'ml':
-              rowCells.push(0);
+              rowCells.push(row.ml || 0);
               break;
             case 'breakDays':
-              rowCells.push(0);
+              rowCells.push(row.breakDays || 0);
               break;
             case 'lwp':
-              rowCells.push(0);
+              rowCells.push(row.lwp || 0);
               break;
             case 'payableDays':
-              // Payable Days formula: Total Days - Break Days - LWP
               rowCells.push({
                 t: 'n',
                 f: `MAX(0, ${colRef('totalDays', r)}-${colRef('breakDays', r)}-${colRef('lwp', r)})`,
-                v: totalDays,
+                v: row.payableDays,
               });
               break;
             case 'prorated':
-              // Prorated Salary formula
               rowCells.push({
                 t: 'n',
                 f: isDailyWage
                   ? `ROUND((${colRef('base', r)}+${colRef('increment', r)})*${colRef('payableDays', r)}, 0)`
                   : `ROUND((${colRef('base', r)}+${colRef('increment', r)})*(${colRef('payableDays', r)}/${colRef('totalDays', r)}), 0)`,
-                v: proratedInitial,
+                v: row.proratedBasic,
               });
               break;
             case 'employerEpf':
               rowCells.push({
                 t: 'n',
                 f: isRent
-                  ? `0`
+                  ? '0'
+                  : row.employerEpf > 0
+                  ? `${row.employerEpf}`
                   : `IF(${colRef('base', r)}>=15000, 1800, ROUND(${colRef('prorated', r)}*0.12, 0))`,
-                v: epfInitial,
+                v: row.employerEpf,
               });
               break;
             case 'employerEsi':
-              // Employer ESI at 3.25%
               rowCells.push({
                 t: 'n',
-                f: isRent || base > 21000
-                  ? `0`
+                f: isRent
+                  ? '0'
+                  : row.employerEsi > 0
+                  ? `${row.employerEsi}`
                   : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
-                v: esiInitial,
+                v: row.employerEsi,
               });
               break;
             case 'hra':
-              rowCells.push(hraInitial);
+              rowCells.push(row.hra || 0);
               break;
             case 'da':
-              rowCells.push(daInitial);
+              rowCells.push(row.da || 0);
               break;
             case 'medical':
-              rowCells.push(medicalInitial);
+              rowCells.push(row.medicalAllowance || 0);
               break;
             case 'otherAllowances':
-              rowCells.push(otherAllowancesInitial);
+              rowCells.push(row.otherAllowances || 0);
               break;
             case 'gross': {
               const firstEarningCol = colRef('prorated', r);
@@ -1155,7 +1261,7 @@ export function ImportSalaryDialog({
               rowCells.push({
                 t: 'n',
                 f: `SUM(${firstEarningCol}:${lastEarningCol})`,
-                v: grossInitial,
+                v: row.grossSalary,
               });
               break;
             }
@@ -1163,67 +1269,43 @@ export function ImportSalaryDialog({
               rowCells.push({
                 t: 'n',
                 f: isRent
-                  ? `0`
-                  : hasEmployerEpf
-                  ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}, 0)`
-                  : `IF(${colRef('base', r)}>=15000, 1800, ROUND(${colRef('prorated', r)}*0.12, 0))`,
-                v: empEpfInitial,
+                  ? '0'
+                  : row.epfDeduction > 0
+                  ? `${row.epfDeduction}`
+                  : `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}, 0)`,
+                v: row.epfDeduction,
               });
               break;
             case 'employeeEsi':
-              // Employee ESI at 0.75%
               rowCells.push({
                 t: 'n',
-                f: isRent || base > 21000
-                  ? `0`
-                  : hasEmployerEsi
-                  ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`
+                f: isRent
+                  ? '0'
+                  : row.esiDeduction > 0
+                  ? `${row.esiDeduction}`
                   : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
-                v: empEsiInitial,
+                v: row.esiDeduction,
               });
               break;
             case 'tds':
-              rowCells.push(
-                isRent
-                  ? {
-                      t: 'n',
-                      f: `ROUND(${colRef('prorated', r)}*0.01, 0)`,
-                      v: tdsInitial,
-                    }
-                  : 0
-              );
+              rowCells.push(row.tdsDeduction || 0);
               break;
             case 'professionalTax':
-              rowCells.push(0);
+              rowCells.push(row.professionalTax || 0);
               break;
-            case 'recovery': {
-              const advInfo = findActiveAdvancesForEmployee(emp, advances || []);
-              if (advInfo.outstandingBalance > 0) {
-                const suggestedInstallment = Math.min(
-                  advInfo.outstandingBalance,
-                  Math.round(proratedInitial * 0.5)
-                );
-                rowCells.push({
-                  t: 'n',
-                  f: `MIN(${advInfo.outstandingBalance}, ROUND(${colRef('prorated', r)}*0.5, 0))`,
-                  v: suggestedInstallment,
-                });
-              } else {
-                rowCells.push(0);
-              }
+            case 'recovery':
+              rowCells.push(row.recovery || 0);
               break;
-            }
             case 'otherDeductions':
-              rowCells.push(0);
+              rowCells.push(row.otherDeductions || 0);
               break;
             case 'totalDeductions': {
-              // Formula: Always SUM from first deduction column to last deduction column
               const firstDedCol = getColLetter(grossIdx + 1) + r;
               const lastDedCol = getColLetter(totDedIdx - 1) + r;
               rowCells.push({
                 t: 'n',
                 f: `SUM(${firstDedCol}:${lastDedCol})`,
-                v: totalDedInitial,
+                v: row.totalDeductions,
               });
               break;
             }
@@ -1231,24 +1313,307 @@ export function ImportSalaryDialog({
               rowCells.push({
                 t: 'n',
                 f: `${colRef('gross', r)}-${colRef('totalDeductions', r)}`,
-                v: netInitial,
+                v: row.netSalary,
               });
               break;
             case 'remarks':
-              rowCells.push(
-                `Contract: ${emp.contractType || 'Regular'}${
-                  emp.endOfContractDate ? ` (Upto: ${emp.endOfContractDate})` : ''
-                } (${emp.calculationSource || 'Basic Salary'})${
-                  struct ? ` [Structure: ${struct.name}]` : ''
-                }`
-              );
+              rowCells.push(row.description || `Historical Salary: ${rowMonthName} ${rowYear}`);
               break;
             default:
               rowCells.push('');
           }
         });
-
         dataRows.push(rowCells);
+      });
+    } else if (staffToExport.length > 0) {
+      periods.forEach((period) => {
+        const totalDays = new Date(period.year, period.month, 0).getDate();
+        const periodMonthName = format(new Date(period.year, period.month - 1, 1), 'MMMM');
+
+        staffToExport.forEach((emp, i) => {
+          const r = dataRows.length + 2; // Excel row index (1-based, headers at row 1)
+          const base = Math.round(Number(emp.amount) || 25000);
+          const inc = defaultIncrement || 0;
+          const isDailyWage = emp.calculationSource === 'Daily Wage';
+          const isRent = emp.calculationSource === 'Monthly Rent';
+
+          const struct = activeStructures.find((s) => s.id === emp.salaryStructureId);
+
+          // Precalculated initial values
+          const proratedInitial = isDailyWage ? (base + inc) * totalDays : (base + inc);
+          const epfInitial =
+            !isRent && base > 0
+              ? Math.round(Math.min(base, 15000) * 0.12)
+              : 0;
+          // Employer ESI at 3.25%
+          const esiInitial =
+            !isRent && base <= 21000 ? Math.round(base * 0.0325) : 0;
+
+          // Structure earning values
+          let hraInitial = 0;
+          if (hasHra && struct) {
+            const c = (struct.earnings || []).find((e) => e.name.toLowerCase().includes('hra'));
+            if (c && c.isApplicable !== false) {
+              hraInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
+            }
+          }
+
+          let daInitial = 0;
+          if (hasDa && struct) {
+            const c = (struct.earnings || []).find((e) => e.name.toLowerCase().includes('da'));
+            if (c && c.isApplicable !== false) {
+              daInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
+            }
+          }
+
+          let medicalInitial = 0;
+          if (hasMedical && struct) {
+            const c = (struct.earnings || []).find((e) => e.name.toLowerCase().includes('medical'));
+            if (c && c.isApplicable !== false) {
+              medicalInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
+            }
+          }
+
+          let otherAllowancesInitial = 0;
+          if (hasOtherAllowances && struct) {
+            const c = (struct.earnings || []).find(
+              (e) =>
+                !['employer epf', 'employer esi', 'hra', 'da', 'medical', 'basic salary'].some((k) =>
+                  e.name.toLowerCase().includes(k)
+                ) && e.isApplicable !== false
+            );
+            if (c) {
+              otherAllowancesInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
+            }
+          }
+
+          const grossInitial =
+            proratedInitial +
+            epfInitial +
+            esiInitial +
+            hraInitial +
+            daInitial +
+            medicalInitial +
+            otherAllowancesInitial;
+
+          const empEpfInitial = epfInitial;
+          // Employee ESI at 0.75%
+          const empEsiInitial =
+            !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
+          const tdsInitial = isRent ? Math.round(base * 0.01) : 0;
+          const empAdvInfo = findActiveAdvancesForEmployee(emp, advances || []);
+          const recoveryInitial =
+            empAdvInfo.outstandingBalance > 0
+              ? Math.min(empAdvInfo.outstandingBalance, Math.round(proratedInitial * 0.5))
+              : 0;
+          const totalDedInitial = empEpfInitial + empEsiInitial + tdsInitial + recoveryInitial;
+          const netInitial = grossInitial - totalDedInitial;
+
+          // Build the row cell by cell according to activeCols
+          const rowCells: any[] = [];
+
+          activeCols.forEach((col) => {
+            switch (col.id) {
+              case 'sr':
+                rowCells.push(emp.srNo || i + 1);
+                break;
+              case 'name':
+                rowCells.push(emp.name);
+                break;
+              case 'year':
+                rowCells.push(period.year);
+                break;
+              case 'month':
+                rowCells.push(periodMonthName);
+                break;
+              case 'designation':
+                rowCells.push(emp.designation || 'Staff');
+                break;
+              case 'group':
+                rowCells.push(getGroupName(emp.groupId));
+                break;
+              case 'contract':
+                rowCells.push(emp.contractType || 'Regular');
+                break;
+              case 'contractUpto':
+                rowCells.push(
+                  emp.endOfContractDate ||
+                  emp.contractEndDate ||
+                  (emp.contractType === '89 Days' ? '89 Days Upto' : '-') ||
+                  '-'
+                );
+                break;
+              case 'base':
+                rowCells.push(base);
+                break;
+              case 'increment':
+                rowCells.push(inc);
+                break;
+              case 'totalDays':
+                rowCells.push(totalDays);
+                break;
+              case 'cl':
+                rowCells.push(0);
+                break;
+              case 'ml':
+                rowCells.push(0);
+                break;
+              case 'breakDays':
+                rowCells.push(0);
+                break;
+              case 'lwp':
+                rowCells.push(0);
+                break;
+              case 'payableDays':
+                // Payable Days formula: Total Days - Break Days - LWP
+                rowCells.push({
+                  t: 'n',
+                  f: `MAX(0, ${colRef('totalDays', r)}-${colRef('breakDays', r)}-${colRef('lwp', r)})`,
+                  v: totalDays,
+                });
+                break;
+              case 'prorated':
+                // Prorated Salary formula
+                rowCells.push({
+                  t: 'n',
+                  f: isDailyWage
+                    ? `ROUND((${colRef('base', r)}+${colRef('increment', r)})*${colRef('payableDays', r)}, 0)`
+                    : `ROUND((${colRef('base', r)}+${colRef('increment', r)})*(${colRef('payableDays', r)}/${colRef('totalDays', r)}), 0)`,
+                  v: proratedInitial,
+                });
+                break;
+              case 'employerEpf':
+                rowCells.push({
+                  t: 'n',
+                  f: isRent
+                    ? `0`
+                    : `IF(${colRef('base', r)}>=15000, 1800, ROUND(${colRef('prorated', r)}*0.12, 0))`,
+                  v: epfInitial,
+                });
+                break;
+              case 'employerEsi':
+                // Employer ESI at 3.25%
+                rowCells.push({
+                  t: 'n',
+                  f: isRent || base > 21000
+                    ? `0`
+                    : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
+                  v: esiInitial,
+                });
+                break;
+              case 'hra':
+                rowCells.push(hraInitial);
+                break;
+              case 'da':
+                rowCells.push(daInitial);
+                break;
+              case 'medical':
+                rowCells.push(medicalInitial);
+                break;
+              case 'otherAllowances':
+                rowCells.push(otherAllowancesInitial);
+                break;
+              case 'gross': {
+                const firstEarningCol = colRef('prorated', r);
+                const lastEarningCol = getColLetter(grossIdx - 1) + r;
+                rowCells.push({
+                  t: 'n',
+                  f: `SUM(${firstEarningCol}:${lastEarningCol})`,
+                  v: grossInitial,
+                });
+                break;
+              }
+              case 'employeeEpf':
+                rowCells.push({
+                  t: 'n',
+                  f: isRent
+                    ? `0`
+                    : hasEmployerEpf
+                    ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}, 0)`
+                    : `IF(${colRef('base', r)}>=15000, 1800, ROUND(${colRef('prorated', r)}*0.12, 0))`,
+                  v: empEpfInitial,
+                });
+                break;
+              case 'employeeEsi':
+                // Employee ESI at 0.75%
+                rowCells.push({
+                  t: 'n',
+                  f: isRent || base > 21000
+                    ? `0`
+                    : hasEmployerEsi
+                    ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`
+                    : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
+                  v: empEsiInitial,
+                });
+                break;
+              case 'tds':
+                rowCells.push(
+                  isRent
+                    ? {
+                        t: 'n',
+                        f: `ROUND(${colRef('prorated', r)}*0.01, 0)`,
+                        v: tdsInitial,
+                      }
+                    : 0
+                );
+                break;
+              case 'professionalTax':
+                rowCells.push(0);
+                break;
+              case 'recovery': {
+                const advInfo = findActiveAdvancesForEmployee(emp, advances || []);
+                if (advInfo.outstandingBalance > 0) {
+                  const suggestedInstallment = Math.min(
+                    advInfo.outstandingBalance,
+                    Math.round(proratedInitial * 0.5)
+                  );
+                  rowCells.push({
+                    t: 'n',
+                    f: `MIN(${advInfo.outstandingBalance}, ROUND(${colRef('prorated', r)}*0.5, 0))`,
+                    v: suggestedInstallment,
+                  });
+                } else {
+                  rowCells.push(0);
+                }
+                break;
+              }
+              case 'otherDeductions':
+                rowCells.push(0);
+                break;
+              case 'totalDeductions': {
+                // Formula: Always SUM from first deduction column to last deduction column
+                const firstDedCol = getColLetter(grossIdx + 1) + r;
+                const lastDedCol = getColLetter(totDedIdx - 1) + r;
+                rowCells.push({
+                  t: 'n',
+                  f: `SUM(${firstDedCol}:${lastDedCol})`,
+                  v: totalDedInitial,
+                });
+                break;
+              }
+              case 'net':
+                rowCells.push({
+                  t: 'n',
+                  f: `${colRef('gross', r)}-${colRef('totalDeductions', r)}`,
+                  v: netInitial,
+                });
+                break;
+              case 'remarks':
+                rowCells.push(
+                  `Period: ${periodMonthName} ${period.year} | Contract: ${emp.contractType || 'Regular'}${
+                    emp.endOfContractDate ? ` (Upto: ${emp.endOfContractDate})` : ''
+                  } (${emp.calculationSource || 'Basic Salary'})${
+                    struct ? ` [Structure: ${struct.name}]` : ''
+                  }`
+                );
+                break;
+              default:
+                rowCells.push('');
+            }
+          });
+
+          dataRows.push(rowCells);
+        });
       });
     } else {
       // Fallback sample row with live formulas
@@ -1266,13 +1631,15 @@ export function ImportSalaryDialog({
         switch (col.id) {
           case 'sr': dummyRow.push(1); break;
           case 'name': dummyRow.push('Bhai Gurdas Singh'); break;
+          case 'year': dummyRow.push(year); break;
+          case 'month': dummyRow.push(format(new Date(year, month - 1, 1), 'MMMM')); break;
           case 'designation': dummyRow.push('P.R.T.'); break;
           case 'group': dummyRow.push('Teaching Staff'); break;
           case 'contract': dummyRow.push('89 Days'); break;
           case 'contractUpto': dummyRow.push('89 Days Upto'); break;
           case 'base': dummyRow.push(dummyBase); break;
           case 'increment': dummyRow.push(0); break;
-          case 'totalDays': dummyRow.push(totalDays); break;
+          case 'totalDays': dummyRow.push(new Date(year, month, 0).getDate()); break;
           case 'cl': dummyRow.push(0); break;
           case 'ml': dummyRow.push(0); break;
           case 'breakDays': dummyRow.push(0); break;
@@ -1281,7 +1648,7 @@ export function ImportSalaryDialog({
             dummyRow.push({
               t: 'n',
               f: `MAX(0, ${colRef('totalDays', r)}-${colRef('breakDays', r)}-${colRef('lwp', r)})`,
-              v: totalDays,
+              v: new Date(year, month, 0).getDate(),
             });
             break;
           case 'prorated':
@@ -1350,11 +1717,15 @@ export function ImportSalaryDialog({
     XLSX.utils.book_append_sheet(wb, ws, 'Salary Sheet');
     const groupSlug = selectedGroupName !== 'All Groups' ? `_${selectedGroupName.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
     const empSlug = selectedEmployeeId !== 'all' && staffToExport.length === 1 ? `_${staffToExport[0].name.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
-    XLSX.writeFile(wb, `Salary_Template_${format(new Date(year, month - 1), 'MMM_yyyy')}${groupSlug}${empSlug}.xlsx`);
+    const periodSlug = isMultiMonth
+      ? `_${historyStartPeriod}_to_${historyEndPeriod}`
+      : `_${format(new Date(year, month - 1), 'MMM_yyyy')}`;
+
+    XLSX.writeFile(wb, `Salary_Template${periodSlug}${groupSlug}${empSlug}.xlsx`);
 
     toast({
-      title: 'Structure-Filtered Template Ready',
-      description: `Downloaded template showing only ${activeCols.length} applied columns for ${staffToExport.length} staff member(s) with live formulas, contract upto, 3.25% Employer ESI, and 0.75% Employee ESI.`,
+      title: isMultiMonth ? 'Historical Multi-Month Template Ready' : 'Structure-Filtered Template Ready',
+      description: `Downloaded template with ${dataRows.length} rows across ${periods.length} month(s) for ${staffToExport.length} staff member(s) with live formulas, Year, Month, Increment, and Deductions.`,
     });
   };
 
@@ -1369,73 +1740,97 @@ export function ImportSalaryDialog({
       return;
     }
 
-    const totalDaysInMonth = new Date(year, month, 0).getDate();
-    const rows: ParsedSalaryRow[] = filteredStaff.map((emp, idx) => {
-      const base = Math.round(Number(emp.amount) || 25000);
-      const isDailyWage = emp.calculationSource === 'Daily Wage';
-      const isRent = emp.calculationSource === 'Monthly Rent';
+    const isMultiMonth = isHistoricalMode && historicalPeriodMode === 'range';
+    const periods = isMultiMonth
+      ? getMonthsInRange(historyStartPeriod, historyEndPeriod)
+      : [{ month, year, label: format(new Date(year, month - 1, 1), 'MMMM yyyy') }];
 
-      const prorated = isDailyWage ? base * totalDaysInMonth : base;
-      const epf = (!isRent && base > 0) ? Math.round(Math.min(base, 15000) * 0.12) : 0;
-      // Employer ESI at 3.25%
-      const esi = (!isRent && base <= 21000) ? Math.round(base * 0.0325) : 0;
-      const gross = prorated + epf + esi;
-      const empEpf = epf;
-      // Employee ESI at 0.75%
-      const empEsi = (!isRent && base <= 21000) ? Math.round(base * 0.0075) : 0;
-      const tds = isRent ? Math.round(base * 0.01) : 0;
-      const totalDed = empEpf + empEsi + tds;
-      const net = gross - totalDed;
+    if (periods.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Date Range',
+        description: 'Please select a valid month range for previous records.',
+      });
+      return;
+    }
 
-      return {
-        rowIndex: idx + 2,
-        srNo: emp.srNo || idx + 1,
-        employeeId: emp.id,
-        name: emp.name,
-        designation: emp.designation,
-        contractType: emp.contractType || 'Regular',
-        contractUpto:
-          emp.endOfContractDate ||
-          emp.contractEndDate ||
-          (emp.contractType === '89 Days' ? '89 Days Upto' : undefined),
-        groupName: getGroupName(emp.groupId),
-        calculationSource: emp.calculationSource || 'Basic Salary',
-        payableDays: totalDaysInMonth,
-        totalDays: totalDaysInMonth,
-        cl: 0,
-        ml: 0,
-        lwp: 0,
-        breakDays: 0,
-        baseAmount: base,
-        increment: 0,
-        proratedBasic: prorated,
-        employerEpf: epf,
-        employerEsi: esi,
-        hra: 0,
-        da: 0,
-        medicalAllowance: 0,
-        otherAllowances: 0,
-        epfDeduction: empEpf,
-        esiDeduction: empEsi,
-        tdsDeduction: tds,
-        professionalTax: 0,
-        recovery: 0,
-        otherDeductions: 0,
-        totalDeductions: totalDed,
-        grossSalary: gross,
-        netSalary: net,
-        description: `Contract: ${emp.contractType || 'Regular'} (${emp.calculationSource || 'Basic Salary'})`,
-        matchedEmployee: emp,
-        isMatched: true,
-        warnings: [],
-      };
+    let nextRowIndex = 2;
+    const rows: ParsedSalaryRow[] = [];
+
+    periods.forEach((p) => {
+      const totalDaysInMonth = new Date(p.year, p.month, 0).getDate();
+
+      filteredStaff.forEach((emp, idx) => {
+        const base = Math.round(Number(emp.amount) || 25000);
+        const inc = defaultIncrement || 0;
+        const effectiveBase = base + inc;
+        const isDailyWage = emp.calculationSource === 'Daily Wage';
+        const isRent = emp.calculationSource === 'Monthly Rent';
+
+        const prorated = isDailyWage ? effectiveBase * totalDaysInMonth : effectiveBase;
+        const epf = (!isRent && base > 0) ? Math.round(Math.min(base, 15000) * 0.12) : 0;
+        // Employer ESI at 3.25%
+        const esi = (!isRent && base <= 21000) ? Math.round(base * 0.0325) : 0;
+        const gross = prorated + epf + esi;
+        const empEpf = epf;
+        // Employee ESI at 0.75%
+        const empEsi = (!isRent && base <= 21000) ? Math.round(base * 0.0075) : 0;
+        const tds = isRent ? Math.round(base * 0.01) : 0;
+        const totalDed = empEpf + empEsi + tds;
+        const net = gross - totalDed;
+
+        rows.push({
+          rowIndex: nextRowIndex++,
+          rowMonth: p.month,
+          rowYear: p.year,
+          srNo: emp.srNo || idx + 1,
+          employeeId: emp.id,
+          name: emp.name,
+          designation: emp.designation,
+          contractType: emp.contractType || 'Regular',
+          contractUpto:
+            emp.endOfContractDate ||
+            emp.contractEndDate ||
+            (emp.contractType === '89 Days' ? '89 Days Upto' : undefined),
+          groupName: getGroupName(emp.groupId),
+          calculationSource: emp.calculationSource || 'Basic Salary',
+          payableDays: totalDaysInMonth,
+          totalDays: totalDaysInMonth,
+          cl: 0,
+          ml: 0,
+          lwp: 0,
+          breakDays: 0,
+          baseAmount: base,
+          increment: inc,
+          proratedBasic: prorated,
+          employerEpf: epf,
+          employerEsi: esi,
+          hra: 0,
+          da: 0,
+          medicalAllowance: 0,
+          otherAllowances: 0,
+          epfDeduction: empEpf,
+          esiDeduction: empEsi,
+          tdsDeduction: tds,
+          professionalTax: 0,
+          recovery: 0,
+          otherDeductions: 0,
+          totalDeductions: totalDed,
+          grossSalary: gross,
+          netSalary: net,
+          description: `Historical Salary: ${p.label} | Contract: ${emp.contractType || 'Regular'}`,
+          matchedEmployee: emp,
+          isMatched: true,
+          warnings: [],
+        });
+      });
     });
 
     setParsedRows(rows);
     setStep('preview');
     toast({
       title: 'Staff Pre-Loaded into Table',
-      description: `Loaded ${rows.length} staff members for ${selectedGroupName}. Live calculated formulas ready for review or commit.`,
+      description: `Loaded ${rows.length} salary record(s) across ${periods.length} month(s) for ${filteredStaff.length} staff member(s). Live calculated formulas ready for review or commit.`,
     });
   };
 
@@ -1451,7 +1846,7 @@ export function ImportSalaryDialog({
     }
 
     const branchId = branchRootId || currentUserProfile?.branchId || currentUser.uid;
-    if (isHistoricalMode && historyStartPeriod > historyEndPeriod) {
+    if (isHistoricalMode && historicalPeriodMode === 'range' && historyStartPeriod > historyEndPeriod) {
       toast({
         variant: 'destructive',
         title: 'Invalid Date Range',
@@ -1462,7 +1857,7 @@ export function ImportSalaryDialog({
 
     const rowsToImport = parsedRows.filter((row, idx) => {
       if (!selectedRowIndices.has(idx)) return false;
-      if (!isHistoricalMode) return true;
+      if (!isHistoricalMode || historicalPeriodMode === 'single') return true;
       const rowPeriod = `${row.rowYear || year}-${String(row.rowMonth || month).padStart(2, '0')}`;
       return rowPeriod >= historyStartPeriod && rowPeriod <= historyEndPeriod;
     });
@@ -1748,11 +2143,11 @@ export function ImportSalaryDialog({
   const selectedRows = React.useMemo(() => {
     return parsedRows.filter((row, idx) => {
       if (!selectedRowIndices.has(idx)) return false;
-      if (!isHistoricalMode) return true;
+      if (!isHistoricalMode || historicalPeriodMode === 'single') return true;
       const rowPeriod = `${row.rowYear || year}-${String(row.rowMonth || month).padStart(2, '0')}`;
       return rowPeriod >= historyStartPeriod && rowPeriod <= historyEndPeriod;
     });
-  }, [parsedRows, selectedRowIndices, isHistoricalMode, historyStartPeriod, historyEndPeriod, month, year]);
+  }, [parsedRows, selectedRowIndices, isHistoricalMode, historicalPeriodMode, historyStartPeriod, historyEndPeriod, month, year]);
 
   // Preview totals calculations based on selected rows
   const previewTotals = React.useMemo(() => {
@@ -1853,7 +2248,7 @@ export function ImportSalaryDialog({
                 className="h-10 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs gap-2 shrink-0 backdrop-blur-sm self-start sm:self-auto"
               >
                 <Download className="h-3.5 w-3.5 text-sky-400" />
-                Download Template ({filteredStaff.length} Staff)
+                Download Template ({step === 'preview' ? `${parsedRows.length} Rows` : `${calculatedRowCount} Rows`})
               </Button>
             </div>
           </div>
@@ -1862,25 +2257,74 @@ export function ImportSalaryDialog({
         {/* Body Content */}
         {step === 'upload' ? (
           <div className="p-6 md:p-8 space-y-6 overflow-y-auto">
-            {/* Smart Group & Contract Pre-Loader Card */}
+            {/* Smart Group, Contract & Multi-Month Pre-Loader Card */}
             <div className="p-6 rounded-3xl bg-gradient-to-br from-indigo-50/60 via-slate-50 to-blue-50/40 dark:from-slate-900 dark:via-slate-900/60 dark:to-indigo-950/30 border-2 border-primary/20 shadow-md space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-primary/10 pb-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 font-black uppercase text-[10px] tracking-wider text-primary">
                     <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                    Pre-Loaded Staff Template & Direct Drafts
+                    Pre-Loaded Staff Template & Multi-Month Salary Generator
                   </div>
                   <h4 className="text-base font-black text-slate-900 dark:text-slate-100">
-                    Generate Template or Load Staff as per Group & Contract
+                    Generate Template or Load Staff as per Group, Contract & Period Scope
                   </h4>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge className="bg-primary/10 text-primary border-primary/20 font-black text-[10px] uppercase h-7 px-3 gap-1.5">
                     <Users className="h-3.5 w-3.5" />
-                    {filteredStaff.length} Staff Ready
+                    {filteredStaff.length} Staff Selected
                   </Badge>
+                  {isMultiMonth && (
+                    <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 font-black text-[10px] uppercase h-7 px-3 gap-1.5">
+                      <History className="h-3.5 w-3.5" />
+                      {calculatedRowCount} Rows ({multiMonths.length} Months)
+                    </Badge>
+                  )}
                 </div>
               </div>
+
+              {/* Historical Generation Scope Toggle */}
+              {isHistoricalMode && (
+                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-primary" />
+                      Historical Generation Scope
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Choose whether to generate historical salary for a specific target month or across a range of previous months & years.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={historicalPeriodMode === 'single' ? 'default' : 'ghost'}
+                      onClick={() => setHistoricalPeriodMode('single')}
+                      className={cn(
+                        'h-8 px-3 rounded-lg text-xs font-bold gap-1.5 transition-all',
+                        historicalPeriodMode === 'single' && 'bg-primary text-white shadow-sm'
+                      )}
+                    >
+                      <Calendar className="h-3.5 w-3.5" />
+                      Target Month & Year
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={historicalPeriodMode === 'range' ? 'default' : 'ghost'}
+                      onClick={() => setHistoricalPeriodMode('range')}
+                      className={cn(
+                        'h-8 px-3 rounded-lg text-xs font-bold gap-1.5 transition-all',
+                        historicalPeriodMode === 'range' && 'bg-amber-600 hover:bg-amber-700 text-white shadow-sm'
+                      )}
+                    >
+                      <History className="h-3.5 w-3.5" />
+                      Previous Months Range ({multiMonths.length}M)
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
                 {/* Group / Department */}
@@ -1927,7 +2371,7 @@ export function ImportSalaryDialog({
                   </Select>
                 </div>
 
-                {/* Specific Employee Selection */}
+                {/* Specific Employee Selection (Single Employee or All) */}
                 <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
                   <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <Users className="h-3 w-3 text-sky-500" />
@@ -1950,74 +2394,185 @@ export function ImportSalaryDialog({
                   </Select>
                 </div>
 
-                {/* Target Month */}
+                {/* Starting Increment */}
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                    Target Month
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <Plus className="h-3 w-3 text-emerald-500" />
+                    Starting Increment (+₹)
                   </Label>
-                  <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-                    <SelectTrigger className="h-11 rounded-xl bg-white dark:bg-slate-800 font-bold border-slate-200 dark:border-slate-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl shadow-xl font-bold">
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                        <SelectItem key={m} value={String(m)}>
-                          {format(new Date(2024, m - 1, 1), 'MMMM')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="100"
+                    placeholder="0"
+                    value={defaultIncrement || ''}
+                    onChange={(e) => setDefaultIncrement(Math.max(0, Number(e.target.value) || 0))}
+                    className="h-11 rounded-xl bg-white dark:bg-slate-800 font-bold border-slate-200 dark:border-slate-700"
+                  />
                 </div>
 
-                {/* Target Year */}
-                <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                    Target Year
-                  </Label>
-                  <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-                    <SelectTrigger className="h-11 rounded-xl bg-white dark:bg-slate-800 font-bold border-slate-200 dark:border-slate-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl shadow-xl font-bold">
-                      {[2024, 2025, 2026, 2027].map((y) => (
-                        <SelectItem key={y} value={String(y)}>
-                          {y}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {/* Target Month & Year (if Single Month Mode) */}
+                {(!isHistoricalMode || historicalPeriodMode === 'single') && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                        Target Month
+                      </Label>
+                      <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
+                        <SelectTrigger className="h-11 rounded-xl bg-white dark:bg-slate-800 font-bold border-slate-200 dark:border-slate-700">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl shadow-xl font-bold">
+                          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                            <SelectItem key={m} value={String(m)}>
+                              {format(new Date(2024, m - 1, 1), 'MMMM')}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                {isHistoricalMode && (
-                  <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-amber-300/50 bg-amber-50/60 dark:bg-amber-950/20 p-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="history-start-period" className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
-                        Previous Records — From Month
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                        Target Year
                       </Label>
-                      <Input
-                        id="history-start-period"
-                        type="month"
-                        value={historyStartPeriod}
-                        onChange={(e) => setHistoryStartPeriod(e.target.value)}
-                        className="h-10 rounded-xl bg-white dark:bg-slate-800 font-bold"
-                      />
+                      <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+                        <SelectTrigger className="h-11 rounded-xl bg-white dark:bg-slate-800 font-bold border-slate-200 dark:border-slate-700">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl shadow-xl font-bold">
+                          {[2023, 2024, 2025, 2026, 2027, 2028].map((y) => (
+                            <SelectItem key={y} value={String(y)}>
+                              {y}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="history-end-period" className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
-                        Previous Records — To Month
-                      </Label>
-                      <Input
-                        id="history-end-period"
-                        type="month"
-                        inputType="month"
-                        value={historyEndPeriod}
-                        onChange={(e) => setHistoryEndPeriod(e.target.value)}
-                        min={historyStartPeriod}
-                        className="h-10 rounded-xl bg-white dark:bg-slate-800 font-bold"
-                      />
+                  </>
+                )}
+
+                {/* Multi-Month / Multi-Year Range Panel */}
+                {isHistoricalMode && historicalPeriodMode === 'range' && (
+                  <div className="col-span-full rounded-2xl border-2 border-amber-300/60 bg-amber-50/70 dark:bg-amber-950/30 p-5 space-y-4 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/60 dark:border-amber-900/60 pb-3">
+                      <div className="flex items-center gap-2">
+                        <History className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                        <span className="font-black text-xs uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                          Previous Records Month & Year Range
+                        </span>
+                        <Badge className="bg-amber-600 text-white font-black text-[10px] px-2 py-0.5">
+                          {multiMonths.length} Months Selected
+                        </Badge>
+                      </div>
+                      <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                        {filteredStaff.length} staff × {multiMonths.length} month(s) ={' '}
+                        <span className="font-black underline text-amber-900 dark:text-amber-100">{calculatedRowCount} total dossier rows</span>
+                      </div>
                     </div>
-                    <p className="sm:col-span-2 text-[11px] text-amber-800 dark:text-amber-200">
-                      Only salary rows within this inclusive month range will be imported. Rows with Month/Year columns use their own period; rows without them use the selected target month and year.
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="history-start-period" className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
+                          Previous Records — From Month
+                        </Label>
+                        <Input
+                          id="history-start-period"
+                          type="month"
+                          value={historyStartPeriod}
+                          onChange={(e) => setHistoryStartPeriod(e.target.value)}
+                          className="h-11 rounded-xl bg-white dark:bg-slate-800 font-bold border-amber-300 dark:border-amber-800 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="history-end-period" className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
+                          Previous Records — To Month
+                        </Label>
+                        <Input
+                          id="history-end-period"
+                          type="month"
+                          value={historyEndPeriod}
+                          onChange={(e) => setHistoryEndPeriod(e.target.value)}
+                          min={historyStartPeriod}
+                          className="h-11 rounded-xl bg-white dark:bg-slate-800 font-bold border-amber-300 dark:border-amber-800 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Quick Range Presets */}
+                    <div className="space-y-1.5 pt-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200 block">
+                        Quick Preset Ranges:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setQuickRange(3)}
+                          className="h-7 text-[11px] font-bold rounded-lg bg-white dark:bg-slate-800 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                        >
+                          Last 3M
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setQuickRange(6)}
+                          className="h-7 text-[11px] font-bold rounded-lg bg-white dark:bg-slate-800 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                        >
+                          Last 6M
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setQuickRange(12)}
+                          className="h-7 text-[11px] font-bold rounded-lg bg-white dark:bg-slate-800 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                        >
+                          Past 1 Year (12M)
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setQuickRange(24)}
+                          className="h-7 text-[11px] font-bold rounded-lg bg-white dark:bg-slate-800 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                        >
+                          Past 2 Years (24M)
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setQuickRange(36)}
+                          className="h-7 text-[11px] font-bold rounded-lg bg-white dark:bg-slate-800 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                        >
+                          Past 3 Years (36M)
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setFiscalYearRange(2025)}
+                          className="h-7 text-[11px] font-bold rounded-lg bg-amber-100 dark:bg-amber-900/60 border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-100"
+                        >
+                          FY 2025-26
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setFiscalYearRange(2024)}
+                          className="h-7 text-[11px] font-bold rounded-lg bg-amber-100 dark:bg-amber-900/60 border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-100"
+                        >
+                          FY 2024-25
+                        </Button>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-amber-800/90 dark:text-amber-300 leading-relaxed">
+                      Generates historical salary records across each month in this range with working formulas. If a single employee is selected, creates {multiMonths.length} consecutive monthly rows for their dossier.
                     </p>
                   </div>
                 )}
@@ -2032,7 +2587,7 @@ export function ImportSalaryDialog({
                   className="w-full sm:w-auto h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20 gap-2 flex-1"
                 >
                   <Sparkles className="h-4 w-4 text-amber-300" />
-                  Pre-Load Selected Staff Directly into Table ({filteredStaff.length})
+                  Pre-Load Selected Staff Directly into Table ({calculatedRowCount} Rows)
                 </Button>
                 <Button
                   type="button"
@@ -2042,7 +2597,7 @@ export function ImportSalaryDialog({
                   className="w-full sm:w-auto h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider border-primary/30 text-primary hover:bg-primary/5 gap-2"
                 >
                   <Download className="h-4 w-4" />
-                  Download Formula Excel Sheet ({filteredStaff.length})
+                  Download Formula Excel Sheet ({calculatedRowCount} Rows)
                 </Button>
               </div>
             </div>
@@ -2250,6 +2805,16 @@ export function ImportSalaryDialog({
                 >
                   Clear Selection
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleAddNextMonthRow()}
+                  className="h-8 text-xs font-bold text-primary border-primary/30 hover:bg-primary/5 gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Month Row
+                </Button>
                 {previewTotals.unmatchedCount > 0 && (
                   <Button
                     type="button"
@@ -2288,14 +2853,16 @@ export function ImportSalaryDialog({
                       />
                     </TableHead>
                     <TableHead className="w-12 font-black">Sr.</TableHead>
+                    <TableHead className="font-black w-28 text-center">Period</TableHead>
                     <TableHead className="font-black">Staff & Contract Details</TableHead>
                     <TableHead className="font-black">Designation</TableHead>
-                    <TableHead className="font-black text-center">Days</TableHead>
+                    <TableHead className="font-black text-center min-w-[150px]">Days</TableHead>
                     <TableHead className="font-black text-right">Basic</TableHead>
+                    <TableHead className="font-black text-center min-w-[110px]">Increment (+₹)</TableHead>
                     <TableHead className="font-black text-right">Gross</TableHead>
-                    <TableHead className="font-black text-right">Deductions</TableHead>
+                    <TableHead className="font-black text-center min-w-[130px]">Deductions</TableHead>
                     <TableHead className="font-black text-right">Net Pay</TableHead>
-                    <TableHead className="font-black text-center">Status</TableHead>
+                    <TableHead className="font-black text-center min-w-[110px]">Status & Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -2321,6 +2888,17 @@ export function ImportSalaryDialog({
                           />
                         </TableCell>
                         <TableCell className="font-bold text-muted-foreground">{row.srNo || '-'}</TableCell>
+                        <TableCell className="text-center font-bold" onClick={(e) => e.stopPropagation()}>
+                          <Badge
+                            variant="outline"
+                            className="font-bold text-[10px] bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 whitespace-nowrap px-2 py-0.5 gap-1"
+                          >
+                            <Calendar className="h-3 w-3 text-primary inline" />
+                            {row.rowMonth && row.rowYear
+                              ? format(new Date(row.rowYear, row.rowMonth - 1, 1), 'MMM yyyy')
+                              : `${format(new Date(2024, month - 1, 1), 'MMM')} ${year}`}
+                          </Badge>
+                        </TableCell>
                         <TableCell>
                           <div className="font-black text-slate-900 dark:text-slate-100">{row.name}</div>
                           <div className="flex items-center gap-1.5 flex-wrap text-[10px] mt-0.5">
@@ -2371,33 +2949,150 @@ export function ImportSalaryDialog({
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-bold">
-                          {currencyFormatter.format(row.proratedBasic)}
+                          {currencyFormatter.format(row.baseAmount)}
+                        </TableCell>
+                        <TableCell className="text-center font-bold" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1">
+                            <span className="text-[10px] font-bold text-emerald-600">+₹</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="100"
+                              aria-label={`Increment for ${row.name}`}
+                              value={row.increment || 0}
+                              onChange={(e) => handleRowFieldEdit(row.rowIndex, 'increment', Number(e.target.value))}
+                              className="w-20 h-7 rounded-md border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 px-1 text-center text-xs font-bold text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
+                          </div>
                         </TableCell>
                         <TableCell className="text-right font-black text-blue-600">
                           {currencyFormatter.format(row.grossSalary)}
                         </TableCell>
-                        <TableCell className="text-right font-bold text-red-500">
-                          {currencyFormatter.format(row.totalDeductions)}
+                        <TableCell className="text-center font-bold" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <span className="font-bold text-red-500">
+                              {currencyFormatter.format(row.totalDeductions)}
+                            </span>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 w-6 p-0 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900"
+                                  title="Breakdown & Edit Deductions"
+                                >
+                                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-72 p-4 rounded-2xl shadow-2xl border-slate-200 dark:border-slate-800 space-y-3 z-50">
+                                <div className="border-b pb-2">
+                                  <h4 className="font-black text-xs text-slate-900 dark:text-slate-100 flex items-center justify-between">
+                                    <span>Deductions Breakdown</span>
+                                    <span className="text-red-500 font-black">{currencyFormatter.format(row.totalDeductions)}</span>
+                                  </h4>
+                                  <p className="text-[10px] text-muted-foreground truncate">
+                                    {row.name} • {row.rowMonth && row.rowYear ? format(new Date(row.rowYear, row.rowMonth - 1, 1), 'MMMM yyyy') : ''}
+                                  </p>
+                                </div>
+                                <div className="space-y-2 text-xs">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-[11px] font-bold">Employee EPF (₹)</Label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={row.epfDeduction || 0}
+                                      onChange={(e) => handleRowFieldEdit(row.rowIndex, 'epfDeduction', Number(e.target.value))}
+                                      className="w-24 h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-right text-xs font-bold"
+                                    />
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-[11px] font-bold">Employee ESI (₹)</Label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={row.esiDeduction || 0}
+                                      onChange={(e) => handleRowFieldEdit(row.rowIndex, 'esiDeduction', Number(e.target.value))}
+                                      className="w-24 h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-right text-xs font-bold"
+                                    />
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-[11px] font-bold">TDS (₹)</Label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={row.tdsDeduction || 0}
+                                      onChange={(e) => handleRowFieldEdit(row.rowIndex, 'tdsDeduction', Number(e.target.value))}
+                                      className="w-24 h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-right text-xs font-bold"
+                                    />
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-[11px] font-bold">Professional Tax (₹)</Label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={row.professionalTax || 0}
+                                      onChange={(e) => handleRowFieldEdit(row.rowIndex, 'professionalTax', Number(e.target.value))}
+                                      className="w-24 h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-right text-xs font-bold"
+                                    />
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-[11px] font-bold">Recovery / Advance (₹)</Label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={row.recovery || 0}
+                                      onChange={(e) => handleRowFieldEdit(row.rowIndex, 'recovery', Number(e.target.value))}
+                                      className="w-24 h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-right text-xs font-bold"
+                                    />
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-[11px] font-bold">Other Deductions (₹)</Label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={row.otherDeductions || 0}
+                                      onChange={(e) => handleRowFieldEdit(row.rowIndex, 'otherDeductions', Number(e.target.value))}
+                                      className="w-24 h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-right text-xs font-bold"
+                                    />
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </div>
                         </TableCell>
                         <TableCell className="text-right font-black text-emerald-600">
                           {currencyFormatter.format(row.netSalary)}
                         </TableCell>
-                        <TableCell className="text-center">
-                          {row.isMatched ? (
-                            <Badge
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1.5">
+                            {row.isMatched ? (
+                              <Badge
+                                variant="outline"
+                                className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-black"
+                              >
+                                Matched
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-black"
+                              >
+                                New
+                              </Badge>
+                            )}
+                            <Button
+                              type="button"
                               variant="outline"
-                              className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-black"
+                              size="sm"
+                              onClick={() => handleAddNextMonthRow(row.rowIndex)}
+                              className="h-6 px-1.5 rounded text-[10px] font-bold border-slate-300 dark:border-slate-700 gap-1 text-primary hover:bg-primary/5"
+                              title="Add next month for this employee"
                             >
-                              Matched
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-black"
-                            >
-                              New / Unmatched
-                            </Badge>
-                          )}
+                              <Plus className="h-3 w-3" />
+                              Month
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

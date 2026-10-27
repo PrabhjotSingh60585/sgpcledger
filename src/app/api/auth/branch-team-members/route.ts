@@ -122,7 +122,7 @@ export async function GET(req: Request) {
     const linkedEmployees = new Map<string, Record<string, any>>();
     for (const snapshot of employeeQueries) {
       for (const document of snapshot.docs) {
-        const employee = { ...(document.data() as Record<string, any>), id: document.id };
+        const employee: Record<string, any> = { ...(document.data() as Record<string, any>), id: document.id };
         if (
           String(employee.signupStatus || '').toLowerCase() === 'inactive' ||
           String(employee.status || '').toLowerCase() === 'inactive' ||
@@ -131,6 +131,7 @@ export async function GET(req: Request) {
         const employeeEmail = String(
           employee.userEmail || employee.officialEmail || employee.personalEmail || employee.email || employee.emailAddress || ''
         ).trim().toLowerCase();
+        const linkedUid = String(employee.userId || employee.uid || '').trim();
         const key = linkedUid || employeeEmail;
         if (key) linkedEmployees.set(key, employee);
       }

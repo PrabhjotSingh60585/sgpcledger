@@ -546,6 +546,19 @@ service cloud.firestore {
       allow delete: if false; // Cryptographic logs are immutable
     }
 
+    match /daily_closings/{id} {
+      allow read, list: if canReadBranch(resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId);
+      allow update: if belongsToBranch(request.resource.data.branchId) && (
+        resource.data.get('status', 'draft') != 'locked' ||
+        (
+          request.resource.data.get('status', '') == 'draft' &&
+          (isAdmin() || isExecutive() || currentProfile().data.get('role', '') == 'principal')
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
     match /leave_requests/{id} {
       allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
@@ -939,6 +952,29 @@ service cloud.firestore {
       // Branch portal access is strictly read-only.
       allow update: if isSignedIn() && (isSuperAdmin() || isAdmin());
       allow delete: if isSuperAdmin();
+    }
+
+    // --- Authoritative Shared Accounting Ledger & Posting Registry ---
+    match /accounting_journal_entries/{id} {
+      // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads institution-wide.
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      // Client writes are prohibited. All journals must post through the server-side accounting engine with transaction locks and balanced debits/credits.
+      allow write: if false;
+    }
+
+    match /accounting_source_events/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow write: if false;
+    }
+
+    match /accounting_posting_mappings/{branchId} {
+      allow read, list: if isSignedIn() && canReadBranch(branchId);
+      allow write: if false;
+    }
+
+    match /accounting_posting_exceptions/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow write: if false;
     }
   }
 }

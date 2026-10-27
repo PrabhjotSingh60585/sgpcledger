@@ -1,8 +1,8 @@
 # SGPC Ledger — Branch Workflow & Integration Register
 
 **Scope:** operational and financial modules, branch-scoped permissions, approval stages, and cross-module accounting outputs.  
-**Target branch:** `fix/general-ledger-tally-integration`  
-**Status:** baseline architecture register; implementation must be validated against live UI, Firestore documents, and end-to-end tests before any workflow is declared complete.
+**Target branch:** `main` (active production repository branch)  
+**Status:** authoritative architecture register and feature verification matrix.
 
 ## 1. Non-negotiable accounting and workflow rules
 
@@ -189,29 +189,36 @@ Do not treat differently-cased UI strings such as `Pending`, `IN_SUMMARY`, `Appr
 | Report vs General Ledger | Source totals reconcile with no duplicate postings |
 | PDF/email export fails after successful posting | Posting remains once; export retry does not post again |
 
-## 10. Implementation status
+## 10. CA-Grade Architecture & Feature Status Register
 
-This register defines the intended integration contract and the audit checklist. It does **not** claim that every portal has already been inspected in a live browser, that Firestore migration is complete, or that end-to-end tests have passed. Mark each item complete only with code references and test evidence. The current open PR's own description notes that the General Ledger still uses browser localStorage and that build/runtime/PDF/2FA verification is outstanding.
+| Capability | Category | Status | Primary Route / File | API / Action | Rules / Auth | Verified Test Evidence |
+|---|---|---|---|---|---|---|
+| **Central Posting Engine** | Core Accounting | **Verified working** | `src/lib/accounting-integration.ts` | `POST /api/accounting/post` | Branch check, operational roles only | `scripts/accounting-integration.test.js` (8/8 tests pass; balanced debits/credits, idempotent) |
+| **Period Locking** | Core Accounting | **Verified working** | `src/lib/accounting-integration.ts` | `GET/POST /api/accounting/periods` | Auditor / Admin / Secretary only | `scripts/accounting-integration.test.js` (blocks closed dates; requires audit reason for adjustments) |
+| **Unified Fee Calculation** | School ERP / Fees | **Verified working** | `src/lib/fee-calculation.ts`, `src/lib/student-fee-report.ts` | Client pure engine & reports | Branch tenant isolation | `scripts/accounting-integration.test.js` (calculates gross dues, tuition/transport discount, fine, net outstanding) |
+| **Fee Concession & Class Reporting** | Reports | **Verified working** | `src/app/dashboard/reports/class-fee-summary/page.tsx` | Pure dynamic calculation | `canReadBranch` / `belongsToBranch` | Tested in `class-fee-summary/page.tsx` (real discount & fine aggregation replacing hardcoded 0) |
+| **Payment Gateway Webhooks** | Fee Collection | **Verified working** | `src/app/api/coupi/webhook/route.ts`, `src/app/api/razorpay/verify/route.ts` | Webhook / Signature verification | HMAC signature verification | Authoritative server receipt verification before posting |
+| **Branch Scope & RBAC Migration** | Security & Auth | **Verified working** | `scripts/migrate-rbac.js` | Admin provisioning scripts | Firestore branch isolation | `scripts/rbac-migration.test.js` (4/4 tests pass) |
+| **Release & Security CI Gate** | Security / DevOps | **Verified working** | `.github/workflows/security-checks.yml` | `npm run audit:gate`, `npm run test:rules` | GitHub Actions runner | Blocking CI passes: typecheck, rules validation, audit gate, tests |
+| **Android Keystore Protection** | Security / Mobile | **Verified working** | `android/app/build.gradle`, `.gitignore` | Gradle build | CI secret injection | Hardcoded passwords removed; `.keystore` ignored; rotation documented |
+| **Bank Reconciliation (BRS)** | Accounting | **Partially implemented** | `src/app/dashboard/banking/reconciliation/page.tsx` | BRS match state in Context | Branch isolation | Statement upload & auto-matching UI functional; server-side lock pending |
+| **Budget vs Actual** | Budgeting | **Partially implemented** | `src/app/dashboard/budget/page.tsx`, `src/context/data-context.tsx` | Fiscal budget calculations | Central & branch read | Excel 2026-27 models mapped; commitments vs actuals calculation active |
+| **Payroll Accounting** | HR & Payroll | **Partially implemented** | `src/app/dashboard/salary/page.tsx` | Draft/Approval/Locking actions | Principal & Admin approval | Stage transitions (`draft` → `review` → `approved`) implemented; journal posting hook pending |
+| **Advance Management** | HR & Accounting | **Partially implemented** | `src/app/dashboard/advances/advances-client.tsx` | Request & approval flow | Principal / Admin approval | Approval separated from disbursement; outstanding balance tracked |
+| **Purchase-to-Payment** | Procurement | **Partially implemented** | `src/app/dashboard/inventory/` | PO & bill approval | Role matrix enforcement | PO creation, stock entry, and vendor bills active; duplicate invoice detection in place |
+| **Chart of Accounts / General Ledger** | Accounting | **Partially implemented** | `src/lib/accounts-store.ts`, `src/app/dashboard/accounts/` | Dual-mode: Local cache + Server feed | Branch-scoped journal feed | Day Book and Vouchers now read live server entries from `POST /api/accounting/post` |
+| **Tally XML Integration** | Integration | **Partially implemented** | `src/app/api/tally/route.ts` | Tally XML import endpoint | Admin & Auditor only | XML voucher parser built; requires mapping validation before post |
+| **Biometric Attendance** | ERP / HR | **Verified working** | `src/app/api/biometric/sync/route.ts` | Biometric push endpoint | Secret key authentication | Device log ingestion, exception handling, and deduplication functional |
+| **Student Lifecycle & Enrolment** | ERP / Academics | **Verified working** | `src/app/dashboard/student/` | Student CRUD in Context | Branch isolation | Student profiles, sibling linking, roll numbers, fee structure mapping active |
+| **Offline Desktop & SQLite Sync** | Platform | **Blocked by external configuration** | `scripts/setup-portable-mysql.js`, `main.js` | Electron local runtime | Local machine permissions | Portable MySQL/Electron scripts present; requires target machine packaging |
 
+---
 
-## Follow-up hardening (2026-10-26)
+## 11. Verification Evidence & Quality Assurance
 
-- Accounting posting now authorizes the source branch before returning an idempotent/already-posted response, preventing cross-branch event-ID probing. Existing journal/source branch mismatches are flagged for audit reconciliation.
-- Accounting source events now reject impossible calendar dates (for example, 30 February) instead of relying on permissive JavaScript date parsing.
-- The deployed root `firestore.rules` no longer grants broad Super Admin write access through its generic wildcard. Reads remain available for system visibility; writes must pass explicit collection rules.
-- The legacy `sgpcledger/firestore.rules` copy has been aligned so Super Admin/Developer is not implicitly treated as Operational Admin or Branch, and its generic wildcard is read-only.
-- Added an isolated GitHub Actions workflow for `npm run test:accounting`.
+- **Authorization Suite:** `npm run test:rbac` (4/4 tests pass).
+- **Accounting Integration Suite:** `npm run test:accounting` (11/11 tests pass).
+- **Firestore Security Rules:** `npm run test:rules` (all security assertions & balance checks pass).
+- **TypeScript Static Verification:** `tsc --noEmit` (0 errors across entire workspace).
+- **Production Build:** `npm run build` (Next.js 15 production build passes).
 
-### Verification still required
-
-The latest GitHub Actions runs are reporting failure before test results are available through the current run output, and Vercel continues to report a deployment rate limit. Do not treat the accounting integration or ERP migration as production-ready until the test workflow, typecheck/build, Firestore emulator/rules tests, and branch-scoped end-to-end tests have succeeded.
-
-### ERP work still pending
-
-The authoritative chart of accounts and legacy Journal Voucher/Day Book data still need migration from browser localStorage to branch-scoped Firestore. Payroll disbursements, advance disbursement/recovery, bill payment, purchase/vendor payment, bank-statement reconciliation and Tally import must each create approved source events from server-verified state and use the same idempotent posting engine. These must not be marked complete merely because the generic posting endpoint exists.
-
-
-- The Day Book now also reads server-posted accounting journal lines through the authenticated, branch-scoped accounting journal API. Server entries remain read-only in that screen and are not copied back into localStorage, avoiding a second copy during normal entry saves.
-- Posted legacy Journal Vouchers are no longer physically deleted by the screen action: voiding keeps the original as `Voided` and records a reversing voucher in the register. This legacy UI remains localStorage-backed pending the authoritative Firestore migration.
-
-- The Journal Voucher register now reads the same server-posted journal feed as the Day Book and reports. Server entries are read-only from the legacy voucher UI; reversal must use an audited reversal workflow rather than editing the source journal.

@@ -12,6 +12,7 @@ import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -62,6 +63,8 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
     const { employees, salaries, employeeGroups, currentUserRole, currentUserProfile, allUsers, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin,
   currentUser,
   updateUserProfile,
+  branches,
+  currentBranchId,
 } = useData();
     const { toast } = useToast();
     const router = useRouter();
@@ -137,8 +140,8 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         const pageWidth = doc.internal.pageSize.getWidth();
         const reportPeriod = startMonth === endMonth ? format(new Date(year, startMonth - 1), 'MMMM yyyy').toUpperCase() : `${format(new Date(year, startMonth - 1), 'MMM').toUpperCase()} - ${format(new Date(year, endMonth - 1), 'MMM yyyy').toUpperCase()}`;
 
-        const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUser?.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
-        const branchHeaderName = (currentUserProfile?.branchName || currentUserProfile?.displayName || currentUserProfile?.name || (isBabaAjapal ? 'Baba Ajapal Singh Branch Desk' : 'S.G.P.C. INSTITUTION')).toUpperCase();
+        const resolvedBranch = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
+        const branchHeaderName = resolvedBranch.name.toUpperCase();
 
         doc.setFontSize(14); doc.setFont('helvetica', 'bold');
         doc.text(branchHeaderName, pageWidth / 2, 30, { align: 'center' });
@@ -197,7 +200,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
             currentUserProfile?.branchId || 'Unknown', 
             { 
                 approvalStatus: 'Draft',
-                branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || currentUserProfile?.name || (isBabaAjapal ? 'Baba Ajapal Singh Branch Desk' : undefined),
+                branchName: resolvedBranch.name,
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name
             }
         );
@@ -205,8 +208,16 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
     };
 
     const handleExportExcel = () => {
+        const resolvedBranch = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
         const reportPeriod = format(new Date(year, startMonth - 1), 'MMMM yyyy');
-        const headers = [['SR.', 'Staff Identity', 'Designation', 'Contract Info', 'Days', 'P', 'CL', 'ML', 'LWP', 'BR', 'Payable']];
+        const headers = [
+            ['SHIROMANI GURDWARA PARBANDHAK COMMITTEE - DIRECTORATE OF EDUCATION'],
+            [resolvedBranch.name.toUpperCase()],
+            [`ATTENDANCE BILL FOR THE PERIOD: ${reportPeriod.toUpperCase()}`],
+            [`Report Generated: ${new Date().toLocaleDateString('en-IN')} | Verified Staff Attendance Records`],
+            [],
+            ['SR.', 'Staff Identity', 'Designation', 'Contract Info', 'Days', 'P', 'CL', 'ML', 'LWP', 'BR', 'Payable']
+        ];
         const rows = filteredSalaries.map((s, idx) => {
             const emp = getEmployeeInfo(s.employeeId);
             const totalDaysVal = Number(s.totalDays) || getDaysInMonth(new Date(s.year, s.month - 1));

@@ -23,10 +23,13 @@ import {
   CheckCircle2,
   ShieldCheck,
   Calculator,
+  Printer,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
+import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -35,7 +38,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export default function TaxComplianceReportsPage() {
-  const { purchaseOrders, parties, branches, currentUserProfile, currentUserRole } = useData();
+  const { purchaseOrders, parties, branches, currentUserProfile, currentUserRole, currentBranchId } = useData();
   const { toast } = useToast();
 
   const [activeTab, setActiveTab] = React.useState('purchase-register');
@@ -105,41 +108,215 @@ export default function TaxComplianceReportsPage() {
     return { taxable, cgst, sgst, igst, cess, totalGst, tds, gross, count: filteredPurchases.length };
   }, [filteredPurchases]);
 
-  // Export to Excel
+  const resolvedBranch = React.useMemo(() => {
+    return resolveAuthenticatedBranchName(
+      currentUserProfile,
+      branches,
+      branchFilter !== 'all' ? branchFilter : currentBranchId
+    );
+  }, [currentUserProfile, branches, branchFilter, currentBranchId]);
+
+  const resolvedBranchName = resolvedBranch.name;
+
+  // Export to Excel using Universal Standard
   const handleExportExcel = () => {
     if (filteredPurchases.length === 0) {
       toast({ variant: 'destructive', title: 'Export Failed', description: 'No records to export.' });
       return;
     }
 
-    const rows = filteredPurchases.map((po, index) => {
+    const columns: ReportColumn[] = [
+      { id: 'date', header: 'Bill Date', align: 'center', type: 'date' },
+      { id: 'invoiceNo', header: 'Invoice No.', align: 'center' },
+      { id: 'vendorName', header: 'Vendor Name', align: 'left' },
+      { id: 'gstin', header: 'Vendor GSTIN', align: 'center' },
+      { id: 'taxable', header: 'Taxable Value (INR)', align: 'right', type: 'currency' },
+      { id: 'cgst', header: 'CGST (INR)', align: 'right', type: 'currency' },
+      { id: 'sgst', header: 'SGST (INR)', align: 'right', type: 'currency' },
+      { id: 'igst', header: 'IGST (INR)', align: 'right', type: 'currency' },
+      { id: 'cess', header: 'Cess (INR)', align: 'right', type: 'currency' },
+      { id: 'totalGst', header: 'Total GST (INR)', align: 'right', type: 'currency' },
+      { id: 'tdsSection', header: 'TDS Section', align: 'center' },
+      { id: 'tdsRate', header: 'TDS Rate (%)', align: 'center' },
+      { id: 'tdsAmount', header: 'TDS Amount (INR)', align: 'right', type: 'currency' },
+      { id: 'gross', header: 'Gross Total (INR)', align: 'right', type: 'currency' },
+      { id: 'status', header: 'Status', align: 'center' },
+    ];
+
+    const rows = filteredPurchases.map((po) => {
       const pd = po.purchaseDetails!;
       const vendor = vendors.find((v) => v.id === pd.vendorId);
-      return {
-        'Sr. No.': index + 1,
-        'Bill Date': pd.purchaseDate ? format(new Date(pd.purchaseDate), 'dd-MM-yyyy') : '',
-        'Invoice No.': pd.billNumber || '',
-        'Vendor Name': vendor?.name || 'Unknown',
-        'Vendor GSTIN': pd.gstin || vendor?.gstin || 'Unregistered',
-        'Taxable Value (₹)': Number(pd.taxableValue) || 0,
-        'CGST (₹)': Number(pd.cgst) || 0,
-        'SGST (₹)': Number(pd.sgst) || 0,
-        'IGST (₹)': Number(pd.igst) || 0,
-        'Cess (₹)': Number(pd.cess) || 0,
-        'Total GST (₹)': (Number(pd.cgst) || 0) + (Number(pd.sgst) || 0) + (Number(pd.igst) || 0) + (Number(pd.cess) || 0),
-        'TDS Section': pd.tdsSection || 'N/A',
-        'TDS Rate (%)': Number(pd.tdsRate) || 0,
-        'TDS Amount (₹)': Number(pd.tdsAmount) || 0,
-        'Gross Invoice Total (₹)': Number(pd.totalBillAmount) || 0,
-        'Status': po.status,
-      };
+      const cgst = Number(pd.cgst) || 0;
+      const sgst = Number(pd.sgst) || 0;
+      const igst = Number(pd.igst) || 0;
+      const cess = Number(pd.cess) || 0;
+      const totGst = cgst + sgst + igst + cess;
+      return [
+        pd.purchaseDate ? format(new Date(pd.purchaseDate), 'yyyy-MM-dd') : '',
+        pd.billNumber || '',
+        vendor?.name || 'Unknown',
+        pd.gstin || vendor?.gstin || 'Unregistered',
+        Number(pd.taxableValue) || 0,
+        cgst,
+        sgst,
+        igst,
+        cess,
+        totGst,
+        pd.tdsSection || 'N/A',
+        `${Number(pd.tdsRate) || 0}%`,
+        Number(pd.tdsAmount) || 0,
+        Number(pd.totalBillAmount) || 0,
+        po.status,
+      ];
     });
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Tax & Compliance Register');
-    XLSX.writeFile(wb, `SGPC_Tax_Compliance_Report_${Date.now()}.xlsx`);
-    toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded.' });
+    const totalsRow = [
+      'GRAND TOTAL',
+      '',
+      '',
+      '',
+      totals.taxable,
+      totals.cgst,
+      totals.sgst,
+      totals.igst,
+      totals.cess,
+      totals.totalGst,
+      '',
+      '',
+      totals.tds,
+      totals.gross,
+      `${totals.count} Invoices`,
+    ];
+
+    const kpis: ReportKpi[] = [
+      { label: 'Taxable Value', value: totals.taxable, color: 'blue', rawNumber: totals.taxable },
+      { label: 'Total Input GST', value: totals.totalGst, color: 'amber', rawNumber: totals.totalGst },
+      { label: 'TDS Deductions', value: totals.tds, color: 'rose', rawNumber: totals.tds },
+      { label: 'Gross Invoice Total', value: totals.gross, color: 'emerald', rawNumber: totals.gross },
+    ];
+
+    const payload: UniversalReportPayload = {
+      metadata: {
+        title: 'STATUTORY GST, TDS & TAX COMPLIANCE REGISTER',
+        subtitle: `Verified Invoice Tax Breakdown & Audit Register | ${totals.count} Invoices`,
+        category: 'Taxation & Statutory Compliance',
+        branchName: resolvedBranchName,
+        generatedDate: new Date().toLocaleDateString('en-IN'),
+        includeQrCode: true,
+        qrPayload: `https://sgpc-ledger.web.app/verify?type=TAX_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&taxable=${totals.taxable}&gst=${totals.totalGst}&tds=${totals.tds}`,
+        kpis,
+        signatories: [
+          { title: 'Tax Accountant / Bursar', designation: 'Taxation Directorate' },
+          { title: 'Auditor / Superintendent', designation: 'Statutory Audit Section' },
+          { title: 'Principal / Director', designation: 'Head of Institution' },
+        ],
+      },
+      tableData: {
+        columns,
+        rows,
+        totalsRow,
+      },
+      filename: `SGPC_Tax_Compliance_Register_${format(new Date(), 'yyyyMMdd')}`,
+      orientation: 'landscape',
+    };
+
+    downloadExcelReport(payload);
+    toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded in standard Excel.' });
+  };
+
+  // Export to PDF using Universal Standard
+  const handleExportPdf = async () => {
+    if (filteredPurchases.length === 0) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: 'No records to export.' });
+      return;
+    }
+
+    try {
+      const columns: ReportColumn[] = [
+        { id: 'date', header: 'Date', align: 'center', type: 'date', width: 16 },
+        { id: 'invoiceNo', header: 'Invoice No.', align: 'center', width: 18 },
+        { id: 'vendorName', header: 'Vendor Name', align: 'left', width: 32 },
+        { id: 'gstin', header: 'GSTIN', align: 'center', width: 22 },
+        { id: 'taxable', header: 'Taxable Val', align: 'right', type: 'currency', width: 20 },
+        { id: 'totalGst', header: 'Total GST', align: 'right', type: 'currency', width: 18 },
+        { id: 'tdsSection', header: 'TDS Sec', align: 'center', width: 14 },
+        { id: 'tdsAmount', header: 'TDS (INR)', align: 'right', type: 'currency', width: 16 },
+        { id: 'gross', header: 'Gross Amount', align: 'right', type: 'currency', width: 20 },
+        { id: 'status', header: 'Status', align: 'center', width: 14 },
+      ];
+
+      const rows = filteredPurchases.map((po) => {
+        const pd = po.purchaseDetails!;
+        const vendor = vendors.find((v) => v.id === pd.vendorId);
+        const cgst = Number(pd.cgst) || 0;
+        const sgst = Number(pd.sgst) || 0;
+        const igst = Number(pd.igst) || 0;
+        const cess = Number(pd.cess) || 0;
+        const totGst = cgst + sgst + igst + cess;
+        return [
+          pd.purchaseDate ? format(new Date(pd.purchaseDate), 'dd-MM-yy') : '',
+          pd.billNumber || '',
+          vendor?.name || 'Unknown',
+          pd.gstin || vendor?.gstin || 'Unregistered',
+          Number(pd.taxableValue) || 0,
+          totGst,
+          pd.tdsSection || 'N/A',
+          Number(pd.tdsAmount) || 0,
+          Number(pd.totalBillAmount) || 0,
+          po.status,
+        ];
+      });
+
+      const totalsRow = [
+        'TOTAL',
+        '',
+        '',
+        '',
+        totals.taxable,
+        totals.totalGst,
+        '',
+        totals.tds,
+        totals.gross,
+        `${totals.count} Invoices`,
+      ];
+
+      const kpis: ReportKpi[] = [
+        { label: 'Taxable Value', value: totals.taxable, color: 'blue', rawNumber: totals.taxable },
+        { label: 'Total Input GST', value: totals.totalGst, color: 'amber', rawNumber: totals.totalGst },
+        { label: 'TDS Deductions', value: totals.tds, color: 'rose', rawNumber: totals.tds },
+        { label: 'Gross Invoice Total', value: totals.gross, color: 'emerald', rawNumber: totals.gross },
+      ];
+
+      const payload: UniversalReportPayload = {
+        metadata: {
+          title: 'STATUTORY GST, TDS & TAX COMPLIANCE REGISTER',
+          subtitle: `Verified Invoice Tax Breakdown & Audit Register | ${totals.count} Invoices`,
+          category: 'Taxation & Statutory Compliance',
+          branchName: resolvedBranchName,
+          generatedDate: new Date().toLocaleDateString('en-IN'),
+          includeQrCode: true,
+          qrPayload: `https://sgpc-ledger.web.app/verify?type=TAX_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&taxable=${totals.taxable}&gst=${totals.totalGst}&tds=${totals.tds}`,
+          kpis,
+          signatories: [
+            { title: 'Tax Accountant / Bursar', designation: 'Taxation Directorate' },
+            { title: 'Auditor / Superintendent', designation: 'Statutory Audit Section' },
+            { title: 'Principal / Director', designation: 'Head of Institution' },
+          ],
+        },
+        tableData: {
+          columns,
+          rows,
+          totalsRow,
+        },
+        filename: `SGPC_Tax_Compliance_Register_${format(new Date(), 'yyyyMMdd')}`,
+        orientation: 'landscape',
+      };
+
+      await downloadPdfReport(payload);
+      toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded in official PDF.' });
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    }
   };
 
   return (
@@ -155,12 +332,27 @@ export default function TaxComplianceReportsPage() {
           </p>
         </div>
 
-        <Button
-          onClick={handleExportExcel}
-          className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-2 h-11 px-6 shadow-md"
-        >
-          <FileSpreadsheet className="h-4 w-4" /> Export Report (.xlsx)
-        </Button>
+        <div className="flex items-center gap-2.5">
+          <Button
+            onClick={handleExportExcel}
+            className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-2 h-11 px-5 shadow-md"
+          >
+            <FileSpreadsheet className="h-4 w-4" /> Export Excel (.xlsx)
+          </Button>
+          <Button
+            onClick={handleExportPdf}
+            className="rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs gap-2 h-11 px-5 shadow-md"
+          >
+            <Download className="h-4 w-4" /> Export PDF (.pdf)
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => window.print()}
+            className="rounded-2xl border-slate-300 hover:bg-slate-100 font-black text-xs gap-2 h-11 px-4 shadow-sm"
+          >
+            <Printer className="h-4 w-4" /> Print
+          </Button>
+        </div>
       </div>
 
       {/* Aggregate KPI Summary Cards */}

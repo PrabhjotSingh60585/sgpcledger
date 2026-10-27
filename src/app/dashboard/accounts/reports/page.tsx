@@ -27,13 +27,15 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
-import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useData } from '@/context/data-context';
+import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -44,7 +46,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export default function AccountsReportsPage() {
   const { toast } = useToast();
   const db = useFirestore();
-  const { currentUserProfile, currentBranchId } = useData();
+  const { currentUserProfile, currentBranchId, branches } = useData();
   type ServerJournalLine = { accountId: string; debit: number; credit: number; narration?: string };
   type ServerJournal = { id: string; branchId: string; accountingDate: string; narration: string; sourceModule: string; sourceRecordId: string; lines: ServerJournalLine[]; totalDebit: number; totalCredit: number };
   const [serverJournalEntries, setServerJournalEntries] = useState<ServerJournal[]>([]);
@@ -60,6 +62,7 @@ export default function AccountsReportsPage() {
   const [activeTab, setActiveTab] = useState('trial-balance');
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
   const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
+  const [groupSearchTerm, setGroupSearchTerm] = useState('');
   const ledgerStatementFileRef = React.useRef<HTMLInputElement>(null);
   const [parsedLedgerRows, setParsedLedgerRows] = useState<Array<{ date: string; voucherNo: string; particulars: string; debit: number; credit: number; reference?: string }>>([]);
   const [ledgerImportFileName, setLedgerImportFileName] = useState('');
@@ -398,6 +401,362 @@ export default function AccountsReportsPage() {
     toast({ title: 'Draft Vouchers Created', description: `${newVouchers.length} balanced draft vouchers created. Review and map counterpart accounts before posting.` });
   };
 
+  const resolvedBranch = useMemo(() => {
+    return resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
+  }, [currentUserProfile, branches, currentBranchId]);
+
+  const resolvedBranchName = resolvedBranch.name;
+
+  const handleExportExcel = () => {
+    try {
+      if (activeTab === 'trial-balance') {
+        const columns: ReportColumn[] = [
+          { id: 'code', header: 'Account Code', align: 'center' },
+          { id: 'name', header: 'Account Head Name', align: 'left' },
+          { id: 'category', header: 'Category', align: 'left' },
+          { id: 'subCategory', header: 'Sub-Category / Group', align: 'left' },
+          { id: 'debit', header: 'Debit Balance (INR)', align: 'right', type: 'currency' },
+          { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency' },
+        ];
+
+        const rows = trialBalanceRows.map(r => ({
+          code: r.code,
+          name: r.name,
+          category: r.category,
+          subCategory: r.subCategory || 'Ungrouped',
+          debit: r.debit || 0,
+          credit: r.credit || 0,
+        }));
+
+        const isBalanced = Math.abs(totalTrialDebit - totalTrialCredit) < 0.01;
+
+        const payload: UniversalReportPayload = {
+          metadata: {
+            title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
+            subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
+            category: 'Financial Accounting & Audit',
+            branchName: resolvedBranchName,
+            sessionOrPeriod: `FY ${fy.label}`,
+            generatedDate: new Date().toLocaleDateString('en-IN'),
+            includeQrCode: true,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${fy.label}&debit=${totalTrialDebit}&credit=${totalTrialCredit}`,
+            kpis: [
+              { label: 'Total Accounts', value: trialBalanceRows.length, color: 'blue' },
+              { label: 'Total Debit', value: totalTrialDebit, color: 'blue', rawNumber: totalTrialDebit },
+              { label: 'Total Credit', value: totalTrialCredit, color: 'amber', rawNumber: totalTrialCredit },
+              { label: 'Ledger Audit Status', value: isBalanced ? 'Balanced (ਨਿਰਪੱਖ)' : 'Unbalanced', color: isBalanced ? 'emerald' : 'rose' },
+            ],
+            signatories: [
+              { title: 'Bursar / Cashier', designation: 'General Accounts' },
+              { title: 'Accountant / Superintendent', designation: 'Audit Section' },
+              { title: 'Principal / Director', designation: 'Head of Institution' },
+            ],
+          },
+          tableData: {
+            columns,
+            rows,
+            totalsRow: {
+              code: '',
+              name: 'GRAND TOTAL',
+              category: '',
+              subCategory: '',
+              debit: totalTrialDebit,
+              credit: totalTrialCredit,
+            },
+          },
+          filename: `Trial_Balance_${fy.label.replace(/-/g, '_')}`,
+          orientation: 'portrait',
+        };
+
+        downloadExcelReport(payload);
+        toast({ title: 'Excel Downloaded', description: 'Trial Balance exported to formatted Excel.' });
+      } else if (activeTab === 'balance-sheet') {
+        const columns: ReportColumn[] = [
+          { id: 'type', header: 'Classification', align: 'left' },
+          { id: 'code', header: 'Account Code', align: 'center' },
+          { id: 'name', header: 'Account Head Name', align: 'left' },
+          { id: 'subCategory', header: 'Group / Sub-Category', align: 'left' },
+          { id: 'amount', header: 'Closing Balance (INR)', align: 'right', type: 'currency' },
+        ];
+
+        const rows = [
+          ...assetHeads.map(a => ['ASSET', a.code, a.name, a.subCategory || 'Ungrouped', a.currentBalance || 0]),
+          ['SUBTOTAL', '', 'Total Assets', '', totalAssets],
+          ...liabilityHeads.map(l => ['LIABILITY', l.code, l.name, l.subCategory || 'Ungrouped', l.currentBalance || 0]),
+          ['SUBTOTAL', '', 'Total Liabilities', '', totalLiabilities],
+          ...equityHeads.map(e => ['EQUITY', e.code, e.name, e.subCategory || 'Ungrouped', e.currentBalance || 0]),
+          ['SUBTOTAL', '', 'Total Capital & Reserves', '', totalEquity],
+        ];
+
+        const payload: UniversalReportPayload = {
+          metadata: {
+            title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
+            subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
+            category: 'Financial Accounting & Audit',
+            branchName: resolvedBranchName,
+            sessionOrPeriod: `FY ${fy.label}`,
+            generatedDate: new Date().toLocaleDateString('en-IN'),
+            includeQrCode: true,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${totalAssets}&liabilities=${totalLiabilities}`,
+            kpis: [
+              { label: 'Total Assets', value: totalAssets, color: 'blue', rawNumber: totalAssets },
+              { label: 'Total Liabilities', value: totalLiabilities, color: 'amber', rawNumber: totalLiabilities },
+              { label: 'Total Capital & Equity', value: totalEquity, color: 'emerald', rawNumber: totalEquity },
+            ],
+            signatories: [
+              { title: 'Bursar / Cashier', designation: 'General Accounts' },
+              { title: 'Superintendent', designation: 'Audit Section' },
+              { title: 'Principal / Director', designation: 'Head of Institution' },
+            ],
+          },
+          tableData: {
+            columns,
+            rows,
+          },
+          filename: `Balance_Sheet_${fy.label.replace(/-/g, '_')}`,
+          orientation: 'portrait',
+        };
+
+        downloadExcelReport(payload);
+        toast({ title: 'Excel Downloaded', description: 'Balance Sheet exported to formatted Excel.' });
+      } else if (activeTab === 'ledger-statement' && selectedAccount) {
+        const columns: ReportColumn[] = [
+          { id: 'date', header: 'Date', align: 'center', type: 'date' },
+          { id: 'vchNo', header: 'Voucher / Ref No', align: 'center' },
+          { id: 'particulars', header: 'Particulars & Narration', align: 'left' },
+          { id: 'debit', header: 'Debit (INR)', align: 'right', type: 'currency' },
+          { id: 'credit', header: 'Credit (INR)', align: 'right', type: 'currency' },
+          { id: 'balance', header: 'Running Balance (INR)', align: 'right', type: 'currency' },
+          { id: 'balanceSide', header: 'Side', align: 'center' },
+        ];
+
+        const totalDebit = ledgerTransactions.reduce((s, t) => s + (t.debit || 0), 0);
+        const totalCredit = ledgerTransactions.reduce((s, t) => s + (t.credit || 0), 0);
+        const closingBal = ledgerTransactions[ledgerTransactions.length - 1]?.balance || 0;
+        const closingSide = ledgerTransactions[ledgerTransactions.length - 1]?.balanceSide || '';
+
+        const payload: UniversalReportPayload = {
+          metadata: {
+            title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
+            category: 'Account Ledger Statement',
+            branchName: resolvedBranchName,
+            sessionOrPeriod: `FY ${fy.label}`,
+            generatedDate: new Date().toLocaleDateString('en-IN'),
+            includeQrCode: true,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=GL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&acc=${encodeURIComponent(selectedAccount.code)}&bal=${closingBal}`,
+            kpis: [
+              { label: 'Opening Balance', value: selectedAccount.openingBalance, color: 'blue', rawNumber: selectedAccount.openingBalance },
+              { label: 'Total Debits', value: totalDebit, color: 'blue', rawNumber: totalDebit },
+              { label: 'Total Credits', value: totalCredit, color: 'amber', rawNumber: totalCredit },
+              { label: 'Closing Balance', value: `₹${closingBal.toLocaleString('en-IN')} (${closingSide})`, color: 'emerald' },
+            ],
+            signatories: [
+              { title: 'Prepared by: Cashier / Bursar', designation: 'Accounts Directorate' },
+              { title: 'Checked by: Superintendent', designation: 'Audit Section' },
+              { title: 'Approved by: Principal / Director', designation: 'Head of Institution' },
+            ],
+          },
+          tableData: {
+            columns,
+            rows: ledgerTransactions.map(t => [
+              t.date,
+              t.vchNo,
+              t.particulars,
+              t.debit || 0,
+              t.credit || 0,
+              t.balance || 0,
+              t.balanceSide || '',
+            ]),
+            totalsRow: ['', 'CLOSING BALANCE', '', totalDebit, totalCredit, closingBal, closingSide],
+          },
+          filename: `Ledger_${selectedAccount.code}_${selectedAccount.name.replace(/[^a-zA-Z0-9]/g, '_')}`,
+          orientation: 'landscape',
+        };
+
+        downloadExcelReport(payload);
+        toast({ title: 'Excel Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
+      }
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message || 'Could not export Excel.', variant: 'destructive' });
+    }
+  };
+
+  const handleExportPdf = async () => {
+    try {
+      if (activeTab === 'trial-balance') {
+        const columns: ReportColumn[] = [
+          { id: 'code', header: 'Code', align: 'center', width: 14 },
+          { id: 'name', header: 'Account Head Name', align: 'left', width: 45 },
+          { id: 'category', header: 'Category', align: 'left', width: 20 },
+          { id: 'subCategory', header: 'Sub-Category / Group', align: 'left', width: 28 },
+          { id: 'debit', header: 'Debit Balance (INR)', align: 'right', type: 'currency', width: 25 },
+          { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency', width: 25 },
+        ];
+
+        const rows = trialBalanceRows.map(r => ({
+          code: r.code,
+          name: r.name,
+          category: r.category,
+          subCategory: r.subCategory || 'Ungrouped',
+          debit: r.debit || 0,
+          credit: r.credit || 0,
+        }));
+
+        const isBalanced = Math.abs(totalTrialDebit - totalTrialCredit) < 0.01;
+
+        const payload: UniversalReportPayload = {
+          metadata: {
+            title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
+            subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
+            category: 'Financial Accounting & Audit',
+            branchName: resolvedBranchName,
+            sessionOrPeriod: `FY ${fy.label}`,
+            generatedDate: new Date().toLocaleDateString('en-IN'),
+            includeQrCode: true,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${fy.label}&debit=${totalTrialDebit}&credit=${totalTrialCredit}`,
+            kpis: [
+              { label: 'Total Heads', value: trialBalanceRows.length, color: 'blue' },
+              { label: 'Total Debit', value: totalTrialDebit, color: 'blue', rawNumber: totalTrialDebit },
+              { label: 'Total Credit', value: totalTrialCredit, color: 'amber', rawNumber: totalTrialCredit },
+              { label: 'Audit Status', value: isBalanced ? 'Balanced (ਨਿਰਪੱਖ)' : 'Unbalanced', color: isBalanced ? 'emerald' : 'rose' },
+            ],
+            signatories: [
+              { title: 'Bursar / Cashier', designation: 'General Accounts' },
+              { title: 'Accountant / Superintendent', designation: 'Audit Section' },
+              { title: 'Principal / Director', designation: 'Head of Institution' },
+            ],
+          },
+          tableData: {
+            columns,
+            rows,
+            totalsRow: {
+              code: '',
+              name: 'GRAND TOTAL',
+              category: '',
+              subCategory: '',
+              debit: totalTrialDebit,
+              credit: totalTrialCredit,
+            },
+          },
+          filename: `Trial_Balance_${fy.label.replace(/-/g, '_')}`,
+          orientation: 'portrait',
+        };
+
+        await downloadPdfReport(payload);
+        toast({ title: 'PDF Downloaded', description: 'Trial Balance exported to official PDF.' });
+      } else if (activeTab === 'balance-sheet') {
+        const columns: ReportColumn[] = [
+          { id: 'type', header: 'Classification', align: 'left', width: 22 },
+          { id: 'code', header: 'Code', align: 'center', width: 15 },
+          { id: 'name', header: 'Account Head Name', align: 'left', width: 45 },
+          { id: 'subCategory', header: 'Group / Sub-Category', align: 'left', width: 25 },
+          { id: 'amount', header: 'Closing Balance (INR)', align: 'right', type: 'currency', width: 25 },
+        ];
+
+        const rows = [
+          ...assetHeads.map(a => ['ASSET', a.code, a.name, a.subCategory || 'Ungrouped', a.currentBalance || 0]),
+          ['SUBTOTAL', '', 'Total Assets', '', totalAssets],
+          ...liabilityHeads.map(l => ['LIABILITY', l.code, l.name, l.subCategory || 'Ungrouped', l.currentBalance || 0]),
+          ['SUBTOTAL', '', 'Total Liabilities', '', totalLiabilities],
+          ...equityHeads.map(e => ['EQUITY', e.code, e.name, e.subCategory || 'Ungrouped', e.currentBalance || 0]),
+          ['SUBTOTAL', '', 'Total Capital & Reserves', '', totalEquity],
+        ];
+
+        const payload: UniversalReportPayload = {
+          metadata: {
+            title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
+            subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
+            category: 'Financial Accounting & Audit',
+            branchName: resolvedBranchName,
+            sessionOrPeriod: `FY ${fy.label}`,
+            generatedDate: new Date().toLocaleDateString('en-IN'),
+            includeQrCode: true,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${totalAssets}&liabilities=${totalLiabilities}`,
+            kpis: [
+              { label: 'Total Assets', value: totalAssets, color: 'blue', rawNumber: totalAssets },
+              { label: 'Total Liabilities', value: totalLiabilities, color: 'amber', rawNumber: totalLiabilities },
+              { label: 'Capital & Equity', value: totalEquity, color: 'emerald', rawNumber: totalEquity },
+            ],
+            signatories: [
+              { title: 'Bursar / Cashier', designation: 'General Accounts' },
+              { title: 'Superintendent', designation: 'Audit Section' },
+              { title: 'Principal / Director', designation: 'Head of Institution' },
+            ],
+          },
+          tableData: {
+            columns,
+            rows,
+          },
+          filename: `Balance_Sheet_${fy.label.replace(/-/g, '_')}`,
+          orientation: 'portrait',
+        };
+
+        await downloadPdfReport(payload);
+        toast({ title: 'PDF Downloaded', description: 'Balance Sheet exported to official PDF.' });
+      } else if (activeTab === 'ledger-statement' && selectedAccount) {
+        const columns: ReportColumn[] = [
+          { id: 'date', header: 'Date', align: 'center', type: 'date', width: 22 },
+          { id: 'vchNo', header: 'Voucher / Ref', align: 'center', width: 22 },
+          { id: 'particulars', header: 'Particulars & Narration', align: 'left', width: 55 },
+          { id: 'debit', header: 'Debit (INR)', align: 'right', type: 'currency', width: 22 },
+          { id: 'credit', header: 'Credit (INR)', align: 'right', type: 'currency', width: 22 },
+          { id: 'balance', header: 'Running Bal', align: 'right', type: 'currency', width: 22 },
+          { id: 'balanceSide', header: 'Side', align: 'center', width: 12 },
+        ];
+
+        const totalDebit = ledgerTransactions.reduce((s, t) => s + (t.debit || 0), 0);
+        const totalCredit = ledgerTransactions.reduce((s, t) => s + (t.credit || 0), 0);
+        const closingBal = ledgerTransactions[ledgerTransactions.length - 1]?.balance || 0;
+        const closingSide = ledgerTransactions[ledgerTransactions.length - 1]?.balanceSide || '';
+
+        const payload: UniversalReportPayload = {
+          metadata: {
+            title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
+            category: 'Account Ledger Statement',
+            branchName: resolvedBranchName,
+            sessionOrPeriod: `FY ${fy.label}`,
+            generatedDate: new Date().toLocaleDateString('en-IN'),
+            includeQrCode: true,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=GL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&acc=${encodeURIComponent(selectedAccount.code)}&bal=${closingBal}`,
+            kpis: [
+              { label: 'Opening Balance', value: selectedAccount.openingBalance, color: 'blue', rawNumber: selectedAccount.openingBalance },
+              { label: 'Total Debits', value: totalDebit, color: 'blue', rawNumber: totalDebit },
+              { label: 'Total Credits', value: totalCredit, color: 'amber', rawNumber: totalCredit },
+              { label: 'Closing Balance', value: `₹${closingBal.toLocaleString('en-IN')} (${closingSide})`, color: 'emerald' },
+            ],
+            signatories: [
+              { title: 'Prepared by: Cashier / Bursar', designation: 'Accounts Directorate' },
+              { title: 'Checked by: Superintendent', designation: 'Audit Section' },
+              { title: 'Approved by: Principal / Director', designation: 'Head of Institution' },
+            ],
+          },
+          tableData: {
+            columns,
+            rows: ledgerTransactions.map(t => [
+              t.date,
+              t.vchNo,
+              t.particulars,
+              t.debit || 0,
+              t.credit || 0,
+              t.balance || 0,
+              t.balanceSide || '',
+            ]),
+            totalsRow: ['', 'CLOSING BALANCE', '', totalDebit, totalCredit, closingBal, closingSide],
+          },
+          filename: `Ledger_${selectedAccount.code}_${selectedAccount.name.replace(/[^a-zA-Z0-9]/g, '_')}`,
+          orientation: 'landscape',
+        };
+
+        await downloadPdfReport(payload);
+        toast({ title: 'PDF Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
+      }
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message || 'Could not export PDF.', variant: 'destructive' });
+    }
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -423,6 +782,26 @@ export default function AccountsReportsPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          {activeTab !== 'income-expenditure' && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportExcel}
+                className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Export Excel
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportPdf}
+                className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
+              >
+                <Download className="h-3.5 w-3.5 mr-2 text-rose-600" /> Export PDF
+              </Button>
+            </>
+          )}
           <Button
             variant="outline"
             size="sm"

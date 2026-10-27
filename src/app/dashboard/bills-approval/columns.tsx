@@ -105,26 +105,68 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
     }
   };
 
+  const amount = Number(expense.amount) || 0;
+  const isHighValue = amount > 5000;
+  const isPrincipal = role === 'principal' || currentUserProfile?.role === 'principal';
+  const isAuditorOrAdmin = ['admin', 'auditor', 'accountant'].includes(role) || ['admin', 'auditor'].includes(String(currentUserProfile?.role || ''));
+  const isExecutiveRole = ['executive', 'secretary_education', 'assistant_director'].includes(role) || ['executive', 'secretary_education', 'assistant_director'].includes(String(currentUserProfile?.role || ''));
+
   const getActions = () => {
-    if (role === 'user' && expense.status === 'Draft') {
-      return <Button size="sm" onClick={() => void handleAction('With Accountant')}>Submit to Auditor</Button>;
+    if (expense.status === 'Approved') {
+      return <Badge variant="default" className="bg-emerald-600 font-bold">Approved</Badge>;
     }
-    if (['accountant', 'admin', 'executive'].includes(role) && expense.status === 'With Accountant') {
-      return <div className="flex justify-end gap-2">
-        <Button size="sm" onClick={() => void handleAction('With Branch Manager')}>Forward to Branch</Button>
-        <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Returned / rejected during auditor review.')}>Reject</Button>
-      </div>;
+    if (expense.status === 'Rejected') {
+      return <Badge variant="destructive" className="font-bold">Rejected</Badge>;
     }
-    if (role === 'branch' && expense.status === 'With Branch Manager') {
-      return <div className="flex justify-end gap-2">
-        <Button size="sm" onClick={() => void handleAction('Approved')}>Approve</Button>
-        <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected by Branch approval authority.')}>Reject</Button>
-      </div>;
+
+    // Stage 1: Branch/Staff submission to Principal
+    if ((role === 'user' || role === 'branch' || role === 'staff') && (expense.status === 'Draft' || !expense.status)) {
+      return <Button size="sm" onClick={() => void handleAction('Pending', 'Submitted for Principal verification.')}>Submit to Principal</Button>;
     }
-    if (role === 'admin' && expense.status === 'Approved') {
-      return <Badge variant="outline">Approved</Badge>;
+
+    // Stage 2: Principal review -> forward to Auditor
+    if (isPrincipal && (expense.status === 'Pending' || expense.status === 'Draft' || expense.status === 'With Principal')) {
+      return (
+        <div className="flex justify-end gap-2">
+          <Button size="sm" className="bg-violet-600 hover:bg-violet-700 font-bold" onClick={() => void handleAction('With Accountant', 'Principal verified and forwarded to Auditor.')}>Forward to Auditor</Button>
+          <Button size="sm" variant="outline" onClick={() => void handleAction('Draft', 'Returned to Branch by Principal.')}>Return</Button>
+          <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected by Principal.')}>Reject</Button>
+        </div>
+      );
     }
-    return null;
+
+    // Stage 3: Auditor review
+    if (isAuditorOrAdmin && (expense.status === 'With Accountant' || expense.status === 'With Auditor' || expense.status === 'Pending')) {
+      if (isHighValue) {
+        return (
+          <div className="flex justify-end gap-2">
+            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 font-bold" onClick={() => void handleAction('With Secretary', 'Auditor verified bill > ₹5,000. Forwarded to Secretary Education.')}>Forward to Sec. Education (&gt; ₹5k)</Button>
+            <Button size="sm" variant="outline" onClick={() => void handleAction('Draft', 'Returned to Principal/Branch by Auditor.')}>Return</Button>
+            <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected during Auditor review.')}>Reject</Button>
+          </div>
+        );
+      }
+      return (
+        <div className="flex justify-end gap-2">
+          <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={() => void handleAction('Approved', 'Auditor approved bill <= ₹5,000. Secretary Education skipped.')}>Approve (≤ ₹5k)</Button>
+          <Button size="sm" variant="outline" onClick={() => void handleAction('Draft', 'Returned by Auditor.')}>Return</Button>
+          <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected during Auditor review.')}>Reject</Button>
+        </div>
+      );
+    }
+
+    // Stage 4: Secretary Education final sanction for bills > ₹5,000
+    if (isExecutiveRole && (expense.status === 'With Secretary' || (isHighValue && expense.status === 'With Accountant'))) {
+      return (
+        <div className="flex justify-end gap-2">
+          <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={() => void handleAction('Approved', 'Final sanction granted by Secretary Education.')}>Sanction & Approve</Button>
+          <Button size="sm" variant="outline" onClick={() => void handleAction('With Accountant', 'Returned to Auditor for re-verification.')}>Return</Button>
+          <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected by Secretary Education.')}>Reject</Button>
+        </div>
+      );
+    }
+
+    return <span className="text-xs text-muted-foreground italic">Awaiting assigned officer</span>;
   };
 
   return <div className="text-right">{getActions()}</div>;

@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-export function Clock() {
+function ClockBase() {
     const [time, setTime] = React.useState('');
     const [isClient, setIsClient] = React.useState(false);
 
@@ -37,3 +37,6 @@ export function Clock() {
         </div>
     );
 }
+
+export const Clock = React.memo(ClockBase);
+

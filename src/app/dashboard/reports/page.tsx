@@ -35,7 +35,8 @@ import {
     Warehouse,
     Building2,
     Sparkles,
-    FileSpreadsheet
+    FileSpreadsheet,
+    Scale,
 } from "lucide-react";
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
@@ -173,6 +174,15 @@ const allReports: Report[] = [
         href: "/dashboard/reports/monthly-summary", 
         icon: BookCheck, 
         category: 'Advances & Finance' 
+    },
+    { 
+        title: "Accounts & Financial Statements", 
+        description: "Official Trial Balance (ਕੱਚਾ ਚਿੱਠਾ), Profit & Loss / Income & Expenditure (ਆਮਦਨ-ਖ਼ਰਚ), Balance Sheet, and General Ledger statements.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/accounts/reports", 
+        icon: Scale, 
+        category: 'Advances & Finance',
+        badge: "Financial Statements"
     },
     { 
         title: "General Cash & Day Book Ledger", 

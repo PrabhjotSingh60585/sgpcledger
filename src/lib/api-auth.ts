@@ -105,7 +105,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
         createdAt: new Date().toISOString(),
       };
       try {
-        await adminDb.collection('users').doc(decodedToken.uid).set(profile, { merge: true });
+        await adminDb.collection('users').doc(decodedToken.uid).set(profile as Record<string, any>, { merge: true });
       } catch (_) {}
     }
 

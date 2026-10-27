@@ -8,6 +8,8 @@ import { BudgetDocument, BudgetHeadRow } from '@/types/budget-builder';
 import { exportBudgetToExcelFile } from '@/lib/budget-storage';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
+import { downloadPdfReport } from '@/lib/reporting';
+import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 export type ReportLangMode = 'pa' | 'bilingual' | 'en';
 
@@ -147,14 +149,90 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     }
   };
 
-  const handleExportPdf = () => {
+  const handleExportPdf = async () => {
     try {
-      window.print();
+      const columns: ReportColumn[] = [
+        { id: 'headName', header: langMode === 'pa' ? 'ਮੱਦ ਦਾ ਨਾਂ' : 'Budget Head / ਮੱਦ ਦਾ ਨਾਂ', align: 'left', width: 45 },
+        { id: 'y1', header: historicalHeaders[0], align: 'right', type: 'currency', width: 22 },
+        { id: 'y2', header: historicalHeaders[1], align: 'right', type: 'currency', width: 22 },
+        { id: 'y3', header: historicalHeaders[2], align: 'right', type: 'currency', width: 22 },
+        { id: 'q1', header: 'Q1 (Apr-Jun)', align: 'right', type: 'currency', width: 20 },
+        { id: 'q2', header: 'Q2 (Jul-Sep)', align: 'right', type: 'currency', width: 20 },
+        { id: 'q3', header: 'Q3 (Oct-Dec)', align: 'right', type: 'currency', width: 20 },
+        { id: 'q1q2q3', header: 'Total (Q1-Q3)', align: 'right', type: 'currency', width: 22 },
+        { id: 'q4', header: 'Q4 (Jan-Mar)', align: 'right', type: 'currency', width: 20 },
+        { id: 'fyTotal', header: 'Full Year Est.', align: 'right', type: 'currency', width: 24 },
+        { id: 'approved', header: 'Approved Budget', align: 'right', type: 'currency', width: 25 },
+        { id: 'demand', header: 'Demand (Next FY)', align: 'right', type: 'currency', width: 26 },
+      ];
+
+      const rows: any[][] = [];
+
+      // Income Section
+      incomeHeads.forEach(h => {
+        const c = computeRow(h);
+        const name = langMode === 'pa' ? (h.punjabiName || h.englishName) : `${h.englishName}${h.punjabiName ? ' (' + h.punjabiName + ')' : ''}`;
+        rows.push([name, c.y1, c.y2, c.y3, c.q1, c.q2, c.q3, c.q1q2q3, c.q4, c.fyTotal, c.approved, c.demand]);
+      });
+      rows.push(['SUBTOTAL: REVENUE & INCOME', incomeSum.y1, incomeSum.y2, incomeSum.y3, incomeSum.q1, incomeSum.q2, incomeSum.q3, incomeSum.q1q2q3, incomeSum.q4, incomeSum.fyTotal, incomeSum.approved, incomeSum.demand]);
+
+      // PL Support Section
+      if (plHeads.length > 0) {
+        plHeads.forEach(h => {
+          const c = computeRow(h);
+          const name = langMode === 'pa' ? (h.punjabiName || h.englishName) : `${h.englishName}${h.punjabiName ? ' (' + h.punjabiName + ')' : ''}`;
+          rows.push([name, c.y1, c.y2, c.y3, c.q1, c.q2, c.q3, c.q1q2q3, c.q4, c.fyTotal, c.approved, c.demand]);
+        });
+        rows.push(['SUBTOTAL: PROFIT & LOSS / SGPC SUPPORT', plSum.y1, plSum.y2, plSum.y3, plSum.q1, plSum.q2, plSum.q3, plSum.q1q2q3, plSum.q4, plSum.fyTotal, plSum.approved, plSum.demand]);
+      }
+
+      rows.push(['TOTAL REVENUE & RESOURCE INFLOW', totalIncomeAndPl.y1, totalIncomeAndPl.y2, totalIncomeAndPl.y3, totalIncomeAndPl.q1, totalIncomeAndPl.q2, totalIncomeAndPl.q3, totalIncomeAndPl.q1q2q3, totalIncomeAndPl.q4, totalIncomeAndPl.fyTotal, totalIncomeAndPl.approved, totalIncomeAndPl.demand]);
+
+      // Expense Section
+      expenseHeads.forEach(h => {
+        const c = computeRow(h);
+        const name = langMode === 'pa' ? (h.punjabiName || h.englishName) : `${h.englishName}${h.punjabiName ? ' (' + h.punjabiName + ')' : ''}`;
+        rows.push([name, c.y1, c.y2, c.y3, c.q1, c.q2, c.q3, c.q1q2q3, c.q4, c.fyTotal, c.approved, c.demand]);
+      });
+      rows.push(['SUBTOTAL: INSTITUTIONAL EXPENDITURE', expenseSum.y1, expenseSum.y2, expenseSum.y3, expenseSum.q1, expenseSum.q2, expenseSum.q3, expenseSum.q1q2q3, expenseSum.q4, expenseSum.fyTotal, expenseSum.approved, expenseSum.demand]);
+
+      const kpis: ReportKpi[] = [
+        { label: 'Approved Budget', value: totalIncomeAndPl.approved, color: 'blue', rawNumber: totalIncomeAndPl.approved },
+        { label: 'Demand Next FY', value: totalIncomeAndPl.demand, color: 'emerald', rawNumber: totalIncomeAndPl.demand },
+        { label: 'Estimated Expenses', value: expenseSum.demand, color: 'rose', rawNumber: expenseSum.demand },
+        { label: 'Estimated Surplus', value: surplus.demand, color: surplus.demand >= 0 ? 'emerald' : 'rose', rawNumber: surplus.demand },
+      ];
+
+      const payload: UniversalReportPayload = {
+        metadata: {
+          title: `ANNUAL BUDGET ESTIMATES & COMPARATIVE MATRIX (${budget.financialYear})`,
+          subtitle: `ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ • Status: ${budget.status.toUpperCase()} | Budget ID: ${budget.budgetId}`,
+          category: 'Institutional Budget & Finance',
+          branchName: budget.institutionName || budget.budgetHead || 'SGPC Central Directorate',
+          sessionOrPeriod: `FY ${budget.financialYear}`,
+          generatedDate: new Date().toLocaleDateString('en-IN'),
+          includeQrCode: true,
+          qrPayload: `https://sgpc-ledger.web.app/verify?type=BUDGET_AUDIT&branch=${encodeURIComponent(budget.institutionName || budget.budgetHead || '')}&fy=${budget.financialYear}&id=${budget.budgetId}&demand=${totalIncomeAndPl.demand}`,
+          kpis,
+          signatories: [
+            { title: 'Prepared by: Bursar / Accountant', designation: 'Budget Formulation Cell' },
+            { title: 'Checked by: Finance Committee', designation: 'Budget Scrutiny Division' },
+            { title: 'Approved by: SGPC Directorate', designation: 'Apex Approving Authority' },
+          ],
+        },
+        tableData: {
+          columns,
+          rows,
+          totalsRow: ['ESTIMATED NET SURPLUS / (DEFICIT)', surplus.y1, surplus.y2, surplus.y3, surplus.q1, surplus.q2, surplus.q3, surplus.q1q2q3, surplus.q4, surplus.fyTotal, surplus.approved, surplus.demand],
+        },
+        filename: `SGPC_Budget_Report_${budget.financialYear}_${budget.budgetId}`,
+        orientation: 'landscape',
+      };
+
+      await downloadPdfReport(payload);
       toast({
-        title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਤਿਆਰ ਕਰੋ' : 'Save Budget Report as PDF',
-        description: langMode === 'pa'
-          ? 'ਪ੍ਰਿੰਟ ਡਾਇਲਾਗ ਵਿੱਚ “Save as PDF” ਚੁਣੋ।'
-          : 'Choose “Save as PDF” in the print dialog. The selected Punjabi, bilingual, or English report is preserved.'
+        title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'PDF Export Complete',
+        description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Generated official Budget Report PDF.'
       });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });

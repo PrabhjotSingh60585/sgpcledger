@@ -1602,7 +1602,7 @@ export function LeaveHubClient() {
                                     <div key={`blank-${i}`} className="min-h-[110px] rounded-2xl bg-muted/10 border border-dashed border-muted/30 p-2 opacity-30" />
                                 ))}
 
-                                {calendarDays.map((date) => {
+                                {calendarDays.map((date: Date) => {
                                     const leavesOnDay = getLeavesForDate(date);
                                     const isCurrentDay = isSameDay(date, new Date());
                                     const isSunday = getDay(date) === 0;

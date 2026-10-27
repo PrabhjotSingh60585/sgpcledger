@@ -95,7 +95,7 @@ export function GenerateSignupCodeDialog({
   // Filter candidates for bulk mode
   const eligibleEmployees = React.useMemo(() => {
     const branchId = currentUserProfile?.branchId;
-    const isBranchRole = currentUserRole === 'branch' || currentUserRole === 'branch_manager';
+    const isBranchRole = currentUserRole === 'branch' || (currentUserProfile?.role as string) === 'branch_manager';
 
     return (employees || []).filter((emp) => {
       // Branch users are restricted to their branch
