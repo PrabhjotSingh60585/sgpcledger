@@ -3578,6 +3578,62 @@ export interface AdaptiveLearningPath {
 }
 
 // ---------------------------------------------------------------------------
+// CLASS LEARNING GROUPS & REMEDIAL SYSTEM
+// ---------------------------------------------------------------------------
+export type LearningGroupTier = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export interface ClassLearningGroup {
+  id: string;
+  branchId: string;
+  className: string;
+  section?: string;
+  subjectName?: string;
+  name: string; // e.g. "Foundation Builders (Beginner)", "Curriculum Achievers (Intermediate)", "Olympiad Scholars (Advanced)"
+  tier: LearningGroupTier;
+  color?: string;
+  teacherId?: string;
+  teacherName?: string;
+  studentIds: string[];
+  studentCount?: number;
+  description?: string;
+  focusConcepts?: string[];
+  recommendedDifficulty: 'Foundation' | 'Standard' | 'Advanced';
+  remedialEnabled: boolean;
+  remedialSchedule?: {
+    days: string[];
+    timeSlot: string;
+    room?: string;
+    teacherName?: string;
+  };
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface RemedialClassSession {
+  id: string;
+  branchId: string;
+  className: string;
+  subjectName: string;
+  groupId: string;
+  groupName: string;
+  groupTier: LearningGroupTier;
+  topic: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  roomOrMode: string;
+  instructorId?: string;
+  instructorName: string;
+  learningGapsAddressed: string[];
+  status: 'Scheduled' | 'Live' | 'Completed' | 'Cancelled';
+  attendanceStudentIds: string[];
+  outcomeNotes?: string;
+  materialsProvided?: string[];
+  meetingLink?: string;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
 // STUDENT HOUSES & POINTS
 // ---------------------------------------------------------------------------
 export interface StudentHouse {

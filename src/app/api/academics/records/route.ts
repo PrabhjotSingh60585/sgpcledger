@@ -18,6 +18,8 @@ const ACADEMIC_COLLECTION_MAP: Record<string, string> = {
   student_evaluations: 'academic_student_evaluations',
   sotm_awards: 'academic_sotm_awards',
   batch_jobs: 'academic_batch_jobs',
+  learning_groups: 'academic_learning_groups',
+  remedial_classes: 'academic_remedial_classes',
 };
 
 export async function GET(request: Request) {

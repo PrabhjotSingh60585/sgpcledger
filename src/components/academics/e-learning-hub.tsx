@@ -53,6 +53,8 @@ import {
   PenTool,
   Award,
   Compass,
+  Users,
+  Target,
 } from 'lucide-react';
 import {
   AcademicChapter,
@@ -63,7 +65,9 @@ import {
   MisconceptionItem,
   AdaptivePracticeQuestion,
   PersonalizedRevisionItem,
+  LearningGroupTier,
 } from '@/lib/types';
+import { LearningGroupsManager } from '@/components/academics/learning-groups-manager';
 import { useAuth } from '@/firebase/provider';
 import { generateFirebaseAIJson, generateFirebaseAIText } from '@/lib/firebase-ai';
 
@@ -394,8 +398,12 @@ export function ELearningChapterHub() {
     progress?: number;
   } | null>(null);
 
+  // Learning Groups & Remedial Class Ability States
+  const [selectedGroupTier, setSelectedGroupTier] = useState<'All' | LearningGroupTier>('All');
+  const [isLearningGroupsManagerOpen, setIsLearningGroupsManagerOpen] = useState(false);
+
   // Inside Workspace: active section
-  const [activeSection, setActiveSection] = useState<'overview' | 'videos' | 'notes' | 'worksheets' | 'quiz' | 'mastery' | 'revision' | 'textbook' | 'alignment'>('overview');
+  const [activeSection, setActiveSection] = useState<'overview' | 'videos' | 'notes' | 'worksheets' | 'quiz' | 'mastery' | 'revision' | 'textbook' | 'alignment' | 'remedial'>('overview');
 
   // Flashcards state
   const [activeFlashcard, setActiveFlashcard] = useState<number>(0);
@@ -777,7 +785,105 @@ export function ELearningChapterHub() {
                 </div>
               </div>
             </div>
+
+            {/* Multi-Tier Learning Groups & Difficulty Selector */}
+            <div className="pt-4 mt-5 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">Learning Group Tier:</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant={selectedGroupTier === 'All' ? 'default' : 'outline'}
+                    onClick={() => setSelectedGroupTier('All')}
+                    className={`h-8 rounded-xl text-xs font-bold ${selectedGroupTier === 'All' ? 'bg-slate-900 text-white' : 'border-slate-200 text-slate-700'}`}
+                  >
+                    All Scholars (Standard)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={selectedGroupTier === 'Beginner' ? 'default' : 'outline'}
+                    onClick={() => setSelectedGroupTier('Beginner')}
+                    className={`h-8 rounded-xl text-xs font-bold ${selectedGroupTier === 'Beginner' ? 'bg-emerald-600 text-white shadow-sm' : 'border-emerald-200 text-emerald-800 bg-emerald-50/50'}`}
+                  >
+                    🟢 Beginner / Foundation (Remedial 🎯)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={selectedGroupTier === 'Intermediate' ? 'default' : 'outline'}
+                    onClick={() => setSelectedGroupTier('Intermediate')}
+                    className={`h-8 rounded-xl text-xs font-bold ${selectedGroupTier === 'Intermediate' ? 'bg-sky-600 text-white shadow-sm' : 'border-sky-200 text-sky-800 bg-sky-50/50'}`}
+                  >
+                    🔵 Intermediate / On-Grade
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={selectedGroupTier === 'Advanced' ? 'default' : 'outline'}
+                    onClick={() => setSelectedGroupTier('Advanced')}
+                    className={`h-8 rounded-xl text-xs font-bold ${selectedGroupTier === 'Advanced' ? 'bg-purple-600 text-white shadow-sm' : 'border-purple-200 text-purple-800 bg-purple-50/50'}`}
+                  >
+                    🟣 Advanced (Olympiad &amp; HOTS)
+                  </Button>
+                </div>
+              </div>
+
+              <Button
+                size="sm"
+                onClick={() => setIsLearningGroupsManagerOpen(true)}
+                className="h-8 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 font-bold text-xs gap-1.5 border border-indigo-200/80 shadow-none"
+              >
+                <Users className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Manage Learning Groups &amp; Remedial</span>
+              </Button>
+            </div>
           </div>
+
+          {/* Remedial Class Alert Banner for Beginner Group */}
+          {selectedGroupTier === 'Beginner' && (
+            <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-amber-50 border border-emerald-200 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-in fade-in duration-300">
+              <div className="flex items-start gap-3.5">
+                <div className="h-10 w-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-200">
+                  <Target className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-emerald-900">Beginner Learning Tier Active</span>
+                    <Badge className="bg-amber-500 text-white text-[9px] font-black uppercase">Remedial Class Enabled</Badge>
+                  </div>
+                  <p className="text-xs text-slate-700 mt-0.5">
+                    Curriculum difficulty adapted to <strong>Foundation Difficulty Mode</strong>. Step-by-step Q&amp;A, simplified definitions, and remedial clinic sessions prioritized for this cohort.
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => setIsLearningGroupsManagerOpen(true)}
+                className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 shrink-0 shadow-sm"
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>View / Schedule Remedial Sessions</span>
+              </Button>
+            </div>
+          )}
+
+          {/* Advanced Olympiad Alert Banner for Advanced Group */}
+          {selectedGroupTier === 'Advanced' && (
+            <div className="bg-gradient-to-r from-purple-50 via-indigo-50 to-slate-50 border border-purple-200 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-in fade-in duration-300">
+              <div className="flex items-start gap-3.5">
+                <div className="h-10 w-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-purple-200">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-purple-900">Advanced &amp; Olympiad Tier Active</span>
+                    <Badge className="bg-purple-600 text-white text-[9px] font-black uppercase">HOTS &amp; Enrichment</Badge>
+                  </div>
+                  <p className="text-xs text-slate-700 mt-0.5">
+                    Curriculum difficulty adapted to <strong>Advanced Level</strong>. Higher Order Thinking Skills (HOTS), multi-step synthesis, and Olympiad competition challenge drills prioritized.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Chapter Cards Section */}
           <div className="space-y-4">
@@ -788,7 +894,7 @@ export function ELearningChapterHub() {
                   Chapters in {selectedSubject} ({displayChapters.length})
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Showing prescribed syllabus for {selectedClass}
+                  Showing prescribed syllabus for {selectedClass} {selectedGroupTier !== 'All' ? `• Tier: ${selectedGroupTier}` : ''}
                 </p>
               </div>
             </div>
@@ -945,7 +1051,12 @@ export function ELearningChapterHub() {
                   </Button>
 
                   <Button
-                    onClick={() => setIsCreatorOpen(true)}
+                    onClick={() => {
+                      setCreatorDifficulty(
+                        selectedGroupTier === 'Beginner' ? 'Foundation' : selectedGroupTier === 'Advanced' ? 'Advanced' : 'Standard'
+                      );
+                      setIsCreatorOpen(true);
+                    }}
                     className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5 shadow-sm"
                   >
                     <Sparkles className="h-4 w-4" />
@@ -971,6 +1082,55 @@ export function ELearningChapterHub() {
                 <span>Print</span>
               </Button>
             </div>
+
+            {/* Learning Group & Difficulty Mode Selector inside Workspace */}
+            <div className="flex flex-wrap items-center gap-2 pt-3 mt-1 border-t border-slate-100 dark:border-slate-800 w-full justify-between">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 mr-1">Active Difficulty Mode:</span>
+                <Button
+                  size="sm"
+                  variant={selectedGroupTier === 'All' ? 'default' : 'outline'}
+                  onClick={() => setSelectedGroupTier('All')}
+                  className={`h-7 px-2.5 rounded-lg text-[11px] font-bold ${selectedGroupTier === 'All' ? 'bg-slate-900 text-white' : 'border-slate-200 text-slate-700'}`}
+                >
+                  Standard
+                </Button>
+                <Button
+                  size="sm"
+                  variant={selectedGroupTier === 'Beginner' ? 'default' : 'outline'}
+                  onClick={() => setSelectedGroupTier('Beginner')}
+                  className={`h-7 px-2.5 rounded-lg text-[11px] font-bold ${selectedGroupTier === 'Beginner' ? 'bg-emerald-600 text-white' : 'border-emerald-200 text-emerald-800 bg-emerald-50/50'}`}
+                >
+                  🟢 Beginner (Foundation)
+                </Button>
+                <Button
+                  size="sm"
+                  variant={selectedGroupTier === 'Intermediate' ? 'default' : 'outline'}
+                  onClick={() => setSelectedGroupTier('Intermediate')}
+                  className={`h-7 px-2.5 rounded-lg text-[11px] font-bold ${selectedGroupTier === 'Intermediate' ? 'bg-sky-600 text-white' : 'border-sky-200 text-sky-800 bg-sky-50/50'}`}
+                >
+                  🔵 Intermediate
+                </Button>
+                <Button
+                  size="sm"
+                  variant={selectedGroupTier === 'Advanced' ? 'default' : 'outline'}
+                  onClick={() => setSelectedGroupTier('Advanced')}
+                  className={`h-7 px-2.5 rounded-lg text-[11px] font-bold ${selectedGroupTier === 'Advanced' ? 'bg-purple-600 text-white' : 'border-purple-200 text-purple-800 bg-purple-50/50'}`}
+                >
+                  🟣 Advanced (HOTS)
+                </Button>
+              </div>
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setIsLearningGroupsManagerOpen(true)}
+                className="h-7 px-2.5 rounded-lg border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 font-bold text-[11px] gap-1 shadow-none"
+              >
+                <Users className="h-3 w-3 text-indigo-600" />
+                <span>Manage Groups &amp; Remedial</span>
+              </Button>
+            </div>
           </div>
 
           {/* Clean 2-Column Workspace Layout: Sidebar Section Navigation + Main Content Area */}
@@ -980,6 +1140,7 @@ export function ELearningChapterHub() {
               <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3 shadow-sm space-y-1">
                 {[
                   { id: 'overview', label: 'Overview & Objectives', icon: BookOpen, count: undefined },
+                  { id: 'remedial', label: 'Learning Groups & Remedial', icon: Users, count: undefined },
                   { id: 'notes', label: 'Notes & Concepts', icon: Layers, count: undefined },
                   { id: 'videos', label: 'Watch & Learn', icon: Video, count: bundle.curatedVideos.length },
                   { id: 'textbook', label: 'Textbook Q&A', icon: FileQuestion, count: bundle.textbookQA.length },
@@ -1021,6 +1182,112 @@ export function ELearningChapterHub() {
 
             {/* Main Content Workspace Panel */}
             <div className="lg:col-span-3 space-y-6">
+              {/* SECTION: Learning Groups & Remedial Classes */}
+              {activeSection === 'remedial' && (
+                <div className="space-y-6">
+                  <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <Badge className="bg-indigo-600 text-white font-bold text-xs px-2.5 py-0.5">
+                            {selectedClass} • {selectedSubject}
+                          </Badge>
+                          <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 text-xs font-bold">
+                            Tier-Based Pedagogy Active
+                          </Badge>
+                        </div>
+                        <h3 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <Users className="h-5 w-5 text-indigo-600" />
+                          Ability Learning Groups &amp; Remedial Schedule
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Students are partitioned into Beginner, Intermediate, and Advanced tiers. Remedial clinics are scheduled to resolve prerequisite misconceptions.
+                        </p>
+                      </div>
+
+                      <Button
+                        onClick={() => setIsLearningGroupsManagerOpen(true)}
+                        className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5 shadow-sm"
+                      >
+                        <Users className="h-4 w-4" />
+                        <span>Manage Cohorts &amp; Remedial</span>
+                      </Button>
+                    </div>
+
+                    {/* 3 Tier Summary Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Badge className="bg-emerald-600 text-white text-[10px] font-black uppercase">
+                            🟢 Beginner / Foundation
+                          </Badge>
+                          <Badge className="bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            Remedial Active 🎯
+                          </Badge>
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-900">Foundation Builders</h4>
+                        <p className="text-xs text-slate-600">
+                          Focuses on step-by-step textbook drills, fundamental definitions, and zero-period remedial clinics.
+                        </p>
+                        <div className="text-[11px] font-bold text-emerald-800 pt-1">
+                          Curriculum Mode: Foundation Difficulty
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-2xl border border-sky-200 bg-sky-50/50 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Badge className="bg-sky-600 text-white text-[10px] font-black uppercase">
+                            🔵 Intermediate / Standard
+                          </Badge>
+                          <span className="text-[10px] font-bold text-slate-400">Regular Roll</span>
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-900">Curriculum Achievers</h4>
+                        <p className="text-xs text-slate-600">
+                          Covers core syllabus progression, textbook exercise solutions, and standard chapter assessments.
+                        </p>
+                        <div className="text-[11px] font-bold text-sky-800 pt-1">
+                          Curriculum Mode: Standard Difficulty
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-2xl border border-purple-200 bg-purple-50/50 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Badge className="bg-purple-600 text-white text-[10px] font-black uppercase">
+                            🟣 Advanced / Enrichment
+                          </Badge>
+                          <Badge className="bg-purple-100 text-purple-800 text-[10px] font-bold">
+                            HOTS &amp; Olympiad
+                          </Badge>
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-900">Olympiad Scholars</h4>
+                        <p className="text-xs text-slate-600">
+                          Tackles Higher Order Thinking Skills (HOTS), multi-concept problems, and competitive enrichment.
+                        </p>
+                        <div className="text-[11px] font-bold text-purple-800 pt-1">
+                          Curriculum Mode: Advanced Difficulty
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quick Action Banner */}
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="text-xs">
+                        <span className="font-bold text-slate-900 dark:text-white block">Need to schedule a remedial doubt clinic for this chapter?</span>
+                        <span className="text-slate-500">Add dates, room allocation, and student attendance tracking in one click.</span>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => setIsLearningGroupsManagerOpen(true)}
+                        className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 shrink-0"
+                      >
+                        <Calendar className="h-3.5 w-3.5" />
+                        <span>Schedule Remedial Session</span>
+                      </Button>
+                    </div>
+                  </Card>
+                </div>
+              )}
+
               {/* SECTION 1: Overview & Objectives */}
               {activeSection === 'overview' && (
                 <div className="space-y-6">
@@ -1249,10 +1516,59 @@ export function ELearningChapterHub() {
               {activeSection === 'textbook' && (
                 <div className="space-y-6">
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <FileQuestion className="h-5 w-5 text-indigo-600" />
-                      Textbook Exercises &amp; Model Solutions
-                    </h3>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <FileQuestion className="h-5 w-5 text-indigo-600" />
+                          Textbook Exercises &amp; Model Solutions
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Prescribed curriculum chapter questions and verified answers.
+                        </p>
+                      </div>
+
+                      {selectedGroupTier !== 'All' && (
+                        <Badge
+                          className={`font-black text-[10px] uppercase tracking-wider py-1 px-3 ${
+                            selectedGroupTier === 'Beginner'
+                              ? 'bg-emerald-600 text-white'
+                              : selectedGroupTier === 'Advanced'
+                              ? 'bg-purple-600 text-white'
+                              : 'bg-sky-600 text-white'
+                          }`}
+                        >
+                          Adapted for {selectedGroupTier} Tier ({selectedGroupTier === 'Beginner' ? 'Foundation Mode' : selectedGroupTier === 'Advanced' ? 'HOTS Mode' : 'Standard Mode'})
+                        </Badge>
+                      )}
+                    </div>
+
+                    {selectedGroupTier === 'Beginner' && (
+                      <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-center justify-between gap-3 text-xs">
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-emerald-600 text-white font-bold text-[10px]">Beginner Tier Support</Badge>
+                          <span className="text-emerald-950 dark:text-emerald-200 font-semibold">
+                            Foundational model answers, step-by-step reasoning, and simplified definitions prioritized for remedial reinforcement.
+                          </span>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] border-amber-300 bg-amber-50 text-amber-800 font-bold shrink-0">
+                          Remedial Scaffolding Active
+                        </Badge>
+                      </div>
+                    )}
+
+                    {selectedGroupTier === 'Advanced' && (
+                      <div className="p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-900 flex items-center justify-between gap-3 text-xs">
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-purple-600 text-white font-bold text-[10px]">Advanced Tier HOTS</Badge>
+                          <span className="text-purple-950 dark:text-purple-200 font-semibold">
+                            Multi-step analytical synthesis, comparative chapter questions, and Olympiad problem variations highlighted.
+                          </span>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] border-purple-300 bg-purple-50 text-purple-800 font-bold shrink-0">
+                          HOTS Challenge
+                        </Badge>
+                      </div>
+                    )}
 
                     <div className="space-y-3">
                       {bundle.textbookQA.map((qa, idx) => (
@@ -1288,7 +1604,12 @@ export function ELearningChapterHub() {
                       </h3>
                       {isTeacherOrAdmin && (
                         <Button
-                          onClick={() => setIsCreatorOpen(true)}
+                          onClick={() => {
+                            setCreatorDifficulty(
+                              selectedGroupTier === 'Beginner' ? 'Foundation' : selectedGroupTier === 'Advanced' ? 'Advanced' : 'Standard'
+                            );
+                            setIsCreatorOpen(true);
+                          }}
                           className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
                         >
                           <Plus className="h-4 w-4" /> New Worksheet
@@ -1796,6 +2117,15 @@ export function ELearningChapterHub() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Class Learning Groups & Remedial Classes Hub */}
+      <LearningGroupsManager
+        className={selectedClass}
+        subjectName={selectedSubject}
+        open={isLearningGroupsManagerOpen}
+        onOpenChange={setIsLearningGroupsManagerOpen}
+        onGroupSelected={(tier) => setSelectedGroupTier(tier)}
+      />
     </div>
   );
 }
