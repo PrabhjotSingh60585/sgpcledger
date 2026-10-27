@@ -131,7 +131,7 @@ export default function AdminLoginPage() {
         await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: 'admin', displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
       if (profile.twoFactorEnabled) {
-        setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
+        setTwoFactorConfig({ email: cleanEmail, method: profile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
         setIsSubmitting(false);
