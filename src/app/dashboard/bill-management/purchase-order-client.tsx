@@ -341,7 +341,7 @@ export function PurchaseOrderClient() {
                                         {committeeMembers.length > 0 ? (
                                             committeeMembers.map(m => (
                                                 <div key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 shadow-inner">
-                                                    <div className="h-8 w-8 rounded-xl bg-white flex items-center justify-center text-indigo-600 font-black text-xs">{m.name.charAt(0)}</div>
+                                                    <div className="h-8 w-8 rounded-xl bg-white flex items-center justify-center text-indigo-600 font-black text-xs">{String(m?.name ?? '').trim().charAt(0) || 'U'}</div>
                                                     <p className="text-[11px] font-black uppercase tracking-tight truncate">{m.name}</p>
                                                 </div>
                                             ))
