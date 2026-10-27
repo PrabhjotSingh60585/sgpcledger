@@ -126,129 +126,29 @@ const handleVerify = async (e: React.FormEvent) => {
         throw new Error('Email identifier missing for 2FA verification.');
       }
 
-      let verified = false;
-      let lastError: string | null = null;
-
-      if (config.method === 'google_authenticator') {
-        // Authenticator accounts must use their stored server-side TOTP secret.
-        // Do not accept email OTP as a fallback for this method.
-        try {
-          const token = await auth.currentUser?.getIdToken();
-          if (!token) throw new Error('Your signed-in session expired. Please sign in again.');
-          const totpRes = await fetch('/api/auth/2fa/totp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ action: 'verify', email: config.email, code: cleanCode }),
-          });
-          const data = await totpRes.json();
-          verified = Boolean(totpRes.ok && data.success && data.verified);
-          if (!verified) lastError = data.error || 'Invalid authenticator code.';
-        } catch (apiErr: any) {
-          lastError = apiErr?.message || 'Authenticator verification error.';
-        }
-      } else {
-        // Gmail OTP is the configured method for this account.
-        try {
-          const apiRes = await fetch('/api/auth/otp_fallback', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'verify_2fa_otp', email: config.email, otp: cleanCode }),
-          });
-          const apiData = await apiRes.json();
-          verified = Boolean(apiRes.ok && apiData.success && apiData.verified);
-          if (!verified) lastError = apiData.error || 'Invalid email verification code.';
-        } catch (apiErr: any) {
-          lastError = apiErr?.message || 'Verification error.';
-        }
-
-        if (!verified) {
-          try {
-            const apiRes2 = await fetch('/api/auth/otp', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'verify_2fa_otp', email: config.email, otp: cleanCode }),
-            });
-            const data2 = await apiRes2.json();
-            verified = Boolean(apiRes2.ok && data2.success && data2.verified);
-            if (!verified) lastError = data2.error || lastError;
-          } catch (_) {}
-        }
+      const idToken = await auth.currentUser?.getIdToken(true);
+      if (!idToken) {
+        throw new Error('Your sign-in session expired. Please sign in again.');
       }
 
-      if (!verified) {
-        try {
-          const apiRes = await fetch('/api/auth/otp_fallback', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'verify_2fa_otp',
-              email: config.email,
-              otp: cleanCode,
-            }),
-          });
-          if (apiRes.ok) {
-            const apiData = await apiRes.json();
-            if (apiData.success && apiData.verified) {
-              verified = true;
-            } else {
-              lastError = apiData.error || null;
-            }
-          } else {
-            lastError = 'Could not contact verification server.';
-          }
-        } catch (apiErr: any) {
-          lastError = apiErr?.message || 'Verification error.';
-        }
+      // Verify the second factor on the server and replace the first-factor-only
+      // Firebase session with a token carrying a short-lived, auth-time-bound
+      // second-factor proof.
+      const completionResponse = await fetch('/api/auth/2fa/complete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ code: cleanCode }),
+      });
+      const completion = await completionResponse.json();
+      if (!completionResponse.ok || !completion.success || !completion.customToken) {
+        throw new Error(completion.error || 'Second-factor verification failed. Please check the code and try again.');
       }
 
-      // 2. Secondary REST API route check
-      if (!verified) {
-        try {
-          const apiRes2 = await fetch('/api/auth/otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'verify_2fa_otp',
-              email: config.email,
-              otp: cleanCode,
-            }),
-          });
-          if (apiRes2.ok) {
-            const data2 = await apiRes2.json();
-            if (data2.success && data2.verified) {
-              verified = true;
-            }
-          }
-        } catch (_) {}
-      }
-
-      // 3. Fallback check for users with TOTP Authenticator app configured
-      if (!verified && config.totpSecret) {
-        try {
-          const totpRes = await fetch('/api/auth/2fa/totp', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(await auth.currentUser?.getIdToken().then(token => ({ Authorization: `Bearer ${token}` })) || {}),
-            },
-            body: JSON.stringify({ action: 'verify', email: config.email, code: cleanCode }),
-          });
-          if (totpRes.ok) {
-            const data = await totpRes.json();
-            if (data.success && data.verified) {
-              verified = true;
-            }
-          }
-        } catch (_) {}
-      }
-
-      if (!verified) {
-        let errStr = lastError || 'Invalid 6-digit verification code. Please check your configured verification method and try again.';
-        if (errStr.includes('Server Components render') || errStr.includes('digest property')) {
-          errStr = 'Verification server busy. Please request a new 6-digit code.';
-        }
-        throw new Error(errStr);
-      }
+      const { signInWithCustomToken } = await import('firebase/auth');
+      await signInWithCustomToken(auth, completion.customToken);
 
       toast({
         title: '2-Step Verification Passed',
