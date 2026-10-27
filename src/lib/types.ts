@@ -1685,6 +1685,13 @@ export type Student = {
   fineWaived?: boolean;
   fineWaiverReason?: string;
   lateFine?: number;
+  // Student House & Status Lifecycle
+  houseId?: string;
+  houseName?: string;
+  deactivationReason?: string;
+  deactivationDate?: string;
+  deactivatedBy?: string;
+  customFields?: Record<string, any>;
 };
 
 export type ClassFee = {
@@ -3569,4 +3576,254 @@ export interface AdaptiveLearningPath {
   advancedChallenges: string[];
   lastEvaluated: string;
 }
+
+// ---------------------------------------------------------------------------
+// STUDENT HOUSES & POINTS
+// ---------------------------------------------------------------------------
+export interface StudentHouse {
+  id: string;
+  branchId: string;
+  name: string; // e.g. "Sahibzada Ajit Singh Ji House"
+  code: string; // e.g. "SAS"
+  color: string; // hex or tailwind class
+  houseMasterId?: string;
+  houseMasterName?: string;
+  totalPoints: number;
+  motto?: string;
+  description?: string;
+  studentCount?: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface HousePointLog {
+  id: string;
+  branchId: string;
+  houseId: string;
+  houseName: string;
+  studentId?: string;
+  studentName?: string;
+  points: number;
+  category: 'Sports' | 'Academics' | 'Discipline' | 'Cultural' | 'Gatka' | 'Divinity' | 'Other';
+  reason: string;
+  awardedBy: string;
+  awardedByName?: string;
+  date: string;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// RECEPTION & FRONT DESK
+// ---------------------------------------------------------------------------
+export interface AdmissionEnquiry {
+  id: string;
+  branchId: string;
+  candidateName: string;
+  fatherName: string;
+  motherName?: string;
+  phone: string;
+  email?: string;
+  classApplyingFor: string;
+  academicSession: string;
+  previousSchool?: string;
+  address?: string;
+  dateOfBirth?: string;
+  status: 'Enquired' | 'Follow-up' | 'Registered' | 'Approved' | 'Rejected' | 'Closed';
+  notes?: string;
+  assignedTo?: string;
+  assignedToName?: string;
+  nextFollowUpDate?: string;
+  enquiryDate: string;
+  createdAt: string;
+  registeredStudentId?: string;
+}
+
+export interface VisitorLog {
+  id: string;
+  branchId: string;
+  visitorName: string;
+  phone: string;
+  purpose: string;
+  whomToMeet: string;
+  whomToMeetType: 'Staff' | 'Principal' | 'Student' | 'Office';
+  checkInTime: string;
+  checkOutTime?: string;
+  idProofType?: string;
+  idProofNumber?: string;
+  passNumber: string;
+  status: 'Checked-In' | 'Checked-Out';
+  remarks?: string;
+  recordedBy: string;
+  date: string;
+  createdAt: string;
+}
+
+export interface GatePass {
+  id: string;
+  branchId: string;
+  passNumber: string;
+  passType: 'Student' | 'Staff' | 'Visitor';
+  personId?: string;
+  personName: string;
+  className?: string;
+  reason: string;
+  accompanyingPerson?: string;
+  approvedBy: string;
+  approvedByName?: string;
+  outTime: string;
+  expectedReturnTime?: string;
+  actualReturnTime?: string;
+  status: 'Active' | 'Returned' | 'Overdue' | 'Closed';
+  date: string;
+  createdAt: string;
+}
+
+export interface CallLog {
+  id: string;
+  branchId: string;
+  callerName: string;
+  phone: string;
+  callType: 'Incoming' | 'Outgoing';
+  purpose: string;
+  durationMinutes?: number;
+  followUpDate?: string;
+  notes: string;
+  recordedBy: string;
+  date: string;
+  createdAt: string;
+}
+
+export interface PostalRecord {
+  id: string;
+  branchId: string;
+  referenceNo: string;
+  type: 'Dispatch' | 'Receive';
+  senderTitle: string;
+  recipientTitle: string;
+  address: string;
+  trackingNumber?: string;
+  courierAgency?: string;
+  description: string;
+  date: string;
+  recordedBy: string;
+  createdAt: string;
+}
+
+export interface FrontDeskComplaint {
+  id: string;
+  branchId: string;
+  complaintNumber: string;
+  complainantName: string;
+  phone: string;
+  category: 'Academic' | 'Transport' | 'Facilities' | 'Staff' | 'Fee' | 'General';
+  description: string;
+  status: 'Pending' | 'In-Progress' | 'Resolved' | 'Closed';
+  assignedTo?: string;
+  assignedToName?: string;
+  resolutionNotes?: string;
+  date: string;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// LIBRARY & CIRCULATION
+// ---------------------------------------------------------------------------
+export interface BookCategory {
+  id: string;
+  branchId: string;
+  name: string;
+  code?: string;
+  description?: string;
+  createdAt: string;
+}
+
+export interface LibraryBook {
+  id: string;
+  branchId: string;
+  accessionNumber: string;
+  title: string;
+  author: string;
+  publisher?: string;
+  edition?: string;
+  isbn?: string;
+  categoryId: string;
+  categoryName: string;
+  shelfLocation?: string;
+  totalCopies: number;
+  availableCopies: number;
+  price?: number;
+  status: 'Available' | 'Low' | 'Out of Stock' | 'Archived';
+  description?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface BookIssueRecord {
+  id: string;
+  branchId: string;
+  bookId: string;
+  accessionNumber: string;
+  bookTitle: string;
+  borrowerType: 'Student' | 'Staff';
+  borrowerId: string;
+  borrowerName: string;
+  borrowerAdmissionNo?: string;
+  borrowerPhone?: string;
+  issueDate: string;
+  dueDate: string;
+  returnDate?: string;
+  finePerDay: number;
+  calculatedFine: number;
+  paidFine: number;
+  status: 'Issued' | 'Returned' | 'Overdue';
+  remarks?: string;
+  issuedBy: string;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// SMS, EMAIL & BULK MESSAGING
+// ---------------------------------------------------------------------------
+export interface CommunicationTemplate {
+  id: string;
+  branchId: string;
+  channel: 'SMS' | 'Email' | 'WhatsApp';
+  name: string;
+  subject?: string;
+  body: string;
+  variables: string[]; // e.g. ["{{student_name}}", "{{due_amount}}"]
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface MessageQueueItem {
+  id: string;
+  branchId: string;
+  channel: 'SMS' | 'Email' | 'WhatsApp';
+  recipientType: 'Student' | 'Staff' | 'Parent' | 'Custom';
+  recipientContact: string; // phone or email
+  recipientName?: string;
+  subject?: string;
+  message: string;
+  status: 'Pending' | 'Sent' | 'Failed' | 'Queued';
+  sentAt?: string;
+  error?: string;
+  scheduledFor?: string;
+  triggerType?: 'Manual' | 'Birthday' | 'FeeReminder' | 'AttendanceAlert' | 'Broadcast';
+  createdAt: string;
+}
+
+export interface SmsProviderConfig {
+  branchId: string;
+  provider: 'Fast2SMS' | 'Twilio' | 'MSG91' | 'CustomHTTP';
+  apiKey: string;
+  senderId?: string;
+  accountSid?: string;
+  authToken?: string;
+  balance?: number;
+  currency?: string;
+  isEnabled: boolean;
+  updatedAt: string;
+}
+
 

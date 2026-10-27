@@ -162,6 +162,44 @@ export const GRANULAR_SYSTEM_MODULES: GranularModuleDefinition[] = [
       { id: 'certificates', label: 'Institutional Certificates', description: 'Generate Character, Bonafide, and Transfer (TC) certificates', defaultRWE: { read: true, write: true, edit: true } },
     ],
   },
+  {
+    id: 'reception',
+    label: 'Reception & Front Desk',
+    iconName: 'Building2',
+    featureId: 'reception',
+    description: 'Admission enquiries, visitor management, gate passes, call logs, and front-desk complaints',
+    subModules: [
+      { id: 'enquiry', label: 'Admission Enquiries & Leads', description: 'Record student admission inquiries and track lead conversions', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'visitor', label: 'Visitor Register & Badges', description: 'Log campus visitors, purpose of visit, check-in/out times', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'gate_pass', label: 'Gate Pass Management', description: 'Issue student, staff, and visitor authorized exit gate passes', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'call_log', label: 'Call Log & Postal Dispatch', description: 'Track official inbound/outbound phone logs and postal mail', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'complaints', label: 'Front-Desk Complaints', description: 'Record visitor and parent grievances and track resolution', defaultRWE: { read: true, write: true, edit: true } },
+    ],
+  },
+  {
+    id: 'library',
+    label: 'Library & Book Circulation',
+    iconName: 'BookOpen',
+    featureId: 'library',
+    description: 'Central library catalogue, accession registry, book issue/returns, fines, and student reading records',
+    subModules: [
+      { id: 'catalog', label: 'Book Catalogue & Categories', description: 'Manage library book master, accession numbers, and shelf locations', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'circulation', label: 'Issue & Return Desk', description: 'Issue books to students/staff, process returns, and compute overdue fines', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'my_books', label: 'Issued Books & Overdue Log', description: 'Track borrowed books, due dates, and fine payment status', defaultRWE: { read: true, write: false, edit: false } },
+    ],
+  },
+  {
+    id: 'messaging',
+    label: 'SMS, Email & Broadcast Automation',
+    iconName: 'Send',
+    featureId: 'messaging',
+    description: 'SMS/Email/WhatsApp announcements, scheduled birthday wishes, attendance alerts, and message queue logs',
+    subModules: [
+      { id: 'compose', label: 'Send SMS & Email Broadcast', description: 'Compose and dispatch individual or batch SMS/email notices', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'templates', label: 'Message Templates', description: 'Manage reusable SMS and email templates with custom placeholders', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'queue', label: 'Delivery Queue & Reports', description: 'Inspect sent message delivery statuses, retry failed dispatches, and check gateway balance', defaultRWE: { read: true, write: false, edit: false } },
+    ],
+  },
 ];
 
 /**

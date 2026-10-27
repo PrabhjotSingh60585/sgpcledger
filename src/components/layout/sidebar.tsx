@@ -748,6 +748,33 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਆਮ ਪ੍ਰਸ਼ਾਸਨ' : 'ADMINISTRATION & DAK',
       items: [
         {
+          href: '/dashboard/reception',
+          label: isPunjabi ? 'ਰਿਸੈਪਸ਼ਨ ਅਤੇ ਪੁੱਛਗਿੱਛ' : 'Reception & Front Desk',
+          icon: Contact,
+          color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800',
+          roles: ['admin', 'branch'],
+          duty: 'canManageEnquiries',
+          featureId: 'reception',
+        },
+        {
+          href: '/dashboard/library',
+          label: isPunjabi ? 'ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ' : 'Central Library',
+          icon: BookOpen,
+          color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-yellow-800',
+          roles: ['admin', 'branch'],
+          duty: 'canManageLibraryCatalogue',
+          featureId: 'library',
+        },
+        {
+          href: '/dashboard/messaging',
+          label: isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਅਤੇ ਐੱਸ.ਐੱਮ.ਐੱਸ.' : 'SMS, Email & Messaging',
+          icon: Send,
+          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
+          roles: ['admin', 'branch'],
+          duty: 'canSendBroadcastMessages',
+          featureId: 'messaging',
+        },
+        {
           href: '/dashboard/dispatch',
           label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਡਾਕ' : 'Communication',
           icon: Send,
@@ -762,7 +789,7 @@ export function AppSidebar() {
     },
   ];
 
-  // Organize operational slides into 10 clear task-based groups for Admin.
+  // Organize operational slides into clear task-based groups for Admin & Branch.
   // Reuse the original item objects so permissions, links, alerts and submenus remain intact.
   const allOperationalItems = navGroups.flatMap(group => group.items);
   const itemsFor = (paths: string[]) =>
@@ -796,6 +823,10 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard/bill-management', '/dashboard/bills-approval', '/dashboard/inventory', '/dashboard/fleet']),
     },
     {
+      label: isPunjabi ? 'ਰਿਸੈਪਸ਼ਨ ਅਤੇ ਲਾਇਬ੍ਰੇਰੀ' : 'RECEPTION & LIBRARY',
+      items: itemsFor(['/dashboard/reception', '/dashboard/library']),
+    },
+    {
       label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ ਅਤੇ ਟਾਈਮ ਟੇਬਲ' : 'ACADEMIC PLANNING & TIMETABLE',
       items: itemsFor(['/dashboard/academic-planner', '/dashboard/timetable']),
     },
@@ -804,8 +835,8 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards']),
     },
     {
-      label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION & GRIEVANCES',
-      items: itemsFor(['/dashboard/dispatch', '/dashboard/feedback']),
+      label: isPunjabi ? 'ਸੰਚਾਰ, ਮੈਸੇਜਿੰਗ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION, MESSAGING & GRIEVANCES',
+      items: itemsFor(['/dashboard/messaging', '/dashboard/dispatch', '/dashboard/feedback']),
     },
     {
       label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ, ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਅਤੇ ਰਿਪੋਰਟਾਂ' : 'APPROVALS, WORKFLOWS & REPORTS',

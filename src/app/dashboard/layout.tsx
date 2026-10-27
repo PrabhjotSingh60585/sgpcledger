@@ -145,6 +145,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/bus-pass': 'bus_pass',
       '/dashboard/certificates': 'certificates',
       '/dashboard/student-management': 'student_management',
+      '/dashboard/reception': 'reception',
+      '/dashboard/library': 'library',
+      '/dashboard/messaging': 'messaging',
     };
 
     return routeFeatures[pathname] || null;

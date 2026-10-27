@@ -262,6 +262,40 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
       { id: 'canIssueCertificates', label: 'Institutional Certificates', description: 'Generate official Bonafide, Character, Transfer (TC) and Service certificates' },
     ],
   },
+  {
+    id: 'reception',
+    label: 'Reception & Front Desk',
+    iconName: 'Building2',
+    featureId: 'reception',
+    items: [
+      { id: 'canManageEnquiries', label: 'Admission Enquiries', description: 'Record student admission inquiries and track lead conversions' },
+      { id: 'canManageVisitors', label: 'Visitor Register', description: 'Log campus visitors, issue passes, and record check-in/out times' },
+      { id: 'canIssueGatePasses', label: 'Gate Pass Management', description: 'Issue student, staff, and visitor authorized exit gate passes' },
+      { id: 'canManageCallLogs', label: 'Call Log & Postal Mail', description: 'Track official phone calls and inbound/outbound postal records' },
+      { id: 'canManageComplaints', label: 'Front-Desk Complaints', description: 'Record visitor grievances and manage resolution' },
+    ],
+  },
+  {
+    id: 'library',
+    label: 'Library & Book Circulation',
+    iconName: 'BookOpen',
+    featureId: 'library',
+    items: [
+      { id: 'canManageLibraryCatalogue', label: 'Book Catalogue & Stock', description: 'Add and catalog library books, accession numbers, and categories' },
+      { id: 'canIssueReturnBooks', label: 'Book Issue & Return', description: 'Issue books, process returns, calculate overdue fines, and track loans' },
+    ],
+  },
+  {
+    id: 'messaging',
+    label: 'SMS, Email & Broadcast Automation',
+    iconName: 'Send',
+    featureId: 'messaging',
+    items: [
+      { id: 'canSendBroadcastMessages', label: 'Compose & Send Broadcasts', description: 'Send SMS, email, and WhatsApp messages to students, staff, and parents' },
+      { id: 'canManageTemplates', label: 'Message Templates', description: 'Create and edit SMS, email, and notification templates' },
+      { id: 'canViewMessageLogs', label: 'Delivery Logs & Queue', description: 'Inspect dispatched message statuses, retry failed items, and check provider balances' },
+    ],
+  },
 ];
 
 export interface PredefinedPreset {
@@ -664,6 +698,22 @@ export const DUTY_TO_FEATURE_MAP: Record<string, string> = {
   canIssueIdCards: 'id_cards',
   canIssueBusPasses: 'bus_pass',
   canIssueCertificates: 'certificates',
+
+  // Reception & Front Desk
+  canManageEnquiries: 'reception',
+  canManageVisitors: 'reception',
+  canIssueGatePasses: 'reception',
+  canManageCallLogs: 'reception',
+  canManageComplaints: 'reception',
+
+  // Library & Circulation
+  canManageLibraryCatalogue: 'library',
+  canIssueReturnBooks: 'library',
+
+  // SMS, Email & Messaging
+  canSendBroadcastMessages: 'messaging',
+  canManageTemplates: 'messaging',
+  canViewMessageLogs: 'messaging',
 };
 
 /**

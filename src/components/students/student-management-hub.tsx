@@ -30,18 +30,30 @@ import {
   Loader2,
   UsersRound,
   Link2,
+  UserX,
+  UserCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import { doc, updateDoc } from 'firebase/firestore';
 import { firestore } from '@/firebase';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { AddStudentDialog } from '@/components/fees/add-student-dialog';
 import { EditStudentDialog } from '@/components/fees/edit-student-dialog';
 import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
 import { StudentFeeLedger } from '@/components/fees/student-fee-ledger';
 import { StudentPaymentQrDialog } from '@/components/fees/student-payment-qr-dialog';
 import { BulkOperationsDialog } from '@/components/fees/bulk-operations-dialog';
+import { StudentHouseManagementHub } from '@/components/students/student-house-management-hub';
 import type { Student } from '@/lib/types';
 
 type StudentPortalCredential = {
@@ -81,14 +93,19 @@ function downloadStudentCredentialsPdf(records: StudentPortalCredential[]) {
   pdf.save(`SGPC_Parent_Portal_Credentials_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 export function StudentManagementHub() {
-  const { students, classFees, currentUserRole, currentUser, currentUserProfile, currentBranchId, employees, allUsers, updateStudentsBatch } = useData();
+  const { students, classFees, currentUserRole, currentUser, currentUserProfile, currentBranchId, employees, allUsers, updateStudentsBatch, updateStudent } = useData();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission' | 'access-codes'>('matrix');
+  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission' | 'access-codes' | 'houses'>('matrix');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
   const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
+  const [selectedStatus, setSelectedStatus] = React.useState<string>('all');
+  const [deactivatingStudent, setDeactivatingStudent] = React.useState<Student | null>(null);
+  const [deactivationReason, setDeactivationReason] = React.useState<string>('Transfer Certificate (TC) Issued');
+  const [deactivationNotes, setDeactivationNotes] = React.useState<string>('');
+  const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
   const [openAction, setOpenAction] = React.useState<'admission' | 'bulk-admission' | null>(null);
   const [isGeneratingAccessCodes, setIsGeneratingAccessCodes] = React.useState(false);
   const [issuedCredentials, setIssuedCredentials] = React.useState<StudentPortalCredential[]>([]);
@@ -120,11 +137,15 @@ export function StudentManagementHub() {
 
   const stats = React.useMemo(() => {
     const list = students || [];
+    const active = list.filter(s => (s.status || 'Active').toLowerCase() === 'active').length;
+    const inactive = list.filter(s => (s.status || 'Active').toLowerCase() === 'inactive').length;
     const regular = list.filter(s => s.studentType !== 'New').length;
     const newStudents = list.filter(s => s.studentType === 'New').length;
     const transport = list.filter(s => s.transportEnrolled).length;
     return {
       total: list.length,
+      active,
+      inactive,
       regular,
       newStudents,
       transport,
@@ -147,6 +168,10 @@ export function StudentManagementHub() {
       list = list.filter(s => s.studentType === selectedStudentType);
     }
 
+    if (selectedStatus !== 'all') {
+      list = list.filter(s => (s.status || 'Active').toLowerCase() === selectedStatus.toLowerCase());
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       list = list.filter(s => 
@@ -157,11 +182,63 @@ export function StudentManagementHub() {
       );
     }
     return list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  }, [students, searchQuery, selectedClassId, selectedStudentType, isAdmin, isBranch, staffInChargeClassIds]);
+  }, [students, searchQuery, selectedClassId, selectedStudentType, selectedStatus, isAdmin, isBranch, staffInChargeClassIds]);
 
   const selectedStudent = React.useMemo(() => 
     students?.find(s => s.id === selectedStudentId) || null, 
   [students, selectedStudentId]);
+
+  const handleConfirmDeactivation = async () => {
+    if (!deactivatingStudent) return;
+    setIsUpdatingStatus(true);
+    try {
+      const fullReason = deactivationNotes ? `${deactivationReason} - ${deactivationNotes}` : deactivationReason;
+      await updateStudent(deactivatingStudent.id, {
+        status: 'Inactive',
+        deactivationReason: fullReason,
+        deactivationDate: new Date().toISOString(),
+        deactivatedBy: currentUser?.email || 'Authorized Staff',
+      });
+      toast({
+        title: 'Student Deactivated',
+        description: `${deactivatingStudent.name} has been archived as Inactive (${deactivationReason}).`,
+      });
+      setDeactivatingStudent(null);
+      setDeactivationNotes('');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Deactivation Failed',
+        description: error?.message || 'Could not update student status.',
+      });
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleReactivateStudent = async (student: Student) => {
+    setIsUpdatingStatus(true);
+    try {
+      await updateStudent(student.id, {
+        status: 'Active',
+        deactivationReason: '',
+        deactivationDate: '',
+        deactivatedBy: '',
+      });
+      toast({
+        title: 'Student Reactivated',
+        description: `${student.name} restored to Active enrollment roster.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Reactivation Failed',
+        description: error?.message || 'Could not restore student.',
+      });
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
 
   const handleExportRoster = () => {
     if (!filteredStudents.length) return;
@@ -173,6 +250,9 @@ export function StudentManagementHub() {
         'Father Name': student.fatherName || '',
         'Class': className,
         'Section': student.section || 'A',
+        'Status': student.status || 'Active',
+        'Deactivation Reason': student.deactivationReason || '',
+        'House': student.houseName || '',
         'Admission Type': student.studentType || 'Regular',
         'Academic Year': student.academicYear || '',
         'Phone': student.phoneNumber || '',
@@ -490,6 +570,9 @@ export function StudentManagementHub() {
             <TabsTrigger value="bulk-admission" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
               Bulk Upload (Excel)
             </TabsTrigger>
+            <TabsTrigger value="houses" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-rose-600 data-[state=active]:text-white">
+              Houses &amp; Points Leaderboard
+            </TabsTrigger>
             {isBranch && (
               <TabsTrigger value="access-codes" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
                 Student Access Codes
@@ -542,6 +625,17 @@ export function StudentManagementHub() {
                   </SelectContent>
                 </Select>
 
+                <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[140px]">
+                    <SelectValue placeholder="All Status" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="all">All Statuses ({stats.total})</SelectItem>
+                    <SelectItem value="active">Active Only ({stats.active})</SelectItem>
+                    <SelectItem value="inactive">Inactive / TC ({stats.inactive})</SelectItem>
+                  </SelectContent>
+                </Select>
+
                 <BulkOperationsDialog />
               </div>
             </div>
@@ -553,28 +647,30 @@ export function StudentManagementHub() {
               <div>
                 <CardTitle className="text-base font-black text-slate-900">Institutional Student Roster</CardTitle>
                 <CardDescription className="text-xs text-slate-500">
-                  Showing {filteredStudents.length} of {students?.length || 0} registered students
+                  Showing {filteredStudents.length} of {students?.length || 0} registered students {selectedStatus !== 'all' ? `(${selectedStatus} filter)` : ''}
                 </CardDescription>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportRoster}
-                disabled={filteredStudents.length === 0}
-                className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200 text-slate-700 hover:bg-slate-100"
-              >
-                <Download className="h-3.5 w-3.5 text-sky-600" /> Export Excel
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleGenerateMissingAccessCodes}
-                disabled={isGeneratingAccessCodes}
-                className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-              >
-                {isGeneratingAccessCodes ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
-                {isGeneratingAccessCodes ? 'Generating...' : 'Generate Missing + PDF'}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportRoster}
+                  disabled={filteredStudents.length === 0}
+                  className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200 text-slate-700 hover:bg-slate-100"
+                >
+                  <Download className="h-3.5 w-3.5 text-sky-600" /> Export Excel
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleGenerateMissingAccessCodes}
+                  disabled={isGeneratingAccessCodes}
+                  className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                >
+                  {isGeneratingAccessCodes ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+                  {isGeneratingAccessCodes ? 'Generating...' : 'Generate Missing + PDF'}
+                </Button>
+              </div>
             </CardHeader>
 
             <CardContent className="p-0">
@@ -584,6 +680,7 @@ export function StudentManagementHub() {
                     <TableHead className="pl-6 text-[10px] font-black uppercase tracking-wider py-3.5">Adm No</TableHead>
                     <TableHead className="text-[10px] font-black uppercase tracking-wider">Student Profile</TableHead>
                     <TableHead className="text-[10px] font-black uppercase tracking-wider">Class Context</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-wider text-center">Status</TableHead>
                     <TableHead className="text-[10px] font-black uppercase tracking-wider text-center">Admission</TableHead>
                     <TableHead className="text-[10px] font-black uppercase tracking-wider">Portal Code</TableHead>
                     <TableHead className="text-right pr-6 text-[10px] font-black uppercase tracking-wider">Actions</TableHead>
@@ -593,6 +690,7 @@ export function StudentManagementHub() {
                   {filteredStudents.length > 0 ? (
                     filteredStudents.map(student => {
                       const studentClassName = classFees?.find(cf => cf.id === student.classId)?.name || 'N/A';
+                      const isInactive = String(student.status || 'Active').toLowerCase() === 'inactive';
                       const initials = (student.name || 'S')
                         .split(' ')
                         .map(n => n[0])
@@ -603,7 +701,7 @@ export function StudentManagementHub() {
                       return (
                         <TableRow 
                           key={student.id} 
-                          className="border-b border-slate-100 hover:bg-sky-50/30 transition-colors cursor-pointer group text-slate-900"
+                          className={`border-b border-slate-100 hover:bg-sky-50/30 transition-colors cursor-pointer group text-slate-900 ${isInactive ? 'bg-slate-50/50 opacity-80' : ''}`}
                           onClick={() => setSelectedStudentId(student.id)}
                         >
                           <TableCell className="pl-6 py-4 font-mono text-xs font-black text-sky-600">
@@ -619,7 +717,7 @@ export function StudentManagementHub() {
                                   {student.name}
                                 </div>
                                 <div className="text-[10px] text-slate-500 uppercase">
-                                  S/O {student.fatherName || 'Guardian'}
+                                  S/O {student.fatherName || 'Guardian'} {student.houseName ? `· 🏠 ${student.houseName}` : ''}
                                 </div>
                               </div>
                             </div>
@@ -628,6 +726,24 @@ export function StudentManagementHub() {
                             <Badge variant="outline" className="font-bold text-[10px] border-slate-200 bg-slate-50 text-slate-700">
                               {studentClassName} - {student.section || 'A'}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {isInactive ? (
+                              <div className="flex flex-col items-center">
+                                <Badge variant="destructive" className="text-[9px] font-black uppercase bg-rose-500 text-white">
+                                  Inactive
+                                </Badge>
+                                {student.deactivationReason && (
+                                  <span className="text-[9px] text-slate-500 font-medium max-w-[120px] truncate mt-0.5" title={student.deactivationReason}>
+                                    {student.deactivationReason}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <Badge variant="outline" className="text-[9px] font-black uppercase border-emerald-300 bg-emerald-50 text-emerald-700">
+                                Active
+                              </Badge>
+                            )}
                           </TableCell>
                           <TableCell className="text-center">
                             <Badge 
@@ -660,6 +776,35 @@ export function StudentManagementHub() {
                                 <Calculator className="h-3 w-3" /> Ledger
                               </Button>
                               <EditStudentDialog student={student} />
+                              {(isAdmin || isBranch) && (
+                                isInactive ? (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    title="Restore student to active rolls"
+                                    onClick={() => handleReactivateStudent(student)}
+                                    disabled={isUpdatingStatus}
+                                    className="h-8 rounded-xl border-emerald-200 text-emerald-700 hover:bg-emerald-50 font-bold text-[10px] px-2 gap-1"
+                                  >
+                                    <UserCheck className="h-3 w-3" /> Reactivate
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    title="Deactivate Student (TC / Exit)"
+                                    onClick={() => {
+                                      setDeactivatingStudent(student);
+                                      setDeactivationReason('Transfer Certificate (TC) Issued');
+                                      setDeactivationNotes('');
+                                    }}
+                                    disabled={isUpdatingStatus}
+                                    className="h-8 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-[10px] px-2 gap-1"
+                                  >
+                                    <UserX className="h-3 w-3" /> Deactivate
+                                  </Button>
+                                )
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -667,7 +812,7 @@ export function StudentManagementHub() {
                     })
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-64 text-center text-slate-400 text-xs">
+                      <TableCell colSpan={7} className="h-64 text-center text-slate-400 text-xs">
                         No students matched the selected filters.
                       </TableCell>
                     </TableRow>
@@ -770,7 +915,68 @@ export function StudentManagementHub() {
             </div>
           </Card>
         </TabsContent>
+
+        {/* Tab 4: Student Houses & Leaderboard */}
+        <TabsContent value="houses" className="m-0 focus-visible:ring-0 space-y-6">
+          <StudentHouseManagementHub />
+        </TabsContent>
       </Tabs>
+
+      {/* Student Deactivation Dialog */}
+      <Dialog open={!!deactivatingStudent} onOpenChange={(open) => !open && setDeactivatingStudent(null)}>
+        <DialogContent className="sm:max-w-[480px] rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2 text-rose-700">
+              <UserX className="h-5 w-5" /> Deactivate Student Record
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Record deactivation reason and date for <strong className="text-slate-900">{deactivatingStudent?.name}</strong> ({deactivatingStudent?.admissionNo}). The student will be archived from active attendance and fee rolls.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1.5">Official Deactivation Reason *</label>
+              <Select value={deactivationReason} onValueChange={setDeactivationReason}>
+                <SelectTrigger className="h-10 rounded-xl">
+                  <SelectValue placeholder="Select reason" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="Transfer Certificate (TC) Issued">Transfer Certificate (TC) Issued</SelectItem>
+                  <SelectItem value="Family Relocation / Migration">Family Relocation / Migration</SelectItem>
+                  <SelectItem value="Dropped Out / Discontinued">Dropped Out / Discontinued</SelectItem>
+                  <SelectItem value="Prolonged Absenteeism">Prolonged Absenteeism</SelectItem>
+                  <SelectItem value="Fee Non-Compliance / Defaulter">Fee Non-Compliance / Defaulter</SelectItem>
+                  <SelectItem value="Disciplinary Expulsion">Disciplinary Expulsion</SelectItem>
+                  <SelectItem value="Other Official Reason">Other Official Reason</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1.5">Dispatch / TC Reference Notes</label>
+              <Input
+                placeholder="e.g., TC Book No. 14 / Folio 289, issued on request"
+                value={deactivationNotes}
+                onChange={(e) => setDeactivationNotes(e.target.value)}
+                className="h-10 rounded-xl"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setDeactivatingStudent(null)} className="rounded-xl font-bold text-xs">
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmDeactivation}
+              disabled={isUpdatingStatus}
+              className="rounded-xl font-bold text-xs uppercase bg-rose-600 hover:bg-rose-700"
+            >
+              {isUpdatingStatus ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <UserX className="h-4 w-4 mr-1" />}
+              Confirm Deactivation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
