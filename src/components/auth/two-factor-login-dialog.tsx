@@ -60,7 +60,7 @@ export function TwoFactorLoginDialog({
       setCode('');
       setErrorMessage(null);
       setGmailOtpSent(false);
-      setIsLiveSent(true);
+      setIsLiveSent(config?.method !== 'google_authenticator');
     }
   }, [open, config?.email]);
 
@@ -75,7 +75,7 @@ export function TwoFactorLoginDialog({
 
   // Auto-send Gmail OTP when dialog opens
   React.useEffect(() => {
-    if (open && config?.email && !gmailOtpSent) {
+    if (open && config?.email && config.method !== 'google_authenticator' && !gmailOtpSent) {
       sendGmailOtp();
     }
   }, [open, config?.email, gmailOtpSent]);
@@ -129,7 +129,52 @@ const handleVerify = async (e: React.FormEvent) => {
       let verified = false;
       let lastError: string | null = null;
 
-      // 1. Verify via primary REST API route
+      if (config.method === 'google_authenticator') {
+        // Authenticator accounts must use their stored server-side TOTP secret.
+        // Do not accept email OTP as a fallback for this method.
+        try {
+          const token = await auth.currentUser?.getIdToken();
+          if (!token) throw new Error('Your signed-in session expired. Please sign in again.');
+          const totpRes = await fetch('/api/auth/2fa/totp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: 'verify', email: config.email, code: cleanCode }),
+          });
+          const data = await totpRes.json();
+          verified = Boolean(totpRes.ok && data.success && data.verified);
+          if (!verified) lastError = data.error || 'Invalid authenticator code.';
+        } catch (apiErr: any) {
+          lastError = apiErr?.message || 'Authenticator verification error.';
+        }
+      } else {
+        // Gmail OTP is the configured method for this account.
+        try {
+          const apiRes = await fetch('/api/auth/otp_fallback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'verify_2fa_otp', email: config.email, otp: cleanCode }),
+          });
+          const apiData = await apiRes.json();
+          verified = Boolean(apiRes.ok && apiData.success && apiData.verified);
+          if (!verified) lastError = apiData.error || 'Invalid email verification code.';
+        } catch (apiErr: any) {
+          lastError = apiErr?.message || 'Verification error.';
+        }
+
+        if (!verified) {
+          try {
+            const apiRes2 = await fetch('/api/auth/otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'verify_2fa_otp', email: config.email, otp: cleanCode }),
+            });
+            const data2 = await apiRes2.json();
+            verified = Boolean(apiRes2.ok && data2.success && data2.verified);
+            if (!verified) lastError = data2.error || lastError;
+          } catch (_) {}
+        }
+      }
+
       if (!verified) {
         try {
           const apiRes = await fetch('/api/auth/otp_fallback', {
@@ -198,7 +243,7 @@ const handleVerify = async (e: React.FormEvent) => {
       }
 
       if (!verified) {
-        let errStr = lastError || 'Invalid 6-digit verification code. Please check your Gmail or request a new code.';
+        let errStr = lastError || 'Invalid 6-digit verification code. Please check your configured verification method and try again.';
         if (errStr.includes('Server Components render') || errStr.includes('digest property')) {
           errStr = 'Verification server busy. Please request a new 6-digit code.';
         }
@@ -239,12 +284,12 @@ const handleVerify = async (e: React.FormEvent) => {
                 Institutional 2-Step Verification
               </Badge>
               <DialogTitle className="text-xl font-black uppercase tracking-tight text-white mt-1">
-                Gmail Security Check
+                {config.method === 'google_authenticator' ? 'Authenticator Security Check' : 'Gmail Security Check'}
               </DialogTitle>
             </div>
           </div>
           <DialogDescription className="text-xs font-medium text-slate-300 mt-2">
-            Confirm identity for <strong className="text-amber-300">{config.email}</strong> by entering the 6-digit code sent to your inbox.
+            {config.method === 'google_authenticator' ? 'Open your authenticator app and enter the current six-digit code.' : <>Confirm identity for <strong className="text-amber-300">{config.email}</strong> by entering the 6-digit code sent to your inbox.</>}
           </DialogDescription>
         </div>
 
