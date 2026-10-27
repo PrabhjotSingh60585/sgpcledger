@@ -96,7 +96,7 @@ export function SignatureMatrixTab() {
                                         <TableCell className="pl-8 py-6">
                                             <div className="flex items-center gap-3">
                                                 <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-black text-xs">
-                                                    {user.name.charAt(0)}
+                                                    {String(user?.name ?? '').trim().charAt(0) || 'U'}
                                                 </div>
                                                 <div>
                                                     <p className="font-black text-sm uppercase tracking-tight text-slate-900">{user.name}</p>
