@@ -241,13 +241,9 @@ export function LeaveHubClient() {
         filteredRequests.filter(r => r.status === 'HR_Verified' || r.stage === 'Branch_Review'), 
     [filteredRequests]);
 
-    // Branch administration must see new HR-stage requests as notifications too,
-    // so it can use the executive override when HR is unavailable.
-    const branchDeskPending = React.useMemo(() => {
-        const byId = new Map<string, LeaveRequest>();
-        [...stage1Pending, ...stage2Pending].forEach(request => byId.set(request.id, request));
-        return Array.from(byId.values());
-    }, [stage1Pending, stage2Pending]);
+    // Branch approval is the final stage: only HR-verified requests enter this queue.
+    // This keeps the normal workflow intact and prevents accidental bypass of HR verification.
+    const branchDeskPending = stage2Pending;
 
     // My Requests (submitted by me or for my employee profile)
     const myRequests = React.useMemo(() => 
@@ -792,15 +788,19 @@ export function LeaveHubClient() {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                         <CalendarDays className="h-3.5 w-3.5" />
-                        {isStaffSelfService ? 'Staff Personnel Attendance & Leave Portal' : 'Human Resource & Leave Authority'}
+                        {isStaffSelfService ? 'PERSONAL STAFF SELF-SERVICE' : isBranch ? 'BRANCH FINAL APPROVAL DESK' : isHR ? 'HR & PAYROLL VERIFICATION' : 'INSTITUTIONAL LEAVE OVERSIGHT'}
                     </div>
                     <h1 className="text-3xl font-black tracking-tight md:text-4xl text-slate-900 dark:text-slate-50">
-                        {isStaffSelfService ? 'My Leaves & Balance Terminal' : 'Leave Management Hub'}
+                        {isStaffSelfService ? 'My Leave Desk' : isBranch ? 'Branch Leave Desk' : isHR ? 'HR Leave Verification' : 'Leave Management'}
                     </h1>
                     <p className="text-muted-foreground font-medium text-xs md:text-sm">
                         {isStaffSelfService 
-                            ? 'Track your active leaves, Casual (CL) & Medical (ML) quotas, submit absence requisitions and view authorization status.'
-                            : 'Multi-tier workflow: Staff Requisition → HR/Payroll Verification (Stage 1) → Branch Final Authorization (Stage 2).'}
+                            ? 'Apply for leave, check your personal balance and track each approval decision.'
+                            : isBranch
+                                ? 'Review HR-verified requests for your assigned branch, make the final decision and monitor branch absences.'
+                                : isHR
+                                    ? 'Verify requests, review evidence and forward eligible applications to the branch approver.'
+                                    : 'Monitor leave requests and records according to your assigned permissions.'}
                     </p>
                 </div>
                 
