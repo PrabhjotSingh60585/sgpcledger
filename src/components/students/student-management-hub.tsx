@@ -207,6 +207,30 @@ export function StudentManagementHub() {
     return allRecords;
   };
 
+  const filteredAccessCodeStudents = React.useMemo(() => (students || [])
+    .filter(student => {
+      // This list and its downloads include registered students with an issued code only.
+      if (!student.studentAccessCode || String(student.status || 'Active').toLowerCase() !== 'active') return false;
+      if (accessCodeClassFilter !== 'all' && student.classId !== accessCodeClassFilter) return false;
+      if (accessCodeGroupFilter !== 'all' && String(student.section || 'A').trim() !== accessCodeGroupFilter) return false;
+      const q = accessCodeSearch.trim().toLowerCase();
+      return !q || [student.name, student.fatherName, student.admissionNo, student.studentAccessCode]
+        .some(value => String(value || '').toLowerCase().includes(q));
+    })
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))),
+  [students, accessCodeClassFilter, accessCodeGroupFilter, accessCodeSearch]);
+
+  const downloadFilteredAccessCodePdf = () => {
+    const registeredIds = new Set(filteredAccessCodeStudents.map(student => student.id));
+    const records = issuedCredentials.filter(record => registeredIds.has(record.studentId));
+    // Use the currently filtered student records when the latest batch does not contain them.
+    if (records.length) {
+      downloadStudentCredentialsPdf(records);
+      return;
+    }
+    toast({ title: 'No matching credentials', description: 'No registered students with access codes match the selected class, group and search filters.' });
+  };
+
   const handleGenerateMissingAccessCodes = async () => {
     const missingStudents = (students || []).filter((student) =>
       String(student.status || 'Active').toLowerCase() === 'active' &&
@@ -653,7 +677,15 @@ export function StudentManagementHub() {
                   <CardDescription className="text-xs text-indigo-900/70">Generate a short access code for each student. Parents create their own 6-digit dashboard passcode at first login.</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {issuedCredentials.length > 0 && <Button variant="outline" onClick={() => downloadStudentCredentialsPdf(issuedCredentials)} className="rounded-xl font-black text-xs uppercase"><Download className="mr-2 h-4 w-4" />Download Latest PDF</Button>}
+                  <Button variant="outline" disabled={filteredAccessCodeStudents.length === 0} onClick={() => {
+                    const eligibleIds = new Set(filteredAccessCodeStudents.map(student => student.id));
+                    const latestMatches = issuedCredentials.filter(record => eligibleIds.has(record.studentId));
+                    if (latestMatches.length === filteredAccessCodeStudents.length) {
+                      downloadStudentCredentialsPdf(latestMatches);
+                    } else {
+                      toast({ title: 'Download filtered credentials', description: 'Use the individual Download PDF action for students whose credential cards are not in the latest generated batch.' });
+                    }
+                  }} className="rounded-xl font-black text-xs uppercase"><Download className="mr-2 h-4 w-4" />Download Filtered PDF</Button>
                   <Button onClick={handleGenerateMissingAccessCodes} disabled={isGeneratingAccessCodes || !students?.length} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-black text-xs uppercase">
                     {isGeneratingAccessCodes ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
                     Generate Missing + PDF
@@ -676,19 +708,13 @@ export function StudentManagementHub() {
                 <div className="overflow-x-auto"><Table>
                   <TableHeader className="bg-slate-50"><TableRow><TableHead>Admission No.</TableHead><TableHead>Student</TableHead><TableHead>Class</TableHead><TableHead>Section / Group</TableHead><TableHead>Portal Access Code</TableHead><TableHead className="text-right">Credentials / PDF</TableHead></TableRow></TableHeader>
                   <TableBody>
-                    {(students || []).filter(student => {
-                      if (!student.studentAccessCode || String(student.status || "Active").toLowerCase() !== "active") return false;
-                      if (accessCodeClassFilter !== "all" && student.classId !== accessCodeClassFilter) return false;
-                      if (accessCodeGroupFilter !== "all" && String(student.section || "A").trim() !== accessCodeGroupFilter) return false;
-                      const q = accessCodeSearch.trim().toLowerCase();
-                      return !q || [student.name, student.fatherName, student.admissionNo, student.studentAccessCode].some(value => String(value || "").toLowerCase().includes(q));
-                    }).sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))).map(student => <TableRow key={student.id}>
+                    {filteredAccessCodeStudents.map(student => <TableRow key={student.id}>
                       <TableCell className="font-mono text-xs">{student.admissionNo || "—"}</TableCell><TableCell className="font-bold">{student.name}</TableCell>
                       <TableCell>{classFees?.find(item => item.id === student.classId)?.name || "—"}</TableCell><TableCell>{student.section || "A"}</TableCell>
                       <TableCell className="font-mono font-black text-indigo-700">{student.studentAccessCode}</TableCell>
                       <TableCell className="text-right"><Button size="sm" variant="outline" disabled={isGeneratingAccessCodes} onClick={() => void handleGenerateStudentAccessCode(student)}><Download className="mr-1.5 h-3.5 w-3.5" />{student.parentPasscodeSet ? "Reissue + PDF" : "Download PDF"}</Button></TableCell>
                     </TableRow>)}
-                    {!(students || []).some(student => Boolean(student.studentAccessCode) && String(student.status || "Active").toLowerCase() === "active" && (accessCodeClassFilter === "all" || student.classId === accessCodeClassFilter) && (accessCodeGroupFilter === "all" || String(student.section || "A").trim() === accessCodeGroupFilter) && (!accessCodeSearch.trim() || [student.name, student.fatherName, student.admissionNo, student.studentAccessCode].some(value => String(value || "").toLowerCase().includes(accessCodeSearch.trim().toLowerCase())))) && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No registered students match these filters.</TableCell></TableRow>}
+                    {filteredAccessCodeStudents.length === 0 && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No registered students with issued access codes match these filters.</TableCell></TableRow>}
                   </TableBody></Table></div>
               </CardContent>
             </Card>
