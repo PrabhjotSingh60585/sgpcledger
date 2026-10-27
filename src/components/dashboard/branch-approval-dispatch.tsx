@@ -62,6 +62,7 @@ export function BranchApprovalDispatch() {
     advances,
     expenses,
     salaries,
+    employees,
     purchaseOrders,
     leaveRequests,
     approvalRequests,
@@ -138,9 +139,13 @@ export function BranchApprovalDispatch() {
         const m = (s.month && s.month >= 1 && s.month <= 12) ? s.month : 1;
         const y = s.year || new Date().getFullYear();
         const monthName = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1];
+        const employee = (employees || []).find((emp: any) =>
+          [emp.id, emp.employeeId, emp.staffId, emp.uid].filter(Boolean).some((key: string) => key === s.employeeId)
+        );
+        const employeeName = employee?.name || employee?.displayName || employee?.fullName || employee?.employeeName || 'Staff name unavailable';
         items.push({
           id: s.id,
-          title: `Salary — Employee ${s.employeeId || 'Staff'} • ${monthName} ${y}`,
+          title: `Salary — ${employeeName} • ${monthName} ${y}`,
           description: `Net: ₹${net.toLocaleString('en-IN')} • Gross: ₹${gross.toLocaleString('en-IN')}`,
           amount: net,
           date: `${y}-${String(m).padStart(2, '0')}-01`,
@@ -164,7 +169,7 @@ export function BranchApprovalDispatch() {
       });
 
     return items;
-  }, [advances, expenses, purchaseOrders, salaries, leaveRequests]);
+  }, [advances, expenses, purchaseOrders, salaries, employees, leaveRequests]);
 
   // Filter
   const filteredItems = React.useMemo(() => {
