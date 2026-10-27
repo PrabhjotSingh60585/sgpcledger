@@ -205,6 +205,7 @@ function BranchExecutiveOverrideCard() {
   const [totpSetup, setTotpSetup] = React.useState<{ qrCodeUrl: string; formattedSecret: string } | null>(null);
   const [totpCode, setTotpCode] = React.useState('');
   const [totpBusy, setTotpBusy] = React.useState(false);
+  const is2FAEnabled = currentUserProfile?.twoFactorEnabled ?? false;
 
   const callTotpApi = async (action: 'generate' | 'enroll' | 'disable', code?: string) => {
     const currentUser = auth.currentUser;

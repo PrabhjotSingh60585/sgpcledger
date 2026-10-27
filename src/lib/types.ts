@@ -1777,6 +1777,8 @@ export type OnlineFeePayment = {
   studentId: string;
   studentName: string;
   admissionNo: string;
+  className?: string;
+  section?: string;
   branchId: string;
   amount: number;
   utrNumber: string;
