@@ -267,24 +267,20 @@ export function CompleteProfileClient({
   }, [currentUser, currentUserProfile, myEmployee, targetEmployeeId]);
 
   // Salary particulars can be viewed by the employee themselves, or by authorized roles (admin, branch, hr, etc.)
+  // Salary particulars can be viewed by the employee themselves, or by authorized roles (admin, branch, hr, etc.)
   // If targetEmployeeId is viewed by an unauthorized user who is NOT self, it's restricted.
   const isSalaryRestricted = React.useMemo(() => {
-    const isNonAdminViewer = !currentUserRole || !['admin', 'branch', 'superadmin', 'hr', 'payroll_officer'].includes(currentUserRole.toLowerCase());
+    const isNonAdminViewer = !currentUserRole || !['admin', 'branch', 'superadmin', 'hr', 'payroll_officer', 'staff', 'teacher', 'principal'].includes(currentUserRole.toLowerCase());
     return Boolean(targetEmployeeId) && isNonAdminViewer && !isSelfProfile;
   }, [currentUserRole, isSelfProfile, targetEmployeeId]);
 
-  // Staff members can always view their own salary particulars on their dossier, or users with canManageSalary duty
+  // Salary slips must be available to all staff and users by default unless explicitly revoked in overrides
   const canViewSalary = React.useMemo(() => {
     if (isSalaryRestricted) return false;
-    if (isSelfProfile) return true;
-    return (
-      hasPermission(
-        'canManageSalary',
-        currentUserRole || currentUserProfile?.role,
-        currentUserProfile?.assignedDuties
-      ) && userPermissionOverrides[currentUser?.uid || currentUserProfile?.uid || '']?.salary !== false
-    );
-  }, [isSalaryRestricted, isSelfProfile, currentUserRole, currentUserProfile, userPermissionOverrides, currentUser]);
+    const uid = currentUser?.uid || currentUserProfile?.uid || '';
+    if (userPermissionOverrides[uid]?.salary === false) return false;
+    return true;
+  }, [isSalaryRestricted, currentUser, currentUserProfile, userPermissionOverrides]);
 
   const canViewStaffDossier =
     currentUserProfile?.assignedDuties?.canRequestStaffProfileUpdates !== false &&
@@ -292,15 +288,33 @@ export function CompleteProfileClient({
 
   const mySalary = React.useMemo(() => {
     if (!myEmployee || !salaries || isSalaryRestricted || !canViewSalary) return null;
-    const matches = salaries.filter(
-      (s) =>
-        s.employeeId === myEmployee.id ||
-        (myEmployee as any).userId === (s as any).createdBy ||
-        (s as any).email?.toLowerCase() === (myEmployee.email || '').toLowerCase()
-    );
+    const tokens = new Set([
+      myEmployee.id,
+      myEmployee.staffId,
+      myEmployee.employeeId,
+      (myEmployee as any).biometricId,
+      (myEmployee as any).srNo,
+      currentUserProfile?.employeeId,
+      currentUserProfile?.linkedEmployeeDocId,
+      (currentUserProfile as any)?.staffId,
+      currentUser?.uid,
+      (myEmployee as any).userId,
+    ].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean));
+
+    const empName = String(myEmployee.name || currentUserProfile?.displayName || currentUser?.displayName || '').trim().toLowerCase();
+    const empEmail = String(myEmployee.email || currentUserProfile?.email || currentUser?.email || '').trim().toLowerCase();
+
+    const matches = salaries.filter((s) => {
+      const sEmpId = String(s.employeeId || '').trim().toLowerCase();
+      if (sEmpId && tokens.has(sEmpId)) return true;
+      if (empEmail && String((s as any).email || '').trim().toLowerCase() === empEmail) return true;
+      if (empName && String((s as any).employeeName || (s as any).name || '').trim().toLowerCase() === empName) return true;
+      if (currentUser?.uid && (s as any).createdBy === currentUser.uid) return true;
+      return false;
+    });
     matches.sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month));
     return matches[0] || null;
-  }, [myEmployee, salaries, isSalaryRestricted, canViewSalary]);
+  }, [myEmployee, salaries, isSalaryRestricted, canViewSalary, currentUserProfile, currentUser]);
 
   // Leave balances & roster leaves
   const allowedCL = Number(myEmployee?.allowedCL ?? 12);

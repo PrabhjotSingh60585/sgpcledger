@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sgpcledger_flutter/core/app_localization.dart';
-import 'package:sgpcledger_flutter/models/student.dart';
-import 'package:sgpcledger_flutter/models/fee_record.dart';
-import 'package:sgpcledger_flutter/models/attendance.dart';
-import 'package:sgpcledger_flutter/models/academic.dart';
+import 'package:sgpc_student_portal/core/app_localization.dart';
+import 'package:sgpc_student_portal/models/student.dart';
+import 'package:sgpc_student_portal/models/fee_record.dart';
+import 'package:sgpc_student_portal/models/attendance.dart';
+import 'package:sgpc_student_portal/models/academic.dart';
 
 void main() {
   group('SGPC Student Domain Models', () {

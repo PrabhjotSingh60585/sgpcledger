@@ -169,7 +169,9 @@ export function StaffDocumentsClient() {
     }).filter(({ employee, docs, verifiedCount, pendingCount, requiredDocsPresent }) => {
       const matchesSearch = !query || [
         employee.name,
+        employee.staffId,
         employee.employeeId,
+        employee.id,
         employee.designation,
         employee.primarySubject,
         employee.facultyType,
@@ -187,7 +189,7 @@ export function StaffDocumentsClient() {
     const headers = ['Staff Name', 'Staff ID', 'Designation', 'Faculty Type', 'Subject', 'Branch', 'Document Count', 'Verified Documents', 'Pending Documents', 'DMC Present', 'Joining Report Present'];
     const rows = staffDirectoryRows.map(({ employee, docs, verifiedCount, pendingCount }) => [
       employee.name || '',
-      employee.employeeId || employee.id || '',
+      employee.staffId || employee.employeeId || employee.id || '',
       employee.designation || '',
       employee.facultyType || '',
       employee.primarySubject || '',
@@ -916,7 +918,7 @@ export function StaffDocumentsClient() {
                         <tr key={employee.id} className="transition-colors hover:bg-muted/20">
                           <td className="px-4 py-3">
                             <div className="font-bold">{employee.name}</div>
-                            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{employee.employeeId || employee.id}</div>
+                            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{employee.staffId || employee.employeeId || employee.id}</div>
                           </td>
                           <td className="px-4 py-3">
                             <div className="font-semibold">{employee.designation || 'Not specified'}</div>

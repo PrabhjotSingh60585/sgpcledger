@@ -116,6 +116,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
 
   // Form state for in-dossier editing
   const [editFormData, setEditFormData] = React.useState({
+    staffId: currentEmp.staffId || currentEmp.employeeId || '',
     fatherOrHusbandName: currentEmp.fatherOrHusbandName || '',
     motherName: currentEmp.motherName || '',
     gender: currentEmp.gender || 'Male',
@@ -161,6 +162,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
   React.useEffect(() => {
     if (open) {
       setEditFormData({
+        staffId: currentEmp.staffId || currentEmp.employeeId || '',
         fatherOrHusbandName: currentEmp.fatherOrHusbandName || '',
         motherName: currentEmp.motherName || '',
         gender: currentEmp.gender || 'Male',
@@ -354,6 +356,8 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
     setIsSaving(true);
     try {
       const updates: Partial<Employee> = {
+        staffId: editFormData.staffId.trim() || undefined,
+        employeeId: editFormData.staffId.trim() || currentEmp.employeeId || undefined,
         fatherOrHusbandName: editFormData.fatherOrHusbandName.trim() || undefined,
         motherName: editFormData.motherName.trim() || undefined,
         gender: editFormData.gender as any,
@@ -902,7 +906,17 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      <div className="space-y-1.5 md:col-span-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-primary">Staff ID / Employee Code</Label>
+                        <Input
+                          value={editFormData.staffId}
+                          onChange={(e) => setEditFormData({ ...editFormData, staffId: e.target.value })}
+                          placeholder="e.g. STF-0012 or EMP-104"
+                          className="h-10 rounded-xl bg-white font-mono font-bold border"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
                         <Label className="text-[10px] font-black uppercase text-primary">Designation / Role*</Label>
                         <DesignationSelect
                           value={editFormData.designation}
@@ -1271,7 +1285,10 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                           <CardContent className="p-5 space-y-3 text-xs">
                             <div className="flex justify-between py-1 border-b border-dashed">
                               <span className="text-muted-foreground font-semibold">Staff Index & ID</span>
-                              <span className="font-bold text-slate-900">Sr. #{currentEmp.srNo || 'N/A'} (Biometric: {currentEmp.biometricId || 'N/A'})</span>
+                              <span className="font-bold text-slate-900">
+                                {currentEmp.staffId || currentEmp.employeeId ? `${currentEmp.staffId || currentEmp.employeeId} • ` : ''}
+                                Sr. #{currentEmp.srNo || 'N/A'} (Biometric: {currentEmp.biometricId || 'N/A'})
+                              </span>
                             </div>
 
                             <div className="flex justify-between py-1 border-b border-dashed">

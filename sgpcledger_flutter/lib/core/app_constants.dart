@@ -5,6 +5,11 @@ class AppConstants {
   static const String organizationName = 'Shiromani Gurdwara Parbandhak Committee';
   static const String educationDepartment = 'Directorate of Education, SGPC';
 
+  // Institutional Enterprise Software License
+  static const String licenseKey = 'SGPC-EDU-ENTERPRISE-2026-X9821';
+  static const String licenseStatus = 'Active Verified Enterprise License';
+  static const String licenseOrganization = 'Shiromani Gurdwara Parbandhak Committee';
+
   // Default API Base URL (configurable at runtime or via environment)
   // For local Android emulator, 10.0.2.2 points to host machine
   // In production, points to the live SGPC Ledger deployed domain

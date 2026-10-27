@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_constants.dart';
 import '../../core/app_localization.dart';
 import '../../core/app_theme.dart';
 import '../../models/student.dart';
@@ -277,6 +278,20 @@ class StudentProfileScreen extends StatelessWidget {
                 _buildInfoRow('Branch Code', student.branchCode.isNotEmpty ? student.branchCode : 'SGPC-BRANCH-01'),
                 _buildInfoRow('Enrollment Status', student.status, valueColor: AppTheme.accentGreen),
                 _buildInfoRow('Governing Authority', loc['org_name']),
+              ],
+            ),
+
+            const SizedBox(height: 16),
+
+            // Institutional Enterprise Software License Key
+            _buildSection(
+              title: 'Institutional Enterprise Software License',
+              icon: Icons.verified_user,
+              items: [
+                _buildInfoRow('License Key', AppConstants.licenseKey, valueColor: AppTheme.sgpcGold),
+                _buildInfoRow('License Status', AppConstants.licenseStatus, valueColor: AppTheme.accentGreen),
+                _buildInfoRow('Licensed Authority', AppConstants.licenseOrganization),
+                _buildInfoRow('Device Environment', 'Android Universal Edition (All Screen Sizes)'),
               ],
             ),
           ],

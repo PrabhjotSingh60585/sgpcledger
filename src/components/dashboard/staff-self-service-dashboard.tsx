@@ -143,13 +143,13 @@ export function StaffSelfServiceDashboard() {
   // processing, editing, or approval permissions.
   const isLinkedStaffAccount = Boolean(
     currentUserProfile?.linkedEmployeeDocId ||
-    (userUid && matchedEmployeeInList?.userId === userUid) ||
-    (userUid && firestoreFallbackEmployee?.userId === userUid)
+    currentUserProfile?.employeeId ||
+    matchedEmployeeInList ||
+    firestoreFallbackEmployee
   );
-  const canViewSalary = slideOverrides.salary !== false && (
-    (isLinkedStaffAccount && !['admin', 'superadmin', 'super-admin', 'executive', 'branch', 'branch_manager'].includes(String(effectiveRole).toLowerCase())) ||
-    (isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties))
-  );
+
+  // Salary slips must be available to ALL staff, personnel, and institutional accounts unless explicitly revoked by slideOverrides
+  const canViewSalary = slideOverrides.salary !== false;
   // Linked staff can see and submit their own advance requests without receiving
   // the branch's advance-management, disbursement, or settlement privileges.
   const canViewAdvances =
@@ -263,22 +263,40 @@ export function StaffSelfServiceDashboard() {
       targetEmpId,
       currentUserProfile?.employeeId,
       currentUserProfile?.linkedEmployeeDocId,
+      (currentUserProfile as any)?.staffId,
       matchedEmployee?.id,
       matchedEmployee?.employeeId,
       matchedEmployee?.staffId,
       matchedEmployee?.biometricId,
+      (matchedEmployee as any)?.srNo,
       currentUserProfile?.signupCode,
+      matchedEmployeeInList?.id,
+      matchedEmployeeInList?.staffId,
+      matchedEmployeeInList?.employeeId,
+      firestoreFallbackEmployee?.id,
+      firestoreFallbackEmployee?.staffId,
+      firestoreFallbackEmployee?.employeeId,
     ].map((value) => String(value || '').trim().toLowerCase()).filter(Boolean));
+
+    const matchedNames = new Set([
+      matchedEmployee?.name,
+      currentUserProfile?.displayName,
+      currentUserProfile?.name,
+      currentUser?.displayName,
+    ].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean));
+
     return salaries
       .filter((salary) => {
         const salaryEmployeeId = String(salary.employeeId || '').trim().toLowerCase();
         if (salaryEmployeeId && employeeTokens.has(salaryEmployeeId)) return true;
         if (userUid && salary.employeeId === userUid) return true;
         if (userEmail && String((salary as any).email || '').toLowerCase().trim() === userEmail) return true;
+        const sName = String((salary as any).employeeName || (salary as any).name || '').trim().toLowerCase();
+        if (sName && matchedNames.has(sName)) return true;
         return false;
       })
       .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
-  }, [salaries, targetEmpId, currentUserProfile, matchedEmployee, userUid, userEmail]);
+  }, [salaries, targetEmpId, currentUserProfile, matchedEmployee, matchedEmployeeInList, firestoreFallbackEmployee, userUid, userEmail, currentUser?.displayName]);
 
   // Staff identifier tokens to match against advance records
   const staffTokens = React.useMemo(() => {
@@ -287,6 +305,9 @@ export function StaffSelfServiceDashboard() {
     if (targetEmpId) list.push(targetEmpId.toLowerCase());
     if (currentUserProfile?.employeeId) list.push(currentUserProfile.employeeId.toLowerCase());
     if (currentUserProfile?.linkedEmployeeDocId) list.push(currentUserProfile.linkedEmployeeDocId.toLowerCase());
+    if ((currentUserProfile as any)?.staffId) list.push(String((currentUserProfile as any).staffId).toLowerCase());
+    if (matchedEmployee?.staffId) list.push(matchedEmployee.staffId.toLowerCase());
+    if (matchedEmployee?.id) list.push(matchedEmployee.id.toLowerCase());
     if (matchedEmployee?.name) list.push(matchedEmployee.name.toLowerCase().trim());
     if (currentUserProfile?.displayName) list.push(currentUserProfile.displayName.toLowerCase().trim());
     if (currentUserProfile?.name) list.push(currentUserProfile.name.toLowerCase().trim());
@@ -911,7 +932,7 @@ export function StaffSelfServiceDashboard() {
                                 </Badge>
                               </div>
                               <p className="text-xs text-muted-foreground font-medium">
-                                {matchedEmployee?.name || currentUserProfile?.displayName || 'Staff'} · Staff ID: {matchedEmployee?.employeeId || matchedEmployee?.id || currentUserProfile?.employeeId || '—'} · Branch: {s.branchId || currentUserProfile?.branchName || '—'}
+                                {matchedEmployee?.name || currentUserProfile?.displayName || 'Staff'} · Staff ID: {matchedEmployee?.staffId || matchedEmployee?.employeeId || matchedEmployee?.id || currentUserProfile?.employeeId || '—'} · Branch: {s.branchId || currentUserProfile?.branchName || '—'}
                               </p>
                               <p className="text-[11px] text-muted-foreground">
                                 Payable days: {Number(s.payableDays || 0)} / {Number(s.totalDays || 0)} days
@@ -923,33 +944,31 @@ export function StaffSelfServiceDashboard() {
                                 <p className="text-[10px] text-muted-foreground font-black uppercase tracking-wider">Net salary payable</p>
                                 <p className="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400">{money(net)}</p>
                               </div>
-                              {['approved', 'paid', 'sanctioned'].includes(status.toLowerCase()) && (
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-9 rounded-xl font-bold gap-2"
-                                  onClick={async () => {
-                                    try {
-                                      await exportSingleSalaryToPdf(
-                                        s,
-                                        matchedEmployee ? [matchedEmployee] : [],
-                                        [],
-                                        {
-                                          periodText: new Date(Number(s.year), Number(s.month) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
-                                          branchName: currentUserProfile?.branchName || matchedEmployee?.branchName || 'SGPC',
-                                          filename: `Salary_Slip_${String(matchedEmployee?.employeeId || matchedEmployee?.id || 'Staff').replace(/[^a-zA-Z0-9_-]/g, '_')}_${s.year}_${String(s.month).padStart(2, '0')}.pdf`,
-                                        }
-                                      );
-                                    } catch (error) {
-                                      console.error('Unable to download salary slip', error);
-                                    }
-                                  }}
-                                >
-                                  <Download className="h-4 w-4" />
-                                  Download Salary Slip (PDF)
-                                </Button>
-                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-9 rounded-xl font-bold gap-2"
+                                onClick={async () => {
+                                  try {
+                                    await exportSingleSalaryToPdf(
+                                      s,
+                                      matchedEmployee ? [matchedEmployee] : [],
+                                      [],
+                                      {
+                                        periodText: new Date(Number(s.year), Number(s.month) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+                                        branchName: currentUserProfile?.branchName || matchedEmployee?.branchName || 'SGPC',
+                                        filename: `Salary_Slip_${String(matchedEmployee?.staffId || matchedEmployee?.employeeId || matchedEmployee?.id || 'Staff').replace(/[^a-zA-Z0-9_-]/g, '_')}_${s.year}_${String(s.month).padStart(2, '0')}.pdf`,
+                                      }
+                                    );
+                                  } catch (error) {
+                                    console.error('Unable to download salary slip', error);
+                                  }
+                                }}
+                              >
+                                <Download className="h-4 w-4" />
+                                Download Salary Slip (PDF)
+                              </Button>
                             </div>
                           </div>
 

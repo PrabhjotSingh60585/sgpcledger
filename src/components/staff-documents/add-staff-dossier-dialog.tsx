@@ -156,6 +156,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
   // Form states
   const [formData, setFormData] = React.useState({
     // Personal Details
+    staffId: '',
     salutation: 'Mr.',
     firstName: '',
     middleName: '',
@@ -257,6 +258,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     }
 
     setFormData({
+      staffId: emp.staffId || emp.employeeId || '',
       salutation: (emp.title as any) || 'Mr.',
       firstName: fName,
       middleName: mName,
@@ -339,6 +341,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         setSelectedExistingEmpId('new');
         // Reset form for fresh entry
         setFormData({
+          staffId: '',
           salutation: 'Mr.',
           firstName: '',
           middleName: '',
@@ -417,6 +420,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     setSelectedExistingEmpId(empId);
     if (empId === 'new') {
       setFormData({
+        staffId: '',
         salutation: 'Mr.',
         firstName: '',
         middleName: '',
@@ -613,6 +617,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         );
 
       const employeePayload: Partial<Employee> = {
+        staffId: formData.staffId?.trim() || matchedEmp?.staffId || matchedEmp?.employeeId || undefined,
+        employeeId: formData.staffId?.trim() || matchedEmp?.employeeId || matchedEmp?.staffId || undefined,
         srNo: matchedEmp?.srNo || nextSrNo,
         title: formData.salutation as any,
         name: finalFullName,
@@ -835,6 +841,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                           setSelectedExistingEmpId(val);
                           if (val === 'new') {
                             setFormData({
+                              staffId: '',
                               salutation: 'Mr.',
                               firstName: '',
                               middleName: '',
@@ -1037,13 +1044,14 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                   {/* Row 1 */}
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Employee Code</Label>
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Staff ID / Employee Code</Label>
                     <Input
-                      value={`SGPC-${String(nextSrNo).padStart(4, '0')}`}
-                      disabled
-                      className="h-11 rounded-2xl bg-muted/50 font-mono font-black text-slate-700 dark:text-slate-300"
+                      value={formData.staffId || ''}
+                      onChange={(e) => setFormData({ ...formData, staffId: e.target.value })}
+                      placeholder={`e.g. SGPC-${String(nextSrNo).padStart(4, '0')}`}
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-mono font-bold text-slate-700 dark:text-slate-300"
                     />
-                    <span className="text-[9px] text-muted-foreground font-semibold">Generated after first save</span>
+                    <span className="text-[9px] text-muted-foreground font-semibold">Custom Staff ID or leave blank for SGPC auto-format</span>
                   </div>
 
                   <div className="space-y-1.5">

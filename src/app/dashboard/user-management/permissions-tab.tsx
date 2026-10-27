@@ -464,7 +464,7 @@ export function UserPermissionsSheet({
     return ['academics', 'leaves', 'hr', 'salary', 'communications'];
   }, [targetPortalRole]);
 
-  const isStudentPortal = String(user.role || '').toLowerCase() === 'student';
+  const isStudentPortal = String(user.role || '').toLowerCase() === 'student' || Boolean((user as any).studentId);
   const isTeacher = React.useMemo(() => {
     return isStudentPortal || isTeachingStaff(user.designation || user.role);
   }, [isStudentPortal, user.designation, user.role]);
@@ -1077,32 +1077,34 @@ export function UserPermissionsSheet({
                 );
               })}
 
-              <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-black">All Sidebar Slides</CardTitle>
-                  <CardDescription className="text-xs">Every slide registered in the system is listed here for branch staff permissions, including newer slides that were missing from the old permission screen.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {STAFF_SLIDE_FEATURES.map((feature) => {
-                    const derived = deriveSlideBatchFromDuties(localDuties);
-                    const checked = Object.prototype.hasOwnProperty.call(localSlideOverrides, feature.id)
-                      ? localSlideOverrides[feature.id] === true
-                      : derived[feature.id] === true;
-                    return (
-                      <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl border p-2.5">
-                        <div className="min-w-0"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
-                        <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
-                          setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
-                        }} />
-                      </div>
-                    );
-                  })}
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides(Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, true])))} disabled={isSaving}>Enable All Slides</Button>
-                    <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides(Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, false])))} disabled={isSaving}>Disable All Slides</Button>
-                  </div>
-                </CardContent>
-              </Card>
+              {!isStudentPortal && (
+                <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-black">All Sidebar Slides</CardTitle>
+                    <CardDescription className="text-xs">Every slide registered in the system is listed here for branch staff permissions, including newer slides that were missing from the old permission screen.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {STAFF_SLIDE_FEATURES.map((feature) => {
+                      const derived = deriveSlideBatchFromDuties(localDuties);
+                      const checked = Object.prototype.hasOwnProperty.call(localSlideOverrides, feature.id)
+                        ? localSlideOverrides[feature.id] === true
+                        : derived[feature.id] === true;
+                      return (
+                        <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl border p-2.5">
+                          <div className="min-w-0"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
+                          <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
+                            setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
+                          }} />
+                        </div>
+                      );
+                    })}
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides(Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, true])))} disabled={isSaving}>Enable All Slides</Button>
+                      <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides(Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, false])))} disabled={isSaving}>Disable All Slides</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           )}
         </ScrollArea>

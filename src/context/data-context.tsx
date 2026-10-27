@@ -1807,7 +1807,41 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addParty = React.useCallback(async (d: any, uid: string) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'parties', id), { ...sanitizeUpdate(d), userId: uid, branchId: branchRootId, id }); } }, [db, branchRootId, sanitizeUpdate]);
   const updateParty = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'parties', id), sanitizeUpdate(u)); }, [db, branchRootId, sanitizeUpdate]);
   const deleteParty = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'parties', id)); }, [db, branchRootId]);
-  const updateEmployee = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'employees', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
+  const updateEmployee = React.useCallback(async (id: string, u: any) => {
+    const cleanUpdates = sanitizeUpdate(u);
+    let clientSucceeded = false;
+    let clientError: any = null;
+
+    if (db) {
+      try {
+        await updateDoc(doc(db, 'employees', id), cleanUpdates);
+        clientSucceeded = true;
+      } catch (err: any) {
+        clientError = err;
+        console.warn('[updateEmployee] Client Firestore write failed, attempting resilient server fallback API...', err);
+      }
+    }
+
+    if (!clientSucceeded) {
+      try {
+        const idToken = user && typeof (user as any).getIdToken === 'function' ? await (user as any).getIdToken().catch(() => null) : null;
+        const res = await fetch('/api/staff/update', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(idToken ? { 'Authorization': `Bearer ${idToken}` } : {}),
+          },
+          body: JSON.stringify({ employeeId: id, updates: cleanUpdates }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || clientError?.message || 'Failed to update employee record on server.');
+        }
+      } catch (fallbackErr: any) {
+        throw new Error(fallbackErr.message || clientError?.message || 'Failed to update employee record.');
+      }
+    }
+  }, [db, user, sanitizeUpdate]);
   const deleteEmployee = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'employees', id)); }, [db]);
   const addEmployeeIncrement = React.useCallback(async (eid: string, i: Omit<Increment, 'id'>) => {
     if (db && employees) {
@@ -1980,32 +2014,68 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteBankDetail = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'bank_details', id)); }, [db, branchRootId]);
 
   const addEmployeesBatch = React.useCallback(async (es: any[]) => {
-    if (db && branchRootId) {
-      const batch = writeBatch(db);
-      const branchObj = branches?.find(b => b.id === branchRootId || b.branchId === branchRootId);
-      const branchPrefix = extractBranchPrefix(branchRootId, branchObj);
-      const usedCodes = new Set<string>((employees || []).map(employee => String(employee.signupCode || '').trim().toUpperCase()).filter(Boolean));
+    if (!branchRootId) throw new Error('Branch context is required to register staff.');
+    const branchObj = branches?.find(b => b.id === branchRootId || b.branchId === branchRootId);
+    const branchPrefix = extractBranchPrefix(branchRootId, branchObj);
+    const usedCodes = new Set<string>((employees || []).map(employee => String(employee.signupCode || '').trim().toUpperCase()).filter(Boolean));
 
-      es.forEach(e => {
-        const id = uuidv4();
-        let signupCode = typeof e.signupCode === 'string' ? e.signupCode.trim().toUpperCase() : '';
-        if (!signupCode || usedCodes.has(signupCode)) {
-          signupCode = getNextSignupCodeForBranch(branchPrefix, employees || [], usedCodes);
-        }
-        usedCodes.add(signupCode.toUpperCase());
-        const canonicalCode = signupCode.toUpperCase();
-        batch.set(doc(db, 'employees', id), {
-          ...sanitizeUpdate(e),
-          id,
-          branchId: branchRootId,
-          employeeId: e.employeeId || canonicalCode,
-          signupCode: canonicalCode,
-          signupStatus: e.userId ? 'Registered' : 'Not Registered',
+    const preparedEmployees = es.map(e => {
+      const id = e.id || uuidv4();
+      let signupCode = typeof e.signupCode === 'string' ? e.signupCode.trim().toUpperCase() : '';
+      if (!signupCode || usedCodes.has(signupCode)) {
+        signupCode = getNextSignupCodeForBranch(branchPrefix, employees || [], usedCodes);
+      }
+      usedCodes.add(signupCode.toUpperCase());
+      const canonicalCode = signupCode.toUpperCase();
+      const staffCode = e.staffId || e.employeeId || canonicalCode;
+      return {
+        ...sanitizeUpdate(e),
+        id,
+        branchId: branchRootId,
+        staffId: staffCode,
+        employeeId: staffCode,
+        signupCode: canonicalCode,
+        signupStatus: e.userId ? 'Registered' : 'Not Registered',
+      };
+    });
+
+    let clientSucceeded = false;
+    let clientError: any = null;
+
+    if (db) {
+      try {
+        const batch = writeBatch(db);
+        preparedEmployees.forEach(emp => {
+          batch.set(doc(db, 'employees', emp.id), emp);
         });
-      });
-      await batch.commit();
+        await batch.commit();
+        clientSucceeded = true;
+      } catch (err: any) {
+        clientError = err;
+        console.warn('[addEmployeesBatch] Client Firestore batch failed, attempting resilient server fallback API...', err);
+      }
     }
-  }, [db, branchRootId, branches, employees, sanitizeUpdate]);
+
+    if (!clientSucceeded) {
+      try {
+        const idToken = user && typeof (user as any).getIdToken === 'function' ? await (user as any).getIdToken().catch(() => null) : null;
+        const res = await fetch('/api/staff/save', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(idToken ? { 'Authorization': `Bearer ${idToken}` } : {}),
+          },
+          body: JSON.stringify({ employees: preparedEmployees, branchId: branchRootId }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || clientError?.message || 'Failed to enroll staff on server.');
+        }
+      } catch (fallbackErr: any) {
+        throw new Error(fallbackErr.message || clientError?.message || 'Failed to save staff records.');
+      }
+    }
+  }, [db, branchRootId, branches, employees, user, sanitizeUpdate]);
   const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
   const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
   const deleteSalary = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salaries', id)); }, [db]);

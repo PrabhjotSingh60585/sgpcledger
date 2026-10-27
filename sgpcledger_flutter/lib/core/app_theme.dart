@@ -16,6 +16,9 @@ class AppTheme {
   static const Color accentRed = Color(0xFFEF4444);
   static const Color accentBlue = Color(0xFF3B82F6);
   static const Color accentPurple = Color(0xFF8B5CF6);
+  static const Color accentTeal = Color(0xFF14B8A6);
+  static const Color accentOrange = Color(0xFFF97316);
+  static const Color accentIndigo = Color(0xFF6366F1);
 
   // Dark Theme (Default)
   static ThemeData get darkTheme {
