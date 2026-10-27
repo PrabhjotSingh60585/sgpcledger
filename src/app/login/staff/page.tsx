@@ -1008,7 +1008,7 @@ export default function StaffLoginPage() {
                       htmlFor="staff-remember-me"
                       className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                     >
-                      Remember Email & Password on this device
+                      Remember Email
                     </label>
                   </div>
                   
