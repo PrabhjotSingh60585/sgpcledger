@@ -952,7 +952,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             <button type="button" onClick={() => { setPaymentMode('full'); setSelectedFeeHeadIds([]); if (computedFeeReport?.hasFeeStructure) handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100))); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'full' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
               <span className="block text-sm font-black text-slate-900">Full Fee</span><span className="block text-xs text-slate-600 mt-1">Pay all outstanding dues: {INR(computedAmountDue)}</span>
             </button>
-            <button type="button" onClick={() => { setPaymentMode('custom'); setSelectedFeeHeadIds(prev => prev.length ? prev : (computedFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName))); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
+            <button type="button" onClick={() => { const ids = (computedFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName)); setPaymentMode('custom'); setSelectedFeeHeadIds(prev => prev.length ? prev : ids); const due = (computedFeeReport?.heads || []).filter(h => (selectedFeeHeadIds.length ? selectedFeeHeadIds : ids).includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0); handleAmountChange(String(Math.round(due * 100) / 100)); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
               <span className="block text-sm font-black text-slate-900">Custom Amount</span><span className="block text-xs text-slate-600 mt-1">Select fee heads and pay a partial amount</span>
             </button>
           </div>
@@ -1009,15 +1009,29 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <span className="text-[10px] text-slate-500">Through {tillMonth}</span>
                 </div>
                 <div className="divide-y divide-slate-100">
-                  {computedFeeReport.heads.filter(head => head.dueAmount > 0 || head.paidAmount > 0).map(head => (
-                    <div key={head.headId || head.headName} className="flex items-center justify-between gap-3 py-2 text-xs">
-                      <span className="min-w-0 truncate text-slate-700">{head.headName}</span>
-                      <div className="shrink-0 text-right">
-                        <span className="font-bold text-slate-900">{INR(head.dueAmount)}</span>
-                        {head.paidAmount > 0 && <span className="ml-2 text-[10px] text-emerald-700">Paid {INR(head.paidAmount)}</span>}
+                  {computedFeeReport.heads.filter(head => head.dueAmount > 0 || head.paidAmount > 0).map(head => {
+                    const id = String(head.headId || head.headName);
+                    const selectable = head.balanceAmount > 0;
+                    const selected = selectedFeeHeadIds.includes(id);
+                    return (
+                      <div key={id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                        <label className={`flex min-w-0 flex-1 items-center gap-2 ${paymentMode === 'custom' && selectable ? 'cursor-pointer' : ''}`}>
+                          {paymentMode === 'custom' && selectable && <input type="checkbox" checked={selected} onChange={e => {
+                            const nextIds = e.target.checked ? Array.from(new Set([...selectedFeeHeadIds, id])) : selectedFeeHeadIds.filter(x => x !== id);
+                            setSelectedFeeHeadIds(nextIds);
+                            const selectedTotal = computedFeeReport.heads.filter(h => nextIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0);
+                            handleAmountChange(String(Math.round(selectedTotal * 100) / 100));
+                          }} className="h-4 w-4 shrink-0 accent-amber-600" />}
+                          <span className={`min-w-0 truncate ${paymentMode === 'custom' && selectable ? 'text-slate-900 font-semibold' : 'text-slate-700'}`}>{head.headName}</span>
+                        </label>
+                        <div className="shrink-0 text-right">
+                          <span className="font-bold text-slate-900">{INR(head.dueAmount)}</span>
+                          {head.paidAmount > 0 && <span className="ml-2 text-[10px] text-emerald-700">Paid {INR(head.paidAmount)}</span>}
+                          {paymentMode === 'custom' && selectable && <p className="text-[10px] text-slate-500">Balance {INR(head.balanceAmount)}</p>}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs font-black">
                   <span className="text-slate-700">Total fee due</span>
@@ -1040,11 +1054,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             )}
             <p className="text-[11px] text-slate-600">A lower amount is recorded as a partial payment for the selected period; the unpaid balance remains outstanding until verified and reconciled.</p>
           </div>
-
-          {paymentMode === 'custom' && computedFeeReport?.hasFeeStructure && <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
-            <div><Label className="text-[10px] font-black uppercase tracking-widest text-slate-700">Select fee heads to pay</Label><p className="text-xs text-slate-600 mt-1">Only selected heads receive payment allocation.</p></div>
-            {computedFeeReport.heads.filter(head => head.balanceAmount > 0).map(head => { const id = String(head.headId || head.headName); return <label key={id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 cursor-pointer"><span className="flex items-center gap-2 min-w-0"><input type="checkbox" checked={selectedFeeHeadIds.includes(id)} onChange={e => setSelectedFeeHeadIds(prev => e.target.checked ? Array.from(new Set([...prev, id])) : prev.filter(x => x !== id))} className="h-4 w-4 accent-amber-600"/><span className="text-sm font-semibold text-slate-800">{head.headName}</span></span><span className="text-sm font-black text-slate-900">{INR(head.balanceAmount)}</span></label>; })}
-          </div>}
 
           {paymentMode === 'custom' && <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <div className="space-y-1.5 md:col-span-1">
