@@ -161,6 +161,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           if (!ledgerResponse.ok || !ledger.success) {
             throw new Error(ledger.error || 'Unable to load fee ledger.');
           }
+          if (ledger.studentClassName && !st.className && !st.currentClass) {
+            st.className = String(ledger.studentClassName);
+            setStudent({ ...st });
+          }
           setFeeStructures(Array.isArray(ledger.feeStructures) ? ledger.feeStructures as FeeStructure[] : []);
           setFeeReceipts(Array.isArray(ledger.receipts) ? ledger.receipts as StudentReceipt[] : []);
           setFeeDataLoaded(true);
