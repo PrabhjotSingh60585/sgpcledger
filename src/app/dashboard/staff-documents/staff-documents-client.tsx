@@ -74,6 +74,8 @@ export function StaffDocumentsClient() {
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState('verification-desk');
   const [isBulkVerifying, setIsBulkVerifying] = React.useState(false);
+  const [rosterSearch, setRosterSearch] = React.useState('');
+  const [rosterFilter, setRosterFilter] = React.useState<'all' | 'needs-documents' | 'has-pending' | 'verified'>('all');
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -150,6 +152,66 @@ export function StaffDocumentsClient() {
       (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
     );
   }, [allDocs, searchQuery, selectedCategory, selectedStatus]);
+
+  const staffDirectoryRows = React.useMemo(() => {
+    const query = rosterSearch.trim().toLowerCase();
+    return (employees || []).map((employee) => {
+      const docs = allDocs.filter((doc) =>
+        doc.employeeId === employee.id ||
+        doc.staffName.toLowerCase() === employee.name.toLowerCase()
+      );
+      const verifiedCount = docs.filter((doc) => doc.status === 'Verified').length;
+      const pendingCount = docs.filter((doc) => doc.status === 'Pending').length;
+      const requiredDocsPresent =
+        docs.some((doc) => doc.documentType === 'DMC / Academic Transcript') &&
+        docs.some((doc) => doc.documentType === 'Joining Report / Joining Letter');
+      return { employee, docs, verifiedCount, pendingCount, requiredDocsPresent };
+    }).filter(({ employee, docs, verifiedCount, pendingCount, requiredDocsPresent }) => {
+      const matchesSearch = !query || [
+        employee.name,
+        employee.employeeId,
+        employee.designation,
+        employee.primarySubject,
+        employee.facultyType,
+        employee.branchName,
+      ].some((value) => String(value || '').toLowerCase().includes(query));
+      if (!matchesSearch) return false;
+      if (rosterFilter === 'needs-documents') return !requiredDocsPresent;
+      if (rosterFilter === 'has-pending') return pendingCount > 0;
+      if (rosterFilter === 'verified') return docs.length > 0 && verifiedCount === docs.length;
+      return true;
+    }).sort((a, b) => String(a.employee.name || '').localeCompare(String(b.employee.name || '')));
+  }, [employees, allDocs, rosterSearch, rosterFilter]);
+
+  const exportStaffDirectory = () => {
+    const headers = ['Staff Name', 'Staff ID', 'Designation', 'Faculty Type', 'Subject', 'Branch', 'Document Count', 'Verified Documents', 'Pending Documents', 'DMC Present', 'Joining Report Present'];
+    const rows = staffDirectoryRows.map(({ employee, docs, verifiedCount, pendingCount }) => [
+      employee.name || '',
+      employee.employeeId || employee.id || '',
+      employee.designation || '',
+      employee.facultyType || '',
+      employee.primarySubject || '',
+      employee.branchName || '',
+      docs.length,
+      verifiedCount,
+      pendingCount,
+      docs.some((doc) => doc.documentType === 'DMC / Academic Transcript') ? 'Yes' : 'No',
+      docs.some((doc) => doc.documentType === 'Joining Report / Joining Letter') ? 'Yes' : 'No',
+    ]);
+    const escapeCsv = (value: unknown) => {
+      const text = String(value ?? '');
+      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const csv = [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `SGPC_Staff_Directory_${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast({ title: 'Staff directory exported', description: `${staffDirectoryRows.length} staff record(s) exported with document-compliance summary.` });
+  };
 
   const handleOpenPreview = (doc: StaffDocument) => {
     setSelectedDoc(doc);
@@ -334,11 +396,21 @@ export function StaffDocumentsClient() {
 
             {canVerify && (
               <TabsTrigger
-                value="roster-dossier"
+                value="staff-directory"
                 className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
               >
                 <Users className="h-3.5 w-3.5 text-indigo-500" />
-                <span>Staff Roster Matrix</span>
+                <span>Staff Directory</span>
+              </TabsTrigger>
+            )}
+
+            {canVerify && (
+              <TabsTrigger
+                value="roster-dossier"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
+              >
+                <FileCheck className="h-3.5 w-3.5 text-indigo-500" />
+                <span>Staff Dossier Matrix</span>
               </TabsTrigger>
             )}
 
@@ -750,6 +822,134 @@ export function StaffDocumentsClient() {
             </div>
           )}
         </TabsContent>
+
+        {/* Staff Directory: search, filter, and export operational staff records */}
+        {canVerify && (
+          <TabsContent value="staff-directory" className="space-y-5 m-0">
+            <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <h3 className="text-lg font-black tracking-tight">Staff Directory & Compliance</h3>
+                  <p className="text-xs text-muted-foreground">Find personnel quickly, identify missing joining/DMC records, and export a filtered directory for branch follow-up.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild variant="outline" size="sm" className="h-9 rounded-xl font-bold text-xs">
+                    <Link href="/dashboard/user-management?tab=onboard"><UserCheck className="mr-2 h-3.5 w-3.5" />Onboard Staff</Link>
+                  </Button>
+                  <Button size="sm" onClick={exportStaffDirectory} className="h-9 rounded-xl font-bold text-xs">
+                    <Download className="mr-2 h-3.5 w-3.5" />Export Filtered CSV
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-xl border bg-muted/30 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Roster in View</p>
+                  <p className="mt-1 text-2xl font-black">{staffDirectoryRows.length}</p>
+                </div>
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Missing Core Documents</p>
+                  <p className="mt-1 text-2xl font-black">{(employees || []).filter((employee) => {
+                    const docs = allDocs.filter((doc) => doc.employeeId === employee.id || doc.staffName.toLowerCase() === employee.name.toLowerCase());
+                    return !docs.some((doc) => doc.documentType === 'DMC / Academic Transcript') || !docs.some((doc) => doc.documentType === 'Joining Report / Joining Letter');
+                  }).length}</p>
+                </div>
+                <div className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">Pending Documents</p>
+                  <p className="mt-1 text-2xl font-black">{allDocs.filter((doc) => doc.status === 'Pending').length}</p>
+                </div>
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Verified Documents</p>
+                  <p className="mt-1 text-2xl font-black">{verifiedDocs.length}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input value={rosterSearch} onChange={(event) => setRosterSearch(event.target.value)} placeholder="Search name, staff ID, designation, subject, branch..." className="h-10 rounded-xl pl-9 text-sm" />
+                </div>
+                <Select value={rosterFilter} onValueChange={(value) => setRosterFilter(value as typeof rosterFilter)}>
+                  <SelectTrigger className="h-10 w-full rounded-xl sm:w-[220px]">
+                    <Filter className="mr-2 h-3.5 w-3.5" />
+                    <SelectValue placeholder="Filter staff" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All staff</SelectItem>
+                    <SelectItem value="needs-documents">Missing core documents</SelectItem>
+                    <SelectItem value="has-pending">Has pending documents</SelectItem>
+                    <SelectItem value="verified">All submitted docs verified</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+              <div className="flex items-center justify-between border-b bg-muted/30 px-4 py-3">
+                <div>
+                  <h4 className="text-sm font-black">Personnel register</h4>
+                  <p className="text-[11px] text-muted-foreground">Operational staff information only; sensitive payroll and identity numbers are not shown in this directory.</p>
+                </div>
+                <Badge variant="outline">{staffDirectoryRows.length} records</Badge>
+              </div>
+              {staffDirectoryRows.length === 0 ? (
+                <div className="p-12 text-center">
+                  <Users className="mx-auto h-10 w-10 text-muted-foreground/40" />
+                  <p className="mt-3 text-sm font-bold">No staff match these filters</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Try a different search or choose All staff.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[850px] text-left text-xs">
+                    <thead className="border-b bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3 font-black">Staff member</th>
+                        <th className="px-4 py-3 font-black">Designation / subject</th>
+                        <th className="px-4 py-3 font-black">Employment</th>
+                        <th className="px-4 py-3 font-black">Documents</th>
+                        <th className="px-4 py-3 font-black">Core records</th>
+                        <th className="px-4 py-3 text-right font-black">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {staffDirectoryRows.map(({ employee, docs, verifiedCount, pendingCount, requiredDocsPresent }) => (
+                        <tr key={employee.id} className="transition-colors hover:bg-muted/20">
+                          <td className="px-4 py-3">
+                            <div className="font-bold">{employee.name}</div>
+                            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{employee.employeeId || employee.id}</div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-semibold">{employee.designation || 'Not specified'}</div>
+                            {employee.primarySubject && <div className="mt-0.5 text-[10px] text-muted-foreground">{employee.primarySubject}</div>}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge variant="outline">{employee.contractType || 'Regular'}</Badge>
+                            {employee.facultyType && <div className="mt-1 text-[10px] text-muted-foreground">{employee.facultyType}</div>}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-bold">{docs.length} total · {verifiedCount} verified</div>
+                            {pendingCount > 0 && <div className="mt-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">{pendingCount} pending review</div>}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge className={requiredDocsPresent ? 'bg-emerald-600 text-white' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}>
+                              {requiredDocsPresent ? 'Core docs present' : 'Missing DMC / joining'}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex justify-end gap-2">
+                              <StaffDossierDialog employee={employee} trigger={<Button size="sm" variant="outline" className="h-8 rounded-lg text-[11px]"><Eye className="mr-1.5 h-3 w-3" />Dossier</Button>} />
+                              <AddStaffDossierDialog employeeToEdit={employee} trigger={<Button size="sm" className="h-8 rounded-lg text-[11px]">Edit</Button>} />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        )}
 
         {/* Tab 4: Staff Roster Dossier Matrix */}
         <TabsContent value="roster-dossier" className="space-y-6 m-0">
