@@ -287,6 +287,9 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     let targetEmployees: Employee[] = [];
     try {
       targetEmployees = await refreshStaffRegistrationStatus(selectedEmployees);
+      if (selectedStatusFilter === 'Registered') {
+        targetEmployees = targetEmployees.filter((emp) => emp.signupStatus === 'Registered' && emp.status !== 'Inactive');
+      }
     } catch (error: any) {
       setIsGenerating(false);
       toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: error?.message || 'Could not verify live staff accounts. No PDF was generated.' });
@@ -446,6 +449,9 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     let targetEmployees: Employee[] = [];
     try {
       targetEmployees = await refreshStaffRegistrationStatus(employeesToPrint);
+      if (selectedStatusFilter === 'Registered') {
+        targetEmployees = targetEmployees.filter((emp) => emp.signupStatus === 'Registered' && emp.status !== 'Inactive');
+      }
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: error?.message || 'Could not verify live staff accounts. No PDF was generated.' });
       return;
