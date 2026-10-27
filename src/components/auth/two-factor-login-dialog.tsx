@@ -78,7 +78,7 @@ export function TwoFactorLoginDialog({
     if (open && config?.email && config.method !== 'google_authenticator' && !gmailOtpSent) {
       sendGmailOtp();
     }
-  }, [open, config?.email, gmailOtpSent]);
+  }, [open, config?.email, config?.method, gmailOtpSent]);
 
   const sendGmailOtp = async () => {
     if (!config?.email) return;
@@ -307,6 +307,11 @@ const handleVerify = async (e: React.FormEvent) => {
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                 <span className="leading-relaxed">A 6-digit verification code was sent to <strong className="font-mono">{config.email}</strong>. Enter that code to continue.</span>
               </div>
+            ) : config.method === 'google_authenticator' && !errorMessage ? (
+              <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-800 dark:text-sky-300 text-xs flex items-center gap-2.5">
+                <KeyRound className="h-5 w-5 shrink-0" />
+                <span className="leading-relaxed">Open your authenticator app and enter the current six-digit code.</span>
+              </div>
             ) : null}
 
             <div className="space-y-2">
@@ -332,7 +337,7 @@ const handleVerify = async (e: React.FormEvent) => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1 px-1 text-xs">
+            {config.method !== 'google_authenticator' && <div className="flex items-center justify-between pt-1 px-1 text-xs">
               <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
               <Button
                 type="button"
@@ -349,7 +354,7 @@ const handleVerify = async (e: React.FormEvent) => {
                 )}
                 {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
               </Button>
-            </div>
+            </div>}
 
             <div className="pt-2 flex flex-col gap-2.5">
               <Button
