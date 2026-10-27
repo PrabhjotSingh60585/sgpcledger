@@ -885,38 +885,10 @@ Please suggest potential matched pairs, explain why they match, and point out an
     setIsSaving(true);
     try {
         if (stagingTarget === 'bank') {
-            let bankId = selectedBankId;
-            if (!bankId || bankId === 'auto') {
-              const normalizedAccountNumber = (newAccountNumber || '').trim().replace(/\s+/g, '');
-              const duplicate = normalizedAccountNumber ? bankDetails.find(account => String(account.accountNumber || '').replace(/\s+/g, '') === normalizedAccountNumber) : undefined;
-              if (duplicate) {
-                bankId = duplicate.id;
-                setSelectedBankId(duplicate.id);
-              } else {
-                const finalBankName = (newBankName || '').trim() || 'Bank Account';
-                const finalHolderName = (newAccountHolder || '').trim() || currentUserProfile?.branchName || 'School / Institutional Account';
-                const finalAcctNumber = normalizedAccountNumber || `AC-${Date.now().toString().slice(-6)}`;
-                const finalIfsc = (newIfsc || '').trim().toUpperCase() || 'NOT_PROVIDED';
-
-                bankId = await addBankDetail({
-                  bankName: finalBankName,
-                  accountHolderName: finalHolderName,
-                  accountNumber: finalAcctNumber,
-                  ifscCode: finalIfsc,
-                  accountType: 'Current',
-                  openingBalance: statementOpeningBalance,
-                  isLocked: true,
-                  syncStatus: 'MANUAL_STATEMENT',
-                  provider: 'MANUAL',
-                  connectionStatus: 'Not Connected',
-                  statementFirstEntryDate: statementFirstDate,
-                  statementLastEntryDate: statementLastDate,
-                  statementEndingBalance,
-                  statementVerifiedAt: new Date().toISOString(),
-                  statementSourceFile: uploadedFileName || 'Bank statement',
-                } as any);
-                setSelectedBankId(bankId);
-              }
+            const bankId = selectedBankId;
+            const bankDetail = bankDetails.find(bank => bank.id === bankId);
+            if (!bankId || !bankDetail) {
+              throw new Error('Select an existing bank account before importing a statement. Statement imports cannot create bank accounts.');
             }
             const transactions = stagedTransactions.map(t => ({
                 bankAccountId: bankId,
