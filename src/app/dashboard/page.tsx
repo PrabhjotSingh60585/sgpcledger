@@ -4,7 +4,6 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
-import { OperationalClearanceCard } from '@/components/dashboard/operational-clearance-card';
 import { useData } from '@/context/data-context';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -277,9 +276,6 @@ export default function DashboardPage() {
             )}
         </div>
       </div>
-
-      {/* Operational Duties & Permissions Clearance Card */}
-      {isBranch && <OperationalClearanceCard />}
 
       {/* Branch Approval Dispatch — only visible to branch users */}
       {isBranch && <BranchApprovalDispatch />}
