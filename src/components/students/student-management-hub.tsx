@@ -677,19 +677,7 @@ export function StudentManagementHub() {
                   <CardDescription className="text-xs text-indigo-900/70">Generate a short access code for each student. Parents create their own 6-digit dashboard passcode at first login.</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" disabled={filteredAccessCodeStudents.length === 0} onClick={() => {
-                    const records: StudentPortalCredential[] = filteredAccessCodeStudents.map(student => ({
-                      studentId: student.id,
-                      studentName: student.name || '',
-                      fatherName: student.fatherName || '',
-                      className: classFees?.find(item => item.id === student.classId)?.name || '—',
-                      section: student.section || 'A',
-                      admissionNo: student.admissionNo || '',
-                      branchName: String(currentUserProfile?.branchName || currentUserProfile?.schoolName || 'School / Branch'),
-                      accessCode: String(student.studentAccessCode || ''),
-                    }));
-                    downloadStudentCredentialsPdf(records);
-                  }} className="rounded-xl font-black text-xs uppercase"><Download className="mr-2 h-4 w-4" />Download Filtered PDF</Button>
+                  <Button variant="outline" disabled={filteredAccessCodeStudents.length === 0} onClick={downloadFilteredAccessCodePdf} className="rounded-xl font-black text-xs uppercase"><Download className="mr-2 h-4 w-4" />Download Filtered PDF</Button>
                   <Button onClick={handleGenerateMissingAccessCodes} disabled={isGeneratingAccessCodes || !students?.length} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-black text-xs uppercase">
                     {isGeneratingAccessCodes ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
                     Generate Missing + PDF
