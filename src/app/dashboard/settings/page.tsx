@@ -800,77 +800,93 @@ export default function SettingsPage() {
   if (loading) return null;
 
   return (
-    <div className="space-y-12 animate-in fade-in duration-700 text-slate-900">
-      <div className="space-y-1">
-        <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900">Account Hub</h1>
-        <p className="text-muted-foreground font-medium text-lg">Manage your identity and preferences.</p>
-      </div>
-      
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-12 pb-20">
-        <div className="space-y-12">
-            {isSuperAdmin && (
-              <Card className="rounded-[2.5rem] border-2 border-purple-400/80 shadow-xl overflow-hidden bg-gradient-to-br from-purple-50 via-white to-indigo-50 dark:from-purple-950/40 dark:to-slate-900 text-slate-900 dark:text-slate-100 p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-10 w-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-black text-sm shadow-md">
-                      ⚙️
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black uppercase text-slate-900 dark:text-slate-100">
-                        Workflow & Role Management
-                      </h3>
-                      <p className="text-xs text-muted-foreground font-medium">
-                        Super Admin Global Control Plane
-                      </p>
-                    </div>
-                  </div>
-                  <Badge className="bg-purple-600 text-white text-[9px] font-black uppercase">
-                    Restricted
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Centrally control permissions, approval sequences, and automatic data flow across the entire institutional ERP. Select individual functions or configure <strong>ALL FUNCTIONS</strong> at once.
-                </p>
-                <div className="flex items-center gap-3 pt-2">
-                  <Link href="/dashboard/super-admin" className="w-full">
-                    <Button className="w-full h-11 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md">
-                      <span>Open Central Workflow & Role Governance</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            )}
-            <ShortcutsCard />
-            <BranchExecutiveOverrideCard />
-            <ColorThemeCard />
-            <TypographyCard />
-            <ExperienceCard />
+    <div className="mx-auto w-full max-w-[1600px] space-y-8 pb-12 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
+      <header className="flex flex-col gap-4 rounded-3xl border bg-gradient-to-r from-primary/10 via-background to-background p-6 md:flex-row md:items-center md:justify-between md:p-8">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-primary">
+            <LayoutGrid className="h-4 w-4" /> Account & System Preferences
+          </div>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl">Account Hub</h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">Manage your profile, security, appearance, workflow preferences and system performance from one organized workspace.</p>
         </div>
-        <div className="space-y-12">
-            <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-                <CardHeader className="bg-primary/5 py-6">
-                    <CardTitle className="text-xl font-black">Institutional Profile</CardTitle>
-                    <CardDescription className="font-medium text-xs uppercase tracking-widest">Public identity</CardDescription>
-                </CardHeader>
-                <CardContent className="p-8">
-                    <Form {...profileForm}>
-                        <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-6">
-                            <FormField control={profileForm.control} name="name" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Display Name*</FormLabel><FormControl><Input {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900" /></FormControl><FormMessage /></FormItem>)} />
-                            <FormField control={profileForm.control} name="subheader" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Header Line</FormLabel><FormControl><Input {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-medium text-slate-900" /></FormControl><FormMessage /></FormItem>)} />
-                            <FormField control={profileForm.control} name="email" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Email Address*</FormLabel><FormControl><Input type="email" {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-mono" /></FormControl><FormMessage /></FormItem>)} />
-                            <FormField control={profileForm.control} name="currentPassword" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Current Password (Required only if changing email)</FormLabel><FormControl><Input type="password" placeholder="Leave blank if not changing email" {...field} className="h-11 rounded-2xl bg-muted/50 border-none shadow-inner" /></FormControl><FormMessage /></FormItem>)} />
-                            <Button type="submit" size="lg" className="w-full h-14 rounded-2xl font-black shadow-xl bg-primary text-white active:scale-95" disabled={isProfileLoading}>{isProfileLoading ? <Loader2 className="animate-spin h-5 w-5" /> : 'Commit Profile Updates'}</Button>
-                        </form>
-                    </Form>
-                </CardContent>
-            </Card>
+        <Badge variant="outline" className="w-fit rounded-full px-3 py-1 text-xs font-bold">
+          <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Personal settings
+        </Badge>
+      </header>
 
+      <section className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-1 rounded-full bg-primary" />
+          <div>
+            <h2 className="text-lg font-black tracking-tight">Preferences & Appearance</h2>
+            <p className="text-xs text-muted-foreground">Customize navigation, colors, typography and performance.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <div className="min-w-0"><ShortcutsCard /></div>
+          <div className="min-w-0"><ColorThemeCard /></div>
+          <div className="min-w-0"><TypographyCard /></div>
+          <div className="min-w-0"><ExperienceCard /></div>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-1 rounded-full bg-sky-500" />
+          <div>
+            <h2 className="text-lg font-black tracking-tight">Profile & Security</h2>
+            <p className="text-xs text-muted-foreground">Keep identity details and sign-in protections up to date.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+          <Card className="min-w-0 overflow-hidden rounded-3xl border shadow-sm">
+            <CardHeader className="border-b bg-primary/5 py-5">
+              <CardTitle className="text-lg font-black">Institutional Profile</CardTitle>
+              <CardDescription className="text-xs">Manage your display identity.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 md:p-6">
+              <Form {...profileForm}>
+                <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-5">
+                  <FormField control={profileForm.control} name="name" render={({ field }) => (<FormItem><FormLabel>Display Name*</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                  <FormField control={profileForm.control} name="subheader" render={({ field }) => (<FormItem><FormLabel>Header Line</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                  <FormField control={profileForm.control} name="email" render={({ field }) => (<FormItem><FormLabel>Email Address*</FormLabel><FormControl><Input type="email" {...field} className="h-11 rounded-xl font-mono" /></FormControl><FormMessage /></FormItem>)} />
+                  <FormField control={profileForm.control} name="currentPassword" render={({ field }) => (<FormItem><FormLabel>Current Password (only if required)</FormLabel><FormControl><Input type="password" placeholder="Leave blank if not needed" {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                  <Button type="submit" size="lg" className="h-11 w-full rounded-xl font-bold" disabled={isProfileLoading}>{isProfileLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Save Profile Changes'}</Button>
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+          <div className="min-w-0 space-y-5">
             <TwoFactorSecurityCard />
             {currentUserProfile?.role !== 'branch' && currentUserProfile?.role !== 'branch_manager' && <InstitutionalEmailSmtpCard />}
-            <CacheOptimizationCard />
+          </div>
         </div>
-      </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-1 rounded-full bg-amber-500" />
+          <div>
+            <h2 className="text-lg font-black tracking-tight">System Maintenance & Administration</h2>
+            <p className="text-xs text-muted-foreground">Manage authorized branch delegation and safely maintain local application cache.</p>
+          </div>
+        </div>
+        {isSuperAdmin && (
+          <Card className="overflow-hidden rounded-3xl border border-purple-300 bg-gradient-to-r from-purple-50 to-indigo-50 shadow-sm dark:from-purple-950/30 dark:to-slate-900">
+            <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-purple-600" /><h3 className="text-sm font-black">Workflow & Role Management</h3><Badge className="bg-purple-600 text-white">Restricted</Badge></div>
+                <p className="max-w-3xl text-xs text-muted-foreground">Open the central control plane to manage permissions, approval sequences and institutional workflows.</p>
+              </div>
+              <Button asChild className="rounded-xl bg-purple-600 font-bold text-white hover:bg-purple-700"><Link href="/dashboard/super-admin">Open Workflow Governance <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+            </CardContent>
+          </Card>
+        )}
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+          <div className="min-w-0"><BranchExecutiveOverrideCard /></div>
+          <div className="min-w-0"><CacheOptimizationCard /></div>
+        </div>
+      </section>
     </div>
   );
 }
