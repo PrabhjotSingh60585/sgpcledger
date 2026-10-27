@@ -16,16 +16,11 @@ import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/component
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { LockedAccount2FAUnlock } from '@/components/auth/locked-account-2fa-unlock';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
-import { Checkbox } from '@/components/ui/checkbox';
-import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
-import { OneTimePortalSignup } from '@/components/auth/one-time-portal-signup';
 
 export default function AssistantDirectorLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
-  const [trustDevice, setTrustDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -39,16 +34,6 @@ export default function AssistantDirectorLoginPage() {
   const { toast } = useToast();
   const auth = useAuth();
 
-  useEffect(() => {
-    const remembered = loadRememberedCredentials('assistant-director');
-    if (remembered.email) {
-      setEmail(remembered.email);
-      if (remembered.password) {
-        setPassword(remembered.password);
-      }
-      setTrustDevice(remembered.trustDevice);
-    }
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -169,13 +154,6 @@ export default function AssistantDirectorLoginPage() {
       }
 
       clearLoginLockout(cleanEmail);
-      handleRememberMeAndDeviceTrust({
-        portalKey: 'assistant-director',
-        email: cleanEmail,
-        password,
-        rememberMe,
-        trustDevice,
-      });
       toast({
         title: 'Assistant Director Login Authorized 🏛️',
         description: `Welcome, ${profile.displayName || cleanEmail}. Assistant Director portal access active.`
@@ -376,36 +354,8 @@ export default function AssistantDirectorLoginPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2.5 pt-1">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="assistant_director-remember-me"
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(!!checked)}
-                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-slate-950"
-                  />
-                  <label
-                    htmlFor="assistant_director-remember-me"
-                    className="text-xs font-semibold text-white/80 cursor-pointer select-none"
-                  >
-                    Remember Email & Password on this device
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="assistant_director-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-slate-950"
-                  />
-                  <label
-                    htmlFor="assistant_director-trust-device"
-                    className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                  >
-                    <span>🛡️ Trust this device</span>
-                    <span className="text-[10px] text-white/40 font-normal">(90-day trusted hardware authorization)</span>
-                  </label>
-                </div>
+              <div className="pt-1 text-xs text-emerald-200/70">
+                Credentials are not saved and this device is not remembered.
               </div>
 
               <div className="pt-2">
@@ -459,6 +409,12 @@ export default function AssistantDirectorLoginPage() {
         <p className="text-center text-[9px] text-white/20 font-bold uppercase tracking-[3px] mt-6">
           SGPC Ledger · Assistant Director Portal
         </p>
+        <div className="mt-3 flex justify-center">
+          <span role="status" aria-label="Portal signup closed" className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+            Signup Closed · Developer Provisioning Only
+          </span>
+        </div>
       </div>
 
       <LockedAccount2FAUnlock
@@ -466,7 +422,6 @@ export default function AssistantDirectorLoginPage() {
         isLocked={lockoutStatus.isLocked}
         onUnlocked={() => setLockoutStatus(getLoginLockoutStatus(email))}
       />
-      <OneTimePortalSignup role="assistant_director" />
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog
