@@ -306,17 +306,7 @@ export default function AdminLoginPage() {
                   </span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <Checkbox
-                    id="admin-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(c) => setTrustDevice(Boolean(c))}
-                    className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
-                  />
-                  <span className="text-[11px] font-bold text-indigo-300/80 hover:text-indigo-200 transition-colors">
-                    Trust this device for secure clearance (Fast Access)
-                  </span>
-                </label>
+                
               </div>
 
               <div className="pt-2">
