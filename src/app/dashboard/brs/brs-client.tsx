@@ -886,8 +886,8 @@ Please suggest potential matched pairs, explain why they match, and point out an
     try {
         if (stagingTarget === 'bank') {
             const bankId = selectedBankId;
-            const bankDetail = bankDetails.find(bank => bank.id === bankId);
-            if (!bankId || !bankDetail) {
+            const existingBankDetail = bankDetails.find(bank => bank.id === bankId);
+            if (!bankId || !existingBankDetail) {
               throw new Error('Select an existing bank account before importing a statement. Statement imports cannot create bank accounts.');
             }
             const transactions = stagedTransactions.map(t => ({
