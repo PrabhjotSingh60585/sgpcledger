@@ -200,7 +200,68 @@ function ShortcutsCard() {
 function BranchExecutiveOverrideCard() {
   const { currentUserProfile, updateUserProfile } = useData();
   const db = useFirestore();
+  const auth = useAuth();
   const { toast } = useToast();
+  const [totpSetup, setTotpSetup] = React.useState<{ qrCodeUrl: string; formattedSecret: string } | null>(null);
+  const [totpCode, setTotpCode] = React.useState('');
+  const [totpBusy, setTotpBusy] = React.useState(false);
+
+  const callTotpApi = async (action: 'generate' | 'enroll' | 'disable', code?: string) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error('Please sign in again before changing authenticator settings.');
+    const token = await currentUser.getIdToken();
+    const response = await fetch('/api/auth/2fa/totp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, email: currentUser.email, code }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'Authenticator request failed.');
+    return result;
+  };
+
+  const handleGenerateTotp = async () => {
+    setTotpBusy(true);
+    try {
+      const result = await callTotpApi('generate');
+      setTotpSetup({ qrCodeUrl: result.qrCodeUrl, formattedSecret: result.formattedSecret });
+      setTotpCode('');
+      toast({ title: 'Authenticator setup ready', description: 'Scan the QR code in your authenticator app, then enter its current six-digit code.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Setup failed', description: error.message || 'Could not create authenticator setup.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleEnrollTotp = async () => {
+    setTotpBusy(true);
+    try {
+      await callTotpApi('enroll', totpCode);
+      setTotpSetup(null);
+      setTotpCode('');
+      toast({ title: 'Authenticator enabled', description: 'Google Authenticator is now enabled for this account.' });
+      window.location.reload();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Verification failed', description: error.message || 'Enter the current six-digit authenticator code.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleDisableTotp = async () => {
+    setTotpBusy(true);
+    try {
+      await callTotpApi('disable', totpCode);
+      setTotpCode('');
+      toast({ title: 'Authenticator disabled', description: 'Authenticator protection has been disabled after code verification.' });
+      window.location.reload();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Could not disable authenticator', description: error.message || 'Enter a valid current code.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
 
   const [allowBranchOverride, setAllowBranchOverride] = React.useState<boolean>(true);
   const [notifyHrOnOverride, setNotifyHrOnOverride] = React.useState<boolean>(true);
@@ -351,6 +412,49 @@ function BranchExecutiveOverrideCard() {
         </div>
       </CardHeader>
       <CardContent className="p-8 space-y-6">
+        <div className="rounded-2xl border border-primary/20 bg-white/70 dark:bg-slate-900/50 p-5 space-y-4">
+          <div>
+            <h3 className="font-black text-sm">Google Authenticator</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Enroll an authenticator app with a QR code. Enrollment is not complete until a valid six-digit code is verified by the server.</p>
+          </div>
+          {totpSetup && (
+            <div className="flex flex-col sm:flex-row gap-4 items-start">
+              <img src={totpSetup.qrCodeUrl} alt="Google Authenticator enrollment QR code" width={180} height={180} className="rounded-xl border bg-white p-2" />
+              <div className="space-y-2 min-w-0">
+                <p className="text-xs font-bold">If you cannot scan the QR code, enter this setup key manually:</p>
+                <p className="font-mono text-sm break-all select-all">{totpSetup.formattedSecret}</p>
+                <p className="text-[11px] text-muted-foreground">Keep this key private. Do not share it with anyone.</p>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input
+              value={totpCode}
+              onChange={(event) => setTotpCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+              placeholder="Current 6-digit authenticator code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              className="sm:max-w-xs"
+            />
+            {totpSetup ? (
+              <Button type="button" onClick={handleEnrollTotp} disabled={totpBusy || totpCode.length !== 6}>
+                {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                Verify & Enable
+              </Button>
+            ) : currentUserProfile?.twoFactorMethod === 'google_authenticator' && is2FAEnabled ? (
+              <Button type="button" variant="destructive" onClick={handleDisableTotp} disabled={totpBusy || totpCode.length !== 6}>
+                {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
+                Verify & Disable
+              </Button>
+            ) : (
+              <Button type="button" onClick={handleGenerateTotp} disabled={totpBusy}>
+                {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Smartphone className="h-4 w-4 mr-2" />}
+                Set Up Authenticator
+              </Button>
+            )}
+          </div>
+        </div>
         {/* Policy Explainer */}
         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-2">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-300">
