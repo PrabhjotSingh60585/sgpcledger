@@ -1207,59 +1207,24 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             onClick={async () => {
                               if (!sgpcQrUrl || !student) return;
                               try {
-                                // Save a labelled payment card: student details above the
-                                // original scannable QR, without modifying the QR payload.
-                                const qrImage = new Image();
-                                qrImage.src = sgpcQrUrl;
-                                await new Promise<void>((resolve, reject) => {
-                                  qrImage.onload = () => resolve();
-                                  qrImage.onerror = () => reject(new Error('QR image could not be loaded.'));
-                                });
-                                const width = 720;
-                                const padding = 36;
-                                const headerHeight = 172;
-                                const qrSize = 520;
-                                const footerHeight = 88;
-                                const canvas = document.createElement('canvas');
-                                canvas.width = width;
-                                canvas.height = headerHeight + qrSize + footerHeight + padding;
-                                const context = canvas.getContext('2d');
-                                if (!context) throw new Error('Image export is unavailable on this device.');
-                                context.fillStyle = '#ffffff';
-                                context.fillRect(0, 0, canvas.width, canvas.height);
-                                context.fillStyle = '#0f172a';
-                                context.font = 'bold 28px Arial, sans-serif';
-                                context.fillText('SGPC STUDENT FEE PAYMENT', padding, 48);
-                                context.font = 'bold 25px Arial, sans-serif';
-                                context.fillText(String(student.name || 'Student').slice(0, 42), padding, 91);
-                                context.font = '20px Arial, sans-serif';
-                                context.fillStyle = '#334155';
-                                context.fillText(`Father: ${String(student.fatherName || '—').slice(0, 44)}`, padding, 128);
-                                const classLabel = String(student.className || student.currentClass || student.class || student.classId || '—');
-                                context.fillText(`Class: ${classLabel}${student.section && !classLabel.toLowerCase().endsWith('-' + String(student.section).toLowerCase()) ? '-' + student.section : ''}`, padding, 160);
-                                                                const actualQrSize = Math.min(qrSize, width - padding * 2);
-                                const qrX = Math.round((width - actualQrSize) / 2);
-                                context.imageSmoothingEnabled = false;
-                                context.drawImage(qrImage, qrX, headerHeight, actualQrSize, actualQrSize);
-                                context.fillStyle = '#0f172a';
-                                context.font = 'bold 26px Arial, sans-serif';
-                                context.textAlign = 'center';
-                                context.fillText(`Amount: ${amount ? INR(Number(amount)) : 'Enter amount'}`, width / 2, headerHeight + actualQrSize + 42);
-                                context.font = '18px Arial, sans-serif';
-                                context.fillStyle = '#475569';
-                                context.fillText('Scan with any UPI app • Verify student details before paying', width / 2, headerHeight + actualQrSize + 72);
-                                const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not export QR image.')), 'image/png'));
-                                const objectUrl = URL.createObjectURL(blob);
+                                // Download the QR itself. Student name, father name and class
+                                // are encoded in the UPI payload's tn (remarks) field, not
+                                // printed outside the QR image.
+                                let qrDataUrl = sgpcQrUrl;
+                                if (!qrDataUrl.startsWith('data:image/')) {
+                                  const encodedPayload = new URL(qrDataUrl, window.location.href).searchParams.get('data');
+                                  if (!encodedPayload) throw new Error('QR payload is unavailable.');
+                                  qrDataUrl = await generateQrDataUrl(encodedPayload, 520);
+                                }
                                 const a = document.createElement('a');
-                                a.href = objectUrl;
-                                a.download = `SGPC-Fee-QR-${student.admissionNo || 'Student'}-${amount || 'Fee'}.png`;
+                                a.href = qrDataUrl;
+                                a.download = `SGPC-Fee-QR-${String(student.name || 'Student').replace(/[^a-z0-9-_]/gi, '-')}-${amount || 'Fee'}.png`;
                                 document.body.appendChild(a);
                                 a.click();
                                 document.body.removeChild(a);
-                                URL.revokeObjectURL(objectUrl);
                               } catch (error) {
-                                console.error('Could not save labelled student QR:', error);
-                                alert('Could not save the labelled QR image. Please try again.');
+                                console.error('Could not save QR image:', error);
+                                alert('Could not save the QR image. Please try again.');
                               }
                             }}
                             className="h-9 text-[11px] font-bold rounded-xl border-slate-200 text-slate-700 gap-1.5"
