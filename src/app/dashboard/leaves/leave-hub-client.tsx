@@ -163,6 +163,16 @@ export function LeaveHubClient() {
     const filteredRequests = React.useMemo(() => {
         let list = [...(leaveRequests || [])];
 
+        // Branch approvers only see records assigned to their branch. Fail closed if scope is missing.
+        if (isBranch) {
+            list = currentBranchId
+                ? list.filter(request => {
+                    const employee = (employees || []).find(item => item.id === request.employeeId);
+                    return request.branchId === currentBranchId || employee?.branchId === currentBranchId;
+                })
+                : [];
+        }
+
         if (isStaffSelfService) {
             const employeeIdentifiers = new Set([
                 currentUserProfile?.linkedEmployeeDocId,
@@ -219,7 +229,7 @@ export function LeaveHubClient() {
         }
 
         return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [leaveRequests, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee, isStaffSelfService, currentUser, myEmployee, currentUserProfile]);
+    }, [leaveRequests, employees, currentBranchId, isBranch, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee, isStaffSelfService, currentUser, myEmployee, currentUserProfile]);
 
     // Stage 1: Pending HR Verification
     const stage1Pending = React.useMemo(() => 
@@ -256,7 +266,8 @@ export function LeaveHubClient() {
     // Active Leaves Today
     const activeLeavesToday = React.useMemo(() => {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
-        return (isStaffSelfService ? filteredRequests : (leaveRequests || [])).filter(r => {
+        const visibleRequests = isStaffSelfService || isBranch ? filteredRequests : (leaveRequests || []);
+        return visibleRequests.filter(r => {
             if (r.status !== 'Approved') return false;
             try {
                 const s = r.startDate.split('T')[0];
@@ -266,12 +277,16 @@ export function LeaveHubClient() {
                 return false;
             }
         });
-    }, [leaveRequests]);
+    }, [leaveRequests, filteredRequests, isStaffSelfService, isBranch]);
 
     // Staff Leave Quota & Balances Aggregates (Annual).
     // Staff self-service only sees their own quota row; roster already holds all details.
     const staffLeaveLedger = React.useMemo(() => {
-        const scopedEmployees = isStaffSelfService && myEmployee ? [myEmployee] : (employees || []);
+        const scopedEmployees = isStaffSelfService
+            ? (myEmployee ? [myEmployee] : [])
+            : isBranch
+                ? (currentBranchId ? (employees || []).filter(emp => emp.branchId === currentBranchId) : [])
+                : (employees || []);
         return scopedEmployees.map(emp => {
             const empLeaves = (leaveRequests || []).filter(r => r.employeeId === emp.id && r.status === 'Approved');
             
@@ -330,7 +345,7 @@ export function LeaveHubClient() {
                 remainingMl,
             };
         });
-    }, [employees, leaveRequests, isStaffSelfService, myEmployee]);
+    }, [employees, leaveRequests, isStaffSelfService, isBranch, currentBranchId, myEmployee]);
 
     // Handle Stage 1 HR Verification & Forwarding
     const handleHRVerification = async (id: string, newType: string, hrRemarks: string) => {
@@ -729,7 +744,13 @@ export function LeaveHubClient() {
     }, [selectedYear, selectedMonth]);
 
     const getLeavesForDate = React.useCallback((date: Date) => {
-        return (leaveRequests || []).filter(r => {
+        const visibleRequests = isBranch
+            ? (currentBranchId ? (leaveRequests || []).filter(request => {
+                const employee = (employees || []).find(item => item.id === request.employeeId);
+                return request.branchId === currentBranchId || employee?.branchId === currentBranchId;
+            }) : [])
+            : (leaveRequests || []);
+        return visibleRequests.filter(r => {
             if (r.status !== 'Approved') return false;
             try {
                 const s = startOfDay(parseISO(r.startDate));
@@ -739,7 +760,7 @@ export function LeaveHubClient() {
                 return false;
             }
         });
-    }, [leaveRequests]);
+    }, [leaveRequests, isBranch, currentBranchId, employees]);
 
     const toggleSelectAll = () => {
         if (selectedRequestIds.size === filteredRequests.length) {
