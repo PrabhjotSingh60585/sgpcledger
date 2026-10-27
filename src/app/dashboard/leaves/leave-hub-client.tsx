@@ -163,6 +163,16 @@ export function LeaveHubClient() {
     const filteredRequests = React.useMemo(() => {
         let list = [...(leaveRequests || [])];
 
+        // Branch approvers only see records assigned to their branch. Fail closed if scope is missing.
+        if (isBranch) {
+            list = currentBranchId
+                ? list.filter(request => {
+                    const employee = (employees || []).find(item => item.id === request.employeeId);
+                    return request.branchId === currentBranchId || employee?.branchId === currentBranchId;
+                })
+                : [];
+        }
+
         if (isStaffSelfService) {
             const employeeIdentifiers = new Set([
                 currentUserProfile?.linkedEmployeeDocId,
@@ -219,7 +229,7 @@ export function LeaveHubClient() {
         }
 
         return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [leaveRequests, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee, isStaffSelfService, currentUser, myEmployee, currentUserProfile]);
+    }, [leaveRequests, employees, currentBranchId, isBranch, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee, isStaffSelfService, currentUser, myEmployee, currentUserProfile]);
 
     // Stage 1: Pending HR Verification
     const stage1Pending = React.useMemo(() => 
@@ -231,13 +241,9 @@ export function LeaveHubClient() {
         filteredRequests.filter(r => r.status === 'HR_Verified' || r.stage === 'Branch_Review'), 
     [filteredRequests]);
 
-    // Branch administration must see new HR-stage requests as notifications too,
-    // so it can use the executive override when HR is unavailable.
-    const branchDeskPending = React.useMemo(() => {
-        const byId = new Map<string, LeaveRequest>();
-        [...stage1Pending, ...stage2Pending].forEach(request => byId.set(request.id, request));
-        return Array.from(byId.values());
-    }, [stage1Pending, stage2Pending]);
+    // Branch approval is the final stage: only HR-verified requests enter this queue.
+    // This keeps the normal workflow intact and prevents accidental bypass of HR verification.
+    const branchDeskPending = stage2Pending;
 
     // My Requests (submitted by me or for my employee profile)
     const myRequests = React.useMemo(() => 
@@ -256,7 +262,8 @@ export function LeaveHubClient() {
     // Active Leaves Today
     const activeLeavesToday = React.useMemo(() => {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
-        return (isStaffSelfService ? filteredRequests : (leaveRequests || [])).filter(r => {
+        const visibleRequests = isStaffSelfService || isBranch ? filteredRequests : (leaveRequests || []);
+        return visibleRequests.filter(r => {
             if (r.status !== 'Approved') return false;
             try {
                 const s = r.startDate.split('T')[0];
@@ -266,12 +273,16 @@ export function LeaveHubClient() {
                 return false;
             }
         });
-    }, [leaveRequests]);
+    }, [leaveRequests, filteredRequests, isStaffSelfService, isBranch]);
 
     // Staff Leave Quota & Balances Aggregates (Annual).
     // Staff self-service only sees their own quota row; roster already holds all details.
     const staffLeaveLedger = React.useMemo(() => {
-        const scopedEmployees = isStaffSelfService && myEmployee ? [myEmployee] : (employees || []);
+        const scopedEmployees = isStaffSelfService
+            ? (myEmployee ? [myEmployee] : [])
+            : isBranch
+                ? (currentBranchId ? (employees || []).filter(emp => emp.branchId === currentBranchId) : [])
+                : (employees || []);
         return scopedEmployees.map(emp => {
             const empLeaves = (leaveRequests || []).filter(r => r.employeeId === emp.id && r.status === 'Approved');
             
@@ -330,7 +341,7 @@ export function LeaveHubClient() {
                 remainingMl,
             };
         });
-    }, [employees, leaveRequests, isStaffSelfService, myEmployee]);
+    }, [employees, leaveRequests, isStaffSelfService, isBranch, currentBranchId, myEmployee]);
 
     // Handle Stage 1 HR Verification & Forwarding
     const handleHRVerification = async (id: string, newType: string, hrRemarks: string) => {
@@ -729,7 +740,17 @@ export function LeaveHubClient() {
     }, [selectedYear, selectedMonth]);
 
     const getLeavesForDate = React.useCallback((date: Date) => {
-        return (leaveRequests || []).filter(r => {
+        // Staff must only see their own leave in the calendar; branch users see
+        // records scoped to their assigned branch; HR/admin retain their authorized view.
+        const visibleRequests = isStaffSelfService
+            ? filteredRequests
+            : isBranch
+                ? (currentBranchId ? (leaveRequests || []).filter(request => {
+                    const employee = (employees || []).find(item => item.id === request.employeeId);
+                    return request.branchId === currentBranchId || employee?.branchId === currentBranchId;
+                }) : [])
+                : (leaveRequests || []);
+        return visibleRequests.filter(r => {
             if (r.status !== 'Approved') return false;
             try {
                 const s = startOfDay(parseISO(r.startDate));
@@ -739,7 +760,7 @@ export function LeaveHubClient() {
                 return false;
             }
         });
-    }, [leaveRequests]);
+    }, [leaveRequests, isBranch, isStaffSelfService, filteredRequests, currentBranchId, employees]);
 
     const toggleSelectAll = () => {
         if (selectedRequestIds.size === filteredRequests.length) {
@@ -771,15 +792,19 @@ export function LeaveHubClient() {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                         <CalendarDays className="h-3.5 w-3.5" />
-                        {isStaffSelfService ? 'Staff Personnel Attendance & Leave Portal' : 'Human Resource & Leave Authority'}
+                        {isStaffSelfService ? 'PERSONAL STAFF SELF-SERVICE' : isBranch ? 'BRANCH FINAL APPROVAL DESK' : isHR ? 'HR & PAYROLL VERIFICATION' : 'INSTITUTIONAL LEAVE OVERSIGHT'}
                     </div>
                     <h1 className="text-3xl font-black tracking-tight md:text-4xl text-slate-900 dark:text-slate-50">
-                        {isStaffSelfService ? 'My Leaves & Balance Terminal' : 'Leave Management Hub'}
+                        {isStaffSelfService ? 'My Leave Desk' : isBranch ? 'Branch Leave Desk' : isHR ? 'HR Leave Verification' : 'Leave Management'}
                     </h1>
                     <p className="text-muted-foreground font-medium text-xs md:text-sm">
                         {isStaffSelfService 
-                            ? 'Track your active leaves, Casual (CL) & Medical (ML) quotas, submit absence requisitions and view authorization status.'
-                            : 'Multi-tier workflow: Staff Requisition → HR/Payroll Verification (Stage 1) → Branch Final Authorization (Stage 2).'}
+                            ? 'Apply for leave, check your personal balance and track each approval decision.'
+                            : isBranch
+                                ? 'Review HR-verified requests for your assigned branch, make the final decision and monitor branch absences.'
+                                : isHR
+                                    ? 'Verify requests, review evidence and forward eligible applications to the branch approver.'
+                                    : 'Monitor leave requests and records according to your assigned permissions.'}
                     </p>
                 </div>
                 
@@ -832,6 +857,29 @@ export function LeaveHubClient() {
                         PDF Report
                     </Button>
                     {!isBranch && <RequestLeaveDialog />}
+                </div>
+            </div>
+
+            {/* Role-specific guidance: keep each portal focused on its actual duties. */}
+            <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 px-4 py-3 shadow-sm">
+                <div className="flex items-start gap-3">
+                    <div className="mt-0.5 rounded-xl bg-primary/10 p-2 text-primary">
+                        {isStaffSelfService ? <Users className="h-4 w-4" /> : isHR ? <FileSearch className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {isStaffSelfService ? 'Your leave workspace' : isHR && !isBranch && !isAdmin ? 'HR verification desk' : isBranch ? 'Branch final-approval desk' : 'Leave administration'}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            {isStaffSelfService
+                                ? 'Apply for leave, attach supporting documents, and track your own balance and application status. Your calendar is limited to your own leave records.'
+                                : isBranch
+                                    ? 'Review only HR-verified requests before final approval or rejection. Requests awaiting HR verification remain in the HR queue.'
+                                    : isHR && !isAdmin
+                                        ? 'Verify applications and supporting evidence, record remarks, and forward requests for branch authorization. Final branch approval remains a separate step.'
+                                        : 'Use the approval queues for pending work. Maintain balances and historical records only when your assigned permissions allow it.'}
+                        </p>
+                    </div>
                 </div>
             </div>
 
