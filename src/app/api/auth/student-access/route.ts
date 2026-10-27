@@ -127,6 +127,48 @@ export async function POST(request: Request) {
       }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
+    // Public payment page: create a pending payment session with the Admin SDK.
+    // Client-side Firestore writes are intentionally restricted by security rules.
+    if (body.action === 'create-payment-session') {
+      const studentId = String(body.studentId || '').trim();
+      const amount = Number(body.amount);
+      const gateway = String(body.gateway || 'sgpc');
+      const allowedGateways = new Set(['sgpc', 'upi']);
+      if (!studentId || studentId.length > 160 || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || !allowedGateways.has(gateway)) {
+        return NextResponse.json({ error: 'Valid student, amount and payment method are required.' }, { status: 400 });
+      }
+      const studentSnap = await db.collection('students').doc(studentId).get();
+      if (!studentSnap.exists) return NextResponse.json({ error: 'Student record not found.' }, { status: 404 });
+      const student = studentSnap.data() || {};
+      const submittedHeads = Array.isArray(body.feeHeads) ? body.feeHeads.slice(0, 50).map((head: any) => ({
+        headId: String(head?.headId || '').slice(0, 160),
+        headName: String(head?.headName || '').slice(0, 160),
+        dueAmount: Math.max(0, Number(head?.dueAmount) || 0),
+        paidAmount: Math.max(0, Number(head?.paidAmount) || 0),
+      })) : [];
+      const now = new Date().toISOString();
+      const ref = db.collection('online_fee_payments').doc();
+      await ref.create({
+        studentId,
+        studentName: String(student.name || 'Student'),
+        admissionNo: String(student.admissionNo || ''),
+        branchId: String(student.branchId || ''),
+        amount: Math.round(amount * 100) / 100,
+        feeHeads: submittedHeads,
+        utrNumber: '',
+        payerName: String(body.payerName || student.fatherName || 'Parent / Guardian').trim().slice(0, 120),
+        payerPhone: String(body.payerPhone || '').trim().slice(0, 40),
+        paymentDate: now.slice(0, 10),
+        status: 'pending',
+        gateway,
+        createdAt: now,
+        updatedAt: now,
+        period: String(body.period || 'Current Cycle').slice(0, 100),
+        narration: `SGPC ${gateway.toUpperCase()} payment session started for ${String(student.name || 'Student')}; awaiting trusted bank confirmation.`,
+      });
+      return NextResponse.json({ success: true, paymentId: ref.id }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+
     // Staff-only action: create access codes and one-time-display parent passcodes.
     if (body.action === 'issue-passcodes') {
       const staff = await authenticateStaff(request, db, adminAuth);
