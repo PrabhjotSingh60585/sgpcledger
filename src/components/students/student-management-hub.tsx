@@ -221,14 +221,24 @@ export function StudentManagementHub() {
   [students, accessCodeClassFilter, accessCodeGroupFilter, accessCodeSearch]);
 
   const downloadFilteredAccessCodePdf = () => {
-    const registeredIds = new Set(filteredAccessCodeStudents.map(student => student.id));
-    const records = issuedCredentials.filter(record => registeredIds.has(record.studentId));
-    // Use the currently filtered student records when the latest batch does not contain them.
-    if (records.length) {
-      downloadStudentCredentialsPdf(records);
+    // Build the PDF from the current filtered roster, not just the last generated batch.
+    // filteredAccessCodeStudents already excludes inactive, unregistered, and code-less students.
+    const records: StudentPortalCredential[] = filteredAccessCodeStudents.map(student => ({
+      studentId: student.id,
+      studentName: student.name || '',
+      fatherName: student.fatherName || '',
+      className: classFees?.find(item => item.id === student.classId)?.name || '—',
+      section: String(student.section || 'A'),
+      admissionNo: student.admissionNo || '',
+      branchName: String(currentUserProfile?.branchName || currentUserProfile?.schoolName || 'School / Branch'),
+      accessCode: String(student.studentAccessCode || ''),
+    })).filter(record => Boolean(record.accessCode));
+
+    if (!records.length) {
+      toast({ title: 'No matching credentials', description: 'No active registered students with issued access codes match the selected class, group and search filters.' });
       return;
     }
-    toast({ title: 'No matching credentials', description: 'No registered students with access codes match the selected class, group and search filters.' });
+    downloadStudentCredentialsPdf(records);
   };
 
   const handleGenerateMissingAccessCodes = async () => {
