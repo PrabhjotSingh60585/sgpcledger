@@ -740,12 +740,16 @@ export function LeaveHubClient() {
     }, [selectedYear, selectedMonth]);
 
     const getLeavesForDate = React.useCallback((date: Date) => {
-        const visibleRequests = isBranch
-            ? (currentBranchId ? (leaveRequests || []).filter(request => {
-                const employee = (employees || []).find(item => item.id === request.employeeId);
-                return request.branchId === currentBranchId || employee?.branchId === currentBranchId;
-            }) : [])
-            : (leaveRequests || []);
+        // Staff must only see their own leave in the calendar; branch users see
+        // records scoped to their assigned branch; HR/admin retain their authorized view.
+        const visibleRequests = isStaffSelfService
+            ? filteredRequests
+            : isBranch
+                ? (currentBranchId ? (leaveRequests || []).filter(request => {
+                    const employee = (employees || []).find(item => item.id === request.employeeId);
+                    return request.branchId === currentBranchId || employee?.branchId === currentBranchId;
+                }) : [])
+                : (leaveRequests || []);
         return visibleRequests.filter(r => {
             if (r.status !== 'Approved') return false;
             try {
@@ -756,7 +760,7 @@ export function LeaveHubClient() {
                 return false;
             }
         });
-    }, [leaveRequests, isBranch, currentBranchId, employees]);
+    }, [leaveRequests, isBranch, isStaffSelfService, filteredRequests, currentBranchId, employees]);
 
     const toggleSelectAll = () => {
         if (selectedRequestIds.size === filteredRequests.length) {
@@ -853,6 +857,29 @@ export function LeaveHubClient() {
                         PDF Report
                     </Button>
                     {!isBranch && <RequestLeaveDialog />}
+                </div>
+            </div>
+
+            {/* Role-specific guidance: keep each portal focused on its actual duties. */}
+            <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800 px-4 py-3 shadow-sm">
+                <div className="flex items-start gap-3">
+                    <div className="mt-0.5 rounded-xl bg-primary/10 p-2 text-primary">
+                        {isStaffSelfService ? <Users className="h-4 w-4" /> : isHR ? <FileSearch className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {isStaffSelfService ? 'Your leave workspace' : isHR && !isBranch && !isAdmin ? 'HR verification desk' : isBranch ? 'Branch final-approval desk' : 'Leave administration'}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            {isStaffSelfService
+                                ? 'Apply for leave, attach supporting documents, and track your own balance and application status. Your calendar is limited to your own leave records.'
+                                : isBranch
+                                    ? 'Review only HR-verified requests before final approval or rejection. Requests awaiting HR verification remain in the HR queue.'
+                                    : isHR && !isAdmin
+                                        ? 'Verify applications and supporting evidence, record remarks, and forward requests for branch authorization. Final branch approval remains a separate step.'
+                                        : 'Use the approval queues for pending work. Maintain balances and historical records only when your assigned permissions allow it.'}
+                        </p>
+                    </div>
                 </div>
             </div>
 
