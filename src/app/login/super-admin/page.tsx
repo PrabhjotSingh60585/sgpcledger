@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
-import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
+import { loadRememberedCredentials } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
 
 export default function SuperAdminLoginPage() {
@@ -26,7 +26,6 @@ export default function SuperAdminLoginPage() {
   const [twoFactorConfig, setTwoFactorConfig] = useState<TwoFactorChallengeConfig | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showDeviceChallenge, setShowDeviceChallenge] = useState(false);
   const [lockoutStatus, setLockoutStatus] = useState({ isLocked: false, attempts: 0, remainingAttempts: 10, remainingSeconds: 0, lockedUntil: null as null | number });
 
   const router = useRouter();
@@ -298,12 +297,12 @@ export default function SuperAdminLoginPage() {
         config={twoFactorConfig}
         onSuccess={() => {
           setIsTwoFactorOpen(false);
-          setIsTwoFactorPending(false);
           router.push('/dashboard/super-admin');
         }}
-        onCancel={() => {
+        onCancel={async () => {
           setIsTwoFactorOpen(false);
-          setIsTwoFactorPending(false);
+          try { if (auth?.currentUser) await import('firebase/auth').then(({ signOut }) => signOut(auth)); } catch (_) {}
+          // Keep the challenge pending so this page cannot redirect around 2FA.
         }}
       />
     </div>
