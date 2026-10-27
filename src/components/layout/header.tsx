@@ -33,6 +33,7 @@ import {
   MessageSquare,
   HelpCircle,
   FileDown,
+  ArrowLeft,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permission-presets';
 import { Button } from '../ui/button';
@@ -40,7 +41,7 @@ import { useAuth } from '@/firebase';
 import * as React from 'react';
 import { useTheme } from 'next-themes';
 import { useLanguage } from '@/context/language-context';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { clearGlobalQueryCache } from '@/firebase/firestore/use-collection';
 import {
   DropdownMenu,
@@ -84,6 +85,7 @@ export function Header() {
     const [isRefreshing, setIsRefreshing] = React.useState(false);
     const { isImmersive, toggleImmersive } = useImmersiveMode();
     const router = useRouter();
+    const pathname = usePathname();
 
     const handleRefreshSlide = React.useCallback(async () => {
         if (isRefreshing) return;
@@ -182,6 +184,23 @@ export function Header() {
 
             {/* Right: Redesigned Action Suite & Upper Corner Controls */}
             <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
+                {/* Return to the main General Ledger dashboard from any module. */}
+                {pathname !== '/dashboard/accounts' &&
+                  !['/dashboard/super-admin', '/dashboard/executive', '/dashboard/student', '/dashboard/head-office', '/dashboard/assistant-director'].some((route) => pathname === route || pathname.startsWith(route + '/')) && (
+                    <Button
+                      variant="outline"
+                      asChild
+                      className="h-10 shrink-0 gap-1.5 rounded-xl border-primary/20 bg-card px-2.5 text-slate-700 hover:bg-primary/10 dark:text-slate-200 md:px-3"
+                      title={isPunjabi ? 'ਮੁੱਖ ਜਨਰਲ ਲੈਜ਼ਰ ਡੈਸ਼ਬੋਰਡ ਤੇ ਵਾਪਸ ਜਾਓ' : 'Back to Main General Ledger Dashboard'}
+                      aria-label="Back to Main General Ledger Dashboard"
+                    >
+                      <Link href="/dashboard/accounts">
+                        <ArrowLeft className="h-4 w-4 text-primary" />
+                        <span className="hidden xl:inline text-[10px] font-black uppercase tracking-wide">{isPunjabi ? 'ਜਨਰਲ ਲੈਜ਼ਰ' : 'General Ledger'}</span>
+                      </Link>
+                    </Button>
+                  )}
+
                 {/* 1. LIVE SYNC / NETWORK STATUS INDICATOR */}
                 <NetworkStatusIndicator />
 
