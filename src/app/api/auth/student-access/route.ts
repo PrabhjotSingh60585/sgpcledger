@@ -90,6 +90,43 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Student access service is unavailable.' }, { status: 503 });
     }
 
+    // Public payment page: return only the fee structure assigned to this student and this student's receipt history.
+    // Never expose branch-wide fee structures or other students' financial records.
+    if (body.action === 'payment-fee-ledger') {
+      const studentId = String(body.studentId || '').trim();
+      if (!studentId || studentId.length > 160) {
+        return NextResponse.json({ error: 'Valid student reference is required.' }, { status: 400 });
+      }
+      const studentSnap = await db.collection('students').doc(studentId).get();
+      if (!studentSnap.exists) {
+        return NextResponse.json({ error: 'Student record not found.' }, { status: 404 });
+      }
+      const student = { id: studentSnap.id, ...studentSnap.data() };
+      const [structuresSnap, receiptsSnap] = await Promise.all([
+        db.collection('fee_structures').where('branchId', '==', String(student.branchId || '')).get(),
+        db.collection('student_receipts').where('studentId', '==', studentId).get(),
+      ]);
+      const structures = structuresSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
+      let assigned = student.feeStructureId
+        ? structures.find((fs: any) => fs.id === student.feeStructureId)
+        : undefined;
+      if (!assigned) {
+        assigned = structures.find((fs: any) =>
+          fs.classId === student.classId &&
+          (fs.section === student.section || fs.section === 'All' || !fs.section)
+        ) || structures.find((fs: any) => fs.classId === student.classId);
+      }
+      const receipts = receiptsSnap.docs.map((d: any) => {
+        const data = d.data() || {};
+        return { id: d.id, ...data };
+      });
+      return NextResponse.json({
+        success: true,
+        feeStructures: assigned ? [assigned] : [],
+        receipts,
+      }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+
     // Staff-only action: create access codes and one-time-display parent passcodes.
     if (body.action === 'issue-passcodes') {
       const staff = await authenticateStaff(request, db, adminAuth);
