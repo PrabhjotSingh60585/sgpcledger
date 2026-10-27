@@ -311,7 +311,7 @@ export default function SuperAdminLoginPage() {
                   htmlFor="superadmin-remember-me"
                   className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                 >
-                  Remember Developer Identity & Passphrase
+                  Remember Developer Email
                 </label>
               </div>
               
