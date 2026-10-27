@@ -78,6 +78,9 @@ export function OnlinePaymentPortal() {
   // Filter states
   const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [selectedClass, setSelectedClass] = useState('all');
 
   // Branch SGPC Gateway Setup State
   const [isBranchGatewaySetupOpen, setIsBranchGatewaySetupOpen] = useState(false);
@@ -408,14 +411,22 @@ export function OnlinePaymentPortal() {
     return q ? `${base}?${q}` : base;
   };
 
+  const availableClasses = useMemo(() => Array.from(new Set(
+    payments.map(p => (p.className || '').trim()).filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [payments]);
+
   const filteredPayments = useMemo(() => {
     return payments.filter(p => {
       if (selectedGateway === 'razorpay' && p.gateway !== 'razorpay') return false;
       if (selectedGateway === 'coupi' && p.gateway !== 'coupi') return false;
       if (selectedStatus !== 'all' && p.status !== selectedStatus) return false;
+      if (selectedClass !== 'all' && (p.className || '').trim() !== selectedClass) return false;
+      const paymentDate = new Date(p.createdAt);
+      if (startDate && (!Number.isFinite(paymentDate.getTime()) || paymentDate < new Date(`${startDate}T00:00:00`))) return false;
+      if (endDate && (!Number.isFinite(paymentDate.getTime()) || paymentDate > new Date(`${endDate}T23:59:59.999`))) return false;
       return true;
     });
-  }, [payments, selectedGateway, selectedStatus]);
+  }, [payments, selectedGateway, selectedStatus, selectedClass, startDate, endDate]);
 
   const stats = useMemo(() => {
     const totalCollected = payments.filter(p => p.status === 'verified').reduce((sum, p) => sum + p.amount, 0);
@@ -983,6 +994,15 @@ export function OnlinePaymentPortal() {
                   ))}
                 </div>
 
+                <div className="flex items-center gap-1.5">
+                  <Input aria-label="Start date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-8 w-[132px] rounded-lg bg-white text-[10px]" />
+                  <span className="text-[10px] text-slate-500">to</span>
+                  <Input aria-label="End date" type="date" min={startDate || undefined} value={endDate} onChange={e => setEndDate(e.target.value)} className="h-8 w-[132px] rounded-lg bg-white text-[10px]" />
+                </div>
+                <select aria-label="Filter by class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="h-8 max-w-[150px] rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-bold text-slate-700">
+                  <option value="all">All Classes</option>
+                  {availableClasses.map(className => <option key={className} value={className}>{className}</option>)}
+                </select>
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
                   {(['all', 'pending', 'verified', 'rejected'] as const).map(st => (
                     <button
@@ -1019,6 +1039,7 @@ export function OnlinePaymentPortal() {
                       <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Gateway</TableHead>
                       <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Amount</TableHead>
                       <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Reference / ID</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Parent Screenshot</TableHead>
                       <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Status</TableHead>
                       <TableHead className="pr-6 text-right text-[10px] font-black uppercase tracking-wider text-slate-500">Action</TableHead>
                     </TableRow>
@@ -1029,6 +1050,7 @@ export function OnlinePaymentPortal() {
                         <TableCell className="pl-6 py-3.5">
                           <div className="font-black text-xs uppercase tracking-tight text-slate-900">{payment.studentName}</div>
                           <div className="text-[10px] font-mono text-slate-400">{payment.admissionNo}</div>
+                          <div className="text-[10px] text-slate-500">Class: {payment.className || '—'}</div>
                           <div className="text-[10px] text-slate-500">{payment.payerName} {payment.payerPhone ? `· ${payment.payerPhone}` : ''}</div>
                         </TableCell>
                         <TableCell>
@@ -1064,6 +1086,13 @@ export function OnlinePaymentPortal() {
                               <Copy className="h-3 w-3" />
                             </button>
                           </div>
+                        </TableCell>
+                        <TableCell>
+                          {payment.screenshotUrl ? (
+                            <a href={payment.screenshotUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[10px] font-bold text-sky-700 hover:bg-sky-100">
+                              <Eye className="h-3 w-3" /> View Screenshot
+                            </a>
+                          ) : <span className="text-[10px] text-slate-400">Not uploaded</span>}
                         </TableCell>
                         <TableCell>
                           {payment.status === 'pending' && (
