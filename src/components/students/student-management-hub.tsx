@@ -92,6 +92,9 @@ export function StudentManagementHub() {
   const [openAction, setOpenAction] = React.useState<'admission' | 'bulk-admission' | null>(null);
   const [isGeneratingAccessCodes, setIsGeneratingAccessCodes] = React.useState(false);
   const [issuedCredentials, setIssuedCredentials] = React.useState<StudentPortalCredential[]>([]);
+  const [accessCodeClassFilter, setAccessCodeClassFilter] = React.useState('all');
+  const [accessCodeGroupFilter, setAccessCodeGroupFilter] = React.useState('all');
+  const [accessCodeSearch, setAccessCodeSearch] = React.useState('');
   const [siblingStudentA, setSiblingStudentA] = React.useState('');
   const [siblingStudentB, setSiblingStudentB] = React.useState('');
   const [siblingSaveState, setSiblingSaveState] = React.useState('');
@@ -657,20 +660,36 @@ export function StudentManagementHub() {
                   </Button>
                 </div>
               </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-slate-50"><TableRow><TableHead>Admission No.</TableHead><TableHead>Student</TableHead><TableHead>Class</TableHead><TableHead>Portal Access Code</TableHead><TableHead className="text-right">Credentials / PDF</TableHead></TableRow></TableHeader>
+              <CardContent className="space-y-3 p-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Input value={accessCodeSearch} onChange={event => setAccessCodeSearch(event.target.value)} placeholder="Search registered students..." className="rounded-xl" />
+                  <Select value={accessCodeClassFilter} onValueChange={setAccessCodeClassFilter}>
+                    <SelectTrigger className="rounded-xl"><SelectValue placeholder="Filter by class" /></SelectTrigger>
+                    <SelectContent><SelectItem value="all">All classes</SelectItem>{(classFees || []).map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Select value={accessCodeGroupFilter} onValueChange={setAccessCodeGroupFilter}>
+                    <SelectTrigger className="rounded-xl"><SelectValue placeholder="Filter by section / group" /></SelectTrigger>
+                    <SelectContent><SelectItem value="all">All sections / groups</SelectItem>{Array.from(new Set((students || []).filter(student => Boolean(student.studentAccessCode)).map(student => String(student.section || "A").trim()).filter(Boolean))).sort().map(group => <SelectItem key={group} value={group}>{group}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <p className="text-xs text-slate-500">Only active registered students with an issued access code are shown. Use “Generate Missing + PDF” above to issue codes to eligible students who are not registered yet.</p>
+                <div className="overflow-x-auto"><Table>
+                  <TableHeader className="bg-slate-50"><TableRow><TableHead>Admission No.</TableHead><TableHead>Student</TableHead><TableHead>Class</TableHead><TableHead>Section / Group</TableHead><TableHead>Portal Access Code</TableHead><TableHead className="text-right">Credentials / PDF</TableHead></TableRow></TableHeader>
                   <TableBody>
-                    {(students || []).map(student => <TableRow key={student.id}>
-                      <TableCell className="font-mono text-xs">{student.admissionNo || '—'}</TableCell>
-                      <TableCell className="font-bold">{student.name}</TableCell>
-                      <TableCell>{classFees?.find(item => item.id === student.classId)?.name || '—'}</TableCell>
-                      <TableCell className="font-mono font-black text-indigo-700">{student.studentAccessCode || 'Not created'}</TableCell>
-                      <TableCell className="text-right"><Button size="sm" variant="outline" disabled={isGeneratingAccessCodes} onClick={() => void handleGenerateStudentAccessCode(student)}><Download className="mr-1.5 h-3.5 w-3.5" />{student.studentAccessCode && student.parentPasscodeSet ? 'Reissue + PDF' : 'Generate + PDF'}</Button></TableCell>
+                    {(students || []).filter(student => {
+                      if (!student.studentAccessCode || String(student.status || "Active").toLowerCase() !== "active") return false;
+                      if (accessCodeClassFilter !== "all" && student.classId !== accessCodeClassFilter) return false;
+                      if (accessCodeGroupFilter !== "all" && String(student.section || "A").trim() !== accessCodeGroupFilter) return false;
+                      const q = accessCodeSearch.trim().toLowerCase();
+                      return !q || [student.name, student.fatherName, student.admissionNo, student.studentAccessCode].some(value => String(value || "").toLowerCase().includes(q));
+                    }).sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))).map(student => <TableRow key={student.id}>
+                      <TableCell className="font-mono text-xs">{student.admissionNo || "—"}</TableCell><TableCell className="font-bold">{student.name}</TableCell>
+                      <TableCell>{classFees?.find(item => item.id === student.classId)?.name || "—"}</TableCell><TableCell>{student.section || "A"}</TableCell>
+                      <TableCell className="font-mono font-black text-indigo-700">{student.studentAccessCode}</TableCell>
+                      <TableCell className="text-right"><Button size="sm" variant="outline" disabled={isGeneratingAccessCodes} onClick={() => void handleGenerateStudentAccessCode(student)}><Download className="mr-1.5 h-3.5 w-3.5" />{student.parentPasscodeSet ? "Reissue + PDF" : "Download PDF"}</Button></TableCell>
                     </TableRow>)}
-                    {!students?.length && <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No students found in this branch.</TableCell></TableRow>}
-                  </TableBody>
-                </Table>
+                    {!(students || []).some(student => Boolean(student.studentAccessCode) && String(student.status || "Active").toLowerCase() === "active" && (accessCodeClassFilter === "all" || student.classId === accessCodeClassFilter) && (accessCodeGroupFilter === "all" || String(student.section || "A").trim() === accessCodeGroupFilter) && (!accessCodeSearch.trim() || [student.name, student.fatherName, student.admissionNo, student.studentAccessCode].some(value => String(value || "").toLowerCase().includes(accessCodeSearch.trim().toLowerCase())))) && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No registered students match these filters.</TableCell></TableRow>}
+                  </TableBody></Table></div>
               </CardContent>
             </Card>
           </TabsContent>
