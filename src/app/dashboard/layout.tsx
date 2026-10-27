@@ -538,12 +538,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     )
   }
 
-  // Double check 2FA on dashboard mount
-  if (typeof window !== 'undefined' && user?.email) {
-      const passed = sessionStorage.getItem(`sgpc_2fa_passed_${user.email}`);
-      // We rely on the layout components fetching profile to boot them if they enabled it but didn't pass
-  }
-
   return (
     <div className="h-svh w-full bg-background">
         <DataProvider user={activeUser}>
