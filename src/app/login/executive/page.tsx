@@ -426,7 +426,6 @@ export default function ExecutiveLoginPage() {
           config={twoFactorConfig}
           onSuccess={() => {
             if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true');
-            setIsTwoFactorPending(false);
             setIsTwoFactorOpen(false);
             clearLoginLockout(twoFactorConfig.email);
             router.push('/dashboard/executive');
