@@ -503,7 +503,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       if (is2faActive) {
         const config: TwoFactorChallengeConfig = {
           email: normalizedEmail,
-          method: userProfile?.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+          method: authenticatedProfile?.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
           totpSecret,
         };
 
