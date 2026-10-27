@@ -148,23 +148,28 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         const st = { id: studentSnap.id, ...studentSnap.data() } as Student;
         setStudent(st);
 
-        // Load the same configured fee structure and receipt ledger used by the accounts module.
+        // Load this student's fee ledger through a trusted server endpoint.
+        // Client Firestore rules intentionally restrict financial collections.
         try {
-          const [structureSnap, receiptSnap] = await Promise.all([
-            getDocs(collection(db, 'fee_structures')),
-            getDocs(query(collection(db, 'student_receipts'), where('studentId', '==', st.id))),
-          ]);
-          const structures = structureSnap.docs
-            .map(d => ({ id: d.id, ...d.data() } as FeeStructure))
-            .filter(fs => !fs.branchId || fs.branchId === st.branchId);
-          const receipts = receiptSnap.docs.map(d => ({ id: d.id, ...d.data() } as StudentReceipt));
-          setFeeStructures(structures);
-          setFeeReceipts(receipts);
+          const ledgerResponse = await fetch('/api/auth/student-access', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            cache: 'no-store',
+            body: JSON.stringify({ action: 'payment-fee-ledger', studentId: st.id }),
+          });
+          const ledger = await ledgerResponse.json().catch(() => ({}));
+          if (!ledgerResponse.ok || !ledger.success) {
+            throw new Error(ledger.error || 'Unable to load fee ledger.');
+          }
+          setFeeStructures(Array.isArray(ledger.feeStructures) ? ledger.feeStructures as FeeStructure[] : []);
+          setFeeReceipts(Array.isArray(ledger.receipts) ? ledger.receipts as StudentReceipt[] : []);
           setFeeDataLoaded(true);
-          if (!structures.length) setFeeDataMessage('No fee structure is configured for this student. Please contact the school office; the gateway amount remains manually editable.');
+          if (!ledger.feeStructures?.length) setFeeDataMessage('No matching fee structure is configured for this student. Please contact the school office.');
+          else setFeeDataMessage('');
         } catch (feeLoadError) {
-          setFeeDataLoaded(true);
-          setFeeDataMessage('Could not load the student fee ledger. Please verify the amount with the school office before paying.');
+          console.error('Student payment fee ledger failed to load:', feeLoadError);
+          setFeeDataLoaded(false);
+          setFeeDataMessage('Could not load the student fee ledger. Refresh the page or contact the school office before paying.');
         }
 
         setPayerName(st.fatherName || '');
