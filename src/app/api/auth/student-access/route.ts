@@ -101,7 +101,7 @@ export async function POST(request: Request) {
       if (!studentSnap.exists) {
         return NextResponse.json({ error: 'Student record not found.' }, { status: 404 });
       }
-      const student = { id: studentSnap.id, ...studentSnap.data() };
+      const student: any = { id: studentSnap.id, ...(studentSnap.data() || {}) };
       const resolvedPaymentClassName = await resolveClassName(db, student);
       const [structuresSnap, receiptsSnap] = await Promise.all([
         db.collection('fee_structures').where('branchId', '==', String(student.branchId || '')).get(),

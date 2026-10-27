@@ -154,6 +154,7 @@ export type UserProfile = {
   branchId?: string;
   branchCode?: string;
   branchName?: string;
+  schoolName?: string;
   adminId?: string;
   governedBranchIds?: string[];
   createdBy?: string;
@@ -643,6 +644,10 @@ export type Employee = {
   createdBy: string;
   branchId: string;
   branchCode?: string;
+  branchName?: string;
+  displayName?: string;
+  fullName?: string;
+  employeeName?: string;
   userId?: string;
   accountNumber?: string;
   ifscCode?: string;
