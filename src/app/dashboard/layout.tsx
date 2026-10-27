@@ -227,7 +227,12 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   // Immersive ("Slide Full Screen"): hides the sidebar + header chrome so the
   // CURRENT slide expands edge-to-edge. Because this layout wraps every
   // /dashboard/** slide, one toggle covers all modules - no per-page wiring.
-  const { isImmersive, exitImmersive } = useImmersiveMode();
+  const immersiveMode = useImmersiveMode();
+  // Students and parents use the dashboard as a continuous mobile-friendly page;
+  // immersive slide mode is reserved for staff workspaces.
+  const isStudentPortal = normalizePortalRole(currentUserProfile?.role) === 'student' || String(currentUserRole || '').toLowerCase() === 'student';
+  const isImmersive = !isStudentPortal && immersiveMode.isImmersive;
+  const exitImmersive = immersiveMode.exitImmersive;
 
 
   // Auto-sync SMTP gateway credentials from Firestore to this PC if missing
