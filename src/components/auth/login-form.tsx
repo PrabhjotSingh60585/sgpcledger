@@ -503,7 +503,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       if (is2faActive) {
         const config: TwoFactorChallengeConfig = {
           email: normalizedEmail,
-          method: 'gmail_otp',
+          method: userProfile?.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
           totpSecret,
         };
 
@@ -656,7 +656,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         if (Boolean(verifiedProfile.twoFactorEnabled)) {
           const config: TwoFactorChallengeConfig = {
             email: cleanEmail,
-            method: 'gmail_otp',
+            method: verifiedProfile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
             totpSecret: verifiedProfile.twoFactorSecret,
           };
           setTwoFactorConfig(config);
