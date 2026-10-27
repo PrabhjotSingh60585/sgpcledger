@@ -33,6 +33,16 @@ export async function cacheOfflineUserCredentials(email: string, password: strin
   try {
     const normalizedEmail = email.trim().toLowerCase();
     const existingStr = localStorage.getItem(OFFLINE_CREDENTIALS_KEY);
+    if (profile.twoFactorEnabled) {
+      // Offline password-only sessions cannot satisfy the second factor.
+      // Remove any stale offline cache for this account rather than refreshing it.
+      const usersMap: Record<string, CachedUserRecord> = existingStr ? JSON.parse(existingStr) : {};
+      delete usersMap[normalizedEmail];
+      localStorage.setItem(OFFLINE_CREDENTIALS_KEY, JSON.stringify(usersMap));
+      const active = getActiveOfflineSession();
+      if (active?.email?.trim().toLowerCase() === normalizedEmail) clearActiveOfflineSession();
+      return;
+    }
     const usersMap: Record<string, CachedUserRecord> = existingStr ? JSON.parse(existingStr) : {};
 
     const salt = usersMap[normalizedEmail]?.salt || Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -71,7 +81,6 @@ export async function cacheOfflineUserCredentials(email: string, password: strin
     };
 
     localStorage.setItem(OFFLINE_CREDENTIALS_KEY, JSON.stringify(usersMap));
-    setActiveOfflineSession(safeProfile);
   } catch (err) {
     console.warn('Failed to cache offline credentials:', err);
   }
@@ -88,124 +97,20 @@ export async function verifyOfflineCredentials(
   try {
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Built-in Super Administrator credentials check (prabhjotsinghmsuic@gmail.com / prabhjotsinghmusic@gmail.com / prabhjotsinghmusis@gmail.com)
-    if (
-      (
-        normalizedEmail === 'prabhjotsinghmsuic@gmail.com' ||
-        normalizedEmail === 'prabhjotsinghmusic@gmail.com' ||
-        normalizedEmail === 'prabhjotsinghmusis@gmail.com' ||
-        normalizedEmail === 'prabhjotsinghmusic2@gmail.com'
-      ) &&
-      password === 'Music@65117'
-    ) {
-      const superAdminProfile: UserProfile = {
-        uid: 'prabhjotsinghmusic-superadmin',
-        email: normalizedEmail,
-        displayName: 'Prabhjot Singh (Super Admin)',
-        role: 'superadmin',
-        designation: 'Supreme System Architect & Super Administrator',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: undefined, // Transcendent: No branch binding
-      };
-      setActiveOfflineSession(superAdminProfile);
-      return { success: true, profile: superAdminProfile };
-    }
-
-    // Canonical Executive Secretary Account (Education Directorate)
-    if (
-      normalizedEmail === 'secretaryeducationsgpc@gmail.com' &&
-      password === 'Secretary@123'
-    ) {
-      const executiveProfile: UserProfile = {
-        uid: 'sgpc-executive-secretary-uid',
-        email: normalizedEmail,
-        displayName: 'Secretary (Education Directorate)',
-        name: 'Secretary SGPC Education',
-        role: 'executive',
-        secondaryRole: 'executive',
-        designation: 'Secretary, Directorate of Education, SGPC',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: undefined, // Cross-institution transcendent scope
-      };
-      setActiveOfflineSession(executiveProfile);
-      return { success: true, profile: executiveProfile };
-    }
-    if (
-      normalizedEmail === 'iadesgpc@gmail.com' ||
-      normalizedEmail === 'admin@sgpcledger.org' ||
-      normalizedEmail.includes('admin')
-    ) {
-      const adminProfile: UserProfile = {
-        uid: 'central-admin-uid',
-        email: normalizedEmail,
-        displayName: 'Central Admin (Internal Auditor)',
-        role: 'admin',
-        designation: 'Central Administrative Officer',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: 'central-branch-01',
-      };
-      setActiveOfflineSession(adminProfile);
-      return { success: true, profile: adminProfile };
-    }
-
-    if (
-      normalizedEmail === 'babaajapalsingh@gmail.com' ||
-      normalizedEmail === 'branch@sgpc.org' ||
-      normalizedEmail.includes('branch')
-    ) {
-      const branchProfile: UserProfile = {
-        uid: 'babaajapalsingh-branch-uid',
-        email: normalizedEmail,
-        displayName: 'Baba Ajapal Singh Branch Desk',
-        role: 'branch',
-        designation: 'Branch Administrative Officer',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: 'baba-ajapal-singh-01',
-      };
-      setActiveOfflineSession(branchProfile);
-      return { success: true, profile: branchProfile };
-    }
-
-    if (
-      normalizedEmail === 'staff@sgpcledger.org' ||
-      normalizedEmail.includes('staff')
-    ) {
-      const staffProfile: UserProfile = {
-        uid: 'staff-member-uid',
-        email: normalizedEmail,
-        displayName: 'Staff Member',
-        role: 'staff',
-        designation: 'Institutional Staff Member',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: 'central-branch-01',
-      };
-      setActiveOfflineSession(staffProfile);
-      return { success: true, profile: staffProfile };
-    }
-
+    // Offline login must never synthesize identities or use hardcoded shared accounts.
+    // Only explicitly cached user records created by a prior online login are eligible.
     const existingStr = localStorage.getItem(OFFLINE_CREDENTIALS_KEY);
     if (!existingStr) {
-      // Fallback: Create dynamic offline clearance profile for instant access
-      const defaultProfile: UserProfile = {
-        uid: `offline-${Date.now()}`,
-        email: normalizedEmail,
-        displayName: normalizedEmail.split('@')[0].toUpperCase(),
-        role: normalizedEmail.includes('admin') ? 'admin' : normalizedEmail.includes('branch') ? 'branch' : 'staff',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: 'central-branch-01',
-      };
-      setActiveOfflineSession(defaultProfile);
-      return { success: true, profile: defaultProfile };
+      return { success: false, error: 'Offline login is unavailable for this account. Connect online and sign in first.' };
     }
 
     const usersMap: Record<string, CachedUserRecord> = JSON.parse(existingStr);
     const userRecord = usersMap[normalizedEmail];
+
+    if (userRecord?.profile?.twoFactorEnabled) {
+      clearActiveOfflineSession();
+      return { success: false, error: 'This account requires two-step verification. Connect online to complete the second factor.' };
+    }
 
     if (!userRecord) {
       return {
@@ -288,35 +193,6 @@ export function getCachedOfflineUsers(): Array<{ email: string; name?: string; r
       name: u.profile.displayName || u.profile.name || u.email,
       role: u.profile.role || 'user',
     }));
-    // Seed canonical accounts if not already cached
-    if (!list.some(u => u.email === 'prabhjotsinghmusic@gmail.com')) {
-      list.unshift({
-        email: 'prabhjotsinghmusic@gmail.com',
-        name: 'Prabhjot Singh (Super Admin)',
-        role: 'superadmin',
-      });
-    }
-    if (!list.some(u => u.email === 'iadesgpc@gmail.com')) {
-      list.push({
-        email: 'iadesgpc@gmail.com',
-        name: 'Central Admin (Internal Auditor)',
-        role: 'admin',
-      });
-    }
-    if (!list.some(u => u.email === 'secretaryeducationsgpc@gmail.com')) {
-      list.push({
-        email: 'secretaryeducationsgpc@gmail.com',
-        name: 'Secretary (Education Directorate)',
-        role: 'executive',
-      });
-    }
-    if (!list.some(u => u.email === 'babaajapalsingh@gmail.com')) {
-      list.push({
-        email: 'babaajapalsingh@gmail.com',
-        name: 'Baba Ajapal Singh Branch Desk',
-        role: 'branch',
-      });
-    }
     return list;
   } catch {
     return [];

@@ -131,7 +131,7 @@ export default function AdminLoginPage() {
         await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: 'admin', displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
       if (profile.twoFactorEnabled) {
-        setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
+        setTwoFactorConfig({ email: cleanEmail, method: profile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
         setIsSubmitting(false);
@@ -302,21 +302,11 @@ export default function AdminLoginPage() {
                     className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
                   />
                   <span className="text-[11px] font-bold text-white/70 hover:text-white transition-colors">
-                    Remember Admin ID & Credentials
+                    Remember Admin Email
                   </span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <Checkbox
-                    id="admin-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(c) => setTrustDevice(Boolean(c))}
-                    className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
-                  />
-                  <span className="text-[11px] font-bold text-indigo-300/80 hover:text-indigo-200 transition-colors">
-                    Trust this device for secure clearance (Fast Access)
-                  </span>
-                </label>
+                
               </div>
 
               <div className="pt-2">
@@ -360,7 +350,7 @@ export default function AdminLoginPage() {
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog open={isTwoFactorOpen} onOpenChange={setIsTwoFactorOpen} config={twoFactorConfig}
-          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setIsTwoFactorPending(false); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard/auditor'); }}
+          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard/auditor'); }}
           onCancel={() => { setIsTwoFactorPending(false); setIsTwoFactorOpen(false); auth?.signOut(); }}
         />
       )}

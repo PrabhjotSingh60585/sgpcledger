@@ -122,6 +122,15 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
+    // Sensitive APIs using this shared authorization helper require proof of
+    // second-factor verification for the current Firebase sign-in, not a
+    // client-controlled localStorage/sessionStorage flag.
+    if (profile.twoFactorEnabled) {
+      const verifiedAt = Number((decodedToken as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decodedToken as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;
+    }
+
     return {
       uid: decodedToken.uid,
       profile,

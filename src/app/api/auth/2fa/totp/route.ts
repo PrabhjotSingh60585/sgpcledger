@@ -1,57 +1,112 @@
 import { NextResponse } from 'next/server';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { generateTotpSecret, buildTotpSetupData, verifyTotpToken } from '@/lib/totp';
+
+export const runtime = 'nodejs';
+
+async function getAuthenticatedUser(req: Request) {
+  const authorization = req.headers.get('authorization') || '';
+  const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  if (!token) return null;
+
+  const auth = getAdminAuth();
+  const db = getAdminDb();
+  if (!auth || !db) return null;
+
+  try {
+    const decoded = await auth.verifyIdToken(token);
+    const userRef = db.collection('users').doc(decoded.uid);
+    const snapshot = await userRef.get();
+    if (!snapshot.exists) return null;
+    return { auth, db, uid: decoded.uid, email: (decoded.email || '').trim().toLowerCase(), userRef, profile: snapshot.data() || {} };
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { action, email, secret, code } = body;
+    const actor = await getAuthenticatedUser(req);
+    if (!actor) {
+      return NextResponse.json({ success: false, error: 'A valid signed-in session is required.' }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || '');
+    const requestedEmail = String(body.email || actor.email).trim().toLowerCase();
+
+    // Never allow a caller to enroll or inspect another account's authenticator.
+    if (!actor.email || requestedEmail !== actor.email) {
+      return NextResponse.json({ success: false, error: 'Authenticator settings can only be changed for the signed-in account.' }, { status: 403 });
+    }
 
     if (action === 'generate') {
-      const targetEmail = (email || 'admin@sgpcledger.org').trim();
-      const newSecret = generateTotpSecret();
-      const setup = await buildTotpSetupData(targetEmail, newSecret, 'SGPC Ledger');
+      const secret = generateTotpSecret();
+      const setup = await buildTotpSetupData(actor.email, secret, 'SGPC Ledger');
+      await actor.userRef.set({
+        twoFactorPendingSecret: secret,
+        twoFactorPendingSecretCreatedAt: new Date().toISOString(),
+      }, { merge: true });
+
       return NextResponse.json({
         success: true,
-        secret: setup.secret,
         formattedSecret: setup.formattedSecret,
         qrCodeUrl: setup.qrCodeUrl,
         otpAuthUri: setup.otpAuthUri,
       });
     }
 
-    if (action === 'verify') {
-      const cleanSecret = (secret || '').trim();
-      const cleanCode = (code || '').trim().replace(/\s/g, '');
-
-      if (!cleanSecret || cleanCode.length !== 6) {
-        return NextResponse.json({
-          success: false,
-          error: '6-digit code and secret key are required.',
-        }, { status: 400 });
+    if (action === 'enroll') {
+      const pendingSecret = String(actor.profile.twoFactorPendingSecret || '');
+      const code = String(body.code || '').trim().replace(/\\s/g, '');
+      if (!pendingSecret || !/^\\d{6}$/.test(code) || !verifyTotpToken(pendingSecret, code, 1)) {
+        return NextResponse.json({ success: false, verified: false, error: 'Invalid code or no pending authenticator setup. Generate a new setup and try again.' }, { status: 400 });
       }
 
-      const isValid = verifyTotpToken(cleanSecret, cleanCode, 2);
-      if (!isValid) {
-        return NextResponse.json({
-          success: false,
-          verified: false,
-          error: 'Invalid 6-digit Authenticator code. Please check your authenticator app and device time.',
-        });
-      }
+      await actor.userRef.set({
+        twoFactorSecret: pendingSecret,
+        twoFactorEnabled: true,
+        twoFactorMethod: 'google_authenticator',
+        twoFactorPendingSecret: null,
+        twoFactorPendingSecretCreatedAt: null,
+        twoFactorUpdatedAt: new Date().toISOString(),
+      }, { merge: true });
 
-      return NextResponse.json({
-        success: true,
-        verified: true,
-        message: 'Google Authenticator verified successfully.',
-      });
+      return NextResponse.json({ success: true, verified: true, message: 'Authenticator enrolled successfully.' });
     }
 
-    return NextResponse.json({ success: false, error: 'Unknown action' }, { status: 400 });
-  } catch (error: any) {
+    if (action === 'verify') {
+      const storedSecret = String(actor.profile.twoFactorSecret || '');
+      const code = String(body.code || '').trim().replace(/\\s/g, '');
+      if (!actor.profile.twoFactorEnabled || actor.profile.twoFactorMethod !== 'google_authenticator' || !storedSecret) {
+        return NextResponse.json({ success: false, verified: false, error: 'Authenticator verification is not enabled for this account.' }, { status: 403 });
+      }
+      if (!/^\\d{6}$/.test(code) || !verifyTotpToken(storedSecret, code, 1)) {
+        return NextResponse.json({ success: false, verified: false, error: 'Invalid authenticator code.' }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, verified: true });
+    }
+
+    if (action === 'disable') {
+      const storedSecret = String(actor.profile.twoFactorSecret || '');
+      const code = String(body.code || '').trim().replace(/\\s/g, '');
+      if (!actor.profile.twoFactorEnabled || !storedSecret || !verifyTotpToken(storedSecret, code, 1)) {
+        return NextResponse.json({ success: false, error: 'A valid current authenticator code is required to disable 2FA.' }, { status: 403 });
+      }
+      await actor.userRef.set({
+        twoFactorEnabled: false,
+        twoFactorMethod: null,
+        twoFactorSecret: null,
+        twoFactorPendingSecret: null,
+        twoFactorPendingSecretCreatedAt: null,
+        twoFactorUpdatedAt: new Date().toISOString(),
+      }, { merge: true });
+      return NextResponse.json({ success: true, message: 'Authenticator disabled.' });
+    }
+
+    return NextResponse.json({ success: false, error: 'Unknown action.' }, { status: 400 });
+  } catch (error) {
     console.error('TOTP API Error:', error);
-    return NextResponse.json({
-      success: false,
-      error: error?.message || 'Failed to process Google Authenticator request.',
-    }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to process authenticator request.' }, { status: 500 });
   }
 }

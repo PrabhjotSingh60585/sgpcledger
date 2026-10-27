@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/firebase';
 
 import {
   ShieldCheck,
@@ -45,6 +46,7 @@ export function TwoFactorLoginDialog({
   onCancel,
 }: TwoFactorLoginDialogProps) {
   const { toast } = useToast();
+  const auth = useAuth();
   const [code, setCode] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(false);
   const [isResending, setIsResending] = React.useState(false);
@@ -58,7 +60,7 @@ export function TwoFactorLoginDialog({
       setCode('');
       setErrorMessage(null);
       setGmailOtpSent(false);
-      setIsLiveSent(true);
+      setIsLiveSent(config?.method !== 'google_authenticator');
     }
   }, [open, config?.email]);
 
@@ -73,10 +75,10 @@ export function TwoFactorLoginDialog({
 
   // Auto-send Gmail OTP when dialog opens
   React.useEffect(() => {
-    if (open && config?.email && !gmailOtpSent) {
+    if (open && config?.email && config.method !== 'google_authenticator' && !gmailOtpSent) {
       sendGmailOtp();
     }
-  }, [open, config?.email, gmailOtpSent]);
+  }, [open, config?.email, config?.method, gmailOtpSent]);
 
   const sendGmailOtp = async () => {
     if (!config?.email) return;
@@ -124,81 +126,29 @@ const handleVerify = async (e: React.FormEvent) => {
         throw new Error('Email identifier missing for 2FA verification.');
       }
 
-      let verified = false;
-      let lastError: string | null = null;
-
-      // 1. Verify via primary REST API route
-      if (!verified) {
-        try {
-          const apiRes = await fetch('/api/auth/otp_fallback', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'verify_2fa_otp',
-              email: config.email,
-              otp: cleanCode,
-            }),
-          });
-          if (apiRes.ok) {
-            const apiData = await apiRes.json();
-            if (apiData.success && apiData.verified) {
-              verified = true;
-            } else {
-              lastError = apiData.error || null;
-            }
-          } else {
-            lastError = 'Could not contact verification server.';
-          }
-        } catch (apiErr: any) {
-          lastError = apiErr?.message || 'Verification error.';
-        }
+      const idToken = await auth.currentUser?.getIdToken(true);
+      if (!idToken) {
+        throw new Error('Your sign-in session expired. Please sign in again.');
       }
 
-      // 2. Secondary REST API route check
-      if (!verified) {
-        try {
-          const apiRes2 = await fetch('/api/auth/otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'verify_2fa_otp',
-              email: config.email,
-              otp: cleanCode,
-            }),
-          });
-          if (apiRes2.ok) {
-            const data2 = await apiRes2.json();
-            if (data2.success && data2.verified) {
-              verified = true;
-            }
-          }
-        } catch (_) {}
+      // Verify the second factor on the server and replace the first-factor-only
+      // Firebase session with a token carrying a short-lived, auth-time-bound
+      // second-factor proof.
+      const completionResponse = await fetch('/api/auth/2fa/complete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ code: cleanCode }),
+      });
+      const completion = await completionResponse.json();
+      if (!completionResponse.ok || !completion.success || !completion.customToken) {
+        throw new Error(completion.error || 'Second-factor verification failed. Please check the code and try again.');
       }
 
-      // 3. Fallback check for users with TOTP Authenticator app configured
-      if (!verified && config.totpSecret) {
-        try {
-          const totpRes = await fetch('/api/auth/2fa/totp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'verify', secret: config.totpSecret, code: cleanCode }),
-          });
-          if (totpRes.ok) {
-            const data = await totpRes.json();
-            if (data.success && data.verified) {
-              verified = true;
-            }
-          }
-        } catch (_) {}
-      }
-
-      if (!verified) {
-        let errStr = lastError || 'Invalid 6-digit verification code. Please check your Gmail or request a new code.';
-        if (errStr.includes('Server Components render') || errStr.includes('digest property')) {
-          errStr = 'Verification server busy. Please request a new 6-digit code.';
-        }
-        throw new Error(errStr);
-      }
+      const { signInWithCustomToken } = await import('firebase/auth');
+      await signInWithCustomToken(auth, completion.customToken);
 
       toast({
         title: '2-Step Verification Passed',
@@ -234,12 +184,12 @@ const handleVerify = async (e: React.FormEvent) => {
                 Institutional 2-Step Verification
               </Badge>
               <DialogTitle className="text-xl font-black uppercase tracking-tight text-white mt-1">
-                Gmail Security Check
+                {config.method === 'google_authenticator' ? 'Authenticator Security Check' : 'Gmail Security Check'}
               </DialogTitle>
             </div>
           </div>
           <DialogDescription className="text-xs font-medium text-slate-300 mt-2">
-            Confirm identity for <strong className="text-amber-300">{config.email}</strong> by entering the 6-digit code sent to your inbox.
+            {config.method === 'google_authenticator' ? 'Open your authenticator app and enter the current six-digit code.' : <>Confirm identity for <strong className="text-amber-300">{config.email}</strong> by entering the 6-digit code sent to your inbox.</>}
           </DialogDescription>
         </div>
 
@@ -256,6 +206,11 @@ const handleVerify = async (e: React.FormEvent) => {
               <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2.5">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                 <span className="leading-relaxed">A 6-digit verification code was sent to <strong className="font-mono">{config.email}</strong>. Enter that code to continue.</span>
+              </div>
+            ) : config.method === 'google_authenticator' && !errorMessage ? (
+              <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-800 dark:text-sky-300 text-xs flex items-center gap-2.5">
+                <KeyRound className="h-5 w-5 shrink-0" />
+                <span className="leading-relaxed">Open your authenticator app and enter the current six-digit code.</span>
               </div>
             ) : null}
 
@@ -282,7 +237,7 @@ const handleVerify = async (e: React.FormEvent) => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1 px-1 text-xs">
+            {config.method !== 'google_authenticator' && <div className="flex items-center justify-between pt-1 px-1 text-xs">
               <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
               <Button
                 type="button"
@@ -299,7 +254,7 @@ const handleVerify = async (e: React.FormEvent) => {
                 )}
                 {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
               </Button>
-            </div>
+            </div>}
 
             <div className="pt-2 flex flex-col gap-2.5">
               <Button
@@ -322,7 +277,10 @@ const handleVerify = async (e: React.FormEvent) => {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => onOpenChange(false)}
+                onClick={() => {
+                  onCancel?.();
+                  onOpenChange(false);
+                }}
                 className="w-full h-10 rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground"
               >
                 Cancel Login

@@ -161,7 +161,7 @@ export default function HeadOfficeLoginPage() {
       } catch (_) {}
 
       if (profile.twoFactorEnabled) {
-        setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
+        setTwoFactorConfig({ email: cleanEmail, method: profile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
         setIsSubmitting(false);
@@ -388,24 +388,10 @@ export default function HeadOfficeLoginPage() {
                     htmlFor="head_office-remember-me"
                     className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                   >
-                    Remember Email & Password on this device
+                    Remember Email
                   </label>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="head_office-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-slate-950"
-                  />
-                  <label
-                    htmlFor="head_office-trust-device"
-                    className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                  >
-                    <span>🛡️ Trust this device</span>
-                    <span className="text-[10px] text-white/40 font-normal">(90-day trusted hardware authorization)</span>
-                  </label>
-                </div>
+                
               </div>
 
               <div className="pt-2">
@@ -464,7 +450,6 @@ export default function HeadOfficeLoginPage() {
           config={twoFactorConfig}
           onSuccess={() => {
             if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true');
-            setIsTwoFactorPending(false);
             setIsTwoFactorOpen(false);
             clearLoginLockout(twoFactorConfig.email);
             router.push('/dashboard/head-office');

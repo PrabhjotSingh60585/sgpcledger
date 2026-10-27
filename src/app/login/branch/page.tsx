@@ -145,7 +145,7 @@ export default function BranchLoginPage() {
         await cacheOfflineUserCredentials(cleanEmail, password, { uid, email: cleanEmail, role: profile.role, displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
       if (profile.twoFactorEnabled) {
-        setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
+        setTwoFactorConfig({ email: cleanEmail, method: profile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
         setIsSubmitting(false);
@@ -176,7 +176,6 @@ export default function BranchLoginPage() {
   const handle2FASuccess = () => {
     const e = (twoFactorConfig?.email || '').trim().toLowerCase();
     if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${e}`, 'true');
-    setIsTwoFactorPending(false);
     setIsTwoFactorOpen(false);
     clearLoginLockout(e);
     toast({ title: '2FA Verified 🟢', description: 'Institution access granted.' });
@@ -334,24 +333,10 @@ export default function BranchLoginPage() {
                     htmlFor="branch-remember-me"
                     className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                   >
-                    Remember Email & Password on this device
+                    Remember Email
                   </label>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="branch-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                    className="border-amber-500/40 data-[state=checked]:bg-amber-500 data-[state=checked]:text-slate-950"
-                  />
-                  <label
-                    htmlFor="branch-trust-device"
-                    className="text-xs font-semibold text-amber-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                  >
-                    <span>🛡️ Trust this device</span>
-                    <span className="text-[10px] text-white/40 font-normal">(Fast bypass & 90-day verification)</span>
-                  </label>
-                </div>
+                
               </div>
 
               <div className="pt-2">

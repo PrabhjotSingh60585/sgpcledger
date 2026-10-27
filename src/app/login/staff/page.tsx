@@ -676,7 +676,7 @@ export default function StaffLoginPage() {
       } catch (_) {}
 
       if (profile.twoFactorEnabled === true) {
-        setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
+        setTwoFactorConfig({ email: cleanEmail, method: profile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
         setIsSubmitting(false);
@@ -1008,24 +1008,10 @@ export default function StaffLoginPage() {
                       htmlFor="staff-remember-me"
                       className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                     >
-                      Remember Email & Password on this device
+                      Remember Email
                     </label>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="staff-trust-device"
-                      checked={trustDevice}
-                      onCheckedChange={(checked: boolean | 'indeterminate') => setTrustDevice(!!checked)}
-                      className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-white"
-                    />
-                    <label
-                      htmlFor="staff-trust-device"
-                      className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                    >
-                      <span>🛡️ Trust this device</span>
-                      <span className="text-[10px] text-white/40 font-normal">(90-day fast access)</span>
-                    </label>
-                  </div>
+                  
                 </div>
 
                 <div className="pt-2">
@@ -1084,7 +1070,7 @@ export default function StaffLoginPage() {
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog open={isTwoFactorOpen} onOpenChange={setIsTwoFactorOpen} config={twoFactorConfig}
-          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setIsTwoFactorPending(false); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard'); }}
+          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard'); }}
           onCancel={() => { setIsTwoFactorPending(false); setIsTwoFactorOpen(false); auth?.signOut(); }}
         />
       )}

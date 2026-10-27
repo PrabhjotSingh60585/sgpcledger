@@ -221,11 +221,6 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fast demo/offline sign-in for authorized student testing
-  void setAuthenticatedStudent(Student student) async {
-    await _persistSession(student, 'demo_session_token');
-  }
-
   /// Signs out and purges confidential session tokens and memory cache
   Future<void> signOut() async {
     _state = AuthState.unauthenticated;
