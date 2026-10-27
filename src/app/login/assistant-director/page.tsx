@@ -437,7 +437,6 @@ export default function AssistantDirectorLoginPage() {
           config={twoFactorConfig}
           onSuccess={() => {
             if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true');
-            setIsTwoFactorPending(false);
             setIsTwoFactorOpen(false);
             clearLoginLockout(twoFactorConfig.email);
             router.push('/dashboard/assistant-director');
