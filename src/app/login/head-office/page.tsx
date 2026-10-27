@@ -391,21 +391,7 @@ export default function HeadOfficeLoginPage() {
                     Remember Email & Password on this device
                   </label>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="head_office-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-slate-950"
-                  />
-                  <label
-                    htmlFor="head_office-trust-device"
-                    className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                  >
-                    <span>🛡️ Trust this device</span>
-                    <span className="text-[10px] text-white/40 font-normal">(90-day trusted hardware authorization)</span>
-                  </label>
-                </div>
+                
               </div>
 
               <div className="pt-2">
