@@ -187,58 +187,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _handleDemoLogin() {
-    final auth = Provider.of<AuthService>(context, listen: false);
-    const demoStudent = Student(
-      id: 'stu_demo_01',
-      name: 'Gurleen Kaur',
-      admissionNo: 'SGPC-2026-0412',
-      className: 'Class 10',
-      section: 'A',
-      rollNo: '14',
-      branchId: 'branch_amritsar',
-      branchName: 'Guru Ram Das Academy, Amritsar',
-      branchCode: 'GRDA-ASR',
-      fatherName: 'S. Gurpreet Singh',
-      motherName: 'Sardarni Harpreet Kaur',
-      fatherPhone: '+91 98765 12345',
-      fatherEmail: 'parent.gurleen@sgpcmail.org',
-      contactNumber: '+91 98765 12345',
-      address: 'House No. 42, Model Town, Amritsar, Punjab',
-      dob: '2010-08-15',
-      bloodGroup: 'B+',
-      studentAccessCode: '7K9X2M4P',
-    );
-
-    const demoSibling = Student(
-      id: 'stu_demo_02',
-      name: 'Harman Singh',
-      admissionNo: 'SGPC-2026-0891',
-      className: 'Class 7',
-      section: 'B',
-      rollNo: '08',
-      branchId: 'branch_amritsar',
-      branchName: 'Guru Ram Das Academy, Amritsar',
-      branchCode: 'GRDA-ASR',
-      fatherName: 'S. Gurpreet Singh',
-      motherName: 'Sardarni Harpreet Kaur',
-      fatherPhone: '+91 98765 12345',
-      fatherEmail: 'parent.gurleen@sgpcmail.org',
-      contactNumber: '+91 98765 12345',
-      address: 'House No. 42, Model Town, Amritsar, Punjab',
-      dob: '2013-11-20',
-      bloodGroup: 'B+',
-      studentAccessCode: '4N8Y3Q9L',
-    );
-
-    auth.setAuthenticatedStudent(demoStudent);
-    auth.addSibling(demoSibling);
-
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const MainNavScreen()),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final loc = Provider.of<AppLocalization>(context);
@@ -483,23 +431,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 24),
                   const Divider(color: Colors.white12),
-                  const SizedBox(height: 16),
-
-                  // Demo student quick test button
-                  OutlinedButton.icon(
-                    onPressed: _handleDemoLogin,
-                    icon: const Icon(Icons.fast_forward, size: 18, color: AppTheme.sgpcGold),
-                    label: const Text(
-                      'Explore as Enrolled Student & Parent',
-                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: AppTheme.sgpcGold.withValues(alpha: 0.4)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                  ),
-
                   const SizedBox(height: 16),
 
                   // Security notice footer
