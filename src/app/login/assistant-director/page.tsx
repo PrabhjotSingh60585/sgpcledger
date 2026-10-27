@@ -34,6 +34,13 @@ export default function AssistantDirectorLoginPage() {
   const { toast } = useToast();
   const auth = useAuth();
 
+  // Remove legacy saved credentials for this privileged portal on its login page.
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('sgpc_remembered_assistant-director');
+    } catch (_) {}
+  }, []);
+
 
   useEffect(() => {
     let active = true;
