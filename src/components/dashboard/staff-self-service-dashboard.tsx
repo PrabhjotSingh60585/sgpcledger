@@ -871,7 +871,7 @@ export function StaffSelfServiceDashboard() {
                       const tds = Number((s as any).tdsDeduction ?? 0);
                       const professionalTax = Number((s as any).professionalTax ?? 0);
                       const recovery = Number((s as any).recovery ?? 0);
-                      const advanceRecovery = Number((s as any).advanceDeduction ?? (s as any).advanceRecovery ?? (s as any).advance ?? 0);
+                      const advanceRecovery = Number((s as any).advanceDeduction ?? (s as any).advanceRecovery ?? 0);
                       const otherDeductions = Number((s as any).otherDeductions ?? 0);
                       const calculatedDeductions = epf + esi + tds + professionalTax + recovery + advanceRecovery + otherDeductions;
                       const deductions = Number(s.totalDeductions ?? calculatedDeductions);
