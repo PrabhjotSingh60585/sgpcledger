@@ -60,6 +60,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
   const [formIfscCode, setFormIfscCode] = React.useState('');
   const [formBranchName, setFormBranchName] = React.useState('');
   const [formAccountType, setFormAccountType] = React.useState<'TRUST' | 'CURRENT' | 'SAVINGS'>('TRUST');
+  const [formAccountPurpose, setFormAccountPurpose] = React.useState<'Management Account' | 'FDR' | 'Daily Expenses'>('Management Account');
   const [formIsActive, setFormIsActive] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -132,6 +133,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
     setFormIfscCode(acc.ifscCode || '');
     setFormBranchName(acc.branchName || '');
     setFormAccountType((acc.accountType as any) || 'TRUST');
+    setFormAccountPurpose((acc.accountPurpose as any) || 'Management Account');
     setFormIsActive(acc.isActive);
     setIsEditOpen(true);
   };
@@ -186,6 +188,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
             ifscCode: cleanIfsc || undefined,
             branchName: formBranchName.trim() || undefined,
             accountType: formAccountType,
+            accountPurpose: formAccountPurpose,
             branchIdentifier: branchId || 'CENTRAL',
             isActive: formIsActive,
           },
@@ -244,6 +247,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
             ifscCode: formIfscCode.trim() ? formIfscCode.trim().toUpperCase() : undefined,
             branchName: formBranchName.trim() || undefined,
             accountType: formAccountType,
+            accountPurpose: formAccountPurpose,
             branchIdentifier: branchId || 'CENTRAL',
           },
         }),
@@ -405,6 +409,7 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
               setFormIfscCode('');
               setFormBranchName('');
               setFormAccountType('TRUST');
+              setFormAccountPurpose('Management Account');
               setFormIsActive(accounts.length === 0);
               setIsAddOpen(true);
             }}
@@ -619,6 +624,17 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
             </DialogHeader>
 
             <div className="space-y-3.5 py-4 text-xs">
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Institutional Account Purpose *</Label>
+                  <Select value={formAccountPurpose} onValueChange={(v: any) => setFormAccountPurpose(v)}>
+                    <SelectTrigger className="h-10 rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Management Account">Management Account — fee collection eligible</SelectItem>
+                      <SelectItem value="FDR">FDR — not for fee collection</SelectItem>
+                      <SelectItem value="Daily Expenses">Daily Expenses — not for fee collection</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-[10px] font-black uppercase text-slate-500">Account Type *</Label>
@@ -751,6 +767,17 @@ export function CoupiBankAccountsManager({ branchId, isSuperAdmin = true }: Coup
             </DialogHeader>
 
             <div className="space-y-3.5 py-4 text-xs">
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Institutional Account Purpose *</Label>
+                  <Select value={formAccountPurpose} onValueChange={(v: any) => setFormAccountPurpose(v)}>
+                    <SelectTrigger className="h-10 rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Management Account">Management Account — fee collection eligible</SelectItem>
+                      <SelectItem value="FDR">FDR — not for fee collection</SelectItem>
+                      <SelectItem value="Daily Expenses">Daily Expenses — not for fee collection</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-[10px] font-black uppercase text-slate-500">Account Type</Label>
