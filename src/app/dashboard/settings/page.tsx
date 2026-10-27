@@ -800,8 +800,8 @@ export default function SettingsPage() {
   if (loading) return null;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-8 pb-12 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
-      <header className="flex flex-col gap-4 rounded-3xl border bg-gradient-to-r from-primary/10 via-background to-background p-6 md:flex-row md:items-center md:justify-between md:p-8">
+    <div className="mx-auto w-full max-w-7xl space-y-7 px-3 pb-12 sm:px-5 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
+      <header className="flex flex-col gap-4 rounded-2xl border bg-gradient-to-r from-primary/10 via-background to-background p-5 md:flex-row md:items-center md:justify-between md:p-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-primary">
             <LayoutGrid className="h-4 w-4" /> Account & System Preferences
@@ -822,7 +822,7 @@ export default function SettingsPage() {
             <p className="text-xs text-muted-foreground">Customize navigation, colors, typography and performance.</p>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-2">
           <div className="min-w-0"><ShortcutsCard /></div>
           <div className="min-w-0"><ColorThemeCard /></div>
           <div className="min-w-0"><TypographyCard /></div>
@@ -838,7 +838,7 @@ export default function SettingsPage() {
             <p className="text-xs text-muted-foreground">Keep identity details and sign-in protections up to date.</p>
           </div>
         </div>
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-2">
           <Card className="min-w-0 overflow-hidden rounded-3xl border shadow-sm">
             <CardHeader className="border-b bg-primary/5 py-5">
               <CardTitle className="text-lg font-black">Institutional Profile</CardTitle>
@@ -882,7 +882,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         )}
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-2">
           <div className="min-w-0"><BranchExecutiveOverrideCard /></div>
           <div className="min-w-0"><CacheOptimizationCard /></div>
         </div>
