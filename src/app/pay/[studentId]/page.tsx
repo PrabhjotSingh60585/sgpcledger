@@ -1207,15 +1207,18 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             onClick={async () => {
                               if (!sgpcQrUrl || !student) return;
                               try {
-                                // Download the QR itself. Student name, father name and class
-                                // are encoded in the UPI payload's tn (remarks) field, not
-                                // printed outside the QR image.
-                                let qrDataUrl = sgpcQrUrl;
-                                if (!qrDataUrl.startsWith('data:image/')) {
-                                  const encodedPayload = new URL(qrDataUrl, window.location.href).searchParams.get('data');
-                                  if (!encodedPayload) throw new Error('QR payload is unavailable.');
-                                  qrDataUrl = await generateQrDataUrl(encodedPayload, 520);
+                                // Always regenerate the saved QR directly from the current
+                                // UPI payment URI so its encoded tn (remarks) cannot be stale
+                                // or lost by re-encoding an image URL.
+                                const paymentUri = String(sgpcUpiLink || upiLink || '').trim();
+                                if (!paymentUri.startsWith('upi://pay?')) {
+                                  throw new Error('The UPI payment payload is not ready yet.');
                                 }
+                                const paymentParams = new URLSearchParams(paymentUri.slice(paymentUri.indexOf('?') + 1));
+                                const remarks = formatClassRemark(student).slice(0, 80);
+                                paymentParams.set('tn', remarks);
+                                const encodedPaymentUri = 'upi://pay?' + paymentParams.toString();
+                                const qrDataUrl = await generateQrDataUrl(encodedPaymentUri, 520);
                                 const a = document.createElement('a');
                                 a.href = qrDataUrl;
                                 a.download = `SGPC-Fee-QR-${String(student.name || 'Student').replace(/[^a-z0-9-_]/gi, '-')}-${amount || 'Fee'}.png`;
