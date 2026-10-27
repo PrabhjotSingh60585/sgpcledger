@@ -1,14 +1,5 @@
 'use client';
 
-import {
-  getOrCreateDeviceId,
-  getClientDeviceInfo,
-  isCurrentDeviceTrusted,
-  authorizeCurrentDevice,
-  revokeDeviceTrust,
-  createTrustedDeviceSession,
-} from '@/lib/device-verification';
-
 export interface DeviceAuthOptions {
   portalKey: string;
   email: string;
@@ -18,9 +9,13 @@ export interface DeviceAuthOptions {
 }
 
 /**
- * Loads remembered credentials for a specific portal
+ * Remember only the username/email. Passwords belong in the browser's
+ * password manager, not application-managed localStorage.
+ *
+ * Device trust is deliberately not granted here: a trusted device must never
+ * suppress a configured or policy-required second factor.
  */
-export function loadRememberedCredentials(portalKey: string): {
+export function loadRememberedCredentials(_portalKey: string): {
   email: string;
   password?: string;
   rememberMe: boolean;
@@ -31,68 +26,60 @@ export function loadRememberedCredentials(portalKey: string): {
   }
 
   try {
-    const raw = localStorage.getItem(`sgpc_remembered_${portalKey}`);
-    const globalEmail = localStorage.getItem('rememberedEmail') || '';
-    const deviceTrusted = isCurrentDeviceTrusted();
-
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        email: parsed.email || globalEmail,
-        password: parsed.password || '',
-        rememberMe: true,
-        trustDevice: parsed.trustDevice !== undefined ? parsed.trustDevice : deviceTrusted,
-      };
+    // Remove legacy app-managed password/device-trust records from every portal.
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('sgpc_remembered_')) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+          if (parsed && typeof parsed === 'object' && 'password' in parsed) {
+            delete parsed.password;
+            localStorage.setItem(key, JSON.stringify(parsed));
+          }
+          if (parsed && typeof parsed === 'object' && 'trustDevice' in parsed) {
+            delete parsed.trustDevice;
+            localStorage.setItem(key, JSON.stringify(parsed));
+          }
+        } catch {
+          localStorage.removeItem(key);
+        }
+      }
     }
 
-    if (globalEmail) {
-      return {
-        email: globalEmail,
-        password: '',
-        rememberMe: true,
-        trustDevice: deviceTrusted,
-      };
-    }
-  } catch (_) {}
-
-  return { email: '', rememberMe: false, trustDevice: false };
+    return {
+      email: localStorage.getItem('rememberedEmail') || '',
+      password: '',
+      rememberMe: Boolean(localStorage.getItem('rememberedEmail')),
+      trustDevice: false,
+    };
+  } catch {
+    return { email: '', rememberMe: false, trustDevice: false };
+  }
 }
 
 /**
- * Persists or clears remembered credentials and device trust
+ * Store only the email for convenience. Never persist a password or grant
+ * device trust from a login-form checkbox.
  */
 export function handleRememberMeAndDeviceTrust({
-  portalKey,
   email,
-  password,
   rememberMe = true,
-  trustDevice = true,
 }: DeviceAuthOptions): void {
   if (typeof window === 'undefined') return;
 
-  const cleanEmail = email.trim().toLowerCase();
-
   try {
-    if (rememberMe) {
-      // Save for this specific portal
-      const payload: Record<string, any> = {
-        email: cleanEmail,
-        trustDevice: Boolean(trustDevice),
-        timestamp: Date.now(),
-      };
-      if (password) {
-        payload.password = password;
-      }
-      localStorage.setItem(`sgpc_remembered_${portalKey}`, JSON.stringify(payload));
-      localStorage.setItem('rememberedEmail', cleanEmail);
+    if (rememberMe && email.trim()) {
+      localStorage.setItem('rememberedEmail', email.trim().toLowerCase());
     } else {
-      localStorage.removeItem(`sgpc_remembered_${portalKey}`);
+      localStorage.removeItem('rememberedEmail');
     }
 
-    // Handle Trusted Device Flag
-    if (trustDevice) {
-      authorizeCurrentDevice(90, cleanEmail);
-      createTrustedDeviceSession(cleanEmail, 90);
+    // Remove legacy portal-specific password and trusted-device records.
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('sgpc_remembered_')) localStorage.removeItem(key);
     }
-  } catch (_) {}
+  } catch {
+    // Password-manager support remains browser-native; local storage is optional.
+  }
 }
