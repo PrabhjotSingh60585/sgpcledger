@@ -54,6 +54,7 @@ import { ClearAdvanceBillDialog } from '@/components/advances/clear-advance-bill
 import { useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import type { AdvanceProof, Salary, LeaveRequest, Advance, Employee } from '@/lib/types';
+import { exportSingleSalaryToPdf } from '@/lib/salary-export-helpers';
 
 export function StaffSelfServiceDashboard() {
   const {
@@ -917,9 +918,38 @@ export function StaffSelfServiceDashboard() {
                                 {Number((s as any).lwp || 0) > 0 ? ` · Leave without pay: ${Number((s as any).lwp)} day(s)` : ''}
                               </p>
                             </div>
-                            <div className="text-left sm:text-right rounded-xl bg-emerald-500/10 px-4 py-3 border border-emerald-500/20">
-                              <p className="text-[10px] text-muted-foreground font-black uppercase tracking-wider">Net salary payable</p>
-                              <p className="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400">{money(net)}</p>
+                            <div className="flex flex-col sm:items-end gap-2">
+                              <div className="text-left sm:text-right rounded-xl bg-emerald-500/10 px-4 py-3 border border-emerald-500/20">
+                                <p className="text-[10px] text-muted-foreground font-black uppercase tracking-wider">Net salary payable</p>
+                                <p className="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400">{money(net)}</p>
+                              </div>
+                              {['approved', 'paid', 'sanctioned'].includes(status.toLowerCase()) && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-9 rounded-xl font-bold gap-2"
+                                  onClick={async () => {
+                                    try {
+                                      await exportSingleSalaryToPdf(
+                                        s,
+                                        matchedEmployee ? [matchedEmployee] : [],
+                                        [],
+                                        {
+                                          periodText: new Date(Number(s.year), Number(s.month) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+                                          branchName: currentUserProfile?.branchName || matchedEmployee?.branchName || 'SGPC',
+                                          filename: `Salary_Slip_${String(matchedEmployee?.employeeId || matchedEmployee?.id || 'Staff').replace(/[^a-zA-Z0-9_-]/g, '_')}_${s.year}_${String(s.month).padStart(2, '0')}.pdf`,
+                                        }
+                                      );
+                                    } catch (error) {
+                                      console.error('Unable to download salary slip', error);
+                                    }
+                                  }}
+                                >
+                                  <Download className="h-4 w-4" />
+                                  Download Salary Slip (PDF)
+                                </Button>
+                              )}
                             </div>
                           </div>
 
