@@ -302,7 +302,7 @@ export default function AdminLoginPage() {
                     className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
                   />
                   <span className="text-[11px] font-bold text-white/70 hover:text-white transition-colors">
-                    Remember Admin ID & Credentials
+                    Remember Admin Email
                   </span>
                 </label>
 
