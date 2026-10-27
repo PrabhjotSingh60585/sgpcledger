@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/firebase';
 
 import {
   ShieldCheck,
@@ -45,6 +46,7 @@ export function TwoFactorLoginDialog({
   onCancel,
 }: TwoFactorLoginDialogProps) {
   const { toast } = useToast();
+  const auth = useAuth();
   const [code, setCode] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(false);
   const [isResending, setIsResending] = React.useState(false);
@@ -180,8 +182,11 @@ const handleVerify = async (e: React.FormEvent) => {
         try {
           const totpRes = await fetch('/api/auth/2fa/totp', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'verify', secret: config.totpSecret, code: cleanCode }),
+            headers: {
+              'Content-Type': 'application/json',
+              ...(await auth.currentUser?.getIdToken().then(token => ({ Authorization: `Bearer ${token}` })) || {}),
+            },
+            body: JSON.stringify({ action: 'verify', email: config.email, code: cleanCode }),
           });
           if (totpRes.ok) {
             const data = await totpRes.json();
