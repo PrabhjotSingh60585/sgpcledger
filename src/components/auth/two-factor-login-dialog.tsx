@@ -85,26 +85,52 @@ export function TwoFactorLoginDialog({
     setIsResending(true);
     setErrorMessage(null);
     try {
-      const response = await fetch('/api/auth/otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'send_2fa_otp', email: config.email }),
-      });
-      const result = await response.json();
-      setIsLiveSent(Boolean(result?.isLiveEmailSent));
-      if (!response.ok || !result?.success || !result?.isLiveEmailSent) {
-        setGmailOtpSent(false);
-        setResendCooldown(0);
-        setErrorMessage(result?.error || 'Verification email delivery could not be confirmed. Please retry.');
-        return;
+      let deliveryError = 'Verification email delivery could not be confirmed.';
+      // Try the primary mail pipeline first.
+      try {
+        const response = await fetch('/api/auth/otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'send_2fa_otp', email: config.email }),
+        });
+        const result = await response.json();
+        if (response.ok && result?.success && result?.isLiveEmailSent) {
+          setIsLiveSent(true);
+          setGmailOtpSent(true);
+          setResendCooldown(30);
+          toast({ title: '2-Step Verification Code Sent', description: `A 6-digit security code was sent to ${config.email}. It expires in 10 minutes.` });
+          return;
+        }
+        deliveryError = result?.error || deliveryError;
+      } catch (primaryError: any) {
+        deliveryError = primaryError?.message || deliveryError;
       }
-      setGmailOtpSent(true);
-      setResendCooldown(30);
-      toast({ title: '2-Step Verification Code Sent', description: `A 6-digit security code was sent to ${config.email}. It expires in 10 minutes.` });
-    } catch (err: any) {
+
+      // If the primary mail action fails, try the dedicated live-SMTP route.
+      // Both routes enforce real delivery; there is no demo or bypass code.
+      try {
+        const fallbackResponse = await fetch('/api/auth/otp_fallback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'send_2fa_otp', email: config.email }),
+        });
+        const fallbackResult = await fallbackResponse.json();
+        if (fallbackResponse.ok && fallbackResult?.success && fallbackResult?.isLiveEmailSent) {
+          setIsLiveSent(true);
+          setGmailOtpSent(true);
+          setResendCooldown(30);
+          toast({ title: '2-Step Verification Code Sent', description: `A 6-digit security code was sent to ${config.email}. It expires in 10 minutes.` });
+          return;
+        }
+        deliveryError = fallbackResult?.error || deliveryError;
+      } catch (fallbackError: any) {
+        deliveryError = fallbackError?.message || deliveryError;
+      }
+
+      setIsLiveSent(false);
       setGmailOtpSent(false);
       setResendCooldown(0);
-      setErrorMessage(err?.message || 'Verification service is unavailable. No bypass code is enabled; please retry shortly.');
+      setErrorMessage(`We couldn't deliver the email verification code. ${deliveryError} Check the configured SMTP/Gmail sender in SGPC Ledger settings, then retry. No bypass code is enabled.`);
     } finally {
       setIsResending(false);
     }
