@@ -176,7 +176,6 @@ export default function BranchLoginPage() {
   const handle2FASuccess = () => {
     const e = (twoFactorConfig?.email || '').trim().toLowerCase();
     if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${e}`, 'true');
-    setIsTwoFactorPending(false);
     setIsTwoFactorOpen(false);
     clearLoginLockout(e);
     toast({ title: '2FA Verified 🟢', description: 'Institution access granted.' });
