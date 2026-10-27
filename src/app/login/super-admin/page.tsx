@@ -314,21 +314,7 @@ export default function SuperAdminLoginPage() {
                   Remember Developer Identity & Passphrase
                 </label>
               </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="superadmin-trust-device"
-                  checked={trustDevice}
-                  onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                  className="border-red-500/50 data-[state=checked]:bg-red-600 data-[state=checked]:text-white"
-                />
-                <label
-                  htmlFor="superadmin-trust-device"
-                  className="text-xs font-semibold text-red-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                >
-                  <span>🛡️ Trust this device</span>
-                  <span className="text-[10px] text-white/40 font-normal">(90-day root hardware bypass)</span>
-                </label>
-              </div>
+              
             </div>
 
             <Button
