@@ -1204,14 +1204,63 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             variant="outline"
                             size="sm"
                             disabled={!sgpcQrUrl}
-                            onClick={() => {
-                              if (sgpcQrUrl) {
+                            onClick={async () => {
+                              if (!sgpcQrUrl || !student) return;
+                              try {
+                                // Save a labelled payment card: student details above the
+                                // original scannable QR, without modifying the QR payload.
+                                const qrImage = new Image();
+                                qrImage.src = sgpcQrUrl;
+                                await new Promise<void>((resolve, reject) => {
+                                  qrImage.onload = () => resolve();
+                                  qrImage.onerror = () => reject(new Error('QR image could not be loaded.'));
+                                });
+                                const width = 720;
+                                const padding = 36;
+                                const headerHeight = 188;
+                                const qrSize = 520;
+                                const footerHeight = 88;
+                                const canvas = document.createElement('canvas');
+                                canvas.width = width;
+                                canvas.height = headerHeight + qrSize + footerHeight + padding;
+                                const context = canvas.getContext('2d');
+                                if (!context) throw new Error('Image export is unavailable on this device.');
+                                context.fillStyle = '#ffffff';
+                                context.fillRect(0, 0, canvas.width, canvas.height);
+                                context.fillStyle = '#0f172a';
+                                context.font = 'bold 28px Arial, sans-serif';
+                                context.fillText('SGPC STUDENT FEE PAYMENT', padding, 48);
+                                context.font = 'bold 25px Arial, sans-serif';
+                                context.fillText(String(student.name || 'Student').slice(0, 42), padding, 91);
+                                context.font = '20px Arial, sans-serif';
+                                context.fillStyle = '#334155';
+                                context.fillText(`Father: ${String(student.fatherName || '—').slice(0, 44)}`, padding, 128);
+                                const classLabel = String(student.className || student.currentClass || student.class || student.classId || '—');
+                                context.fillText(`Class: ${classLabel}${student.section && !classLabel.toLowerCase().endsWith('-' + String(student.section).toLowerCase()) ? '-' + student.section : ''}`, padding, 160);
+                                context.fillText(`Admission No: ${String(student.admissionNo || '—')}`, padding, 190);
+                                const actualQrSize = Math.min(qrSize, width - padding * 2);
+                                const qrX = Math.round((width - actualQrSize) / 2);
+                                context.imageSmoothingEnabled = false;
+                                context.drawImage(qrImage, qrX, headerHeight, actualQrSize, actualQrSize);
+                                context.fillStyle = '#0f172a';
+                                context.font = 'bold 26px Arial, sans-serif';
+                                context.textAlign = 'center';
+                                context.fillText(`Amount: ${amount ? INR(Number(amount)) : 'Enter amount'}`, width / 2, headerHeight + actualQrSize + 42);
+                                context.font = '18px Arial, sans-serif';
+                                context.fillStyle = '#475569';
+                                context.fillText('Scan with any UPI app • Verify student details before paying', width / 2, headerHeight + actualQrSize + 72);
+                                const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not export QR image.')), 'image/png'));
+                                const objectUrl = URL.createObjectURL(blob);
                                 const a = document.createElement('a');
-                                a.href = sgpcQrUrl;
-                                a.download = `SGPC-Fee-QR-${student.admissionNo}-${amount || 'Fee'}.png`;
+                                a.href = objectUrl;
+                                a.download = `SGPC-Fee-QR-${student.admissionNo || 'Student'}-${amount || 'Fee'}.png`;
                                 document.body.appendChild(a);
                                 a.click();
                                 document.body.removeChild(a);
+                                URL.revokeObjectURL(objectUrl);
+                              } catch (error) {
+                                console.error('Could not save labelled student QR:', error);
+                                alert('Could not save the labelled QR image. Please try again.');
                               }
                             }}
                             className="h-9 text-[11px] font-bold rounded-xl border-slate-200 text-slate-700 gap-1.5"
