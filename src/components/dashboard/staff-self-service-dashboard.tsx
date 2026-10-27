@@ -858,67 +858,133 @@ export function StaffSelfServiceDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {mySalaries.map((s, idx) => {
-                      const net = Number(s.netPayable || s.netSalary || 0);
-                      const gross = Number(s.grossSalary || 0);
-                      const deductions = Number(s.totalDeductions || 0);
-                      const basic = Number((s as any).basicPay || (s as any).basic || 0);
-                      const da = Number((s as any).da || (s as any).allowances || 0);
-                      const pf = Number((s as any).pf || (s as any).providentFund || 0);
-                      const advDed = Number((s as any).advanceDeduction || (s as any).advanceRecovery || 0);
+                    {mySalaries.map((s) => {
+                      const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+                      const basic = Number((s as any).basicSalary ?? (s as any).basicPay ?? s.baseAmount ?? 0);
+                      const hra = Number((s as any).hra ?? 0);
+                      const da = Number((s as any).da ?? 0);
+                      const medical = Number((s as any).medicalAllowance ?? 0);
+                      const otherAllowances = Number((s as any).otherAllowances ?? 0);
+                      const gross = Number(s.grossSalary ?? (basic + hra + da + medical + otherAllowances));
+                      const epf = Number((s as any).epfDeduction ?? 0);
+                      const esi = Number((s as any).esiDeduction ?? 0);
+                      const tds = Number((s as any).tdsDeduction ?? 0);
+                      const professionalTax = Number((s as any).professionalTax ?? 0);
+                      const recovery = Number((s as any).recovery ?? 0);
+                      const advanceRecovery = Number((s as any).advanceDeduction ?? (s as any).advanceRecovery ?? (s as any).advance ?? 0);
+                      const otherDeductions = Number((s as any).otherDeductions ?? 0);
+                      const calculatedDeductions = epf + esi + tds + professionalTax + recovery + advanceRecovery + otherDeductions;
+                      const deductions = Number(s.totalDeductions ?? calculatedDeductions);
+                      const net = Number(s.netPayable ?? s.netSalary ?? Math.max(0, gross - deductions));
+                      const earningsRows = [
+                        { label: 'Basic salary', amount: basic },
+                        { label: 'House Rent Allowance (HRA)', amount: hra },
+                        { label: 'Dearness Allowance (DA)', amount: da },
+                        { label: 'Medical allowance', amount: medical },
+                        { label: 'Other allowances', amount: otherAllowances },
+                      ].filter((row) => row.amount !== 0);
+                      const deductionRows = [
+                        { label: 'EPF contribution (employee)', amount: epf },
+                        { label: 'ESI contribution (employee)', amount: esi },
+                        { label: 'TDS / income tax', amount: tds },
+                        { label: 'Professional tax', amount: professionalTax },
+                        { label: 'Advance recovery', amount: advanceRecovery },
+                        { label: 'Other recovery', amount: recovery },
+                        { label: 'Other deductions', amount: otherDeductions },
+                      ].filter((row) => row.amount !== 0);
+                      const status = String(s.status || 'pending').replaceAll('_', ' ');
 
                       return (
                         <div
-                          key={idx}
+                          key={s.id}
                           className="p-5 md:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/30 transition-all space-y-4"
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/60 dark:border-slate-700/60 pb-3">
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-2">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <h4 className="text-sm md:text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                                  Payroll Slip: Month {s.month} / {s.year}
+                                  Salary statement: {new Date(Number(s.year), Number(s.month) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
                                 </h4>
-                                <Badge className="text-[9px] uppercase px-2 py-0 border-none font-black bg-emerald-500/15 text-emerald-600">
-                                  {s.status}
+                                <Badge className={`text-[9px] uppercase px-2 py-0 border-none font-black ${['approved', 'paid', 'sanctioned'].includes(status.toLowerCase()) ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
+                                  {status}
                                 </Badge>
                               </div>
                               <p className="text-xs text-muted-foreground font-medium">
-                                Employee: {matchedEmployee?.name || currentUserProfile?.displayName || 'Staff'} • Branch ID: {s.branchId || 'Head Office'}
+                                {matchedEmployee?.name || currentUserProfile?.displayName || 'Staff'} · Staff ID: {matchedEmployee?.employeeId || matchedEmployee?.id || currentUserProfile?.employeeId || '—'} · Branch: {s.branchId || currentUserProfile?.branchName || '—'}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                Payable days: {Number(s.payableDays || 0)} / {Number(s.totalDays || 0)} days
+                                {Number((s as any).lwp || 0) > 0 ? ` · Leave without pay: ${Number((s as any).lwp)} day(s)` : ''}
                               </p>
                             </div>
-                            <div className="text-left sm:text-right">
-                              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Net Disbursement</p>
-                              <p className="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                                ₹{net.toLocaleString('en-IN')}
-                              </p>
+                            <div className="text-left sm:text-right rounded-xl bg-emerald-500/10 px-4 py-3 border border-emerald-500/20">
+                              <p className="text-[10px] text-muted-foreground font-black uppercase tracking-wider">Net salary payable</p>
+                              <p className="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400">{money(net)}</p>
                             </div>
                           </div>
 
-                          {/* Breakdown Grid */}
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Basic Pay</p>
-                              <p className="text-sm font-black mt-0.5 text-slate-800 dark:text-slate-200">
-                                ₹{basic > 0 ? basic.toLocaleString('en-IN') : '—'}
-                              </p>
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                              <div className="px-4 py-3 flex items-center justify-between bg-emerald-500/10 border-b border-slate-200 dark:border-slate-800">
+                                <h5 className="text-xs font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Earnings</h5>
+                                <span className="text-sm font-black text-emerald-700 dark:text-emerald-300">{money(gross)}</span>
+                              </div>
+                              <div className="p-4 space-y-3">
+                                {earningsRows.map((row) => (
+                                  <div key={row.label} className="flex items-center justify-between gap-3 text-xs">
+                                    <span className="text-muted-foreground">{row.label}</span>
+                                    <span className="font-bold tabular-nums text-slate-800 dark:text-slate-200">{money(row.amount)}</span>
+                                  </div>
+                                ))}
+                                {earningsRows.length === 0 && (
+                                  <p className="text-xs text-muted-foreground">Detailed earning components were not stored for this salary record.</p>
+                                )}
+                                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs font-black">
+                                  <span>Gross earnings</span><span>{money(gross)}</span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Gross Earnings</p>
-                              <p className="text-sm font-black mt-0.5 text-slate-800 dark:text-slate-200">
-                                ₹{gross.toLocaleString('en-IN')}
-                              </p>
+
+                            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                              <div className="px-4 py-3 flex items-center justify-between bg-rose-500/10 border-b border-slate-200 dark:border-slate-800">
+                                <h5 className="text-xs font-black uppercase tracking-wide text-rose-700 dark:text-rose-300">Deductions</h5>
+                                <span className="text-sm font-black text-rose-700 dark:text-rose-300">{money(deductions)}</span>
+                              </div>
+                              <div className="p-4 space-y-3">
+                                {deductionRows.map((row) => (
+                                  <div key={row.label} className="flex items-center justify-between gap-3 text-xs">
+                                    <span className="text-muted-foreground">{row.label}</span>
+                                    <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">−{money(row.amount)}</span>
+                                  </div>
+                                ))}
+                                {deductionRows.length === 0 && (
+                                  <p className="text-xs text-muted-foreground">No itemised deductions are recorded for this salary statement.</p>
+                                )}
+                                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs font-black">
+                                  <span>Total deductions</span><span className="text-rose-600 dark:text-rose-400">{money(deductions)}</span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Total Deductions</p>
-                              <p className="text-sm font-black mt-0.5 text-rose-600 dark:text-rose-400">
-                                -₹{deductions.toLocaleString('en-IN')}
-                              </p>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Gross earnings</p>
+                              <p className="text-sm font-black mt-1">{money(gross)}</p>
                             </div>
-                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Advance Recovery</p>
-                              <p className="text-sm font-black mt-0.5 text-amber-600 dark:text-amber-400">
-                                {advDed > 0 ? `-₹${advDed.toLocaleString('en-IN')}` : '₹0'}
-                              </p>
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Total deductions</p>
+                              <p className="text-sm font-black mt-1 text-rose-600 dark:text-rose-400">{money(deductions)}</p>
+                            </div>
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Employer EPF</p>
+                              <p className="text-sm font-black mt-1">{money((s as any).employerEpf)}</p>
+                              <p className="text-[9px] text-muted-foreground mt-1">Shown separately; not deducted from net pay</p>
+                            </div>
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Employer ESI</p>
+                              <p className="text-sm font-black mt-1">{money((s as any).employerEsi)}</p>
+                              <p className="text-[9px] text-muted-foreground mt-1">Shown separately; not deducted from net pay</p>
                             </div>
                           </div>
                         </div>
