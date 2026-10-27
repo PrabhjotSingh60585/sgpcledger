@@ -50,7 +50,8 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
 
   // Filters
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState<string>('all');
-  const [selectedStatusFilter, setSelectedStatusFilter] = React.useState<string>('all');
+  const [selectedStatusFilter, setSelectedStatusFilter] = React.useState<string>('Registered');
+  const [selectedGroupFilter, setSelectedGroupFilter] = React.useState<string>('all');
   const [selectedDesignationFilter, setSelectedDesignationFilter] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<Set<string>>(new Set());
@@ -88,6 +89,11 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     return Array.from(set).sort();
   }, [authorizedEmployees]);
 
+  // Staff groups available in the authorized scope
+  const uniqueGroups = React.useMemo(() => {
+    return Array.from(new Set(authorizedEmployees.map((emp) => String(emp.groupId || '').trim()).filter(Boolean))).sort();
+  }, [authorizedEmployees]);
+
   // Filtered employees
   const filteredEmployees = React.useMemo(() => {
     return authorizedEmployees.filter((emp) => {
@@ -96,13 +102,14 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
         if (emp.branchId !== selectedBranchFilter) return false;
       }
 
-      // Status filter
-      if (selectedStatusFilter !== 'all') {
-        const status = emp.signupStatus || (emp.userId ? 'Registered' : 'Not Registered');
-        if (selectedStatusFilter === 'Registered' && status !== 'Registered') return false;
-        if (selectedStatusFilter === 'Not Registered' && status !== 'Not Registered') return false;
-        if (selectedStatusFilter === 'Inactive' && emp.status !== 'Inactive') return false;
-      }
+      // Status filter. The default roster contains only active staff with an account link.
+      const status = emp.signupStatus || (emp.userId ? 'Registered' : 'Not Registered');
+      if (selectedStatusFilter === 'Registered' && (status !== 'Registered' || !emp.userId || emp.status === 'Inactive')) return false;
+      if (selectedStatusFilter === 'Not Registered' && status !== 'Not Registered') return false;
+      if (selectedStatusFilter === 'Inactive' && emp.status !== 'Inactive') return false;
+
+      // Staff group filter
+      if (selectedGroupFilter !== 'all' && String(emp.groupId || '').trim() !== selectedGroupFilter) return false;
 
       // Designation filter
       if (selectedDesignationFilter !== 'all') {
@@ -121,7 +128,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
 
       return true;
     });
-  }, [authorizedEmployees, selectedBranchFilter, selectedStatusFilter, selectedDesignationFilter, searchQuery]);
+  }, [authorizedEmployees, selectedBranchFilter, selectedStatusFilter, selectedGroupFilter, selectedDesignationFilter, searchQuery]);
 
   // Bulk Selection Toggles
   const handleToggleSelectAll = () => {
@@ -627,7 +634,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
         </DialogHeader>
 
         {/* Filter Toolbar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {/* Branch Filter */}
           {isAdmin ? (
             <div className="space-y-1">
@@ -686,6 +693,22 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
                   <SelectItem key={d} value={d}>
                     {d}
                   </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Staff Group Filter */}
+          <div className="space-y-1">
+            <Label className="text-[10px] font-black uppercase text-muted-foreground">Staff Group</Label>
+            <Select value={selectedGroupFilter} onValueChange={setSelectedGroupFilter}>
+              <SelectTrigger className="h-9 rounded-xl text-xs font-bold bg-slate-50">
+                <SelectValue placeholder="All Staff Groups" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl shadow-xl">
+                <SelectItem value="all">All Staff Groups</SelectItem>
+                {uniqueGroups.map((groupId) => (
+                  <SelectItem key={groupId} value={groupId}>{groupId}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
