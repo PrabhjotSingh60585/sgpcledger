@@ -337,21 +337,7 @@ export default function BranchLoginPage() {
                     Remember Email & Password on this device
                   </label>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="branch-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                    className="border-amber-500/40 data-[state=checked]:bg-amber-500 data-[state=checked]:text-slate-950"
-                  />
-                  <label
-                    htmlFor="branch-trust-device"
-                    className="text-xs font-semibold text-amber-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                  >
-                    <span>🛡️ Trust this device</span>
-                    <span className="text-[10px] text-white/40 font-normal">(Fast bypass & 90-day verification)</span>
-                  </label>
-                </div>
+                
               </div>
 
               <div className="pt-2">
