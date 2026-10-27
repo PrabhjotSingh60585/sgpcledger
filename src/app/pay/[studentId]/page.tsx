@@ -1217,7 +1217,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                                 });
                                 const width = 720;
                                 const padding = 36;
-                                const headerHeight = 188;
+                                const headerHeight = 172;
                                 const qrSize = 520;
                                 const footerHeight = 88;
                                 const canvas = document.createElement('canvas');
@@ -1237,8 +1237,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                                 context.fillText(`Father: ${String(student.fatherName || '—').slice(0, 44)}`, padding, 128);
                                 const classLabel = String(student.className || student.currentClass || student.class || student.classId || '—');
                                 context.fillText(`Class: ${classLabel}${student.section && !classLabel.toLowerCase().endsWith('-' + String(student.section).toLowerCase()) ? '-' + student.section : ''}`, padding, 160);
-                                context.fillText(`Admission No: ${String(student.admissionNo || '—')}`, padding, 190);
-                                const actualQrSize = Math.min(qrSize, width - padding * 2);
+                                                                const actualQrSize = Math.min(qrSize, width - padding * 2);
                                 const qrX = Math.round((width - actualQrSize) / 2);
                                 context.imageSmoothingEnabled = false;
                                 context.drawImage(qrImage, qrX, headerHeight, actualQrSize, actualQrSize);
