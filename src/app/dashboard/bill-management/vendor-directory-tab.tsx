@@ -297,7 +297,7 @@ export function VendorDirectoryTab() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="h-11 w-11 rounded-2xl bg-primary/10 text-primary font-black text-lg flex items-center justify-center shadow-inner uppercase shrink-0">
-                        {vendor.name.charAt(0)}
+                        {String(vendor?.name ?? '').trim().charAt(0) || 'V'}
                       </div>
                       <div>
                         <CardTitle className="text-base font-black tracking-tight text-foreground line-clamp-1 group-hover:text-primary transition-colors">
