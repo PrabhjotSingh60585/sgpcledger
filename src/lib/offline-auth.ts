@@ -81,7 +81,6 @@ export async function cacheOfflineUserCredentials(email: string, password: strin
     };
 
     localStorage.setItem(OFFLINE_CREDENTIALS_KEY, JSON.stringify(usersMap));
-    setActiveOfflineSession(safeProfile);
   } catch (err) {
     console.warn('Failed to cache offline credentials:', err);
   }
@@ -194,35 +193,6 @@ export function getCachedOfflineUsers(): Array<{ email: string; name?: string; r
       name: u.profile.displayName || u.profile.name || u.email,
       role: u.profile.role || 'user',
     }));
-    // Seed canonical accounts if not already cached
-    if (!list.some(u => u.email === 'prabhjotsinghmusic@gmail.com')) {
-      list.unshift({
-        email: 'prabhjotsinghmusic@gmail.com',
-        name: 'Prabhjot Singh (Super Admin)',
-        role: 'superadmin',
-      });
-    }
-    if (!list.some(u => u.email === 'iadesgpc@gmail.com')) {
-      list.push({
-        email: 'iadesgpc@gmail.com',
-        name: 'Central Admin (Internal Auditor)',
-        role: 'admin',
-      });
-    }
-    if (!list.some(u => u.email === 'secretaryeducationsgpc@gmail.com')) {
-      list.push({
-        email: 'secretaryeducationsgpc@gmail.com',
-        name: 'Secretary (Education Directorate)',
-        role: 'executive',
-      });
-    }
-    if (!list.some(u => u.email === 'babaajapalsingh@gmail.com')) {
-      list.push({
-        email: 'babaajapalsingh@gmail.com',
-        name: 'Baba Ajapal Singh Branch Desk',
-        role: 'branch',
-      });
-    }
     return list;
   } catch {
     return [];
