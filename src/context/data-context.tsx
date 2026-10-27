@@ -895,6 +895,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         linkedStaffEmployee?.employeeId,
         linkedStaffEmployee?.staffId,
         linkedStaffEmployee?.biometricId,
+        linkedStaffEmployee?.userId,
+        user.uid,
+        currentUserProfile?.email,
+        user.email,
+        (linkedStaffEmployee as any)?.officialEmail,
+        (linkedStaffEmployee as any)?.personalEmail,
       ].map((value) => String(value || '').trim()).filter(Boolean))).slice(0, 30);
       if (staffIdentifiers.length > 1) {
         return query(collection(db, 'salaries'), where('employeeId', 'in', staffIdentifiers));
@@ -903,7 +909,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
     if (!branchRootId) return null;
     return query(collection(db, 'salaries'), where('branchId', '==', branchRootId));
-  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserRole, user, linkedStaffEmployeeId, currentUserProfile?.employeeId, linkedStaffEmployee?.employeeId, linkedStaffEmployee?.staffId, linkedStaffEmployee?.biometricId]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserRole, user, linkedStaffEmployeeId, currentUserProfile?.employeeId, currentUserProfile?.email, linkedStaffEmployee?.employeeId, linkedStaffEmployee?.staffId, linkedStaffEmployee?.biometricId, linkedStaffEmployee?.userId]));
   const salaries = React.useMemo(() => salariesData, [salariesData]);
 
   const { data: salaryStructures } = useCollection<SalaryStructure>(useMemoFirebase(() => {
