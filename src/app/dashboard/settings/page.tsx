@@ -822,11 +822,13 @@ export default function SettingsPage() {
             <p className="text-xs text-muted-foreground">Customize navigation, colors, typography and performance.</p>
           </div>
         </div>
-        <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-2">
-          <div className="min-w-0"><ShortcutsCard /></div>
-          <div className="min-w-0"><ColorThemeCard /></div>
-          <div className="min-w-0"><TypographyCard /></div>
-          <div className="min-w-0"><ExperienceCard /></div>
+        {/* Use balanced columns instead of a row-based grid: cards have different heights,
+            and grid rows otherwise leave large empty gaps beside shorter cards. */}
+        <div className="columns-1 gap-5 2xl:columns-2">
+          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ShortcutsCard /></div>
+          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ColorThemeCard /></div>
+          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><TypographyCard /></div>
+          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ExperienceCard /></div>
         </div>
       </section>
 
@@ -882,9 +884,11 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         )}
-        <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-2">
-          <div className="min-w-0"><BranchExecutiveOverrideCard /></div>
-          <div className="min-w-0"><CacheOptimizationCard /></div>
+        {/* Independent card flow prevents a short maintenance card from reserving
+            an entire grid row beside a taller policy card. */}
+        <div className="columns-1 gap-5 2xl:columns-2">
+          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><BranchExecutiveOverrideCard /></div>
+          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><CacheOptimizationCard /></div>
         </div>
       </section>
     </div>
