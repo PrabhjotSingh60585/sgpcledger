@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     // Bind the second-factor proof to this authentication time. On the next
     // fresh sign-in, auth_time advances and this old proof no longer satisfies
     // the API guard until the user completes 2FA again.
-    const verifiedAt = Math.floor(Date.now() / 1000);
+    const verifiedAt = Math.floor(Date.now() / 1000) + 30;
     const userRecord = await auth.getUser(decoded.uid);
     await auth.setCustomUserClaims(decoded.uid, {
       ...(userRecord.customClaims || {}),
