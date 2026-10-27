@@ -732,31 +732,33 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     try {
       // Create a pending session before leaving for the UPI app so trusted
       // bank notifications can match this exact student, amount and fee-head split.
-      const sessionRef = await addDoc(collection(db, 'online_fee_payments'), {
-        studentId: student.id,
-        studentName: student.name || 'Student',
-        admissionNo: student.admissionNo || '',
-        branchId: student.branchId || '',
-        amount: numAmount,
-        feeHeads: calculatedFeeHeads,
-        utrNumber: '',
-        payerName: payerName.trim() || student.fatherName || 'Parent / Guardian',
-        payerPhone: payerPhone.trim(),
-        paymentDate: new Date().toISOString().split('T')[0],
-        status: 'pending',
-        gateway: 'sgpc',
-        createdAt: new Date().toISOString(),
-        period: period || 'Current Cycle',
-        narration: `SGPC UPI intent started for ${student.name || 'Student'}; awaiting trusted bank confirmation.`,
+      const sessionResponse = await fetch('/api/auth/student-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({
+          action: 'create-payment-session',
+          studentId: student.id,
+          amount: numAmount,
+          gateway: 'sgpc',
+          feeHeads: calculatedFeeHeads,
+          payerName,
+          payerPhone,
+          period,
+        }),
       });
-      setPendingPaymentId(sessionRef.id);
+      const sessionData = await sessionResponse.json().catch(() => ({}));
+      if (!sessionResponse.ok || !sessionData.success || !sessionData.paymentId) {
+        throw new Error(sessionData.error || 'Secure payment tracking could not be initialized.');
+      }
+      setPendingPaymentId(String(sessionData.paymentId));
       setReceiptInfo(null);
       setSubmitted(false);
       // Open the UPI app only after the pending session exists.
       window.location.href = sgpcUpiLink;
     } catch (err) {
       console.error('Could not create pending UPI payment session:', err);
-      alert('Could not start secure payment tracking. Please try again.');
+      alert(err instanceof Error ? err.message : 'Could not start secure payment tracking. Please try again.');
     }
   };
 
