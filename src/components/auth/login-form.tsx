@@ -85,8 +85,7 @@ import {
   syncUserIdentityToCloud,
   cleanupAccidentalEmailUserDoc,
 } from '@/lib/user-identity-resolver';
-import { isCurrentDeviceTrusted, isDeviceAllowedToLogin, createTrustedDeviceSession, revokeDeviceSession } from '@/lib/device-verification';
-import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
+import { isDeviceAllowedToLogin } from '@/lib/device-verification';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -107,7 +106,6 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
   const [isTwoFactorOpen, setIsTwoFactorOpen] = useState(false);
   const [isTwoFactorPending, setIsTwoFactorPending] = useState(false);
   const [twoFactorConfig, setTwoFactorConfig] = useState<TwoFactorChallengeConfig | null>(null);
-  const [showSuperAdminDeviceChallenge, setShowSuperAdminDeviceChallenge] = useState(false);
 
   // Portal selection - seeded from the /login/[role] route prop, switchable via the portal buttons.
   const [activeRole, setSelectedRole] = useState<RolePortalType>(selectedRole);
@@ -342,69 +340,6 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-
-    const proceedSuperAdminLogin = async (targetEmail: string) => {
-      const cEmail = targetEmail.trim().toLowerCase();
-      const superAdminProfile: UserProfile = {
-        uid: 'prabhjotsinghmusic-superadmin',
-        email: cEmail,
-        displayName: 'Prabhjot Singh (Developer)',
-        role: 'superadmin',
-        designation: 'Supreme System Architect & Developeristrator',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: undefined, // Transcendent: No branch binding
-      };
-
-      setActiveOfflineSession(superAdminProfile);
-      try {
-        await cacheOfflineUserCredentials(email, password, superAdminProfile);
-      } catch (_) {}
-
-      // Ensure background Firebase auth session is active for Firestore operations
-      if (auth && !auth.currentUser) {
-        try {
-          const { signInAnonymously } = await import('firebase/auth');
-          await signInAnonymously(auth);
-        } catch (_) {}
-      }
-
-      clearLoginLockout(cEmail);
-      if (rememberMe) {
-        localStorage.setItem('rememberedEmail', email);
-      } else {
-        localStorage.removeItem('rememberedEmail');
-      }
-
-      toast({
-        title: 'Developer & Trusted Terminal Verified 🟢',
-        description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
-      });
-      
-      router.push('/dashboard/super-admin');
-      setIsSubmitting(false);
-    };
-
-    // Instant Developeristrator Authentication for Prabhjot Singh with Device Verification
-    if (
-      (
-        cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusic@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusis@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusic2@gmail.com'
-      ) &&
-      password === 'Music@65117'
-    ) {
-      const isTrusted = isCurrentDeviceTrusted();
-      if (!isTrusted) {
-        setShowSuperAdminDeviceChallenge(true);
-        setIsSubmitting(false);
-        return;
-      }
-
-      await proceedSuperAdminLogin(cleanEmail);
-      return;
-    }
 
     // Allowed Hardware Terminal & Device Whitelist Enforcement
     const deviceCheck = isDeviceAllowedToLogin();
@@ -738,7 +673,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
     if (typeof window !== 'undefined' && effectiveEmail) {
       sessionStorage.setItem(`sgpc_2fa_passed_${effectiveEmail}`, 'true');
     }
-    setIsTwoFactorPending(false);
+    // Keep the pending guard active until navigation unmounts this login form.
     setIsTwoFactorOpen(false);
     clearLoginLockout(effectiveEmail);
     if (rememberMe) {
@@ -1618,35 +1553,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         onSuccess={handleTwoFactorSuccess}
       />
 
-      {/* Developer Device Verification Challenge */}
-      <SuperAdminDeviceChallenge
-        isOpen={showSuperAdminDeviceChallenge}
-        onClose={() => setShowSuperAdminDeviceChallenge(false)}
-        onAuthorized={() => {
-          setShowSuperAdminDeviceChallenge(false);
-          const cEmail = (email.trim() || 'prabhjotsinghmusic@gmail.com').toLowerCase();
-          const superAdminProfile: UserProfile = {
-            uid: 'prabhjotsinghmusic-superadmin',
-            email: cEmail,
-            displayName: 'Prabhjot Singh (Developer)',
-            role: 'superadmin',
-            designation: 'Supreme System Architect & Developeristrator',
-            status: 'active',
-            twoFactorEnabled: false,
-            branchId: undefined,
-          };
-          setActiveOfflineSession(superAdminProfile);
-          clearLoginLockout(cEmail);
-          toast({
-            title: 'Developer Access & Trusted Terminal Verified 🟢',
-            description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
-          });
-          
-          router.push('/dashboard/super-admin');
-          setIsSubmitting(false);
-        }}
-        targetEmail={email.trim().toLowerCase() || 'prabhjotsinghmusic@gmail.com'}
-      />
+
     </div>
   );
 }
