@@ -419,7 +419,7 @@ export function BillManagementClient() {
                                                 <AccordionTrigger className="hover:no-underline py-6">
                                                     <div className="flex items-center gap-4">
                                                         <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary text-xl shadow-inner">
-                                                            {getEntityName(partyId).charAt(0)}
+                                                            {String(getEntityName(partyId) ?? '').trim().charAt(0) || 'V'}
                                                         </div>
                                                         <div className="text-left">
                                                             <p className="font-black text-sm uppercase tracking-tight">{getEntityName(partyId)}</p>
