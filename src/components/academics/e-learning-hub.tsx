@@ -68,6 +68,7 @@ import {
   LearningGroupTier,
 } from '@/lib/types';
 import { LearningGroupsManager } from '@/components/academics/learning-groups-manager';
+import { AcademicExportDropdown } from '@/components/academics/academic-export-dialog';
 import { useAuth } from '@/firebase/provider';
 import { generateFirebaseAIJson, generateFirebaseAIText } from '@/lib/firebase-ai';
 
@@ -1081,6 +1082,20 @@ export function ELearningChapterHub() {
                 <Printer className="h-4 w-4" />
                 <span>Print</span>
               </Button>
+
+              <AcademicExportDropdown
+                classNameTitle={selectedClass}
+                subjectName={selectedSubject}
+                chapterNumber={activeChapter.number}
+                chapterTitle={activeChapter.title}
+                punjabiTitle={activeChapter.punjabiTitle}
+                selectedGroupTier={selectedGroupTier}
+                activeSection={activeSection}
+                bundle={bundle}
+                label="Download PDF / Excel"
+                buttonVariant="outline"
+                className="h-9 rounded-xl border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300"
+              />
             </div>
 
             {/* Learning Group & Difficulty Mode Selector inside Workspace */}
@@ -1205,13 +1220,27 @@ export function ELearningChapterHub() {
                         </p>
                       </div>
 
-                      <Button
-                        onClick={() => setIsLearningGroupsManagerOpen(true)}
-                        className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5 shadow-sm"
-                      >
-                        <Users className="h-4 w-4" />
-                        <span>Manage Cohorts &amp; Remedial</span>
-                      </Button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <AcademicExportDropdown
+                          classNameTitle={selectedClass}
+                          subjectName={selectedSubject}
+                          chapterNumber={activeChapter.number}
+                          chapterTitle={activeChapter.title}
+                          punjabiTitle={activeChapter.punjabiTitle}
+                          selectedGroupTier={selectedGroupTier}
+                          activeSection="remedial"
+                          bundle={bundle}
+                          label="Export Remedial"
+                          buttonSize="sm"
+                        />
+                        <Button
+                          onClick={() => setIsLearningGroupsManagerOpen(true)}
+                          className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5 shadow-sm"
+                        >
+                          <Users className="h-4 w-4" />
+                          <span>Manage Cohorts &amp; Remedial</span>
+                        </Button>
+                      </div>
                     </div>
 
                     {/* 3 Tier Summary Cards */}
@@ -1292,11 +1321,32 @@ export function ELearningChapterHub() {
               {activeSection === 'overview' && (
                 <div className="space-y-6">
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <BookOpen className="h-5 w-5 text-indigo-600" />
+                          Chapter Overview &amp; Learning Objectives
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Curriculum unit syllabus context and prescribed learning goals.
+                        </p>
+                      </div>
+
+                      <AcademicExportDropdown
+                        classNameTitle={selectedClass}
+                        subjectName={selectedSubject}
+                        chapterNumber={activeChapter.number}
+                        chapterTitle={activeChapter.title}
+                        punjabiTitle={activeChapter.punjabiTitle}
+                        selectedGroupTier={selectedGroupTier}
+                        activeSection="overview"
+                        bundle={bundle}
+                        label="Export Slide / Tab"
+                        buttonSize="sm"
+                      />
+                    </div>
+
                     <div>
-                      <h3 className="text-lg font-black text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-                        <BookOpen className="h-5 w-5 text-indigo-600" />
-                        Chapter Overview &amp; Learning Objectives
-                      </h3>
                       <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
                         {bundle.summary.summaryText}
                       </p>
@@ -1366,14 +1416,28 @@ export function ELearningChapterHub() {
                         </p>
                       </div>
 
-                      {isTeacherOrAdmin && (
-                        <Button
-                          onClick={() => setIsVideoAddDialogOpen(true)}
-                          className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
-                        >
-                          <Plus className="h-4 w-4" /> Link Video
-                        </Button>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <AcademicExportDropdown
+                          classNameTitle={selectedClass}
+                          subjectName={selectedSubject}
+                          chapterNumber={activeChapter.number}
+                          chapterTitle={activeChapter.title}
+                          punjabiTitle={activeChapter.punjabiTitle}
+                          selectedGroupTier={selectedGroupTier}
+                          activeSection="videos"
+                          bundle={bundle}
+                          label="Export Videos"
+                          buttonSize="sm"
+                        />
+                        {isTeacherOrAdmin && (
+                          <Button
+                            onClick={() => setIsVideoAddDialogOpen(true)}
+                            className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
+                          >
+                            <Plus className="h-4 w-4" /> Link Video
+                          </Button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Embedded Player */}
@@ -1482,11 +1546,32 @@ export function ELearningChapterHub() {
                       </div>
                     </Card>
                   )}
+
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <Layers className="h-5 w-5 text-indigo-600" />
-                      Classwork &amp; Notebook Topics
-                    </h3>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <Layers className="h-5 w-5 text-indigo-600" />
+                          Classwork &amp; Notebook Topics
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Comprehensive lecture notes, critical formulas, and exam focus topics.
+                        </p>
+                      </div>
+
+                      <AcademicExportDropdown
+                        classNameTitle={selectedClass}
+                        subjectName={selectedSubject}
+                        chapterNumber={activeChapter.number}
+                        chapterTitle={activeChapter.title}
+                        punjabiTitle={activeChapter.punjabiTitle}
+                        selectedGroupTier={selectedGroupTier}
+                        activeSection="notes"
+                        bundle={bundle}
+                        label="Export Notes"
+                        buttonSize="sm"
+                      />
+                    </div>
 
                     <div className="space-y-3">
                       {bundle.notebookWork.map((nb) => (
@@ -1527,19 +1612,33 @@ export function ELearningChapterHub() {
                         </p>
                       </div>
 
-                      {selectedGroupTier !== 'All' && (
-                        <Badge
-                          className={`font-black text-[10px] uppercase tracking-wider py-1 px-3 ${
-                            selectedGroupTier === 'Beginner'
-                              ? 'bg-emerald-600 text-white'
-                              : selectedGroupTier === 'Advanced'
-                              ? 'bg-purple-600 text-white'
-                              : 'bg-sky-600 text-white'
-                          }`}
-                        >
-                          Adapted for {selectedGroupTier} Tier ({selectedGroupTier === 'Beginner' ? 'Foundation Mode' : selectedGroupTier === 'Advanced' ? 'HOTS Mode' : 'Standard Mode'})
-                        </Badge>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <AcademicExportDropdown
+                          classNameTitle={selectedClass}
+                          subjectName={selectedSubject}
+                          chapterNumber={activeChapter.number}
+                          chapterTitle={activeChapter.title}
+                          punjabiTitle={activeChapter.punjabiTitle}
+                          selectedGroupTier={selectedGroupTier}
+                          activeSection="textbook"
+                          bundle={bundle}
+                          label="Export Exercises"
+                          buttonSize="sm"
+                        />
+                        {selectedGroupTier !== 'All' && (
+                          <Badge
+                            className={`font-black text-[10px] uppercase tracking-wider py-1 px-3 ${
+                              selectedGroupTier === 'Beginner'
+                                ? 'bg-emerald-600 text-white'
+                                : selectedGroupTier === 'Advanced'
+                                ? 'bg-purple-600 text-white'
+                                : 'bg-sky-600 text-white'
+                            }`}
+                          >
+                            Adapted for {selectedGroupTier} Tier ({selectedGroupTier === 'Beginner' ? 'Foundation Mode' : selectedGroupTier === 'Advanced' ? 'HOTS Mode' : 'Standard Mode'})
+                          </Badge>
+                        )}
+                      </div>
                     </div>
 
                     {selectedGroupTier === 'Beginner' && (
@@ -1602,19 +1701,33 @@ export function ELearningChapterHub() {
                         <Download className="h-5 w-5 text-indigo-600" />
                         Printable Practice Worksheets
                       </h3>
-                      {isTeacherOrAdmin && (
-                        <Button
-                          onClick={() => {
-                            setCreatorDifficulty(
-                              selectedGroupTier === 'Beginner' ? 'Foundation' : selectedGroupTier === 'Advanced' ? 'Advanced' : 'Standard'
-                            );
-                            setIsCreatorOpen(true);
-                          }}
-                          className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
-                        >
-                          <Plus className="h-4 w-4" /> New Worksheet
-                        </Button>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <AcademicExportDropdown
+                          classNameTitle={selectedClass}
+                          subjectName={selectedSubject}
+                          chapterNumber={activeChapter.number}
+                          chapterTitle={activeChapter.title}
+                          punjabiTitle={activeChapter.punjabiTitle}
+                          selectedGroupTier={selectedGroupTier}
+                          activeSection="worksheets"
+                          bundle={bundle}
+                          label="Export Worksheets"
+                          buttonSize="sm"
+                        />
+                        {isTeacherOrAdmin && (
+                          <Button
+                            onClick={() => {
+                              setCreatorDifficulty(
+                                selectedGroupTier === 'Beginner' ? 'Foundation' : selectedGroupTier === 'Advanced' ? 'Advanced' : 'Standard'
+                              );
+                              setIsCreatorOpen(true);
+                            }}
+                            className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
+                          >
+                            <Plus className="h-4 w-4" /> New Worksheet
+                          </Button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="space-y-3">
@@ -1654,13 +1767,30 @@ export function ELearningChapterHub() {
               {activeSection === 'quiz' && (
                 <div className="space-y-6">
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <TrendingUp className="h-5 w-5 text-indigo-600" />
-                      Adaptive Practice &amp; Assessment Engine
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Scaffolding complexity dynamically: Foundation, Standard, and Advanced levels.
-                    </p>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <TrendingUp className="h-5 w-5 text-indigo-600" />
+                          Adaptive Practice &amp; Assessment Engine
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Scaffolding complexity dynamically: Foundation, Standard, and Advanced levels.
+                        </p>
+                      </div>
+
+                      <AcademicExportDropdown
+                        classNameTitle={selectedClass}
+                        subjectName={selectedSubject}
+                        chapterNumber={activeChapter.number}
+                        chapterTitle={activeChapter.title}
+                        punjabiTitle={activeChapter.punjabiTitle}
+                        selectedGroupTier={selectedGroupTier}
+                        activeSection="quiz"
+                        bundle={bundle}
+                        label="Export Quizzes"
+                        buttonSize="sm"
+                      />
+                    </div>
 
                     <div className="space-y-4">
                       {(bundle.adaptiveQuestions || []).map((q, idx) => {
@@ -1742,13 +1872,30 @@ export function ELearningChapterHub() {
               {activeSection === 'mastery' && (
                 <div className="space-y-6">
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <BrainCircuit className="h-5 w-5 text-indigo-600" />
-                      AI Concept Mastery Map
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Live mastery tracking based on quizzes, assignments, and test evidence.
-                    </p>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <BrainCircuit className="h-5 w-5 text-indigo-600" />
+                          AI Concept Mastery Map
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Live mastery tracking based on quizzes, assignments, and test evidence.
+                        </p>
+                      </div>
+
+                      <AcademicExportDropdown
+                        classNameTitle={selectedClass}
+                        subjectName={selectedSubject}
+                        chapterNumber={activeChapter.number}
+                        chapterTitle={activeChapter.title}
+                        punjabiTitle={activeChapter.punjabiTitle}
+                        selectedGroupTier={selectedGroupTier}
+                        activeSection="mastery"
+                        bundle={bundle}
+                        label="Export Mastery"
+                        buttonSize="sm"
+                      />
+                    </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {(bundle.masteryMap || []).map((m) => {
@@ -1793,10 +1940,30 @@ export function ELearningChapterHub() {
               {activeSection === 'revision' && (
                 <div className="space-y-6">
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                      <Calendar className="h-5 w-5 text-indigo-600" />
-                      Personalized Revision Schedule
-                    </h3>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <Calendar className="h-5 w-5 text-indigo-600" />
+                          Personalized Revision Schedule
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Targeted retention drills organized by urgency priority.
+                        </p>
+                      </div>
+
+                      <AcademicExportDropdown
+                        classNameTitle={selectedClass}
+                        subjectName={selectedSubject}
+                        chapterNumber={activeChapter.number}
+                        chapterTitle={activeChapter.title}
+                        punjabiTitle={activeChapter.punjabiTitle}
+                        selectedGroupTier={selectedGroupTier}
+                        activeSection="revision"
+                        bundle={bundle}
+                        label="Export Revision"
+                        buttonSize="sm"
+                      />
+                    </div>
 
                     <div className="space-y-3">
                       {(bundle.revisionSchedule || []).map((rev) => (
@@ -1831,14 +1998,34 @@ export function ELearningChapterHub() {
               {activeSection === 'alignment' && (
                 <div className="space-y-6">
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <FileCheck2 className="h-5 w-5 text-indigo-600" />
-                        Textbook &amp; Syllabus Alignment Audit
-                      </h3>
-                      <Badge className="bg-emerald-600 text-white text-xs px-3 py-1 font-bold">
-                        Alignment Score: {bundle.alignmentReport?.overallScore || 96}%
-                      </Badge>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <FileCheck2 className="h-5 w-5 text-indigo-600" />
+                          Textbook &amp; Syllabus Alignment Audit
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Verified match between SGPC curriculum benchmarks and learning objectives.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge className="bg-emerald-600 text-white text-xs px-3 py-1 font-bold">
+                          Alignment Score: {bundle.alignmentReport?.overallScore || 96}%
+                        </Badge>
+                        <AcademicExportDropdown
+                          classNameTitle={selectedClass}
+                          subjectName={selectedSubject}
+                          chapterNumber={activeChapter.number}
+                          chapterTitle={activeChapter.title}
+                          punjabiTitle={activeChapter.punjabiTitle}
+                          selectedGroupTier={selectedGroupTier}
+                          activeSection="alignment"
+                          bundle={bundle}
+                          label="Export Audit"
+                          buttonSize="sm"
+                        />
+                      </div>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 space-y-2">
