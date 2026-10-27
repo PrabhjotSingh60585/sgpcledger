@@ -36,8 +36,8 @@ function generateUpiLink(vpa: string, name: string, amount: number, note: string
   return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
 }
 
-function formatClassRemark(student: { name?: unknown; fatherName?: unknown; className?: unknown; currentClass?: unknown; class?: unknown; section?: unknown }) {
-  const rawClass = String(student.className || student.currentClass || student.class || '').trim();
+function formatClassRemark(student: { name?: unknown; fatherName?: unknown; className?: unknown; currentClass?: unknown; class?: unknown; classId?: unknown; section?: unknown; admissionNo?: unknown }) {
+  const rawClass = String(student.className || student.currentClass || student.class || student.classId || '').trim();
   const className = rawClass.replace(/^class\s*/i, '').trim();
   const section = String(student.section || '').trim();
   let classSection = className;
@@ -48,7 +48,9 @@ function formatClassRemark(student: { name?: unknown; fatherName?: unknown; clas
   }
   const studentName = String(student.name || '').replace(/\s+/g, ' ').trim();
   const fatherName = String(student.fatherName || '').replace(/\s+/g, ' ').trim();
-  return ('Name- ' + studentName + ' S/D of ' + fatherName + ' Class- ' + classSection)
+  const admissionNo = String(student.admissionNo || '').replace(/\s+/g, ' ').trim();
+  // Keep actual student identity in the UPI payment note. Use spaces, not plus signs.
+  return ('Student ' + studentName + ' Father ' + fatherName + ' Class ' + classSection + (admissionNo ? ' Adm ' + admissionNo : ''))
     .replace(/\s+/g, ' ').trim().slice(0, 80);
 }
 
