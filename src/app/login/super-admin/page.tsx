@@ -12,22 +12,18 @@ import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
-import { cacheOfflineUserCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
-import { isCurrentDeviceTrusted } from '@/lib/device-verification';
-import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
+import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
-
-// Super Admin credentials — hardcoded for developer-level access
-const SUPER_ADMIN_EMAIL = 'prabhjotsinghmusic@gmail.com';
-const SUPER_ADMIN_PASSWORD = 'Music@65117';
 
 export default function SuperAdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
-  const [trustDevice, setTrustDevice] = useState(true);
+  const [isTwoFactorOpen, setIsTwoFactorOpen] = useState(false);
+  const [isTwoFactorPending, setIsTwoFactorPending] = useState(false);
+  const [twoFactorConfig, setTwoFactorConfig] = useState<TwoFactorChallengeConfig | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeviceChallenge, setShowDeviceChallenge] = useState(false);
@@ -42,42 +38,43 @@ export default function SuperAdminLoginPage() {
     const remembered = loadRememberedCredentials('super-admin');
     if (remembered.email) {
       setEmail(remembered.email);
-      if (remembered.password) {
-        setPassword(remembered.password);
-      }
-      setTrustDevice(remembered.trustDevice);
+      // Email only is remembered; the browser password manager handles passwords.
     }
   }, []);
 
-  // If super admin already logged in, redirect directly to super admin dashboard
+  // Existing Firebase sessions must pass the configured second factor before redirect.
   useEffect(() => {
     let active = true;
     const check = async () => {
-      if (!loading && user) {
-        try {
-          // Check hardcoded super admin
-          if ((user.email || '').toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
-            router.push('/dashboard/super-admin');
-            return;
-          }
-          // Check Firestore role
-          const snap = await getDoc(doc(firestore, 'users', user.uid));
-          if (!active) return;
-          if (snap.exists()) {
-            const role = snap.data()?.role;
-            if (role === 'superadmin' || role === 'super-admin') {
-              router.push('/dashboard/super-admin');
-            } else {
-              await import('firebase/auth').then(({ signOut }) => signOut(auth!));
-              toast({ variant: 'destructive', title: 'Access Denied', description: 'This portal is restricted to Developer accounts only.' });
-            }
-          }
-        } catch (_) {}
+      if (loading || !user || isTwoFactorPending) return;
+      try {
+        const snap = await getDoc(doc(firestore, 'users', user.uid));
+        if (!active) return;
+        if (!snap.exists() || !['superadmin', 'super-admin'].includes(String(snap.data()?.role || '').toLowerCase())) {
+          await import('firebase/auth').then(({ signOut }) => signOut(auth!));
+          toast({ variant: 'destructive', title: 'Access Denied', description: 'This portal is restricted to registered Developer accounts only.' });
+          return;
+        }
+        const profile = snap.data() as UserProfile;
+        if (profile.twoFactorEnabled) {
+          setTwoFactorConfig({
+            email: user.email || profile.email || '',
+            method: profile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+            totpSecret: profile.twoFactorSecret,
+          });
+          setIsTwoFactorPending(true);
+          setIsTwoFactorOpen(true);
+          return;
+        }
+        router.push('/dashboard/super-admin');
+      } catch (_) {
+        // Fail closed: do not redirect if the Developer profile cannot be verified.
       }
     };
     check();
     return () => { active = false; };
-  }, [user, loading, router, auth, toast]);
+  }, [user, loading, router, auth, toast, isTwoFactorPending]);
+
 
   useEffect(() => {
     if (email) setLockoutStatus(getLoginLockoutStatus(email));
@@ -91,43 +88,6 @@ export default function SuperAdminLoginPage() {
 
   const formatTimer = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
-  const proceedSuperAdminLogin = async () => {
-    const cleanEmail = (email.trim() || SUPER_ADMIN_EMAIL).toLowerCase();
-    const superAdminProfile: UserProfile = {
-      uid: 'prabhjotsinghmusic-superadmin',
-      email: cleanEmail,
-      displayName: 'Prabhjot Singh (Developer)',
-      role: 'superadmin',
-      designation: 'System Developer & Platform Architect',
-      status: 'active',
-      twoFactorEnabled: false,
-      branchId: undefined,
-    };
-
-    setActiveOfflineSession(superAdminProfile);
-    try { await cacheOfflineUserCredentials(cleanEmail, password, superAdminProfile); } catch (_) {}
-
-    // Ensure Firebase session for Firestore access
-    if (auth && !auth.currentUser) {
-      try {
-        const { signInAnonymously } = await import('firebase/auth');
-        await signInAnonymously(auth);
-      } catch (_) {}
-    }
-
-    clearLoginLockout(cleanEmail);
-    handleRememberMeAndDeviceTrust({
-      portalKey: 'super-admin',
-      email: cleanEmail,
-      password: password || SUPER_ADMIN_PASSWORD,
-      rememberMe,
-      trustDevice,
-    });
-    toast({ title: '🟢 Root Access & Trusted Terminal Verified', description: 'Welcome, Prabhjot Singh. Supreme institutional governance clearance activated.' });
-    router.push('/dashboard/super-admin');
-    setIsSubmitting(false);
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
@@ -137,27 +97,6 @@ export default function SuperAdminLoginPage() {
       return;
     }
     setIsSubmitting(true);
-
-    // Super Admin hardcoded root-level bypass with hardware device verification
-    if (
-      (
-        cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
-        cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase() ||
-        cleanEmail === 'prabhjotsinghmusis@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusic2@gmail.com'
-      ) &&
-      password === SUPER_ADMIN_PASSWORD
-    ) {
-      const isTrusted = isCurrentDeviceTrusted();
-      if (!isTrusted) {
-        setShowDeviceChallenge(true);
-        setIsSubmitting(false);
-        return;
-      }
-
-      await proceedSuperAdminLogin();
-      return;
-    }
 
     // Try Firebase auth for Firestore-registered super admins
     if (auth) {
@@ -170,15 +109,20 @@ export default function SuperAdminLoginPage() {
           if (snap.exists()) profile = snap.data();
         }
         if (profile && (profile.role === 'superadmin' || profile.role === 'super-admin')) {
-          const isTrusted = isCurrentDeviceTrusted();
-          if (!isTrusted) {
-            setShowDeviceChallenge(true);
+          if (profile.twoFactorEnabled) {
+            setTwoFactorConfig({
+              email: cred.user.email || cleanEmail,
+              method: profile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+              totpSecret: profile.twoFactorSecret,
+            });
+            setIsTwoFactorPending(true);
+            setIsTwoFactorOpen(true);
             setIsSubmitting(false);
             return;
           }
 
           clearLoginLockout(cleanEmail);
-          toast({ title: '🟢 Developer Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
+          toast({ title: 'Developer Login Successful', description: `Welcome, ${profile.displayName || cleanEmail}.` });
           router.push('/dashboard/super-admin');
           setIsSubmitting(false);
           return;
@@ -197,7 +141,7 @@ export default function SuperAdminLoginPage() {
 
     const updated = recordFailedLoginAttempt(cleanEmail);
     setLockoutStatus(updated);
-    toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Developer access blocked for 15 minutes.' : `Invalid root credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
+    toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Developer access blocked for 15 minutes.' : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
     setIsSubmitting(false);
   };
 
@@ -348,15 +292,19 @@ export default function SuperAdminLoginPage() {
         </p>
       </div>
 
-      {/* Hardware Device Authorization Modal */}
-      <SuperAdminDeviceChallenge
-        isOpen={showDeviceChallenge}
-        onClose={() => setShowDeviceChallenge(false)}
-        onAuthorized={() => {
-          setShowDeviceChallenge(false);
-          proceedSuperAdminLogin();
+      <TwoFactorLoginDialog
+        open={isTwoFactorOpen}
+        onOpenChange={setIsTwoFactorOpen}
+        config={twoFactorConfig}
+        onSuccess={() => {
+          setIsTwoFactorOpen(false);
+          setIsTwoFactorPending(false);
+          router.push('/dashboard/super-admin');
         }}
-        targetEmail={email.trim().toLowerCase() || SUPER_ADMIN_EMAIL}
+        onCancel={() => {
+          setIsTwoFactorOpen(false);
+          setIsTwoFactorPending(false);
+        }}
       />
     </div>
   );
