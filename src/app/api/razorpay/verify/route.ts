@@ -46,6 +46,21 @@ export async function POST(request: Request) {
 
     if (!existingPaymentSnap.empty) {
       const existingDoc = existingPaymentSnap.docs[0].data();
+      const duplicateVerification = await verifyRazorpaySignature({
+        orderId,
+        paymentId,
+        signature: signature || '',
+        branchId: String(existingDoc.branchId || ''),
+      });
+      if (!duplicateVerification.isValid ||
+          String(existingDoc.razorpayOrderId || '') !== String(orderId) ||
+          String(existingDoc.studentId || '') !== String(studentId) ||
+          String(existingDoc.branchId || '') !== String(branchId || '')) {
+        return NextResponse.json(
+          { success: false, error: duplicateVerification.reason || 'Payment does not match the existing verified record.' },
+          { status: 409 }
+        );
+      }
       if (existingDoc.receiptId) {
         await recordVerifiedFeeAccountingEvent(db, {
           provider: 'razorpay',
