@@ -342,9 +342,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   }, [computedFeeReport, amount, paymentMode, selectedFeeHeadIds]);
   const applyComputedAmount = () => {
     if (!computedFeeReport?.hasFeeStructure) return;
-    const nextPeriod = `April–${tillMonth} ${new Date().getFullYear()}`;
-    setPeriod(nextPeriod);
-    if (paymentMode === 'full') handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
+    if (paymentMode === 'full') {
+      setPeriod(`Full fiscal year (April–March) ${new Date().getFullYear()}`);
+      handleAmountChange(String(Math.max(0, Math.round((annualFeeReport?.totalBalance || 0) * 100) / 100)));
+    } else {
+      setPeriod(`April–${tillMonth} ${new Date().getFullYear()}`);
+      const selectedDue = (selectedPeriodFeeReport?.heads || []).filter(head => selectedFeeHeadIds.includes(String(head.headId || head.headName))).reduce((sum, head) => sum + Math.max(0, head.balanceAmount), 0);
+      handleAmountChange(String(Math.max(0, Math.round(selectedDue * 100) / 100)));
+    }
   };
 
   useEffect(() => {
