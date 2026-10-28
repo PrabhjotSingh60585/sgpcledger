@@ -320,14 +320,15 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   }, [pendingPaymentId, amount, utrNumber]);
 
   const tillMonthIndex = Math.max(0, FISCAL_MONTHS.indexOf(tillMonth as (typeof FISCAL_MONTHS)[number]));
-  const computedFeeReport = student && feeStructures.length
-    ? buildStudentFeeReport({
-        student,
-        studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
-        feeStructures,
-        monthsElapsed: tillMonthIndex + 1,
-      })
+  const eligibleReceipts = feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified'));
+  const selectedPeriodFeeReport = student && feeStructures.length
+    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, monthsElapsed: tillMonthIndex + 1 })
     : null;
+  const annualFeeReport = student && feeStructures.length
+    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, monthsElapsed: 12 })
+    : null;
+  // Full Fee means the complete fiscal-year balance; Custom Amount uses the selected period.
+  const computedFeeReport = paymentMode === 'full' ? annualFeeReport : selectedPeriodFeeReport;
   const computedAmountDue = computedFeeReport?.totalBalance ?? 0;
   const calculatedFeeHeads = React.useMemo(() => {
     if (!computedFeeReport?.heads?.length) return [];
@@ -414,7 +415,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert('Select at least one fee head for a custom payment.');
       return false;
     }
-    const selectedDue = computedFeeReport?.heads
+    const selectedDue = selectedPeriodFeeReport?.heads
       .filter(head => selectedFeeHeadIds.includes(String(head.headId || head.headName)))
       .reduce((sum, head) => sum + Math.max(0, head.balanceAmount), 0) || 0;
     if (numAmount > selectedDue + 0.009) {
@@ -956,7 +957,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" onClick={() => { setPaymentMode('full'); setSelectedFeeHeadIds([]); if (computedFeeReport?.hasFeeStructure) handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100))); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'full' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
-              <span className="block text-sm font-black text-slate-900">Full Fee</span><span className="block text-xs text-slate-600 mt-1">Pay all outstanding dues: {INR(computedAmountDue)}</span>
+              <span className="block text-sm font-black text-slate-900">Full-Year Fee</span><span className="block text-xs text-slate-600 mt-1">Pay all outstanding annual dues: {INR(annualFeeReport?.totalBalance ?? 0)}</span>
             </button>
             <button type="button" onClick={() => { const ids = (computedFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName)); setPaymentMode('custom'); setSelectedFeeHeadIds(prev => prev.length ? prev : ids); const due = (computedFeeReport?.heads || []).filter(h => (selectedFeeHeadIds.length ? selectedFeeHeadIds : ids).includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0); handleAmountChange(String(Math.round(due * 100) / 100)); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
               <span className="block text-sm font-black text-slate-900">Custom Amount</span><span className="block text-xs text-slate-600 mt-1">Select fee heads and pay a partial amount</span>
