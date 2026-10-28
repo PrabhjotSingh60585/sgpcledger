@@ -15,25 +15,32 @@ Existing draft PR: https://github.com/PrabhjotSingh60585/sgpcledger/pull/28
 - COUPI config changes require an authenticated privileged user (see the gateway config route).
 - `npm run test:payments` covers the payment security helper's mock/unsigned-webhook gating.
 
-## Required Antigravity work before production
+## Implemented on this branch (must still be tested)
 
 1. **Server-derived fee amount and custom-payment rules**
-   - Reuse the same authoritative fee calculation as the student fee ledger (fee structures, approved discounts, fines, verified receipts, and applicable session/month logic).
-   - Accept a custom amount only when it is positive and no greater than the student's current payable balance; preserve intentional partial payments.
-   - Never use client-provided fee-head totals, branch ID, student name, admission number, or balance as the source of truth.
-   - Keep current QR/UPI and screenshot-assisted UTR entry as *claims for reconciliation only*; screenshots/typed UTRs alone must not mark a payment verified.
+   - Added `src/lib/payments/server-fee-validation.ts`, using the existing `calculateStudentFeeSummary` engine with branch-scoped fee structures, fee discounts and student receipts.
+   - Both COUPI and Razorpay order routes now derive the student identity and branch server-side and reject amounts above the computed outstanding balance. Positive partial payments remain supported.
+   - Fee-head allocations are generated server-side and stored on the payment attempt. The Razorpay order route now fails closed if the pending attempt cannot be persisted.
 
 2. **Atomic finalisation**
-   - In one Firestore transaction, re-read the payment attempt, enforce a legal state transition, check the stable receipt ID, create the official receipt at most once, and update the payment attempt to verified.
-   - Reject amount/order/student/branch conflicts and terminal failed/cancelled attempts. Make retry behaviour return the already-created receipt.
-   - After the transaction, call `recordVerifiedFeeAccountingEvent` with server-persisted fee heads. Ensure the event is safely retryable if accounting posting fails after receipt finalisation.
-   - Apply equivalent idempotency and validation to all alternate trusted-bank reconciliation paths, without turning manual UTR entry into proof of payment.
+   - Razorpay verification reads the branch from the stored order before selecting gateway credentials, checks provider capture/order/amount/currency, and atomically creates the stable receipt and updates the payment attempt.
+   - COUPI success callbacks must match the stored payment/order/branch/amount and now atomically create the stable receipt and update the payment attempt.
+   - Both accounting event calls use the stored fee-head allocation and remain outside the Firestore transaction so the accounting event can be retried separately if posting fails.
 
-3. **Payment attempt creation**
-   - Validate the student record and derive branch/admission/name server-side in both COUPI and Razorpay order routes.
-   - Validate amount against the server-calculated outstanding balance and persist the exact amount in paise before the provider can report success.
-   - Do not swallow pending-attempt persistence errors; do not return checkout details unless the attempt was successfully recorded.
+## Remaining Antigravity work before production
+
+1. **Review fee allocation semantics**
+   - Confirm the fee engine's session/month logic and custom fee head rules against real branch data. Validate how discounts and fines should be allocated across receipt items and confirm the fee-head amounts always total exactly to the gateway amount.
+   - Confirm `fee_discounts` is branch-scoped in every branch data configuration and that a missing fee structure is correctly blocked.
+
+2. **Alternate trusted-bank reconciliation**
+   - Audit all bank notification, UTR matching, and screenshot-assisted flows for equivalent idempotency and atomic receipt finalisation.
+   - Screenshots and typed UTRs alone must never mark a payment verified; require an authenticated bank credit or trusted gateway result.
+
+3. **Abuse controls and operational recovery**
    - Add rate limits and bounded request-body validation to public payment endpoints.
+   - Add a reconciliation/retry path for the rare case where receipt finalisation succeeds but accounting event posting fails.
+   - Verify pending payment records cannot be overpaid through multiple simultaneous attempts. Consider reservations/locks or an explicit concurrent-pending policy.
 
 4. **Tests**
    - Unit-test amount, currency, branch, student, order and payment-ID mismatches; missing pending attempts; replayed callbacks; duplicate delivery IDs; two concurrent success callbacks; failed/expired-to-success transitions; and accounting retry.
