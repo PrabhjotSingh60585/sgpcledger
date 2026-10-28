@@ -429,15 +429,18 @@ function BranchExecutiveOverrideCard() {
             </div>
           )}
           <div className="flex flex-col sm:flex-row gap-2">
-            <Input
-              value={totpCode}
-              onChange={(event) => setTotpCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
-              placeholder="Current 6-digit authenticator code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              className="sm:max-w-xs"
-            />
+            {(totpSetup || (currentUserProfile?.twoFactorMethod === 'google_authenticator' && is2FAEnabled)) && (
+              <Input
+                value={totpCode}
+                onChange={(event) => setTotpCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+                placeholder="Enter the current 6-digit app code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                className="sm:max-w-xs"
+                aria-label="Six-digit authenticator verification code"
+              />
+            )}
             {totpSetup ? (
               <Button type="button" onClick={handleEnrollTotp} disabled={totpBusy || totpCode.length !== 6}>
                 {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
