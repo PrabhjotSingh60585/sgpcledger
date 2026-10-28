@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCoupiCredentials, verifyCoupiWebhookSignature } from '@/lib/coupi-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { canAllowUnsignedCoupiWebhook } from '@/lib/payments/payment-security';
 import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
 
 export const dynamic = 'force-dynamic';
@@ -69,11 +70,12 @@ export async function POST(request: Request) {
       // Unsigned callbacks are never accepted in production. For local integration
       // tests only, an explicit opt-in is required and a configured secret always
       // means that a bad signature must be rejected.
-      const allowUnsignedLocalTestWebhook =
-        process.env.NODE_ENV !== 'production' &&
-        creds.testMode &&
-        !creds.webhookSecret &&
-        process.env.COUPI_ALLOW_UNSIGNED_TEST_WEBHOOKS === 'true';
+      const allowUnsignedLocalTestWebhook = canAllowUnsignedCoupiWebhook({
+        nodeEnv: process.env.NODE_ENV,
+        testMode: creds.testMode,
+        hasSecret: Boolean(creds.webhookSecret),
+        explicitOptIn: process.env.COUPI_ALLOW_UNSIGNED_TEST_WEBHOOKS,
+      });
 
       if (allowUnsignedLocalTestWebhook) {
         console.warn('[Coupi Webhook Test Mode]: explicit local unsigned-webhook opt-in is enabled.', {
