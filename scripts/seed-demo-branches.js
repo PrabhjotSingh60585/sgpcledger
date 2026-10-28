@@ -123,15 +123,14 @@ async function main() {
       throw error;
     });
     const existingProfile = existing ? await db.collection('users').doc(existing.uid).get() : null;
-    if (existing && existingProfile?.exists && existingProfile.data()?.demoAccount === true) {
-      results.push({ branchCode: demo.branchCode, status: 'already-seeded; no changes made', uid: existing.uid });
-      continue;
+    if (existing && !(existingProfile?.exists && existingProfile.data()?.demoAccount === true)) {
+      throw new Error(`Refusing to overwrite existing non-demo account ${demo.email}. Resolve manually before rerunning.`);
     }
-    if (existing) throw new Error(`Refusing to overwrite existing non-demo account ${demo.email}. Resolve manually before rerunning.`);
-    results.push({ branchCode: demo.branchCode, email: demo.email, dataMode: demo.withData ? 'sample data' : 'empty', status: apply ? 'created' : 'dry-run' });
+    results.push({ branchCode: demo.branchCode, email: demo.email, dataMode: demo.withData ? 'sample data' : 'empty', status: apply ? (existing ? 'repaired/reseeded' : 'created') : 'dry-run' });
     if (!apply) continue;
 
-    const user = await auth.createUser({ email: demo.email, password, displayName: demo.branchName, emailVerified: true, disabled: false });
+    const user = existing || await auth.createUser({ email: demo.email, password, displayName: demo.branchName, emailVerified: true, disabled: false });
+    if (existing) await auth.updateUser(existing.uid, { password, disabled: false, displayName: demo.branchName });
     const now = new Date().toISOString();
     const profile = {
       uid: user.uid, id: user.uid, name: demo.branchName, displayName: demo.branchName,
@@ -140,7 +139,7 @@ async function main() {
       username: demo.branchCode.toLowerCase(), branchName: demo.branchName, schoolName: demo.branchName,
       branchType: 'School/College', createdAt: now, createdBy: 'demo-seed-script',
       demoAccount: true, demoDataMode: demo.withData ? 'filled' : 'empty',
-      twoFactorEnabled: false, mustChangePassword: true,
+      twoFactorEnabled: false, mustChangePassword: false,
     };
     const branch = {
       id: user.uid, branchId: user.uid, branchCode: demo.branchCode, code: demo.branchCode,
@@ -174,6 +173,21 @@ async function main() {
         }
         if (count) await chunk.commit();
       }
+    }
+    if (!demo.withData) {
+      await db.collection('system_settings').doc(`demo_setup_${user.uid}`).set({
+        branchId: user.uid, demoAccount: true, title: 'Demo Branch Setup Guide',
+        steps: [
+          { step: 1, title: 'Confirm branch profile', description: 'Open Settings/Profile and verify school name, branch code, contact details and academic year.' },
+          { step: 2, title: 'Set up classes', description: 'Create classes and sections before adding students.' },
+          { step: 3, title: 'Add employees and roles', description: 'Create employee records and assign only the duties each staff member needs.' },
+          { step: 4, title: 'Configure fee structures', description: 'Set class-wise fees and concessions before generating student receipts.' },
+          { step: 5, title: 'Configure bank accounts', description: 'Add demo/test accounts first. Do not enter real bank credentials or use live payment gateways for testing.' },
+          { step: 6, title: 'Test approvals', description: 'Create a low-value draft bill and a bill above the approval threshold; verify the expected approval chain.' },
+          { step: 7, title: 'Check reports and isolation', description: 'Run reports and verify this branch can see only its own records.' },
+          { step: 8, title: 'Prepare for go-live', description: 'Remove demo data, verify permissions and backups, and switch payment integrations to production only after approval.' },
+        ], updatedAt: now,
+      }, { merge: true });
     }
     results[results.length - 1].uid = user.uid;
   }
