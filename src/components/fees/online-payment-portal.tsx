@@ -395,7 +395,16 @@ export function OnlinePaymentPortal() {
   }, [students, searchQuery]);
 
   const getPaymentLink = (student: Student, customAmt?: string, customPeriod?: string) => {
-    const origin = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org').replace(/\/+$/, '');
+    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org';
+    const origin = (() => {
+      try {
+        const parsed = new URL(configuredOrigin);
+        if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hostname === 'localhost' || parsed.hostname.endsWith('.localhost') || parsed.hostname === '127.0.0.1' || parsed.hostname.startsWith('127.') || parsed.hostname === '0.0.0.0') return 'https://www.sgpcledger.org';
+        return parsed.origin;
+      } catch {
+        return 'https://www.sgpcledger.org';
+      }
+    })();
     const base = `${origin}/pay/${student.id}`;
     const params = new URLSearchParams();
     const effectiveAmt = customAmt !== undefined ? customAmt : linkAmount;
@@ -645,7 +654,7 @@ export function OnlinePaymentPortal() {
                         <button
                           type="button"
                           onClick={() => {
-                            const cur = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org').replace(/\/+$/, '');
+                            const cur = 'https://www.sgpcledger.org';
                             setCoupiApiUrl(cur);
                             toast({ title: 'Set to Current Website', description: `Gateway API set to ${cur}` });
                           }}
