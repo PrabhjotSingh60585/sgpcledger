@@ -6,7 +6,7 @@ import { validatePublicFeePayment } from '@/lib/payments/server-fee-validation';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { studentId, studentName, admissionNo, branchId, amount, period } = body;
+    const { studentId, studentName, branchId, amount, period } = body;
 
     const db = getAdminDb();
     if (!db) {
