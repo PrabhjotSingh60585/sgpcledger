@@ -395,7 +395,7 @@ export function OnlinePaymentPortal() {
   }, [students, searchQuery]);
 
   const getPaymentLink = (student: Student, customAmt?: string, customPeriod?: string) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org').replace(/\/+$/, '');
     const base = `${origin}/pay/${student.id}`;
     const params = new URLSearchParams();
     const effectiveAmt = customAmt !== undefined ? customAmt : linkAmount;
@@ -645,7 +645,7 @@ export function OnlinePaymentPortal() {
                         <button
                           type="button"
                           onClick={() => {
-                            const cur = typeof window !== 'undefined' ? window.location.origin : '';
+                            const cur = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org').replace(/\/+$/, '');
                             setCoupiApiUrl(cur);
                             toast({ title: 'Set to Current Website', description: `Gateway API set to ${cur}` });
                           }}
