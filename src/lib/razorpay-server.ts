@@ -77,7 +77,15 @@ export async function createRazorpayOrder(params: {
   const creds = await getRazorpayCredentials(params.branchId);
 
   if (!creds.keyId || !creds.keySecret) {
-    // If not configured, provide a simulated test order ID for demonstration or dev
+    // Mock orders are strictly opt-in for non-production integration tests.
+    // Production must fail closed rather than creating an order that can be
+    // falsely verified without a provider-issued signature.
+    const allowMockGateway =
+      process.env.NODE_ENV !== 'production' &&
+      process.env.PAYMENT_ALLOW_MOCK_GATEWAY === 'true';
+    if (!allowMockGateway) {
+      throw new Error('Razorpay is not configured. Configure server-side key ID and secret before accepting payments.');
+    }
     return {
       orderId: `order_mock_${Date.now()}`,
       amount: params.amountInPaise,
@@ -128,9 +136,13 @@ export async function verifyRazorpaySignature(params: {
 }): Promise<{ isValid: boolean; reason?: string }> {
   const creds = await getRazorpayCredentials(params.branchId);
 
-  // If mock mode without secret
+  // A mock signature is never accepted in production and requires explicit
+  // opt-in outside production for local automated integration tests only.
   if (!creds.keySecret) {
-    if (params.orderId.startsWith('order_mock_')) {
+    const allowMockGateway =
+      process.env.NODE_ENV !== 'production' &&
+      process.env.PAYMENT_ALLOW_MOCK_GATEWAY === 'true';
+    if (allowMockGateway && params.orderId.startsWith('order_mock_')) {
       return { isValid: true };
     }
     return { isValid: false, reason: 'Razorpay Key Secret is not configured on server.' };
