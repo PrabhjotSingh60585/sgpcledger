@@ -132,6 +132,7 @@ export async function POST(request: Request) {
           className: resolvedPaymentClassName,
           currentClass: String(student.currentClass || ''),
           classId: String(student.classId || ''),
+          feeStructureId: String(student.feeStructureId || ''),
           section: String(student.section || ''),
           admissionNo: String(student.admissionNo || ''),
           branchId: String(student.branchId || ''),
