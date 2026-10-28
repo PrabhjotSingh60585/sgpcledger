@@ -6,6 +6,7 @@ import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { RecentActivity } from '@/components/dashboard/recent-activity-client';
 import { OperationalClearanceCard } from '@/components/dashboard/operational-clearance-card';
 import { BranchDailyOperationsMonitor } from '@/components/dashboard/branch-daily-operations-monitor';
+import { DemoEmptySetupGuide } from '@/components/dashboard/demo-empty-setup-guide';
 import { useData } from '@/context/data-context';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -278,6 +279,9 @@ export default function DashboardPage() {
             )}
         </div>
       </div>
+
+      {/* Empty Demo Branch Setup Guide & First-Record Tracker */}
+      <DemoEmptySetupGuide />
 
       {/* Branch Daily Operations Monitor & Daily Closing Ceremony */}
       {isBranch && <BranchDailyOperationsMonitor />}

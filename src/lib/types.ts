@@ -223,6 +223,8 @@ export type UserProfile = {
   twoFactorEnabled?: boolean;
   twoFactorMethod?: 'gmail_otp' | 'google_authenticator';
   twoFactorSecret?: string;
+  demoAccount?: boolean;
+  demoDataMode?: 'filled' | 'empty';
   twoFactorConfirmedAt?: string;
 };
 
