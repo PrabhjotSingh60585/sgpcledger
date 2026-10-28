@@ -210,7 +210,7 @@ function BranchExecutiveOverrideCard() {
   const callTotpApi = async (action: 'generate' | 'enroll' | 'disable', code?: string) => {
     const currentUser = auth.currentUser;
     if (!currentUser) throw new Error('Please sign in again before changing authenticator settings.');
-    const token = await currentUser.getIdToken();
+    const token = await currentUser.getIdToken(true);
     const response = await fetch('/api/auth/2fa/totp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
