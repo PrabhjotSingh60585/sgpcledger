@@ -40,6 +40,7 @@ import {
 } from '@/lib/smtp';
 
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { checkAccountEligibilityForEmail } from '@/lib/account-eligibility';
 import { canManageUserProfile, getAdminRequestContext } from '@/lib/api-auth';
 import type { UserProfile } from '@/lib/types';
 
@@ -1385,25 +1386,13 @@ export async function sendPasswordResetOtpAction(params: {
       return { success: false, error: 'Please enter a valid email address.' };
     }
 
-    // Verify whether an active account exists in Firebase Auth before dispatching OTP
-    const adminAuth = getFirebaseAdminAuth();
-    if (adminAuth) {
-      try {
-        const authUser = await adminAuth.getUserByEmail(normalizedEmail);
-        if (!authUser || authUser.disabled) {
-          return {
-            success: false,
-            error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
-          };
-        }
-      } catch (authLookupErr: any) {
-        if (authLookupErr?.code === 'auth/user-not-found') {
-          return {
-            success: false,
-            error: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
-          };
-        }
-      }
+    // Verify whether an active, eligible account exists in Firebase Auth or User Directory before dispatching OTP
+    const eligibility = await checkAccountEligibilityForEmail(normalizedEmail);
+    if (!eligibility.eligible) {
+      return {
+        success: false,
+        error: eligibility.reason || 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code.',
+      };
     }
 
     cleanExpiredOtps();
@@ -2367,6 +2356,19 @@ export async function sendTwoFactorGmailOtpAction(params: {
 
     if (!normalizedEmail || !normalizedEmail.includes('@')) {
       return { success: false, error: 'Valid email required for 2-step verification.' };
+    }
+
+    // Account Eligibility Check:
+    // If user is not registered or is deactivated/inactive, do NOT generate or send 2FA OTP!
+    if (!isTest) {
+      const eligibility = await checkAccountEligibilityForEmail(normalizedEmail, { isDiagnosticTest: isTest });
+      if (!eligibility.eligible) {
+        return {
+          success: false,
+          isLiveEmailSent: false,
+          error: eligibility.reason || 'This email address is not registered with an active SGPC account. 2FA verification code was not sent.',
+        };
+      }
     }
 
     // Rate limit 2FA OTP to 30s (bypassed for diagnostic test button in Settings)

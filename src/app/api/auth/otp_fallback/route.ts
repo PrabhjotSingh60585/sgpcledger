@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
 import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
+import { checkAccountEligibilityForEmail } from '@/lib/account-eligibility';
 
 interface ServerOtpEntry {
   otp: string;
@@ -46,6 +47,18 @@ export async function POST(req: Request) {
       const store = action === 'send_reset_otp' ? resetOtpStore : twoFactorOtpStore;
       const collectionName = action === 'send_reset_otp' ? 'otps' : 'two_factor_otps';
       
+      // Account Eligibility Check: Unregistered or inactive accounts must not receive OTPs
+      if (!isTest) {
+        const eligibility = await checkAccountEligibilityForEmail(cleanEmail, { isDiagnosticTest: isTest });
+        if (!eligibility.eligible) {
+          return NextResponse.json({
+            success: false,
+            isLiveEmailSent: false,
+            error: eligibility.reason || 'This email address is not registered with an active SGPC account.',
+          }, { status: 403 });
+        }
+      }
+
       // 1. Rate Limit Check (in-memory first, then cloud)
       const memEntry = store.get(cleanEmail);
       if (!isTest && memEntry && Date.now() - memEntry.createdAt < 30000) {

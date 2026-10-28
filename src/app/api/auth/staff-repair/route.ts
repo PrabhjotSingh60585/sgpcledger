@@ -90,6 +90,99 @@ export async function POST(req: Request) {
     }
 
     if (!matchedEmpDoc) {
+      // Check if user already exists in the User Directory (users or teamMembers collection)
+      let existingUserDoc: any = null;
+      if (effectiveUid) {
+        const uSnap = await db.collection('users').doc(effectiveUid).get();
+        if (uSnap.exists) existingUserDoc = uSnap;
+      }
+      if (!existingUserDoc && effectiveEmail) {
+        const uQuery = await db.collection('users').where('email', '==', effectiveEmail).limit(1).get();
+        if (!uQuery.empty) existingUserDoc = uQuery.docs[0];
+      }
+      if (!existingUserDoc && effectiveUid) {
+        const tmSnap = await db.collection('teamMembers').doc(effectiveUid).get();
+        if (tmSnap.exists) existingUserDoc = tmSnap;
+      }
+
+      if (existingUserDoc) {
+        const userData = existingUserDoc.data();
+        const userStatus = String(userData.status || '').toLowerCase();
+        if (userStatus === 'deleted' || userStatus === 'suspended') {
+          return NextResponse.json({
+            success: false,
+            error: 'This staff account has been deactivated or suspended.',
+          }, { status: 403 });
+        }
+
+        const fallbackStaffId = userData.employeeId || userData.staffId || userData.signupCode || (signupCode || `EMP-${effectiveUid.slice(0, 6).toUpperCase()}`);
+        const fallbackBranchId = userData.branchId || 'default-branch';
+        const fallbackBranchCode = userData.branchCode || (fallbackStaffId ? fallbackStaffId.replace(/\d+$/, '') : 'SGPC');
+        const fallbackName = userData.name || userData.displayName || userRecord?.displayName || effectiveEmail.split('@')[0];
+        const fallbackDesignation = userData.designation || userData.role || 'Staff Member';
+        const nowIso = new Date().toISOString();
+
+        const newEmpRef = db.collection('employees').doc(effectiveUid);
+        const empPayload: any = {
+          id: effectiveUid,
+          userId: effectiveUid,
+          userEmail: effectiveEmail,
+          email: effectiveEmail,
+          name: fallbackName,
+          employeeId: fallbackStaffId,
+          staffId: fallbackStaffId,
+          signupCode: userData.signupCode || signupCode || fallbackStaffId,
+          branchId: fallbackBranchId,
+          branchCode: fallbackBranchCode,
+          designation: fallbackDesignation,
+          status: 'Active',
+          hasUserAccount: true,
+          signupStatus: 'Registered',
+          verificationStatus: 'verified',
+          assignedDuties: userData.assignedDuties || {
+            canAccessDashboard: true,
+            canAccessHelp: true,
+            canAccessSettings: true,
+            canViewLeaveHistory: true,
+            canRequestStaffProfileUpdates: true,
+          },
+          createdAt: userData.createdAt || nowIso,
+          updatedAt: nowIso,
+        };
+
+        await newEmpRef.set(empPayload, { merge: true });
+        await db.collection('users').doc(effectiveUid).set({
+          uid: effectiveUid,
+          email: effectiveEmail,
+          name: fallbackName,
+          displayName: fallbackName,
+          role: userData.role || 'user',
+          status: 'active',
+          branchId: fallbackBranchId,
+          branchCode: fallbackBranchCode,
+          employeeId: fallbackStaffId,
+          linkedEmployeeDocId: effectiveUid,
+          designation: fallbackDesignation,
+          twoFactorEnabled: userData.twoFactorEnabled ?? true,
+          updatedAt: nowIso,
+        }, { merge: true });
+
+        return NextResponse.json({
+          success: true,
+          message: 'Account successfully verified from User Directory and linked to staff dossier.',
+          profile: {
+            uid: effectiveUid,
+            email: effectiveEmail,
+            displayName: fallbackName,
+            role: userData.role || 'user',
+            branchId: fallbackBranchId,
+            branchCode: fallbackBranchCode,
+            designation: fallbackDesignation,
+            twoFactorEnabled: userData.twoFactorEnabled ?? true,
+          },
+        });
+      }
+
       return NextResponse.json({
         success: false,
         error: 'No SGPC employee record found matching this user. Please provide your authorized Staff Signup Code to complete branch linking.',

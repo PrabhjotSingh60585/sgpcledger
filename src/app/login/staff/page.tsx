@@ -356,7 +356,38 @@ export default function StaffLoginPage() {
     }
 
     setIsSubmitting(true);
-    const cleanEmail = email.trim().toLowerCase();
+    let cleanEmail = email.trim().toLowerCase();
+
+    // If signing in (not signup) and the identifier does not contain '@', resolve Staff ID to registered email
+    if (!isSignUp && !cleanEmail.includes('@')) {
+      const rawIdentifier = email.trim();
+      try {
+        const lookupRes = await fetch('/api/auth/staff-lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: rawIdentifier }),
+        });
+        const lookupData = await lookupRes.json();
+        if (!lookupRes.ok || !lookupData?.success || !lookupData?.email) {
+          toast({
+            variant: 'destructive',
+            title: 'Staff Identifier Not Found',
+            description: lookupData?.error || `No staff account found matching "${rawIdentifier}". Please check your Staff ID or enter your registered email.`,
+          });
+          setIsSubmitting(false);
+          return;
+        }
+        cleanEmail = lookupData.email.toLowerCase();
+      } catch (lookupErr: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Lookup Error',
+          description: 'Could not resolve Staff ID. Please sign in with your registered email.',
+        });
+        setIsSubmitting(false);
+        return;
+      }
+    }
 
     if (isSignUp) {
         const normalizedSignupCode = signupCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -628,21 +659,32 @@ export default function StaffLoginPage() {
         }
       }
 
+      if (!matchedEmpData && profile) {
+        matchedEmpData = {
+          name: profile.name || profile.displayName || cleanEmail.split('@')[0],
+          designation: profile.designation || profile.role || 'Staff Member',
+          branchId: profile.branchId || '',
+          branchCode: profile.branchCode || 'SGPC',
+          employeeId: profile.employeeId || profile.staffId || '',
+          status: 'Active',
+        };
+      }
+
       // STRICT SERVER-SIDE AUTHORIZATION:
       // Password, 2FA, or OTP alone must NEVER grant access when no valid staff account exists.
-      // If user profile is missing, status is deleted/suspended, or no active staff dossier is linked:
+      // If user profile is missing, status is deleted/suspended, or account is inactive:
       if (
         !profile ||
         profile.status === 'deleted' ||
         profile.status === 'suspended' ||
-        !matchedEmpData ||
-        (matchedEmpData.status && String(matchedEmpData.status).toLowerCase() === 'inactive')
+        profile.status === 'inactive' ||
+        (matchedEmpData?.status && String(matchedEmpData.status).toLowerCase() === 'inactive')
       ) {
         await import('firebase/auth').then(({ signOut }) => signOut(auth));
         toast({
           variant: 'destructive',
           title: 'Access Denied 🚫',
-          description: 'No staff account is linked to this login. Contact your branch administrator to obtain a valid signup code or use Staff Registration with your code.',
+          description: 'No active staff account is linked to this login. Contact your branch administrator to check your account status.',
         });
         setIsSubmitting(false);
         return;
@@ -943,14 +985,14 @@ export default function StaffLoginPage() {
 
                 <div className="space-y-2">
                   <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">
-                    {isSignUp ? 'Staff Account Email *' : 'Staff Email'}
+                    {isSignUp ? 'Staff Account Email *' : 'Staff Email or Staff ID'}
                   </Label>
                   <Input
                     id="staff-email"
                     name="username"
-                    type="email"
+                    type={isSignUp ? 'email' : 'text'}
                     autoComplete="username"
-                    placeholder="staff@sgpc.org"
+                    placeholder={isSignUp ? 'staff@sgpc.org' : 'staff@sgpc.org or Staff ID (e.g. BAS01, EMP101)'}
                     value={email}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                     required
@@ -958,9 +1000,13 @@ export default function StaffLoginPage() {
                     className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
                     style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
                   />
-                  {isSignUp && (
+                  {isSignUp ? (
                     <p className="text-[10px] text-white/40 font-medium">
                       This email will be linked permanently to your official Staff Dossier.
+                    </p>
+                  ) : (
+                    <p className="text-[10px] text-white/40 font-medium">
+                      Enter your registered Email address, Employee ID, or Staff Signup Code.
                     </p>
                   )}
                 </div>

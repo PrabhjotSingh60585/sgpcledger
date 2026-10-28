@@ -14,6 +14,9 @@ export async function POST(req: Request) {
 
     const cleanEmail = (email || '').trim().toLowerCase();
 
+    const isEligibilityRejection = (err?: string | null) =>
+      /not registered|no registered|unregistered|inactive|disabled|suspended/i.test(err || '');
+
     if (action === 'send_reset_otp') {
       if (!cleanEmail || !cleanEmail.includes('@')) {
         return NextResponse.json({ success: false, error: 'Please provide a valid email address.' }, { status: 400 });
@@ -26,7 +29,8 @@ export async function POST(req: Request) {
         appGmailUser,
       });
 
-      return NextResponse.json(res);
+      const statusCode = res.success ? 200 : (isEligibilityRejection(res.error) ? 403 : 400);
+      return NextResponse.json(res, { status: statusCode });
     }
 
     if (action === 'verify_reset_otp') {
@@ -40,7 +44,7 @@ export async function POST(req: Request) {
         otp: cleanOtp,
       });
 
-      return NextResponse.json(res);
+      return NextResponse.json(res, { status: res.success ? 200 : 400 });
     }
 
     if (action === 'reset_password') {
@@ -57,7 +61,7 @@ export async function POST(req: Request) {
         newPassword: cleanPass,
       });
 
-      return NextResponse.json(res);
+      return NextResponse.json(res, { status: res.success ? 200 : 400 });
     }
 
     if (action === 'send_2fa_otp' || body.type === 'device_verification' || action === 'device_verification') {
@@ -72,7 +76,8 @@ export async function POST(req: Request) {
         isTest: Boolean(body.isTest),
       });
 
-      return NextResponse.json(res);
+      const statusCode = res.success ? 200 : (isEligibilityRejection(res.error) ? 403 : 400);
+      return NextResponse.json(res, { status: statusCode });
     }
 
     if (action === 'verify_2fa_otp') {
