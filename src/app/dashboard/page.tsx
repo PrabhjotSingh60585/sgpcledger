@@ -126,19 +126,10 @@ export default function DashboardPage() {
     setEndDate(format(end, 'yyyy-MM-dd'));
   };
 
-  if (!startDate || !endDate || isLoading) return (
-    <div className="flex h-[60svh] w-full items-center justify-center">
-        <div className="flex flex-col items-center gap-4 text-slate-900">
-            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">Initializing Data Stream...</p>
-        </div>
-    </div>
-  );
-
   const cleanEmail = (currentUserProfile?.email || '').toLowerCase().trim();
   const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
 
-  // 1. Super Admin: immediately redirect to Developer Portal slides
+  // Keep every hook above conditional returns to preserve React hook order.
   React.useEffect(() => {
     if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
@@ -147,7 +138,16 @@ export default function DashboardPage() {
     } else if (currentUserRole === 'executive') {
       router.replace(currentUserProfile?.role === 'assistant_director' ? '/dashboard/assistant-director' : '/dashboard/executive');
     }
-  }, [isActualSuperAdmin, currentUserRole, router]);
+  }, [isActualSuperAdmin, currentUserRole, currentUserProfile?.role, router]);
+
+  if (!startDate || !endDate || isLoading) return (
+    <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-slate-900">
+            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">Initializing Data Stream...</p>
+        </div>
+    </div>
+  );
 
   if (isActualSuperAdmin) {
     return (
