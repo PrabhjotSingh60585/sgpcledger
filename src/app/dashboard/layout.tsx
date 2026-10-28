@@ -60,6 +60,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     if (requiresAuthenticator && !authenticatorReady && pathname !== '/dashboard/settings' && !pathname.startsWith('/dashboard/settings/')) {
       return '/dashboard/settings?security=authenticator-required';
     }
+    // Settings must remain accessible for enrollment even when a role normally
+    // redirects to its dedicated portal landing page.
+    if (pathname === '/dashboard/settings' || pathname.startsWith('/dashboard/settings/')) return null;
 
     const profileRole = normalizePortalRole(currentUserProfile.role);
     const effectiveRole = isSuperAdmin
