@@ -135,7 +135,14 @@ export async function verifyRazorpaySignature(params: {
   paymentId: string;
   signature: string;
   branchId?: string;
-}): Promise<{ isValid: boolean; reason?: string }> {
+}): Promise<{
+  isValid: boolean;
+  reason?: string;
+  amountPaise?: number;
+  currency?: string;
+  status?: string;
+  providerOrderId?: string;
+}> {
   const creds = await getRazorpayCredentials(params.branchId);
 
   // A mock signature is never accepted in production and requires explicit
@@ -146,7 +153,7 @@ export async function verifyRazorpaySignature(params: {
       explicitOptIn: process.env.PAYMENT_ALLOW_MOCK_GATEWAY,
     });
     if (allowMockGateway && params.orderId.startsWith('order_mock_')) {
-      return { isValid: true };
+      return { isValid: true, amountPaise: undefined, currency: 'INR', status: 'mock', providerOrderId: params.orderId };
     }
     return { isValid: false, reason: 'Razorpay Key Secret is not configured on server.' };
   }
@@ -156,10 +163,41 @@ export async function verifyRazorpaySignature(params: {
     .update(`${params.orderId}|${params.paymentId}`)
     .digest('hex');
 
-  const isValid = expectedSignature === params.signature;
+  const isValid = Boolean(params.signature) && expectedSignature === params.signature;
+  if (!isValid) {
+    return { isValid: false, reason: 'Cryptographic HMAC SHA256 signature verification failed.' };
+  }
 
-  return {
-    isValid,
-    reason: isValid ? undefined : 'Cryptographic HMAC SHA256 signature verification failed.',
-  };
+  // Checkout HMAC proves the order/payment pair, but does not prove capture or
+  // the paid amount. Query Razorpay from the server before creating an official receipt.
+  try {
+    const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
+    const response = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(params.paymentId)}`, {
+      method: 'GET',
+      headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      return { isValid: false, reason: 'Could not confirm payment status with Razorpay.' };
+    }
+    const payment = await response.json();
+    const providerOrderId = String(payment.order_id || '');
+    const status = String(payment.status || '').toLowerCase();
+    const amountPaise = Number(payment.amount);
+    const currency = String(payment.currency || '').toUpperCase();
+    if (
+      providerOrderId !== params.orderId ||
+      status !== 'captured' ||
+      !Number.isSafeInteger(amountPaise) ||
+      amountPaise <= 0 ||
+      currency !== 'INR'
+    ) {
+      return { isValid: false, reason: 'Razorpay payment is not captured or its order, amount, or currency is invalid.' };
+    }
+    return { isValid: true, amountPaise, currency, status, providerOrderId };
+  } catch (error) {
+    console.error('[Razorpay payment status lookup failed]', error);
+    return { isValid: false, reason: 'Could not securely confirm payment status with Razorpay.' };
+  }
 }
