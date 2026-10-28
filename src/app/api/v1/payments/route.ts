@@ -137,7 +137,16 @@ export async function POST(request: Request) {
 
     const paymentId = `cpi_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
-    const appOrigin = process.env.NEXT_PUBLIC_APP_URL || 'http://127.0.0.1:34567';
+    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org';
+    const appOrigin = (() => {
+      try {
+        const parsed = new URL(configuredOrigin);
+        if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hostname === 'localhost' || parsed.hostname.endsWith('.localhost') || parsed.hostname === '127.0.0.1' || parsed.hostname.startsWith('127.') || parsed.hostname === '0.0.0.0') return 'https://www.sgpcledger.org';
+        return parsed.origin;
+      } catch {
+        return 'https://www.sgpcledger.org';
+      }
+    })();
     const checkoutUrl = studentId 
       ? `${appOrigin}/pay/${studentId}?amount=${numAmount}&orderId=${encodeURIComponent(finalOrderId)}`
       : `${appOrigin}/pay/fee?amount=${numAmount}&orderId=${encodeURIComponent(finalOrderId)}`;
