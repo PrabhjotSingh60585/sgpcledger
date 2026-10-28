@@ -438,6 +438,16 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     setAmount(String(Math.round(capped * 100) / 100));
   };
 
+  // Re-clamp prefilled values and amounts whenever the selected fee heads/period or
+  // server-loaded ledger changes. This prevents stale oversized values surviving a UI update.
+  useEffect(() => {
+    if (!feeDataLoaded || !Number.isFinite(eligiblePaymentLimit)) return;
+    const currentAmount = Number(amount);
+    if (amount.trim() !== '' && (!Number.isFinite(currentAmount) || currentAmount > eligiblePaymentLimit)) {
+      setAmount(eligiblePaymentLimit > 0 ? String(Math.round(eligiblePaymentLimit * 100) / 100) : '');
+    }
+  }, [feeDataLoaded, eligiblePaymentLimit, amount]);
+
   const validateSelectedPaymentAmount = (numAmount: number) => {
     if (!Number.isFinite(numAmount) || numAmount <= 0) {
       alert('Please enter a valid fee amount.');
@@ -1100,7 +1110,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           {paymentMode === 'custom' && <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <div className="space-y-1.5 md:col-span-1">
               <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Custom Amount (₹) *</Label>
-              <div className="relative"><IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-700"/><Input type="number" min="1" step="0.01" placeholder="Enter custom partial amount" value={amount} onChange={e => handleAmountChange(e.target.value)} className="pl-10 h-12 text-lg font-black bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-2xl focus:border-orange-500"/></div>
+              <div className="relative"><IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-700"/><Input type="number" min="1" max={eligiblePaymentLimit} step="0.01" placeholder="Enter custom partial amount" value={amount} onChange={e => handleAmountChange(e.target.value)} onBlur={() => { const currentAmount = Number(amount); if (amount.trim() !== '' && Number.isFinite(currentAmount) && currentAmount > eligiblePaymentLimit) setAmount(String(Math.round(eligiblePaymentLimit * 100) / 100)); }} aria-describedby="eligible-payment-limit-help" className="pl-10 h-12 text-lg font-black bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-2xl focus:border-orange-500"/></div>
               <p className="text-xs text-slate-600">Selected outstanding balance: {INR(computedFeeReport?.heads.filter(h => selectedFeeHeadIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + h.balanceAmount, 0) || computedAmountDue)}. You may pay any smaller amount.</p>
             </div>
           </div>}
