@@ -50,7 +50,6 @@ export async function POST(request: Request) {
       );
     }
     const now = new Date().toISOString();
-    const numAmount = verification.amountPaise !== undefined ? verification.amountPaise / 100 : verifiedAmount;
     const receiptNo = `RZP-${paymentId.slice(-6).toUpperCase()}`;
 
     // Check for idempotency: if already processed, return existing receipt without duplicate ledger creation
@@ -119,6 +118,7 @@ export async function POST(request: Request) {
     }
 
     const verifiedAmount = expectedAmountPaise / 100;
+    const numAmount = verification.amountPaise !== undefined ? verification.amountPaise / 100 : verifiedAmount;
     const verifiedFeeHeads = Array.isArray(pending.feeHeads) ? pending.feeHeads : [];
     const verifiedStudentName = String(pending.studentName || studentName || 'Student');
     const verifiedAdmissionNo = String(pending.admissionNo || admissionNo || '');
