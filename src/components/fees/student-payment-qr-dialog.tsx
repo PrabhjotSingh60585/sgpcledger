@@ -15,7 +15,8 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc } from 'firebase/firestore';
-import type { Student, BranchGatewayConfig } from '@/lib/types';
+import type { Student, BranchGatewayConfig, FeeStructure, StudentReceipt } from '@/lib/types';
+import { buildStudentFeeReport } from '@/lib/student-fee-report';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
 import { DynamicUpiPaymentCard } from './dynamic-upi-payment-card';
@@ -35,6 +36,8 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   const [instituteName, setInstituteName] = React.useState('SGPC Institution');
   const [receivingAccount, setReceivingAccount] = React.useState<any>(null);
   const [customAmount, setCustomAmount] = React.useState<number>(defaultAmount);
+  const [eligibleOutstanding, setEligibleOutstanding] = React.useState<number | null>(null);
+  const [feeLimitLoading, setFeeLimitLoading] = React.useState(false);
   const [isRazorpayProcessing, setIsRazorpayProcessing] = React.useState(false);
   const [razorpayKeyId, setRazorpayKeyId] = React.useState('');
   
@@ -85,6 +88,42 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
       setCustomAmount(defaultAmount);
     }
   }, [defaultAmount]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setFeeLimitLoading(true);
+    fetch('/api/auth/student-access', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({ action: 'payment-fee-ledger', studentId: student.id }),
+    })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) throw new Error(data.error || 'Unable to calculate outstanding fee.');
+        const structures = Array.isArray(data.feeStructures) ? data.feeStructures as FeeStructure[] : [];
+        const receipts = Array.isArray(data.receipts) ? data.receipts as StudentReceipt[] : [];
+        const report = buildStudentFeeReport({
+          student: {
+            ...student,
+            ...(data.studentClassName && !student.className && !student.currentClass ? { className: String(data.studentClassName) } : {}),
+          },
+          studentReceipts: receipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
+          feeStructures: structures,
+          monthsElapsed: 12,
+        });
+        if (cancelled) return;
+        setEligibleOutstanding(report.hasFeeStructure ? Math.max(0, Math.round((report.totalBalance || 0) * 100) / 100) : 0);
+      })
+      .catch(() => {
+        if (!cancelled) setEligibleOutstanding(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFeeLimitLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [open, student]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -330,11 +369,25 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
                 <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-600" />
                 <Input
                   type="number"
-                  placeholder="Enter fee amount"
+                  min="0"
+                  max={eligibleOutstanding ?? undefined}
+                  step="0.01"
+                  placeholder={feeLimitLoading ? 'Calculating outstanding fee…' : 'Enter fee amount'}
                   className="pl-9 h-10 rounded-xl font-black text-sm bg-slate-50 border-slate-200"
                   value={customAmount > 0 ? customAmount : ''}
-                  onChange={e => setCustomAmount(parseFloat(e.target.value) || 0)}
+                  disabled={feeLimitLoading || eligibleOutstanding === null}
+                  onChange={e => {
+                    const raw = e.target.value;
+                    if (!raw.trim()) { setCustomAmount(0); return; }
+                    const parsed = Number(raw);
+                    if (!Number.isFinite(parsed) || parsed < 0) return;
+                    setCustomAmount(Math.min(parsed, eligibleOutstanding ?? 0));
+                  }}
+                  onBlur={() => setCustomAmount(current => eligibleOutstanding === null ? 0 : Math.min(Math.max(0, current), eligibleOutstanding))}
                 />
+                <p className="mt-1 text-[10px] text-slate-500">
+                  {feeLimitLoading ? 'Calculating total outstanding fee…' : eligibleOutstanding === null ? 'Outstanding fee limit could not be verified. Refresh or contact the school office.' : 'Maximum eligible payment: ₹' + eligibleOutstanding.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
               </div>
             </div>
 
