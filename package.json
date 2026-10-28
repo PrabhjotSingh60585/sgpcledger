@@ -31,7 +31,8 @@
     "cap:copy": "npx cap copy android",
     "android:build": "npm run cap:sync && cd android && gradlew assembleDebug",
     "test:payments": "node --test scripts/payment-security.test.js",
-    "test:staff-auth": "node --test scripts/staff-login-and-2fa-eligibility.test.js"
+    "test:staff-auth": "node --test scripts/staff-login-and-2fa-eligibility.test.js",
+    "seed:demo-branches": "node scripts/seed-demo-branches.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.1",
