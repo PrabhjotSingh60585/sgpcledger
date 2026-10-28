@@ -66,10 +66,18 @@ export async function POST(request: Request) {
     });
 
     if (!verification.isValid) {
-      if (creds.testMode || !creds.webhookSecret) {
-        console.warn('[Coupi Webhook Test Mode]: HMAC signature bypass permitted in Sandbox/Test mode.', {
+      // Unsigned callbacks are never accepted in production. For local integration
+      // tests only, an explicit opt-in is required and a configured secret always
+      // means that a bad signature must be rejected.
+      const allowUnsignedLocalTestWebhook =
+        process.env.NODE_ENV !== 'production' &&
+        creds.testMode &&
+        !creds.webhookSecret &&
+        process.env.COUPI_ALLOW_UNSIGNED_TEST_WEBHOOKS === 'true';
+
+      if (allowUnsignedLocalTestWebhook) {
+        console.warn('[Coupi Webhook Test Mode]: explicit local unsigned-webhook opt-in is enabled.', {
           reason: verification.reason,
-          hasSecret: Boolean(creds.webhookSecret),
           testMode: creds.testMode,
         });
       } else {
