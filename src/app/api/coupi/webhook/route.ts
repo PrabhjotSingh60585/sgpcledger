@@ -135,16 +135,68 @@ export async function POST(request: Request) {
         }
       }
 
-      const studentId = metadata.studentId || existingPaymentData?.studentId || '';
-      const studentName = metadata.studentName || existingPaymentData?.studentName || 'Student';
-      const admissionNo = metadata.admissionNo || existingPaymentData?.admissionNo || '';
-      const period = metadata.period || existingPaymentData?.period || 'Current Cycle';
-      const feeHeads = metadata.feeHeads || existingPaymentData?.feeHeads;
+      // A successful provider callback must correlate to a payment attempt created by
+      // this application. Never mint a receipt from an unknown order or client metadata.
+      if (!existingPaymentData) {
+        console.warn('[Coupi Webhook] Success event has no matching pending payment.', { deliveryId, paymentId, orderId });
+        return NextResponse.json(
+          { success: false, error: 'No matching payment attempt was found.' },
+          { status: 409 }
+        );
+      }
+
+      const expectedPaymentId = String(existingPaymentData.paymentId || existingPaymentData.id || '');
+      const expectedOrderId = String(existingPaymentData.orderId || '');
+      const expectedBranchId = String(existingPaymentData.branchId || '');
+      const receivedBranchId = String(metadata.branchId || expectedBranchId);
+      const expectedAmountPaise = Number(
+        existingPaymentData.amountPaise ?? Math.round(Number(existingPaymentData.amount || 0) * 100)
+      );
+      const receivedAmountPaise = amountPaise !== undefined && amountPaise !== null
+        ? Number(amountPaise)
+        : Number.isFinite(Number(amount)) ? Math.round(Number(amount) * 100) : NaN;
+
+      if (
+        !paymentId ||
+        (expectedPaymentId && expectedPaymentId !== String(paymentId)) ||
+        !orderId ||
+        expectedOrderId !== String(orderId) ||
+        !expectedBranchId ||
+        receivedBranchId !== expectedBranchId ||
+        String(currency || 'INR').toUpperCase() !== 'INR' ||
+        !Number.isSafeInteger(expectedAmountPaise) ||
+        expectedAmountPaise <= 0 ||
+        !Number.isSafeInteger(receivedAmountPaise) ||
+        receivedAmountPaise !== expectedAmountPaise
+      ) {
+        console.warn('[Coupi Webhook] Success event failed payment/order/branch/amount correlation.', {
+          deliveryId, paymentId, orderId, expectedBranchId, receivedBranchId,
+          expectedAmountPaise, receivedAmountPaise, currency,
+        });
+        return NextResponse.json(
+          { success: false, error: 'Payment details do not match the recorded order.' },
+          { status: 409 }
+        );
+      }
+
+      // Do not silently re-finalize a failed or expired attempt as successful.
+      const priorStatus = String(existingPaymentData.status || '').toLowerCase();
+      if (['failed', 'expired', 'cancelled', 'refunded'].includes(priorStatus)) {
+        return NextResponse.json(
+          { success: false, error: 'This payment attempt is no longer eligible for success finalization.' },
+          { status: 409 }
+        );
+      }
+
+      const studentId = String(existingPaymentData.studentId || '');
+      const studentName = String(existingPaymentData.studentName || 'Student');
+      const admissionNo = String(existingPaymentData.admissionNo || '');
+      const period = String(existingPaymentData.period || 'Current Cycle');
+      // Fee-head amounts originate from the server-persisted attempt, not webhook metadata.
+      const feeHeads = existingPaymentData.feeHeads;
 
       // Ensure positive amount in rupees
-      const numAmount = amountPaise
-        ? Number(amountPaise) / 100
-        : parseFloat(amount) || existingPaymentData?.amount || 0;
+      const numAmount = expectedAmountPaise / 100;
       const receiptNo = `CPI-${(verifiedUtr || paymentId || 'RCPT').slice(-6).toUpperCase()}`;
 
       // Check if this paymentId was already completed in student_receipts (Idempotency safeguard)
