@@ -138,43 +138,26 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         return; 
       }
       try {
-        // 1. Load student
-        const studentSnap = await getDoc(doc(db, 'students', studentId));
-        if (!studentSnap.exists()) { 
-          setError('Student record not found. Please check the link or contact school administration.'); 
-          setLoading(false); 
-          return; 
+        // Load the public payment profile and current fee ledger from the server.
+        // Do not rely on client Firestore permissions, which can differ across devices.
+        const ledgerResponse = await fetch('/api/auth/student-access', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({ action: 'payment-fee-ledger', studentId }),
+        });
+        const ledger = await ledgerResponse.json().catch(() => ({}));
+        if (!ledgerResponse.ok || !ledger.success || !ledger.student) {
+          throw new Error(ledger.error || 'Student payment link is invalid or fee details are unavailable.');
         }
-        const st = { id: studentSnap.id, ...studentSnap.data() } as Student;
+        const st = { ...ledger.student, id: String(ledger.student.id || studentId) } as Student;
+        if (ledger.studentClassName && !st.className && !st.currentClass) st.className = String(ledger.studentClassName);
         setStudent(st);
-
-        // Load this student's fee ledger through a trusted server endpoint.
-        // Client Firestore rules intentionally restrict financial collections.
-        try {
-          const ledgerResponse = await fetch('/api/auth/student-access', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            cache: 'no-store',
-            body: JSON.stringify({ action: 'payment-fee-ledger', studentId: st.id }),
-          });
-          const ledger = await ledgerResponse.json().catch(() => ({}));
-          if (!ledgerResponse.ok || !ledger.success) {
-            throw new Error(ledger.error || 'Unable to load fee ledger.');
-          }
-          if (ledger.studentClassName && !st.className && !st.currentClass) {
-            st.className = String(ledger.studentClassName);
-            setStudent({ ...st });
-          }
-          setFeeStructures(Array.isArray(ledger.feeStructures) ? ledger.feeStructures as FeeStructure[] : []);
-          setFeeReceipts(Array.isArray(ledger.receipts) ? ledger.receipts as StudentReceipt[] : []);
-          setFeeDataLoaded(true);
-          if (!ledger.feeStructures?.length) setFeeDataMessage('No matching fee structure is configured for this student. Please contact the school office.');
-          else setFeeDataMessage('');
-        } catch (feeLoadError) {
-          console.error('Student payment fee ledger failed to load:', feeLoadError);
-          setFeeDataLoaded(false);
-          setFeeDataMessage('Could not load the student fee ledger. Refresh the page or contact the school office before paying.');
-        }
+        setFeeStructures(Array.isArray(ledger.feeStructures) ? ledger.feeStructures as FeeStructure[] : []);
+        setFeeReceipts(Array.isArray(ledger.receipts) ? ledger.receipts as StudentReceipt[] : []);
+        setFeeDataLoaded(true);
+        if (!ledger.feeStructures?.length) setFeeDataMessage('No matching fee structure is configured for this student. Please contact the school office.');
+        else setFeeDataMessage('');
 
         setPayerName(st.fatherName || '');
         setPayerPhone(st.fatherPhone || st.phoneNumber || '');
