@@ -132,11 +132,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
   useEffect(() => {
     const load = async () => {
-      if (!db) { 
-        setError('Payment system temporarily unavailable.'); 
-        setLoading(false); 
-        return; 
-      }
+      // Public profile and fee details load through the server endpoint, even if client Firestore is unavailable.
       try {
         // Load the public payment profile and current fee ledger from the server.
         // Do not rely on client Firestore permissions, which can differ across devices.
