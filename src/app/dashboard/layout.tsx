@@ -39,6 +39,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     branchPermissionBoundaries,
     isProfileLoading,
     isSuperAdmin,
+    twoFactorPolicies,
   } = useData();
   const db = useFirestore();
   const router = useRouter();
@@ -50,18 +51,18 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const portalRedirect = React.useMemo(() => {
     if (isProfileLoading || !currentUserProfile || !pathname) return null;
 
-    // Require Google Authenticator enrollment before privileged portals are usable.
+    // Require Google Authenticator only when 2FA is globally or account-enforced.
     // Keep settings reachable so users can complete enrollment without lockout.
-    const securityRole = String(currentUserProfile.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
-    const requiresAuthenticator = ['branch', 'branch_manager', 'admin', 'head_office', 'executive', 'secretary_education', 'assistant_director'].includes(securityRole);
+    const isEnforced = twoFactorPolicies?.master2FAEnabled === true && currentUserProfile.twoFactorEnabled === true;
+    const securityRole = String(currentUserProfile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const requiresAuthenticator = isEnforced && ['branch', 'branch_manager', 'admin', 'head_office', 'executive', 'secretary_education', 'assistant_director'].includes(securityRole);
     const authenticatorReady = currentUserProfile.twoFactorEnabled === true
       && currentUserProfile.twoFactorMethod === 'google_authenticator'
       && Boolean(currentUserProfile.twoFactorSecret);
     if (requiresAuthenticator && !authenticatorReady && pathname !== '/dashboard/settings' && !pathname.startsWith('/dashboard/settings/')) {
       return '/dashboard/settings?security=authenticator-required';
     }
-    // Settings must remain accessible for enrollment even when a role normally
-    // redirects to its dedicated portal landing page.
+    // Settings must remain accessible
     if (pathname === '/dashboard/settings' || pathname.startsWith('/dashboard/settings/')) return null;
 
     const profileRole = normalizePortalRole(currentUserProfile.role);
@@ -77,28 +78,36 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
               ? 'student'
               : 'staff';
 
+    // 1. Students are strictly confined to the Student Portal
     if (effectiveRole === 'student') {
       return pathname === '/dashboard/student' ? null : '/dashboard/student';
     }
     if (pathname === '/dashboard/student') return '/dashboard';
-    if (pathname === '/dashboard/assistant-director') {
-      return profileRole === 'assistant_director' ? null : '/dashboard';
+
+    // 2. Protect dedicated portal routes: prevent unauthorized cross-portal entry
+    if (pathname === '/dashboard/assistant-director' && profileRole !== 'assistant_director') {
+      return '/dashboard';
     }
-    if (profileRole === 'assistant_director') return '/dashboard/assistant-director';
-    if (pathname === '/dashboard/head-office') {
-      return profileRole === 'head_office' ? null : '/dashboard';
+    if (pathname === '/dashboard/head-office' && profileRole !== 'head_office') {
+      return '/dashboard';
     }
-    if (profileRole === 'head_office') {
-      return pathname === '/dashboard/dispatch' ? null : '/dashboard/head-office';
+    if (pathname === '/dashboard/super-admin' && effectiveRole !== 'superadmin') {
+      return '/dashboard';
     }
-    if (pathname === '/dashboard/super-admin') {
-      return effectiveRole === 'superadmin' ? null : '/dashboard';
+    if (pathname === '/dashboard/executive' && effectiveRole !== 'executive') {
+      return '/dashboard';
     }
-    if (effectiveRole === 'superadmin') return '/dashboard/super-admin';
-    if (pathname === '/dashboard/executive') {
-      return effectiveRole === 'executive' ? null : '/dashboard';
+
+    // 3. Initial landing page redirect: ONLY when user navigates directly to root '/dashboard'
+    if (pathname === '/dashboard') {
+      if (effectiveRole === 'superadmin') return '/dashboard/super-admin';
+      if (effectiveRole === 'executive') return '/dashboard/executive';
+      if (profileRole === 'assistant_director') return '/dashboard/assistant-director';
+      if (profileRole === 'head_office') return '/dashboard/head-office';
+      return null;
     }
-    if (effectiveRole === 'executive') return '/dashboard/executive';
+
+    // All other slides (/dashboard/budgets, /dashboard/salary, /dashboard/reports, etc.) are accessible!
     return null;
   }, [currentUserProfile, currentUserRole, isExecutive, isProfileLoading, isSuperAdmin, pathname]);
 

@@ -175,3 +175,4 @@ export function SyncStatusIndicator({ branchId, className = '' }: SyncStatusIndi
     </>
   );
 }
+

@@ -215,3 +215,4 @@ export class AttendanceOfflineManager {
     return this.syncEngine;
   }
 }
+
