@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createCoupiPaymentSession } from '@/lib/coupi-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { validatePublicFeePayment } from '@/lib/payments/server-fee-validation';
 
 export async function POST(request: Request) {
   try {
@@ -17,21 +18,6 @@ export async function POST(request: Request) {
       payerEmail,
     } = body;
 
-    const numAmount = parseFloat(amount);
-    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
-      return NextResponse.json(
-        { success: false, error: 'A valid payment amount is required.' },
-        { status: 400 }
-      );
-    }
-
-    if (!studentId) {
-      return NextResponse.json(
-        { success: false, error: 'Student ID is required.' },
-        { status: 400 }
-      );
-    }
-
     const db = getAdminDb();
     if (!db) {
       return NextResponse.json(
@@ -40,29 +26,40 @@ export async function POST(request: Request) {
       );
     }
 
-    // Amount strictly handled in integer paise
-    const amountInPaise = Math.round(numAmount * 100);
-    const orderId = `COUPI-${(admissionNo || studentId).replace(/[^a-zA-Z0-9]/g, '')}-${Date.now()}`;
+    const validation = await validatePublicFeePayment(db, { studentId, amount, branchId });
+    if (!validation.ok) {
+      return NextResponse.json({ success: false, error: validation.error }, { status: validation.status });
+    }
+    const numAmount = validation.amountPaise / 100;
+    const authoritativeStudentId = validation.student.id;
+    const authoritativeStudentName = validation.studentName;
+    const authoritativeAdmissionNo = validation.admissionNo;
+    const authoritativeBranchId = validation.branchId;
+    const authoritativeFeeHeads = validation.feeHeads;
+
+    // Amount strictly handled in integer paise, using server-calculated payable balance.
+    const amountInPaise = validation.amountPaise;
+    const orderId = `COUPI-${(authoritativeAdmissionNo || authoritativeStudentId).replace(/[^a-zA-Z0-9]/g, '')}-${Date.now()}`;
     const idempotencyKey = `idem_${orderId}`;
 
     // 1. Create payment session on the authoritative COUPI PG Gateway
     const session = await createCoupiPaymentSession({
       orderId,
       amountInPaise,
-      branchId,
-      studentId,
+      branchId: authoritativeBranchId,
+      studentId: authoritativeStudentId,
       customer: {
-        fullName: payerName || studentName || 'Student',
+        fullName: payerName || authoritativeStudentName || 'Student',
         phoneNumber: payerPhone || '',
         email: payerEmail || '',
       },
       metadata: {
-        studentId,
-        studentName: studentName || '',
-        admissionNo: admissionNo || '',
-        branchId: branchId || '',
+        studentId: authoritativeStudentId,
+        studentName: authoritativeStudentName,
+        admissionNo: authoritativeAdmissionNo,
+        branchId: authoritativeBranchId,
         period: period || 'Current Cycle',
-        feeHeads: Array.isArray(body.feeHeads) ? body.feeHeads : [],
+        feeHeads: authoritativeFeeHeads,
         createdVia: 'online_fee_coupi',
       },
       idempotencyKey,
@@ -75,10 +72,10 @@ export async function POST(request: Request) {
       id: session.paymentId,
       paymentId: session.paymentId,
       orderId: session.orderId,
-      studentId,
-      studentName: studentName || 'Student',
-      admissionNo: admissionNo || '',
-      branchId: branchId || '',
+      studentId: authoritativeStudentId,
+      studentName: authoritativeStudentName,
+      admissionNo: authoritativeAdmissionNo,
+      branchId: authoritativeBranchId,
       amount: numAmount,
       amountPaise: amountInPaise,
       currency: session.currency || 'INR',
@@ -90,7 +87,7 @@ export async function POST(request: Request) {
       gateway: 'coupi',
       checkoutUrl: session.checkoutUrl,
       period: period || 'Current Cycle',
-      feeHeads: Array.isArray(body.feeHeads) ? body.feeHeads : [],
+      feeHeads: authoritativeFeeHeads,
       narration: `COUPI Sovereign UPI Session Initialized (Order: ${session.orderId})`,
       createdAt: now,
       updatedAt: now,
