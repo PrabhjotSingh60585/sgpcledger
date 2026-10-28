@@ -57,6 +57,14 @@ const nextConfig: NextConfig = {
     ],
   },
   /* config options here */
+  async rewrites() {
+    return [
+      {
+        source: '/iclock/:path*.aspx',
+        destination: '/iclock/:path*',
+      },
+    ];
+  },
   typescript: {
     ignoreBuildErrors: true,
   },

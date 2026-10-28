@@ -1660,7 +1660,7 @@ function startLocalStandaloneEngine(port) {
   }
 
   process.env.PORT = String(port);
-  process.env.HOSTNAME = '127.0.0.1';
+  process.env.HOSTNAME = '0.0.0.0'; // Bind to all network interfaces for LAN biometric terminal connectivity
   process.env.NODE_ENV = 'production';
 
   try {

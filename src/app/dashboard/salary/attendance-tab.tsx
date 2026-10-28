@@ -104,6 +104,8 @@ import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
+import BiometricAdmsManager from '@/components/salary/biometric-adms-manager';
+import { Cpu } from 'lucide-react';
 
 function AttendanceSideRibbon({
   totalItems,
@@ -3858,7 +3860,7 @@ function LiveLogsTab() {
 }
 
 export default function AttendanceManagementTab() {
-  const { currentBranchId } = useData();
+  const { currentBranchId, employees = [] } = useData();
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
 
   React.useEffect(() => {
@@ -3912,6 +3914,12 @@ export default function AttendanceManagementTab() {
               <FileSpreadsheet className="mr-2 h-3.5 w-3.5" /> Interactive Spreadsheet
             </TabsTrigger>
             <TabsTrigger
+              value="adms-devices"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-800 data-[state=active]:text-emerald-800"
+            >
+              <Cpu className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Biometric Terminals (ADMS)
+            </TabsTrigger>
+            <TabsTrigger
               value="detailed-report"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-indigo-700 data-[state=active]:text-indigo-700"
             >
@@ -3920,6 +3928,17 @@ export default function AttendanceManagementTab() {
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
+        <TabsContent value="adms-devices">
+          <BiometricAdmsManager
+            branchId={currentBranchId || ''}
+            employees={employees}
+            onAttendanceUpdated={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
+              }
+            }}
+          />
+        </TabsContent>
         <TabsContent value="unmapped-mapping"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>

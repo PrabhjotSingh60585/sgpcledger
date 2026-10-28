@@ -5152,3 +5152,370 @@ export async function sendPurchaseOrderStatusNotificationAction(params: {
   }
   return { success: sentCount > 0, sentCount, errors };
 }
+
+/**
+ * ---------------------------------------------------------------------------
+ * BIOMETRIC DEVICE MANAGEMENT & TWO-WAY ADMS SYNC ACTIONS
+ * ---------------------------------------------------------------------------
+ */
+
+import {
+  buildAdmsHandshakeResponse,
+  parseAdmsAttLog,
+  ingestAdmsPunches,
+  queueAdmsCommand,
+  queueEmployeePushCommand,
+  queueEmployeeDeleteCommand,
+  queueTimeSyncCommand,
+  queueDeviceSystemCommand,
+  resolveOrRegisterDevice,
+} from '@/lib/biometric-adms';
+import type { BiometricDevice, BiometricCommand, AttendanceLog } from '@/lib/types';
+import { autoProcessAttendance } from '@/lib/attendance-auto-process';
+
+export async function getBiometricDevicesAction(
+  branchId: string
+): Promise<{ success: boolean; devices?: BiometricDevice[]; error?: string }> {
+  try {
+    const db = getSafeBiometricAdminDb();
+    if (!db) return { success: true, devices: [] };
+
+    let queryRef: any = db.collection('biometric_devices');
+    if (branchId) {
+      queryRef = queryRef.where('branchId', '==', branchId);
+    }
+
+    const snap = await queryRef.get();
+    const devices: BiometricDevice[] = [];
+
+    snap.forEach((doc: any) => {
+      const data = doc.data();
+      devices.push({
+        id: doc.id,
+        serialNumber: data.serialNumber || doc.id,
+        name: data.name || `Device ${doc.id}`,
+        branchId: data.branchId || branchId,
+        model: data.model || 'ZKTeco 315F+ / eSSL',
+        ipAddress: data.ipAddress || '',
+        status: data.status || 'online',
+        allowlisted: data.allowlisted !== false,
+        lastSeenAt: data.lastSeenAt || undefined,
+        lastPunchAt: data.lastPunchAt || undefined,
+        totalPunchesReceived: data.totalPunchesReceived || 0,
+        pendingCommandsCount: data.pendingCommandsCount || 0,
+        createdAt: data.createdAt || new Date().toISOString(),
+      });
+    });
+
+    return { success: true, devices };
+  } catch (error: any) {
+    return { success: false, error: error?.message };
+  }
+}
+
+export async function saveBiometricDeviceAction(
+  device: Partial<BiometricDevice> & { serialNumber: string; branchId: string }
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const db = getSafeBiometricAdminDb();
+    if (!db) throw new Error('Database unavailable');
+    const sn = String(device.serialNumber || '').trim();
+    if (!sn) throw new Error('Device Serial Number is required');
+
+    const docRef = db.collection('biometric_devices').doc(sn);
+    const existing = await docRef.get();
+
+    const payload: Partial<BiometricDevice> = {
+      serialNumber: sn,
+      name: device.name || `ZKTeco ${sn}`,
+      branchId: device.branchId,
+      model: device.model || 'ZKTeco 315F+ / eSSL',
+      ipAddress: device.ipAddress || '',
+      status: device.status || 'online',
+      allowlisted: device.allowlisted !== false,
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (!existing.exists) {
+      payload.createdAt = new Date().toISOString();
+      payload.totalPunchesReceived = 0;
+      payload.pendingCommandsCount = 0;
+    }
+
+    await docRef.set(payload, { merge: true });
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error?.message };
+  }
+}
+
+export async function toggleDeviceAllowlistAction(
+  deviceId: string,
+  allowlisted: boolean
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const db = getSafeBiometricAdminDb();
+    if (!db) throw new Error('Database unavailable');
+    await db.collection('biometric_devices').doc(deviceId).update({
+      allowlisted,
+      updatedAt: new Date().toISOString(),
+    });
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error?.message };
+  }
+}
+
+export async function deleteBiometricDeviceAction(
+  deviceId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const db = getSafeBiometricAdminDb();
+    if (!db) throw new Error('Database unavailable');
+    await db.collection('biometric_devices').doc(deviceId).delete();
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error?.message };
+  }
+}
+
+export async function getBiometricCommandsAction(
+  branchId: string,
+  serialNumber?: string
+): Promise<{ success: boolean; commands?: BiometricCommand[]; error?: string }> {
+  try {
+    const db = getSafeBiometricAdminDb();
+    if (!db) return { success: true, commands: [] };
+
+    let q: any = db.collection('biometric_commands');
+    if (branchId) {
+      q = q.where('branchId', '==', branchId);
+    }
+    if (serialNumber) {
+      q = q.where('serialNumber', '==', serialNumber);
+    }
+
+    const snap = await q.limit(50).get();
+    const commands: BiometricCommand[] = [];
+
+    snap.forEach((doc: any) => {
+      const data = doc.data();
+      commands.push({
+        id: doc.id,
+        serialNumber: data.serialNumber,
+        branchId: data.branchId,
+        type: data.type,
+        payload: data.payload,
+        status: data.status,
+        returnCode: data.returnCode,
+        errorDetails: data.errorDetails,
+        createdAt: data.createdAt,
+        dispatchedAt: data.dispatchedAt,
+        acknowledgedAt: data.acknowledgedAt,
+      });
+    });
+
+    commands.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return { success: true, commands };
+  } catch (error: any) {
+    return { success: false, error: error?.message };
+  }
+}
+
+export async function dispatchDeviceTimeSyncAction(
+  serialNumber: string,
+  branchId: string
+): Promise<{ success: boolean; commandId?: string; error?: string }> {
+  return queueTimeSyncCommand({ serialNumber, branchId });
+}
+
+export async function dispatchDeviceSystemAction(
+  serialNumber: string,
+  branchId: string,
+  action: 'CHECK' | 'INFO' | 'REBOOT' | 'CLEAR_LOG'
+): Promise<{ success: boolean; commandId?: string; error?: string }> {
+  return queueDeviceSystemCommand({ serialNumber, branchId, action });
+}
+
+export async function pushEmployeeToDeviceAction(params: {
+  serialNumber: string;
+  branchId: string;
+  biometricId: string;
+  name: string;
+  card?: string;
+}): Promise<{ success: boolean; commandId?: string; error?: string }> {
+  return queueEmployeePushCommand(params);
+}
+
+export async function pushAllBranchEmployeesToDeviceAction(
+  branchId: string,
+  serialNumber: string
+): Promise<{ success: boolean; queuedCount: number; error?: string }> {
+  try {
+    const db = getSafeBiometricAdminDb();
+    if (!db) throw new Error('Database unavailable');
+
+    const empSnap = await db.collection('employees').where('branchId', '==', branchId).get();
+    let queued = 0;
+
+    for (const doc of empSnap.docs) {
+      const emp = doc.data();
+      const bioId = emp.biometricId || emp.employeeId;
+      if (bioId) {
+        await queueEmployeePushCommand({
+          serialNumber,
+          branchId,
+          biometricId: String(bioId),
+          name: emp.name || 'Staff Member',
+          card: emp.cardNo || '',
+        });
+        queued++;
+      }
+    }
+
+    return { success: true, queuedCount: queued };
+  } catch (error: any) {
+    return { success: false, queuedCount: 0, error: error?.message };
+  }
+}
+
+/**
+ * API Playground Simulator Action: tests handshake response without physical hardware.
+ */
+export async function simulateAdmsHandshakeAction(serialNumber: string): Promise<{
+  success: boolean;
+  requestUrl: string;
+  responseBody: string;
+  deviceRegistered: boolean;
+}> {
+  const sn = String(serialNumber || 'ZKT315F_SIMULATOR').trim();
+  const resolution = await resolveOrRegisterDevice(sn, {
+    clientIp: '127.0.0.1 (Simulator)',
+    model: 'ZKTeco 315F+ (Simulated)',
+  });
+
+  const responseBody = buildAdmsHandshakeResponse({
+    serialNumber: sn,
+    options: 'all',
+    pushVersion: '3.1.1',
+    clientIp: '127.0.0.1',
+  });
+
+  return {
+    success: resolution.isAllowed,
+    requestUrl: `/iclock/cdata?SN=${sn}&options=all&Language=83&PushVersion=3.1.1`,
+    responseBody,
+    deviceRegistered: !!resolution.device,
+  };
+}
+
+/**
+ * API Playground Simulator Action: tests punch ingestion without physical hardware.
+ */
+export async function simulateAdmsPunchAction(params: {
+  serialNumber: string;
+  branchId: string;
+  rawAttLogText: string;
+}): Promise<{
+  success: boolean;
+  parsedPunches: number;
+  saved: number;
+  duplicates: number;
+  responseStatus: string;
+  error?: string;
+}> {
+  try {
+    const sn = String(params.serialNumber || 'ZKT315F_SIMULATOR').trim();
+    const resolution = await resolveOrRegisterDevice(sn, {
+      clientIp: '127.0.0.1 (Simulator)',
+    });
+
+    const parsed = parseAdmsAttLog(params.rawAttLogText);
+    const result = await ingestAdmsPunches(
+      sn,
+      parsed,
+      params.branchId || resolution.branchId,
+      '127.0.0.1 (Simulator)'
+    );
+
+    return {
+      success: true,
+      parsedPunches: parsed.length,
+      saved: result.saved,
+      duplicates: result.duplicates,
+      responseStatus: `OK: ${result.saved}`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      parsedPunches: 0,
+      saved: 0,
+      duplicates: 0,
+      responseStatus: 'ERROR',
+      error: error?.message,
+    };
+  }
+}
+
+/**
+ * Lightweight Staff QR Attendance Action (alternative fallback when terminal is offline)
+ */
+export async function recordQrAttendanceAction(params: {
+  branchId: string;
+  employeeId: string;
+  punchType?: 'In' | 'Out';
+  locationRemarks?: string;
+}): Promise<{ success: boolean; punchTime?: string; error?: string }> {
+  try {
+    const db = getSafeBiometricAdminDb();
+    if (!db) throw new Error('Database unavailable');
+
+    const empDoc = await db.collection('employees').doc(params.employeeId).get();
+    if (!empDoc.exists) throw new Error('Employee record not found');
+    const empData = empDoc.data() || {};
+
+    const now = new Date();
+    // Offset for IST (UTC+5:30)
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const istDate = new Date(now.getTime() + istOffsetMs);
+    const logDate = istDate.toISOString().substring(0, 10);
+    const logTime = istDate.toISOString().substring(11, 19);
+    const monthKey = logDate.substring(0, 7);
+
+    const bId = empData.biometricId || empData.employeeId || params.employeeId;
+    const rawHashKey = `${params.branchId}_${bId}_${logDate}_${logTime}`;
+    const hashId = crypto.createHash('sha256').update(rawHashKey).digest('hex');
+
+    const punchDoc: AttendanceLog = {
+      id: hashId,
+      branchId: params.branchId,
+      employeeId: params.employeeId,
+      employeeName: empData.name || 'Staff Member',
+      biometricId: String(bId),
+      deviceId: 'QR_KIOSK_MOBILE',
+      deviceName: 'QR Attendance Station',
+      punchTime: `${logDate}T${logTime}`,
+      punchType: params.punchType || 'In',
+      syncStatus: 'success',
+      source: 'QR_CODE',
+      monthKey,
+      logDate,
+      logTime,
+      metadata: {
+        locationRemarks: params.locationRemarks || 'QR Code Scan',
+      },
+      createdAt: new Date().toISOString(),
+    };
+
+    await db.collection('attendance_logs').doc(hashId).set(punchDoc);
+
+    // Also trigger background auto-processing
+    const [y, m] = monthKey.split('-');
+    autoProcessAttendance(params.branchId, parseInt(m, 10), parseInt(y, 10)).catch(() => {});
+
+    return { success: true, punchTime: `${logDate} ${logTime}` };
+  } catch (error: any) {
+    return { success: false, error: error?.message };
+  }
+}
+

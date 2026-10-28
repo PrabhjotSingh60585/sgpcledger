@@ -2288,7 +2288,9 @@ export type AttendanceLogSource =
   | 'excel_upload'
   | 'MYSQL_DB'
   | 'API_PUSH'
-  | 'DIRECT_PULL';
+  | 'DIRECT_PULL'
+  | 'ADMS_PUSH'
+  | 'QR_CODE';
 
 /**
  * Raw biometric punch stored in Firestore `attendance_logs`.
@@ -2318,6 +2320,49 @@ export type AttendanceLog = {
   rawStatus?: string;
   metadata?: Record<string, any>;
   createdAt: string;
+};
+
+export type BiometricDevice = {
+  id: string;
+  serialNumber: string;
+  name: string;
+  branchId: string;
+  model?: string;
+  ipAddress?: string;
+  firmwareVersion?: string;
+  pushVersion?: string;
+  status: 'online' | 'offline' | 'pending_authorization';
+  allowlisted: boolean;
+  lastSeenAt?: string;
+  lastPunchAt?: string;
+  totalPunchesReceived?: number;
+  pendingCommandsCount?: number;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+export type BiometricCommandType =
+  | 'DATA_USER'
+  | 'DATA_USER_DELETE'
+  | 'SET_TIME'
+  | 'CHECK'
+  | 'INFO'
+  | 'REBOOT'
+  | 'CLEAR_LOG';
+
+export type BiometricCommand = {
+  id: string;
+  deviceId?: string;
+  serialNumber: string;
+  branchId: string;
+  type: BiometricCommandType;
+  payload: string;
+  status: 'pending' | 'dispatched' | 'acknowledged' | 'failed';
+  returnCode?: number;
+  errorDetails?: string;
+  createdAt: string;
+  dispatchedAt?: string;
+  acknowledgedAt?: string;
 };
 
 // ==========================================
