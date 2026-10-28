@@ -210,7 +210,8 @@ export async function POST(request: Request) {
       if (!existingReceipts.empty) {
         receiptId = existingReceipts.docs[0].id;
       } else {
-        const receiptRef = db.collection('student_receipts').doc();
+        // Stable receipt ID protects against concurrent gateway retries with different delivery IDs.
+        const receiptRef = db.collection('student_receipts').doc(`online_coupi_${String(paymentId || orderId).replace(/[^a-zA-Z0-9_-]/g, '_')}`);
         receiptId = receiptRef.id;
 
         const items = Array.isArray(feeHeads) && feeHeads.length > 0
