@@ -179,9 +179,8 @@ export async function POST(request: Request) {
       narration: `Verified Razorpay Online Payment — ID: ${paymentId}, Order: ${orderId}, Payer: ${payerName} (${payerPhone})`,
       createdAt: now,
     };
-    await receiptRef.set(receiptData);
-
-    // 3. Post/update into online_fee_payments
+    // 3. Finalize the payment and receipt atomically. Concurrent callbacks re-read
+    // the payment state inside the transaction and cannot create a second receipt.
     const paymentRef = pendingRef;
 
     const paymentData = {
@@ -208,12 +207,45 @@ export async function POST(request: Request) {
       narration: `Razorpay Online Instant Collection (ID: ${paymentId})`,
       updatedAt: now,
     };
-    await paymentRef.set(paymentData, { merge: true });
+    const finalizedReceiptId = await db.runTransaction(async (tx) => {
+      const [currentPaymentSnap, currentReceiptSnap] = await Promise.all([
+        tx.get(paymentRef),
+        tx.get(receiptRef),
+      ]);
+      if (!currentPaymentSnap.exists) {
+        throw new Error('Payment attempt disappeared during finalization.');
+      }
+      const currentPayment = currentPaymentSnap.data() || {};
+      if (
+        String(currentPayment.studentId || '') !== pendingStudentId ||
+        String(currentPayment.branchId || '') !== pendingBranchId ||
+        Number(currentPayment.amountPaise ?? Math.round(Number(currentPayment.amount || 0) * 100)) !== expectedAmountPaise
+      ) {
+        throw new Error('Payment attempt changed during finalization; no receipt was posted.');
+      }
+      if (currentPayment.razorpayPaymentId && String(currentPayment.razorpayPaymentId) !== String(paymentId)) {
+        throw new Error('This order is already linked to a different Razorpay payment.');
+      }
+      if (currentReceiptSnap.exists) {
+        const currentReceipt = currentReceiptSnap.data() || {};
+        if (
+          String(currentReceipt.transactionId || '') !== String(paymentId) ||
+          String(currentReceipt.studentId || '') !== pendingStudentId ||
+          String(currentReceipt.branchId || '') !== pendingBranchId
+        ) {
+          throw new Error('Receipt ID collision detected; no payment record was changed.');
+        }
+      } else {
+        tx.create(receiptRef, receiptData);
+      }
+      tx.set(paymentRef, { ...paymentData, receiptId: receiptRef.id }, { merge: true });
+      return receiptRef.id;
+    });
 
     await recordVerifiedFeeAccountingEvent(db, {
       provider: 'razorpay',
       paymentId,
-      receiptId: receiptRef.id,
+      receiptId: finalizedReceiptId,
       receiptNo,
       branchId: pendingBranchId,
       studentId: pendingStudentId,
