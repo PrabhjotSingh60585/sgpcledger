@@ -9,7 +9,6 @@ export async function POST(request: Request) {
     const {
       studentId,
       studentName,
-      admissionNo,
       branchId,
       amount,
       period,
