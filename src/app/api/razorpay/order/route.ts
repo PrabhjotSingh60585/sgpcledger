@@ -1,54 +1,53 @@
 import { NextResponse } from 'next/server';
 import { createRazorpayOrder } from '@/lib/razorpay-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { validatePublicFeePayment } from '@/lib/payments/server-fee-validation';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { studentId, studentName, admissionNo, branchId, amount, period } = body;
 
-    const numAmount = parseFloat(amount);
-    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
-      return NextResponse.json(
-        { success: false, error: 'Valid payment amount is required.' },
-        { status: 400 }
-      );
+    const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 503 });
     }
-
-    if (!studentId) {
-      return NextResponse.json(
-        { success: false, error: 'Student ID is required.' },
-        { status: 400 }
-      );
+    const validation = await validatePublicFeePayment(db, { studentId, amount, branchId });
+    if (!validation.ok) {
+      return NextResponse.json({ success: false, error: validation.error }, { status: validation.status });
     }
-
-    const receiptId = `fee_${(admissionNo || studentId).replace(/[^a-zA-Z0-9]/g, '')}_${Date.now()}`;
-    const amountInPaise = Math.round(numAmount * 100);
+    const numAmount = validation.amountPaise / 100;
+    const authoritativeStudentId = validation.student.id;
+    const authoritativeStudentName = validation.studentName;
+    const authoritativeAdmissionNo = validation.admissionNo;
+    const authoritativeBranchId = validation.branchId;
+    const authoritativeFeeHeads = validation.feeHeads;
+    const receiptId = `fee_${(authoritativeAdmissionNo || authoritativeStudentId).replace(/[^a-zA-Z0-9]/g, '')}_${Date.now()}`;
+    const amountInPaise = validation.amountPaise;
 
     const order = await createRazorpayOrder({
       amountInPaise,
       receiptId,
-      branchId,
+      branchId: authoritativeBranchId,
       notes: {
-        studentId,
-        studentName: studentName || '',
-        admissionNo: admissionNo || '',
+        studentId: authoritativeStudentId,
+        studentName: authoritativeStudentName,
+        admissionNo: authoritativeAdmissionNo,
         period: period || 'Current Cycle',
       },
     });
 
     // Persist pending attempt in online_fee_payments for audit & reconciliation
-    const db = getAdminDb();
-    if (db) {
+    {
       try {
         const now = new Date().toISOString();
         const paymentRef = db.collection('online_fee_payments').doc(`rzp_${order.orderId}`);
         await paymentRef.set({
           id: `rzp_${order.orderId}`,
-          studentId,
-          studentName: studentName || 'Student',
-          admissionNo: admissionNo || '',
-          branchId: branchId || '',
+          studentId: authoritativeStudentId,
+          studentName: authoritativeStudentName,
+          admissionNo: authoritativeAdmissionNo,
+          branchId: authoritativeBranchId,
           amount: numAmount,
           amountPaise: amountInPaise,
           currency: order.currency || 'INR',
@@ -59,13 +58,14 @@ export async function POST(request: Request) {
           gateway: 'razorpay',
           razorpayOrderId: order.orderId,
           period: period || 'Current Cycle',
-          feeHeads: Array.isArray(body.feeHeads) ? body.feeHeads : [],
+          feeHeads: authoritativeFeeHeads,
           narration: `Razorpay Order Initialized (${order.orderId})`,
           createdAt: now,
           updatedAt: now,
         });
       } catch (logErr) {
-        console.warn('Could not persist pending Razorpay order in Firestore:', logErr);
+        console.error('Could not persist pending Razorpay order in Firestore:', logErr);
+        return NextResponse.json({ success: false, error: 'Could not record payment attempt. Please retry.' }, { status: 503 });
       }
     }
 
