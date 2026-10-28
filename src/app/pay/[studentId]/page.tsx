@@ -416,19 +416,39 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     }
   }, [amount, period, student, upiVpa, instituteName, sgpcConfig, sgpcConfigured, receivingAccount]);
 
-  const handleAmountChange = (val: string) => {    setAmount(val);
+  // Enforce the eligible balance ceiling for every payment channel, not only custom mode.
+  const eligiblePaymentLimit = paymentMode === 'full'
+    ? Math.max(0, Number(annualFeeReport?.totalBalance) || 0)
+    : Math.max(0, (selectedPeriodFeeReport?.heads || [])
+        .filter(head => selectedFeeHeadIds.includes(String(head.headId || head.headName)))
+        .reduce((sum, head) => sum + Math.max(0, Number(head.balanceAmount) || 0), 0));
+
+  const handleAmountChange = (val: string) => {
+    if (val.trim() === '') {
+      setAmount('');
+      return;
+    }
+    const parsed = Number(val);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setAmount('');
+      return;
+    }
+    // Clamp typed/prefilled amounts so the displayed amount and generated QR/UPI payload cannot exceed eligibility.
+    const capped = Math.min(parsed, eligiblePaymentLimit);
+    setAmount(String(Math.round(capped * 100) / 100));
   };
+
   const validateSelectedPaymentAmount = (numAmount: number) => {
-    if (paymentMode !== 'custom') return true;
-    if (!selectedFeeHeadIds.length) {
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      alert('Please enter a valid fee amount.');
+      return false;
+    }
+    if (paymentMode === 'custom' && !selectedFeeHeadIds.length) {
       alert('Select at least one fee head for a custom payment.');
       return false;
     }
-    const selectedDue = selectedPeriodFeeReport?.heads
-      .filter(head => selectedFeeHeadIds.includes(String(head.headId || head.headName)))
-      .reduce((sum, head) => sum + Math.max(0, head.balanceAmount), 0) || 0;
-    if (numAmount > selectedDue + 0.009) {
-      alert(`The custom amount cannot exceed the selected fee-head balance of ${INR(selectedDue)}.`);
+    if (numAmount > eligiblePaymentLimit + 0.009) {
+      alert(`The payment amount cannot exceed the eligible outstanding balance of ${INR(eligiblePaymentLimit)}.`);
       return false;
     }
     return true;
