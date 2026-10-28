@@ -100,7 +100,8 @@ export default function BranchLoginPage() {
       return;
     }
     setIsSubmitting(true);
-    const cleanEmail = email.trim().toLowerCase();
+    const loginIdentifier = email.trim();
+    const cleanEmail = loginIdentifier.toLowerCase();
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
@@ -122,7 +123,22 @@ export default function BranchLoginPage() {
     }
 
     try {
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      // Branch users may enter their Branch/Institution ID or their registered email.
+      // Resolve IDs server-side, then always authenticate with Firebase email + password.
+      let authEmail = cleanEmail;
+      if (!loginIdentifier.includes('@')) {
+        const lookupResponse = await fetch('/api/auth/branch-lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: loginIdentifier }),
+        });
+        const lookup = await lookupResponse.json().catch(() => ({}));
+        if (!lookupResponse.ok || lookup.success !== true || typeof lookup.email !== 'string' || !lookup.email.includes('@')) {
+          throw new Error(lookup.error || 'Branch ID could not be resolved. Use your registered email or contact the administrator.');
+        }
+        authEmail = lookup.email.trim().toLowerCase();
+      }
+      const cred = await signInWithEmailAndPassword(auth, authEmail, password);
       const uid = cred.user.uid;
       let profile: any = null;
       if (firestore) {
@@ -166,7 +182,9 @@ export default function BranchLoginPage() {
       setLockoutStatus(updated);
       const msg = updated.isLocked
         ? `10 failed attempts. Account locked for 15 minutes.`
-        : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`;
+        : (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found')
+          ? `Invalid Branch ID/email or password. ${updated.remainingAttempts} attempt(s) remaining.`
+          : (err?.message || `Login failed. ${updated.remainingAttempts} attempt(s) remaining.`);
       toast({ variant: 'destructive', title: 'Login Failed', description: msg });
     } finally {
       setIsSubmitting(false);
@@ -283,13 +301,13 @@ export default function BranchLoginPage() {
             {/* Form */}
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Institution Email</Label>
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Branch ID or Institution Email</Label>
                 <Input
                   id="branch-email"
                   name="username"
-                  type="email"
+                  type="text"
                   autoComplete="username"
-                  placeholder="branch@sgpc.org"
+                  placeholder="Enter Branch ID or registered email"
                   value={email}
                   onChange={e => { setEmail(e.target.value); refreshLockout(e.target.value); }}
                   required
@@ -333,7 +351,7 @@ export default function BranchLoginPage() {
                     htmlFor="branch-remember-me"
                     className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                   >
-                    Remember Email
+                    Remember Branch ID / Email
                   </label>
                 </div>
                 
