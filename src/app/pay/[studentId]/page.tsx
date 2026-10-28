@@ -100,6 +100,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [selectedFeeHeadIds, setSelectedFeeHeadIds] = useState<string[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
   const [feeReceipts, setFeeReceipts] = useState<StudentReceipt[]>([]);
+  const [onlinePayments, setOnlinePayments] = useState<OnlineFeePayment[]>([]);
   const [feeDataLoaded, setFeeDataLoaded] = useState(false);
   const [feeDataMessage, setFeeDataMessage] = useState('');
   const currentFiscalMonth = (() => {
@@ -151,6 +152,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         setStudent(st);
         setFeeStructures(Array.isArray(ledger.feeStructures) ? ledger.feeStructures as FeeStructure[] : []);
         setFeeReceipts(Array.isArray(ledger.receipts) ? ledger.receipts as StudentReceipt[] : []);
+        setOnlinePayments(Array.isArray(ledger.onlinePayments) ? ledger.onlinePayments as OnlineFeePayment[] : []);
         setFeeDataLoaded(true);
         if (!ledger.feeStructures?.length) setFeeDataMessage('No matching fee structure is configured for this student. Please contact the school office.');
         else setFeeDataMessage('');
@@ -309,6 +311,48 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   // Full Fee means the complete fiscal-year balance; Custom Amount uses the selected period.
   const computedFeeReport = paymentMode === 'full' ? annualFeeReport : selectedPeriodFeeReport;
   const computedAmountDue = computedFeeReport?.totalBalance ?? 0;
+
+  // Combine official receipts with online attempts that do not already have a posted receipt.
+  // This keeps pending attempts visible while avoiding duplicate entries for verified payments.
+  const paymentHistory = React.useMemo(() => {
+    const receiptEntries = feeReceipts.map(receipt => {
+      const date = receipt.receivedOn || receipt.transactionDate || receipt.receiptDate || receipt.createdAt || '';
+      const status = receipt.status === 'Cancelled'
+        ? 'Cancelled'
+        : receipt.onlinePaymentStatus === 'pending_verification'
+          ? 'Pending verification'
+          : receipt.onlinePaymentStatus === 'rejected'
+            ? 'Rejected'
+            : 'Paid';
+      return {
+        id: `receipt-${receipt.id}`,
+        date,
+        amount: Number(receipt.amountPaid ?? receipt.amount ?? 0),
+        status,
+        method: String(receipt.mode || receipt.paymentMode || 'Fee receipt'),
+        reference: String(receipt.receiptNo || receipt.receiptNumber || receipt.transactionId || ''),
+        period: String(receipt.period || ''),
+        isReceipt: true,
+      };
+    });
+    const attemptEntries = onlinePayments
+      .filter(payment => !(String(payment.status).toLowerCase() === 'verified' && payment.receiptId))
+      .map(payment => ({
+        id: `online-${payment.id}`,
+        date: String(payment.verifiedAt || payment.updatedAt || payment.paymentDate || payment.createdAt || ''),
+        amount: Number(payment.amount || 0),
+        status: String(payment.status || 'pending').replace(/_/g, ' ').replace(/^./, value => value.toUpperCase()),
+        method: String(payment.gateway || 'Online payment').toUpperCase(),
+        reference: String(payment.receiptNo || payment.utrNumber || payment.id),
+        period: String(payment.period || ''),
+        isReceipt: false,
+      }));
+    return [...receiptEntries, ...attemptEntries].sort((a, b) => {
+      const aTime = Date.parse(a.date) || 0;
+      const bTime = Date.parse(b.date) || 0;
+      return bTime - aTime;
+    });
+  }, [feeReceipts, onlinePayments]);
   const calculatedFeeHeads = React.useMemo(() => {
     if (!computedFeeReport?.heads?.length) return [];
     const eligibleHeads = computedFeeReport.heads.filter(head => head.balanceAmount > 0 && (paymentMode === 'full' || selectedFeeHeadIds.includes(String(head.headId || head.headName))));
@@ -963,6 +1007,55 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             </div>
           </div>
         </div>
+
+        {/* Payment History */}
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-md space-y-3" aria-labelledby="payment-history-heading">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
+            <div>
+              <h3 id="payment-history-heading" className="text-sm font-black text-slate-900">Payment History</h3>
+              <p className="mt-1 text-xs text-slate-600">Verified fee receipts and current online payment status.</p>
+            </div>
+            <Badge variant="outline" className="border-slate-300 text-slate-700">{paymentHistory.length} record{paymentHistory.length === 1 ? '' : 's'}</Badge>
+          </div>
+          {paymentHistory.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
+              <CreditCard className="h-6 w-6 text-slate-400 mx-auto mb-2" />
+              <p className="text-sm font-bold text-slate-700">No payment history yet</p>
+              <p className="text-xs text-slate-500 mt-1">Completed payments and online payment attempts will appear here.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {paymentHistory.map(item => {
+                const status = item.status.toLowerCase();
+                const statusClass = status === 'paid' || status === 'verified'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : status.includes('pending')
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : status === 'rejected' || status === 'cancelled' || status === 'failed'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-slate-50 text-slate-700 border-slate-200';
+                const parsedDate = item.date ? new Date(item.date) : null;
+                const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
+                  ? parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                  : 'Date unavailable';
+                return (
+                  <div key={item.id} className="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-bold text-slate-900">{INR(item.amount)}</p>
+                        <Badge variant="outline" className={`text-[10px] uppercase ${statusClass}`}>{item.status}</Badge>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-1">{item.method} · {dateLabel}</p>
+                      {item.period && <p className="text-[11px] text-slate-500 mt-0.5">{item.period}</p>}
+                      {item.reference && <p className="text-[10px] text-slate-500 font-mono mt-1 break-all">{item.isReceipt ? 'Receipt / Reference: ' : 'Payment reference: '}{item.reference}</p>}
+                    </div>
+                    {item.isReceipt && <span className="text-[10px] font-bold uppercase text-emerald-700 shrink-0">Official receipt</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* Amount & Payer Details Box */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3 shadow-md">
