@@ -348,10 +348,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   };
 
   useEffect(() => {
-    if (paymentMode === 'full' && computedFeeReport?.hasFeeStructure && (!amount || Number(amount) <= 0)) {
-      handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100)));
+    if (paymentMode === 'full' && annualFeeReport?.hasFeeStructure) {
+      const annualAmount = String(Math.max(0, Math.round((annualFeeReport.totalBalance || 0) * 100) / 100));
+      if (amount !== annualAmount) handleAmountChange(annualAmount);
+      setPeriod(`Full fiscal year (April–March) ${new Date().getFullYear()}`);
+    } else if (paymentMode === 'custom' && selectedPeriodFeeReport?.hasFeeStructure) {
+      setPeriod(`April–${tillMonth} ${new Date().getFullYear()}`);
     }
-  }, [paymentMode, computedAmountDue, computedFeeReport?.hasFeeStructure, amount]);
+  }, [paymentMode, annualFeeReport?.totalBalance, annualFeeReport?.hasFeeStructure, selectedPeriodFeeReport?.hasFeeStructure, tillMonth]);
 
   // Keep both QR payloads synchronized with the authoritative amount, student,
   // fee period, and currently configured beneficiary. This also covers amounts
@@ -956,10 +960,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             {amount && !isNaN(parseFloat(amount)) && <span className="text-xl font-black text-emerald-700">{INR(parseFloat(amount))}</span>}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" onClick={() => { setPaymentMode('full'); setSelectedFeeHeadIds([]); if (computedFeeReport?.hasFeeStructure) handleAmountChange(String(Math.max(0, Math.round(computedAmountDue * 100) / 100))); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'full' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
+            <button type="button" onClick={() => { setPaymentMode('full'); setSelectedFeeHeadIds([]); if (annualFeeReport?.hasFeeStructure) { handleAmountChange(String(Math.max(0, Math.round((annualFeeReport.totalBalance || 0) * 100) / 100))); setPeriod(`Full fiscal year (April–March) ${new Date().getFullYear()}`); } }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'full' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
               <span className="block text-sm font-black text-slate-900">Full-Year Fee</span><span className="block text-xs text-slate-600 mt-1">Pay all outstanding annual dues: {INR(annualFeeReport?.totalBalance ?? 0)}</span>
             </button>
-            <button type="button" onClick={() => { const ids = (computedFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName)); setPaymentMode('custom'); setSelectedFeeHeadIds(prev => prev.length ? prev : ids); const due = (computedFeeReport?.heads || []).filter(h => (selectedFeeHeadIds.length ? selectedFeeHeadIds : ids).includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0); handleAmountChange(String(Math.round(due * 100) / 100)); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
+            <button type="button" onClick={() => { const ids = (selectedPeriodFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName)); const nextIds = selectedFeeHeadIds.length ? selectedFeeHeadIds.filter(id => ids.includes(id)) : ids; const usableIds = nextIds.length ? nextIds : ids; setPaymentMode('custom'); setSelectedFeeHeadIds(usableIds); const due = (selectedPeriodFeeReport?.heads || []).filter(h => usableIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0); handleAmountChange(String(Math.round(due * 100) / 100)); setPeriod(`April–${tillMonth} ${new Date().getFullYear()}`); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
               <span className="block text-sm font-black text-slate-900">Custom Amount</span><span className="block text-xs text-slate-600 mt-1">Select fee heads and pay a partial amount</span>
             </button>
           </div>
@@ -983,8 +987,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     monthsElapsed: idx + 1,
                   }) : null;
                   if (report?.hasFeeStructure) {
-                    setPeriod(`April–${nextMonth} ${new Date().getFullYear()}`);
-                    if (paymentMode === 'full') handleAmountChange(String(Math.max(0, Math.round(report.totalBalance * 100) / 100)));
+                    if (paymentMode === 'custom') {
+                      setPeriod(`April–${nextMonth} ${new Date().getFullYear()}`);
+                      const selectedDue = report.heads.filter(h => selectedFeeHeadIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0);
+                      handleAmountChange(String(Math.max(0, Math.round(selectedDue * 100) / 100)));
+                    } else {
+                      setPeriod(`Full fiscal year (April–March) ${new Date().getFullYear()}`);
+                      handleAmountChange(String(Math.max(0, Math.round((annualFeeReport?.totalBalance || 0) * 100) / 100)));
+                    }
                   }
                 }}
                 className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
