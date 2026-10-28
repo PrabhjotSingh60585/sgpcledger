@@ -668,6 +668,7 @@ export default function StudentParentPortalPage() {
               </CardContent>
             </Card>
           ) : (
+            <>
           {/* 3. FEE DASHBOARD - RECEIPTS ONLY */}
           <div className="space-y-6">
             {/* Section Header */}
@@ -768,9 +769,7 @@ export default function StudentParentPortalPage() {
                 </CardContent>
               </Card>
           </div>
-
-
-
+            </>
           )}
 
           {/* 4. ACADEMICS & STUDENT CREDENTIALS STUDIO */}
