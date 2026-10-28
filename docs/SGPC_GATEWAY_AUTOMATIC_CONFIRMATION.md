@@ -18,3 +18,12 @@ Without the secret, bank notifications return a configuration/authentication err
 - Duplicate webhook delivery is handled idempotently using the existing payment/receipt link.
 - Ambiguous same-amount credits remain unmatched for reconciliation; the system does not guess a student.
 - Only verified payments display the printable official fee slip.
+
+
+## Production security hardening
+
+- COUPI webhook callbacks must pass raw-body HMAC verification in production. Test mode never bypasses a bad signature.
+- Unsigned COUPI callbacks are permitted only for local/non-production tests when `COUPI_ALLOW_UNSIGNED_TEST_WEBHOOKS=true`, test mode is enabled, and no webhook secret is configured. Do not set this flag in hosted environments.
+- Razorpay mock orders are disabled in production. Local mock integration tests require `PAYMENT_ALLOW_MOCK_GATEWAY=true` and must never use production credentials.
+- COUPI configuration writes require an authenticated principal with an authorised central configuration role (Developer/Super Admin, Admin, Auditor, or Secretary Education).
+- Configure provider secrets only in trusted server-side environment/configuration. Never expose webhook secrets in browser code or public responses.
