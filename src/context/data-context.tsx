@@ -43,6 +43,7 @@ interface DataContextType {
   setUserPermissionOverridesBatch: (userId: string, updates: Record<string, boolean>) => Promise<void>;
   saveUserDutyPermissions: (params: {
     userId: string;
+    branchId?: string | null;
     assignedDuties: Record<string, boolean>;
     assignedPresetId?: string | null;
     slideUpdates?: Record<string, boolean>;
@@ -3020,8 +3021,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [user]);
 
-  const saveUserDutyPermissions = React.useCallback(async ({ userId, assignedDuties, assignedPresetId, slideUpdates, granularPermissions }: {
+  const saveUserDutyPermissions = React.useCallback(async ({ userId, branchId, assignedDuties, assignedPresetId, slideUpdates, granularPermissions }: {
     userId: string;
+    branchId?: string | null;
     assignedDuties: Record<string, boolean>;
     assignedPresetId?: string | null;
     slideUpdates?: Record<string, boolean>;
@@ -3034,6 +3036,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
     try {
       const token = await user.getIdToken();
+      const effectiveBranchId = branchId || branchRootId || currentUserProfile?.branchId || currentUserProfile?.branchCode || null;
       const response = await fetch('/api/user-permissions', {
         method: 'POST',
         headers: {
@@ -3042,6 +3045,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         },
         body: JSON.stringify({
           userId,
+          branchId: effectiveBranchId,
+          targetBranchId: effectiveBranchId,
           assignedDuties,
           assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
           updates: slideUpdates,

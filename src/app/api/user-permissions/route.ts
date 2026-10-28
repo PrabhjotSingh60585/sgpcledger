@@ -266,28 +266,72 @@ export async function POST(req: Request) {
             linkedStudent.branchId, linkedStudent.branchCode, linkedStudent.branchUid,
           ].filter(Boolean).map((value: unknown) => String(value).toLowerCase());
           allowed = studentBranchValues.some((value: string) => normalizedRoots.has(value));
-        } else if (target.role === 'user' || target.role === 'staff' || isTeamMember) {
-          const empBelongsToBranch = matchingEmpDoc?.exists &&
-            [matchingEmpDoc.data()?.branchId, matchingEmpDoc.data()?.branchCode]
+        } else {
+          // Employee dossier check: does employee document belong to this branch?
+          const empData = matchingEmpDoc?.exists ? matchingEmpDoc.data() : null;
+          const empBelongsToBranch = Boolean(empData) &&
+            [empData?.branchId, empData?.branchCode, empData?.branchUid, empData?.createdBy]
               .filter(Boolean)
               .some((b) => normalizedRoots.has(String(b).toLowerCase()));
 
-          allowed = isBranchOwnerOfUser(requester, target) || isTeamMember || Boolean(empBelongsToBranch);
+          // Direct target profile check: does target user profile belong to this branch?
+          const targetBranchValues = target ? [
+            target.branchId,
+            target.branchCode,
+            (target as any).branchUid,
+            target.createdBy,
+            (target as any).adminId,
+            (target as any).branch,
+          ].filter(Boolean).map((v) => String(v).toLowerCase()) : [];
+          const targetDirectlyBelongs = targetBranchValues.some((v) => normalizedRoots.has(v));
+
+          // Body branch attribution check: does caller provide branchId belonging to this branch?
+          const reqBranchId = String(body.branchId || body.targetBranchId || '').trim().toLowerCase();
+          const bodyBelongsToBranch = reqBranchId ? normalizedRoots.has(reqBranchId) : false;
+
+          allowed = isTeamMember ||
+            targetDirectlyBelongs ||
+            (target ? isBranchOwnerOfUser(requester, target) : false) ||
+            Boolean(empBelongsToBranch) ||
+            (bodyBelongsToBranch && isTeamMember);
         }
       }
     }
 
     if (!allowed) {
-      if (!target) {
+      if (!target && !matchingEmpDoc) {
         return NextResponse.json({ success: false, error: 'Staff account was not found in your branch.' }, { status: 404 });
       }
       return NextResponse.json({ success: false, error: 'You are not authorized to configure permissions for this account.' }, { status: 403 });
     }
 
-    // Prepare profile & team member updates
+    // Prepare profile & team member updates with guaranteed branch attribution
     const recordUpdates: Record<string, any> = {
       updatedAt: new Date().toISOString(),
     };
+
+    // Stamping branch attribution for own staff
+    if (requester.isBranch) {
+      const empData = matchingEmpDoc?.exists ? matchingEmpDoc.data() : null;
+      const branchIdToAttribute = target?.branchId ||
+        empData?.branchId ||
+        body.branchId ||
+        body.targetBranchId ||
+        requester.profile.branchId ||
+        requester.profile.branchCode ||
+        requester.uid;
+
+      const branchCodeToAttribute = target?.branchCode ||
+        empData?.branchCode ||
+        requester.profile.branchCode;
+
+      if (branchIdToAttribute) {
+        recordUpdates.branchId = branchIdToAttribute;
+      }
+      if (branchCodeToAttribute) {
+        recordUpdates.branchCode = branchCodeToAttribute;
+      }
+    }
     if (hasDutyUpdates) {
       recordUpdates.assignedDuties = assignedDuties;
     }
@@ -382,7 +426,13 @@ export async function POST(req: Request) {
     }
 
     // 4. Update branch subcollections if applicable
-    for (const bRoot of branchRoots) {
+    const allBranchSubRoots = Array.from(new Set([
+      ...branchRoots,
+      recordUpdates.branchId,
+      target?.branchId,
+    ].filter(Boolean) as string[]));
+
+    for (const bRoot of allBranchSubRoots) {
       const subMemberRef = db.collection('users').doc(bRoot).collection('team_members').doc(effectiveUserUid);
       batch.set(subMemberRef, recordUpdates, { merge: true });
     }

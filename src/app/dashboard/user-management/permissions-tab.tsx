@@ -670,6 +670,7 @@ export function UserPermissionsSheet({
 
       await saveUserDutyPermissions({
         userId: user.uid,
+        branchId: user.branchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || null,
         assignedDuties: localDuties,
         assignedPresetId: localPresetId || null,
         slideUpdates: combinedSlideUpdates,

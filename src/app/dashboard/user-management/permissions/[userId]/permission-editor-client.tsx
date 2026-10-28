@@ -595,6 +595,7 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
 
       await saveUserDutyPermissions({
         userId: targetUser.uid,
+        branchId: targetUser.branchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || null,
         assignedDuties: localDuties,
         assignedPresetId: localPresetId || null,
         slideUpdates: combinedSlideUpdates,

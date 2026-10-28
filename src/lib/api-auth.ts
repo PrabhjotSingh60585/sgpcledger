@@ -28,7 +28,14 @@ export type AdminRequestContext = {
 const normalizeBranchIdentifier = (value?: string | null) => (value || '').trim().toLowerCase();
 
 export function isBranchOwnerOfUser(requester: AdminRequestContext, target: UserProfile): boolean {
-  if (!requester.isBranch || (target.role !== 'user' && target.role !== 'staff')) return false;
+  if (!requester.isBranch) return false;
+
+  const targetRole = String(target.role || (target as any).systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const privilegedRoles = new Set([
+    'superadmin', 'super_admin', 'admin', 'executive', 'secretary_education',
+    'assistant_director', 'head_office', 'principal', 'branch', 'branch_manager'
+  ]);
+  if (privilegedRoles.has(targetRole)) return false;
 
   const branchIdentifiers = new Set([
     requester.uid,
@@ -36,12 +43,16 @@ export function isBranchOwnerOfUser(requester: AdminRequestContext, target: User
     requester.profile.branchId,
     requester.profile.branchCode,
     requester.profile.email,
+    requester.authEmail,
   ].map(normalizeBranchIdentifier).filter(Boolean));
 
   return [
     target.branchId,
     target.branchCode,
+    (target as any).branchUid,
     target.createdBy,
+    (target as any).adminId,
+    (target as any).branch,
   ].some((value) => {
     const identifier = normalizeBranchIdentifier(value);
     return identifier !== '' && branchIdentifiers.has(identifier);
