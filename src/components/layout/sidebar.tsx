@@ -78,6 +78,7 @@ import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
 import { checkGranularPermission, GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
+import { resolvePortalId } from '@/lib/portal-registry';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
@@ -126,15 +127,14 @@ export function AppSidebar() {
     approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, branchPermissionBoundaries, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, keyboardShortcuts
   } = useData();
 
+  const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
-  const isAdmin = effectiveRole === 'admin';
-  const isPrincipal = effectiveRole === 'principal';
-  // Branch manager is an alias used by older/provisioned accounts; treat it exactly like Branch.
-  const normalizedEffectiveRole = String(effectiveRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  const isBranch = ['branch', 'branch_manager', 'branch_head'].includes(normalizedEffectiveRole);
-  const isExecutive = effectiveRole === 'executive';
-  const isAssistantDirector = currentUserProfile?.role === 'assistant_director';
-  const isHeadOffice = currentUserProfile?.role === 'head_office';
+  const isAdmin = portalId === 'auditor';
+  const isPrincipal = portalId === 'principal';
+  const isBranch = portalId === 'branch';
+  const isExecutive = portalId === 'secretary_education' || portalId === 'assistant_director';
+  const isAssistantDirector = portalId === 'assistant_director';
+  const isHeadOffice = portalId === 'head_office';
   const executivePortalPath = isAssistantDirector ? '/dashboard/assistant-director' : '/dashboard/executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 

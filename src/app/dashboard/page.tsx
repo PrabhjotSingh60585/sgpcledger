@@ -26,18 +26,27 @@ import { SystemDescriptionHub } from '@/components/dashboard/system-description-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap, BookOpen, Database } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { resolvePortalId } from '@/lib/portal-registry';
 
 export default function DashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
-  const isAdmin = currentUserRole === 'admin';
-  const isExecutive = currentUserRole === 'executive';
-  const isPrincipal = currentUserRole === 'principal';
+
+  // ── Canonical role resolution (single source of truth) ───────────────────
+  const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
+  const cleanEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+  // iadesgpc@gmail.com is the Internal Audit account which uses the admin role but must not be treated as Super Admin
+  const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
+
+  // Derived booleans kept for backward-compat with child components
+  const isAdmin      = portalId === 'auditor';
+  const isExecutive  = portalId === 'secretary_education' || portalId === 'assistant_director';
+  const isPrincipal  = portalId === 'principal';
+  const isBranch     = portalId === 'branch';
   const canScopeBranch = isAdmin || isExecutive;
-  const isBranch = currentUserRole === 'branch';
-  const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
+  const roleType = (isActualSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
   const [activeTab, setActiveTab] = React.useState('overview');
 
   React.useEffect(() => {
@@ -127,19 +136,22 @@ export default function DashboardPage() {
     setEndDate(format(end, 'yyyy-MM-dd'));
   };
 
-  const cleanEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-  const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
-
-  // Keep every hook above conditional returns to preserve React hook order.
+  // ── Portal routing: redirect every role to its dedicated portal ───────────
   React.useEffect(() => {
+    if (isLoading) return;
     if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
-    } else if (currentUserRole === 'principal') {
+    } else if (portalId === 'principal') {
       router.replace('/dashboard/principal');
-    } else if (currentUserRole === 'executive') {
-      router.replace(currentUserProfile?.role === 'assistant_director' ? '/dashboard/assistant-director' : '/dashboard/executive');
+    } else if (portalId === 'secretary_education') {
+      router.replace('/dashboard/executive');
+    } else if (portalId === 'assistant_director') {
+      router.replace('/dashboard/assistant-director');
+    } else if (portalId === 'head_office') {
+      router.replace('/dashboard/head-office');
     }
-  }, [isActualSuperAdmin, currentUserRole, currentUserProfile?.role, router]);
+    // auditor, branch, staff remain on /dashboard
+  }, [isActualSuperAdmin, portalId, isLoading, router]);
 
   if (!startDate || !endDate || isLoading) return (
     <div className="flex h-[60svh] w-full items-center justify-center">
@@ -174,13 +186,26 @@ export default function DashboardPage() {
     );
   }
 
-  if (currentUserRole === 'executive') {
+  if (portalId === 'secretary_education' || portalId === 'assistant_director') {
     return (
       <div className="flex h-[60svh] w-full items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
           <Loader2 className="h-10 w-10 animate-spin text-emerald-500 opacity-40" />
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
-            Routing to Secretary Education Portal...
+            Routing to {portalId === 'assistant_director' ? 'Assistant Director' : 'Secretary Education'} Portal...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (portalId === 'head_office') {
+    return (
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
+          <Loader2 className="h-10 w-10 animate-spin text-violet-500 opacity-40" />
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+            Routing to Head Office Portal...
           </p>
         </div>
       </div>
@@ -188,7 +213,7 @@ export default function DashboardPage() {
   }
 
   // 2. Staff / User: Dedicated Employee Self-Service Dashboard
-  if (roleType === 'user' && !isAdmin && !isBranch) {
+  if (portalId === 'staff' || (roleType === 'user' && !isAdmin && !isBranch)) {
     return <StaffSelfServiceDashboard />;
   }
 

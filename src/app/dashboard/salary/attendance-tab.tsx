@@ -105,7 +105,8 @@ import * as XLSX from 'xlsx';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 import BiometricAdmsManager from '@/components/salary/biometric-adms-manager';
-import { Cpu } from 'lucide-react';
+import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings-panel';
+import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
 
 function AttendanceSideRibbon({
   totalItems,
@@ -3925,6 +3926,12 @@ export default function AttendanceManagementTab() {
             >
               <LayoutGrid className="mr-2 h-3.5 w-3.5 text-indigo-600" /> Attendance Matrix
             </TabsTrigger>
+            <TabsTrigger
+              value="settings"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-slate-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-slate-600 data-[state=active]:text-slate-800"
+            >
+              <SettingsIcon className="mr-2 h-3.5 w-3.5" /> Settings
+            </TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
@@ -3943,6 +3950,9 @@ export default function AttendanceManagementTab() {
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
+        <TabsContent value="settings" className="pt-2 pb-6 px-1">
+          <AttendanceSettingsPanel />
+        </TabsContent>
       </Tabs>
     </div>
   );

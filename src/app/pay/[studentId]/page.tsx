@@ -339,11 +339,11 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       .filter(payment => !(String(payment.status).toLowerCase() === 'verified' && payment.receiptId))
       .map(payment => ({
         id: `online-${payment.id}`,
-        date: String(payment.verifiedAt || payment.updatedAt || payment.paymentDate || payment.createdAt || ''),
+        date: String(payment.verifiedAt || (payment as any).updatedAt || payment.paymentDate || payment.createdAt || ''),
         amount: Number(payment.amount || 0),
         status: String(payment.status || 'pending').replace(/_/g, ' ').replace(/^./, value => value.toUpperCase()),
         method: String(payment.gateway || 'Online payment').toUpperCase(),
-        reference: String(payment.receiptNo || payment.utrNumber || payment.id),
+        reference: String((payment as any).receiptNo || payment.utrNumber || payment.id),
         period: String(payment.period || ''),
         isReceipt: false,
       }));
