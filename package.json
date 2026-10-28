@@ -29,7 +29,8 @@
     "cap:sync": "next build && node scripts/copy-assets.js && npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:copy": "npx cap copy android",
-    "android:build": "npm run cap:sync && cd android && gradlew assembleDebug"
+    "android:build": "npm run cap:sync && cd android && gradlew assembleDebug",
+    "test:payments": "node --test scripts/payment-security.test.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.1",
