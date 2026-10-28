@@ -130,7 +130,8 @@ export async function POST(request: Request) {
       : [{ headId: 'tuition-fee', headName: 'Tuition Fee (Online)', dueAmount: verifiedAmount, paidAmount: verifiedAmount }];
 
     // 2. Post directly into student_receipts as verified
-    const receiptRef = db.collection('student_receipts').doc();
+    // Stable receipt ID makes concurrent/retried verification idempotent at the document level.
+    const receiptRef = db.collection('student_receipts').doc(`online_rzp_${String(paymentId).replace(/[^a-zA-Z0-9_-]/g, '_')}`);
     const receiptData = {
       id: receiptRef.id,
       studentId: pendingStudentId,
