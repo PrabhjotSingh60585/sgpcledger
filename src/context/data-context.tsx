@@ -1483,8 +1483,38 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const createApprovalRequest = React.useCallback(async (req: Omit<ApprovalRequest, 'id' | 'branchId' | 'currentStepIndex' | 'status' | 'history' | 'createdAt' | 'updatedAt'>) => {
     if (db && branchRootId) {
-      const id = uuidv4();
+      // Prevent duplicate pending requests for the same record; allow resubmission if Sent Back
+      const existingReq = approvalRequests?.find(
+        r => r.referenceId === req.referenceId &&
+             r.module === req.module &&
+             (r.status === 'Pending' || r.status === 'Sent Back')
+      );
       const now = new Date().toISOString();
+      if (existingReq) {
+        if (existingReq.status === 'Pending') {
+          throw new Error('A pending approval request already exists for this record.');
+        }
+        // Resubmission of a Sent Back record: reset stage to principal, status to Pending
+        await updateDoc(doc(db, 'approval_requests', existingReq.id), {
+          ...sanitizeUpdate(req),
+          currentStepIndex: 0,
+          approvalStage: 'principal',
+          status: 'Pending',
+          history: [...(existingReq.history || []), {
+            stepIndex: 0,
+            stepRole: 'Requester',
+            action: 'Approved' as const,
+            actionBy: req.requestedBy,
+            actionByName: req.requestedByName,
+            timestamp: now,
+            comments: 'Resubmitted after correction'
+          }],
+          updatedAt: now
+        });
+        return;
+      }
+
+      const id = uuidv4();
       await setDoc(doc(db, 'approval_requests', id), {
         ...sanitizeUpdate(req),
         id,
@@ -1505,17 +1535,36 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         updatedAt: now
       });
     }
-  }, [db, branchRootId, sanitizeUpdate]);
+  }, [db, branchRootId, sanitizeUpdate, approvalRequests]);
 
   const processApprovalAction = React.useCallback(async (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => {
     if (!db || !user) return;
     const req = approvalRequests?.find(r => r.id === requestId);
     if (!req) throw new Error('Approval request not found or not accessible.');
+
     const actorRole = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
+
+    // Safeguard 1: Developer / Super Admin has no operational approval authority
+    if (isSuperAdmin || actorRole === 'superadmin' || actorRole === 'super-admin') {
+      throw new Error('Super Admin / Developer accounts have root governance authority only, with no operational approval authority.');
+    }
+
+    // Safeguard 2: No self-approval of controlled transactions
+    if (req.requestedBy && user.uid && req.requestedBy === user.uid) {
+      throw new Error('Self-approval is strictly prohibited: you cannot approve or decide your own request.');
+    }
+
     const stage = req.approvalStage || 'principal';
     const isPrincipalActor = actorRole === 'principal';
     const isAdminActor = actorRole === 'admin' || isAdmin;
     const isSecretaryActor = isExecutive || actorRole === 'executive' || actorRole === 'assistant_director';
+
+    // Safeguard 3: Branch isolation for Principal review
+    const userBranch = currentUserProfile?.branchId || branchRootId;
+    if (isPrincipalActor && req.branchId && userBranch && req.branchId !== userBranch) {
+      throw new Error('Branch isolation violation: You can only act on records belonging to your own branch.');
+    }
+
     const allowed =
       (stage === 'principal' && isPrincipalActor) ||
       (stage === 'admin' && isAdminActor) ||
@@ -1614,7 +1663,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       });
       await updateSourceRecord('Approved');
     }
-  }, [db, user, currentUserProfile, currentUserRole, isAdmin, isExecutive, approvalRequests]);
+  }, [db, user, currentUserProfile, currentUserRole, isAdmin, isSuperAdmin, isExecutive, approvalRequests, branchRootId]);
 
   const deleteApprovalRequest = React.useCallback(async (id: string) => {
     if (db) await deleteDoc(doc(db, 'approval_requests', id));

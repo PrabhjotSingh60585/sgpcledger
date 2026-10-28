@@ -550,11 +550,49 @@ export function getDutySummary(duties?: Record<string, boolean>) {
 }
 
 export function hasPermission(duty: string, role?: string, assignedDuties?: Record<string, boolean>): boolean {
-  // Super admins and Central Admins have full access across the system
-  if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
+  const cleanRole = String(role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 
-  // Executive role (Secretary / Directorate) has cross-branch oversight, Read, Write, and Edit permissions, and designated approval duties
-  if (role === 'executive') {
+  // Strict administrative approvals that Branch and standard users NEVER have.
+  // A Branch prepares and submits data; only Admin/Auditor/Executive approves!
+  const adminOnlyApprovalDuties = [
+    'canManageSalaryApprovals',
+    'canApprovePurchaseOrders',
+  ];
+
+  // Developer / Super Admin: Root settings, role matrix, workflow configuration,
+  // security logs and permission assignment. No automatic operational approval authority.
+  const isSuperAdminRole = cleanRole === 'superadmin' || cleanRole === 'super_admin';
+  if (isSuperAdminRole && adminOnlyApprovalDuties.includes(duty)) {
+    return false;
+  }
+
+  // 1. Explicit assignedDuties takes absolute precedence over role defaults
+  if (assignedDuties && Object.prototype.hasOwnProperty.call(assignedDuties, duty)) {
+    // If explicitly disabled in assignedDuties, always deny
+    if (assignedDuties[duty] === false) return false;
+
+    // If explicitly enabled: verify non-admin roles cannot grant themselves admin-only approvals
+    if (assignedDuties[duty] === true) {
+      if (adminOnlyApprovalDuties.includes(duty)) {
+        const canHoldAdminApproval = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(cleanRole);
+        return canHoldAdminApproval;
+      }
+      return true;
+    }
+  }
+
+  // Super admin / developer has system-level governance access
+  if (isSuperAdminRole) {
+    return true;
+  }
+
+  // Central Admin & Internal Auditor have operational access across desks
+  if (cleanRole === 'admin' || cleanRole === 'auditor') {
+    return true;
+  }
+
+  // Executive role (Secretary Education / Directorate) has cross-branch oversight and designated approvals
+  if (cleanRole === 'executive' || cleanRole === 'secretary_education') {
     const executiveDisallowed = [
       'canManageSuperAdmin',
       'canManageSecurityPolicies',
@@ -565,28 +603,61 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     if (executiveDisallowed.includes(duty)) return false;
     return true;
   }
-  
-  // Strict administrative approvals that Branch and standard users NEVER have
-  // A Branch prepares and submits data; only Admin approves!
-  const adminOnlyApprovalDuties = [
-    'canManageSalaryApprovals',
-    'canApprovePurchaseOrders',
-  ];
-  if (role === 'branch' && adminOnlyApprovalDuties.includes(duty)) {
-    return false;
-  }
 
-  // An explicit assignment always takes precedence over role defaults, including
-  // the standard self-service permissions below.
-  if (assignedDuties && Object.prototype.hasOwnProperty.call(assignedDuties, duty)) {
-    return assignedDuties[duty] === true;
-  }
-
-  // Branch managers have operational access to local branch desks
-  if (role === 'branch') {
+  if (cleanRole === 'assistant_director') {
+    if (adminOnlyApprovalDuties.includes(duty)) return true;
     return true;
   }
-  
+
+  // Principal: Branch-level review, approval and onward routing. No central admin-only approvals.
+  if (cleanRole === 'principal') {
+    if (adminOnlyApprovalDuties.includes(duty)) return false;
+    return true;
+  }
+
+  // Head Office: Institution-level records and explicitly assigned actions.
+  if (cleanRole === 'head_office') {
+    if (adminOnlyApprovalDuties.includes(duty)) return false;
+    const headOfficeDuties = [
+      'canManageDispatch',
+      'canManageReceipt',
+      'canSyncGmail',
+      'canAccessReports',
+      'canAccessHelp',
+      'canAccessDashboard',
+      'canManageNotifications',
+    ];
+    return headOfficeDuties.includes(duty);
+  }
+
+  // Branch managers have operational access to local branch desks, but NEVER admin-only approvals
+  if (cleanRole === 'branch' || cleanRole === 'branch_manager' || cleanRole === 'branch_head') {
+    if (adminOnlyApprovalDuties.includes(duty)) {
+      return false;
+    }
+    return true;
+  }
+
+  // HR / Payroll Officer roles
+  if (cleanRole === 'hr' || cleanRole === 'payroll_officer') {
+    const hrDuties = [
+      'canManageSalary',
+      'canManageSalaryConfig',
+      'canManageEmployees',
+      'canManageAttendance',
+      'canProcessSalary',
+      'canCalculateArrears',
+      'canManageSalaryDrafts',
+      'canAccessSalaryReports',
+      'canApproveLeaves',
+      'canViewLeaveHistory',
+      'canManageStaffProfiles',
+      'canVerifyStaffDocuments',
+      'canVerifyStaffData',
+    ];
+    if (hrDuties.includes(duty)) return true;
+  }
+
   // Core self-service duties available to all authenticated employees
   const selfServiceDuties = [
     'canAccessSettings',
@@ -594,12 +665,11 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canAccessDashboard',
     'canManageNotifications',
     'canViewLeaveHistory',
+    'canRequestStaffProfileUpdates',
   ];
   if (selfServiceDuties.includes(duty)) return true;
 
   // Academic services (Timetable, Digital Diary, ID Cards, Bus Passes, Certificates)
-  // Strict Security Rule: Available ONLY to staff members whose assigned role, designation,
-  // or explicitly granted duties require it. Never granted by default to non-teaching staff.
   const academicDuties = [
     'canManageTimetable',
     'canManageDigitalDiary',
@@ -608,11 +678,11 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canIssueCertificates',
   ];
   if (academicDuties.includes(duty)) {
-    // If role is a recognized teaching or academic designation
     if (isTeachingStaff(role)) return true;
     return false;
   }
-  
+
+  // Default-deny behavior
   return false;
 }
 
@@ -775,16 +845,63 @@ export function isFeatureAuthorized(
   role?: string,
   assignedDuties?: Record<string, boolean>
 ): boolean {
-  // Admins and Superadmins have all features
-  if (role === 'admin' || role === 'superadmin' || role === 'super-admin' || role === 'executive') return true;
+  const cleanRole = String(role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+
+  // Check if assignedDuties has explicitly overridden duties for this feature
+  if (assignedDuties && Object.keys(assignedDuties).length > 0) {
+    const featureDuties: string[] = [];
+    const cat = DUTY_CATEGORIES.find((c) => c.featureId === featureId);
+    if (cat) {
+      cat.items.forEach((it) => featureDuties.push(it.id));
+    }
+    Object.entries(DUTY_TO_FEATURE_MAP).forEach(([dutyId, mappedFeature]) => {
+      if (mappedFeature === featureId && !featureDuties.includes(dutyId)) {
+        featureDuties.push(dutyId);
+      }
+    });
+
+    const definedDuties = featureDuties.filter((d) => Object.prototype.hasOwnProperty.call(assignedDuties, d));
+    if (definedDuties.length > 0) {
+      const anyTrue = definedDuties.some((d) => assignedDuties[d] === true);
+      // If duties are explicitly defined for this feature and ALL are false, explicit revocation takes precedence!
+      if (!anyTrue) return false;
+      // If at least one duty is explicitly true, grant access
+      return true;
+    }
+  }
+
+  // Superadmin has governance features
+  if (cleanRole === 'superadmin' || cleanRole === 'super_admin') {
+    const governanceFeatures = ['user_permissions', 'configuration', 'report', 'surveys', 'knowledge_base'];
+    return governanceFeatures.includes(featureId);
+  }
+
+  // Central Admins and Auditors have full feature clearance
+  if (cleanRole === 'admin' || cleanRole === 'auditor') return true;
+
+  // Executive and Secretariat roles
+  if (cleanRole === 'executive' || cleanRole === 'secretary_education' || cleanRole === 'assistant_director') {
+    return true;
+  }
 
   // HR and Payroll Officer roles have HR-specific feature clearance
-  if (role === 'hr' || role === 'payroll_officer') {
+  if (cleanRole === 'hr' || cleanRole === 'payroll_officer') {
     if (['salary', 'leave', 'staff_dossiers', 'report'].includes(featureId)) return true;
   }
 
+  // Principal: Branch review & approvals, but no central workflow configuration
+  if (cleanRole === 'principal') {
+    if (featureId === 'workflows') return false;
+    return true;
+  }
+
+  // Head Office: Institution-level correspondence and reports
+  if (cleanRole === 'head_office') {
+    return ['communication', 'report', 'surveys', 'knowledge_base'].includes(featureId);
+  }
+
   // Branch managers have access to standard branch features
-  if (role === 'branch') {
+  if (cleanRole === 'branch' || cleanRole === 'branch_manager' || cleanRole === 'branch_head') {
     // Workflows approval is admin-only unless specifically overridden
     if (featureId === 'workflows') return false;
     return true;
@@ -812,7 +929,6 @@ export function isFeatureAuthorized(
     'certificates',
   ];
   if (ACADEMIC_FEATURE_IDS.includes(featureId)) {
-    // If user has any academic duty assigned, authorize the academic feature
     if (assignedDuties) {
       if (
         assignedDuties.canManageTimetable ||
@@ -833,23 +949,6 @@ export function isFeatureAuthorized(
     }
     // Non-teaching staff must NOT have access to academic modules
     return false;
-  }
-
-  // Check if any duty in DUTY_CATEGORIES mapped to this featureId is active
-  const matchingCategory = DUTY_CATEGORIES.find((c) => c.featureId === featureId);
-  if (matchingCategory && assignedDuties) {
-    if (matchingCategory.items.some((it) => assignedDuties[it.id] === true)) {
-      return true;
-    }
-  }
-
-  // Check individual duties in DUTY_TO_FEATURE_MAP
-  if (assignedDuties) {
-    for (const [dutyId, mappedFeature] of Object.entries(DUTY_TO_FEATURE_MAP)) {
-      if (mappedFeature === featureId && assignedDuties[dutyId] === true) {
-        return true;
-      }
-    }
   }
 
   // Settings and feedback features

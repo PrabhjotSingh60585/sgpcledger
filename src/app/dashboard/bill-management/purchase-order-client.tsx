@@ -81,7 +81,7 @@ export function PurchaseOrderClient() {
     
     const isAdmin = currentUserRole === 'admin';
     const isBranch = currentUserRole === 'branch';
-    const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
+    const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
     const canCreatePurchaseOrders = can('canCreatePurchaseOrders');
     const canAccessPurchaseStatus = can('canAccessPurchaseStatus') || canCreatePurchaseOrders;

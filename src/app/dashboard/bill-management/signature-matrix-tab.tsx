@@ -19,7 +19,7 @@ export function SignatureMatrixTab() {
 
     const isAdmin = currentUserRole === 'admin';
     const isBranch = currentUserRole === 'branch';
-    const canManageStaff = isAdmin || isBranch || hasPermission('canManageStaffProfiles', currentUserRole, currentUserProfile?.assignedDuties);
+    const canManageStaff = hasPermission('canManageStaffProfiles', currentUserRole, currentUserProfile?.assignedDuties);
 
     const usersToDisplay = React.useMemo(() => {
         if (isAdmin) {

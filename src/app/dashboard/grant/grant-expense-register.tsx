@@ -27,7 +27,7 @@ export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
     const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
     const isAdmin = effectiveRole === 'admin';
     const isBranch = effectiveRole === 'branch';
-    const canManageGrants = isAdmin || isBranch || hasPermission('canManageGrants', effectiveRole, currentUserProfile?.assignedDuties);
+    const canManageGrants = hasPermission('canManageGrants', effectiveRole, currentUserProfile?.assignedDuties);
     
     const grantExpenses = React.useMemo(() => {
         if (!grant) return [];

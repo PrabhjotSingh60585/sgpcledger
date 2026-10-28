@@ -238,7 +238,7 @@ export function FixedAssetsTab() {
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const canManageStock = isAdmin || isBranch || hasPermission('canManageStock', currentUserRole, currentUserProfile?.assignedDuties);
+  const canManageStock = hasPermission('canManageStock', currentUserRole, currentUserProfile?.assignedDuties);
 
   // State
   const [searchQuery, setSearchQuery] = React.useState('');

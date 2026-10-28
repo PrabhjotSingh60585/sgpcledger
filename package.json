@@ -19,6 +19,7 @@
     "test:rbac": "node --test scripts/rbac-migration.test.js",
     "test:biometric": "node --test scripts/biometric-adms.test.js",
     "test:accounting": "node --test scripts/accounting-integration.test.js",
+    "test:workflow": "node --test scripts/workflow-permissions.test.js",
     "test:rules": "node scripts/test-firestore-rules.js",
     "audit:gate": "node scripts/audit-gate.js",
     "provision:superadmin": "node scripts/provision-super-admin.js",

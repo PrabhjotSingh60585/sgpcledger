@@ -138,9 +138,8 @@ export function AppSidebar() {
   const executivePortalPath = isAssistantDirector ? '/dashboard/assistant-director' : '/dashboard/executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
-  // Developer is governance-only — they never perform operational actions
+  // Evaluate permissions via root permission engine with assignedDuties precedence
   const can = (duty: string) => {
-    if (isAdmin || isBranch || isExecutive) return true;
     const assignedDuties = currentUserProfile?.assignedDuties;
     if (
       duty === 'canRequestStaffProfileUpdates' &&
@@ -932,7 +931,7 @@ export function AppSidebar() {
         : false;
 
       const hasSpecificDutyAccess = duty ? can(duty) : false;
-      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess || isBranch;
+      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess;
 
       // 3. Role restriction check:
       // If the user has explicit duty clearance or preset clearance for this slide, bypass the generic role restriction
@@ -942,7 +941,7 @@ export function AppSidebar() {
 
       // 4. Operational duty check:
       // If a specific duty is configured, check it, but if the whole feature is authorized by other duties in its category, permit access
-      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted && !isBranch) {
+      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted) {
         return null;
       }
 

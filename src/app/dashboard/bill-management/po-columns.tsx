@@ -44,7 +44,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
     const po = row.original;
     const isBranch = currentUserRole === 'branch';
     const isAdmin = currentUserRole === 'admin';
-    const can = (duty: string) => isAdmin || isBranch || hasPermission(duty, currentUserRole, currentUserProfile?.assignedDuties);
+    const can = (duty: string) => hasPermission(duty, currentUserRole, currentUserProfile?.assignedDuties);
 
     const canCreatePO = can('canCreatePurchaseOrders') || po.createdBy === currentUser?.uid;
     const canApprovePO = can('canApprovePurchaseOrders');
@@ -213,7 +213,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
             <Badge variant="outline" className="bg-green-600 text-white border-none font-black text-[9px] uppercase px-3 h-6 shadow-lg tracking-widest">Settled</Badge>
         )}
         
-        {(isBranch) && po.status !== 'Paid' && (
+        {(isBranch) && po.status === 'Draft' && (
             <AlertDialog>
                 <AlertDialogTrigger asChild>
                     <Button variant="ghost" size="icon" className='h-8 w-8 rounded-full text-destructive hover:bg-destructive/10'><Trash2 className="h-4 w-4" /></Button>

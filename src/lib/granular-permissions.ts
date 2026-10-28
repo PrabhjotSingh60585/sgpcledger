@@ -356,17 +356,20 @@ export function checkGranularPermission(params: {
     branchBoundaries,
   } = params;
 
-  // 1. Super Admin and Central Admin have root system access
-  if (
-    userRole === 'superadmin' ||
-    userRole === 'super-admin' ||
-    userRole === 'admin'
-  ) {
+  // 1. Super Admin: Root system and governance access, but NO operational approval authority
+  const cleanRole = String(userRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (cleanRole === 'superadmin' || cleanRole === 'super_admin') {
+    if (action === 'approve') return false; // Developer is governance-only
+    return true;
+  }
+
+  // Central Admin has full operational access across desks unless explicitly overridden
+  if (cleanRole === 'admin') {
     return true;
   }
 
   // 2. Executive Role Cross-Branch Access (Governed by EXACT_EXECUTIVE_MODULE_ACCESS)
-  if (userRole === 'executive') {
+  if (cleanRole === 'executive' || cleanRole === 'secretary_education' || cleanRole === 'assistant_director') {
     const execModule = EXACT_EXECUTIVE_MODULE_ACCESS[moduleId];
     if (!execModule) return action === 'read' || action === 'print';
 
@@ -374,7 +377,7 @@ export function checkGranularPermission(params: {
     if (action === 'write') return execModule.canWrite;
     if (action === 'edit') return execModule.canEdit;
     if (action === 'submit') return execModule.canWrite || execModule.canEdit;
-    if (action === 'approve') return true;
+    if (action === 'approve') return execModule.canApprove;
     if (action === 'print') return execModule.canRead;
     return false;
   }
@@ -383,7 +386,7 @@ export function checkGranularPermission(params: {
   const modDef = GRANULAR_SYSTEM_MODULES.find((m) => m.id === moduleId);
   if (modDef?.isAcademic) {
     const isTeacher = isTeachingStaff(userDesignation || userRole);
-    if (!isTeacher && userRole !== 'branch') {
+    if (!isTeacher && cleanRole !== 'branch' && cleanRole !== 'branch_manager' && cleanRole !== 'branch_head') {
       return false;
     }
   }
@@ -403,11 +406,17 @@ export function checkGranularPermission(params: {
     }
   }
 
-  // 5. Branch Role Check: If user is Branch manager, they get the full permissions granted by Admin
-  if (userRole === 'branch' || userRole === 'branch_manager') {
-    if (!branchMod) return true;
-    if (subModuleId && branchMod[subModuleId]) {
-      return branchMod[subModuleId][action] !== false;
+  // 5. Branch Role Check: Branch managers operate within Admin branch boundary and assigned duties
+  if (cleanRole === 'branch' || cleanRole === 'branch_manager' || cleanRole === 'branch_head') {
+    if (action === 'approve') {
+      // Branch has local approval for leaves only if enabled; central administrative approvals are denied
+      if (moduleId === 'leaves') return assignedDuties?.canApproveLeaves !== false;
+      return false;
+    }
+    if (branchMod) {
+      if (subModuleId && branchMod[subModuleId]) {
+        return branchMod[subModuleId][action] !== false;
+      }
     }
     return true;
   }

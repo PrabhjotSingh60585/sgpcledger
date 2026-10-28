@@ -54,7 +54,7 @@ export function AdvancesClient() {
     const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
     const isAdmin = effectiveRole === 'admin';
     const isBranch = effectiveRole === 'branch';
-    const canManageAdvances = isAdmin || isBranch || isBabaAjapal || hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
+    const canManageAdvances = hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
 
     const [viewMode, setViewMode] = React.useState<'branch' | 'admin'>(isBabaAjapal ? 'branch' : (isAdmin ? 'admin' : 'branch'));
 

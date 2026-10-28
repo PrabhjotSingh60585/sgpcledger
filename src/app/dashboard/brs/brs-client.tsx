@@ -541,7 +541,7 @@ export function BRSClient() {
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin';
   const isBranch = effectiveRole === 'branch';
-  const canManageBRS = isAdmin || isBranch || hasPermission('canManageBRS', effectiveRole, currentUserProfile?.assignedDuties);
+  const canManageBRS = hasPermission('canManageBRS', effectiveRole, currentUserProfile?.assignedDuties);
 
   // Auto-fetch bank transactions from Accounts Section (Day Book & Journal Vouchers)
   const accountsBankTransactions = React.useMemo<BankStatementTransaction[]>(() => {

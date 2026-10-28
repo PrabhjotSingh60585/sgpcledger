@@ -426,7 +426,7 @@ export function ChequeRegisterClient() {
   const isAdmin = effectiveRole === 'admin';
   const isBranch = effectiveRole === 'branch';
   const canManageCheques =
-    isAdmin || isBranch || hasPermission('canManageCheques', effectiveRole, currentUserProfile?.assignedDuties);
+    hasPermission('canManageCheques', effectiveRole, currentUserProfile?.assignedDuties);
 
   // Automated bank statement matcher
   const handleAutoReconcileWithStatements = async () => {

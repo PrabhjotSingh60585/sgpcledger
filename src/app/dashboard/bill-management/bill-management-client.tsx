@@ -42,7 +42,7 @@ export function BillManagementClient() {
   const isBranch = currentUserRole === 'branch';
 
   // PERMISSION CHECK
-  const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
+  const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
   
   const canAccessPurchaseWorkflow = can('canAccessPurchaseWorkflow');
   const canAccessDirectExpense = can('canManageBills');

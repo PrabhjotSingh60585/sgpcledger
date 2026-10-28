@@ -43,7 +43,7 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
     const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
     const isAdmin = effectiveRole === 'admin';
     const isBranch = effectiveRole === 'branch';
-    const canManageAdvances = isAdmin || isBranch || hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
+    const canManageAdvances = hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
 
     const handleDelete = React.useCallback(async () => {
         handleDeleteProp(advance);
