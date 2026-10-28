@@ -23,6 +23,9 @@ import {
 } from '@/types/budget-builder';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS, generateDefaultBudgetHeadRows } from '@/app/dashboard/budgets/budget-master-heads';
 import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from '@/app/dashboard/budgets/seed-sgpc-budget';
+import { BudgetOfflineManager } from '@/lib/offline/pilot/budget-offline-manager';
+
+export const budgetOfflineManager = new BudgetOfflineManager();
 
 const STORAGE_KEYS = {
   BUDGETS: 'sgpc_budget_builder_documents_v2',
@@ -112,7 +115,7 @@ export function saveLocalInstructions(entries: InstructionRegistryEntry[]): void
 // FIRESTORE + LOCAL MERGED OPERATIONS
 // -------------------------------------------------------------
 
-export async function fetchAllBudgets(): Promise<BudgetDocument[]> {
+export async function fetchAllBudgets(branchId?: string): Promise<BudgetDocument[]> {
   const localList = getLocalBudgets();
   if (!firestore) return localList;
 
@@ -123,11 +126,8 @@ export async function fetchAllBudgets(): Promise<BudgetDocument[]> {
       snap.forEach(docSnap => {
         remoteList.push(docSnap.data() as BudgetDocument);
       });
-      // Merge with local list (remote takes precedence by id)
-      const map = new Map<string, BudgetDocument>();
-      localList.forEach(b => map.set(b.id, b));
-      remoteList.forEach(b => map.set(b.id, b));
-      const merged = Array.from(map.values());
+      // Safely merge using offline manager: never overwrite local pending drafts!
+      const { merged } = await budgetOfflineManager.mergeRemoteBudgets(remoteList, branchId || '');
       saveLocalBudgets(merged);
       return merged;
     }
@@ -159,12 +159,27 @@ export async function saveBudgetDocument(budget: BudgetDocument): Promise<Budget
   }
   saveLocalBudgets(current);
 
+  // Durable offline manager & outbox
+  try {
+    await budgetOfflineManager.saveBudgetDraft(updated, {
+      branchId: updated.branchId || 'default_branch',
+      queueForSync: true,
+    });
+  } catch (offlineErr) {
+    console.warn('Budget offline storage notice:', offlineErr);
+  }
+
   // Firestore update
   if (firestore) {
     try {
       await setDoc(doc(firestore, 'budget_documents', updated.id), updated, { merge: true });
+      const pendingOps = await budgetOfflineManager.getOutbox().getPendingOperations(updated.branchId);
+      const match = pendingOps.find(op => op.entityId === updated.id);
+      if (match) {
+        await budgetOfflineManager.getOutbox().markSynced(match.id);
+      }
     } catch (e) {
-      console.warn('Could not save budget document to Firestore, stored locally:', e);
+      console.warn('Could not save budget document to Firestore, queued in durable offline outbox:', e);
     }
   }
 
