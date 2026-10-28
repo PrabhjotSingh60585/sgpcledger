@@ -28,20 +28,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const verification = await verifyRazorpaySignature({
-      orderId,
-      paymentId,
-      signature: signature || '',
-      branchId,
-    });
-
-    if (!verification.isValid) {
-      return NextResponse.json(
-        { success: false, error: verification.reason || 'Invalid payment signature.' },
-        { status: 400 }
-      );
-    }
-
     const db = getAdminDb();
     if (!db) {
       return NextResponse.json(
@@ -96,6 +82,29 @@ export async function POST(request: Request) {
       );
     }
     const pending = pendingSnap.data() || {};
+    const pendingBranchIdForVerification = String(pending.branchId || '');
+    if (!pendingBranchIdForVerification) {
+      return NextResponse.json(
+        { success: false, error: 'Payment order is missing its branch assignment.' },
+        { status: 409 }
+      );
+    }
+
+    // Resolve credentials using the branch recorded on the server-created order,
+    // never a branch ID supplied by the browser.
+    const verification = await verifyRazorpaySignature({
+      orderId,
+      paymentId,
+      signature: signature || '',
+      branchId: pendingBranchIdForVerification,
+    });
+    if (!verification.isValid) {
+      return NextResponse.json(
+        { success: false, error: verification.reason || 'Invalid payment signature.' },
+        { status: 400 }
+      );
+    }
+
     const pendingStudentId = String(pending.studentId || '');
     const pendingBranchId = String(pending.branchId || '');
     const expectedAmountPaise = Number(
