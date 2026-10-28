@@ -123,10 +123,26 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({
         success: true,
+        // Public payment-link view: expose only fields needed to identify the student and display fee payment details.
+        // Do not return full student documents, guardian credentials, or internal administrative fields.
+        student: {
+          id: studentSnap.id,
+          name: String(student.name || student.studentName || ''),
+          fatherName: String(student.fatherName || ''),
+          className: resolvedPaymentClassName,
+          currentClass: String(student.currentClass || ''),
+          classId: String(student.classId || ''),
+          section: String(student.section || ''),
+          admissionNo: String(student.admissionNo || ''),
+          branchId: String(student.branchId || ''),
+          branchName: String(student.branchName || ''),
+          fatherPhone: String(student.fatherPhone || ''),
+          phoneNumber: String(student.phoneNumber || ''),
+        },
         studentClassName: resolvedPaymentClassName,
         feeStructures: assigned ? [assigned] : [],
         receipts,
-      }, { headers: { 'Cache-Control': 'no-store' } });
+      }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
     }
 
     // Public payment page: create a pending payment session with the Admin SDK.
