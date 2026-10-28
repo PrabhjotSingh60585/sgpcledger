@@ -199,64 +199,58 @@ export async function POST(request: Request) {
       const numAmount = expectedAmountPaise / 100;
       const receiptNo = `CPI-${(verifiedUtr || paymentId || 'RCPT').slice(-6).toUpperCase()}`;
 
-      // Check if this paymentId was already completed in student_receipts (Idempotency safeguard)
+      // Stable receipt IDs and a Firestore transaction make concurrent retries safe.
       const existingReceipts = await db
         .collection('student_receipts')
         .where('transactionId', '==', paymentId)
         .limit(1)
         .get();
-
-      let receiptId = '';
-      if (!existingReceipts.empty) {
-        receiptId = existingReceipts.docs[0].id;
-      } else {
-        // Stable receipt ID protects against concurrent gateway retries with different delivery IDs.
-        const receiptRef = db.collection('student_receipts').doc(`online_coupi_${String(paymentId || orderId).replace(/[^a-zA-Z0-9_-]/g, '_')}`);
-        receiptId = receiptRef.id;
-
-        const items = Array.isArray(feeHeads) && feeHeads.length > 0
-          ? feeHeads
-          : [{ headId: 'tuition-fee', headName: 'Tuition Fee (COUPI Sovereign UPI)', dueAmount: numAmount, paidAmount: numAmount }];
-
-        const receiptData = {
-          id: receiptId,
-          studentId: studentId || '',
-          studentName,
-          admissionNo,
-          branchId: targetBranchId || existingPaymentData?.branchId || '',
-          receiptNo,
-          amount: numAmount,
-          balanceAmount: 0,
-          mode: 'UPI',
-          receivedOn: now,
-          transactionDate: now,
-          period,
-          items,
-          transactionId: paymentId,
-          source: 'online_upi',
-          gateway: 'coupi',
-          utrNumber: verifiedUtr,
-          onlinePaymentStatus: 'verified',
-          authorizedBy: 'COUPI Sovereign UPI Engine',
-          narration: `Verified COUPI Sovereign UPI Payment — ID: ${paymentId}, Order: ${orderId}, UTR: ${verifiedUtr}`,
-          createdAt: now,
-        };
-        await receiptRef.set(receiptData);
-      }
-
-      // Update or create the online_fee_payments entry
-      const targetDocId = paymentId || existingPaymentData?.id || `COUPI-${Date.now()}`;
+      const targetDocId = String(paymentId || existingPaymentData.id || `COUPI-${Date.now()}`);
       const paymentRef = db.collection('online_fee_payments').doc(targetDocId);
-      await paymentRef.set({
-        id: targetDocId,
-        paymentId: paymentId || targetDocId,
-        orderId: orderId || existingPaymentData?.orderId || '',
-        studentId: studentId || '',
+      const receiptRef = !existingReceipts.empty
+        ? db.collection('student_receipts').doc(existingReceipts.docs[0].id)
+        : db.collection('student_receipts').doc(`online_coupi_${String(paymentId || orderId).replace(/[^a-zA-Z0-9_-]/g, '_')}`);
+      const receiptId = receiptRef.id;
+
+      const items = Array.isArray(feeHeads) && feeHeads.length > 0
+        ? feeHeads
+        : [{ headId: 'tuition-fee', headName: 'Tuition Fee (COUPI Sovereign UPI)', dueAmount: numAmount, paidAmount: numAmount }];
+
+      const receiptData = {
+        id: receiptId,
+        studentId,
         studentName,
         admissionNo,
-        branchId: targetBranchId || existingPaymentData?.branchId || '',
+        branchId: expectedBranchId,
+        receiptNo,
         amount: numAmount,
-        currency,
+        balanceAmount: 0,
+        mode: 'UPI',
+        receivedOn: now,
+        transactionDate: now,
+        period,
+        items,
+        transactionId: paymentId,
+        source: 'online_upi',
+        gateway: 'coupi',
+        utrNumber: verifiedUtr,
+        onlinePaymentStatus: 'verified',
+        authorizedBy: 'COUPI Sovereign UPI Engine',
+        narration: `Verified COUPI Sovereign UPI Payment — ID: ${paymentId}, Order: ${orderId}, UTR: ${verifiedUtr}`,
+        createdAt: now,
+      };
+
+      const paymentData = {
+        id: targetDocId,
+        paymentId: String(paymentId || targetDocId),
+        orderId,
+        studentId,
+        studentName,
+        admissionNo,
+        branchId: expectedBranchId,
+        amount: numAmount,
+        amountPaise: expectedAmountPaise,
+        currency: 'INR',
         method,
         utrNumber: verifiedUtr,
         status: 'verified',
@@ -265,27 +259,64 @@ export async function POST(request: Request) {
         verifiedAt: now,
         receiptId,
         receiptNo,
-        createdAt: existingPaymentData?.createdAt || now,
+        createdAt: existingPaymentData.createdAt || now,
         updatedAt: now,
         period,
         narration: `COUPI Sovereign UPI Verified (Bank UTR: ${verifiedUtr})`,
-      }, { merge: true });
+      };
 
-      // A cryptographically verified payment now drives its accounting event.
-      // If the branch's explicit chart mappings are incomplete, the helper
-      // records an exception for accounting review and deliberately posts no journal.
+      await db.runTransaction(async (tx) => {
+        const [currentPaymentSnap, currentReceiptSnap] = await Promise.all([
+          tx.get(paymentRef),
+          tx.get(receiptRef),
+        ]);
+        if (!currentPaymentSnap.exists) {
+          throw new Error('COUPI payment attempt disappeared during finalization.');
+        }
+        const currentPayment = currentPaymentSnap.data() || {};
+        const currentAmountPaise = Number(
+          currentPayment.amountPaise ?? Math.round(Number(currentPayment.amount || 0) * 100)
+        );
+        if (
+          String(currentPayment.studentId || '') !== studentId ||
+          String(currentPayment.branchId || '') !== expectedBranchId ||
+          currentAmountPaise !== expectedAmountPaise ||
+          String(currentPayment.orderId || '') !== String(orderId)
+        ) {
+          throw new Error('COUPI payment attempt changed during finalization; no receipt was posted.');
+        }
+        if (['failed', 'expired', 'cancelled', 'refunded'].includes(String(currentPayment.status || '').toLowerCase())) {
+          throw new Error('COUPI payment attempt is no longer eligible for success finalization.');
+        }
+        if (currentPayment.paymentId && String(currentPayment.paymentId) !== String(paymentId)) {
+          throw new Error('COUPI order is already linked to a different payment ID.');
+        }
+        if (currentReceiptSnap.exists) {
+          const currentReceipt = currentReceiptSnap.data() || {};
+          if (
+            String(currentReceipt.transactionId || '') !== String(paymentId) ||
+            String(currentReceipt.studentId || '') !== studentId ||
+            String(currentReceipt.branchId || '') !== expectedBranchId
+          ) {
+            throw new Error('COUPI receipt ID collision detected.');
+          }
+        } else {
+          tx.create(receiptRef, receiptData);
+        }
+        tx.set(paymentRef, paymentData, { merge: true });
+      });
+
+      // Accounting events use server-persisted fee-head allocation and are safe to retry.
       await recordVerifiedFeeAccountingEvent(db, {
         provider: 'coupi',
-        paymentId: paymentId || targetDocId,
+        paymentId: String(paymentId || targetDocId),
         receiptId,
         receiptNo,
-        branchId: targetBranchId || existingPaymentData?.branchId || '',
+        branchId: expectedBranchId,
         studentId,
         amount: numAmount,
         accountingDate: now.slice(0, 10),
-        items: Array.isArray(feeHeads) && feeHeads.length > 0
-          ? feeHeads
-          : [{ headId: 'tuition-fee', headName: 'Tuition Fee', paidAmount: numAmount }],
+        items,
         narration: `Verified COUPI fee payment ${paymentId || targetDocId}`,
       });
 
