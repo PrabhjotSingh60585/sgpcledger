@@ -103,9 +103,10 @@ export async function POST(request: Request) {
       }
       const student: any = { id: studentSnap.id, ...(studentSnap.data() || {}) };
       const resolvedPaymentClassName = await resolveClassName(db, student);
-      const [structuresSnap, receiptsSnap] = await Promise.all([
+      const [structuresSnap, receiptsSnap, onlinePaymentsSnap] = await Promise.all([
         db.collection('fee_structures').where('branchId', '==', String(student.branchId || '')).get(),
         db.collection('student_receipts').where('studentId', '==', studentId).get(),
+        db.collection('online_fee_payments').where('studentId', '==', studentId).get(),
       ]);
       const structures = structuresSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
       let assigned = student.feeStructureId
@@ -119,7 +120,52 @@ export async function POST(request: Request) {
       }
       const receipts = receiptsSnap.docs.map((d: any) => {
         const data = d.data() || {};
-        return { id: d.id, ...data };
+        // Expose only fields needed for the parent's payment history and fee calculation.
+        return {
+          id: d.id,
+          studentId: String(data.studentId || studentId),
+          receiptNo: String(data.receiptNo || data.receiptNumber || ''),
+          receiptNumber: String(data.receiptNumber || ''),
+          receiptDate: String(data.receiptDate || ''),
+          amount: Number(data.amount ?? data.amountPaid ?? 0),
+          amountPaid: Number(data.amountPaid ?? data.amount ?? 0),
+          balanceAmount: Number(data.balanceAmount || 0),
+          mode: String(data.mode || data.paymentMode || ''),
+          receivedOn: String(data.receivedOn || ''),
+          transactionDate: String(data.transactionDate || ''),
+          period: String(data.period || ''),
+          items: Array.isArray(data.items) ? data.items.map((item: any) => ({
+            headId: String(item?.headId || ''),
+            headName: String(item?.headName || ''),
+            dueAmount: Number(item?.dueAmount || 0),
+            paidAmount: Number(item?.paidAmount || 0),
+          })) : [],
+          narration: String(data.narration || ''),
+          transactionId: String(data.transactionId || ''),
+          utrNumber: String(data.utrNumber || ''),
+          source: String(data.source || ''),
+          onlinePaymentStatus: String(data.onlinePaymentStatus || ''),
+          status: String(data.status || ''),
+          createdAt: String(data.createdAt || ''),
+        };
+      });
+      const onlinePayments = onlinePaymentsSnap.docs.map((d: any) => {
+        const data = d.data() || {};
+        // Do not expose payer contact details, screenshots, internal notes, or gateway secrets.
+        return {
+          id: d.id,
+          amount: Number(data.amount || 0),
+          status: String(data.status || 'pending'),
+          gateway: String(data.gateway || ''),
+          paymentDate: String(data.paymentDate || ''),
+          createdAt: String(data.createdAt || ''),
+          updatedAt: String(data.updatedAt || ''),
+          verifiedAt: String(data.verifiedAt || ''),
+          receiptNo: String(data.receiptNo || ''),
+          receiptId: String(data.receiptId || ''),
+          period: String(data.period || ''),
+          utrNumber: String(data.utrNumber || ''),
+        };
       });
       return NextResponse.json({
         success: true,
@@ -143,6 +189,7 @@ export async function POST(request: Request) {
         studentClassName: resolvedPaymentClassName,
         feeStructures: assigned ? [assigned] : [],
         receipts,
+        onlinePayments,
       }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
     }
 
