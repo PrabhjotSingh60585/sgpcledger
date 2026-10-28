@@ -15,10 +15,24 @@ async function getAuthenticatedUser(req: Request) {
 
   try {
     const decoded = await auth.verifyIdToken(token);
-    const userRef = db.collection('users').doc(decoded.uid);
-    const snapshot = await userRef.get();
+    const email = (decoded.email || '').trim().toLowerCase();
+    let userRef = db.collection('users').doc(decoded.uid);
+    let snapshot = await userRef.get();
+
+    // Some existing SGPC Ledger accounts were provisioned with a non-UID document
+    // ID. Resolve only by the email verified in the Firebase ID token; never trust
+    // an email supplied in the request body.
+    if (!snapshot.exists && email) {
+      const matches = await db.collection('users').where('email', '==', email).limit(2).get();
+      if (matches.size === 1) {
+        userRef = matches.docs[0].ref;
+        snapshot = matches.docs[0];
+      }
+    }
     if (!snapshot.exists) return null;
-    return { auth, db, uid: decoded.uid, email: (decoded.email || '').trim().toLowerCase(), userRef, profile: snapshot.data() || {} };
+    const profile = snapshot.data() || {};
+    if (profile.email && String(profile.email).trim().toLowerCase() !== email) return null;
+    return { auth, db, uid: decoded.uid, email, userRef, profile };
   } catch {
     return null;
   }
