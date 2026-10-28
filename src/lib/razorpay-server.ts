@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { canUseMockPaymentGateway } from '@/lib/payments/payment-security';
 
 export interface RazorpayCredentials {
   keyId: string;
@@ -80,9 +81,10 @@ export async function createRazorpayOrder(params: {
     // Mock orders are strictly opt-in for non-production integration tests.
     // Production must fail closed rather than creating an order that can be
     // falsely verified without a provider-issued signature.
-    const allowMockGateway =
-      process.env.NODE_ENV !== 'production' &&
-      process.env.PAYMENT_ALLOW_MOCK_GATEWAY === 'true';
+    const allowMockGateway = canUseMockPaymentGateway({
+      nodeEnv: process.env.NODE_ENV,
+      explicitOptIn: process.env.PAYMENT_ALLOW_MOCK_GATEWAY,
+    });
     if (!allowMockGateway) {
       throw new Error('Razorpay is not configured. Configure server-side key ID and secret before accepting payments.');
     }
@@ -139,9 +141,10 @@ export async function verifyRazorpaySignature(params: {
   // A mock signature is never accepted in production and requires explicit
   // opt-in outside production for local automated integration tests only.
   if (!creds.keySecret) {
-    const allowMockGateway =
-      process.env.NODE_ENV !== 'production' &&
-      process.env.PAYMENT_ALLOW_MOCK_GATEWAY === 'true';
+    const allowMockGateway = canUseMockPaymentGateway({
+      nodeEnv: process.env.NODE_ENV,
+      explicitOptIn: process.env.PAYMENT_ALLOW_MOCK_GATEWAY,
+    });
     if (allowMockGateway && params.orderId.startsWith('order_mock_')) {
       return { isValid: true };
     }
