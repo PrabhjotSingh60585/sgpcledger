@@ -53,6 +53,9 @@ export async function POST(request: Request) {
         branchId: String(existingDoc.branchId || ''),
       });
       if (!duplicateVerification.isValid ||
+          (duplicateVerification.amountPaise !== undefined &&
+            duplicateVerification.amountPaise !== Number(existingDoc.amountPaise ?? Math.round(Number(existingDoc.amount || 0) * 100))) ||
+          (duplicateVerification.currency && duplicateVerification.currency !== 'INR') ||
           String(existingDoc.razorpayOrderId || '') !== String(orderId) ||
           String(existingDoc.studentId || '') !== String(studentId) ||
           String(existingDoc.branchId || '') !== String(branchId || '')) {
@@ -71,9 +74,9 @@ export async function POST(request: Request) {
           studentId: String(existingDoc.studentId || studentId || ''),
           amount: Number(existingDoc.amount || amount || 0),
           accountingDate: String(existingDoc.paymentDate || new Date().toISOString().slice(0, 10)),
-          items: Array.isArray(feeHeads) && feeHeads.length > 0
-            ? feeHeads
-            : [{ headId: 'tuition-fee', headName: 'Tuition Fee', paidAmount: Number(existingDoc.amount || amount || 0) }],
+          items: Array.isArray(existingDoc.feeHeads) && existingDoc.feeHeads.length > 0
+            ? existingDoc.feeHeads
+            : [{ headId: 'tuition-fee', headName: 'Tuition Fee', paidAmount: Number(existingDoc.amount || 0) }],
           narration: `Verified Razorpay fee payment ${paymentId}`,
         });
       }
