@@ -78,7 +78,7 @@ export default function StudentParentPortalPage() {
   const [showPortalPasswordSetup, setShowPortalPasswordSetup] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState<'receipts'>('receipts');
+  const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const [feeDateFrom, setFeeDateFrom] = useState('');
   const [feeDateTo, setFeeDateTo] = useState('');
 
@@ -242,6 +242,29 @@ export default function StudentParentPortalPage() {
     () => receiptsInDateRange.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0),
     [receiptsInDateRange]
   );
+  const filteredReceipts = useMemo(() => receiptsInDateRange.filter((receipt) =>
+    !searchTerm ||
+    receipt.receiptNo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    receipt.mode?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    receipt.referenceNo?.toLowerCase().includes(searchTerm.toLowerCase())
+  ), [receiptsInDateRange, searchTerm]);
+
+  const receiptsGroupedByMonth = useMemo(() => {
+    const groups = new Map<string, { label: string; receipts: StudentReceipt[]; total: number }>();
+    filteredReceipts.forEach((receipt) => {
+      const rawDate = receipt.receivedOn || receipt.transactionDate || '';
+      const parsed = rawDate ? new Date(rawDate) : null;
+      const validDate = parsed && !Number.isNaN(parsed.getTime());
+      const key = validDate ? format(parsed as Date, 'yyyy-MM') : 'undated';
+      const label = validDate ? format(parsed as Date, 'MMMM yyyy') : 'Date not recorded';
+      const group = groups.get(key) || { label, receipts: [], total: 0 };
+      group.receipts.push(receipt);
+      group.total += Number(receipt.amount) || 0;
+      groups.set(key, group);
+    });
+    return Array.from(groups.entries()).sort(([a], [b]) => b.localeCompare(a));
+  }, [filteredReceipts]);
+
 
   const exportFeeReport = () => {
     const rows = [
@@ -522,7 +545,7 @@ export default function StudentParentPortalPage() {
                 <Button
                   variant="outline"
                   size="lg"
-                  onClick={() => setActiveTab('receipts')}
+                  onClick={() => setActiveTab('history')}
                   className="rounded-2xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-sm backdrop-blur-md h-12 gap-2"
                 >
                   <Receipt className="h-4 w-4 text-blue-300" />
@@ -633,6 +656,18 @@ export default function StudentParentPortalPage() {
 
           </div>
 
+          <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
+            <Button variant={activeTab === 'overview' ? 'default' : 'outline'} onClick={() => setActiveTab('overview')} className="rounded-xl gap-2"><Wallet className="h-4 w-4" /> Fee Overview</Button>
+            <Button variant={activeTab === 'history' ? 'default' : 'outline'} onClick={() => setActiveTab('history')} className="rounded-xl gap-2"><Receipt className="h-4 w-4" /> Payment History ({currentStudentReceipts.length})</Button>
+          </div>
+          {activeTab === 'overview' ? (
+            <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div><CardTitle className="text-base">Fee Overview</CardTitle><CardDescription className="mt-1">Review outstanding dues and total payments. Open Payment History to view receipts grouped by month.</CardDescription></div>
+                <Button onClick={() => setActiveTab('history')} variant="outline" className="rounded-xl gap-2"><Receipt className="h-4 w-4" /> View Payment History</Button>
+              </CardContent>
+            </Card>
+          ) : (
           {/* 3. FEE DASHBOARD - RECEIPTS ONLY */}
           <div className="space-y-6">
             {/* Section Header */}
@@ -703,124 +738,40 @@ export default function StudentParentPortalPage() {
                     />
                   </div>
                 </CardHeader>
-                <CardContent className="p-6 md:p-8 space-y-3">
-                  {receiptsInDateRange
-                    .filter(r => !searchTerm || r.receiptNo?.toLowerCase().includes(searchTerm.toLowerCase()) || r.mode?.toLowerCase().includes(searchTerm.toLowerCase()))
-                    .length === 0 ? (
+                <CardContent className="p-4 md:p-6 space-y-3">
+                  {receiptsGroupedByMonth.length === 0 ? (
                     <div className="p-12 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
                       <Receipt className="h-10 w-10 mx-auto mb-2 opacity-30 text-blue-500" />
-                      <p className="text-sm font-bold">No receipts match your search criteria.</p>
-                      <p className="text-xs text-slate-400 mt-1">Once payments are recorded, receipts are preserved permanently.</p>
+                      <p className="text-sm font-bold">No payments found for this period.</p>
+                      <p className="text-xs text-slate-400 mt-1">Verified payments and issued receipts will appear here.</p>
                     </div>
-                  ) : (
-                    receiptsInDateRange
-                      .filter(r => !searchTerm || r.receiptNo?.toLowerCase().includes(searchTerm.toLowerCase()) || r.mode?.toLowerCase().includes(searchTerm.toLowerCase()))
-                      .map((r) => (
-                        <div
-                          key={r.id}
-                          className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                        >
-                          <div className="space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-black text-slate-900 dark:text-white">
-                                Receipt #{r.receiptNo}
-                              </span>
-                              <Badge className="text-[10px] uppercase font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-none">
-                                {r.mode || 'Online'}
-                              </Badge>
-                              {r.referenceNo && (
-                                <Badge variant="outline" className="text-[9px] text-slate-500 border-slate-300">
-                                  Ref: {r.referenceNo}
-                                </Badge>
-                              )}
+                  ) : receiptsGroupedByMonth.map(([monthKey, group], index) => (
+                    <details key={monthKey} open={index === 0} className="group rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                      <summary className="list-none cursor-pointer p-4 bg-slate-50 dark:bg-slate-800/70 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3"><Calendar className="h-5 w-5 text-blue-600" /><div><p className="font-black text-sm text-slate-900 dark:text-white">{group.label}</p><p className="text-xs text-muted-foreground">{group.receipts.length} payment(s) · Tap to expand or collapse</p></div></div>
+                        <div className="text-right"><p className="font-black text-emerald-600 dark:text-emerald-400">{currencyFormatter.format(group.total)}</p><p className="text-[10px] text-muted-foreground">Monthly total</p></div>
+                      </summary>
+                      <div className="p-3 space-y-3">
+                        {group.receipts.map((r) => (
+                          <div key={r.id} className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-1.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-black text-slate-900 dark:text-white">Receipt #{r.receiptNo || 'Pending'}</span><Badge className="text-[10px] uppercase font-bold bg-emerald-500/15 text-emerald-600 border-none">{r.mode || 'Online'}</Badge>{r.referenceNo && <Badge variant="outline" className="text-[9px]">Ref: {r.referenceNo}</Badge>}</div>
+                              <p className="text-xs text-muted-foreground">Paid on <b>{formatDateStr(r.receivedOn || r.transactionDate)}</b> · Period: <b>{r.period || 'General'}</b></p>
+                              {r.narration && <p className="text-xs text-muted-foreground italic">{r.narration}</p>}
                             </div>
-                            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground font-medium">
-                              <span>Payment Date: <b className="text-slate-700 dark:text-slate-300">{formatDateStr(r.receivedOn || r.transactionDate)}</b></span>
-                              <span>•</span>
-                              <span>Term / Period: <b className="text-slate-700 dark:text-slate-300">{r.period || 'General'}</b></span>
-                              {r.narration && (
-                                <>
-                                  <span>•</span>
-                                  <span className="italic">"{r.narration}"</span>
-                                </>
-                              )}
-                            </div>
+                            <div className="flex items-center justify-between sm:justify-end gap-3"><div className="text-right"><p className="font-black text-emerald-600 dark:text-emerald-400">{currencyFormatter.format(Number(r.amount) || 0)}</p><p className="text-[10px] text-emerald-600 flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> Recorded</p></div><Button onClick={() => handleOpenPrint(r)} className="rounded-xl h-9 px-3 text-xs font-bold gap-2 bg-blue-600 hover:bg-blue-700 text-white"><Printer className="h-4 w-4" /><span>View & Print</span></Button></div>
                           </div>
-
-                          <div className="flex items-center justify-between sm:justify-end gap-4 border-t sm:border-0 pt-3 sm:pt-0">
-                            <div className="text-left sm:text-right">
-                              <div className="text-base font-black text-emerald-600 dark:text-emerald-400">
-                                {currencyFormatter.format(Number(r.amount) || 0)}
-                              </div>
-                              <span className="text-[10px] text-emerald-500 font-bold flex items-center gap-1 sm:justify-end">
-                                <CheckCircle2 className="h-3 w-3" /> Fully Settled
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <Button
-                                onClick={() => handleOpenPrint(r)}
-                                className="rounded-xl h-9 px-4 text-xs font-bold gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/30"
-                              >
-                                <Printer className="h-4 w-4" />
-                                <span>View & Print</span>
-                              </Button>
-
-                              {canDeleteReceipt && (
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-9 w-9 rounded-xl border text-rose-500 hover:bg-rose-50 hover:text-rose-600"
-                                      title="Delete Receipt"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle className="text-xl font-black">Archive Receipt #{r.receiptNo}?</AlertDialogTitle>
-                                      <AlertDialogDescription className="font-medium text-sm text-slate-600">
-                                        Permanently remove this payment record. The student's fee dues and ledger balance will automatically recalculate.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel className="rounded-2xl font-bold h-11 px-6">Keep Receipt</AlertDialogCancel>
-                                      <AlertDialogAction
-                                        onClick={async () => {
-                                          try {
-                                            await deleteStudentReceipt(r.id);
-                                            toast({
-                                              title: 'Receipt Deleted 🟢',
-                                              description: `Receipt #${r.receiptNo} has been removed and ledger updated.`,
-                                            });
-                                          } catch (err: any) {
-                                            toast({
-                                              variant: 'destructive',
-                                              title: 'Delete Failed',
-                                              description: err?.message || 'Could not delete receipt.',
-                                            });
-                                          }
-                                        }}
-                                        className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white h-11 px-8 shadow-lg border-none"
-                                      >
-                                        Delete Record
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                  )}
+                        ))}
+                      </div>
+                    </details>
+                  ))}
                 </CardContent>
               </Card>
           </div>
 
 
+
+          )}
 
           {/* 4. ACADEMICS & STUDENT CREDENTIALS STUDIO */}
           <div className="space-y-4 pt-2">
