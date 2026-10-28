@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       );
     }
     const now = new Date().toISOString();
-    const numAmount = parseFloat(amount);
+    const numAmount = verification.amountPaise !== undefined ? verification.amountPaise / 100 : verifiedAmount;
     const receiptNo = `RZP-${paymentId.slice(-6).toUpperCase()}`;
 
     // Check for idempotency: if already processed, return existing receipt without duplicate ledger creation
@@ -86,24 +86,64 @@ export async function POST(request: Request) {
       });
     }
 
-    // 1. Prepare fee items breakdown if provided, otherwise default to Tuition Fee
-    const items = Array.isArray(feeHeads) && feeHeads.length > 0
-      ? feeHeads
-      : [{ headId: 'tuition-fee', headName: 'Tuition Fee (Online)', dueAmount: numAmount, paidAmount: numAmount }];
+    // Resolve the order created by this server. Client-supplied student, branch,
+    // amount, and fee-head values are not authoritative for receipt posting.
+    const pendingRef = db.collection('online_fee_payments').doc(`rzp_${orderId}`);
+    const pendingSnap = await pendingRef.get();
+    if (!pendingSnap.exists) {
+      return NextResponse.json(
+        { success: false, error: 'No matching server-created payment order was found.' },
+        { status: 409 }
+      );
+    }
+    const pending = pendingSnap.data() || {};
+    const pendingStudentId = String(pending.studentId || '');
+    const pendingBranchId = String(pending.branchId || '');
+    const expectedAmountPaise = Number(
+      pending.amountPaise ?? Math.round(Number(pending.amount || 0) * 100)
+    );
+    if (
+      !pendingStudentId ||
+      pendingStudentId !== String(studentId) ||
+      pendingBranchId !== String(branchId || '') ||
+      (verification.providerOrderId && verification.providerOrderId !== String(orderId)) ||
+      (verification.amountPaise !== undefined && verification.amountPaise !== expectedAmountPaise) ||
+      (verification.currency && verification.currency !== 'INR') ||
+      !Number.isSafeInteger(expectedAmountPaise) ||
+      expectedAmountPaise <= 0
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Payment does not match the recorded student, branch, order amount, or currency.' },
+        { status: 409 }
+      );
+    }
+
+    const verifiedAmount = expectedAmountPaise / 100;
+    const verifiedFeeHeads = Array.isArray(pending.feeHeads) ? pending.feeHeads : [];
+    const verifiedStudentName = String(pending.studentName || studentName || 'Student');
+    const verifiedAdmissionNo = String(pending.admissionNo || admissionNo || '');
+    const verifiedPeriod = String(pending.period || period || 'Current Cycle');
+
+    // Fee-head details must come from the persisted attempt, never from the browser.
+    const items = verifiedFeeHeads.length > 0
+      ? verifiedFeeHeads
+      : [{ headId: 'tuition-fee', headName: 'Tuition Fee (Online)', dueAmount: verifiedAmount, paidAmount: verifiedAmount }];
 
     // 2. Post directly into student_receipts as verified
     const receiptRef = db.collection('student_receipts').doc();
     const receiptData = {
       id: receiptRef.id,
-      studentId,
-      branchId: branchId || '',
+      studentId: pendingStudentId,
+      studentName: verifiedStudentName,
+      admissionNo: verifiedAdmissionNo,
+      branchId: pendingBranchId,
       receiptNo,
       amount: numAmount,
       balanceAmount: 0,
       mode: 'UPI', // Keep standard mode for financial reports compatibility
       receivedOn: now,
       transactionDate: now,
-      period: period || 'Current Cycle',
+      period: verifiedPeriod,
       items,
       transactionId: paymentId,
       source: 'online_upi',
@@ -117,16 +157,14 @@ export async function POST(request: Request) {
     await receiptRef.set(receiptData);
 
     // 3. Post/update into online_fee_payments
-    const pendingDocRef = db.collection('online_fee_payments').doc(`rzp_${orderId}`);
-    const pendingSnap = await pendingDocRef.get();
-    const paymentRef = pendingSnap.exists ? pendingDocRef : db.collection('online_fee_payments').doc(`rzp_${paymentId}`);
+    const paymentRef = pendingRef;
 
     const paymentData = {
       id: paymentRef.id,
-      studentId,
-      studentName: studentName || 'Student',
-      admissionNo: admissionNo || '',
-      branchId: branchId || '',
+      studentId: pendingStudentId,
+      studentName: verifiedStudentName,
+      admissionNo: verifiedAdmissionNo,
+      branchId: pendingBranchId,
       amount: numAmount,
       amountPaise: Math.round(numAmount * 100),
       utrNumber: paymentId,
@@ -141,7 +179,7 @@ export async function POST(request: Request) {
       verifiedBy: 'Razorpay Automated Gateway',
       verifiedAt: now,
       receiptId: receiptRef.id,
-      period: period || 'Current Cycle',
+      period: verifiedPeriod,
       narration: `Razorpay Online Instant Collection (ID: ${paymentId})`,
       updatedAt: now,
     };
@@ -152,8 +190,8 @@ export async function POST(request: Request) {
       paymentId,
       receiptId: receiptRef.id,
       receiptNo,
-      branchId: branchId || '',
-      studentId,
+      branchId: pendingBranchId,
+      studentId: pendingStudentId,
       amount: numAmount,
       accountingDate: now.slice(0, 10),
       items,
