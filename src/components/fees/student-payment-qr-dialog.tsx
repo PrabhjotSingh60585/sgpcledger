@@ -84,6 +84,11 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   }, [origin, student.id, student.admissionNo, student.branchId, customAmount, sgpcConfig]);
 
   React.useEffect(() => {
+    if (eligibleOutstanding === null || feeLimitLoading) return;
+    setCustomAmount(current => Math.min(Math.max(0, current), eligibleOutstanding));
+  }, [eligibleOutstanding, feeLimitLoading]);
+
+  React.useEffect(() => {
     if (defaultAmount > 0) {
       setCustomAmount(defaultAmount);
     }
