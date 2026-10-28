@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCoupiCredentials } from '@/lib/coupi-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getRequestPrincipal } from '@/lib/api-auth';
 
 export async function GET(request: Request) {
   try {
@@ -30,6 +31,22 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const principal = await getRequestPrincipal(request);
+  if (!principal) {
+    return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+  }
+
+  // Gateway credentials are privileged configuration, not operational approvals.
+  // Developer/Super Admin and explicitly authorised central finance administrators
+  // may configure them; branch staff and parent/student accounts may not.
+  const role = String(principal.role || '').toLowerCase();
+  const canConfigureGateway =
+    Boolean(principal.isSuperAdmin) ||
+    ['developer', 'admin', 'auditor', 'secretary_education'].includes(role);
+  if (!canConfigureGateway) {
+    return NextResponse.json({ success: false, error: 'Not authorised to configure payment gateway settings.' }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const {
