@@ -18,7 +18,6 @@ export async function POST(request: Request) {
       period,
       payerName = '',
       payerPhone = '',
-      feeHeads,
     } = body;
 
     if (!orderId || !paymentId || !studentId) {
@@ -72,7 +71,7 @@ export async function POST(request: Request) {
           receiptNo: `RZP-${paymentId.slice(-6).toUpperCase()}`,
           branchId: String(existingDoc.branchId || branchId || ''),
           studentId: String(existingDoc.studentId || studentId || ''),
-          amount: Number(existingDoc.amount || amount || 0),
+          amount: Number(existingDoc.amount || 0),
           accountingDate: String(existingDoc.paymentDate || new Date().toISOString().slice(0, 10)),
           items: Array.isArray(existingDoc.feeHeads) && existingDoc.feeHeads.length > 0
             ? existingDoc.feeHeads
