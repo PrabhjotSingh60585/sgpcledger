@@ -22,8 +22,8 @@ export async function POST(req: Request) {
     const decoded = await auth.verifyIdToken(idToken);
     const email = String(decoded.email || '').trim().toLowerCase();
     const body = await req.json().catch(() => ({}));
-    const code = String(body.code || '').trim().replace(/\\s/g, '');
-    if (!email || !/^\\d{6}$/.test(code)) {
+    const code = String(body.code || '').trim().replace(/\s/g, '');
+    if (!email || !/^\d{6}$/.test(code)) {
       return NextResponse.json({ success: false, error: 'Enter the current six-digit verification code.' }, { status: 400 });
     }
 
