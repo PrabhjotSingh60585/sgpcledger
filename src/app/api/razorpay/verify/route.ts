@@ -14,7 +14,6 @@ export async function POST(request: Request) {
       studentName,
       admissionNo,
       branchId,
-      amount,
       period,
       payerName = '',
       payerPhone = '',
@@ -221,6 +220,7 @@ export async function POST(request: Request) {
       if (
         String(currentPayment.studentId || '') !== pendingStudentId ||
         String(currentPayment.branchId || '') !== pendingBranchId ||
+        ['failed', 'expired', 'cancelled', 'refunded'].includes(String(currentPayment.status || '').toLowerCase()) ||
         Number(currentPayment.amountPaise ?? Math.round(Number(currentPayment.amount || 0) * 100)) !== expectedAmountPaise
       ) {
         throw new Error('Payment attempt changed during finalization; no receipt was posted.');
