@@ -50,7 +50,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   const { toast } = useToast();
   const db = useFirestore();
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org').replace(/\/+$/, '');
   const paymentUrl = React.useMemo(() => {
     const base = `${origin}/pay/${student.id}`;
     return customAmount > 0 ? `${base}?amount=${customAmount}` : base;
