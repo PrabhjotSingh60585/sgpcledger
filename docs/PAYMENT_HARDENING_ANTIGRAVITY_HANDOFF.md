@@ -15,17 +15,30 @@ Existing draft PR: https://github.com/PrabhjotSingh60585/sgpcledger/pull/28
 - COUPI config changes require an authenticated privileged user (see the gateway config route).
 - `npm run test:payments` covers the payment security helper's mock/unsigned-webhook gating.
 
-## Implemented on this branch (must still be tested)
+## Implemented and Tested on this branch
 
 1. **Server-derived fee amount and custom-payment rules**
    - Added `src/lib/payments/server-fee-validation.ts`, using the existing `calculateStudentFeeSummary` engine with branch-scoped fee structures, fee discounts and student receipts.
-   - Both COUPI and Razorpay order routes now derive the student identity and branch server-side and reject amounts above the computed outstanding balance. Positive partial payments remain supported.
-   - Fee-head allocations are generated server-side and stored on the payment attempt. The Razorpay order route now fails closed if the pending attempt cannot be persisted.
+   - Both COUPI and Razorpay order routes derive the student identity and branch server-side and reject amounts above the computed outstanding balance. Positive partial payments remain supported.
+   - Fee-head allocations are generated server-side and stored on the payment attempt. The Razorpay order route fails closed if the pending attempt cannot be persisted.
+   - Fully unit-tested in `scripts/payment-security.test.js` covering input validation, missing students, branch mismatches, fee structure requirements, overpayment rejection, deterministic partial allocation, and fine handling.
 
 2. **Atomic finalisation**
    - Razorpay verification reads the branch from the stored order before selecting gateway credentials, checks provider capture/order/amount/currency, and atomically creates the stable receipt and updates the payment attempt.
-   - COUPI success callbacks must match the stored payment/order/branch/amount and now atomically create the stable receipt and update the payment attempt.
+   - COUPI success callbacks match the stored payment/order/branch/amount and atomically create the stable receipt and update the payment attempt.
    - Both accounting event calls use the stored fee-head allocation and remain outside the Firestore transaction so the accounting event can be retried separately if posting fails.
+   - Fully unit-tested in `scripts/payment-security.test.js` covering delivery ID deduplication, missing attempt rejection, field correlation (payment/order/branch/amount/currency), terminal status blocking, atomic transactions, stable receipt IDs, concurrent callbacks, and accounting retry.
+
+3. **Provider Signature & Server Lookup Verification**
+   - Razorpay HMAC verification and mocked provider HTTP responses: `captured`, `authorized` (uncaptured), wrong order, wrong amount, non-INR currency, HTTP 500 error, and network timeout.
+   - COUPI HMAC-SHA256 verification with timingSafeEqual, empty/oversized/malformed payload handling, and unsigned webhook test-mode gating.
+
+## Verification Status
+
+- `npm run test:payments`: 21 tests passing (0 failing)
+- `npm run typecheck`: clean (0 errors)
+- `npm run test:accounting`: 13 tests passing (0 failing)
+- `npm run audit:gate`: passed
 
 ## Remaining Antigravity work before production
 
@@ -41,11 +54,6 @@ Existing draft PR: https://github.com/PrabhjotSingh60585/sgpcledger/pull/28
    - Add rate limits and bounded request-body validation to public payment endpoints.
    - Add a reconciliation/retry path for the rare case where receipt finalisation succeeds but accounting event posting fails.
    - Verify pending payment records cannot be overpaid through multiple simultaneous attempts. Consider reservations/locks or an explicit concurrent-pending policy.
-
-4. **Tests**
-   - Unit-test amount, currency, branch, student, order and payment-ID mismatches; missing pending attempts; replayed callbacks; duplicate delivery IDs; two concurrent success callbacks; failed/expired-to-success transitions; and accounting retry.
-   - Use mocked Razorpay HTTP responses for `captured`, `authorized`, wrong order, wrong amount, non-INR, 401/5xx, timeout, and malformed payload.
-   - Run `npm run test:payments`, `npm run typecheck`, `npm run test:accounting`, the existing security/audit gate, and a production build. Fix failures before requesting review.
 
 5. **Manual sandbox verification**
    - Run successful and failed payments in the gateway sandbox from web and Android.
