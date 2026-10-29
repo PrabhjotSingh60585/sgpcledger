@@ -37,6 +37,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
+  const printableWidth = pageWidth - 80;
 
   // Generate unique document tracking ID
   const docId = metadata.documentRef || uuidv4();
@@ -74,8 +75,15 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   doc.setFont('helvetica', 'bold');
   doc.text(institutionName, 40, 20);
 
-  doc.setFontSize(14);
   doc.setTextColor(...REPORT_THEME.colors.goldText);
+  doc.setFont('helvetica', 'bold');
+  // Fit the full school name without colliding with the QR/document metadata.
+  let schoolNameFontSize = 14;
+  doc.setFontSize(schoolNameFontSize);
+  while (doc.getTextWidth(branchName) > pageWidth - 170 && schoolNameFontSize > 8) {
+    schoolNameFontSize -= 0.5;
+    doc.setFontSize(schoolNameFontSize);
+  }
   doc.text(branchName, 40, 40);
 
   doc.setFontSize(8.5);
@@ -154,13 +162,18 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   const headHeaders = tableData.columns.map((c) => c.header.toUpperCase());
   const columnStyles: Record<number, any> = {};
 
+  // Normalize configured width weights to the printable page width so wide reports do not clip columns.
+  const columnWidthWeights = tableData.columns.map((col) =>
+    Math.max(1, Number(col.width) || Math.max(8, col.header.length))
+  );
+  const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
+
   tableData.columns.forEach((col, idx) => {
-    const align =
-      col.align ||
-      (col.type === 'currency' || col.type === 'number' ? 'right' : 'left');
+    const align = col.align || (col.type === 'currency' || col.type === 'number' ? 'right' : 'left');
     columnStyles[idx] = {
       halign: align,
-      ...(col.width ? { cellWidth: col.width } : {}),
+      cellWidth: (printableWidth * columnWidthWeights[idx]) / totalColumnWidthWeight,
+      overflow: 'linebreak',
     };
   });
 
@@ -238,6 +251,9 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     styles: {
       fontSize: tableFontSize,
       cellPadding,
+      minCellHeight: 14,
+      overflow: 'linebreak',
+      valign: 'middle',
       textColor: REPORT_THEME.colors.textPrimary,
       lineColor: REPORT_THEME.colors.rowBorder,
       lineWidth: 0.35,
