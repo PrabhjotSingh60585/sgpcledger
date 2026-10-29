@@ -73,7 +73,9 @@ import {
   ParsedTallyVoucher, 
   TallyImportBatch, 
   TallyDetectedFormat, 
-  TallyBinaryMetadata 
+  TallyBinaryMetadata,
+  TallyTargetModule,
+  inferVoucherModuleBadges
 } from '@/lib/tally-importer';
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
@@ -118,6 +120,8 @@ export default function TallyIntegrationPage() {
   const [targetBranch, setTargetBranch] = useState(() => currentUserProfile?.branchName || 'Main Campus');
   const [selectedFinancialYear, setSelectedFinancialYear] = useState<string>('ALL');
   const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('BOTH');
+  const [selectedTargetModules, setSelectedTargetModules] = useState<TallyTargetModule[]>(['ALL_MODULES']);
+  const [moduleFilter, setModuleFilter] = useState<'ALL' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS'>('ALL');
 
   // Multi-Year Tracking States
   const [activeYearTab, setActiveYearTab] = useState<string>('ALL');
@@ -397,6 +401,7 @@ export default function TallyIntegrationPage() {
         currentBranchId: currentUserProfile?.branchId || undefined,
         currentUserName: currentUserProfile?.name || 'Administrator',
         importMode,
+        targetModules: selectedTargetModules,
       });
 
       if (res.success) {
@@ -405,7 +410,7 @@ export default function TallyIntegrationPage() {
         setImportStep(5);
         toast({
           title: 'Batch Posted Successfully! 🟢',
-          description: `${res.postedCount} balanced Journal Vouchers posted to General Ledger. Receipt, Payment and Contra Day Book entries are not created by Tally import.`,
+          description: res.message || `${res.postedCount} records posted to ${selectedTargetModules.join(', ')}.`,
         });
       } else {
         toast({
@@ -951,7 +956,25 @@ ${bodyData}
                     </div>
 
                     {/* CONFIGURATION SELECTORS */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Target Modules</Label>
+                        <Select 
+                          value={selectedTargetModules[0] || 'ALL_MODULES'} 
+                          onValueChange={(v: any) => setSelectedTargetModules([v])}
+                        >
+                          <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-orange-50/50 border-orange-200 text-orange-950">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ALL_MODULES">🌐 All Modules (Day Book, Cash, JV, Masters)</SelectItem>
+                            <SelectItem value="DAY_BOOK">📗 Day Book & Cash Book Register</SelectItem>
+                            <SelectItem value="CASH_BOOK">💵 Cash Book Only</SelectItem>
+                            <SelectItem value="JOURNAL_VOUCHERS">⚖️ Journal Vouchers (Double Entry)</SelectItem>
+                            <SelectItem value="CHART_OF_ACCOUNTS">🏛️ Chart of Accounts Masters</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       <div className="space-y-1.5">
                         <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Target Branch</Label>
                         <Input
@@ -2025,6 +2048,44 @@ ${bodyData}
                   <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
                     <CardHeader className="p-4 bg-slate-50 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div>
+                        <div className="flex items-center gap-2 flex-wrap mb-2">
+                          <button
+                            type="button"
+                            onClick={() => setModuleFilter('ALL')}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                              moduleFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            }`}
+                          >
+                            All Modules ({validatedVouchers.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setModuleFilter('DAY_BOOK')}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                              moduleFilter === 'DAY_BOOK' ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                            }`}
+                          >
+                            Day Book ({validatedVouchers.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setModuleFilter('CASH_BOOK')}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                              moduleFilter === 'CASH_BOOK' ? 'bg-amber-700 text-white' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                            }`}
+                          >
+                            Cash Book ({validatedVouchers.filter(v => v.entries.some(e => /cash|rokar|petty cash/i.test(e.ledgerName))).length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setModuleFilter('JOURNAL_VOUCHERS')}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                              moduleFilter === 'JOURNAL_VOUCHERS' ? 'bg-blue-700 text-white' : 'bg-blue-50 text-blue-800 hover:bg-blue-100'
+                            }`}
+                          >
+                            Journal Vouchers ({validatedVouchers.length})
+                          </button>
+                        </div>
                         <CardTitle className="text-sm font-black uppercase text-slate-900">
                           Audit Validation Findings & Quarantine Ledger
                           {activeYearTab !== 'ALL' && (
@@ -2080,6 +2141,21 @@ ${bodyData}
                                     {v.financialYear || getFinancialYear(v.date)}
                                   </td>
                                   <td className="p-3 font-semibold">{v.voucherType}</td>
+                                  <td className="p-3">
+                                    <div className="flex items-center gap-1 flex-wrap">
+                                      <Badge variant="outline" className="text-[8px] font-bold px-1.5 py-0 bg-emerald-50 text-emerald-800 border-emerald-300">
+                                        Day Book
+                                      </Badge>
+                                      {v.entries.some(e => /cash|rokar|petty cash/i.test(e.ledgerName)) && (
+                                        <Badge variant="outline" className="text-[8px] font-bold px-1.5 py-0 bg-amber-50 text-amber-800 border-amber-300">
+                                          Cash Book
+                                        </Badge>
+                                      )}
+                                      <Badge variant="outline" className="text-[8px] font-bold px-1.5 py-0 bg-blue-50 text-blue-800 border-blue-300">
+                                        JV
+                                      </Badge>
+                                    </div>
+                                  </td>
                                   <td className="p-3">
                                     {v.validationStatus === 'Valid' ? (
                                       <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">

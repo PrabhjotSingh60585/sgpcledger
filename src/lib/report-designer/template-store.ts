@@ -1,0 +1,387 @@
+import { firestore as db } from '@/firebase/firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { ReportCustomizationTemplate, TemplatePresetCategory, PdfCustomSettings, ExcelCustomSettings } from './template-types';
+import { createDefaultTemplateForReport, getReportDefinition } from './report-registry';
+
+const STORAGE_KEY_PREFIX = 'sgpc_report_template_';
+const BUNDLE_STORAGE_KEY_PREFIX = 'sgpc_report_bundle_';
+
+/**
+ * Storage helpers for local fallback & offline fast cache
+ */
+function getLocalKey(reportId: string, branchId?: string): string {
+  const bId = branchId || 'global';
+  return `${STORAGE_KEY_PREFIX}${bId}_${reportId}`;
+}
+
+function getBundleKey(branchId?: string): string {
+  const bId = branchId || 'global';
+  return `${BUNDLE_STORAGE_KEY_PREFIX}${bId}`;
+}
+
+/**
+ * Retrieve the active template for a given report and branch.
+ * Falls back: Firestore -> LocalStorage -> Built-in default template
+ */
+export async function getReportTemplate(
+  reportId: string,
+  branchId?: string
+): Promise<ReportCustomizationTemplate> {
+  const bId = branchId || 'global';
+  const localKey = getLocalKey(reportId, bId);
+
+  // 1. Try local cache first for instant response
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem(localKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.reportId === reportId) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.warn('LocalStorage read error for report template:', e);
+    }
+  }
+
+  // 2. Try Firestore
+  try {
+    if (db) {
+      const docRef = doc(db, 'system_settings', `report_tpl_${bId}_${reportId}`);
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        const data = snap.data() as ReportCustomizationTemplate;
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(localKey, JSON.stringify(data));
+        }
+        return data;
+      }
+    }
+  } catch (err) {
+    console.warn('Firestore fetch failed for report template, using default:', err);
+  }
+
+  // 3. Fallback to default generated template
+  return createDefaultTemplateForReport(reportId, bId);
+}
+
+/**
+ * Save customized template
+ */
+export async function saveReportTemplate(
+  template: ReportCustomizationTemplate,
+  branchId?: string,
+  user?: { id: string; name?: string }
+): Promise<ReportCustomizationTemplate> {
+  const bId = branchId || template.branchId || 'global';
+  const updatedVersion = (template.version || 1) + 1;
+  const now = new Date().toISOString();
+
+  const historyEntry = {
+    version: updatedVersion,
+    updatedAt: now,
+    updatedBy: user?.name || user?.id || 'Admin',
+    changeSummary: `Updated template settings for ${template.name}`,
+  };
+
+  const updatedTemplate: ReportCustomizationTemplate = {
+    ...template,
+    branchId: bId,
+    version: updatedVersion,
+    updatedAt: now,
+    updatedBy: user?.id || 'admin',
+    updatedByName: user?.name || 'Authorized Official',
+    versionHistory: [historyEntry, ...(template.versionHistory || []).slice(0, 19)], // Keep last 20 revisions
+  };
+
+  // 1. Write to local storage
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(getLocalKey(template.reportId, bId), JSON.stringify(updatedTemplate));
+    } catch (e) {
+      console.warn('Failed to save to localStorage:', e);
+    }
+  }
+
+  // 2. Write to Firestore
+  try {
+    if (db) {
+      const docRef = doc(db, 'system_settings', `report_tpl_${bId}_${template.reportId}`);
+      await setDoc(docRef, updatedTemplate, { merge: true });
+    }
+  } catch (err) {
+    console.warn('Failed to persist template to Firestore:', err);
+  }
+
+  return updatedTemplate;
+}
+
+/**
+ * Reset template back to factory defaults
+ */
+export async function resetReportTemplateToDefault(
+  reportId: string,
+  branchId?: string
+): Promise<ReportCustomizationTemplate> {
+  const bId = branchId || 'global';
+  const freshDefault = createDefaultTemplateForReport(reportId, bId);
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem(getLocalKey(reportId, bId));
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  try {
+    if (db) {
+      const docRef = doc(db, 'system_settings', `report_tpl_${bId}_${reportId}`);
+      await setDoc(docRef, freshDefault);
+    }
+  } catch (e) {
+    // ignore
+  }
+
+  return freshDefault;
+}
+
+/**
+ * Get all saved customized templates for a branch from local cache
+ */
+export function getLocalTemplatesForBranch(branchId?: string): Record<string, ReportCustomizationTemplate> {
+  const bId = branchId || 'global';
+  const prefix = `${STORAGE_KEY_PREFIX}${bId}_`;
+  const result: Record<string, ReportCustomizationTemplate> = {};
+
+  if (typeof window === 'undefined') return result;
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) {
+        const val = localStorage.getItem(key);
+        if (val) {
+          const parsed = JSON.parse(val);
+          if (parsed && parsed.reportId) {
+            result[parsed.reportId] = parsed;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Error fetching all templates from localStorage:', err);
+  }
+
+  return result;
+}
+
+/**
+ * Export all customized templates for a school / branch into a validated JSON string
+ */
+export function exportTemplatesBundle(branchId?: string): string {
+  const templates = getLocalTemplatesForBranch(branchId);
+  const bundle = {
+    schemaVersion: '1.0.0',
+    app: 'SGPC-Ledger-Report-Designer',
+    exportedAt: new Date().toISOString(),
+    branchId: branchId || 'global',
+    totalTemplates: Object.keys(templates).length,
+    templates,
+  };
+  return JSON.stringify(bundle, null, 2);
+}
+
+/**
+ * Import templates from JSON
+ */
+export async function importTemplatesBundle(
+  jsonStr: string,
+  targetBranchId?: string,
+  user?: { id: string; name?: string }
+): Promise<{ importedCount: number; errors: string[] }> {
+  const errors: string[] = [];
+  let count = 0;
+
+  try {
+    const parsed = JSON.parse(jsonStr);
+    if (!parsed || !parsed.templates || typeof parsed.templates !== 'object') {
+      return { importedCount: 0, errors: ['Invalid report template JSON bundle format'] };
+    }
+
+    const bId = targetBranchId || parsed.branchId || 'global';
+    for (const [reportId, tpl] of Object.entries(parsed.templates)) {
+      try {
+        const casted = tpl as ReportCustomizationTemplate;
+        if (!casted.reportId || !casted.excel || !casted.pdf) {
+          errors.push(`Skipped invalid template entry for: ${reportId}`);
+          continue;
+        }
+        await saveReportTemplate({ ...casted, branchId: bId }, bId, user);
+        count++;
+      } catch (innerErr: any) {
+        errors.push(`Failed to import ${reportId}: ${innerErr.message}`);
+      }
+    }
+  } catch (e: any) {
+    return { importedCount: 0, errors: [`JSON Parse error: ${e.message}`] };
+  }
+
+  return { importedCount: count, errors };
+}
+
+/**
+ * Apply common school branding across all customized templates
+ */
+export async function applyBrandingToAllTemplates(
+  branding: {
+    schoolName?: string;
+    branchName?: string;
+    logoUrl?: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+    headerBgColor?: string;
+    headerTextColor?: string;
+    watermarkText?: string;
+  },
+  branchId?: string,
+  user?: { id: string; name?: string }
+): Promise<number> {
+  const allCurrent = getLocalTemplatesForBranch(branchId);
+  let updatedCount = 0;
+
+  for (const [reportId, tpl] of Object.entries(allCurrent)) {
+    const updatedPdf: PdfCustomSettings = {
+      ...tpl.pdf,
+      ...(branding.schoolName ? { schoolName: branding.schoolName } : {}),
+      ...(branding.branchName ? { branchName: branding.branchName } : {}),
+      ...(branding.logoUrl !== undefined ? { logoUrl: branding.logoUrl, showLogo: !!branding.logoUrl } : {}),
+      ...(branding.address ? { address: branding.address } : {}),
+      ...(branding.phone ? { phone: branding.phone } : {}),
+      ...(branding.email ? { email: branding.email } : {}),
+      ...(branding.headerBgColor ? { headerBgColor: branding.headerBgColor } : {}),
+      ...(branding.headerTextColor ? { headerTextColor: branding.headerTextColor } : {}),
+      ...(branding.watermarkText !== undefined ? { watermarkText: branding.watermarkText } : {}),
+    };
+
+    const updatedExcel: ExcelCustomSettings = {
+      ...tpl.excel,
+      ...(branding.schoolName ? { workbookAuthor: branding.schoolName } : {}),
+      ...(branding.headerBgColor ? { headerBgColor: branding.headerBgColor } : {}),
+      ...(branding.headerTextColor ? { headerTextColor: branding.headerTextColor } : {}),
+    };
+
+    await saveReportTemplate(
+      {
+        ...tpl,
+        pdf: updatedPdf,
+        excel: updatedExcel,
+      },
+      branchId,
+      user
+    );
+    updatedCount++;
+  }
+
+  return updatedCount;
+}
+
+/**
+ * Presets generator: Modifies template styling according to official SGPC standard presets
+ */
+export function applyPresetToTemplate(
+  template: ReportCustomizationTemplate,
+  preset: TemplatePresetCategory
+): ReportCustomizationTemplate {
+  const cloned: ReportCustomizationTemplate = JSON.parse(JSON.stringify(template));
+  cloned.presetCategory = preset;
+
+  switch (preset) {
+    case 'Financial Statement':
+      cloned.name = `${cloned.name} (Financial Statement Format)`;
+      cloned.pdf.headerBgColor = '#0f172a'; // Deep slate
+      cloned.pdf.headerTextColor = '#ffffff';
+      cloned.pdf.headerAccentColor = '#059669'; // Emerald
+      cloned.pdf.zebraStriping = true;
+      cloned.pdf.zebraColor = '#f8fafc';
+      cloned.pdf.totalsBgColor = '#f1f5f9';
+      cloned.pdf.totalsTextColor = '#0f172a';
+      cloned.pdf.signatories = [
+        { id: 'acc', title: 'Accountant / Cashier', designation: 'Accounts Department', showSignatureLine: true },
+        { id: 'sec', title: 'Bursar / Internal Auditor', designation: 'Audit Committee', showSignatureLine: true },
+        { id: 'pri', title: 'Principal / Head of Institution', designation: 'SGPC Institution Head', showSignatureLine: true },
+      ];
+      cloned.excel.headerBgColor = '#0f172a';
+      cloned.excel.headerTextColor = '#ffffff';
+      cloned.excel.showTotalsRow = true;
+      cloned.excel.freezePanes = true;
+      break;
+
+    case 'Audit Report':
+      cloned.name = `${cloned.name} (Audit & Verification Format)`;
+      cloned.pdf.headerBgColor = '#1e293b'; // Slate dark
+      cloned.pdf.headerAccentColor = '#d97706'; // Amber gold
+      cloned.pdf.watermarkText = 'VERIFIED AUDIT COPY';
+      cloned.pdf.confidentialityNotice = 'CONFIDENTIAL: For SGPC Audit Inspection & Governing Committee Records Only.';
+      cloned.pdf.signatories = [
+        { id: 'aud1', title: 'Senior Internal Auditor', designation: 'SGPC Audit Cell', showSignatureLine: true },
+        { id: 'aud2', title: 'Chartered Accountant / Inspector', designation: 'Independent Audit Board', showSignatureLine: true },
+        { id: 'sec', title: 'Secretary Education', designation: 'SGPC Education Directorate', showSignatureLine: true },
+      ];
+      cloned.excel.headerBgColor = '#1e293b';
+      cloned.excel.headerTextColor = '#fef3c7';
+      cloned.excel.includeSummarySheet = true;
+      break;
+
+    case 'Fee Collection Report':
+      cloned.name = `${cloned.name} (Fee Collection Format)`;
+      cloned.pdf.headerBgColor = '#065f46'; // Forest Emerald
+      cloned.pdf.headerTextColor = '#ffffff';
+      cloned.pdf.headerAccentColor = '#34d399';
+      cloned.pdf.zebraStriping = true;
+      cloned.pdf.zebraColor = '#ecfdf5';
+      cloned.pdf.signatories = [
+        { id: 'fee_cashier', title: 'Fee Collection Cashier', designation: 'Fee Counter', showSignatureLine: true },
+        { id: 'fee_sup', title: 'Superintendent / Admin Officer', designation: 'Administrative Office', showSignatureLine: true },
+      ];
+      cloned.excel.headerBgColor = '#065f46';
+      cloned.excel.headerTextColor = '#ffffff';
+      break;
+
+    case 'Official Letterhead':
+      cloned.name = `${cloned.name} (Official SGPC Letterhead Format)`;
+      cloned.pdf.headerBgColor = '#1e3a8a'; // Royal Blue
+      cloned.pdf.headerTextColor = '#ffffff';
+      cloned.pdf.headerAccentColor = '#f59e0b'; // Amber Gold
+      cloned.pdf.showDividerLine = true;
+      cloned.pdf.showLogo = true;
+      cloned.pdf.signatories = [
+        { id: 'sign_pri', title: 'Principal', designation: 'Head of Institution', showSignatureLine: true },
+        { id: 'sign_sec', title: 'Honorary Secretary', designation: 'School Managing Committee', showSignatureLine: true },
+      ];
+      cloned.excel.headerBgColor = '#1e3a8a';
+      cloned.excel.headerTextColor = '#ffffff';
+      break;
+
+    case 'Standard School Report':
+    default:
+      cloned.name = `${cloned.name} (Standard Layout)`;
+      cloned.pdf.headerBgColor = '#1e3a8a';
+      cloned.pdf.headerTextColor = '#ffffff';
+      cloned.pdf.headerAccentColor = '#3b82f6';
+      cloned.pdf.zebraStriping = true;
+      cloned.pdf.zebraColor = '#f9fafb';
+      cloned.pdf.signatories = [
+        { id: 'prep', title: 'Prepared By', designation: 'Clerk / Staff', showSignatureLine: true },
+        { id: 'chk', title: 'Checked By', designation: 'Accountant', showSignatureLine: true },
+        { id: 'pri', title: 'Principal / Sanctioning Authority', designation: 'Principal', showSignatureLine: true },
+      ];
+      cloned.excel.headerBgColor = '#1e3a8a';
+      cloned.excel.headerTextColor = '#ffffff';
+      break;
+  }
+
+  return cloned;
+}

@@ -12,6 +12,13 @@ export type TallyDetectedFormat =
   | 'SUPPORTED_ZIP_CONTAINER' 
   | 'UNSUPPORTED_OR_CORRUPT';
 
+export type TallyTargetModule = 
+  | 'ALL_MODULES'
+  | 'DAY_BOOK'
+  | 'CASH_BOOK'
+  | 'JOURNAL_VOUCHERS'
+  | 'CHART_OF_ACCOUNTS';
+
 export interface TallyBinaryMetadata {
   companyName?: string;
   companyNumber?: string;
@@ -72,6 +79,26 @@ export interface ParsedTallyVoucher {
   }[];
 }
 
+export function inferVoucherModuleBadges(voucher: ParsedTallyVoucher): {
+  isDayBook: boolean;
+  isCashBook: boolean;
+  isJournal: boolean;
+  targetModules: string[];
+} {
+  const isCash = voucher.entries.some(e => /cash|rokar|petty cash/i.test(e.ledgerName));
+  const isBank = voucher.entries.some(e => /bank|sbi|hdfc|pnb|icici|psb|current|saving|treasury/i.test(e.ledgerName));
+  const rawType = (voucher.voucherType || '').toLowerCase();
+  const isCashBook = isCash || (/contra/i.test(rawType) && isCash);
+  const isJournal = /journal|jv/i.test(rawType) || (!isCash && !isBank);
+  const isDayBook = true;
+
+  const targetModules: string[] = ['Day Book'];
+  if (isCashBook) targetModules.push('Cash Book');
+  targetModules.push('Journal Voucher');
+
+  return { isDayBook, isCashBook, isJournal, targetModules };
+}
+
 export function getFinancialYear(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   if (!d || isNaN(d.getTime())) return 'Unknown FY';
@@ -91,6 +118,10 @@ export interface TallyImportBatch {
   financialYear: string;
   totalVouchersCount: number;
   postedVouchersCount: number;
+  postedDayBookCount?: number;
+  postedCashBookCount?: number;
+  postedJournalCount?: number;
+  targetModules?: string[];
   quarantinedCount: number;
   totalDebitSum: number;
   totalCreditSum: number;
@@ -467,7 +498,7 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
 } {
   const ledgersMap = new Map<string, ParsedTallyLedger>();
   const vouchersMap = new Map<string, ParsedTallyVoucher>();
-  const normalizeKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normalizeKey = (key: string) => (key || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const parseAmount = (value: unknown) => {
     const normalized = String(value ?? '').replace(/[₹,$,\s]/g, '').replace(/\(([^)]+)\)/, '-$1');
     const number = Number(normalized);
@@ -515,18 +546,24 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
       const match = Object.keys(row || {}).find(key => aliases.includes(normalizeKey(key)));
       return match ? row[match] : '';
     };
-    const date = parseDate(find(['date', 'voucherdate', 'entrydate', 'txndate']));
-    const vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'transactionid']) || '').trim();
-    const vchType = String(find(['vouchertype', 'type', 'vtype']) || 'Journal').trim();
-    const debitAcc = String(find(['debitaccount', 'drledger', 'debitledger', 'accountdebited']) || '').trim();
-    const creditAcc = String(find(['creditaccount', 'crledger', 'creditledger', 'accountcredited']) || '').trim();
-    const ledgerName = String(find(['ledgername', 'accountname', 'accounthead', 'particulars']) || '').trim();
-    const sideRaw = String(find(['drcr', 'debitcredit', 'entrytype', 'side', 'isdeemedpositive']) || '').trim().toLowerCase();
-    const debitAmt = parseAmount(find(['debitamount', 'dramount', 'debitvalue', 'debit', 'dr']));
-    const creditAmt = parseAmount(find(['creditamount', 'cramount', 'creditvalue', 'credit', 'cr']));
-    const singleAmt = parseAmount(find(['amount', 'value', 'total', 'closingamount']));
-    const narration = String(find(['narration', 'description', 'remarks', 'memo']) || '').trim();
-    const reference = String(find(['reference', 'referenceno', 'refno', 'chequeno', 'instrumentno']) || '').trim();
+    const date = parseDate(find(['date', 'voucherdate', 'entrydate', 'txndate', 'postingdate', 'transactiondate', 'dt']));
+    let vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'transactionid', 'chequeno', 'refno', 'referenceno', 'instrumentno', 'receiptno', 'docno']) || '').trim();
+    let vchType = String(find(['vouchertype', 'type', 'vtype', 'entrytype', 'transactiontype']) || 'Journal').trim();
+    const debitAcc = String(find(['debitaccount', 'drledger', 'debitledger', 'accountdebited', 'draccount', 'inflowaccount', 'debitaccountinflow']) || '').trim();
+    const creditAcc = String(find(['creditaccount', 'crledger', 'creditledger', 'accountcredited', 'craccount', 'outflowaccount', 'creditaccountsource', 'counterpartaccount']) || '').trim();
+    const cashOrBankAcc = String(find(['cashaccount', 'bankaccount', 'cashorbank', 'cashorbankaccount']) || '').trim();
+    const counterpartAcc = String(find(['counterpartaccount', 'counterpartledger', 'counterpart', 'party', 'partyname', 'sourceaccount', 'targetaccount']) || '').trim();
+    const rawLedger = String(find(['ledgername', 'accountname', 'accounthead', 'particulars', 'headofaccount', 'account', 'ledger']) || '').trim();
+    const ledgerName = rawLedger || counterpartAcc;
+    const sideRaw = String(find(['drcr', 'debitcredit', 'entrytype', 'side', 'isdeemedpositive', 'type']) || '').trim().toLowerCase();
+    
+    const debitAmt = parseAmount(find(['debitamount', 'dramount', 'debitvalue', 'debit', 'dr', 'receipts', 'receiptamount', 'inflow', 'receiptinflow', 'cashinflow', 'bankinflow', 'deposit', 'deposits']));
+    const creditAmt = parseAmount(find(['creditamount', 'cramount', 'creditvalue', 'credit', 'cr', 'payments', 'paymentamount', 'outflow', 'paymentoutflow', 'cashoutflow', 'bankoutflow', 'withdrawal', 'withdrawals']));
+    const singleAmt = parseAmount(find(['amount', 'value', 'total', 'closingamount', 'transactionamount']));
+    const narration = String(find(['narration', 'description', 'remarks', 'memo', 'details']) || '').trim();
+    const reference = String(find(['reference', 'referenceno', 'refno', 'chequeno', 'instrumentno', 'chqno', 'utr', 'bankref', 'refchequeno']) || '').trim();
+    
+    // Master Ledger parsing
     const masterName = String(find(['ledgername', 'accountname', 'ledger', 'mastername']) || '').trim();
     const masterParent = String(find(['tallyparentgroup', 'parentgroup', 'parent', 'group']) || '').trim();
     const masterOpeningBalance = parseAmount(find(['openingbalance', 'openingbal', 'opbalance']));
@@ -534,7 +571,9 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     if (masterName && (masterParent || masterOpeningBalance > 0)) {
       addLedger(masterName, masterBalanceSide.includes('cr') ? 'Cr' : 'Dr', masterParent || 'Unclassified — map before posting', masterOpeningBalance);
     }
-    if (!date || !vchNo) return;
+
+    if (!date) return;
+    if (!vchNo) vchNo = 'VCH-' + String(idx + 1).padStart(4, '0');
 
     const key = `${vchNo.toLowerCase()}|${date}`;
     let voucher = vouchersMap.get(key);
@@ -568,19 +607,48 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
       else voucher!.totalCredit += amount;
     };
 
+    // Case 1: Two explicit accounts given in one row (e.g. Day Book template / Cash Book template)
     if (debitAcc && creditAcc) {
-      if (debitAmt > 0 || creditAmt > 0) {
-        addEntry(debitAcc, debitAmt, true);
-        addEntry(creditAcc, creditAmt, false);
-      } else if (singleAmt > 0) {
-        addEntry(debitAcc, singleAmt, true);
-        addEntry(creditAcc, singleAmt, false);
+      const amt = (debitAmt > 0 ? debitAmt : (creditAmt > 0 ? creditAmt : singleAmt));
+      if (amt > 0) {
+        addEntry(debitAcc, amt, true);
+        addEntry(creditAcc, amt, false);
       }
-    } else if (ledgerName && (debitAmt > 0 || creditAmt > 0 || singleAmt > 0)) {
-      if (debitAmt > 0 || creditAmt > 0) {
+    } 
+    // Case 2: Cash / Bank Book with Cash Account and Counterpart Account
+    else if (cashOrBankAcc && (ledgerName || creditAcc || debitAcc)) {
+      const counterpart = ledgerName || (vchType.toLowerCase().includes('payment') ? debitAcc : creditAcc) || creditAcc || debitAcc;
+      const inAmt = debitAmt > 0 ? debitAmt : 0;
+      const outAmt = creditAmt > 0 ? creditAmt : 0;
+      if (inAmt > 0) {
+        voucher.voucherType = 'Receipt';
+        addEntry(cashOrBankAcc, inAmt, true);
+        addEntry(counterpart, inAmt, false);
+      } else if (outAmt > 0) {
+        voucher.voucherType = 'Payment';
+        addEntry(counterpart, outAmt, true);
+        addEntry(cashOrBankAcc, outAmt, false);
+      } else if (singleAmt > 0) {
+        if (sideRaw.includes('cr') || vchType.toLowerCase().includes('payment')) {
+          voucher.voucherType = 'Payment';
+          addEntry(counterpart, singleAmt, true);
+          addEntry(cashOrBankAcc, singleAmt, false);
+        } else {
+          voucher.voucherType = 'Receipt';
+          addEntry(cashOrBankAcc, singleAmt, true);
+          addEntry(counterpart, singleAmt, false);
+        }
+      }
+    }
+    // Case 3: Standard Tally multi-line export or single ledger row
+    else if (ledgerName && (debitAmt > 0 || creditAmt > 0 || singleAmt > 0)) {
+      if (debitAmt > 0) {
         addEntry(ledgerName, debitAmt, true);
+      }
+      if (creditAmt > 0) {
         addEntry(ledgerName, creditAmt, false);
-      } else {
+      }
+      if (!debitAmt && !creditAmt && singleAmt > 0) {
         const isDebit = ['dr', 'debit', 'yes', 'true', '1'].includes(sideRaw) || sideRaw.includes('debit');
         const isCredit = ['cr', 'credit', 'no', 'false', '0'].includes(sideRaw) || sideRaw.includes('credit');
         if (isDebit) addEntry(ledgerName, singleAmt, true);
@@ -588,6 +656,30 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
       }
     }
   });
+
+  // Post-processing: auto-balance single-sided rows if they represent Day Book or Cash Book receipts/payments
+  for (const voucher of vouchersMap.values()) {
+    if (voucher.entries.length === 1 && (voucher.totalDebit > 0 || voucher.totalCredit > 0)) {
+      const single = voucher.entries[0];
+      const defaultMoneyAcc = voucher.narration.toLowerCase().includes('bank') 
+        ? 'State Bank of India (Treasury A/c 30129)' 
+        : 'Cash in Hand (General Golak & Counter)';
+      
+      if (single.isDebit) {
+        // Debited ledgerName (Payment) -> add credit money
+        addLedger(defaultMoneyAcc, 'Cr', 'Bank / Cash');
+        voucher.entries.push({ id: `e-auto-${voucher.id}-cr`, ledgerName: defaultMoneyAcc, amount: single.amount, isDebit: false });
+        voucher.totalCredit = single.amount;
+        voucher.voucherType = 'Payment';
+      } else {
+        // Credited ledgerName (Receipt) -> add debit money
+        addLedger(defaultMoneyAcc, 'Dr', 'Bank / Cash');
+        voucher.entries.unshift({ id: `e-auto-${voucher.id}-dr`, ledgerName: defaultMoneyAcc, amount: single.amount, isDebit: true });
+        voucher.totalDebit = single.amount;
+        voucher.voucherType = 'Receipt';
+      }
+    }
+  }
 
   const vouchers = Array.from(vouchersMap.values()).map(voucher => {
     const debit = Math.round(voucher.totalDebit * 100) / 100;
@@ -606,7 +698,7 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
   });
 
   return { ledgers: Array.from(ledgersMap.values()), vouchers };
-}
+};
 
 /**
  * 4. Intelligent Ledger Mapping Engine
@@ -825,6 +917,7 @@ export async function commitTallyImportBatch({
   currentBranchId,
   currentUserName,
   importMode = 'HISTORICAL_TRANSACTIONS',
+  targetModules = ['ALL_MODULES'],
 }: {
   vouchers: ParsedTallyVoucher[];
   ledgers: ParsedTallyLedger[];
@@ -835,7 +928,18 @@ export async function commitTallyImportBatch({
   currentBranchId?: string;
   currentUserName?: string;
   importMode?: 'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH';
-}): Promise<{ success: boolean; batchId: string; postedCount: number; message: string }> {
+  targetModules?: ('ALL_MODULES' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS' | 'CHART_OF_ACCOUNTS')[];
+}): Promise<{
+  success: boolean;
+  batchId: string;
+  postedCount: number;
+  postedDayBookCount: number;
+  postedCashBookCount: number;
+  postedJournalCount: number;
+  createdAccountsCount: number;
+  message: string;
+  targetModulesSummary: string;
+}> {
   const batchId = 'TBATCH-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
   const currentAccounts = getStoredAccounts();
   const currentDayBook = getStoredDayBook();
@@ -845,20 +949,59 @@ export async function commitTallyImportBatch({
   const effectiveImportMode = isMasterOnly ? 'BOTH' : importMode;
   const vouchersToPost = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
 
+  const selectedTargets = (!targetModules || targetModules.length === 0 || targetModules.includes('ALL_MODULES'))
+    ? ['DAY_BOOK', 'CASH_BOOK', 'JOURNAL_VOUCHERS', 'CHART_OF_ACCOUNTS']
+    : targetModules;
+
+  const shouldPostDayBook = selectedTargets.includes('DAY_BOOK') || selectedTargets.includes('ALL_MODULES');
+  const shouldPostCashBook = selectedTargets.includes('CASH_BOOK') || selectedTargets.includes('ALL_MODULES');
+  const shouldPostJVs = selectedTargets.includes('JOURNAL_VOUCHERS') || selectedTargets.includes('ALL_MODULES');
+  const shouldPostAccounts = selectedTargets.includes('CHART_OF_ACCOUNTS') || selectedTargets.includes('ALL_MODULES') || effectiveImportMode === 'OPENING_BALANCES_ONLY' || effectiveImportMode === 'BOTH';
+
   // Stop before writing anything if a valid row is malformed or duplicated.
   for (const voucher of vouchersToPost) {
     const key = voucher.voucherNumber.trim().toLowerCase() + '|' + voucher.date;
     if (incomingKeys.has(key)) {
-      return { success: false, batchId, postedCount: 0, message: 'Import stopped: duplicate voucher ' + voucher.voucherNumber + ' occurs more than once in this file.' };
+      return { 
+        success: false, 
+        batchId, 
+        postedCount: 0, 
+        postedDayBookCount: 0,
+        postedCashBookCount: 0,
+        postedJournalCount: 0,
+        createdAccountsCount: 0,
+        message: 'Import stopped: duplicate voucher ' + voucher.voucherNumber + ' occurs more than once in this file.',
+        targetModulesSummary: selectedTargets.join(', ')
+      };
     }
     incomingKeys.add(key);
     const existingJV = currentJVs.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
     const existingDayBook = currentDayBook.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
     if (existingJV || existingDayBook) {
-      return { success: false, batchId, postedCount: 0, message: 'Import stopped: voucher ' + voucher.voucherNumber + ' on ' + voucher.date + ' already exists in SGPC records.' };
+      return { 
+        success: false, 
+        batchId, 
+        postedCount: 0, 
+        postedDayBookCount: 0,
+        postedCashBookCount: 0,
+        postedJournalCount: 0,
+        createdAccountsCount: 0,
+        message: 'Import stopped: voucher ' + voucher.voucherNumber + ' on ' + voucher.date + ' already exists in SGPC records.',
+        targetModulesSummary: selectedTargets.join(', ')
+      };
     }
     if (!voucher.isBalanced || Math.abs(voucher.totalDebit - voucher.totalCredit) >= 0.05 || voucher.entries.length < 2 || voucher.totalDebit <= 0) {
-      return { success: false, batchId, postedCount: 0, message: 'Import stopped: voucher ' + voucher.voucherNumber + ' is not a valid balanced double-entry voucher.' };
+      return { 
+        success: false, 
+        batchId, 
+        postedCount: 0, 
+        postedDayBookCount: 0,
+        postedCashBookCount: 0,
+        postedJournalCount: 0,
+        createdAccountsCount: 0,
+        message: 'Import stopped: voucher ' + voucher.voucherNumber + ' is not a valid balanced double-entry voucher.',
+        targetModulesSummary: selectedTargets.join(', ')
+      };
     }
   }
 
@@ -912,7 +1055,17 @@ export async function commitTallyImportBatch({
     for (const ledger of resolvedLedgers) {
       if (!ledger.mappedAccountId || !(ledger.openingBalance > 0)) continue;
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
-      if (!account) return { success: false, batchId, postedCount: 0, message: 'Opening balance import stopped: account mapping for "' + ledger.tallyName + '" no longer exists.' };
+      if (!account) return { 
+        success: false, 
+        batchId, 
+        postedCount: 0, 
+        postedDayBookCount: 0,
+        postedCashBookCount: 0,
+        postedJournalCount: 0,
+        createdAccountsCount: 0,
+        message: 'Opening balance import stopped: account mapping for "' + ledger.tallyName + '" no longer exists.',
+        targetModulesSummary: selectedTargets.join(', ')
+      };
       const before = currentAccounts.find(item => item.id === account.id);
       let hasActivity = false;
       if (before) {
@@ -922,14 +1075,23 @@ export async function commitTallyImportBatch({
           currentJVs.some(voucher => voucher.entries.some(entry => entry.accountId === before.id)) ||
           currentDayBook.some(entry => entry.debitAccount.trim().toLowerCase() === before.name.trim().toLowerCase() || entry.creditAccount.trim().toLowerCase() === before.name.trim().toLowerCase());
         if (differs && (before.openingBalance !== 0 || hasActivity)) {
-          return { success: false, batchId, postedCount: 0, message: 'Opening balance conflict for "' + before.name + '". Reconcile the existing balance before importing; no records were changed.' };
+          return { 
+            success: false, 
+            batchId, 
+            postedCount: 0, 
+            postedDayBookCount: 0,
+            postedCashBookCount: 0,
+            postedJournalCount: 0,
+            createdAccountsCount: 0,
+            message: 'Opening balance conflict for "' + before.name + '". Reconcile the existing balance before importing; no records were changed.',
+            targetModulesSummary: selectedTargets.join(', ')
+          };
         }
         if (differs) touchedAccountIds.add(before.id);
       }
       account.openingBalance = Math.abs(ledger.openingBalance);
       account.openingBalanceType = ledger.balanceType;
       if (before && hasActivity) {
-        // Opening balance matches the source, but current balance already includes posted activity.
         account.balanceType = before.balanceType;
         account.currentBalance = before.currentBalance;
       } else {
@@ -942,6 +1104,8 @@ export async function commitTallyImportBatch({
   const ledgerByName = new Map<string, ParsedTallyLedger>(
     resolvedLedgers.map(ledger => [ledger.tallyName.trim().toLowerCase(), ledger] as const)
   );
+
+  // 1. Build Journal Vouchers
   const newJVs: JournalVoucher[] = [];
   for (const voucher of vouchersToPost) {
     const entries: JournalVoucherEntry[] = [];
@@ -949,7 +1113,17 @@ export async function commitTallyImportBatch({
       const ledger = ledgerByName.get(line.ledgerName.trim().toLowerCase());
       const account = ledger?.mappedAccountId ? updatedAccounts.find(item => item.id === ledger.mappedAccountId) : undefined;
       if (!account) {
-        return { success: false, batchId, postedCount: 0, message: 'Import stopped: "' + line.ledgerName + '" in voucher ' + voucher.voucherNumber + ' is not mapped to a Chart of Accounts account. No records were saved.' };
+        return { 
+          success: false, 
+          batchId, 
+          postedCount: 0, 
+          postedDayBookCount: 0,
+          postedCashBookCount: 0,
+          postedJournalCount: 0,
+          createdAccountsCount: 0,
+          message: 'Import stopped: "' + line.ledgerName + '" in voucher ' + voucher.voucherNumber + ' is not mapped to a Chart of Accounts account. No records were saved.',
+          targetModulesSummary: selectedTargets.join(', ')
+        };
       }
       entries.push({
         id: 'tentry-' + batchId + '-' + voucher.id + '-' + index,
@@ -965,7 +1139,17 @@ export async function commitTallyImportBatch({
     const debit = entries.reduce((sum, entry) => sum + entry.debit, 0);
     const credit = entries.reduce((sum, entry) => sum + entry.credit, 0);
     if (debit <= 0 || Math.abs(debit - credit) >= 0.05) {
-      return { success: false, batchId, postedCount: 0, message: 'Import stopped: mapped debit and credit totals for ' + voucher.voucherNumber + ' do not balance. No records were saved.' };
+      return { 
+        success: false, 
+        batchId, 
+        postedCount: 0, 
+        postedDayBookCount: 0,
+        postedCashBookCount: 0,
+        postedJournalCount: 0,
+        createdAccountsCount: 0,
+        message: 'Import stopped: mapped debit and credit totals for ' + voucher.voucherNumber + ' do not balance. No records were saved.',
+        targetModulesSummary: selectedTargets.join(', ')
+      };
     }
     newJVs.push({
       id: 'tjv-' + batchId + '-' + voucher.id,
@@ -981,6 +1165,147 @@ export async function commitTallyImportBatch({
       branchId: currentBranchId,
       createdAt: new Date().toISOString(),
     });
+  }
+
+  // 2. Build Day Book & Cash Book Entries
+  const newDayBookEntries: DayBookEntry[] = [];
+  let postedCashCount = 0;
+
+  if (shouldPostDayBook || shouldPostCashBook) {
+    for (const voucher of vouchersToPost) {
+      const drLines: { name: string; amount: number }[] = [];
+      const crLines: { name: string; amount: number }[] = [];
+
+      for (const line of voucher.entries) {
+        const ledger = ledgerByName.get(line.ledgerName.trim().toLowerCase());
+        const account = ledger?.mappedAccountId ? updatedAccounts.find(item => item.id === ledger.mappedAccountId) : undefined;
+        const name = account ? account.name : line.ledgerName;
+        if (line.isDebit) drLines.push({ name, amount: line.amount });
+        else crLines.push({ name, amount: line.amount });
+      }
+
+      const rawType = (voucher.voucherType || '').toLowerCase();
+      let vType: 'Receipt' | 'Payment' | 'Contra' | 'Journal' = 'Journal';
+      if (rawType.includes('receipt') || rawType.includes('rcpt') || rawType.includes('income') || rawType.includes('sale')) {
+        vType = 'Receipt';
+      } else if (rawType.includes('payment') || rawType.includes('pmt') || rawType.includes('purchase') || rawType.includes('expens')) {
+        vType = 'Payment';
+      } else if (rawType.includes('contra') || rawType.includes('transfer')) {
+        vType = 'Contra';
+      } else {
+        const isMoney = (s: string) => /cash|bank|sbi|hdfc|pnb|icici|current|saving|treasury|golak/i.test(s);
+        const drMoney = drLines.some(l => isMoney(l.name));
+        const crMoney = crLines.some(l => isMoney(l.name));
+        if (drMoney && crMoney) vType = 'Contra';
+        else if (drMoney) vType = 'Receipt';
+        else if (crMoney) vType = 'Payment';
+        else vType = 'Journal';
+      }
+
+      const isCash = (s: string) => /cash|rokar|petty cash/i.test(s);
+      const isBank = (s: string) => /bank|sbi|hdfc|pnb|icici|psb|current a\/c|saving|treasury/i.test(s);
+      const hasCash = drLines.some(l => isCash(l.name)) || crLines.some(l => isCash(l.name));
+      const hasBank = drLines.some(l => isBank(l.name)) || crLines.some(l => isBank(l.name));
+
+      let paymentMode: 'Cash' | 'Bank' | 'Cheque' | 'Online' | 'Journal' = 'Bank';
+      if (vType === 'Journal') {
+        paymentMode = 'Journal';
+      } else if (hasCash) {
+        paymentMode = 'Cash';
+      } else if (voucher.reference && /chq|cheque/i.test(voucher.reference)) {
+        paymentMode = 'Cheque';
+      } else if (voucher.reference && /upi|neft|rtgs|online|imps/i.test(voucher.reference)) {
+        paymentMode = 'Online';
+      } else if (hasBank) {
+        paymentMode = 'Bank';
+      } else {
+        paymentMode = 'Bank';
+      }
+
+      const isCashVoucher = paymentMode === 'Cash' || hasCash;
+      if (isCashVoucher) {
+        postedCashCount++;
+      }
+
+      // If user strictly selected only Cash Book (and not Day Book), skip non-cash
+      if (!shouldPostDayBook && shouldPostCashBook && !isCashVoucher) {
+        continue;
+      }
+
+      if (drLines.length === 1 && crLines.length === 1) {
+        newDayBookEntries.push({
+          id: 'tdb-' + batchId + '-' + voucher.id + '-0',
+          date: voucher.date,
+          time: '10:00 AM',
+          voucherNumber: voucher.voucherNumber,
+          voucherType: vType,
+          debitAccount: drLines[0].name,
+          creditAccount: crLines[0].name,
+          particulars: voucher.narration || (voucher.voucherType + ' ' + voucher.voucherNumber),
+          paymentMode,
+          chequeOrRefNo: voucher.reference || undefined,
+          amount: voucher.totalDebit,
+          sourceType: 'voucher',
+          sourceId: batchId,
+          branchId: currentBranchId,
+        });
+      } else if (drLines.length === 1 && crLines.length > 1) {
+        crLines.forEach((cr, subIdx) => {
+          newDayBookEntries.push({
+            id: 'tdb-' + batchId + '-' + voucher.id + '-' + subIdx,
+            date: voucher.date,
+            time: '10:00 AM',
+            voucherNumber: voucher.voucherNumber,
+            voucherType: vType,
+            debitAccount: drLines[0].name,
+            creditAccount: cr.name,
+            particulars: voucher.narration ? (voucher.narration + ' (' + cr.name + ')') : (voucher.voucherType + ' - ' + cr.name),
+            paymentMode,
+            chequeOrRefNo: voucher.reference || undefined,
+            amount: cr.amount,
+            sourceType: 'voucher',
+            sourceId: batchId,
+            branchId: currentBranchId,
+          });
+        });
+      } else if (drLines.length > 1 && crLines.length === 1) {
+        drLines.forEach((dr, subIdx) => {
+          newDayBookEntries.push({
+            id: 'tdb-' + batchId + '-' + voucher.id + '-' + subIdx,
+            date: voucher.date,
+            time: '10:00 AM',
+            voucherNumber: voucher.voucherNumber,
+            voucherType: vType,
+            debitAccount: dr.name,
+            creditAccount: crLines[0].name,
+            particulars: voucher.narration ? (voucher.narration + ' (' + dr.name + ')') : (voucher.voucherType + ' - ' + dr.name),
+            paymentMode,
+            chequeOrRefNo: voucher.reference || undefined,
+            amount: dr.amount,
+            sourceType: 'voucher',
+            sourceId: batchId,
+            branchId: currentBranchId,
+          });
+        });
+      } else {
+        newDayBookEntries.push({
+          id: 'tdb-' + batchId + '-' + voucher.id + '-0',
+          date: voucher.date,
+          time: '10:00 AM',
+          voucherNumber: voucher.voucherNumber,
+          voucherType: vType,
+          debitAccount: drLines.map(l => l.name).join(' / '),
+          creditAccount: crLines.map(l => l.name).join(' / '),
+          particulars: voucher.narration || (voucher.voucherType + ' ' + voucher.voucherNumber),
+          paymentMode,
+          chequeOrRefNo: voucher.reference || undefined,
+          amount: voucher.totalDebit,
+          sourceType: 'voucher',
+          sourceId: batchId,
+          branchId: currentBranchId,
+        });
+      }
+    }
   }
 
   // Snapshot only accounts affected by this batch, before applying any imported activity.
@@ -1015,15 +1340,30 @@ export async function commitTallyImportBatch({
     account.currentBalance = Math.abs(next);
   });
 
-  // Commit only after validation and account mapping succeed. Tally posts as Journal Vouchers only.
-  saveStoredAccounts(updatedAccounts);
-  if (newJVs.length) saveStoredJournalVouchers([...currentJVs, ...newJVs]);
+  // Commit to target modules
+  if (shouldPostAccounts) {
+    saveStoredAccounts(updatedAccounts);
+  }
+  if (shouldPostJVs && newJVs.length) {
+    saveStoredJournalVouchers([...currentJVs, ...newJVs]);
+  }
+  if ((shouldPostDayBook || shouldPostCashBook) && newDayBookEntries.length) {
+    saveStoredDayBook([...currentDayBook, ...newDayBookEntries]);
+  }
 
-  const postedCount = newJVs.length;
+  const postedCount = Math.max(newJVs.length, newDayBookEntries.length);
   const detectedYears = Array.from(new Set(newJVs.map(jv => getFinancialYear(jv.date)))).filter(y => y !== 'Unknown FY').sort();
   const effectiveFY = financialYear === 'ALL' || !financialYear
-    ? (detectedYears.length > 0 ? `All Years (${detectedYears.join(', ')})` : (isMasterOnly ? 'Master Chart of Accounts' : 'All Financial Years'))
+    ? (detectedYears.length > 0 ? ('All Years (' + detectedYears.join(', ') + ')') : (isMasterOnly ? 'Master Chart of Accounts' : 'All Financial Years'))
     : financialYear;
+
+  const targetModulesDisplay = selectedTargets.map(m => {
+    if (m === 'DAY_BOOK') return 'Day Book';
+    if (m === 'CASH_BOOK') return 'Cash Book';
+    if (m === 'JOURNAL_VOUCHERS') return 'Journal Vouchers';
+    if (m === 'CHART_OF_ACCOUNTS') return 'Chart of Accounts';
+    return m;
+  });
 
   const newBatch: TallyImportBatch = {
     id: batchId,
@@ -1036,24 +1376,33 @@ export async function commitTallyImportBatch({
     financialYear: isMasterOnly ? 'Master Chart of Accounts' : effectiveFY,
     totalVouchersCount: vouchers.length,
     postedVouchersCount: isMasterOnly ? ledgers.length : postedCount,
+    postedDayBookCount: newDayBookEntries.length,
+    postedCashBookCount: postedCashCount,
+    postedJournalCount: newJVs.length,
     quarantinedCount: vouchers.length - postedCount,
-    totalDebitSum: newJVs.reduce((sum, voucher) => sum + voucher.totalDebit, 0),
-    totalCreditSum: newJVs.reduce((sum, voucher) => sum + voucher.totalCredit, 0),
+    totalDebitSum: (newJVs.length ? newJVs : vouchersToPost).reduce((sum, voucher) => sum + voucher.totalDebit, 0),
+    totalCreditSum: (newJVs.length ? newJVs : vouchersToPost).reduce((sum, voucher) => sum + voucher.totalCredit, 0),
     status: 'Active',
     createdAccountIds,
+    targetModules: targetModulesDisplay,
     openingBalanceSnapshots,
   };
   saveStoredTallyBatches([newBatch, ...getStoredTallyBatches()]);
 
   const successMessage = isMasterOnly
-    ? `Master data batch ${batchId} committed successfully. Created ${createdAccountIds.length} new Chart of Accounts heads and linked ${ledgers.length} Tally ledgers.`
-    : `Batch ${batchId} posted ${postedCount} balanced Journal Vouchers across ${detectedYears.length || 1} financial years. Created ${createdAccountIds.length} new Chart of Accounts heads.`;
+    ? ('Master data batch ' + batchId + ' committed successfully. Created ' + createdAccountIds.length + ' new Chart of Accounts heads and linked ' + ledgers.length + ' Tally ledgers.')
+    : ('Batch ' + batchId + ' posted to ' + targetModulesDisplay.join(', ') + ': ' + newDayBookEntries.length + ' Day Book rows, ' + postedCashCount + ' Cash Book transactions, and ' + newJVs.length + ' balanced Journal Vouchers across ' + (detectedYears.length || 1) + ' financial years.');
 
   return {
     success: true,
     batchId,
     postedCount: isMasterOnly ? ledgers.length : postedCount,
+    postedDayBookCount: newDayBookEntries.length,
+    postedCashBookCount: postedCashCount,
+    postedJournalCount: newJVs.length,
+    createdAccountsCount: createdAccountIds.length,
     message: successMessage,
+    targetModulesSummary: targetModulesDisplay.join(', '),
   };
 }
 
@@ -1109,7 +1458,7 @@ export function rollbackTallyImportBatch(batchId: string, userName?: string): { 
 /**
  * 8. Downloadable Excel Templates
  */
-export function downloadTallyImportTemplate(type: 'DAYBOOK' | 'JOURNAL' | 'MASTERS'): void {
+export function downloadTallyImportTemplate(type: 'DAYBOOK' | 'JOURNAL' | 'MASTERS' | 'CASHBOOK' | 'ALL_MODULES'): void {
   const wb = XLSX.utils.book_new();
 
   if (type === 'DAYBOOK') {
@@ -1121,6 +1470,15 @@ export function downloadTallyImportTemplate(type: 'DAYBOOK' | 'JOURNAL' | 'MASTE
     const ws = XLSX.utils.json_to_sheet(data);
     XLSX.utils.book_append_sheet(wb, ws, 'DayBook Template');
     XLSX.writeFile(wb, 'SGPC_Tally_DayBook_Import_Template.xlsx');
+  } else if (type === 'CASHBOOK') {
+    const data = [
+      { 'Date (YYYY-MM-DD)': '2026-04-15', 'Voucher No': 'CB-001', 'Voucher Type': 'Receipt', 'Cash Account': 'Cash in Hand (General Golak & Counter)', 'Counterpart Account': 'Gurdwara Sahib Golak Offerings', 'Receipt Inflow (₹)': 52000, 'Payment Outflow (₹)': 0, 'Narration': 'Sunday Gurpurab Golak cash collection', 'Ref / Receipt No': 'GLK-109' },
+      { 'Date (YYYY-MM-DD)': '2026-04-16', 'Voucher No': 'CB-002', 'Voucher Type': 'Payment', 'Cash Account': 'Cash in Hand (General Golak & Counter)', 'Counterpart Account': 'Langar Milk, Ghee & Rasad Supplies', 'Receipt Inflow (₹)': 0, 'Payment Outflow (₹)': 8500, 'Narration': 'Fresh milk and dairy daily procurement', 'Ref / Receipt No': 'CASH-VCH-44' },
+      { 'Date (YYYY-MM-DD)': '2026-04-17', 'Voucher No': 'CB-003', 'Voucher Type': 'Contra', 'Cash Account': 'Cash in Hand (General Golak & Counter)', 'Counterpart Account': 'State Bank of India (Treasury A/c 30129)', 'Receipt Inflow (₹)': 0, 'Payment Outflow (₹)': 40000, 'Narration': 'Surplus cash deposited into SBI Treasury', 'Ref / Receipt No': 'DEP-SBI-991' },
+    ];
+    const ws = XLSX.utils.json_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb, ws, 'CashBook Template');
+    XLSX.writeFile(wb, 'SGPC_Tally_CashBook_Import_Template.xlsx');
   } else if (type === 'JOURNAL') {
     const data = [
       { 'Date (YYYY-MM-DD)': '2026-04-20', 'Voucher No': 'JV-010', 'Voucher Type': 'Journal', 'Debit Account': 'Annual Asset Depreciation & Amortization', 'Credit Account': 'Gurdwara Sahib & Institutional Buildings', 'Amount (₹)': 150000, 'Narration': 'Annual straight-line depreciation allocation', 'Ref No': 'DEP-FY2026' },
@@ -1129,7 +1487,7 @@ export function downloadTallyImportTemplate(type: 'DAYBOOK' | 'JOURNAL' | 'MASTE
     const ws = XLSX.utils.json_to_sheet(data);
     XLSX.utils.book_append_sheet(wb, ws, 'Journal Vouchers Template');
     XLSX.writeFile(wb, 'SGPC_Tally_Journal_Import_Template.xlsx');
-  } else {
+  } else if (type === 'MASTERS') {
     const data = [
       { 'Ledger Name': 'State Bank of India A/c 30129', 'Tally Parent Group': 'Bank Accounts', 'Opening Balance (₹)': 540000, 'Balance Type (Dr/Cr)': 'Dr', 'Account Classification': 'Asset', 'Notes': 'Treasury operational account' },
       { 'Ledger Name': 'Guru Ram Das Medical Hall', 'Tally Parent Group': 'Sundry Creditors', 'Opening Balance (₹)': 35000, 'Balance Type (Dr/Cr)': 'Cr', 'Account Classification': 'Liability', 'Notes': 'Medical supplier dues' },
@@ -1138,5 +1496,32 @@ export function downloadTallyImportTemplate(type: 'DAYBOOK' | 'JOURNAL' | 'MASTE
     const ws = XLSX.utils.json_to_sheet(data);
     XLSX.utils.book_append_sheet(wb, ws, 'Masters Template');
     XLSX.writeFile(wb, 'SGPC_Tally_Masters_Import_Template.xlsx');
+  } else {
+    // ALL_MODULES Comprehensive Template
+    const dayBookData = [
+      { 'Date (YYYY-MM-DD)': '2026-04-15', 'Voucher No': 'RCP-001', 'Voucher Type': 'Receipt', 'Debit Account (Inflow)': 'State Bank of India (Treasury A/c 30129)', 'Credit Account (Source)': 'Student Tuition Fee Collection', 'Amount (₹)': 45000, 'Narration': 'Term 1 Fee collected via Bank Transfer', 'Ref / Cheque No': 'NEFT-883921' },
+      { 'Date (YYYY-MM-DD)': '2026-04-16', 'Voucher No': 'PMT-002', 'Voucher Type': 'Payment', 'Debit Account (Expense)': 'Repairs & Maintenance - Machinery & Equipment', 'Credit Account (Outflow)': 'State Bank of India (Treasury A/c 30129)', 'Amount (₹)': 12500, 'Narration': 'Generator filter replacement and oil service', 'Ref / Cheque No': 'CHQ-40912' },
+      { 'Date (YYYY-MM-DD)': '2026-04-17', 'Voucher No': 'CNT-003', 'Voucher Type': 'Contra', 'Debit Account (Inflow)': 'State Bank of India (Treasury A/c 30129)', 'Credit Account (Outflow)': 'Cash in Hand (General Golak & Counter)', 'Amount (₹)': 30000, 'Narration': 'Cash deposited into bank treasury', 'Ref / Cheque No': 'DEP-101' },
+    ];
+    const cashBookData = [
+      { 'Date (YYYY-MM-DD)': '2026-04-15', 'Voucher No': 'CB-001', 'Voucher Type': 'Receipt', 'Cash Account': 'Cash in Hand (General Golak & Counter)', 'Counterpart Account': 'Gurdwara Sahib Golak Offerings', 'Receipt Inflow (₹)': 52000, 'Payment Outflow (₹)': 0, 'Narration': 'Sunday Gurpurab Golak cash collection', 'Ref / Receipt No': 'GLK-109' },
+      { 'Date (YYYY-MM-DD)': '2026-04-16', 'Voucher No': 'CB-002', 'Voucher Type': 'Payment', 'Cash Account': 'Cash in Hand (General Golak & Counter)', 'Counterpart Account': 'Langar Milk, Ghee & Rasad Supplies', 'Receipt Inflow (₹)': 0, 'Payment Outflow (₹)': 8500, 'Narration': 'Fresh milk and dairy daily procurement', 'Ref / Receipt No': 'CASH-VCH-44' },
+    ];
+    const jvData = [
+      { 'Date (YYYY-MM-DD)': '2026-04-20', 'Voucher No': 'JV-010', 'Voucher Type': 'Journal', 'Debit Account': 'Annual Asset Depreciation & Amortization', 'Credit Account': 'Gurdwara Sahib & Institutional Buildings', 'Amount (₹)': 150000, 'Narration': 'Annual straight-line depreciation allocation', 'Ref No': 'DEP-FY2026' },
+      { 'Date (YYYY-MM-DD)': '2026-04-22', 'Voucher No': 'JV-011', 'Voucher Type': 'Journal', 'Debit Account': 'Electricity & Power Utility Bills', 'Credit Account': 'Sundry Creditors & Vendor Payables', 'Amount (₹)': 28400, 'Narration': 'Monthly electricity bill provision', 'Ref No': 'PSPCL-APR' },
+    ];
+    const mastersData = [
+      { 'Ledger Name': 'State Bank of India A/c 30129', 'Tally Parent Group': 'Bank Accounts', 'Opening Balance (₹)': 540000, 'Balance Type (Dr/Cr)': 'Dr', 'Account Classification': 'Asset', 'Notes': 'Treasury operational account' },
+      { 'Ledger Name': 'Cash in Hand (General Golak & Counter)', 'Tally Parent Group': 'Cash-in-Hand', 'Opening Balance (₹)': 85000, 'Balance Type (Dr/Cr)': 'Dr', 'Account Classification': 'Asset', 'Notes': 'Daily cash drawer' },
+      { 'Ledger Name': 'Guru Ram Das Medical Hall', 'Tally Parent Group': 'Sundry Creditors', 'Opening Balance (₹)': 35000, 'Balance Type (Dr/Cr)': 'Cr', 'Account Classification': 'Liability', 'Notes': 'Medical supplier dues' },
+      { 'Ledger Name': 'Student Tuition Fee Collection', 'Tally Parent Group': 'Direct Incomes', 'Opening Balance (₹)': 0, 'Balance Type (Dr/Cr)': 'Cr', 'Account Classification': 'Income', 'Notes': 'Institutional fee income' },
+    ];
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayBookData), 'Day Book');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cashBookData), 'Cash Book');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jvData), 'Journal Vouchers');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mastersData), 'Chart of Accounts');
+    XLSX.writeFile(wb, 'SGPC_Tally_All_Modules_Import_Template.xlsx');
   }
 }

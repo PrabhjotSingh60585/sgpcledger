@@ -130,10 +130,10 @@ const MODULES = [
   {
     title: 'TallyPrime Live Gateway',
     punjabi: 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਲਾਈਵ ਗੇਟਵੇ',
-    desc: 'Direct Port 9000 XML Server connection, XML audit payload and voucher sync.',
+    desc: 'All-Module Import: Day Book, Cash Book, Journal Vouchers & Chart of Accounts with live Port 9000 sync.',
     href: '/dashboard/accounts/tally-integration',
     icon: FileSpreadsheet,
-    badge: 'Tally Sync & XML',
+    badge: 'All Modules Tally Import',
     color: 'from-orange-500/20 to-amber-500/20 text-orange-800 border-orange-300',
     tag: 'Sync & Import',
   },
