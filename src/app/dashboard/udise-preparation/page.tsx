@@ -12,6 +12,46 @@ type ExportRow = {
   admissionNo: string; name: string; dateOfBirth: string; gender: string;
   className: string; section: string; academicYear: string; fatherName: string;
   address: string; state: string; pincode: string;
+  udiseStudentNationalCode: string;
+  udiseNameAsPerAadhaar: string;
+  guardianName: string;
+  alternateMobile: string;
+  udiseSocialCategory: string;
+  udiseMinorityGroup: string;
+  bplBeneficiary: string;
+  aayBeneficiary: string;
+  ewsDisadvantagedGroup: string;
+  cwsn: string;
+  cwsnImpairmentType: string;
+  disabilityCertificate: string;
+  disabilityPercentage: string;
+  indianNational: string;
+  outOfSchoolChild: string;
+  mainstreamingYear: string;
+  udiseBloodGroup: string;
+  previousClassResult: string;
+  previousClassName: string;
+  previousClassMarksPercentage: string;
+  previousYearAttendanceDays: string;
+  rteAdmission: string;
+  rteReimbursementAmount: string;
+  scholarshipReceived: string;
+  freeTextbook: string;
+  freeUniform: string;
+  freeTransport: string;
+  freeBicycle: string;
+  freeHostel: string;
+  freeEscort: string;
+  freeDevice: string;
+  cwsnFacilities: string;
+  screenedSpecificLearningDisability: string;
+  specificLearningDisabilityType: string;
+  screenedAutismSpectrumDisorder: string;
+  vocationalSubject: string;
+  udiseMediumOfInstruction: string;
+  udiseAdmissionDateCurrentClass: string;
+  udisePreviousSchoolName: string;
+  udisePreviousSchoolCode: string;
 };
 
 function csvCell(value: unknown) {
@@ -50,14 +90,63 @@ export default function UdisePreparationPage() {
     gender: s.gender || '', className: s.className || s.currentClass || s.classId || '',
     section: s.section || '', academicYear: s.academicYear || '', fatherName: s.fatherName || '',
     address: s.address || '', state: s.state || '', pincode: s.pincode || '',
+    udiseStudentNationalCode: s.udiseStudentNationalCode || '',
+    udiseNameAsPerAadhaar: s.udiseNameAsPerAadhaar || '',
+    guardianName: s.guardianName || '',
+    alternateMobile: s.alternateMobile || '',
+    udiseSocialCategory: s.udiseSocialCategory || '',
+    udiseMinorityGroup: s.udiseMinorityGroup || '',
+    bplBeneficiary: s.bplBeneficiary || '',
+    aayBeneficiary: s.aayBeneficiary || '',
+    ewsDisadvantagedGroup: s.ewsDisadvantagedGroup || '',
+    cwsn: s.cwsn || '',
+    cwsnImpairmentType: s.cwsnImpairmentType || '',
+    disabilityCertificate: s.disabilityCertificate || '',
+    disabilityPercentage: s.disabilityPercentage || '',
+    indianNational: s.indianNational || '',
+    outOfSchoolChild: s.outOfSchoolChild || '',
+    mainstreamingYear: s.mainstreamingYear || '',
+    udiseBloodGroup: s.udiseBloodGroup || '',
+    previousClassResult: s.previousClassResult || '',
+    previousClassName: s.previousClassName || '',
+    previousClassMarksPercentage: s.previousClassMarksPercentage || '',
+    previousYearAttendanceDays: s.previousYearAttendanceDays || '',
+    rteAdmission: s.rteAdmission || '',
+    rteReimbursementAmount: s.rteReimbursementAmount || '',
+    scholarshipReceived: s.scholarshipReceived || '',
+    freeTextbook: s.freeTextbook || '',
+    freeUniform: s.freeUniform || '',
+    freeTransport: s.freeTransport || '',
+    freeBicycle: s.freeBicycle || '',
+    freeHostel: s.freeHostel || '',
+    freeEscort: s.freeEscort || '',
+    freeDevice: s.freeDevice || '',
+    cwsnFacilities: s.cwsnFacilities || '',
+    screenedSpecificLearningDisability: s.screenedSpecificLearningDisability || '',
+    specificLearningDisabilityType: s.specificLearningDisabilityType || '',
+    screenedAutismSpectrumDisorder: s.screenedAutismSpectrumDisorder || '',
+    vocationalSubject: s.vocationalSubject || '',
+    udiseMediumOfInstruction: s.udiseMediumOfInstruction || '',
+    udiseAdmissionDateCurrentClass: s.udiseAdmissionDateCurrentClass || '',
+    udisePreviousSchoolName: s.udisePreviousSchoolName || '',
+    udisePreviousSchoolCode: s.udisePreviousSchoolCode || '',
   }));
 
-  const required = ['admissionNo', 'name', 'dateOfBirth', 'gender', 'className', 'section', 'academicYear', 'fatherName'];
-  const issues = rows.flatMap((row, index) => required.filter(key => !String((row as any)[key] || '').trim()).map(key => ({
-    row: index + 1, admissionNo: row.admissionNo || '(no admission number)', name: row.name || '(unnamed student)', field: key,
-  })));
+  const required = ['admissionNo', 'name', 'dateOfBirth', 'gender', 'className', 'section', 'academicYear', 'fatherName', 'motherName', 'guardianName', 'address', 'pincode', 'phoneNumber', 'motherTongue', 'udiseNameAsPerAadhaar', 'udiseSocialCategory', 'udiseMinorityGroup', 'bplBeneficiary', 'ewsDisadvantagedGroup', 'cwsn', 'indianNational', 'outOfSchoolChild', 'udiseBloodGroup'];
+  const issues = rows.flatMap((row, index) => {
+    const missing = required.filter(key => !String((row as any)[key] || '').trim());
+    if (String(row.bplBeneficiary).toLowerCase() === 'yes' && !String(row.aayBeneficiary || '').trim()) missing.push('aayBeneficiary');
+    if (String(row.cwsn).toLowerCase() === 'yes') {
+      for (const key of ['cwsnImpairmentType', 'disabilityCertificate']) if (!String((row as any)[key] || '').trim()) missing.push(key);
+      if (String(row.disabilityCertificate).toLowerCase() === 'yes' && !String(row.disabilityPercentage || '').trim()) missing.push('disabilityPercentage');
+    }
+    if (String(row.outOfSchoolChild).toLowerCase() === 'yes' && !String(row.mainstreamingYear || '').trim()) missing.push('mainstreamingYear');
+    return missing.map(key => ({
+      row: index + 1, admissionNo: row.admissionNo || '(no admission number)', name: row.name || '(unnamed student)', field: key,
+    }));
+  });
   const canExport = ['superadmin', 'admin', 'branch', 'principal', 'executive'].includes(String(currentUserRole || '').toLowerCase());
-  const headers: (keyof ExportRow)[] = ['admissionNo','name','dateOfBirth','gender','className','section','academicYear','fatherName','address','state','pincode'];
+  const headers: (keyof ExportRow)[] = ['admissionNo','name','dateOfBirth','gender','className','section','academicYear','fatherName','address','state','pincode','udiseStudentNationalCode','udiseNameAsPerAadhaar','guardianName','alternateMobile','udiseSocialCategory','udiseMinorityGroup','bplBeneficiary','aayBeneficiary','ewsDisadvantagedGroup','cwsn','cwsnImpairmentType','disabilityCertificate','disabilityPercentage','indianNational','outOfSchoolChild','mainstreamingYear','udiseBloodGroup','previousClassResult','previousClassName','previousClassMarksPercentage','previousYearAttendanceDays','rteAdmission','rteReimbursementAmount','scholarshipReceived','freeTextbook','freeUniform','freeTransport','freeBicycle','freeHostel','freeEscort','freeDevice','cwsnFacilities','screenedSpecificLearningDisability','specificLearningDisabilityType','screenedAutismSpectrumDisorder','vocationalSubject','udiseMediumOfInstruction','udiseAdmissionDateCurrentClass','udisePreviousSchoolName','udisePreviousSchoolCode'];
 
   const handleExport = () => {
     if (!canExport || !branchId || rows.length === 0 || issues.length > 0) return;
