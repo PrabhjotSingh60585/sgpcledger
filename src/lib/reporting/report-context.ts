@@ -9,6 +9,27 @@ import { findReportDefinitionByTitle } from '@/lib/report-designer/report-regist
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 
 
+function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): UniversalReportPayload['tableData'] {
+  const balanceColumns = tableData.columns
+    .map((column, index) => ({ column, index }))
+    .filter(({ column }) => /balance|outstanding|availablefunds|closingfunds/i.test(
+      `${column.id} ${column.header}`.replace(/[ _-]/g, '')
+    ));
+  if (balanceColumns.length === 0) return tableData;
+  return {
+    ...tableData,
+    rows: tableData.rows.filter((row) => {
+      const values = balanceColumns.map(({ column, index }) =>
+        Array.isArray(row) ? row[index] : (row as Record<string, any>)[column.id]
+      );
+      return !values.every((value) => {
+        if (value === null || value === undefined || value === '') return true;
+        return parseNumericValue(value) === 0;
+      });
+    }),
+  };
+}
+
 function buildConfiguredTotalsRow(tableData: UniversalReportPayload['tableData']): Record<string, number | string> | undefined {
   if (!tableData.columns.length || !tableData.rows.length) return undefined;
   const totals: Record<string, number | string> = {};
@@ -80,6 +101,7 @@ export function useReportContext(): ReportContextState {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
+            if (tpl.hideZeroBalance) finalTableData = filterZeroBalanceRows(finalTableData);
             // Apply customized watermark if present
             if (tpl.pdf.watermarkText && !fullMetadata.watermarkText) {
               fullMetadata.watermarkText = tpl.pdf.watermarkText;
@@ -115,6 +137,7 @@ export function useReportContext(): ReportContextState {
               zebraStriping: tpl.pdf.zebraStriping, zebraColor: tpl.pdf.zebraColor,
               showGrandTotals: tpl.pdf.showGrandTotals, totalsBgColor: tpl.pdf.totalsBgColor,
               totalsTextColor: tpl.pdf.totalsTextColor,
+              hideZeroBalance: tpl.hideZeroBalance,
             };
 
             // Apply customized columns
@@ -193,6 +216,7 @@ export function useReportContext(): ReportContextState {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
+            if (tpl.hideZeroBalance) finalTableData = filterZeroBalanceRows(finalTableData);
             fullMetadata.excelCustomization = {
               sheetName: tpl.excel.sheetName, freezePanes: tpl.excel.freezePanes,
               enableFilters: tpl.excel.enableFilters, showTotalsRow: tpl.excel.showTotalsRow,
