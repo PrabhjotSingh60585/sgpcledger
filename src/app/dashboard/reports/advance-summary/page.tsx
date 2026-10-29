@@ -10,6 +10,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
+import { exportLiveReportWithDesigner } from '@/lib/report-designer/live-report-export';
 import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { useSearchParams } from 'next/navigation';
@@ -97,6 +98,29 @@ function AdvanceSummaryContent() {
         doc.save(`budget-summary-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 
+    const exportBudgetWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
+        try {
+            const rows = budgetSummaries.map((summary) => ({
+                budgetHead: summary.name,
+                allocated: summary.totalBudget,
+                spent: summary.utilizedBudget,
+                balance: summary.balance,
+            }));
+            await exportLiveReportWithDesigner({
+                reportId: 'budget_line_summary',
+                title: 'Budget Line Summary',
+                moduleId: 'budget_management',
+                rows,
+                format: exportFormat,
+                branchId: currentUserProfile?.branchId || 'global',
+                filename: 'budget-line-summary',
+            });
+            toast({ title: 'Customized export ready', description: 'Live budget and grant rows exported using the saved Report Designer template.' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
+        }
+    };
+
     return (
         <div className="space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -105,6 +129,8 @@ function AdvanceSummaryContent() {
                     <Button variant="outline" onClick={() => window.print()} disabled={budgetSummaries.length === 0} className="border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm font-bold">
                         <Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Report
                     </Button>
+                    <Button variant="outline" onClick={() => void exportBudgetWithDesigner('excel')} disabled={budgetSummaries.length === 0}>Designer Excel</Button>
+                    <Button variant="outline" onClick={() => void exportBudgetWithDesigner('pdf')} disabled={budgetSummaries.length === 0}>Designer PDF</Button>
                     <Button onClick={handleDownload} disabled={budgetSummaries.length === 0}>
                         <Download className="mr-2 h-4 w-4" /> Download PDF (Legal)
                     </Button>
