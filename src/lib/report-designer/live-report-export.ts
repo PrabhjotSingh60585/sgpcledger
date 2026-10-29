@@ -7,7 +7,7 @@ import {
 import { getReportTemplate } from './template-store';
 import { downloadCustomPdfFile } from './custom-pdf-generator';
 import { generateCustomExcel } from './custom-excel-generator';
-import type { ReportDefinition, ReportModuleId } from './template-types';
+import type { ReportDefinition, ReportModuleId, ReportDataType } from './template-types';
 
 export type LiveReportExportFormat = 'pdf' | 'excel';
 
@@ -49,7 +49,7 @@ export async function exportLiveReportWithDesigner(options: LiveReportExportOpti
     return {
       id: key,
       label: key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (char) => char.toUpperCase()),
-      type: (currency ? 'currency' : date ? 'date' : numeric ? 'number' : 'text') as const,
+      type: (currency ? 'currency' : date ? 'date' : numeric ? 'number' : 'text') as ReportDataType,
       defaultVisible: true,
       defaultWidth: Math.max(12, Math.min(30, key.length + 5)),
       defaultAlign: (currency || numeric ? 'right' : 'left') as 'left' | 'right',
