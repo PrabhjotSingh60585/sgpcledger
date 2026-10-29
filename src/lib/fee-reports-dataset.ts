@@ -710,13 +710,148 @@ export function buildFeeReportPayload(
   };
 }
 
-// Export formatted Excel (.xlsx) using universal standard
-export function exportReportToExcel(reportData: FeeReportData, branchName: string, session: string) {
+// Apply the branch-scoped Report Designer column order, visibility, labels and formatting
+// to the same live dataset used for both PDF and Excel exports.
+function applyFeeReportTemplate(payload: UniversalReportPayload, template: Awaited<ReturnType<typeof getReportTemplate>>) {
+  const reportDef = findReportDefinitionByTitle(payload.metadata.title);
+  const templateFields = reportDef?.fields || [];
+  const originalColumns = [...payload.tableData.columns];
+  const configuredColumns = [...(template.pdf.columns || [])].sort((a, b) => a.order - b.order);
+  const visibleConfigs = configuredColumns.filter(column => column.visible);
+  const handledIndexes = new Set<number>();
+  const finalColumns: ReportColumn[] = [];
+  const finalIndexes: number[] = [];
+
+  for (const config of visibleConfigs) {
+    const field = templateFields.find(item => item.id === config.id);
+    const expectedLabel = String(field?.label || '').trim().toLocaleLowerCase();
+    // Prefer the report's real field label over generic col_0 ids. This matters
+    // for dynamic receipt reports where extra fee-head columns are inserted.
+    let sourceIndex = expectedLabel
+      ? originalColumns.findIndex(column => String(column.header || '').trim().toLocaleLowerCase() === expectedLabel)
+      : -1;
+    if (sourceIndex < 0 && expectedLabel) {
+      const byPosition = configuredColumns.findIndex(item => item.id === config.id);
+      if (byPosition >= 0 && String(originalColumns[byPosition]?.header || '').trim().toLocaleLowerCase() === expectedLabel) {
+        sourceIndex = byPosition;
+      }
+    }
+    if (sourceIndex < 0 && !field) {
+      sourceIndex = originalColumns.findIndex(column => column.id === config.id);
+    }
+    if (sourceIndex < 0 || handledIndexes.has(sourceIndex)) continue;
+    handledIndexes.add(sourceIndex);
+    finalIndexes.push(sourceIndex);
+    finalColumns.push({
+      ...originalColumns[sourceIndex],
+      header: config.customHeader || originalColumns[sourceIndex].header,
+      align: config.align || originalColumns[sourceIndex].align,
+      width: config.width || originalColumns[sourceIndex].width,
+      type: config.type || originalColumns[sourceIndex].type,
+    });
+  }
+
+  // Preserve live columns that do not exist in the static template, e.g. newly
+  // encountered fee heads or payment modes in the Receipt Report.
+  originalColumns.forEach((column, index) => {
+    if (handledIndexes.has(index)) return;
+    finalIndexes.push(index);
+    finalColumns.push(column);
+  });
+
+  if (finalColumns.length) {
+    const reorderRow = (row: any) => Array.isArray(row)
+      ? finalIndexes.map(index => row[index])
+      : Object.fromEntries(finalColumns.map((column, index) => [column.id, row?.[originalColumns[finalIndexes[index]]?.id]]));
+    payload.tableData.columns = finalColumns;
+    payload.tableData.rows = payload.tableData.rows.map(reorderRow);
+    if (Array.isArray(payload.tableData.totalsRow)) {
+      payload.tableData.totalsRow = finalIndexes.map(index => (payload.tableData.totalsRow as any[])[index]);
+    } else if (payload.tableData.totalsRow) {
+      const totals = payload.tableData.totalsRow as Record<string, any>;
+      payload.tableData.totalsRow = Object.fromEntries(finalColumns.map((column, index) => [column.id, totals[originalColumns[finalIndexes[index]]?.id]]));
+    }
+  }
+
+  const pdf = template.pdf;
+  const excel = template.excel;
+  payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
+  payload.metadata.pdfCustomization = {
+    paperSize: pdf.paperSize,
+    marginTop: pdf.marginTop, marginBottom: pdf.marginBottom,
+    marginLeft: pdf.marginLeft, marginRight: pdf.marginRight,
+    showHeader: pdf.showHeader, showFooter: pdf.showFooter,
+    showPageNumber: pdf.showPageNumber, pageNumberFormat: pdf.pageNumberFormat,
+    customHeaderText: pdf.customHeaderText, customFooterText: pdf.customFooterText,
+    confidentialityNotice: pdf.confidentialityNotice,
+    schoolName: pdf.schoolName, address: pdf.address, phone: pdf.phone, email: pdf.email,
+    headerBgColor: pdf.headerBgColor, headerTextColor: pdf.headerTextColor, headerAccentColor: pdf.headerAccentColor,
+    showReportingPeriod: pdf.showReportingPeriod, showGeneratedDate: pdf.showGeneratedDate,
+    fontSize: pdf.fontSize, headerFontSize: pdf.headerFontSize, rowHeight: pdf.rowHeight,
+    tableHeaderBgColor: pdf.tableHeaderBgColor, tableHeaderTextColor: pdf.tableHeaderTextColor,
+    tableBorderColor: pdf.tableBorderColor, tableBorderWidth: pdf.tableBorderWidth,
+    zebraStriping: pdf.zebraStriping, zebraColor: pdf.zebraColor,
+    showGrandTotals: pdf.showGrandTotals, totalsBgColor: pdf.totalsBgColor,
+    totalsTextColor: pdf.totalsTextColor, hideZeroBalance: template.hideZeroBalance,
+  };
+  payload.metadata.excelCustomization = {
+    sheetName: excel.sheetName,
+    freezePanes: excel.freezePanes,
+    enableFilters: excel.enableFilters,
+    showTotalsRow: excel.showTotalsRow,
+    includeSummarySheet: excel.includeSummarySheet,
+    headerBgColor: excel.headerBgColor,
+    headerTextColor: excel.headerTextColor,
+    workbookTitle: excel.workbookTitle,
+    workbookAuthor: excel.workbookAuthor,
+    printOrientation: excel.printOrientation,
+    paperSize: excel.paperSize,
+  };
+  if (pdf.watermarkText) payload.metadata.watermarkText = pdf.watermarkText;
+  if (pdf.signatories?.length) payload.metadata.signatories = pdf.signatories
+    .filter(sig => sig.showSignatureLine !== false)
+    .map(sig => ({ title: sig.title, name: sig.name, designation: sig.designation }));
+  if (pdf.showGrandTotals === false || excel.showTotalsRow === false) payload.tableData.totalsRow = undefined;
+
+  if (template.hideZeroBalance) {
+    const balanceIndexes = payload.tableData.columns
+      .map((column, index) => ({ column, index }))
+      .filter(({ column }) => /balance|outstanding|dues balance|balance due/i.test(column.header))
+      .map(({ index }) => index);
+    if (balanceIndexes.length) {
+      payload.tableData.rows = payload.tableData.rows.filter(row => {
+        const values = Array.isArray(row) ? row : payload.tableData.columns.map(column => (row as Record<string, any>)?.[column.id]);
+        return balanceIndexes.some(index => {
+          const raw = values[index];
+          const numeric = typeof raw === 'number' ? raw : Number(String(raw ?? '').replace(/[^0-9.-]/g, ''));
+          return Number.isFinite(numeric) && Math.abs(numeric) >= 0.005;
+        });
+      });
+    }
+  }
+}
+
+// Export formatted Excel (.xlsx) using the active branch's Report Designer template.
+export async function exportReportToExcel(
+  reportData: FeeReportData,
+  branchName: string,
+  session: string,
+  branchId?: string
+) {
   const payload = buildFeeReportPayload(reportData, branchName, session);
+  const reportId = FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory];
+  if (reportId) {
+    try {
+      const template = await getReportTemplate(reportId, branchId || 'global');
+      applyFeeReportTemplate(payload, template);
+    } catch (error) {
+      console.warn('Fee Hub Excel customization could not be loaded; using standard report styling.', error);
+    }
+  }
   downloadExcelReport(payload);
 }
 
-// Export formatted PDF with QR Code and SGPC Banner using universal standard
+// Export formatted PDF with QR Code and the same active Report Designer template.
 export async function exportReportToPdf(
   reportData: FeeReportData,
   branchName: string,
@@ -725,61 +860,11 @@ export async function exportReportToPdf(
   branchId?: string
 ) {
   const payload = buildFeeReportPayload(reportData, branchName, session);
-  // Fee Hub uses the shared PDF builder directly, so explicitly pass through the
-  // same branch-scoped School Customization template used by the central report context.
-  const reportDef = findReportDefinitionByTitle(reportData.title);
-  const templateReportId = FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory] || reportDef?.id;
-  if (templateReportId) {
+  const reportId = FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory];
+  if (reportId) {
     try {
-      const template = await getReportTemplate(templateReportId, branchId || 'global');
-      if (template) {
-        const pdf = template.pdf;
-        payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
-        payload.metadata.pdfCustomization = {
-          paperSize: pdf.paperSize,
-          marginTop: pdf.marginTop, marginBottom: pdf.marginBottom,
-          marginLeft: pdf.marginLeft, marginRight: pdf.marginRight,
-          showHeader: pdf.showHeader, showFooter: pdf.showFooter,
-          showPageNumber: pdf.showPageNumber, pageNumberFormat: pdf.pageNumberFormat,
-          customHeaderText: pdf.customHeaderText, customFooterText: pdf.customFooterText,
-          confidentialityNotice: pdf.confidentialityNotice,
-          schoolName: pdf.schoolName, address: pdf.address, phone: pdf.phone, email: pdf.email,
-          headerBgColor: pdf.headerBgColor, headerTextColor: pdf.headerTextColor, headerAccentColor: pdf.headerAccentColor,
-          showReportingPeriod: pdf.showReportingPeriod, showGeneratedDate: pdf.showGeneratedDate,
-          fontSize: pdf.fontSize, headerFontSize: pdf.headerFontSize, rowHeight: pdf.rowHeight,
-          tableHeaderBgColor: pdf.tableHeaderBgColor, tableHeaderTextColor: pdf.tableHeaderTextColor,
-          tableBorderColor: pdf.tableBorderColor, tableBorderWidth: pdf.tableBorderWidth,
-          zebraStriping: pdf.zebraStriping, zebraColor: pdf.zebraColor,
-          showGrandTotals: pdf.showGrandTotals, totalsBgColor: pdf.totalsBgColor,
-          totalsTextColor: pdf.totalsTextColor,
-        };
-        if (pdf.watermarkText) payload.metadata.watermarkText = pdf.watermarkText;
-        if (pdf.signatories?.length) payload.metadata.signatories = pdf.signatories.map((sig) => ({
-          title: sig.title, name: sig.name, designation: sig.designation,
-        }));
-        const configuredColumns = [...pdf.columns].filter((column) => column.visible).sort((a, b) => a.order - b.order);
-        if (configuredColumns.length && payload.tableData.columns.length) {
-          const sourceColumns = payload.tableData.columns;
-          const allConfiguredColumns = [...pdf.columns].sort((a, b) => a.order - b.order);
-          const mappedColumns: ReportColumn[] = [];
-          for (const column of configuredColumns) {
-            const exact = sourceColumns.find((source) => source.id === column.id);
-            const configuredIndex = allConfiguredColumns.findIndex((item) => item.id === column.id);
-            const positional = configuredIndex >= 0 ? sourceColumns[configuredIndex] : undefined;
-            const source = exact || positional;
-            if (source) {
-              mappedColumns.push({
-                ...source,
-                header: column.customHeader || source.header,
-                align: column.align || source.align,
-                width: column.width || source.width,
-              });
-            }
-          }
-          if (mappedColumns.length) payload.tableData.columns = mappedColumns;
-        }
-        if (pdf.showGrandTotals === false) payload.tableData.totalsRow = undefined;
-      }
+      const template = await getReportTemplate(reportId, branchId || 'global');
+      applyFeeReportTemplate(payload, template);
     } catch (error) {
       console.warn('Fee Hub PDF customization could not be loaded; using standard report styling.', error);
     }
