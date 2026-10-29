@@ -77,10 +77,27 @@ export function useReportContext(): ReportContextState {
               }));
             }
 
-            // Apply orientation
+            // Apply page setup and table styling to the shared exporter (not only the sample designer export).
             if (tpl.pdf.orientation && tpl.pdf.orientation !== 'auto') {
               finalOrientation = tpl.pdf.orientation;
             }
+            fullMetadata.pdfCustomization = {
+              paperSize: tpl.pdf.paperSize,
+              marginTop: tpl.pdf.marginTop, marginBottom: tpl.pdf.marginBottom,
+              marginLeft: tpl.pdf.marginLeft, marginRight: tpl.pdf.marginRight,
+              showHeader: tpl.pdf.showHeader, showFooter: tpl.pdf.showFooter,
+              showPageNumber: tpl.pdf.showPageNumber, pageNumberFormat: tpl.pdf.pageNumberFormat,
+              customHeaderText: tpl.pdf.customHeaderText, customFooterText: tpl.pdf.customFooterText,
+              confidentialityNotice: tpl.pdf.confidentialityNotice,
+              schoolName: tpl.pdf.schoolName, address: tpl.pdf.address, phone: tpl.pdf.phone, email: tpl.pdf.email,
+              showReportingPeriod: tpl.pdf.showReportingPeriod, showGeneratedDate: tpl.pdf.showGeneratedDate,
+              fontSize: tpl.pdf.fontSize, headerFontSize: tpl.pdf.headerFontSize, rowHeight: tpl.pdf.rowHeight,
+              tableHeaderBgColor: tpl.pdf.tableHeaderBgColor, tableHeaderTextColor: tpl.pdf.tableHeaderTextColor,
+              tableBorderColor: tpl.pdf.tableBorderColor, tableBorderWidth: tpl.pdf.tableBorderWidth,
+              zebraStriping: tpl.pdf.zebraStriping, zebraColor: tpl.pdf.zebraColor,
+              showGrandTotals: tpl.pdf.showGrandTotals, totalsBgColor: tpl.pdf.totalsBgColor,
+              totalsTextColor: tpl.pdf.totalsTextColor,
+            };
 
             // Apply customized columns
             const activePdfCols = [...tpl.pdf.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
@@ -152,6 +169,14 @@ export function useReportContext(): ReportContextState {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
+            fullMetadata.excelCustomization = {
+              sheetName: tpl.excel.sheetName, freezePanes: tpl.excel.freezePanes,
+              enableFilters: tpl.excel.enableFilters, showTotalsRow: tpl.excel.showTotalsRow,
+              includeSummarySheet: tpl.excel.includeSummarySheet, headerBgColor: tpl.excel.headerBgColor,
+              headerTextColor: tpl.excel.headerTextColor, workbookTitle: tpl.excel.workbookTitle,
+              workbookAuthor: tpl.excel.workbookAuthor, printOrientation: tpl.excel.printOrientation,
+              paperSize: tpl.excel.paperSize,
+            };
             const activeXlCols = [...tpl.excel.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
             if (activeXlCols.length > 0 && finalTableData.columns) {
               const origColMap = new Map(finalTableData.columns.map((c) => [c.id, c]));
