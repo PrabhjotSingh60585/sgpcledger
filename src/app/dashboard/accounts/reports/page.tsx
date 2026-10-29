@@ -34,7 +34,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useData } from '@/context/data-context';
-import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -45,6 +45,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function AccountsReportsPage() {
   const { toast } = useToast();
+  const { exportPdf, exportExcel } = useReportContext();
   const db = useFirestore();
   const { currentUserProfile, currentBranchId, branches } = useData();
   type ServerJournalLine = { accountId: string; debit: number; credit: number; narration?: string };
@@ -407,7 +408,7 @@ export default function AccountsReportsPage() {
 
   const resolvedBranchName = resolvedBranch.name;
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
       if (activeTab === 'trial-balance') {
         const columns: ReportColumn[] = [
@@ -468,7 +469,7 @@ export default function AccountsReportsPage() {
           orientation: 'portrait',
         };
 
-        downloadExcelReport(payload);
+        await exportExcel(payload);
         toast({ title: 'Excel Downloaded', description: 'Trial Balance exported to formatted Excel.' });
       } else if (activeTab === 'balance-sheet') {
         const columns: ReportColumn[] = [
@@ -643,7 +644,7 @@ export default function AccountsReportsPage() {
           orientation: 'portrait',
         };
 
-        await downloadPdfReport(payload);
+        await exportPdf(payload);
         toast({ title: 'PDF Downloaded', description: 'Trial Balance exported to official PDF.' });
       } else if (activeTab === 'balance-sheet') {
         const columns: ReportColumn[] = [
