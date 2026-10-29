@@ -44,6 +44,26 @@ export interface ReportMetadata {
   kpis?: ReportKpi[];
   signatories?: ReportSignatory[];
   watermarkText?: string;
+  /** Branch-scoped School Customization settings applied by the shared export pipeline. */
+  pdfCustomization?: {
+    paperSize?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal';
+    marginTop?: number; marginBottom?: number; marginLeft?: number; marginRight?: number;
+    showHeader?: boolean; showFooter?: boolean; showPageNumber?: boolean;
+    pageNumberFormat?: 'Page X of Y' | 'X / Y' | 'Page X';
+    customHeaderText?: string; customFooterText?: string; confidentialityNotice?: string;
+    schoolName?: string; address?: string; phone?: string; email?: string;
+    showReportingPeriod?: boolean; showGeneratedDate?: boolean;
+    fontSize?: number; headerFontSize?: number; rowHeight?: number;
+    tableHeaderBgColor?: string; tableHeaderTextColor?: string; tableBorderColor?: string;
+    tableBorderWidth?: number; zebraStriping?: boolean; zebraColor?: string;
+    showGrandTotals?: boolean; totalsBgColor?: string; totalsTextColor?: string;
+  };
+  excelCustomization?: {
+    sheetName?: string; freezePanes?: boolean; enableFilters?: boolean; showTotalsRow?: boolean;
+    includeSummarySheet?: boolean; headerBgColor?: string; headerTextColor?: string;
+    workbookTitle?: string; workbookAuthor?: string; printOrientation?: 'portrait' | 'landscape';
+    paperSize?: 'A4' | 'Legal' | 'Letter';
+  };
 }
 
 export interface ReportTableData {
