@@ -9,6 +9,16 @@ import {
   PageOrientation,
 } from './template-types';
 
+function safePdfText(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[^\\x20-\\x7E]/g, ' ')
+    .replace(/[\\t\\r\\n]+/g, ' ')
+    .replace(/\\s{2,}/g, ' ')
+    .trim();
+}
+
 function isZeroBalanceRow(row: Record<string, any>): boolean {
   const balanceKeys = Object.keys(row).filter((key) => /balance|outstanding|availablefunds|closingfunds/i.test(key.replace(/[ _-]/g, '')));
   if (balanceKeys.length === 0) return false;
@@ -96,10 +106,10 @@ export async function generateCustomPdf(
   const marginBottom = pdfConfig.marginBottom || 45;
   const printableWidth = pageWidth - marginLeft - marginRight;
 
-  const schoolName = (options.schoolName || pdfConfig.schoolName || 'SGPC EDUCATIONAL INSTITUTION').replace(/₹/g, 'Rs.');
-  const reportTitle = (pdfConfig.reportTitle || reportDef.title).replace(/₹/g, 'Rs.');
-  const reportSubtitle = (pdfConfig.reportSubtitle || reportDef.description || '').replace(/₹/g, 'Rs.');
-  const period = options.reportingPeriod || 'Session 2026-27';
+  const schoolName = safePdfText((options.schoolName || pdfConfig.schoolName || 'SGPC EDUCATIONAL INSTITUTION').replace(/₹/g, 'Rs.'));
+  const reportTitle = safePdfText((pdfConfig.reportTitle || reportDef.title).replace(/₹/g, 'Rs.'));
+  const reportSubtitle = safePdfText((pdfConfig.reportSubtitle || reportDef.description || '').replace(/₹/g, 'Rs.'));
+  const period = safePdfText(options.reportingPeriod || 'Session 2026-27');
   const dateStr = format(new Date(), 'dd-MMM-yyyy HH:mm:ss');
 
   const headerRgb = hexToRgb(pdfConfig.headerBgColor, [30, 58, 138]);
@@ -134,11 +144,11 @@ export async function generateCustomPdf(
     // Do not print internal branch IDs or affiliation boilerplate in report branding.
     if (pdfConfig.customHeaderText) {
       doc.setFontSize(8.5);
-      doc.text(doc.splitTextToSize(pdfConfig.customHeaderText.replace(/₹/g, 'Rs.'), printableWidth - 28).slice(0, 2), textX, currentY + 31);
+      doc.text(doc.splitTextToSize(safePdfText(pdfConfig.customHeaderText.replace(/₹/g, 'Rs.')), printableWidth - 28).slice(0, 2), textX, currentY + 31);
     }
 
     if (pdfConfig.address || pdfConfig.phone || pdfConfig.email) {
-      const contactInfo = [pdfConfig.address, pdfConfig.phone, pdfConfig.email].filter(Boolean).join(' | ');
+      const contactInfo = safePdfText([pdfConfig.address, pdfConfig.phone, pdfConfig.email].filter(Boolean).join(' | '));
       doc.setFontSize(7.5);
       doc.text(contactInfo, textX, currentY + 43);
     }
@@ -175,7 +185,7 @@ export async function generateCustomPdf(
   // 3. Prepare Table Headers and Column Styles (sanitizing ₹ to Rs. to prevent ¹ in PDF)
   const headHeaders = finalColumns.map((col) => {
     const raw = col.customHeader || col.id;
-    return raw.replace(/₹/g, 'Rs.');
+    return safePdfText(raw.replace(/₹/g, 'Rs.'));
   });
   const columnStyles: Record<number, any> = {};
 
@@ -236,7 +246,7 @@ export async function generateCustomPdf(
         return num.toLocaleString('en-IN');
       }
 
-      return String(val).replace(/₹/g, 'Rs.');
+      return safePdfText(String(val).replace(/₹/g, 'Rs.'));
     });
     bodyRows.push(rowCells);
   });
