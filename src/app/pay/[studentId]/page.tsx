@@ -117,6 +117,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [payerName, setPayerName] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
   const [period, setPeriod] = useState('');
+  const [selectedHistoryMonth, setSelectedHistoryMonth] = useState('all');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [receiptInfo, setReceiptInfo] = useState<{
@@ -353,6 +354,29 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       return bTime - aTime;
     });
   }, [feeReceipts, onlinePayments]);
+  const paymentHistoryMonths = React.useMemo(() => {
+    const months = new Map<string, string>();
+    paymentHistory.forEach(item => {
+      const timestamp = Date.parse(item.date);
+      if (!Number.isFinite(timestamp)) return;
+      const date = new Date(timestamp);
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      const label = date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      months.set(key, label);
+    });
+    return Array.from(months.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [paymentHistory]);
+  const filteredPaymentHistory = React.useMemo(() => {
+    if (selectedHistoryMonth === 'all') return paymentHistory;
+    return paymentHistory.filter(item => {
+      const timestamp = Date.parse(item.date);
+      if (!Number.isFinite(timestamp)) return false;
+      const date = new Date(timestamp);
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      return key === selectedHistoryMonth;
+    });
+  }, [paymentHistory, selectedHistoryMonth]);
+
   const calculatedFeeHeads = React.useMemo(() => {
     if (!computedFeeReport?.heads?.length) return [];
     const eligibleHeads = computedFeeReport.heads.filter(head => head.balanceAmount > 0 && (paymentMode === 'full' || selectedFeeHeadIds.includes(String(head.headId || head.headName))));
@@ -1015,9 +1039,15 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               <h3 id="payment-history-heading" className="text-sm font-black text-slate-900">Payment History</h3>
               <p className="mt-1 text-xs text-slate-600">Verified fee receipts and current online payment status.</p>
             </div>
-            <Badge variant="outline" className="border-slate-300 text-slate-700">{paymentHistory.length} record{paymentHistory.length === 1 ? '' : 's'}</Badge>
+            <div className="flex items-center gap-2">
+              <select aria-label="Filter payment history by month" value={selectedHistoryMonth} onChange={event => setSelectedHistoryMonth(event.target.value)} className="h-9 max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700">
+                <option value="all">All months</option>
+                {paymentHistoryMonths.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <Badge variant="outline" className="border-slate-300 text-slate-700">{filteredPaymentHistory.length} record{filteredPaymentHistory.length === 1 ? '' : 's'}</Badge>
+            </div>
           </div>
-          {paymentHistory.length === 0 ? (
+          {filteredPaymentHistory.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
               <CreditCard className="h-6 w-6 text-slate-400 mx-auto mb-2" />
               <p className="text-sm font-bold text-slate-700">No payment history yet</p>
@@ -1025,7 +1055,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             </div>
           ) : (
             <div className="space-y-2">
-              {paymentHistory.map(item => {
+              {filteredPaymentHistory.map(item => {
                 const status = item.status.toLowerCase();
                 const statusClass = status === 'paid' || status === 'verified'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
