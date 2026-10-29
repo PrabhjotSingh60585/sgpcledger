@@ -43,7 +43,8 @@ export function generateCustomExcel(
 
   // 1. Institution and Report Banner Rows
   const schoolTitle = options.schoolName || template.pdf?.schoolName || 'SGPC EDUCATIONAL INSTITUTION';
-  const branchTitle = options.branchName || template.pdf?.branchName || 'SGPC Institutional Directorate';
+  // Branch IDs are internal identifiers; exports must display the school name instead.
+  const branchTitle = schoolTitle;
   const reportTitle = (template.pdf?.reportTitle || reportDef.title).toUpperCase();
   const period = options.reportingPeriod || 'Session 2026-27';
 
@@ -101,9 +102,12 @@ export function generateCustomExcel(
   const ws = XLSX.utils.aoa_to_sheet(aoa);
 
   // Set Column Widths
-  ws['!cols'] = finalColumns.map((c) => ({
-    wch: Math.max(c.width || 12, (c.customHeader || c.id).length + 4),
-  }));
+  ws['!cols'] = finalColumns.map((c) => {
+    const headerLength = (c.customHeader || c.id).length;
+    const contentLength = data.reduce((max, row) => Math.max(max, String(row[c.id] ?? '').length), 0);
+    // Keep the user's configured width where possible, but never truncate long headings or values.
+    return { wch: Math.min(60, Math.max(8, Number(c.width) || 12, headerLength + 2, contentLength + 2)) };
+  });
 
   // Freeze Panes (Header row)
   if (excelConfig.freezePanes) {
