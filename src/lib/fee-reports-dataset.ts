@@ -671,11 +671,11 @@ export async function exportReportToPdf(
         const configuredColumns = [...pdf.columns].filter((column) => column.visible).sort((a, b) => a.order - b.order);
         if (configuredColumns.length && payload.tableData.columns.length) {
           const sourceColumns = payload.tableData.columns;
+          const allConfiguredColumns = [...pdf.columns].sort((a, b) => a.order - b.order);
           const mappedColumns = configuredColumns.map((column) => {
             const exact = sourceColumns.find((source) => source.id === column.id);
-            const positional = configuredColumns.length === sourceColumns.length
-              ? sourceColumns[pdf.columns.filter((item) => item.visible).sort((a, b) => a.order - b.order).findIndex((item) => item.id === column.id)]
-              : undefined;
+            const configuredIndex = allConfiguredColumns.findIndex((item) => item.id === column.id);
+            const positional = configuredIndex >= 0 ? sourceColumns[configuredIndex] : undefined;
             const source = exact || positional;
             return source ? { ...source, header: column.customHeader || source.header, align: column.align || source.align, width: column.width || source.width } : null;
           }).filter((column): column is ReportColumn => Boolean(column));
