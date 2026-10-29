@@ -1183,7 +1183,7 @@ export function StudentFeeLedger({
                         <TableRow className="bg-sky-50/60">
                           <TableCell colSpan={4} className="px-6 py-4">
                             <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                              <div><p className="text-slate-500">Payment method</p><p className="font-bold text-slate-900">{String(r.paymentMode || r.mode || 'Not recorded')} · {((r as any).source === 'online_upi' || (r as any).gateway) ? 'Online' : 'Offline / counter'}</p></div>
+                              <div><p className="text-slate-500">Payment method</p><p className="font-bold text-slate-900">{String(r.paymentMode || r.mode || 'Not recorded')} · {((r as any).source === 'online_upi' || (r as any).gateway || /upi|razorpay|card|neft|net.?banking|online|imps|rtgs/i.test(String(r.paymentMode || r.mode || ''))) ? 'Online' : 'Offline / counter'}</p></div>
                               <div><p className="text-slate-500">Transaction / reference</p><p className="break-all font-mono font-semibold text-slate-900">{r.referenceNo || (r as any).transactionId || (r as any).utr || (r as any).chequeNo || 'Not recorded'}</p></div>
                               <div><p className="text-slate-500">Period / status</p><p className="font-semibold text-slate-900">{r.period || 'Period not recorded'} · {r.status || 'Paid'}</p></div>
                               <div className="sm:col-span-2 lg:col-span-3"><p className="mb-1 text-slate-500">Fee-head breakdown</p><div className="flex flex-wrap gap-2">{(r.items || []).map((item, index) => <Badge key={index} variant="outline" className="bg-white">{item.headName}: ₹{currencyFormatter.format(Number(item.paidAmount) || 0)}</Badge>)}</div></div>
