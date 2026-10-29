@@ -113,7 +113,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   doc.setFont('helvetica', 'normal');
   const subtext = [
     metadata.title.toUpperCase(),
-    metadata.sessionOrPeriod ? `PERIOD: ${metadata.sessionOrPeriod}` : null,
+    custom?.showReportingPeriod === false ? null : metadata.sessionOrPeriod ? `PERIOD: ${metadata.sessionOrPeriod}` : null,
     metadata.status ? `STATUS: [${metadata.status.toUpperCase()}]` : null,
   ]
     .filter(Boolean)
@@ -136,7 +136,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   doc.text(`DOC ID: ${docId.substring(0, 18).toUpperCase()}...`, pageWidth - (qrDataUrl ? 80 : 40), 20, {
     align: 'right',
   });
-  doc.text(`DATE: ${dateStr}`, pageWidth - (qrDataUrl ? 80 : 40), 32, { align: 'right' });
+  if (custom?.showGeneratedDate !== false) doc.text(`DATE: ${dateStr}`, pageWidth - (qrDataUrl ? 80 : 40), 32, { align: 'right' });
 
   // 3. Subheader Title & KPI Cards
   let currentY = Math.max(0, Number(custom?.marginTop) || 0) + headerHeight + 20;
@@ -256,8 +256,8 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
         content,
         styles: {
           fontStyle: 'bold',
-          fillColor: REPORT_THEME.colors.totalRowBg,
-          textColor: REPORT_THEME.colors.textPrimary,
+          fillColor: hexToRgb(custom?.totalsBgColor || '#f1f5f9', REPORT_THEME.colors.totalRowBg),
+          textColor: hexToRgb(custom?.totalsTextColor || '#0f172a', REPORT_THEME.colors.textPrimary),
         },
       }))
     );
