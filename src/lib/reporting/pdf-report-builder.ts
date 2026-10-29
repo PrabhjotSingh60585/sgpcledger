@@ -16,6 +16,14 @@ import {
   sanitizeReportFilename,
 } from './report-formatters';
 
+function hexToRgb(hex: string, fallback: [number, number, number] = [30, 58, 138]): [number, number, number] {
+  const clean = String(hex || '').replace('#', '').trim();
+  const normalized = clean.length === 3 ? clean.split('').map((part) => part + part).join('') : clean;
+  const value = Number.parseInt(normalized, 16);
+  if (!Number.isFinite(value) || normalized.length !== 6) return fallback;
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
 export async function buildPdfReport(payload: UniversalReportPayload): Promise<jsPDF> {
   const { metadata, tableData, orientation: explicitOrientation } = payload;
   const custom = metadata.pdfCustomization;
