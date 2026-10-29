@@ -79,7 +79,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
     finally { setBusy(false); }
   };
 
-  const download = (kind: CertificateId) => {
+  const download = async (kind: CertificateId) => {
     const idCard = kind === 'id-card';
     const cardWidth = Math.max(70, Math.min(120, Number(documentSettings.idCardWidthMm) || 86));
     const cardHeight = Math.max(45, Math.min(85, Number(documentSettings.idCardHeightMm) || 54));
