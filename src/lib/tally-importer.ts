@@ -217,67 +217,36 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
         // Proprietary Tally binary backup folder!
         const filesList: { name: string; size: number }[] = [];
         let totalBytes = 0;
-        let companyName = 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA.';
-        let companyNumber = '010000';
-        let contactPerson = 'Tejinder Kaur';
-        let phone = '6239760585';
-        let email = 'BABAAJAPALSINGH@GMAIL.COM';
-        let city = 'Nabha';
-        let tallyVersion = 'TallyPrime (Release 1800 Series)';
+        let companyName = 'Protected Tally Company';
+        let companyNumber = fileNames.map((name) => name.match(/(?:^|\/)(\d{5,6})(?:\/|$)/)?.[1]).find(Boolean) || 'Unknown';
+        const filesList: { name: string; size: number }[] = [];
+        let totalBytes = 0;
 
-        // Inspect directory & sizes
+        // Inspect archive paths and sizes only; do not scan binary files for personal data.
         for (const f of fileNames) {
           const zipEntry = zip.files[f];
           if (!zipEntry.dir) {
-            // @ts-ignore
+            // @ts-ignore JSZip exposes uncompressedSize on its internal data record.
             const size = zipEntry._data?.uncompressedSize || 0;
             totalBytes += size;
             filesList.push({ name: f, size });
           }
-          if (f.includes('/') && /^\d{5,6}\//.test(f)) {
-            companyNumber = f.split('/')[0];
-          }
         }
 
-        // Try extracting company details from Company.1800 / CmpSave.1800
-        const compEntry = zip.file(/Company\.1800/i)[0] || zip.file(/CmpSave\.1800/i)[0];
-        if (compEntry) {
-          try {
-            const compBuf = await compEntry.async('uint8array');
-            // Decode potential strings in UTF-16LE and ASCII
-            for (let i = 0; i < compBuf.length - 20; i += 2) {
-              const slice = new TextDecoder('utf-16le').decode(compBuf.slice(i, i + 120));
-              const clean = slice.split('\x00')[0].trim();
-              if (clean.includes('BABAAJAPAL') && clean.includes('@')) {
-                email = clean.replace(/^[^\w]+/, '');
-              }
-              if (clean.includes('BABA AJAPAL')) {
-                companyName = clean.replace(/^[^\w\\]+/, '').replace(/^\\/, '').trim();
-              }
-              if (clean.includes('Tejinder')) {
-                contactPerson = clean.trim();
-              }
-              if (/^623\d{7}/.test(clean)) {
-                phone = clean.trim();
-              }
-            }
-          } catch (e) {
-            console.warn('Could not read binary header', e);
-          }
-        }
-
-        const explanation = `This ZIP archive contains an authentic TallyPrime raw company database folder (${companyNumber}). The files (${filesList.slice(0, 5).map(f => f.name.split('/').pop()).join(', ')}...) are proprietary C-ISAM binary data blocks compiled by Tally's internal database manager. Proprietary binary database files cannot be decoded via raw spreadsheet parsing without high risk of transaction and ledger balance corruption.`;
+        const explanation = `This ZIP appears to contain TallyPrime's proprietary company database (${companyNumber}). SGPC Ledger cannot authenticate to Tally Security Control or decrypt TallyVault-protected company data from a raw backup. Importing these binary files as if they were XML or Excel would be unsafe and could omit or corrupt accounting records. Do not enter Tally passwords into SGPC Ledger.`;
 
         const suggestedSteps = [
-          `Option A (Recommended — 2 Minute Official Export): Copy folder "${companyNumber}" to your Tally data directory (e.g. C:\\ProgramData\\TallyPrime\\Data\\${companyNumber}), open "${companyName}" in TallyPrime, press Alt + E (Export) -> select "Masters (XML)" and "Transactions (XML)", then upload those exported XML files here.`,
-          `Option B (Live Tally Gateway Sync): Open TallyPrime on port 9000 with this company open, then click the "Live Tally Sync" tab in SGPC Ledger to stream all ledgers and vouchers directly into this portal in 1 click!`,
-          `Option C (Excel Spreadsheet Export): In Tally, open Display More Reports -> Day Book -> press Alt + E -> Export as Excel / CSV, then drag & drop the generated spreadsheet here.`,
+          'Open TallyPrime on a computer authorised to access this company and sign in using your Tally credentials. If TallyVault is enabled, unlock the company inside TallyPrime.',
+          'Export ledger masters: open List of Accounts / Chart of Accounts, choose Alt+E (Export), configure File Format as XML (Data Interchange), Type of Master as All Masters, and save as Masters.xml.',
+          'Export vouchers: open Day Book, set the required From and To dates, choose Alt+E (Export), configure File Format as XML (Data Interchange) and Type of Vouchers as All Vouchers, then save as DayBook.xml.',
+          'Upload Masters.xml and DayBook.xml separately to SGPC Ledger. Verify the detected voucher and ledger counts before validation and posting. Keep the original backup unchanged.',
+          'If the company cannot be opened because credentials are lost, contact the company administrator or Tally support. SGPC Ledger cannot recover or bypass Tally credentials.'
         ];
 
         return {
           format: 'TALLY_PROPRIETARY_BACKUP',
-          title: 'Tally Proprietary Company Data Archive (010000)',
-          summary: `Detected TallyPrime binary database for "${companyName}" (${filesList.length} database files, ${(totalBytes / (1024 * 1024)).toFixed(2)} MB).`,
+          title: 'Tally Company Backup — Export Required',
+          summary: `Detected a TallyPrime company backup (${filesList.length} files, ${(totalBytes / (1024 * 1024)).toFixed(2)} MB). This protected binary backup cannot be imported directly; export XML from the authorised Tally application.`,
           canDirectImport: false,
           binaryMetadata: {
             companyName,
