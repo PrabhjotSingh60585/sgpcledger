@@ -1,12 +1,29 @@
 import { useMemo } from 'react';
 import { useData } from '@/context/data-context';
-import { resolveAuthenticatedBranchName } from './report-formatters';
+import { resolveAuthenticatedBranchName, parseNumericValue } from './report-formatters';
 import { UniversalReportPayload, ReportColumn } from './report-types';
 import { downloadPdfReport } from './pdf-report-builder';
 import { downloadExcelReport } from './excel-report-builder';
 import { useToast } from '@/hooks/use-toast';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
+
+
+function buildConfiguredTotalsRow(tableData: UniversalReportPayload['tableData']): Record<string, number | string> | undefined {
+  if (!tableData.columns.length || !tableData.rows.length) return undefined;
+  const totals: Record<string, number | string> = {};
+  totals[tableData.columns[0].id] = 'GRAND TOTAL';
+  let hasNumericColumn = false;
+  tableData.columns.forEach((column, index) => {
+    if (column.type !== 'currency' && column.type !== 'number') return;
+    hasNumericColumn = true;
+    totals[column.id] = tableData.rows.reduce((sum, row) => {
+      const value = Array.isArray(row) ? row[index] : row[column.id];
+      return sum + parseNumericValue(value);
+    }, 0);
+  });
+  return hasNumericColumn ? totals : undefined;
+}
 
 export interface ReportContextState {
   branchIdentity: {
@@ -130,6 +147,8 @@ export function useReportContext(): ReportContextState {
 
       if (fullMetadata.pdfCustomization?.showGrandTotals === false) {
         finalTableData.totalsRow = undefined;
+      } else if (fullMetadata.pdfCustomization?.showGrandTotals === true && !finalTableData.totalsRow) {
+        finalTableData.totalsRow = buildConfiguredTotalsRow(finalTableData);
       }
 
       await downloadPdfReport({
@@ -207,6 +226,12 @@ export function useReportContext(): ReportContextState {
         } catch (tplErr) {
           console.warn('Could not load custom template for Excel export:', tplErr);
         }
+      }
+
+      if (fullMetadata.excelCustomization?.showTotalsRow === false) {
+        finalTableData.totalsRow = undefined;
+      } else if (fullMetadata.excelCustomization?.showTotalsRow === true && !finalTableData.totalsRow) {
+        finalTableData.totalsRow = buildConfiguredTotalsRow(finalTableData);
       }
 
       downloadExcelReport({
