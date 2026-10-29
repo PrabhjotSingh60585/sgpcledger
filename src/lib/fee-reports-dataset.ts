@@ -5,6 +5,8 @@ import { generateQrDataUrl } from '@/lib/qr-code';
 import type { Student, StudentReceipt, ClassFee, FeeStructure } from '@/lib/types';
 import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
+import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
+import { getReportTemplate } from '@/lib/report-designer/template-store';
 
 export type FeeReportCategory = 
   | 'sgpc-comparative-2025-26'
@@ -612,11 +614,62 @@ export function exportReportToExcel(reportData: FeeReportData, branchName: strin
 
 // Export formatted PDF with QR Code and SGPC Banner using universal standard
 export async function exportReportToPdf(
-  reportData: FeeReportData, 
-  branchName: string, 
+  reportData: FeeReportData,
+  branchName: string,
   session: string,
-  qrCodeUrl?: string
+  _qrCodeUrl?: string,
+  branchId?: string
 ) {
-  const payload = buildFeeReportPayload(reportData, branchName, session, qrCodeUrl);
+  const payload = buildFeeReportPayload(reportData, branchName, session);
+  // Fee Hub uses the shared PDF builder directly, so explicitly pass through the
+  // same branch-scoped School Customization template used by the central report context.
+  const reportDef = findReportDefinitionByTitle(reportData.title);
+  if (reportDef) {
+    try {
+      const template = await getReportTemplate(reportDef.id, branchId || 'global');
+      if (template) {
+        const pdf = template.pdf;
+        payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
+        payload.metadata.pdfCustomization = {
+          paperSize: pdf.paperSize,
+          marginTop: pdf.marginTop, marginBottom: pdf.marginBottom,
+          marginLeft: pdf.marginLeft, marginRight: pdf.marginRight,
+          showHeader: pdf.showHeader, showFooter: pdf.showFooter,
+          showPageNumber: pdf.showPageNumber, pageNumberFormat: pdf.pageNumberFormat,
+          customHeaderText: pdf.customHeaderText, customFooterText: pdf.customFooterText,
+          confidentialityNotice: pdf.confidentialityNotice,
+          schoolName: pdf.schoolName, address: pdf.address, phone: pdf.phone, email: pdf.email,
+          headerBgColor: pdf.headerBgColor, headerTextColor: pdf.headerTextColor, headerAccentColor: pdf.headerAccentColor,
+          showReportingPeriod: pdf.showReportingPeriod, showGeneratedDate: pdf.showGeneratedDate,
+          fontSize: pdf.fontSize, headerFontSize: pdf.headerFontSize, rowHeight: pdf.rowHeight,
+          tableHeaderBgColor: pdf.tableHeaderBgColor, tableHeaderTextColor: pdf.tableHeaderTextColor,
+          tableBorderColor: pdf.tableBorderColor, tableBorderWidth: pdf.tableBorderWidth,
+          zebraStriping: pdf.zebraStriping, zebraColor: pdf.zebraColor,
+          showGrandTotals: pdf.showGrandTotals, totalsBgColor: pdf.totalsBgColor,
+          totalsTextColor: pdf.totalsTextColor,
+        };
+        if (pdf.watermarkText) payload.metadata.watermarkText = pdf.watermarkText;
+        if (pdf.signatories?.length) payload.metadata.signatories = pdf.signatories.map((sig) => ({
+          title: sig.title, name: sig.name, designation: sig.designation,
+        }));
+        const configuredColumns = [...pdf.columns].filter((column) => column.visible).sort((a, b) => a.order - b.order);
+        if (configuredColumns.length && payload.tableData.columns.length) {
+          const sourceColumns = payload.tableData.columns;
+          const mappedColumns = configuredColumns.map((column) => {
+            const exact = sourceColumns.find((source) => source.id === column.id);
+            const positional = configuredColumns.length === sourceColumns.length
+              ? sourceColumns[pdf.columns.filter((item) => item.visible).sort((a, b) => a.order - b.order).findIndex((item) => item.id === column.id)]
+              : undefined;
+            const source = exact || positional;
+            return source ? { ...source, header: column.customHeader || source.header, align: column.align || source.align, width: column.width || source.width } : null;
+          }).filter((column): column is ReportColumn => Boolean(column));
+          if (mappedColumns.length) payload.tableData.columns = mappedColumns;
+        }
+        if (pdf.showGrandTotals === false) payload.tableData.totalsRow = undefined;
+      }
+    } catch (error) {
+      console.warn('Fee Hub PDF customization could not be loaded; using standard report styling.', error);
+    }
+  }
   await downloadPdfReport(payload);
 }
