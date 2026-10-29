@@ -431,7 +431,7 @@ export default function AccountsReportsPage() {
           { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency' },
         ];
 
-        const rows = trialBalanceRows.map(r => ({
+        const rows = filteredTrialBalanceRows.map(r => ({
           code: r.code,
           name: r.name,
           category: r.category,
@@ -606,7 +606,7 @@ export default function AccountsReportsPage() {
           { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency', width: 25 },
         ];
 
-        const rows = trialBalanceRows.map(r => ({
+        const rows = filteredTrialBalanceRows.map(r => ({
           code: r.code,
           name: r.name,
           category: r.category,
