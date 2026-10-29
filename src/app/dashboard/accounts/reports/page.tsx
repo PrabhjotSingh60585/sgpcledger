@@ -518,7 +518,7 @@ export default function AccountsReportsPage() {
           orientation: 'portrait',
         };
 
-        downloadExcelReport(payload);
+        await exportExcel(payload);
         toast({ title: 'Excel Downloaded', description: 'Balance Sheet exported to formatted Excel.' });
       } else if (activeTab === 'ledger-statement' && selectedAccount) {
         const columns: ReportColumn[] = [
@@ -575,7 +575,7 @@ export default function AccountsReportsPage() {
           orientation: 'landscape',
         };
 
-        downloadExcelReport(payload);
+        await exportExcel(payload);
         toast({ title: 'Excel Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
     } catch (err: any) {
@@ -693,7 +693,7 @@ export default function AccountsReportsPage() {
           orientation: 'portrait',
         };
 
-        await downloadPdfReport(payload);
+        await exportPdf(payload);
         toast({ title: 'PDF Downloaded', description: 'Balance Sheet exported to official PDF.' });
       } else if (activeTab === 'ledger-statement' && selectedAccount) {
         const columns: ReportColumn[] = [
@@ -750,7 +750,7 @@ export default function AccountsReportsPage() {
           orientation: 'landscape',
         };
 
-        await downloadPdfReport(payload);
+        await exportPdf(payload);
         toast({ title: 'PDF Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
     } catch (err: any) {
