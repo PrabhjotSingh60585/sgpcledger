@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/data-context';
+import { getStoredDayBook } from '@/lib/accounts-store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,6 +76,19 @@ export function IncomeExpenditureStatement() {
   const isAdmin = currentUserRole === 'admin';
 
   const [selectedFiscalYear, setSelectedFiscalYear] = useState(() => getFiscalYear());
+  const [tallyDayBookEntries, setTallyDayBookEntries] = useState<ReturnType<typeof getStoredDayBook>>([]);
+
+  // Keep the statement synchronized with same-tab Tally imports and other tabs.
+  useEffect(() => {
+    const refreshDayBook = () => setTallyDayBookEntries(getStoredDayBook());
+    refreshDayBook();
+    window.addEventListener('sgpc:daybook-updated', refreshDayBook);
+    window.addEventListener('storage', refreshDayBook);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refreshDayBook);
+      window.removeEventListener('storage', refreshDayBook);
+    };
+  }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [selectedBranchId, setSelectedBranchId] = useState<string>(currentBranchId || 'ALL');
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
@@ -95,6 +109,7 @@ export function IncomeExpenditureStatement() {
       employees,
       fiscalBudgets,
       parties,
+      dayBookEntries: tallyDayBookEntries,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
   }, [
@@ -109,6 +124,7 @@ export function IncomeExpenditureStatement() {
     employees,
     fiscalBudgets,
     parties,
+    tallyDayBookEntries,
     selectedBranchId,
   ]);
 
@@ -120,12 +136,12 @@ export function IncomeExpenditureStatement() {
   // Fiscal-year dropdown options: current FY + two prior (derived, not hardcoded)
   const fiscalYearOptions = useMemo(() => {
     const currentStart = parseInt(getFiscalYear().split('-')[0], 10) || new Date().getFullYear();
-    return [0, 1, 2].map(offset => {
+    return [{ value: 'ALL', label: 'All Financial Years (Total)' }, ...[0, 1, 2].map(offset => {
       const startYear = currentStart - offset;
       const value = `${startYear}-${startYear + 1}`;
       const suffix = offset === 0 ? ' (Active)' : offset === 1 ? ' (Prior)' : ' (Archive)';
       return { value, label: `${value}${suffix}` };
-    });
+    })];
   }, []);
 
   // Month options follow the selected fiscal year (Apr -> Mar)
