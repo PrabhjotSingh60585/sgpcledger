@@ -323,11 +323,14 @@ function sanitizeTallyXml(xmlContent: string): { xml: string; removedCount: numb
     (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
 
   let removedCount = 0;
-  // Strip raw forbidden control characters first.
-  let xml = xmlContent.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/g, () => {
-    removedCount += 1;
-    return '';
-  });
+  // Filter by Unicode code point so valid supplementary characters (for example
+  // emoji in a narration) are preserved while forbidden controls and lone
+  // surrogate code points are removed.
+  let xml = Array.from(xmlContent).filter((character) => {
+    const valid = isValidXml10CodePoint(character.codePointAt(0) ?? -1);
+    if (!valid) removedCount += 1;
+    return valid;
+  }).join('');
 
   // XML parsers also reject forbidden code points when they are written as
   // numeric character references; remove only the invalid references.
