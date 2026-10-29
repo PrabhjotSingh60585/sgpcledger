@@ -505,7 +505,7 @@ export function generateLiveDatabaseReport(
         const fine = Math.max(0, Number(student.fineAmount || student.lateFine || 0));
         const waived = student.fineWaived ? fine : 0;
         const netFine = Math.max(0, fine - waived);
-        totalDemand += fine; totalCollected += waived; totalOutstanding += netFine;
+        totalDemand += fine; totalOutstanding += netFine;
         return [index + 1, student.admissionNo || '—', student.name || '—', `${getStudentClass(student)} ${student.section || ''}`.trim(), student.fineWaiverReason ? 'Fine recorded on student profile' : 'Fine reason not recorded', fine, waived, netFine, student.fineWaiverReason || '—', student.fineWaived ? 'Waived' : 'Collection status not recorded'];
       });
       break;
@@ -517,7 +517,10 @@ export function generateLiveDatabaseReport(
         const student = studentList.find(item => item.id === receipt.studentId);
         return [receipt.transactionDate || receipt.createdAt || '—', receipt.receiptNo || '—', student?.name || receipt.studentName || 'Record unavailable', student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : '—', Number(receipt.amount) || 0, receipt.mode || '—', 'Cancelled receipt — refund not verified', receipt.referenceNo || receipt.transactionId || receipt.id];
       });
-      totalDemand = cancelledReceipts.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+      // These are cancelled receipt amounts awaiting verification, not confirmed fee demand or paid refunds.
+      totalDemand = 0;
+      totalCollected = 0;
+      totalOutstanding = 0;
       break;
     }
     case 'transport-audit': {
@@ -626,6 +629,7 @@ export function buildFeeReportPayload(
   const columns: ReportColumn[] = reportData.headers.map((header, idx) => {
     const lower = header.toLowerCase();
     const isCurrency =
+      (reportData.reportId === 'receipt-report' && idx >= 4) ||
       lower.includes('amount') ||
       lower.includes('fee') ||
       lower.includes('demand') ||
