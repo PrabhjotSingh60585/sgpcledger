@@ -305,6 +305,22 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
 }
 
 /**
+ * Remove characters forbidden by XML 1.0 before handing Tally exports to DOMParser.
+ * Some Tally exports contain control bytes (for example U+0004) inside text nodes.
+ * These characters are not legal XML and cause the browser parser to reject the
+ * entire document even though the accounting records around them may be valid.
+ */
+function sanitizeTallyXml(xmlContent: string): { xml: string; removedCount: number } {
+  const invalidXmlCharacters = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+  let removedCount = 0;
+  const xml = xmlContent.replace(invalidXmlCharacters, () => {
+    removedCount += 1;
+    return '';
+  });
+  return { xml, removedCount };
+}
+
+/**
  * 2. Parse Tally XML Masters & Vouchers
  */
 export function parseTallyXml(xmlContent: string): {
@@ -317,8 +333,14 @@ export function parseTallyXml(xmlContent: string): {
   let companyName = 'Tally Imported Company';
 
   try {
+    // Tally XML may contain forbidden control characters such as U+0004.
+    // Strip only XML 1.0-illegal code points; leave valid accounting text intact.
+    const { xml: sanitizedXml, removedCount } = sanitizeTallyXml(xmlContent);
+    if (removedCount > 0) {
+      console.warn(`Tally XML import: removed ${removedCount} invalid XML control character(s) before parsing.`);
+    }
     const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlContent, 'text/xml');
+    const doc = parser.parseFromString(sanitizedXml, 'text/xml');
     const parseError = doc.getElementsByTagName('parsererror')[0];
     if (parseError) throw new Error(`Invalid Tally XML: ${parseError.textContent?.trim() || 'XML could not be parsed.'}`);
     // Match tag local names so namespace prefixes and XML nesting variations are tolerated.
