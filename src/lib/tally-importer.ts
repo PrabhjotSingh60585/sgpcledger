@@ -311,12 +311,35 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
  * entire document even though the accounting records around them may be valid.
  */
 function sanitizeTallyXml(xmlContent: string): { xml: string; removedCount: number } {
-  const invalidXmlCharacters = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+  // XML 1.0 permits TAB, LF, CR, U+0020–D7FF, E000–FFFD, and supplementary
+  // code points. Tally files can contain forbidden bytes either literally or
+  // encoded as numeric references such as &#x4; / &#4;.
+  const isValidXml10CodePoint = (codePoint: number) =>
+    codePoint === 0x9 ||
+    codePoint === 0xA ||
+    codePoint === 0xD ||
+    (codePoint >= 0x20 && codePoint <= 0xD7FF) ||
+    (codePoint >= 0xE000 && codePoint <= 0xFFFD) ||
+    (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
+
   let removedCount = 0;
-  const xml = xmlContent.replace(invalidXmlCharacters, () => {
+  // Strip raw forbidden control characters first.
+  let xml = xmlContent.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uD800-\\uDFFF\\uFFFE\\uFFFF]/g, () => {
     removedCount += 1;
     return '';
   });
+
+  // XML parsers also reject forbidden code points when they are written as
+  // numeric character references; remove only the invalid references.
+  xml = xml.replace(/&#(?:x([0-9a-f]+)|([0-9]+));/gi, (reference, hexDigits: string | undefined, decimalDigits: string | undefined) => {
+    const codePoint = hexDigits ? Number.parseInt(hexDigits, 16) : Number.parseInt(decimalDigits || '', 10);
+    if (!Number.isFinite(codePoint) || !isValidXml10CodePoint(codePoint)) {
+      removedCount += 1;
+      return '';
+    }
+    return reference;
+  });
+
   return { xml, removedCount };
 }
 
