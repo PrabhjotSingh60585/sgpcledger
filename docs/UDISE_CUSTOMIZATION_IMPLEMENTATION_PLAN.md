@@ -3,9 +3,9 @@
 **Repository:** SGPC Ledger  
 **Target branch:** `main` (proposed through this review branch)  
 **Scope:** Feature 1 — UDISE+ Data Preparation; Feature 20 — School Customization  
-**Status:** Implementation specification. This document is not proof that the modules have been built or tested.
+**Status:** MVP implementation committed on `plan/udise-school-customization`; pending repository CI/typecheck/build, Firestore rules tests, official UDISE+ template confirmation, and document-renderer integration. This is not a production-readiness certification.
 
-## Executive decision
+## Implementation status (current branch)\n\nImplemented in this branch:\n- `/dashboard/udise-preparation`: existing-student preview, academic-year filter, basic required-field checks, and a clearly labelled preparation CSV export. Official UDISE+ field mappings and exact portal format remain to be confirmed.\n- `/dashboard/school-customization`: branch-scoped school identity/contact fields, logo HTTPS URL, theme selection, footer text, Firestore save/load and preview.\n- Operational sidebar navigation for both modules and display of saved branch identity.\n- Dedicated Firestore rule handling for customization documents, separated from the broad legacy system-settings grants.\n\nStill required before production: run typecheck/build and security-rule tests; verify role and branch isolation with test accounts; confirm the official reporting template; add export history; and integrate customization into receipt, report-card, certificate and other document renderers.\n\n## Executive decision
 
 Deliver these as two separate modules that share the existing branch, student, school-profile, permission, audit and document-rendering infrastructure. The UDISE+ module must use the existing canonical student records and must not create duplicate students. The customization module must store branch-scoped preferences and must not change financial logic or allow one branch to affect another.
 
