@@ -18,6 +18,7 @@ import {
 
 export async function buildPdfReport(payload: UniversalReportPayload): Promise<jsPDF> {
   const { metadata, tableData, orientation: explicitOrientation } = payload;
+  const custom = metadata.pdfCustomization;
 
   // Auto-detect orientation: landscape if more than 7 columns or wide headers
   const isWide =
@@ -26,8 +27,10 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       (tableData.columns.length > 7 ||
         tableData.columns.some((c) => (c.width || 0) > 25)));
 
-  const orientation = isWide ? 'landscape' : 'portrait';
-  const formatSize = 'a4';
+  const orientation = explicitOrientation && explicitOrientation !== 'auto'
+    ? explicitOrientation
+    : isWide ? 'landscape' : 'portrait';
+  const formatSize = String(custom?.paperSize || 'A4').toLowerCase();
 
   const doc = new jsPDF({
     orientation,
@@ -37,13 +40,16 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const printableWidth = pageWidth - 80;
+  const marginLeft = Math.max(0, Number(custom?.marginLeft ?? 40));
+  const marginRight = Math.max(0, Number(custom?.marginRight ?? 40));
+  const marginBottom = Math.max(20, Number(custom?.marginBottom ?? 50));
+  const printableWidth = Math.max(80, pageWidth - marginLeft - marginRight);
 
   // Generate unique document tracking ID
   const docId = metadata.documentRef || uuidv4();
   const dateStr = metadata.generatedDate || format(new Date(), 'dd-MMM-yyyy HH:mm:ss');
-  const institutionName = REPORT_THEME.institution.fullName;
-  const branchName = (metadata.branchName || 'SGPC Institutional Central Desk').toUpperCase();
+  const institutionName = custom?.schoolName || metadata.branchName || REPORT_THEME.institution.fullName;
+  const branchName = (metadata.branchName || custom?.schoolName || 'School').toUpperCase();
 
   // 1. Generate QR Code
   let qrDataUrl: string | null = null;
@@ -61,19 +67,19 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   }
 
   // 2. Draw Institutional Header Banner
-  const headerHeight = 72;
-  doc.setFillColor(...REPORT_THEME.colors.headerBg);
-  doc.rect(0, 0, pageWidth, headerHeight, 'F');
-
-  // Gold accent divider line
-  doc.setFillColor(...REPORT_THEME.colors.goldAccent);
-  doc.rect(0, headerHeight, pageWidth, 3.5, 'F');
+  const headerHeight = custom?.showHeader === false ? 0 : 72;
+  if (custom?.showHeader !== false) {
+    doc.setFillColor(...hexToRgb(custom?.tableHeaderBgColor || '#1e3a8a', REPORT_THEME.colors.headerBg));
+    doc.rect(0, 0, pageWidth, headerHeight, 'F');
+    doc.setFillColor(...hexToRgb(custom?.tableHeaderTextColor || '#ffffff', REPORT_THEME.colors.goldAccent));
+    doc.rect(0, headerHeight, pageWidth, 3.5, 'F');
+  }
 
   // Institution & Header typography
   doc.setTextColor(...REPORT_THEME.colors.headerText);
-  doc.setFontSize(8.5);
+  doc.setFontSize(custom?.headerFontSize || 8.5);
   doc.setFont('helvetica', 'bold');
-  doc.text(institutionName, 40, 20);
+  if (custom?.showHeader !== false) doc.text(institutionName, marginLeft, 20);
 
   doc.setTextColor(...REPORT_THEME.colors.goldText);
   doc.setFont('helvetica', 'bold');
@@ -84,7 +90,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     schoolNameFontSize -= 0.5;
     doc.setFontSize(schoolNameFontSize);
   }
-  doc.text(branchName, 40, 40);
+  if (custom?.showHeader !== false) doc.text(branchName, marginLeft, 40);
 
   doc.setFontSize(8.5);
   doc.setTextColor(...REPORT_THEME.colors.headerSubtitle);
@@ -96,7 +102,11 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   ]
     .filter(Boolean)
     .join('  |  ');
-  doc.text(subtext, 40, 56);
+  if (custom?.showHeader !== false) {
+    const headerLine = [custom?.customHeaderText, custom?.address, custom?.phone, custom?.email].filter(Boolean).join(' | ');
+    doc.text(subtext, marginLeft, 56);
+    if (headerLine) { doc.setFontSize(7.5); doc.text(doc.splitTextToSize(headerLine, printableWidth).slice(0, 2), marginLeft, 67); }
+  }
 
   // Top-right Document Reference & QR Code
   if (qrDataUrl) {
@@ -239,7 +249,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
   // Calculate font sizes according to column density
   const colCount = tableData.columns.length;
-  const tableFontSize = colCount > 12 ? 6 : colCount > 8 ? 7 : 8;
+  const tableFontSize = custom?.fontSize || (colCount > 12 ? 6 : colCount > 8 ? 7 : 8);
   const cellPadding = colCount > 12 ? 2.5 : 3.5;
 
   // 5. Render autoTable
@@ -251,26 +261,24 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     styles: {
       fontSize: tableFontSize,
       cellPadding,
-      minCellHeight: 14,
+      minCellHeight: Math.max(8, Number(custom?.rowHeight) || 14),
       overflow: 'linebreak',
       valign: 'middle',
       textColor: REPORT_THEME.colors.textPrimary,
-      lineColor: REPORT_THEME.colors.rowBorder,
-      lineWidth: 0.35,
+      lineColor: hexToRgb(custom?.tableBorderColor || '#cbd5e1', REPORT_THEME.colors.rowBorder),
+      lineWidth: Math.max(0.1, Number(custom?.tableBorderWidth) || 0.35),
       font: 'helvetica',
     },
     headStyles: {
-      fillColor: REPORT_THEME.colors.headerBg,
-      textColor: [255, 255, 255],
+      fillColor: hexToRgb(custom?.tableHeaderBgColor || '#1e3a8a', REPORT_THEME.colors.headerBg),
+      textColor: hexToRgb(custom?.tableHeaderTextColor || '#ffffff', [255, 255, 255]),
       fontStyle: 'bold',
       fontSize: tableFontSize,
       halign: 'center',
     },
     columnStyles,
-    alternateRowStyles: {
-      fillColor: REPORT_THEME.colors.rowAlternate,
-    },
-    margin: { left: 40, right: 40, bottom: 50 },
+    ...(custom?.zebraStriping === false ? {} : { alternateRowStyles: { fillColor: hexToRgb(custom?.zebraColor || '#f8fafc', REPORT_THEME.colors.rowAlternate) } }),
+    margin: { left: marginLeft, right: marginRight, bottom: marginBottom },
     didDrawPage: (data: any) => {
       // Watermark if status is Draft or Unverified
       const watermark =
@@ -300,18 +308,15 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       // Footer: Page Number & Verification Stamp
       doc.setFontSize(7.5);
       doc.setFont('helvetica', 'normal');
-      doc.setTextColor(148, 163, 184);
-      doc.text(
-        'SGPC Central Directorate of Education · Official Certified Statement · Verified Institutional Record',
-        40,
-        pageHeight - 20
-      );
-      doc.text(
-        `Page ${data.pageNumber} of ${doc.getNumberOfPages()}`,
-        pageWidth - 40,
-        pageHeight - 20,
-        { align: 'right' }
-      );
+      if (custom?.showFooter !== false) {
+        doc.setTextColor(...hexToRgb(custom?.tableBorderColor || '#94a3b8', [148, 163, 184]));
+        const footerText = [custom?.customFooterText, custom?.confidentialityNotice].filter(Boolean).join(' | ');
+        if (footerText) doc.text(doc.splitTextToSize(footerText, printableWidth).slice(0, 1), marginLeft, pageHeight - 20);
+        if (custom?.showPageNumber !== false) {
+          const pageLabel = custom?.pageNumberFormat === 'X / Y' ? `${data.pageNumber} / ${doc.getNumberOfPages()}` : custom?.pageNumberFormat === 'Page X' ? `Page ${data.pageNumber}` : `Page ${data.pageNumber} of ${doc.getNumberOfPages()}`;
+          doc.text(pageLabel, pageWidth - marginRight, pageHeight - 20, { align: 'right' });
+        }
+      }
     },
   });
 
