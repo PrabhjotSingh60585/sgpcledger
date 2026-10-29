@@ -168,6 +168,24 @@ export default function HomePage() {
         )}
       </header>
 
+      {/* Animated homepage accountability tagline */}
+      <div
+        className="sgpc-tagline-marquee relative z-20 overflow-hidden border-b border-amber-400/20 bg-gradient-to-r from-[#082a32] via-[#12343a] to-[#082a32] text-amber-100"
+        role="region"
+        aria-label="SGPC Ledger motto"
+      >
+        <div className="sgpc-tagline-track">
+          <div className="sgpc-tagline-group">
+            <span className="sgpc-tagline-text">SGPC Ledger — Accountable for Every Rupee, Every Student’s Future.</span>
+            <span className="sgpc-tagline-separator" aria-hidden="true">✦</span>
+          </div>
+          <div className="sgpc-tagline-group" aria-hidden="true">
+            <span className="sgpc-tagline-text">SGPC Ledger — Accountable for Every Rupee, Every Student’s Future.</span>
+            <span className="sgpc-tagline-separator">✦</span>
+          </div>
+        </div>
+      </div>
+
       {/* Hero Section */}
       <section id="overview" className="relative z-10 pt-16 pb-20 lg:pt-24 lg:pb-32 px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto flex flex-col items-center text-center">
         
