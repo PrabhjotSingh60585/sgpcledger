@@ -362,13 +362,13 @@ export function ReportsHub() {
     };
 
     // Exports
-    const handleDownloadExcel = () => {
+    const handleDownloadExcel = async () => {
         const activeData: FeeReportData = {
             ...baseReportData,
             rows: filteredRows,
             stats: effectiveStats,
         };
-        exportReportToExcel(activeData, branchName, selectedSession);
+        await exportReportToExcel(activeData, branchName, selectedSession, currentBranchId || currentUserProfile?.branchId || 'global');
     };
 
     const handleDownloadPdf = async () => {

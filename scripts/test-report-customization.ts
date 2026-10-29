@@ -12,6 +12,7 @@ import {
 } from '../src/lib/report-designer/template-store';
 import { generateCustomExcel } from '../src/lib/report-designer/custom-excel-generator';
 import { generateCustomPdf } from '../src/lib/report-designer/custom-pdf-generator';
+import { FEE_REPORT_DEFINITIONS, FEE_REPORT_TEMPLATE_IDS } from '../src/lib/fee-reports-dataset';
 
 async function runTests() {
   console.log('====================================================');
@@ -48,6 +49,28 @@ async function runTests() {
 
   const allReports = getAllRegisteredReports();
   console.log(`\nTotal registered reports across all modules: ${allReports.length}`);
+
+  // Test 1B: Every Fee Hub report has its own independently editable PDF and Excel template.
+  console.log('\\n--- TEST 1B: Fee Hub / Report Designer Parity ---');
+  const requiredFeeReports = ['student-fee-ledger', 'late-fee-register', 'fee-refunds-adjustments', 'monthly-collection-trends', 'scholarships-concessions'];
+  for (const reportId of requiredFeeReports) {
+    if (!FEE_REPORT_DEFINITIONS.some((report) => report.id === reportId)) {
+      throw new Error(`Missing Fee Hub report: ${reportId}`);
+    }
+  }
+  for (const feeReport of FEE_REPORT_DEFINITIONS) {
+    const templateId = FEE_REPORT_TEMPLATE_IDS[feeReport.id];
+    if (!templateId) throw new Error(`No Report Designer template mapping for Fee Hub report: ${feeReport.id}`);
+    const definition = getReportDefinition(templateId);
+    if (!definition || definition.moduleId !== 'fee_management') {
+      throw new Error(`Missing independent Fee Management Report Designer definition: ${templateId}`);
+    }
+    const template = createDefaultTemplateForReport(definition, 'test_fee_branch');
+    if (!template.pdf.columns.length || !template.excel.columns.length) {
+      throw new Error(`PDF/Excel customization columns missing for ${feeReport.id}`);
+    }
+  }
+  console.log(`✓ All ${FEE_REPORT_DEFINITIONS.length} Fee Hub reports have independent PDF/Excel customization templates.`);
 
   // Test 2: Verify Report Definitions and Sample Data
   console.log('\n--- TEST 2: Schema & Sample Data Validation ---');

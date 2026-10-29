@@ -29,6 +29,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
 import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
+import { exportLiveReportWithDesigner } from '@/lib/report-designer/live-report-export';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -320,6 +321,45 @@ export default function TaxComplianceReportsPage() {
     }
   };
 
+  const exportTaxWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
+    try {
+      const rows = filteredPurchases.map((po) => {
+        const pd = po.purchaseDetails!;
+        const vendor = vendors.find((v) => v.id === pd.vendorId);
+        const cgst = Number(pd.cgst) || 0;
+        const sgst = Number(pd.sgst) || 0;
+        const igst = Number(pd.igst) || 0;
+        const cess = Number(pd.cess) || 0;
+        return {
+          date: pd.purchaseDate ? format(new Date(pd.purchaseDate), 'yyyy-MM-dd') : '',
+          invoiceNo: pd.billNumber || '',
+          vendorName: vendor?.name || 'Unknown',
+          gstin: pd.gstin || vendor?.gstin || 'Unregistered',
+          taxable: Number(pd.taxableValue) || 0,
+          cgst, sgst, igst, cess, totalGst: cgst + sgst + igst + cess,
+          tdsSection: pd.tdsSection || 'N/A',
+          tdsRate: Number(pd.tdsRate) || 0,
+          tdsAmount: Number(pd.tdsAmount) || 0,
+          gross: Number(pd.totalBillAmount) || 0,
+          status: po.status || '',
+        };
+      });
+      await exportLiveReportWithDesigner({
+        reportId: 'tax_compliance_register',
+        title: 'GST, TDS & Tax Compliance Register',
+        moduleId: 'admin_audit',
+        rows,
+        format: exportFormat,
+        branchId: currentBranchId || 'global',
+        branchName: resolvedBranchName,
+        filename: 'tax-compliance-register',
+      });
+      toast({ title: 'Customized export ready', description: 'Live tax records exported using the saved Report Designer template.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
+    }
+  };
+
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
       {/* Page Header */}
@@ -334,6 +374,9 @@ export default function TaxComplianceReportsPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Button onClick={() => void exportTaxWithDesigner('excel')} variant="outline" className="rounded-2xl border-emerald-300 text-emerald-800 font-black text-xs h-11 px-4">Designer Excel</Button>
+          <Button onClick={() => void exportTaxWithDesigner('pdf')} variant="outline" className="rounded-2xl border-rose-300 text-rose-800 font-black text-xs h-11 px-4">Designer PDF</Button>
+
           <Button
             onClick={handleExportExcel}
             className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-2 h-11 px-5 shadow-md"
@@ -595,7 +638,10 @@ export default function TaxComplianceReportsPage() {
                     .map((po) => {
                       const pd = po.purchaseDetails!;
                       const vendor = vendors.find((v) => v.id === pd.vendorId);
-                      return (
+                    
+
+
+  return (
                         <TableRow key={po.id}>
                           <TableCell className="font-bold text-xs">{vendor?.name || 'Vendor'}</TableCell>
                           <TableCell className="font-mono text-xs">{pd.billNumber}</TableCell>

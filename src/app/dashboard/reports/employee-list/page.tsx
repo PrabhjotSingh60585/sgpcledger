@@ -12,6 +12,7 @@ import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { format } from 'date-fns';
 import { getExpiryLabel } from '@/lib/utils';
+import { exportLiveReportWithDesigner } from '@/lib/report-designer/live-report-export';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -107,9 +108,34 @@ function EmployeeListContent() {
         doc.save(`employee-list-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 
+    const exportStaffWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
+        try {
+            const rows = filteredEmployees.map((emp) => ({
+                srNo: emp.srNo || '',
+                name: `${emp.title ? `${emp.title} ` : ''}${emp.name || ''}`,
+                designation: emp.designation || '',
+                contractType: getExpiryLabel(emp),
+                amount: Number(emp.amount || 0),
+            }));
+            await exportLiveReportWithDesigner({
+                reportId: 'employee_master_list',
+                title: 'Institutional Staff List',
+                moduleId: 'staff_hr',
+                rows,
+                format: exportFormat,
+                branchId: currentUserProfile?.branchId || 'global',
+                filename: 'institutional-staff-list',
+            });
+            toast({ title: 'Customized export ready', description: 'Filtered live staff records exported using the saved Report Designer template.' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
+        }
+    };
+
     return (
         <div className="space-y-6">
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Employee List Report</h1>
+            <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void exportStaffWithDesigner('excel')} disabled={filteredEmployees.length === 0}>Designer Excel</Button><Button variant="outline" onClick={() => void exportStaffWithDesigner('pdf')} disabled={filteredEmployees.length === 0}>Designer PDF</Button></div>
             
             <Card>
                 <CardHeader>

@@ -5,22 +5,27 @@ import { generateQrDataUrl } from '@/lib/qr-code';
 import type { Student, StudentReceipt, ClassFee, FeeStructure } from '@/lib/types';
 import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
-import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
+import { findReportDefinitionByTitle, getReportDefinition } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 
-const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
-  'sgpc-comparative-2025-26': 'fee_monthly_collection',
-  'sgpc-session-2024-25': 'fee_collection',
-  'classwise-summary': 'fee_class_collection',
-  'student-register': 'fee_collection',
-  'paid-unpaid': 'fee_outstanding',
-  'headwise-collection': 'fee_head_summary',
-  'discount-register': 'fee_discounts',
-  'cheque-list': 'fee_receipts',
-  'transport-audit': 'fee_collection',
-  'previous-dues': 'fee_outstanding',
-  'receipt-report': 'fee_receipts',
-  'fee-activity': 'fee_collection',
+export const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
+  'sgpc-comparative-2025-26': 'fee_hub_sgpc-comparative-2025-26',
+  'sgpc-session-2024-25': 'fee_hub_sgpc-session-2024-25',
+  'classwise-summary': 'fee_hub_classwise-summary',
+  'student-register': 'fee_hub_student-register',
+  'paid-unpaid': 'fee_hub_paid-unpaid',
+  'headwise-collection': 'fee_hub_headwise-collection',
+  'discount-register': 'fee_hub_discount-register',
+  'cheque-list': 'fee_hub_cheque-list',
+  'transport-audit': 'fee_hub_transport-audit',
+  'previous-dues': 'fee_hub_previous-dues',
+  'receipt-report': 'fee_hub_receipt-report',
+  'fee-activity': 'fee_hub_fee-activity',
+  'student-fee-ledger': 'fee_hub_student-fee-ledger',
+  'late-fee-register': 'fee_hub_late-fee-register',
+  'fee-refunds-adjustments': 'fee_hub_fee-refunds-adjustments',
+  'monthly-collection-trends': 'fee_hub_monthly-collection-trends',
+  'scholarships-concessions': 'fee_hub_scholarships-concessions',
 };
 
 export type FeeReportCategory = 
@@ -35,7 +40,12 @@ export type FeeReportCategory =
   | 'transport-audit'
   | 'previous-dues'
   | 'fee-activity'
-  | 'receipt-report';
+  | 'receipt-report'
+  | 'student-fee-ledger'
+  | 'late-fee-register'
+  | 'fee-refunds-adjustments'
+  | 'monthly-collection-trends'
+  | 'scholarships-concessions';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -152,9 +162,54 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     title: 'Fee Activity Audit Trail',
     shortTitle: 'Fee Activity',
     sourceFile: 'Live Fee Hub · Audit events',
-    description: 'Fee modification events, when an audit-event source is available in connected Fee Hub data.',
+    description: 'Receipt-based fee activity register from live Fee Hub data; system audit events are not included unless a dedicated audit source is connected.',
     badge: 'Security Trail',
     accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+  },
+  {
+    id: 'student-fee-ledger',
+    title: 'Individual Student Fee Ledger',
+    shortTitle: 'Student Fee Ledger',
+    sourceFile: 'Live Fee Hub · Student Assessments & Receipts',
+    description: 'Student-wise assessment and receipt history with a running balance calculated from active fee structures and receipts.',
+    badge: 'Student Ledger',
+    accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+  },
+  {
+    id: 'late-fee-register',
+    title: 'Late Fee & Penalties Register',
+    shortTitle: 'Late Fees',
+    sourceFile: 'Live Fee Hub · Student Fee Profiles',
+    description: 'Fine and waiver amounts recorded on student profiles, including waiver reasons and current status.',
+    badge: 'Fine Register',
+    accentColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+  },
+  {
+    id: 'fee-refunds-adjustments',
+    title: 'Fee Refunds & Adjustments Report',
+    shortTitle: 'Refunds & Adjustments',
+    sourceFile: 'Live Fee Hub · Cancelled Receipt Review',
+    description: 'Review cancelled receipts and identify items requiring refund verification. A cancelled receipt is not treated as proof of a completed refund.',
+    badge: 'Refund Review',
+    accentColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+  },
+  {
+    id: 'monthly-collection-trends',
+    title: 'Monthly Fee Collection Trends',
+    shortTitle: 'Monthly Trends',
+    sourceFile: 'Live Fee Hub · Active Receipts',
+    description: 'Month-by-month fee collections grouped by recorded payment mode, with receipt counts and totals.',
+    badge: 'Collection Trends',
+    accentColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+  },
+  {
+    id: 'scholarships-concessions',
+    title: 'Fee Concessions & Scholarships Report',
+    shortTitle: 'Scholarships',
+    sourceFile: 'Live Fee Hub · Student Concession & Scholarship Fields',
+    description: 'Student concession settings and recorded scholarship indicators. Approval details and scholarship amounts are shown only when recorded.',
+    badge: 'Concessions',
+    accentColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
   },
 ];
 
@@ -209,23 +264,24 @@ export function generateLiveDatabaseReport(
   let totalDemand = 0;
   let totalCollected = 0;
   let totalOutstanding = 0;
-  const getStudentDemand = (student: Student) => {
+  const getStudentGrossFee = (student: Student) => {
     const structure = structureList.find(fs => fs.classId === student.classId && fs.section === student.section)
       || structureList.find(fs => fs.classId === student.classId);
-    let gross = 0;
     if (structure?.heads?.length) {
-      gross = structure.heads.reduce((sum, head) =>
+      return structure.heads.reduce((sum, head) =>
         sum + Object.values(head.monthlyAmounts || {}).reduce((sub, amount) => sub + (Number(amount) || 0), 0), 0);
-    } else {
-      const classFee = classList.find(cf => cf.id === student.classId);
-      gross = (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
     }
-    let discount = 0;
-    if (student.discountType === 'Percentage' && Number(student.discountValue) > 0) {
-      discount = Math.round(gross * (Number(student.discountValue) / 100));
-    } else if (student.discountType === 'Fixed' && Number(student.discountValue) > 0) {
-      discount = Math.min(gross, Number(student.discountValue));
-    }
+    const classFee = classList.find(cf => cf.id === student.classId);
+    return (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+  };
+  const getStudentDiscount = (student: Student, gross = getStudentGrossFee(student)) => {
+    if (student.discountType === 'Percentage' && Number(student.discountValue) > 0) return Math.min(gross, Math.round(gross * Number(student.discountValue) / 100));
+    if (student.discountType === 'Fixed' && Number(student.discountValue) > 0) return Math.min(gross, Number(student.discountValue));
+    return 0;
+  };
+  const getStudentDemand = (student: Student) => {
+    const gross = getStudentGrossFee(student);
+    const discount = getStudentDiscount(student, gross);
     const fine = student.fineWaived ? 0 : Number(student.fineAmount || student.lateFine || 0);
     return Math.max(0, gross - discount + fine);
   };
@@ -422,13 +478,109 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'discount-register': {
-      headers = ['Discount / Concession Record'];
-      rows = [];
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Concession Category', 'Gross Fee', 'Discount Amount', 'Net Demand', 'Approval Reference'];
+      rows = studentList.filter(student => Number(student.discountValue || 0) > 0 || Boolean(student.discountName)).map((student, index) => {
+        const gross = getStudentGrossFee(student);
+        const discount = getStudentDiscount(student, gross);
+        const net = Math.max(0, gross - discount);
+        totalDemand += gross; totalCollected += discount; totalOutstanding += net;
+        return [index + 1, student.admissionNo || '—', student.name || '—', student.fatherName || '—', `${getStudentClass(student)} ${student.section || ''}`.trim(), student.discountName || student.discountType || 'Concession', gross, discount, net, 'Not recorded in student fee profile'];
+      });
       break;
     }
     case 'fee-activity': {
-      headers = ['Audit Event'];
-      rows = [];
+      headers = ['Date & Time', 'Activity', 'Receipt No.', 'Student Name', 'Class & Section', 'Payment Mode', 'Amount', 'Status', 'Reference'];
+      rows = [...receiptList].sort((a, b) => new Date(b.transactionDate || b.createdAt || 0).getTime() - new Date(a.transactionDate || a.createdAt || 0).getTime()).map(receipt => {
+        const student = studentList.find(item => item.id === receipt.studentId);
+        const amount = Number(receipt.amount) || 0;
+        totalCollected += amount;
+        return [receipt.transactionDate || receipt.createdAt || '—', 'Fee receipt recorded', receipt.receiptNo || '—', student?.name || receipt.studentName || 'Record unavailable', student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : `${receipt.className || ''} ${receipt.section || ''}`.trim() || '—', receipt.mode || '—', amount, receipt.status || receipt.onlinePaymentStatus || 'Recorded', receipt.referenceNo || receipt.transactionId || receipt.id];
+      });
+      totalDemand = totalCollected;
+      break;
+    }
+    case 'student-fee-ledger': {
+      headers = ['Date', 'Admission No.', 'Student Name', 'Class & Section', 'Reference', 'Particulars', 'Fee Billed', 'Fee Paid', 'Running Balance'];
+      const ledgerRows: (string | number)[][] = [];
+      const sortedStudents = [...studentList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      sortedStudents.forEach(student => {
+        const demand = getStudentDemand(student);
+        let balance = demand;
+        const classSection = `${getStudentClass(student)} ${student.section || ''}`.trim();
+        ledgerRows.push(['Session assessment', student.admissionNo || '—', student.name || '—', classSection, student.feeStructureId || student.classId || '—', 'Calculated fee demand', demand, 0, balance]);
+        totalDemand += demand;
+        const studentReceipts = receiptList.filter(receipt => receipt.studentId === student.id).sort((a, b) => new Date(a.transactionDate || a.createdAt || 0).getTime() - new Date(b.transactionDate || b.createdAt || 0).getTime());
+        studentReceipts.forEach(receipt => {
+          const paid = Number(receipt.amount) || 0;
+          balance = Math.max(0, balance - paid);
+          totalCollected += paid;
+          ledgerRows.push([receipt.transactionDate || receipt.createdAt || '—', student.admissionNo || '—', student.name || '—', classSection, receipt.receiptNo || receipt.referenceNo || receipt.id, receipt.narration || `Fee receipt · ${receipt.mode || 'Payment'}`, 0, paid, balance]);
+        });
+        totalOutstanding += balance;
+      });
+      rows = ledgerRows;
+      break;
+    }
+    case 'late-fee-register': {
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Fine Reason', 'Fine Amount', 'Waived Amount', 'Net Fine', 'Waiver Reason', 'Status'];
+      rows = studentList.filter(student => Number(student.fineAmount || student.lateFine || 0) > 0).map((student, index) => {
+        const fine = Math.max(0, Number(student.fineAmount || student.lateFine || 0));
+        const waived = student.fineWaived ? fine : 0;
+        const netFine = Math.max(0, fine - waived);
+        totalDemand += fine; totalOutstanding += netFine;
+        return [index + 1, student.admissionNo || '—', student.name || '—', `${getStudentClass(student)} ${student.section || ''}`.trim(), student.fineWaiverReason ? 'Fine recorded on student profile' : 'Fine reason not recorded', fine, waived, netFine, student.fineWaiverReason || '—', student.fineWaived ? 'Waived' : 'Collection status not recorded'];
+      });
+      break;
+    }
+    case 'fee-refunds-adjustments': {
+      headers = ['Date', 'Receipt No.', 'Student Name', 'Class & Section', 'Cancelled Receipt Amount', 'Payment Mode', 'Status / Verification', 'Reference'];
+      const cancelledReceipts = receiptList.filter(receipt => String(receipt.status || '').toLowerCase() === 'cancelled');
+      rows = cancelledReceipts.map(receipt => {
+        const student = studentList.find(item => item.id === receipt.studentId);
+        return [receipt.transactionDate || receipt.createdAt || '—', receipt.receiptNo || '—', student?.name || receipt.studentName || 'Record unavailable', student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : '—', Number(receipt.amount) || 0, receipt.mode || '—', 'Cancelled receipt — refund not verified', receipt.referenceNo || receipt.transactionId || receipt.id];
+      });
+      // These are cancelled receipt amounts awaiting verification, not confirmed fee demand or paid refunds.
+      totalDemand = 0;
+      totalCollected = 0;
+      totalOutstanding = 0;
+      break;
+    }
+    case 'monthly-collection-trends': {
+      headers = ['Month', 'Cash Collection', 'UPI / Online Collection', 'Bank / Cheque / Card Collection', 'Total Collection', 'Receipt Count'];
+      const months = new Map<string, { date: Date; cash: number; online: number; bank: number; total: number; count: number }>();
+      receiptList.filter(receipt => String(receipt.status || '').toLowerCase() !== 'cancelled').forEach(receipt => {
+        const rawDate = receipt.transactionDate || receipt.receiptDate || receipt.receivedOn || receipt.createdAt;
+        const date = rawDate ? new Date(rawDate) : null;
+        if (!date || Number.isNaN(date.getTime())) return;
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        const entry = months.get(key) || { date, cash: 0, online: 0, bank: 0, total: 0, count: 0 };
+        const amount = Number(receipt.amount) || 0;
+        const mode = String(receipt.mode || receipt.paymentMode || '').toLowerCase();
+        if (/cash/.test(mode)) entry.cash += amount;
+        else if (/upi|online|razorpay|gateway|card/.test(mode)) entry.online += amount;
+        else entry.bank += amount;
+        entry.total += amount;
+        entry.count += 1;
+        months.set(key, entry);
+      });
+      rows = [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, item]) => [item.date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }), item.cash, item.online, item.bank, item.total, item.count]);
+      totalCollected = rows.reduce((sum, row) => sum + (Number(row[4]) || 0), 0);
+      totalDemand = totalCollected;
+      totalOutstanding = 0;
+      break;
+    }
+    case 'scholarships-concessions': {
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Concession / Scholarship', 'Gross Fee', 'Discount Amount', 'Net Fee After Recorded Discount', 'Scholarship Indicator', 'Approval Reference'];
+      const eligible = studentList.filter(student => Number(student.discountValue || 0) > 0 || Boolean(student.discountName) || Boolean(student.scholarshipReceived));
+      rows = eligible.map((student, index) => {
+        const gross = getStudentGrossFee(student);
+        const discount = getStudentDiscount(student, gross);
+        const scholarship = String(student.scholarshipReceived || '').trim();
+        totalDemand += gross;
+        totalCollected += discount;
+        totalOutstanding += Math.max(0, gross - discount);
+        return [index + 1, student.admissionNo || '—', student.name || '—', `${getStudentClass(student)} ${student.section || ''}`.trim(), student.discountName || (scholarship ? 'Scholarship recorded' : student.discountType || 'Concession'), gross, discount, Math.max(0, gross - discount), scholarship || 'Not recorded', 'Not recorded in student fee profile'];
+      });
       break;
     }
     case 'transport-audit': {
@@ -537,6 +689,7 @@ export function buildFeeReportPayload(
   const columns: ReportColumn[] = reportData.headers.map((header, idx) => {
     const lower = header.toLowerCase();
     const isCurrency =
+      (reportData.reportId === 'receipt-report' && idx >= 4) ||
       lower.includes('amount') ||
       lower.includes('fee') ||
       lower.includes('demand') ||
@@ -621,13 +774,154 @@ export function buildFeeReportPayload(
   };
 }
 
-// Export formatted Excel (.xlsx) using universal standard
-export function exportReportToExcel(reportData: FeeReportData, branchName: string, session: string) {
+// Apply the branch-scoped Report Designer column order, visibility, labels and formatting
+// to the same live dataset used for both PDF and Excel exports.
+function applyFeeReportTemplate(payload: UniversalReportPayload, template: Awaited<ReturnType<typeof getReportTemplate>>, format: 'pdf' | 'excel') {
+  const reportDef = getReportDefinition(template.reportId) || findReportDefinitionByTitle(payload.metadata.title);
+  const templateFields = reportDef?.fields || [];
+  const originalColumns = [...payload.tableData.columns];
+  const sourceColumnSettings = format === 'pdf' ? template.pdf.columns : template.excel.columns;
+  const configuredColumns = [...(sourceColumnSettings || [])].sort((a, b) => a.order - b.order);
+  const handledIndexes = new Set<number>();
+  const finalColumns: ReportColumn[] = [];
+  const finalIndexes: number[] = [];
+
+  for (const config of configuredColumns) {
+    const field = templateFields.find(item => item.id === config.id);
+    const expectedLabel = String(field?.label || '').trim().toLocaleLowerCase();
+    // Prefer the report's real field label over generic col_0 ids. This matters
+    // for dynamic receipt reports where extra fee-head columns are inserted.
+    let sourceIndex = expectedLabel
+      ? originalColumns.findIndex(column => String(column.header || '').trim().toLocaleLowerCase() === expectedLabel)
+      : -1;
+    if (sourceIndex < 0 && expectedLabel) {
+      const byPosition = configuredColumns.findIndex(item => item.id === config.id);
+      if (byPosition >= 0 && String(originalColumns[byPosition]?.header || '').trim().toLocaleLowerCase() === expectedLabel) {
+        sourceIndex = byPosition;
+      }
+    }
+    if (sourceIndex < 0 && !field) {
+      sourceIndex = originalColumns.findIndex(column => column.id === config.id);
+    }
+    if (sourceIndex < 0 || handledIndexes.has(sourceIndex)) continue;
+    handledIndexes.add(sourceIndex);
+    if (!config.visible) continue;
+    finalIndexes.push(sourceIndex);
+    finalColumns.push({
+      ...originalColumns[sourceIndex],
+      header: config.customHeader || originalColumns[sourceIndex].header,
+      align: config.align || originalColumns[sourceIndex].align,
+      width: config.width || originalColumns[sourceIndex].width,
+      type: config.type === 'badge' ? 'text' : (config.type || originalColumns[sourceIndex].type),
+    });
+  }
+
+  // Preserve live columns that do not exist in the static template, e.g. newly
+  // encountered fee heads or payment modes in the Receipt Report.
+  originalColumns.forEach((column, index) => {
+    if (handledIndexes.has(index)) return;
+    finalIndexes.push(index);
+    finalColumns.push(column);
+  });
+
+  if (finalColumns.length) {
+    const reorderRow = (row: any) => Array.isArray(row)
+      ? finalIndexes.map(index => row[index])
+      : Object.fromEntries(finalColumns.map((column, index) => [column.id, row?.[originalColumns[finalIndexes[index]]?.id]]));
+    payload.tableData.columns = finalColumns;
+    payload.tableData.rows = payload.tableData.rows.map(reorderRow);
+    if (Array.isArray(payload.tableData.totalsRow)) {
+      payload.tableData.totalsRow = finalIndexes.map(index => (payload.tableData.totalsRow as any[])[index]);
+    } else if (payload.tableData.totalsRow) {
+      const totals = payload.tableData.totalsRow as Record<string, any>;
+      payload.tableData.totalsRow = Object.fromEntries(finalColumns.map((column, index) => [column.id, totals[originalColumns[finalIndexes[index]]?.id]]));
+    }
+  }
+
+  const pdf = template.pdf;
+  const excel = template.excel;
+  if (format === 'pdf') {
+    payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
+    payload.metadata.pdfCustomization = {
+    paperSize: pdf.paperSize,
+    marginTop: pdf.marginTop, marginBottom: pdf.marginBottom,
+    marginLeft: pdf.marginLeft, marginRight: pdf.marginRight,
+    showHeader: pdf.showHeader, showFooter: pdf.showFooter,
+    showPageNumber: pdf.showPageNumber, pageNumberFormat: pdf.pageNumberFormat,
+    customHeaderText: pdf.customHeaderText, customFooterText: pdf.customFooterText,
+    confidentialityNotice: pdf.confidentialityNotice,
+    schoolName: pdf.schoolName, address: pdf.address, phone: pdf.phone, email: pdf.email,
+    headerBgColor: pdf.headerBgColor, headerTextColor: pdf.headerTextColor, headerAccentColor: pdf.headerAccentColor,
+    showReportingPeriod: pdf.showReportingPeriod, showGeneratedDate: pdf.showGeneratedDate,
+    fontSize: pdf.fontSize, headerFontSize: pdf.headerFontSize, rowHeight: pdf.rowHeight,
+    tableHeaderBgColor: pdf.tableHeaderBgColor, tableHeaderTextColor: pdf.tableHeaderTextColor,
+    tableBorderColor: pdf.tableBorderColor, tableBorderWidth: pdf.tableBorderWidth,
+    zebraStriping: pdf.zebraStriping, zebraColor: pdf.zebraColor,
+    showGrandTotals: pdf.showGrandTotals, totalsBgColor: pdf.totalsBgColor,
+    totalsTextColor: pdf.totalsTextColor, hideZeroBalance: template.hideZeroBalance,
+    };
+  } else {
+    payload.metadata.excelCustomization = {
+      sheetName: excel.sheetName,
+    freezePanes: excel.freezePanes,
+    enableFilters: excel.enableFilters,
+    showTotalsRow: excel.showTotalsRow,
+    includeSummarySheet: excel.includeSummarySheet,
+    headerBgColor: excel.headerBgColor,
+    headerTextColor: excel.headerTextColor,
+    workbookTitle: excel.workbookTitle,
+    workbookAuthor: excel.workbookAuthor,
+    printOrientation: excel.printOrientation,
+    paperSize: excel.paperSize,
+    };
+    if (excel.showTotalsRow === false) payload.tableData.totalsRow = undefined;
+  }
+  if (format === 'pdf') {
+    if (pdf.watermarkText) payload.metadata.watermarkText = pdf.watermarkText;
+    if (pdf.signatories?.length) payload.metadata.signatories = pdf.signatories
+      .filter(sig => sig.showSignatureLine !== false)
+      .map(sig => ({ title: sig.title, name: sig.name, designation: sig.designation }));
+  }
+
+  if (template.hideZeroBalance) {
+    const balanceIndexes = payload.tableData.columns
+      .map((column, index) => ({ column, index }))
+      .filter(({ column }) => /balance|outstanding|dues balance|balance due/i.test(column.header))
+      .map(({ index }) => index);
+    if (balanceIndexes.length) {
+      payload.tableData.rows = payload.tableData.rows.filter(row => {
+        const values = Array.isArray(row) ? row : payload.tableData.columns.map(column => (row as Record<string, any>)?.[column.id]);
+        return balanceIndexes.some(index => {
+          const raw = values[index];
+          const numeric = typeof raw === 'number' ? raw : Number(String(raw ?? '').replace(/[^0-9.-]/g, ''));
+          return Number.isFinite(numeric) && Math.abs(numeric) >= 0.005;
+        });
+      });
+    }
+  }
+}
+
+// Export formatted Excel (.xlsx) using the active branch's Report Designer template.
+export async function exportReportToExcel(
+  reportData: FeeReportData,
+  branchName: string,
+  session: string,
+  branchId?: string
+) {
   const payload = buildFeeReportPayload(reportData, branchName, session);
+  const reportId = FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory];
+  if (reportId) {
+    try {
+      const template = await getReportTemplate(reportId, branchId || 'global');
+      applyFeeReportTemplate(payload, template, 'excel');
+    } catch (error) {
+      console.warn('Fee Hub Excel customization could not be loaded; using standard report styling.', error);
+    }
+  }
   downloadExcelReport(payload);
 }
 
-// Export formatted PDF with QR Code and SGPC Banner using universal standard
+// Export formatted PDF with QR Code and the same active Report Designer template.
 export async function exportReportToPdf(
   reportData: FeeReportData,
   branchName: string,
@@ -636,61 +930,11 @@ export async function exportReportToPdf(
   branchId?: string
 ) {
   const payload = buildFeeReportPayload(reportData, branchName, session);
-  // Fee Hub uses the shared PDF builder directly, so explicitly pass through the
-  // same branch-scoped School Customization template used by the central report context.
-  const reportDef = findReportDefinitionByTitle(reportData.title);
-  const templateReportId = FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory] || reportDef?.id;
-  if (templateReportId) {
+  const reportId = FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory];
+  if (reportId) {
     try {
-      const template = await getReportTemplate(templateReportId, branchId || 'global');
-      if (template) {
-        const pdf = template.pdf;
-        payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
-        payload.metadata.pdfCustomization = {
-          paperSize: pdf.paperSize,
-          marginTop: pdf.marginTop, marginBottom: pdf.marginBottom,
-          marginLeft: pdf.marginLeft, marginRight: pdf.marginRight,
-          showHeader: pdf.showHeader, showFooter: pdf.showFooter,
-          showPageNumber: pdf.showPageNumber, pageNumberFormat: pdf.pageNumberFormat,
-          customHeaderText: pdf.customHeaderText, customFooterText: pdf.customFooterText,
-          confidentialityNotice: pdf.confidentialityNotice,
-          schoolName: pdf.schoolName, address: pdf.address, phone: pdf.phone, email: pdf.email,
-          headerBgColor: pdf.headerBgColor, headerTextColor: pdf.headerTextColor, headerAccentColor: pdf.headerAccentColor,
-          showReportingPeriod: pdf.showReportingPeriod, showGeneratedDate: pdf.showGeneratedDate,
-          fontSize: pdf.fontSize, headerFontSize: pdf.headerFontSize, rowHeight: pdf.rowHeight,
-          tableHeaderBgColor: pdf.tableHeaderBgColor, tableHeaderTextColor: pdf.tableHeaderTextColor,
-          tableBorderColor: pdf.tableBorderColor, tableBorderWidth: pdf.tableBorderWidth,
-          zebraStriping: pdf.zebraStriping, zebraColor: pdf.zebraColor,
-          showGrandTotals: pdf.showGrandTotals, totalsBgColor: pdf.totalsBgColor,
-          totalsTextColor: pdf.totalsTextColor,
-        };
-        if (pdf.watermarkText) payload.metadata.watermarkText = pdf.watermarkText;
-        if (pdf.signatories?.length) payload.metadata.signatories = pdf.signatories.map((sig) => ({
-          title: sig.title, name: sig.name, designation: sig.designation,
-        }));
-        const configuredColumns = [...pdf.columns].filter((column) => column.visible).sort((a, b) => a.order - b.order);
-        if (configuredColumns.length && payload.tableData.columns.length) {
-          const sourceColumns = payload.tableData.columns;
-          const allConfiguredColumns = [...pdf.columns].sort((a, b) => a.order - b.order);
-          const mappedColumns: ReportColumn[] = [];
-          for (const column of configuredColumns) {
-            const exact = sourceColumns.find((source) => source.id === column.id);
-            const configuredIndex = allConfiguredColumns.findIndex((item) => item.id === column.id);
-            const positional = configuredIndex >= 0 ? sourceColumns[configuredIndex] : undefined;
-            const source = exact || positional;
-            if (source) {
-              mappedColumns.push({
-                ...source,
-                header: column.customHeader || source.header,
-                align: column.align || source.align,
-                width: column.width || source.width,
-              });
-            }
-          }
-          if (mappedColumns.length) payload.tableData.columns = mappedColumns;
-        }
-        if (pdf.showGrandTotals === false) payload.tableData.totalsRow = undefined;
-      }
+      const template = await getReportTemplate(reportId, branchId || 'global');
+      applyFeeReportTemplate(payload, template, 'pdf');
     } catch (error) {
       console.warn('Fee Hub PDF customization could not be loaded; using standard report styling.', error);
     }

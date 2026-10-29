@@ -1696,6 +1696,163 @@ const BASE_REPORTS: ReportDefinition[] = [
   },
 ];
 
+// Every Fee Hub report gets its own Report Designer definition/template.
+// This keeps PDF and Excel settings independent per report and ensures newly
+// surfaced Fee Hub reports are customizable without sharing another report's layout.
+type FeeHubTemplateColumn = { label: string; type?: ReportDefinition['fields'][number]['type']; summarize?: boolean };
+type FeeHubTemplateSpec = { id: string; title: string; description: string; columns: FeeHubTemplateColumn[] };
+
+const FEE_HUB_TEMPLATE_SPECS: FeeHubTemplateSpec[] = [
+  { id: 'sgpc-comparative-2025-26', title: 'Overall Fee Report', description: 'Overall demand, collection, outstanding and recovery by class and section.', columns: [
+    { label: 'Class', type: 'text' }, { label: 'Section', type: 'text' }, { label: 'Enrolled Strength', type: 'number', summarize: true }, { label: 'Expected Amount', type: 'currency', summarize: true }, { label: 'Collected Amount', type: 'currency', summarize: true }, { label: 'Balance Amount', type: 'currency', summarize: true }, { label: 'Recovery Rate', type: 'percentage' },
+  ]},
+  { id: 'sgpc-session-2024-25', title: 'General Fee Report', description: 'Student-wise demand, payment and latest receipt details.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Parent Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Fee Demand', type: 'currency', summarize: true }, { label: 'Paid Amount', type: 'currency', summarize: true }, { label: 'Outstanding Balance', type: 'currency', summarize: true }, { label: 'Latest Receipt Date', type: 'date' }, { label: 'Receipt No.', type: 'text' }, { label: 'Payment Mode', type: 'text' },
+  ]},
+  { id: 'classwise-summary', title: 'Class-Wise Fee Summary & Recovery Matrix', description: 'Class and section level demand, collections, balances and recovery.', columns: [
+    { label: 'Class', type: 'text' }, { label: 'Section', type: 'text' }, { label: 'Enrolled Strength', type: 'number', summarize: true }, { label: 'Expected Amount', type: 'currency', summarize: true }, { label: 'Collected Amount', type: 'currency', summarize: true }, { label: 'Balance Amount', type: 'currency', summarize: true }, { label: 'Recovery Rate', type: 'percentage' },
+  ]},
+  { id: 'student-register', title: 'Student Fee Register & Collection Log', description: 'Student fee demand and receipt register with latest transaction details.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Parent Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Fee Demand', type: 'currency', summarize: true }, { label: 'Paid Amount', type: 'currency', summarize: true }, { label: 'Outstanding Balance', type: 'currency', summarize: true }, { label: 'Latest Receipt Date', type: 'date' }, { label: 'Receipt No.', type: 'text' }, { label: 'Payment Mode', type: 'text' },
+  ]},
+  { id: 'paid-unpaid', title: 'Paid / Unpaid & Monthly Fee Matrix', description: 'Student-wise payment status, paid amounts and pending dues.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Parent Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Contact', type: 'text' }, { label: 'Fee Demand', type: 'currency', summarize: true }, { label: 'Paid Amount', type: 'currency', summarize: true }, { label: 'Dues Balance', type: 'currency', summarize: true }, { label: 'Status', type: 'badge' },
+  ]},
+  { id: 'headwise-collection', title: 'Head-Wise Collection & Split Matrix', description: 'Configured demand, collected amount and balance by fee head.', columns: [
+    { label: 'Fee Head', type: 'text' }, { label: 'Configured Demand', type: 'currency', summarize: true }, { label: 'Collected Receipts', type: 'currency', summarize: true }, { label: 'Estimated Balance', type: 'currency', summarize: true }, { label: 'Recovery Rate', type: 'percentage' },
+  ]},
+  { id: 'discount-register', title: 'Discount & Fee Concession Register', description: 'Student discounts and concessions calculated from current student fee settings.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Parent Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Concession Category', type: 'text' }, { label: 'Gross Fee', type: 'currency', summarize: true }, { label: 'Discount Amount', type: 'currency', summarize: true }, { label: 'Net Demand', type: 'currency', summarize: true }, { label: 'Approval Reference', type: 'text' },
+  ]},
+  { id: 'cheque-list', title: 'Cheque Clearance & Reversal Register', description: 'Cheque receipt records with bank and clearance status where recorded.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Date', type: 'date' }, { label: 'Receipt No.', type: 'text' }, { label: 'Student ID', type: 'text' }, { label: 'Payment Mode', type: 'text' }, { label: 'Amount', type: 'currency', summarize: true },
+  ]},
+  { id: 'transport-audit', title: 'Transport Fee & Vehicle Route Audit', description: 'Transport enrollment, route details, charges and recorded payments.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Bus Route', type: 'text' }, { label: 'Bus Stop', type: 'text' }, { label: 'Monthly Charge', type: 'currency', summarize: true }, { label: 'Annual Estimate', type: 'currency', summarize: true }, { label: 'Receipts Recorded', type: 'currency', summarize: true },
+  ]},
+  { id: 'previous-dues', title: 'Current Outstanding Dues Register', description: 'Current demand, paid amount and balance by student.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Current Demand', type: 'currency', summarize: true }, { label: 'Paid Amount', type: 'currency', summarize: true }, { label: 'Current Balance', type: 'currency', summarize: true },
+  ]},
+  { id: 'receipt-report', title: 'Receipt Report', description: 'Receipt-level payment detail with dynamic fee-head and payment-mode columns.', columns: [
+    { label: 'Receipt No.', type: 'text' }, { label: 'Date', type: 'date' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Grand Total', type: 'currency', summarize: true },
+  ]},
+  { id: 'fee-activity', title: 'Fee Activity Audit Trail', description: 'Receipt-based activity log from live Fee Hub records; not a substitute for system audit events.', columns: [
+    { label: 'Date & Time', type: 'date' }, { label: 'Activity', type: 'text' }, { label: 'Receipt No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Payment Mode', type: 'text' }, { label: 'Amount', type: 'currency', summarize: true }, { label: 'Status', type: 'badge' }, { label: 'Reference', type: 'text' },
+  ]},
+  { id: 'student-fee-ledger', title: 'Individual Student Fee Ledger', description: 'Student-wise fee assessment and receipt history with a running balance.', columns: [
+    { label: 'Date', type: 'date' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Reference', type: 'text' }, { label: 'Particulars', type: 'text' }, { label: 'Fee Billed', type: 'currency', summarize: true }, { label: 'Fee Paid', type: 'currency', summarize: true }, { label: 'Running Balance', type: 'currency' },
+  ]},
+  { id: 'late-fee-register', title: 'Late Fee & Penalties Register', description: 'Fine amounts and waivers recorded on student fee profiles.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Fine Reason', type: 'text' }, { label: 'Fine Amount', type: 'currency', summarize: true }, { label: 'Waived Amount', type: 'currency', summarize: true }, { label: 'Net Fine', type: 'currency', summarize: true }, { label: 'Waiver Reason', type: 'text' }, { label: 'Status', type: 'badge' },
+  ]},
+  { id: 'fee-refunds-adjustments', title: 'Fee Refunds & Adjustments Report', description: 'Cancelled receipt review; a cancelled receipt is not treated as proof that a refund was paid.', columns: [
+    { label: 'Date', type: 'date' }, { label: 'Receipt No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Cancelled Receipt Amount', type: 'currency', summarize: true }, { label: 'Payment Mode', type: 'text' }, { label: 'Status / Verification', type: 'text' }, { label: 'Reference', type: 'text' },
+  ]},
+  { id: 'monthly-collection-trends', title: 'Monthly Fee Collection Trends', description: 'Month-by-month fee collections grouped by recorded payment mode.', columns: [
+    { label: 'Month', type: 'text' }, { label: 'Cash Collection', type: 'currency', summarize: true }, { label: 'UPI / Online Collection', type: 'currency', summarize: true }, { label: 'Bank / Cheque / Card Collection', type: 'currency', summarize: true }, { label: 'Total Collection', type: 'currency', summarize: true }, { label: 'Receipt Count', type: 'number', summarize: true },
+  ]},
+  { id: 'scholarships-concessions', title: 'Fee Concessions & Scholarships Report', description: 'Student concession settings and recorded scholarship indicators; approval details and scholarship amounts are shown only when recorded.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Concession / Scholarship', type: 'text' }, { label: 'Gross Fee', type: 'currency', summarize: true }, { label: 'Discount Amount', type: 'currency', summarize: true }, { label: 'Net Fee After Recorded Discount', type: 'currency', summarize: true }, { label: 'Scholarship Indicator', type: 'text' }, { label: 'Approval Reference', type: 'text' },
+  ]},
+];
+
+function createFeeHubReportDefinition(spec: FeeHubTemplateSpec): ReportDefinition {
+  const fields = spec.columns.map((column, index) => ({
+    id: `col_${index}`,
+    label: column.label,
+    type: column.type || 'text',
+    defaultVisible: true,
+    defaultWidth: /name|particulars|reason|reference/i.test(column.label) ? 24 : /amount|fee|balance|paid|demand|fine|total|billed/i.test(column.label) ? 16 : 14,
+    defaultAlign: column.type === 'currency' || column.type === 'number' ? 'right' as const : column.type === 'date' || column.type === 'badge' ? 'center' as const : 'left' as const,
+    isSortable: true,
+    isFilterable: true,
+    isSummarizable: Boolean(column.summarize),
+  }));
+  const sampleData = [Object.fromEntries(fields.map((field) => [field.id, field.type === 'currency' || field.type === 'number' ? 0 : field.type === 'date' ? '2026-04-01' : field.type === 'badge' ? 'Recorded' : 'Preview']))];
+  return {
+    id: `fee_hub_${spec.id}`,
+    moduleId: 'fee_management',
+    moduleName: 'Fee Management',
+    modulePunjabi: 'ਫੀਸ ਪ੍ਰਬੰਧਨ',
+    title: spec.title,
+    punjabiTitle: spec.title,
+    category: 'Fee Hub Reports',
+    description: spec.description,
+    fields,
+    supportedFormats: ['excel', 'pdf'],
+    sampleData,
+    supportedFilters: ['dateRange', 'class', 'section', 'paymentMode', 'status'],
+  };
+}
+
+BASE_REPORTS.push(...FEE_HUB_TEMPLATE_SPECS.map(createFeeHubReportDefinition));
+
+const ADDITIONAL_OPERATIONAL_REPORTS: ReportDefinition[] = [
+  {
+    id: 'tax_compliance_register', moduleId: 'admin_audit', moduleName: 'Administration & Audit', modulePunjabi: '',
+    title: 'GST, TDS & Tax Compliance Register', category: 'Statutory Compliance',
+    description: 'Live purchase invoice, GST, TDS and tax compliance register.',
+    fields: [
+      { id: 'date', label: 'Bill Date', type: 'date', defaultVisible: true, defaultWidth: 14 },
+      { id: 'invoiceNo', label: 'Invoice No.', type: 'text', defaultVisible: true, defaultWidth: 18 },
+      { id: 'vendorName', label: 'Vendor Name', type: 'text', defaultVisible: true, defaultWidth: 24 },
+      { id: 'gstin', label: 'Vendor GSTIN', type: 'text', defaultVisible: true, defaultWidth: 18 },
+      { id: 'taxable', label: 'Taxable Value', type: 'currency', defaultVisible: true, defaultWidth: 16, isSummarizable: true },
+      { id: 'cgst', label: 'CGST', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'sgst', label: 'SGST', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'igst', label: 'IGST', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'cess', label: 'Cess', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'totalGst', label: 'Total GST', type: 'currency', defaultVisible: true, defaultWidth: 14, isSummarizable: true },
+      { id: 'tdsSection', label: 'TDS Section', type: 'text', defaultVisible: true, defaultWidth: 14 },
+      { id: 'tdsRate', label: 'TDS Rate', type: 'percentage', defaultVisible: true, defaultWidth: 10 },
+      { id: 'tdsAmount', label: 'TDS Amount', type: 'currency', defaultVisible: true, defaultWidth: 14, isSummarizable: true },
+      { id: 'gross', label: 'Gross Total', type: 'currency', defaultVisible: true, defaultWidth: 16, isSummarizable: true },
+      { id: 'status', label: 'Status', type: 'text', defaultVisible: true, defaultWidth: 14 },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+  {
+    id: 'party_advance_expense_ledger', moduleId: 'accounting', moduleName: 'Accounting', modulePunjabi: '',
+    title: 'Party Advance & Expense Ledger', category: 'Financial Ledger',
+    description: 'Live party-wise advance, utilization and closing balance summary.',
+    fields: [
+      { id: 'partyName', label: 'Party / Staff Name', type: 'text', defaultVisible: true, defaultWidth: 26 },
+      { id: 'type', label: 'Entity Type', type: 'text', defaultVisible: true, defaultWidth: 16 },
+      { id: 'advance', label: 'Total Advance', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'utilized', label: 'Total Utilized', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'balance', label: 'Closing Balance', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+  {
+    id: 'employee_master_list', moduleId: 'staff_hr', moduleName: 'Staff & HR', modulePunjabi: '',
+    title: 'Institutional Staff List', category: 'Staff Register',
+    description: 'Live employee directory with staff details and active filters.',
+    fields: [
+      { id: 'srNo', label: 'Serial No.', type: 'number', defaultVisible: true, defaultWidth: 10 },
+      { id: 'name', label: 'Employee Name', type: 'text', defaultVisible: true, defaultWidth: 28 },
+      { id: 'designation', label: 'Designation', type: 'text', defaultVisible: true, defaultWidth: 22 },
+      { id: 'contractType', label: 'Contract Type', type: 'text', defaultVisible: true, defaultWidth: 20 },
+      { id: 'amount', label: 'Basic / Amount', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+  {
+    id: 'budget_line_summary', moduleId: 'budget_management', moduleName: 'Budget Management', modulePunjabi: '',
+    title: 'Budget Line Summary', category: 'Budget',
+    description: 'Live budget allocation and utilization summary.',
+    fields: [
+      { id: 'budgetHead', label: 'Budget Head', type: 'text', defaultVisible: true, defaultWidth: 26 },
+      { id: 'allocated', label: 'Allocated', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'spent', label: 'Spent', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'balance', label: 'Balance', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+];
+
+BASE_REPORTS.push(...ADDITIONAL_OPERATIONAL_REPORTS);
+
 // Dynamic In-Memory Registry (auto-extensible)
 export const REPORT_REGISTRY: ReportDefinition[] = BASE_REPORTS;
 

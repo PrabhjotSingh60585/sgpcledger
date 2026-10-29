@@ -39,9 +39,29 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
   const safePrimaryName = sanitizeSheetName(custom?.sheetName || metadata.title || 'Report');
   XLSX.utils.book_append_sheet(wb, primarySheet, safePrimaryName);
 
+  // Apply Report Designer workbook metadata and print layout settings.
+  wb.Props = {
+    Title: custom?.workbookTitle || metadata.title,
+    Subject: metadata.subtitle || metadata.category || 'SGPC Institutional Report',
+    Author: custom?.workbookAuthor || metadata.branchName || 'SGPC Institutional Reporting Desk',
+    CreatedDate: new Date(),
+  };
+  const paperSizeCodes: Record<string, number> = { Letter: 1, Legal: 5, A4: 9 };
+  (primarySheet as any)['!pageSetup'] = {
+    orientation: custom?.printOrientation || (payload.orientation === 'landscape' ? 'landscape' : 'portrait'),
+    paperSize: paperSizeCodes[custom?.paperSize || 'A4'] || 9,
+  };
+  if (custom?.freezePanes !== false) {
+    const frozenRows = 5 + (metadata.kpis?.length ? 4 : 0);
+    (primarySheet as any)['!freeze'] = {
+      xSplit: '0', ySplit: String(frozenRows), topLeftCell: `A${frozenRows + 1}`,
+      activePane: 'bottomLeft', state: 'frozen',
+    };
+  }
+
   // 2. Build Additional Sheets if provided (e.g. Summary, Reconciliation, Transactions)
   if (custom?.includeSummarySheet && (!additionalSheets || additionalSheets.length === 0)) {
-    const summary = createWorksheet({ name: 'Summary', title: `${metadata.title} Summary`, metadata: { 'School Name': metadata.branchName || '', 'Reporting Period': metadata.sessionOrPeriod || '', 'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN') }, columns: tableData.columns, rows: tableData.rows, totalsRow: tableData.totalsRow, kpis: metadata.kpis, freezeHeader: custom.freezePanes, enableFilters: custom.enableFilters });
+    const summary = createWorksheet({ name: 'Summary', title: `${metadata.title} Summary`, metadata: { 'School Name': metadata.branchName || '', 'Reporting Period': metadata.sessionOrPeriod || '', 'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN') }, columns: tableData.columns, rows: tableData.rows, totalsRow: custom.showTotalsRow === false ? undefined : tableData.totalsRow, kpis: metadata.kpis, freezeHeader: custom.freezePanes, enableFilters: custom.enableFilters });
     XLSX.utils.book_append_sheet(wb, summary, sanitizeSheetName('Summary'));
   }
 
