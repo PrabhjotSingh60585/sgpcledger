@@ -1269,6 +1269,20 @@ export function ReportDesignerClient({
             {/* TAB 1: PDF Table Columns */}
             {activeFormatTab === 'pdf' && (
               <div className="space-y-4">
+                <div className="flex items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="hideZeroBalance" className="text-xs font-bold">Hide zero-balance rows in financial reports</Label>
+                    <p className="text-[11px] text-muted-foreground">When enabled, PDF and Excel exports omit rows whose balance-type columns are all zero. This setting is saved with this report template.</p>
+                  </div>
+                  <Switch
+                    id="hideZeroBalance"
+                    checked={Boolean(template.hideZeroBalance)}
+                    onCheckedChange={(checked) => {
+                      setTemplate({ ...template, hideZeroBalance: checked });
+                      setIsDirty(true);
+                    }}
+                  />
+                </div>
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
