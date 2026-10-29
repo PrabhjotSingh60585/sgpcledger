@@ -85,14 +85,14 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   // 2. Draw Institutional Header Banner
   const headerHeight = custom?.showHeader === false ? 0 : 72;
   if (custom?.showHeader !== false) {
-    doc.setFillColor(...hexToRgb(custom?.tableHeaderBgColor || '#1e3a8a', REPORT_THEME.colors.headerBg));
+    doc.setFillColor(...hexToRgb(custom?.headerBgColor || '#1e3a8a', REPORT_THEME.colors.headerBg));
     doc.rect(0, 0, pageWidth, headerHeight, 'F');
-    doc.setFillColor(...hexToRgb(custom?.tableHeaderTextColor || '#ffffff', REPORT_THEME.colors.goldAccent));
+    doc.setFillColor(...hexToRgb(custom?.headerAccentColor || '#f59e0b', REPORT_THEME.colors.goldAccent));
     doc.rect(0, headerHeight, pageWidth, 3.5, 'F');
   }
 
   // Institution & Header typography
-  doc.setTextColor(...REPORT_THEME.colors.headerText);
+  doc.setTextColor(...hexToRgb(custom?.headerTextColor || '#ffffff', REPORT_THEME.colors.headerText));
   doc.setFontSize(custom?.headerFontSize || 8.5);
   doc.setFont('helvetica', 'bold');
   if (custom?.showHeader !== false) doc.text(institutionName, marginLeft, 20);
@@ -139,7 +139,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   doc.text(`DATE: ${dateStr}`, pageWidth - (qrDataUrl ? 80 : 40), 32, { align: 'right' });
 
   // 3. Subheader Title & KPI Cards
-  let currentY = headerHeight + 20;
+  let currentY = Math.max(0, Number(custom?.marginTop) || 0) + headerHeight + 20;
 
   doc.setTextColor(...REPORT_THEME.colors.textPrimary);
   doc.setFontSize(12);
