@@ -28,7 +28,7 @@ import {
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
-import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -40,6 +40,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export default function TaxComplianceReportsPage() {
   const { purchaseOrders, parties, branches, currentUserProfile, currentUserRole, currentBranchId } = useData();
   const { toast } = useToast();
+  const { exportPdf, exportExcel } = useReportContext();
 
   const [activeTab, setActiveTab] = React.useState('purchase-register');
   const [vendorFilter, setVendorFilter] = React.useState('all');
@@ -220,7 +221,7 @@ export default function TaxComplianceReportsPage() {
       orientation: 'landscape',
     };
 
-    downloadExcelReport(payload);
+    await exportExcel(payload);
     toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded in standard Excel.' });
   };
 
@@ -312,7 +313,7 @@ export default function TaxComplianceReportsPage() {
         orientation: 'landscape',
       };
 
-      await downloadPdfReport(payload);
+      await exportPdf(payload);
       toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded in official PDF.' });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
