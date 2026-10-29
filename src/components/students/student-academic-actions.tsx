@@ -140,7 +140,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CERTIFICATES.map(cert=><div key={cert.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="text-sm font-bold">{cert.title}</p><p className="text-xs text-slate-500">{cert.description}</p></div><Button size="sm" variant="outline" onClick={()=>download(cert.id)} className="shrink-0"><Download className="mr-1.5 h-3.5 w-3.5"/>PDF</Button></div>)}</div>
         <div className="flex flex-wrap gap-2 border-t pt-3">
           <Button type="button" variant="outline" size="sm" onClick={() => window.open('/dashboard/student-ranking?tab=sotm', '_blank', 'noopener,noreferrer')}><Award className="mr-2 h-4 w-4" />Student of the Month & Rankings</Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => window.open('/dashboard/report-designer', '_blank', 'noopener,noreferrer')}><FileSpreadsheet className="mr-2 h-4 w-4" />Reports Designer</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => window.open('/dashboard/school-customization', '_blank', 'noopener,noreferrer')}><FileSpreadsheet className="mr-2 h-4 w-4" />Reports Designer</Button>
         </div>
         <p className="text-xs text-amber-700">Transfer and character certificates are draft templates. Verify official details and obtain authorization before issuing.</p>
       </CardContent>
