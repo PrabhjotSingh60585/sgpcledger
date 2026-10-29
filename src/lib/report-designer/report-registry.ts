@@ -1787,6 +1787,72 @@ function createFeeHubReportDefinition(spec: FeeHubTemplateSpec): ReportDefinitio
 
 BASE_REPORTS.push(...FEE_HUB_TEMPLATE_SPECS.map(createFeeHubReportDefinition));
 
+const ADDITIONAL_OPERATIONAL_REPORTS: ReportDefinition[] = [
+  {
+    id: 'tax_compliance_register', moduleId: 'admin_audit', moduleName: 'Administration & Audit', modulePunjabi: '',
+    title: 'GST, TDS & Tax Compliance Register', category: 'Statutory Compliance',
+    description: 'Live purchase invoice, GST, TDS and tax compliance register.',
+    fields: [
+      { id: 'date', label: 'Bill Date', type: 'date', defaultVisible: true, defaultWidth: 14 },
+      { id: 'invoiceNo', label: 'Invoice No.', type: 'text', defaultVisible: true, defaultWidth: 18 },
+      { id: 'vendorName', label: 'Vendor Name', type: 'text', defaultVisible: true, defaultWidth: 24 },
+      { id: 'gstin', label: 'Vendor GSTIN', type: 'text', defaultVisible: true, defaultWidth: 18 },
+      { id: 'taxable', label: 'Taxable Value', type: 'currency', defaultVisible: true, defaultWidth: 16, isSummarizable: true },
+      { id: 'cgst', label: 'CGST', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'sgst', label: 'SGST', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'igst', label: 'IGST', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'cess', label: 'Cess', type: 'currency', defaultVisible: true, defaultWidth: 12, isSummarizable: true },
+      { id: 'totalGst', label: 'Total GST', type: 'currency', defaultVisible: true, defaultWidth: 14, isSummarizable: true },
+      { id: 'tdsSection', label: 'TDS Section', type: 'text', defaultVisible: true, defaultWidth: 14 },
+      { id: 'tdsRate', label: 'TDS Rate', type: 'percentage', defaultVisible: true, defaultWidth: 10 },
+      { id: 'tdsAmount', label: 'TDS Amount', type: 'currency', defaultVisible: true, defaultWidth: 14, isSummarizable: true },
+      { id: 'gross', label: 'Gross Total', type: 'currency', defaultVisible: true, defaultWidth: 16, isSummarizable: true },
+      { id: 'status', label: 'Status', type: 'text', defaultVisible: true, defaultWidth: 14 },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+  {
+    id: 'party_advance_expense_ledger', moduleId: 'accounting', moduleName: 'Accounting', modulePunjabi: '',
+    title: 'Party Advance & Expense Ledger', category: 'Financial Ledger',
+    description: 'Live party-wise advance, utilization and closing balance summary.',
+    fields: [
+      { id: 'partyName', label: 'Party / Staff Name', type: 'text', defaultVisible: true, defaultWidth: 26 },
+      { id: 'type', label: 'Entity Type', type: 'text', defaultVisible: true, defaultWidth: 16 },
+      { id: 'advance', label: 'Total Advance', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'utilized', label: 'Total Utilized', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'balance', label: 'Closing Balance', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+  {
+    id: 'employee_master_list', moduleId: 'staff_hr', moduleName: 'Staff & HR', modulePunjabi: '',
+    title: 'Institutional Staff List', category: 'Staff Register',
+    description: 'Live employee directory with staff details and active filters.',
+    fields: [
+      { id: 'name', label: 'Employee Name', type: 'text', defaultVisible: true, defaultWidth: 24 },
+      { id: 'designation', label: 'Designation', type: 'text', defaultVisible: true, defaultWidth: 18 },
+      { id: 'department', label: 'Department', type: 'text', defaultVisible: true, defaultWidth: 18 },
+      { id: 'phone', label: 'Phone', type: 'text', defaultVisible: true, defaultWidth: 16 },
+      { id: 'status', label: 'Status', type: 'text', defaultVisible: true, defaultWidth: 12 },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+  {
+    id: 'budget_line_summary', moduleId: 'budget_management', moduleName: 'Budget Management', modulePunjabi: '',
+    title: 'Budget Line Summary', category: 'Budget',
+    description: 'Live budget allocation and utilization summary.',
+    fields: [
+      { id: 'budgetHead', label: 'Budget Head', type: 'text', defaultVisible: true, defaultWidth: 26 },
+      { id: 'allocated', label: 'Allocated', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'spent', label: 'Spent', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+      { id: 'balance', label: 'Balance', type: 'currency', defaultVisible: true, defaultWidth: 18, isSummarizable: true },
+    ],
+    supportedFormats: ['pdf', 'excel'], sampleData: [],
+  },
+];
+
+BASE_REPORTS.push(...ADDITIONAL_OPERATIONAL_REPORTS);
+
 // Dynamic In-Memory Registry (auto-extensible)
 export const REPORT_REGISTRY: ReportDefinition[] = BASE_REPORTS;
 
