@@ -181,7 +181,10 @@ export default function AccountsHubPage() {
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const [selectedTag, setSelectedTag] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'overview' | 'audit' | 'tally_reconciliation' | 'modules'>('overview');
+  const [activeTab, setActiveTab] = useState<'account_overview' | 'overview' | 'audit' | 'tally_reconciliation' | 'modules'>('account_overview');
+  const [journalStartDate, setJournalStartDate] = useState('');
+  const [journalEndDate, setJournalEndDate] = useState('');
+  const [journalSearch, setJournalSearch] = useState('');
 
   const inr = (value: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -394,6 +397,26 @@ export default function AccountsHubPage() {
 
   const tags = ['ALL', 'Master Records', 'Daily Registers', 'Journal Entries', 'Financial Statements', 'Sync & Import', 'Reconciliation'];
 
+  // Dashboard filters are applied to posted server journals only; local drafts are never presented as posted financial activity.
+  const filteredServerJournals = useMemo(() => {
+    const needle = journalSearch.trim().toLowerCase();
+    return serverJournals
+      .filter((journal) => {
+        const date = String(journal.accountingDate || '').slice(0, 10);
+        if (journalStartDate && (!date || date < journalStartDate)) return false;
+        if (journalEndDate && (!date || date > journalEndDate)) return false;
+        if (needle && ![journal.id, journal.narration, journal.sourceModule, journal.sourceRecordId]
+          .some((value) => String(value || '').toLowerCase().includes(needle))) return false;
+        return true;
+      })
+      .sort((left, right) => String(right.accountingDate || '').localeCompare(String(left.accountingDate || '')));
+  }, [serverJournals, journalStartDate, journalEndDate, journalSearch]);
+
+  const filteredJournalTotals = useMemo(() => filteredServerJournals.reduce((totals, journal) => ({
+    debit: totals.debit + (Number(journal.totalDebit) || 0),
+    credit: totals.credit + (Number(journal.totalCredit) || 0),
+  }), { debit: 0, credit: 0 }), [filteredServerJournals]);
+
   return (
     <div className="space-y-6 pb-20 text-slate-900">
       {/* 1. TOP HERO WORKBENCH HEADER */}
@@ -419,10 +442,10 @@ export default function AccountsHubPage() {
 
             <div>
               <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
-                General Ledger & Accounts Desk
+                Account Management Centre
               </h1>
               <p className="mt-1 max-w-2xl text-xs md:text-sm text-slate-300">
-                Centralized double-entry accounting engine, live Trial Balance auditing, Tally reconciliation, and authoritative multi-branch ledger synchronization.
+                One professional workspace for account overview, posted journal activity, Tally reconciliation, financial reports and audit exceptions.
               </p>
             </div>
           </div>
@@ -573,6 +596,9 @@ export default function AccountsHubPage() {
       <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
           <TabsList className="h-11 rounded-2xl bg-slate-100 p-1">
+            <TabsTrigger value="account_overview" className="rounded-xl px-4 text-xs font-black data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm">
+              <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Account Overview
+            </TabsTrigger>
             <TabsTrigger value="overview" className="rounded-xl px-4 text-xs font-black data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm">
               <Layers className="mr-1.5 h-3.5 w-3.5" /> Accounting Modules
             </TabsTrigger>
@@ -596,7 +622,66 @@ export default function AccountsHubPage() {
           </div>
         </div>
 
-        {/* TAB 1: MODULES DIRECTORY */}
+        {/* TAB 1: ACCOUNT OVERVIEW */}
+        <TabsContent value="account_overview" className="space-y-6 focus:outline-none">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="pb-2"><CardDescription>Chart of Accounts</CardDescription><CardTitle className="text-2xl">{accounts.length}</CardTitle></CardHeader>
+              <CardContent className="pt-0"><Link className="text-xs font-bold text-indigo-600 hover:underline" href="/dashboard/accounts/chart-of-accounts">Open account register →</Link></CardContent>
+            </Card>
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="pb-2"><CardDescription>Posted Journal Entries</CardDescription><CardTitle className="text-2xl">{filteredServerJournals.length}</CardTitle></CardHeader>
+              <CardContent className="pt-0"><p className="text-xs text-slate-500">Server-posted records in selected period</p></CardContent>
+            </Card>
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="pb-2"><CardDescription>Posted Debit Total</CardDescription><CardTitle className="text-xl">{inr(filteredJournalTotals.debit)}</CardTitle></CardHeader>
+              <CardContent className="pt-0"><p className="text-xs text-slate-500">Filtered journal activity</p></CardContent>
+            </Card>
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="pb-2"><CardDescription>Posting Exceptions</CardDescription><CardTitle className={`text-2xl ${auditAnalysis.openExceptions.length ? 'text-amber-600' : 'text-emerald-600'}`}>{auditAnalysis.openExceptions.length}</CardTitle></CardHeader>
+              <CardContent className="pt-0"><Button variant="link" className="h-auto p-0 text-xs" onClick={() => setActiveTab('audit')}>Review audit exceptions →</Button></CardContent>
+            </Card>
+          </div>
+
+          <Card className="rounded-2xl border-slate-200 shadow-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-base"><SlidersHorizontal className="h-4 w-4" /> Account Activity Filters</CardTitle>
+              <CardDescription className="text-xs">Filter server-posted journal activity by accounting date and voucher narration/source. These filters do not alter accounting records.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+                <div className="space-y-1"><label htmlFor="journal-start-date" className="text-xs font-bold text-slate-600">From date</label><input id="journal-start-date" type="date" value={journalStartDate} onChange={(event) => setJournalStartDate(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></div>
+                <div className="space-y-1"><label htmlFor="journal-end-date" className="text-xs font-bold text-slate-600">To date</label><input id="journal-end-date" type="date" min={journalStartDate || undefined} value={journalEndDate} onChange={(event) => setJournalEndDate(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></div>
+                <div className="space-y-1 md:col-span-2"><label htmlFor="journal-search" className="text-xs font-bold text-slate-600">Search posted activity</label><input id="journal-search" type="search" placeholder="Narration, source module, voucher reference…" value={journalSearch} onChange={(event) => setJournalSearch(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                <p className="text-xs text-slate-500">Showing <strong>{filteredServerJournals.length}</strong> of {serverJournals.length} posted entries · Credit total: <strong>{inr(filteredJournalTotals.credit)}</strong></p>
+                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setJournalStartDate(''); setJournalEndDate(''); setJournalSearch(''); }}>Clear filters</Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="overflow-hidden rounded-2xl border-slate-200 shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b bg-slate-50/70">
+              <div><CardTitle className="text-base">Posted Journal Activity</CardTitle><CardDescription className="mt-1 text-xs">Select a record to open the accounting report workspace for detailed ledger review.</CardDescription></div>
+              <Link href="/dashboard/accounts/reports"><Button size="sm" variant="outline" className="rounded-xl">All financial reports <ArrowRight className="ml-1 h-3.5 w-3.5" /></Button></Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {filteredServerJournals.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">No posted journal entries match these filters. Clear filters or check the selected branch and accounting period.</div> : (
+                <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Accounting date</th><th className="px-4 py-3">Narration / source</th><th className="px-4 py-3">Reference</th><th className="px-4 py-3 text-right">Debit</th><th className="px-4 py-3 text-right">Credit</th><th className="px-4 py-3 text-right">Drill down</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredServerJournals.slice(0, 50).map((journal) => <tr key={journal.id} className="hover:bg-slate-50"><td className="whitespace-nowrap px-4 py-3 text-slate-600">{journal.accountingDate ? new Date(journal.accountingDate).toLocaleDateString('en-IN') : '—'}</td><td className="min-w-56 px-4 py-3"><div className="font-semibold text-slate-900">{journal.narration || journal.sourceModule || 'Journal entry'}</div><div className="mt-1 text-xs text-slate-500">{journal.sourceModule || 'Accounting'}{journal.lines?.length ? ` · ${journal.lines.length} lines` : ''}</div></td><td className="px-4 py-3 font-mono text-xs text-slate-600">{journal.sourceRecordId || journal.id}</td><td className="whitespace-nowrap px-4 py-3 text-right font-mono">{inr(Number(journal.totalDebit) || 0)}</td><td className="whitespace-nowrap px-4 py-3 text-right font-mono">{inr(Number(journal.totalCredit) || 0)}</td><td className="px-4 py-3 text-right"><Link href="/dashboard/accounts/reports#ledger-statement" className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline">View report <ArrowRight className="h-3 w-3" /></Link></td></tr>)}</tbody></table></div>
+              )}
+              {filteredServerJournals.length > 50 && <p className="border-t px-4 py-3 text-xs text-slate-500">Showing the latest 50 matching entries. Narrow the date range to inspect a smaller period.</p>}
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <Link href="/dashboard/accounts/income-expenditure"><Card className="h-full rounded-2xl transition hover:border-indigo-300 hover:shadow-md"><CardContent className="flex items-center gap-3 p-5"><TrendingUp className="h-8 w-8 text-emerald-600" /><div><p className="font-bold">Income & Expenditure</p><p className="text-xs text-slate-500">Review institution income and spending</p></div><ArrowRight className="ml-auto h-4 w-4" /></CardContent></Card></Link>
+            <Link href="/dashboard/accounts/reports"><Card className="h-full rounded-2xl transition hover:border-indigo-300 hover:shadow-md"><CardContent className="flex items-center gap-3 p-5"><Scale className="h-8 w-8 text-indigo-600" /><div><p className="font-bold">Trial Balance & Statements</p><p className="text-xs text-slate-500">Open statutory financial statements</p></div><ArrowRight className="ml-auto h-4 w-4" /></CardContent></Card></Link>
+            <Link href="/dashboard/accounts/tally-integration"><Card className="h-full rounded-2xl transition hover:border-indigo-300 hover:shadow-md"><CardContent className="flex items-center gap-3 p-5"><FileSpreadsheet className="h-8 w-8 text-orange-600" /><div><p className="font-bold">Tally Import & Mapping</p><p className="text-xs text-slate-500">Review imports and account mapping</p></div><ArrowRight className="ml-auto h-4 w-4" /></CardContent></Card></Link>
+          </div>
+        </TabsContent>
+
+        {/* TAB 2: MODULES DIRECTORY */}
         <TabsContent value="overview" className="space-y-6 focus:outline-none">
           {/* SEARCH & CATEGORY CHIPS */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
