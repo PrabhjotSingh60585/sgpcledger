@@ -5,7 +5,7 @@ import { generateQrDataUrl } from '@/lib/qr-code';
 import type { Student, StudentReceipt, ClassFee, FeeStructure } from '@/lib/types';
 import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
-import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
+import { findReportDefinitionByTitle, getReportDefinition } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 
 const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
@@ -712,11 +712,12 @@ export function buildFeeReportPayload(
 
 // Apply the branch-scoped Report Designer column order, visibility, labels and formatting
 // to the same live dataset used for both PDF and Excel exports.
-function applyFeeReportTemplate(payload: UniversalReportPayload, template: Awaited<ReturnType<typeof getReportTemplate>>) {
-  const reportDef = findReportDefinitionByTitle(payload.metadata.title);
+function applyFeeReportTemplate(payload: UniversalReportPayload, template: Awaited<ReturnType<typeof getReportTemplate>>, format: 'pdf' | 'excel') {
+  const reportDef = getReportDefinition(template.reportId) || findReportDefinitionByTitle(payload.metadata.title);
   const templateFields = reportDef?.fields || [];
   const originalColumns = [...payload.tableData.columns];
-  const configuredColumns = [...(template.pdf.columns || [])].sort((a, b) => a.order - b.order);
+  const sourceColumnSettings = format === 'pdf' ? template.pdf.columns : template.excel.columns;
+  const configuredColumns = [...(sourceColumnSettings || [])].sort((a, b) => a.order - b.order);
   const visibleConfigs = configuredColumns.filter(column => column.visible);
   const handledIndexes = new Set<number>();
   const finalColumns: ReportColumn[] = [];
@@ -775,8 +776,9 @@ function applyFeeReportTemplate(payload: UniversalReportPayload, template: Await
 
   const pdf = template.pdf;
   const excel = template.excel;
-  payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
-  payload.metadata.pdfCustomization = {
+  if (format === 'pdf') {
+    payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
+    payload.metadata.pdfCustomization = {
     paperSize: pdf.paperSize,
     marginTop: pdf.marginTop, marginBottom: pdf.marginBottom,
     marginLeft: pdf.marginLeft, marginRight: pdf.marginRight,
@@ -793,9 +795,10 @@ function applyFeeReportTemplate(payload: UniversalReportPayload, template: Await
     zebraStriping: pdf.zebraStriping, zebraColor: pdf.zebraColor,
     showGrandTotals: pdf.showGrandTotals, totalsBgColor: pdf.totalsBgColor,
     totalsTextColor: pdf.totalsTextColor, hideZeroBalance: template.hideZeroBalance,
-  };
-  payload.metadata.excelCustomization = {
-    sheetName: excel.sheetName,
+    };
+  } else {
+    payload.metadata.excelCustomization = {
+      sheetName: excel.sheetName,
     freezePanes: excel.freezePanes,
     enableFilters: excel.enableFilters,
     showTotalsRow: excel.showTotalsRow,
@@ -806,12 +809,15 @@ function applyFeeReportTemplate(payload: UniversalReportPayload, template: Await
     workbookAuthor: excel.workbookAuthor,
     printOrientation: excel.printOrientation,
     paperSize: excel.paperSize,
-  };
-  if (pdf.watermarkText) payload.metadata.watermarkText = pdf.watermarkText;
-  if (pdf.signatories?.length) payload.metadata.signatories = pdf.signatories
-    .filter(sig => sig.showSignatureLine !== false)
-    .map(sig => ({ title: sig.title, name: sig.name, designation: sig.designation }));
-  if (pdf.showGrandTotals === false || excel.showTotalsRow === false) payload.tableData.totalsRow = undefined;
+    };
+    if (excel.showTotalsRow === false) payload.tableData.totalsRow = undefined;
+  }
+  if (format === 'pdf') {
+    if (pdf.watermarkText) payload.metadata.watermarkText = pdf.watermarkText;
+    if (pdf.signatories?.length) payload.metadata.signatories = pdf.signatories
+      .filter(sig => sig.showSignatureLine !== false)
+      .map(sig => ({ title: sig.title, name: sig.name, designation: sig.designation }));
+  }
 
   if (template.hideZeroBalance) {
     const balanceIndexes = payload.tableData.columns
@@ -843,7 +849,7 @@ export async function exportReportToExcel(
   if (reportId) {
     try {
       const template = await getReportTemplate(reportId, branchId || 'global');
-      applyFeeReportTemplate(payload, template);
+      applyFeeReportTemplate(payload, template, 'excel');
     } catch (error) {
       console.warn('Fee Hub Excel customization could not be loaded; using standard report styling.', error);
     }
@@ -864,7 +870,7 @@ export async function exportReportToPdf(
   if (reportId) {
     try {
       const template = await getReportTemplate(reportId, branchId || 'global');
-      applyFeeReportTemplate(payload, template);
+      applyFeeReportTemplate(payload, template, 'pdf');
     } catch (error) {
       console.warn('Fee Hub PDF customization could not be loaded; using standard report styling.', error);
     }
