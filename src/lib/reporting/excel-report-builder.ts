@@ -13,11 +13,12 @@ import {
 
 export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook {
   const { metadata, tableData, additionalSheets } = payload;
+  const custom = metadata.excelCustomization;
   const wb = XLSX.utils.book_new();
 
   // 1. Build Primary Worksheet
   const primarySheet = createWorksheet({
-    name: metadata.title,
+    name: custom?.sheetName || metadata.title,
     title: metadata.title,
     subtitle: metadata.subtitle,
     metadata: {
@@ -31,14 +32,19 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
     rows: tableData.rows,
     totalsRow: tableData.totalsRow,
     kpis: metadata.kpis,
-    freezeHeader: true,
-    enableFilters: true,
+    freezeHeader: custom?.freezePanes !== false,
+    enableFilters: custom?.enableFilters !== false,
   });
 
-  const safePrimaryName = sanitizeSheetName(metadata.title || 'Report');
+  const safePrimaryName = sanitizeSheetName(custom?.sheetName || metadata.title || 'Report');
   XLSX.utils.book_append_sheet(wb, primarySheet, safePrimaryName);
 
   // 2. Build Additional Sheets if provided (e.g. Summary, Reconciliation, Transactions)
+  if (custom?.includeSummarySheet && (!additionalSheets || additionalSheets.length === 0)) {
+    const summary = createWorksheet({ name: 'Summary', title: `${metadata.title} Summary`, metadata: { 'School Name': metadata.branchName || '', 'Reporting Period': metadata.sessionOrPeriod || '', 'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN') }, columns: tableData.columns, rows: tableData.rows, totalsRow: tableData.totalsRow, kpis: metadata.kpis, freezeHeader: custom.freezePanes, enableFilters: custom.enableFilters });
+    XLSX.utils.book_append_sheet(wb, summary, sanitizeSheetName('Summary'));
+  }
+
   if (additionalSheets && additionalSheets.length > 0) {
     additionalSheets.forEach((sheetDef, idx) => {
       const sheet = createWorksheet(sheetDef);
@@ -123,7 +129,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   });
 
   // 5. Totals Row
-  if (totalsRow) {
+  if (totalsRow || (title && title === metadata?.['Report Title'] && false)) {
     const totalRowValues: any[] = [];
     const isArrayTotals = Array.isArray(totalsRow);
     const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, any>);
