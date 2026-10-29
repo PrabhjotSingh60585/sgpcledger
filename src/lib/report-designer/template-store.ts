@@ -99,23 +99,20 @@ export async function saveReportTemplate(
     versionHistory: [historyEntry, ...(template.versionHistory || []).slice(0, 19)], // Keep last 20 revisions
   };
 
-  // 1. Write to local storage
+  // Persist to Firestore first when connected. Do not report success while the
+  // authoritative saved template remains stale on the server.
+  if (db) {
+    const docRef = doc(db, 'system_settings', `report_tpl_${bId}_${template.reportId}`);
+    await setDoc(docRef, updatedTemplate, { merge: true });
+  }
+
+  // Refresh the local cache only after the server save succeeds (or for offline-only use).
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(getLocalKey(template.reportId, bId), JSON.stringify(updatedTemplate));
     } catch (e) {
-      console.warn('Failed to save to localStorage:', e);
+      console.warn('Failed to refresh local report template cache:', e);
     }
-  }
-
-  // 2. Write to Firestore
-  try {
-    if (db) {
-      const docRef = doc(db, 'system_settings', `report_tpl_${bId}_${template.reportId}`);
-      await setDoc(docRef, updatedTemplate, { merge: true });
-    }
-  } catch (err) {
-    console.warn('Failed to persist template to Firestore:', err);
   }
 
   return updatedTemplate;
