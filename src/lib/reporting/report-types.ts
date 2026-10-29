@@ -52,6 +52,7 @@ export interface ReportMetadata {
     pageNumberFormat?: 'Page X of Y' | 'X / Y' | 'Page X';
     customHeaderText?: string; customFooterText?: string; confidentialityNotice?: string;
     schoolName?: string; address?: string; phone?: string; email?: string;
+    headerBgColor?: string; headerTextColor?: string; headerAccentColor?: string;
     showReportingPeriod?: boolean; showGeneratedDate?: boolean;
     fontSize?: number; headerFontSize?: number; rowHeight?: number;
     tableHeaderBgColor?: string; tableHeaderTextColor?: string; tableBorderColor?: string;
