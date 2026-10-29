@@ -52,7 +52,7 @@ async function runTests() {
 
   // Test 1B: Every Fee Hub report has its own independently editable PDF and Excel template.
   console.log('\\n--- TEST 1B: Fee Hub / Report Designer Parity ---');
-  const requiredFeeReports = ['student-fee-ledger', 'late-fee-register', 'fee-refunds-adjustments'];
+  const requiredFeeReports = ['student-fee-ledger', 'late-fee-register', 'fee-refunds-adjustments', 'monthly-collection-trends', 'scholarships-concessions'];
   for (const reportId of requiredFeeReports) {
     if (!FEE_REPORT_DEFINITIONS.some((report) => report.id === reportId)) {
       throw new Error(`Missing Fee Hub report: ${reportId}`);
