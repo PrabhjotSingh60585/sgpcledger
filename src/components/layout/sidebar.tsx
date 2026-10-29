@@ -655,7 +655,7 @@ export function AppSidebar() {
         { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
         {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ ਤੇ ਰੋਜ਼ਨਾਮਚਾ' : 'General Ledger & Accounts',
+          label: isPunjabi ? 'ਖਾਤਾ ਪ੍ਰਬੰਧਨ' : 'Account Management',
           icon: Building2,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           duty: 'canManageBankDetails',
