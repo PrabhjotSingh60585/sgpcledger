@@ -180,7 +180,7 @@ export default function SchoolCustomizationPage() {
       const updatedCount = await applyBrandingToAllTemplates(
         {
           schoolName: form.schoolName,
-          branchName: branchId,
+          branchName: form.schoolName,
           logoUrl: form.logoUrl,
           address: form.address,
           phone: form.phone,
