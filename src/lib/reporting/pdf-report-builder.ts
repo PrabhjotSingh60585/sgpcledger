@@ -31,13 +31,6 @@ function safePdfText(value: unknown): string {
     .trim();
 }
 
-function safePdfCell(value: any): any {
-  if (value && typeof value === 'object' && 'content' in value) {
-    return { ...value, content: safePdfText(value.content) };
-  }
-  return typeof value === 'string' ? safePdfText(value) : value;
-}
-
 function hexToRgb(hex: string, fallback: [number, number, number] = [30, 58, 138]): [number, number, number] {
   const clean = String(hex || '').replace('#', '').trim();
   const normalized = clean.length === 3 ? clean.split('').map((part) => part + part).join('') : clean;
