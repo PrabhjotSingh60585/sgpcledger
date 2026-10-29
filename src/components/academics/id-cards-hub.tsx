@@ -45,8 +45,6 @@ import {
   GraduationCap,
   ShieldCheck,
   Check,
-  Palette,
-  Layout,
   Trash2,
   Edit2,
   RefreshCw,
@@ -55,8 +53,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { GeneratedIdCard } from '@/lib/types';
-import { ThemeDesignStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
-import { TemplateLayoutStudio, AcademicTemplate } from './template-layout-studio';
+import { AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
 
 export function IdCardsHub() {
   const { currentUser, currentUserProfile, branches, students, employees } = useData();
@@ -71,8 +68,6 @@ export function IdCardsHub() {
   // Dialogs
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [isThemeOpen, setIsThemeOpen] = useState(false);
-  const [isTemplateOpen, setIsTemplateOpen] = useState(false);
   const [selectedForPrint, setSelectedForPrint] = useState<GeneratedIdCard | null>(null);
   const [editingCard, setEditingCard] = useState<GeneratedIdCard | null>(null);
 
@@ -445,10 +440,10 @@ export function IdCardsHub() {
           <div className="relative z-10 space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-black uppercase tracking-widest bg-white/10 backdrop-blur border border-white/20">
               <CreditCard className="h-3.5 w-3.5" style={{ color: activeTheme.accentColor }} />
-              <span>Smart Biometric Identification Studio</span>
+              <span>Smart Biometric Identification</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-              Student & Staff ID Card Studio
+              Student & Staff ID Cards
             </h1>
             <p className="text-xs md:text-sm text-white/80 max-w-2xl font-medium">
               Issue, manage, print, and verify smart plastic CR80 & NFC cards for enrolled students and active staff with zero hardcoded placeholders.
@@ -456,16 +451,6 @@ export function IdCardsHub() {
           </div>
 
           <div className="relative z-10 flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsThemeOpen(true)}
-              className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 backdrop-blur shadow-md"
-            >
-              <Palette className="h-4 w-4" style={{ color: activeTheme.accentColor }} />
-              Template Studio
-            </Button>
-
             <Button
               size="sm"
               onClick={() => setIsGenerateOpen(true)}
@@ -529,13 +514,6 @@ export function IdCardsHub() {
                 className="gap-2 rounded-xl font-bold text-xs h-10 bg-primary text-primary-foreground"
               >
                 <Plus className="h-4 w-4" /> Issue First ID Card
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setIsTemplateOpen(true)}
-                className="gap-2 rounded-xl font-bold text-xs h-10"
-              >
-                <Layout className="h-4 w-4" /> Configure Templates
               </Button>
             </div>
           </Card>
@@ -946,30 +924,6 @@ export function IdCardsHub() {
         </Dialog>
       )}
 
-      {/* Theme Studio Modal */}
-      <ThemeDesignStudio
-        isOpen={isThemeOpen}
-        onClose={() => setIsThemeOpen(false)}
-        moduleName="id_cards"
-        currentTheme={activeTheme}
-        onApplyTheme={setActiveTheme}
-      />
-
-      {/* Template Layout Studio */}
-      <TemplateLayoutStudio
-        open={isTemplateOpen}
-        isOpen={isTemplateOpen}
-        onOpenChange={setIsTemplateOpen}
-        onClose={() => setIsTemplateOpen(false)}
-        type="id_card"
-        templateType="id_card"
-        onSelectTemplate={(tpl) => {
-          toast({
-            title: 'Template Activated',
-            description: `Now using layout: ${tpl.name}`,
-          });
-        }}
-      />
     </div>
   );
 }

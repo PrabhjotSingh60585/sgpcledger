@@ -75,7 +75,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function ReportsHub() {
-    const { students, studentReceipts, classFees, feeStructures, currentUserProfile } = useData();
+    const { students, studentReceipts, classFees, feeStructures, currentUserProfile, currentBranchId } = useData();
 
     // Active Selection State
     const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('classwise-summary');
@@ -92,6 +92,7 @@ export function ReportsHub() {
     // QR Code State
     const [qrCodeDataUrl, setQrCodeDataUrl] = React.useState<string>('');
     const [isQrModalOpen, setIsQrModalOpen] = React.useState<boolean>(false);
+    const [downloadingPdfReportId, setDownloadingPdfReportId] = React.useState<FeeReportCategory | null>(null);
     
     // Uploaded Custom File State
     const [uploadedReportData, setUploadedReportData] = React.useState<FeeReportData | null>(null);
@@ -376,7 +377,38 @@ export function ReportsHub() {
             rows: filteredRows,
             stats: effectiveStats,
         };
-        await exportReportToPdf(activeData, branchName, selectedSession, qrCodeDataUrl);
+        await exportReportToPdf(activeData, branchName, selectedSession, undefined, currentBranchId || currentUserProfile?.branchId || 'global');
+    };
+
+    const handleQuickPdfDownload = async (reportId: FeeReportCategory) => {
+        setDownloadingPdfReportId(reportId);
+        try {
+            const reportSession = reportId === 'sgpc-comparative-2025-26'
+                ? '2025-2026'
+                : reportId === 'sgpc-session-2024-25'
+                    ? '2024-2025'
+                    : selectedSession;
+            const reportData = generateLiveDatabaseReport(
+                reportId,
+                students || [],
+                studentReceipts || [],
+                classFees || [],
+                feeStructures || [],
+                branchName,
+                reportSession
+            );
+            await exportReportToPdf(
+                reportData,
+                branchName,
+                reportSession,
+                undefined,
+                currentBranchId || currentUserProfile?.branchId || 'global'
+            );
+        } catch (error) {
+            console.error('Fee report PDF download failed:', error);
+        } finally {
+            setDownloadingPdfReportId(null);
+        }
     };
 
     const handlePrint = () => {
@@ -687,73 +719,75 @@ export function ReportsHub() {
                 </Card>
             </div>
 
-            {/* Report Catalog Selection Tabs (9 Core ERP Reports) */}
-            <div className="space-y-4">
-                <div className="flex items-center justify-between">
+            {/* Simple report card catalogue with a direct PDF action on every report */}
+            <section className="space-y-4" aria-labelledby="fee-report-catalog-title">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <h3 className="text-lg font-black tracking-tight text-slate-900">Institutional Fee Reports Catalog</h3>
-                        <p className="text-xs text-slate-500 font-medium">Reports are calculated from the selected source. Live reports use records currently available in Fee Hub.</p>
+                        <h3 id="fee-report-catalog-title" className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Choose a Fee Report</h3>
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Each report has its own card. Open it to view records, or download a QR-enabled PDF directly.</p>
                     </div>
-                    <Badge variant="outline" className="font-mono text-[10px] text-slate-500 border-slate-300">
-                        {FEE_REPORT_DEFINITIONS.length} Report formats
-                    </Badge>
+                    <Badge variant="outline" className="w-fit border-slate-300 text-xs">{FEE_REPORT_DEFINITIONS.length} reports available</Badge>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11 gap-2.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {FEE_REPORT_DEFINITIONS.map((def) => {
                         const isSelected = selectedReportId === def.id && dataSource !== 'uploaded';
                         const isOfficialSgpc = def.id.startsWith('sgpc-');
-
+                        const isDownloading = downloadingPdfReportId === def.id;
                         return (
-                            <button
-                                key={def.id}
-                                onClick={() => {
-                                    setSelectedReportId(def.id);
-                                    if (def.id === 'sgpc-comparative-2025-26') {
-                                        setSelectedSession('2025-2026');
-                                    } else if (def.id === 'sgpc-session-2024-25') {
-                                        setSelectedSession('2024-2025');
-                                    }
-                                    if (dataSource === 'uploaded') setDataSource('archive');
-                                }}
-                                className={cn(
-                                    "report-format-item p-3 rounded-xl border text-left transition-all duration-300 flex flex-col justify-between h-24 relative overflow-hidden group hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transform-none",
-                                    isSelected 
-                                        ? "bg-slate-900 text-white border-slate-900 shadow-lg scale-[1.03] ring-2 ring-amber-400/50" 
-                                        : isOfficialSgpc
-                                        ? "bg-gradient-to-br from-emerald-50/70 to-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 text-slate-800 hover:border-emerald-500 hover:shadow-sm"
-                                        : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 hover:border-amber-400 hover:shadow-xs"
-                                )}
-                            >
-                                <div>
-                                    <span className={cn(
-                                        "text-[8.5px] font-black uppercase tracking-wider block mb-1 truncate",
-                                        isSelected 
-                                            ? "text-amber-400" 
-                                            : isOfficialSgpc
-                                            ? "text-emerald-700 font-extrabold"
-                                            : "text-slate-400"
-                                    )}>
-                                        {def.badge}
-                                    </span>
-                                    <h4 className={cn(
-                                        "text-xs font-black leading-snug line-clamp-2",
-                                        isSelected ? "text-white" : isOfficialSgpc ? "text-emerald-950 dark:text-emerald-300 group-hover:text-emerald-600" : "text-slate-900 group-hover:text-amber-600"
-                                    )}>
-                                        {def.shortTitle}
-                                    </h4>
-                                </div>
-                                <span className={cn(
-                                    "text-[8.5px] font-mono truncate block opacity-75",
-                                    isSelected ? "text-slate-300" : isOfficialSgpc ? "text-emerald-700/80 font-bold" : "text-slate-500"
-                                )}>
-                                    {def.sourceFile}
-                                </span>
-                            </button>
+                            <Card key={def.id} className={cn(
+                                "group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900",
+                                isSelected ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-slate-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800"
+                            )}>
+                                <CardHeader className="pb-3">
+                                    <div className="mb-2 flex items-center justify-between gap-2">
+                                        <Badge variant="outline" className={cn("max-w-[75%] truncate text-[10px]", def.accentColor)}>{def.badge}</Badge>
+                                        {isSelected && <Badge className="bg-indigo-600 text-white">Selected</Badge>}
+                                    </div>
+                                    <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
+                                    <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3 pt-0">
+                                    <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                        <FileText className="h-4 w-4 shrink-0" />
+                                        <span className="min-w-0 flex-1 truncate">{def.sourceFile}</span>
+                                        <span className={cn("shrink-0 font-semibold", isOfficialSgpc ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500")}>{isOfficialSgpc ? "Official" : "Report"}</span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button
+                                            type="button"
+                                            variant={isSelected ? "default" : "outline"}
+                                            className="h-10 min-w-0 gap-1.5 text-xs"
+                                            onClick={() => {
+                                                setSelectedReportId(def.id);
+                                                if (def.id === 'sgpc-comparative-2025-26') setSelectedSession('2025-2026');
+                                                else if (def.id === 'sgpc-session-2024-25') setSelectedSession('2024-2025');
+                                                if (dataSource === 'uploaded') setDataSource('live');
+                                            }}
+                                        >
+                                            <LayoutGrid className="h-4 w-4 shrink-0" />
+                                            {isSelected ? "View selected" : "Open report"}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            disabled={isDownloading}
+                                            className="h-10 min-w-0 gap-1.5 bg-amber-500 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                                            onClick={() => handleQuickPdfDownload(def.id)}
+                                        >
+                                            {isDownloading ? <RefreshCw className="h-4 w-4 shrink-0 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
+                                            <span className="truncate">{isDownloading ? "Preparing…" : "PDF + QR"}</span>
+                                        </Button>
+                                    </div>
+                                    <p className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                        <QrCode className="h-3.5 w-3.5" />
+                                        PDF includes verification QR and applicable school report formatting.
+                                    </p>
+                                </CardContent>
+                            </Card>
                         );
                     })}
                 </div>
-            </div>
+            </section>
 
             {/* Interactive Data Table Card */}
             <Card className="rounded-xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-md overflow-hidden">

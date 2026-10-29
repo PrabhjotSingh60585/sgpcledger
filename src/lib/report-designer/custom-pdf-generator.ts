@@ -85,7 +85,6 @@ export async function generateCustomPdf(
   const printableWidth = pageWidth - marginLeft - marginRight;
 
   const schoolName = options.schoolName || pdfConfig.schoolName || 'SGPC EDUCATIONAL INSTITUTION';
-  const branchName = options.branchName || pdfConfig.branchName || 'SGPC Institutional Directorate';
   const reportTitle = pdfConfig.reportTitle || reportDef.title;
   const reportSubtitle = pdfConfig.reportSubtitle || reportDef.description || '';
   const period = options.reportingPeriod || 'Session 2026-27';
@@ -120,7 +119,11 @@ export async function generateCustomPdf(
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.text(`Campus / Branch: ${branchName} | Affiliated to SGPC Directorate`, textX, currentY + 31);
+    // Do not print internal branch IDs or affiliation boilerplate in report branding.
+    if (pdfConfig.customHeaderText) {
+      doc.setFontSize(8.5);
+      doc.text(doc.splitTextToSize(pdfConfig.customHeaderText, printableWidth - 28).slice(0, 2), textX, currentY + 31);
+    }
 
     if (pdfConfig.address || pdfConfig.phone || pdfConfig.email) {
       const contactInfo = [pdfConfig.address, pdfConfig.phone, pdfConfig.email].filter(Boolean).join(' | ');
@@ -143,7 +146,7 @@ export async function generateCustomPdf(
     if (pdfConfig.showGeneratedDate) {
       doc.text(`Generated: ${dateStr}`, rightAlignX, currentY + 36, { align: 'right' });
     }
-    doc.text(`SGPC Official Certified Record`, rightAlignX, currentY + 50, { align: 'right' });
+    // Keep the header free of hard-coded affiliation and branch-identifier text.
 
     currentY += 78;
 
@@ -161,9 +164,16 @@ export async function generateCustomPdf(
   const headHeaders = finalColumns.map((col) => col.customHeader || col.id);
   const columnStyles: Record<number, any> = {};
 
+  // Treat configured widths as relative weights and fit every visible column to the printable page.
+  // This avoids columns extending beyond the page when a template has many or wide fields.
+  const widthWeights = finalColumns.map((col) => Math.max(1, Number(col.width) || 1));
+  const totalWidthWeight = widthWeights.reduce((sum, width) => sum + width, 0) || 1;
+
   finalColumns.forEach((col, idx) => {
     columnStyles[idx] = {
       halign: col.align || 'left',
+      cellWidth: (printableWidth * widthWeights[idx]) / totalWidthWeight,
+      overflow: 'linebreak',
     };
   });
 
@@ -242,14 +252,16 @@ export async function generateCustomPdf(
     styles: {
       fontSize: pdfConfig.fontSize || 8,
       cellPadding: 3.5,
+      minCellHeight: Math.max(10, Number(pdfConfig.rowHeight) || 16),
+      overflow: 'linebreak',
       textColor: [30, 41, 59],
-      lineColor: [226, 232, 240],
-      lineWidth: 0.4,
+      lineColor: hexToRgb(pdfConfig.tableBorderColor || '#e2e8f0', [226, 232, 240]),
+      lineWidth: Math.max(0.1, Number(pdfConfig.tableBorderWidth) || 0.4),
       font: 'helvetica',
     },
     headStyles: {
-      fillColor: [headerRgb[0], headerRgb[1], headerRgb[2]],
-      textColor: [headerTextRgb[0], headerTextRgb[1], headerTextRgb[2]],
+      fillColor: hexToRgb(pdfConfig.tableHeaderBgColor || pdfConfig.headerBgColor, headerRgb),
+      textColor: hexToRgb(pdfConfig.tableHeaderTextColor || pdfConfig.headerTextColor, headerTextRgb),
       fontStyle: 'bold',
       fontSize: pdfConfig.headerFontSize || 8.5,
       halign: 'center',
@@ -345,7 +357,7 @@ export async function generateCustomPdf(
       // Left: Confidentiality or School Identity
       const leftNote =
         pdfConfig.confidentialityNotice ||
-        `SGPC Ledger Certified • ${branchName} • System Verified Record`;
+        schoolName;
       doc.text(leftNote, marginLeft, footerY);
 
       // Center: Custom footer text if provided

@@ -1,12 +1,29 @@
 import { useMemo } from 'react';
 import { useData } from '@/context/data-context';
-import { resolveAuthenticatedBranchName } from './report-formatters';
+import { resolveAuthenticatedBranchName, parseNumericValue } from './report-formatters';
 import { UniversalReportPayload, ReportColumn } from './report-types';
 import { downloadPdfReport } from './pdf-report-builder';
 import { downloadExcelReport } from './excel-report-builder';
 import { useToast } from '@/hooks/use-toast';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
+
+
+function buildConfiguredTotalsRow(tableData: UniversalReportPayload['tableData']): Record<string, number | string> | undefined {
+  if (!tableData.columns.length || !tableData.rows.length) return undefined;
+  const totals: Record<string, number | string> = {};
+  totals[tableData.columns[0].id] = 'GRAND TOTAL';
+  let hasNumericColumn = false;
+  tableData.columns.forEach((column, index) => {
+    if (column.type !== 'currency' && column.type !== 'number') return;
+    hasNumericColumn = true;
+    totals[column.id] = tableData.rows.reduce((sum, row) => {
+      const value = Array.isArray(row) ? row[index] : row[column.id];
+      return sum + parseNumericValue(value);
+    }, 0);
+  });
+  return hasNumericColumn ? totals : undefined;
+}
 
 export interface ReportContextState {
   branchIdentity: {
@@ -77,10 +94,28 @@ export function useReportContext(): ReportContextState {
               }));
             }
 
-            // Apply orientation
+            // Apply page setup and table styling to the shared exporter (not only the sample designer export).
             if (tpl.pdf.orientation && tpl.pdf.orientation !== 'auto') {
               finalOrientation = tpl.pdf.orientation;
             }
+            fullMetadata.pdfCustomization = {
+              paperSize: tpl.pdf.paperSize,
+              marginTop: tpl.pdf.marginTop, marginBottom: tpl.pdf.marginBottom,
+              marginLeft: tpl.pdf.marginLeft, marginRight: tpl.pdf.marginRight,
+              showHeader: tpl.pdf.showHeader, showFooter: tpl.pdf.showFooter,
+              showPageNumber: tpl.pdf.showPageNumber, pageNumberFormat: tpl.pdf.pageNumberFormat,
+              customHeaderText: tpl.pdf.customHeaderText, customFooterText: tpl.pdf.customFooterText,
+              confidentialityNotice: tpl.pdf.confidentialityNotice,
+              schoolName: tpl.pdf.schoolName, address: tpl.pdf.address, phone: tpl.pdf.phone, email: tpl.pdf.email,
+              headerBgColor: tpl.pdf.headerBgColor, headerTextColor: tpl.pdf.headerTextColor, headerAccentColor: tpl.pdf.headerAccentColor,
+              showReportingPeriod: tpl.pdf.showReportingPeriod, showGeneratedDate: tpl.pdf.showGeneratedDate,
+              fontSize: tpl.pdf.fontSize, headerFontSize: tpl.pdf.headerFontSize, rowHeight: tpl.pdf.rowHeight,
+              tableHeaderBgColor: tpl.pdf.tableHeaderBgColor, tableHeaderTextColor: tpl.pdf.tableHeaderTextColor,
+              tableBorderColor: tpl.pdf.tableBorderColor, tableBorderWidth: tpl.pdf.tableBorderWidth,
+              zebraStriping: tpl.pdf.zebraStriping, zebraColor: tpl.pdf.zebraColor,
+              showGrandTotals: tpl.pdf.showGrandTotals, totalsBgColor: tpl.pdf.totalsBgColor,
+              totalsTextColor: tpl.pdf.totalsTextColor,
+            };
 
             // Apply customized columns
             const activePdfCols = [...tpl.pdf.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
@@ -95,6 +130,7 @@ export function useReportContext(): ReportContextState {
                     ...orig,
                     header: ac.customHeader || orig.header,
                     align: ac.align || orig.align,
+                    width: ac.width || orig.width,
                   });
                 }
               });
@@ -107,6 +143,12 @@ export function useReportContext(): ReportContextState {
         } catch (tplErr) {
           console.warn('Could not load custom template for PDF export:', tplErr);
         }
+      }
+
+      if (fullMetadata.pdfCustomization?.showGrandTotals === false) {
+        finalTableData.totalsRow = undefined;
+      } else if (fullMetadata.pdfCustomization?.showGrandTotals === true && !finalTableData.totalsRow) {
+        finalTableData.totalsRow = buildConfiguredTotalsRow(finalTableData);
       }
 
       await downloadPdfReport({
@@ -151,6 +193,14 @@ export function useReportContext(): ReportContextState {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
+            fullMetadata.excelCustomization = {
+              sheetName: tpl.excel.sheetName, freezePanes: tpl.excel.freezePanes,
+              enableFilters: tpl.excel.enableFilters, showTotalsRow: tpl.excel.showTotalsRow,
+              includeSummarySheet: tpl.excel.includeSummarySheet, headerBgColor: tpl.excel.headerBgColor,
+              headerTextColor: tpl.excel.headerTextColor, workbookTitle: tpl.excel.workbookTitle,
+              workbookAuthor: tpl.excel.workbookAuthor, printOrientation: tpl.excel.printOrientation,
+              paperSize: tpl.excel.paperSize,
+            };
             const activeXlCols = [...tpl.excel.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
             if (activeXlCols.length > 0 && finalTableData.columns) {
               const origColMap = new Map(finalTableData.columns.map((c) => [c.id, c]));
@@ -163,6 +213,7 @@ export function useReportContext(): ReportContextState {
                     ...orig,
                     header: ac.customHeader || orig.header,
                     align: ac.align || orig.align,
+                    width: ac.width || orig.width,
                   });
                 }
               });
@@ -175,6 +226,12 @@ export function useReportContext(): ReportContextState {
         } catch (tplErr) {
           console.warn('Could not load custom template for Excel export:', tplErr);
         }
+      }
+
+      if (fullMetadata.excelCustomization?.showTotalsRow === false) {
+        finalTableData.totalsRow = undefined;
+      } else if (fullMetadata.excelCustomization?.showTotalsRow === true && !finalTableData.totalsRow) {
+        finalTableData.totalsRow = buildConfiguredTotalsRow(finalTableData);
       }
 
       downloadExcelReport({
