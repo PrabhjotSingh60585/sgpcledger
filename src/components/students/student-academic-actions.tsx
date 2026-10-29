@@ -117,7 +117,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
       if(kind==='transfer') { pdf.text('Date of leaving: __________    Reason: __________________',22,y+8,{maxWidth:w-44}); pdf.text('Last class attended: __________    Conduct: __________',22,y+22,{maxWidth:w-44}); pdf.text('Verify all school records before formal issuance.',22,y+36,{maxWidth:w-44}); }
       if(kind==='character') pdf.text('Conduct as per school record: ______________________________',22,y+8,{maxWidth:w-44});
       if(kind==='student-month') { pdf.setFont('helvetica','bold'); pdf.text(`Award month: ${awardMonth}`,w/2,y+12,{align:'center'}); pdf.setFont('helvetica','normal'); pdf.text('In recognition of effort, contribution, and achievement.',22,y+27,{maxWidth:w-44}); }
-      pdf.setFontSize(10); pdf.text(`Date issued: ${new Date().toLocaleDateString('en-IN')}`,22,h-35); pdf.text('Class Teacher',25,h-20); pdf.text('Principal / Authorized Signatory',w-25,h-20,{align:'right'});
+      pdf.setFontSize(10); pdf.text(`Date issued: ${new Date().toLocaleDateString('en-IN')}`,22,h-35); pdf.text(String(documentSettings.teacherTitle || 'Class Teacher'),25,h-20); pdf.text(String(documentSettings.principalTitle || 'Principal / Authorized Signatory'),w-25,h-20,{align:'right'}); if (documentSettings.documentFooter) { pdf.setFontSize(8); pdf.text(String(documentSettings.documentFooter),w/2,h-12,{align:'center',maxWidth:w-30}); }
     }
     pdf.save(`${kind}-${String(student.admissionNo || student.id).replace(/[^a-zA-Z0-9_-]/g,'_')}.pdf`);
   };
