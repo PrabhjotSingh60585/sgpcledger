@@ -29,7 +29,10 @@ import {
   Edit3, 
   Trash2,
   ExternalLink,
-  BookOpen
+  BookOpen,
+  ShieldCheck,
+  LockKeyhole,
+  Unlock
 } from 'lucide-react';
 import Link from 'next/link';
 import { AccountHead, AccountCategory } from '@/lib/types';
@@ -48,6 +51,8 @@ export default function ChartOfAccountsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountHead | null>(null);
+  const [isChartLocked, setIsChartLocked] = useState(false);
+  const CHART_LOCK_KEY = 'sgpc_chart_of_accounts_locked';
 
   // Form State
   const [formData, setFormData] = useState({
@@ -63,11 +68,55 @@ export default function ChartOfAccountsPage() {
 
   useEffect(() => {
     setAccounts(getStoredAccounts());
+    setIsChartLocked(localStorage.getItem(CHART_LOCK_KEY) === 'true');
   }, []);
 
   const handleSaveAccounts = (updated: AccountHead[]) => {
     setAccounts(updated);
     saveStoredAccounts(updated);
+  };
+
+  const setChartLock = (locked: boolean) => {
+    localStorage.setItem(CHART_LOCK_KEY, String(locked));
+    setIsChartLocked(locked);
+  };
+
+  const handleVerifyAndLock = () => {
+    const duplicateCodes = accounts.filter((a, i) => accounts.some((b, j) => i !== j && a.code.trim() === b.code.trim()));
+    const duplicateNames = accounts.filter((a, i) => accounts.some((b, j) => i !== j && a.name.trim().toLowerCase() === b.name.trim().toLowerCase()));
+    const invalid = accounts.filter(a => !a.id || !a.code?.trim() || !a.name?.trim() || !['Asset', 'Liability', 'Income', 'Expense', 'Equity'].includes(a.category));
+    if (duplicateCodes.length || duplicateNames.length || invalid.length) {
+      toast({
+        variant: 'destructive',
+        title: 'Chart Verification Failed',
+        description: duplicateCodes.length + ' duplicate-code record(s), ' + duplicateNames.length + ' duplicate-name record(s), and ' + invalid.length + ' incomplete/invalid record(s). Correct these before locking.',
+      });
+      return;
+    }
+    setChartLock(true);
+    toast({ title: 'Chart Verified & Locked', description: accounts.length + ' account head(s) passed basic validation. Editing, adding, and deletion are now locked on this device.' });
+  };
+
+  const handleDeleteAllAccounts = () => {
+    if (isChartLocked) {
+      toast({ variant: 'destructive', title: 'Chart Is Locked', description: 'Unlock the Chart of Accounts before deleting records.' });
+      return;
+    }
+    if (!accounts.length) {
+      toast({ title: 'No Accounts to Delete', description: 'The Chart of Accounts is already empty.' });
+      return;
+    }
+    const accountIds = new Set(accounts.map(a => a.id));
+    const accountNames = new Set(accounts.map(a => a.name.trim().toLowerCase()));
+    const usedByVoucher = getStoredJournalVouchers().some(v => v.entries.some(e => accountIds.has(e.accountId)));
+    const usedByDayBook = getStoredDayBook().some(e => accountNames.has(e.debitAccount.trim().toLowerCase()) || accountNames.has(e.creditAccount.trim().toLowerCase()));
+    if (usedByVoucher || usedByDayBook) {
+      toast({ variant: 'destructive', title: 'Bulk Deletion Blocked', description: 'At least one account is referenced by accounting transactions. Delete-all is blocked to preserve the audit trail; remove or reconcile the linked transactions first.' });
+      return;
+    }
+    if (!confirm('Delete ALL ' + accounts.length + ' account heads, including predefined accounts? This cannot be undone. Existing vouchers and Day Book entries will not be deleted.')) return;
+    handleSaveAccounts([]);
+    toast({ title: 'Chart of Accounts Cleared', description: 'All account heads were removed. No accounting transactions were deleted.' });
   };
 
   // Metrics
@@ -95,6 +144,10 @@ export default function ChartOfAccountsPage() {
   // Add or Edit Submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isChartLocked) {
+      toast({ variant: 'destructive', title: 'Chart Is Locked', description: 'Unlock the Chart of Accounts before making changes.' });
+      return;
+    }
     if (!formData.name.trim() || !formData.code.trim()) {
       toast({ variant: 'destructive', title: 'Missing Information', description: 'Account Code and Title are required.' });
       return;
@@ -202,6 +255,7 @@ export default function ChartOfAccountsPage() {
   };
 
   const handleEditClick = (acc: AccountHead) => {
+    if (isChartLocked) return;
     setEditingAccount(acc);
     setFormData({
       code: acc.code,
@@ -217,6 +271,10 @@ export default function ChartOfAccountsPage() {
   };
 
   const handleDelete = (id: string, name: string) => {
+    if (isChartLocked) {
+      toast({ variant: 'destructive', title: 'Chart Is Locked', description: 'Unlock the Chart of Accounts before deleting account heads.' });
+      return;
+    }
     const account = accounts.find(item => item.id === id);
     if (!account) return;
     const usedByVoucher = getStoredJournalVouchers().some(voucher =>
@@ -290,6 +348,15 @@ export default function ChartOfAccountsPage() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <Button variant="outline" size="sm" onClick={handleVerifyAndLock} disabled={isChartLocked} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider border-emerald-400 text-emerald-800 hover:bg-emerald-50">
+            <ShieldCheck className="h-4 w-4 mr-2" /> Verify & Lock
+          </Button>
+          {isChartLocked && <Button variant="outline" size="sm" onClick={() => { setChartLock(false); toast({ title: 'Chart Unlocked', description: 'Account head editing is enabled again.' }); }} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider">
+            <Unlock className="h-4 w-4 mr-2" /> Unlock Chart
+          </Button>}
+          <Button variant="destructive" size="sm" onClick={handleDeleteAllAccounts} disabled={isChartLocked || accounts.length === 0} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider">
+            <Trash2 className="h-4 w-4 mr-2" /> Delete All
+          </Button>
           <Link href="/dashboard/accounts/tally-integration">
             <Button
               variant="outline"
@@ -335,7 +402,7 @@ export default function ChartOfAccountsPage() {
             }
           }}>
             <DialogTrigger asChild>
-              <Button className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md transition-all">
+              <Button disabled={isChartLocked} className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md transition-all">
                 <Plus className="h-4 w-4 mr-2" /> Add Ledger Head
               </Button>
             </DialogTrigger>
@@ -526,6 +593,8 @@ export default function ChartOfAccountsPage() {
         </Card>
       </div>
 
+      {isChartLocked && <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900"><LockKeyhole className="h-4 w-4" /> Chart verified and locked on this device. Unlock it to add, edit, or delete account heads.</div>}
+
       {/* FILTER & SEARCH BAR */}
       <Card className="rounded-2xl shadow-sm border-slate-200">
         <CardContent className="p-4 space-y-4">
@@ -641,6 +710,7 @@ export default function ChartOfAccountsPage() {
                               variant="ghost" 
                               size="icon" 
                               className="h-7 w-7 rounded-lg text-slate-500 hover:text-slate-900"
+                              disabled={isChartLocked}
                               onClick={() => handleEditClick(account)}
                               title="Edit Account Head"
                             >
@@ -651,6 +721,7 @@ export default function ChartOfAccountsPage() {
                               variant="ghost" 
                               size="icon" 
                               className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                              disabled={isChartLocked}
                               onClick={() => handleDelete(account.id, account.name)}
                               title="Delete Account Head"
                             >
