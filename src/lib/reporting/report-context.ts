@@ -128,6 +128,10 @@ export function useReportContext(): ReportContextState {
         }
       }
 
+      if (fullMetadata.pdfCustomization?.showGrandTotals === false) {
+        finalTableData.totalsRow = undefined;
+      }
+
       await downloadPdfReport({
         ...payload,
         tableData: finalTableData,
