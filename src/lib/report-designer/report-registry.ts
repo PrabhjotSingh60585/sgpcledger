@@ -1748,6 +1748,12 @@ const FEE_HUB_TEMPLATE_SPECS: FeeHubTemplateSpec[] = [
   { id: 'fee-refunds-adjustments', title: 'Fee Refunds & Adjustments Report', description: 'Cancelled receipt review; a cancelled receipt is not treated as proof that a refund was paid.', columns: [
     { label: 'Date', type: 'date' }, { label: 'Receipt No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Cancelled Receipt Amount', type: 'currency', summarize: true }, { label: 'Payment Mode', type: 'text' }, { label: 'Status / Verification', type: 'text' }, { label: 'Reference', type: 'text' },
   ]},
+  { id: 'monthly-collection-trends', title: 'Monthly Fee Collection Trends', description: 'Month-by-month fee collections grouped by recorded payment mode.', columns: [
+    { label: 'Month', type: 'text' }, { label: 'Cash Collection', type: 'currency', summarize: true }, { label: 'UPI / Online Collection', type: 'currency', summarize: true }, { label: 'Bank / Cheque / Card Collection', type: 'currency', summarize: true }, { label: 'Total Collection', type: 'currency', summarize: true }, { label: 'Receipt Count', type: 'number', summarize: true },
+  ]},
+  { id: 'scholarships-concessions', title: 'Fee Concessions & Scholarships Report', description: 'Student concession settings and recorded scholarship indicators; approval details and scholarship amounts are shown only when recorded.', columns: [
+    { label: 'S.No', type: 'number' }, { label: 'Admission No.', type: 'text' }, { label: 'Student Name', type: 'text' }, { label: 'Class & Section', type: 'text' }, { label: 'Concession / Scholarship', type: 'text' }, { label: 'Gross Fee', type: 'currency', summarize: true }, { label: 'Discount Amount', type: 'currency', summarize: true }, { label: 'Net Fee After Recorded Discount', type: 'currency', summarize: true }, { label: 'Scholarship Indicator', type: 'text' }, { label: 'Approval Reference', type: 'text' },
+  ]},
 ];
 
 function createFeeHubReportDefinition(spec: FeeHubTemplateSpec): ReportDefinition {
