@@ -99,3 +99,19 @@ Run `npm run audit:reports`. It creates:
 - `reports/report-export-coverage.json`: summary plus route-level findings.
 
 This is a static pattern audit, not runtime validation. Review false positives/negatives before treating any status as final. Generated audit files are local artifacts and should not be committed unless a release specifically requests a snapshot.
+
+## Cross-module implementation progress
+
+The shared live-data adapter `src/lib/report-designer/live-report-export.ts` now routes caller-supplied operational rows through the saved Report Designer template and the custom PDF/Excel generators. It intentionally rejects empty datasets and never uses registry sample rows as operational export data.
+
+Customized live-data export actions are wired on these routes:
+- `/dashboard/reports/tax-compliance` — GST/TDS/tax register, using filtered purchase invoice records.
+- `/dashboard/reports/ledger` — party advance/expense summary, using the current user's authorized party ledger data.
+- `/dashboard/reports/employee-list` — staff list, respecting current designation, contract and group filters.
+- `/dashboard/reports/advance-summary` — budget/grant summary, using the current user's budget-head and grant records.
+
+Each route has a distinct Report Designer registry entry with fields matching the export rows. Existing export actions are retained to avoid silently changing established output while the customized route is validated.
+
+## Remaining cross-module work
+
+The other dashboard routes are not yet certified for saved-template parity. Use the generated route audit to prioritize them. For each remaining operational report, wire the existing authorized filtered rows to `exportLiveReportWithDesigner`, add or reuse an accurate stable registry ID, ensure its registry fields match the row keys, and add both PDF and Excel actions. Verify calculations and filters against the existing screen before replacing legacy exports. Special Salary and Advance layouts should be preserved through their own registry IDs and templates.
