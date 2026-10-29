@@ -160,6 +160,51 @@ export function saveStoredTallyBatches(batches: TallyImportBatch[]): void {
 }
 
 /**
+ * Decode Tally XML exports using their byte-order mark or UTF-16 byte pattern.
+ * File.text() assumes UTF-8, but Tally exports are often UTF-16 LE/BE.
+ */
+function decodeTallyXmlBuffer(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length >= 2) {
+    if (bytes[0] === 0xFF && bytes[1] === 0xFE) {
+      return new TextDecoder('utf-16le').decode(bytes.subarray(2)).replace(/^\\uFEFF/, '');
+    }
+    if (bytes[0] === 0xFE && bytes[1] === 0xFF) {
+      // TextDecoder supports UTF-16LE; swap big-endian byte pairs after the BOM.
+      const body = bytes.subarray(2);
+      const littleEndian = new Uint8Array(body.length);
+      for (let i = 0; i + 1 < body.length; i += 2) {
+        littleEndian[i] = body[i + 1];
+        littleEndian[i + 1] = body[i];
+      }
+      if (body.length % 2) littleEndian[body.length - 1] = body[body.length - 1];
+      return new TextDecoder('utf-16le').decode(littleEndian).replace(/^\\uFEFF/, '');
+    }
+  }
+
+  // Some exports omit the BOM. XML markup is ASCII, so alternating NUL bytes
+  // reliably distinguish common UTF-16 encodings from UTF-8.
+  const sampleLength = Math.min(bytes.length, 512);
+  let evenNuls = 0;
+  let oddNuls = 0;
+  for (let i = 0; i < sampleLength; i++) {
+    if (bytes[i] === 0) (i % 2 === 0 ? evenNuls++ : oddNuls++);
+  }
+  if (oddNuls > sampleLength / 8 && oddNuls > evenNuls * 2) {
+    return new TextDecoder('utf-16le').decode(bytes).replace(/^\\uFEFF/, '');
+  }
+  if (evenNuls > sampleLength / 8 && evenNuls > oddNuls * 2) {
+    const swapped = new Uint8Array(bytes.length - (bytes.length % 2));
+    for (let i = 0; i < swapped.length; i += 2) {
+      swapped[i] = bytes[i + 1];
+      swapped[i + 1] = bytes[i];
+    }
+    return new TextDecoder('utf-16le').decode(swapped).replace(/^\\uFEFF/, '');
+  }
+  return new TextDecoder('utf-8').decode(bytes).replace(/^\\uFEFF/, '');
+}
+
+/**
  * 1. Deep Format Detection & Binary Analysis
  */
 export async function detectAndAnalyzeTallyFile(file: File): Promise<{
@@ -176,7 +221,7 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
 
   // A. Check for XML export
   if (fileName.endsWith('.xml')) {
-    const text = await file.text();
+    const text = decodeTallyXmlBuffer(await file.arrayBuffer());
     if (/<(?:[A-Za-z0-9_-]+:)?(?:ENVELOPE|TALLYMESSAGE|VOUCHER|LEDGER)(?:\s|>)/i.test(text)) {
       return {
         format: 'TALLY_XML',
@@ -261,7 +306,8 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
       // Check if ZIP contains supported XML or Excel files
       const xmlEntry = fileNames.find(f => f.toLowerCase().endsWith('.xml'));
       if (xmlEntry) {
-        const text = await zip.files[xmlEntry].async('text');
+        const xmlBuffer = await zip.files[xmlEntry].async('arraybuffer');
+        const text = decodeTallyXmlBuffer(xmlBuffer);
         return {
           format: 'SUPPORTED_ZIP_CONTAINER',
           title: `ZIP containing Tally XML (${xmlEntry})`,
