@@ -363,3 +363,64 @@ html[data-sgpc-immersive='1'] .app-content-shell {
 .reports-hub .report-format-item { min-width: 0; }
 .reports-hub .report-format-item:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .reports-hub *, .reports-hub *::before, .reports-hub *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+
+
+/* SGPC Ledger homepage: continuous, lightweight accountability tagline marquee. */
+.sgpc-tagline-marquee {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 -1px 0 rgba(251, 191, 36, 0.08);
+}
+.sgpc-tagline-track {
+  display: flex;
+  width: max-content;
+  min-width: max-content;
+  align-items: center;
+  animation: sgpc-tagline-flow 30s linear infinite;
+  will-change: transform;
+}
+.sgpc-tagline-marquee:hover .sgpc-tagline-track,
+.sgpc-tagline-marquee:focus-within .sgpc-tagline-track {
+  animation-play-state: paused;
+}
+.sgpc-tagline-group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: clamp(1.25rem, 3vw, 3rem);
+  padding-right: clamp(1.25rem, 3vw, 3rem);
+  white-space: nowrap;
+}
+.sgpc-tagline-text {
+  font-size: clamp(0.72rem, 1.15vw, 0.9rem);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  line-height: 1.35;
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.12);
+}
+.sgpc-tagline-separator {
+  color: #fbbf24;
+  font-size: 0.8rem;
+}
+@keyframes sgpc-tagline-flow {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sgpc-tagline-track {
+    animation: none;
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding: 0.65rem 1rem;
+  }
+  .sgpc-tagline-group {
+    padding-right: 0;
+    white-space: normal;
+    text-align: center;
+  }
+  .sgpc-tagline-group[aria-hidden="true"] {
+    display: none;
+  }
+}
