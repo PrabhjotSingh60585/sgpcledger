@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Printer, Download, FileSpreadsheet } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
+import { exportLiveReportWithDesigner } from '@/lib/report-designer/live-report-export';
 import type { UniversalReportPayload, ReportColumn, ReportKpi, ExcelSheetDefinition } from '@/lib/reporting';
 import { Suspense } from 'react';
 
@@ -286,6 +287,9 @@ function LedgerReportContent() {
           </p>
         </div>
         <div className="flex items-center gap-2.5">
+          <Button variant="outline" size="sm" onClick={() => void exportLedgerWithDesigner('excel')} className="h-10 px-3 rounded-xl text-xs">Designer Excel</Button>
+          <Button variant="outline" size="sm" onClick={() => void exportLedgerWithDesigner('pdf')} className="h-10 px-3 rounded-xl text-xs">Designer PDF</Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -388,6 +392,32 @@ function LedgerReportContent() {
 }
 
 export default function LedgerReportPage() {
+
+  const exportLedgerWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
+    try {
+      const rows = partyLedgers.map((ledger) => ({
+        partyName: ledger.party.id === currentUser?.uid ? (currentUser.displayName || 'My Ledger') : getEntityName(ledger.party.id),
+        type: ledger.party.type || '',
+        advance: ledger.totalAdvance,
+        utilized: ledger.totalUtilized,
+        balance: ledger.balance,
+      }));
+      await exportLiveReportWithDesigner({
+        reportId: 'party_advance_expense_ledger',
+        title: 'Party Advance & Expense Ledger',
+        moduleId: 'accounting',
+        rows,
+        format: exportFormat,
+        branchId: currentBranchId || 'global',
+        branchName: resolvedBranchName,
+        filename: 'party-advance-expense-ledger',
+      });
+      toast({ title: 'Customized export ready', description: 'Live ledger records exported using the saved Report Designer template.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
+    }
+  };
+
   return (
     <Suspense fallback={
         <div className="flex h-[60svh] w-full items-center justify-center">
