@@ -27,7 +27,7 @@ export default function SchoolCustomizationPage() {
   const [saving, setSaving] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
   const role = String(currentUserRole || '').toLowerCase();
-  const canEdit = ['superadmin', 'admin', 'branch', 'principal', 'executive'].includes(role) && Boolean(branchId);
+  const canEdit = ['superadmin', 'admin', 'branch', 'principal', 'executive', 'assistant_director', 'head_office'].includes(role) && Boolean(branchId);
 
   React.useEffect(() => {
     let cancelled = false;
