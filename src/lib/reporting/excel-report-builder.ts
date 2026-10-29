@@ -21,7 +21,7 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
     title: metadata.title,
     subtitle: metadata.subtitle,
     metadata: {
-      'Branch / Directorate': metadata.branchName || 'SGPC Central Directorate',
+      'School Name': metadata.branchName || 'SGPC Central Directorate',
       'Reporting Period': metadata.sessionOrPeriod || 'All Periods',
       'Status': metadata.status || 'Verified',
       'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN'),
@@ -61,8 +61,8 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   // 1. Institutional Title Banner
   aoaData.push([REPORT_THEME.institution.fullName]);
   aoaData.push([
-    metadata?.['Branch / Directorate']
-      ? `Branch / Directorate: ${metadata['Branch / Directorate']}`
+    metadata?.['School Name']
+      ? `School: ${metadata['School Name']}`
       : 'SGPC Institutional Reporting Desk',
   ]);
   aoaData.push([
@@ -171,7 +171,8 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       }
     });
 
-    const wch = col.width ? col.width : Math.min(Math.max(maxLen + 3, 10), 45);
+    const configuredWidth = Number(col.width) || 0;
+    const wch = Math.min(60, Math.max(configuredWidth, Math.min(Math.max(maxLen + 3, 10), 60)));
     return { wch };
   });
   ws['!cols'] = colWidths;
