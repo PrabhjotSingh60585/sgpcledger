@@ -708,10 +708,32 @@ export function autoMapTallyLedgers(
   existingAccounts: AccountHead[]
 ): ParsedTallyLedger[] {
   const normalize = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const cleanSuffix = (s: string) =>
+    (s || '')
+      .toLowerCase()
+      .replace(/\b(a\/c|ac|account|ledger|dr|cr)\b/gi, '')
+      .replace(/[^a-z0-9]/g, '')
+      .trim();
+
+  // Known synonyms & keywords for institutional school ledgers
+  const SYNONYM_GROUPS: { keywords: string[]; targetKeywords: string[] }[] = [
+    { keywords: ['cash', 'cash in hand', 'petty cash'], targetKeywords: ['cash in hand', 'cash'] },
+    { keywords: ['fee', 'fees', 'tuition fee', 'admission fee', 'school fee', 'collection'], targetKeywords: ['fee', 'tuition fee', 'fee collection', 'income'] },
+    { keywords: ['salary', 'salaries', 'staff salary', 'teaching staff'], targetKeywords: ['salary', 'staff salary', 'salaries'] },
+    { keywords: ['electricity', 'power', 'bijli'], targetKeywords: ['electricity', 'power'] },
+    { keywords: ['water', 'paani'], targetKeywords: ['water'] },
+    { keywords: ['telephone', 'phone', 'mobile', 'internet', 'broadband', 'wifi'], targetKeywords: ['telephone', 'internet', 'communication'] },
+    { keywords: ['stationery', 'printing', 'books'], targetKeywords: ['printing', 'stationery'] },
+    { keywords: ['audit', 'audit fee', 'auditor'], targetKeywords: ['audit'] },
+    { keywords: ['repair', 'maintenance', 'building maintenance'], targetKeywords: ['repair', 'maintenance'] },
+    { keywords: ['epf', 'provident fund', 'pf'], targetKeywords: ['provident fund', 'epf'] },
+    { keywords: ['esi', 'esic'], targetKeywords: ['esi'] },
+  ];
 
   return tallyLedgers.map(tLedger => {
     const rawTally = tLedger.tallyName.trim();
     const normTally = normalize(rawTally);
+    const strippedTally = cleanSuffix(rawTally);
 
     // 1. Exact Name Match (100% confidence)
     const exact = existingAccounts.find(a => a.name.trim().toLowerCase() === rawTally.toLowerCase());
@@ -726,24 +748,91 @@ export function autoMapTallyLedgers(
       };
     }
 
-    // 2. Normalized Match (90% confidence)
-    const normMatch = existingAccounts.find(a => {
-      const normA = normalize(a.name);
-      return normA === normTally;
-    });
+    // 2. Normalized Match (95% confidence)
+    const normMatch = existingAccounts.find(a => normalize(a.name) === normTally);
     if (normMatch) {
       return {
         ...tLedger,
         mappedAccountId: normMatch.id,
         mappedAccountName: normMatch.name,
         mappedAccountCode: normMatch.code,
-        confidence: 90,
+        confidence: 95,
         matchType: 'normalized',
       };
     }
 
-    // Do not guess bank or cash mappings by category. Multiple bank accounts may exist;
-    // an uncertain match must be mapped manually to prevent posting to the wrong account.
+    // 3. Suffix / A/C Stripped Match (90% confidence)
+    if (strippedTally.length >= 3) {
+      const strippedMatch = existingAccounts.find(a => cleanSuffix(a.name) === strippedTally);
+      if (strippedMatch) {
+        return {
+          ...tLedger,
+          mappedAccountId: strippedMatch.id,
+          mappedAccountName: strippedMatch.name,
+          mappedAccountCode: strippedMatch.code,
+          confidence: 90,
+          matchType: 'normalized',
+        };
+      }
+    }
+
+    // 4. Bank Account Heuristic Match (e.g. matching "SBI", "PNB", "HDFC", "State Bank")
+    const bankKeywords = ['sbi', 'pnb', 'hdfc', 'icici', 'axis', 'canara', 'baroda', 'state bank', 'punjab national'];
+    const tallyLower = rawTally.toLowerCase();
+    const matchedBankKey = bankKeywords.find(k => tallyLower.includes(k));
+    if (matchedBankKey) {
+      const bankAccount = existingAccounts.find(a => a.category === 'Asset' && a.name.toLowerCase().includes(matchedBankKey));
+      if (bankAccount) {
+        return {
+          ...tLedger,
+          mappedAccountId: bankAccount.id,
+          mappedAccountName: bankAccount.name,
+          mappedAccountCode: bankAccount.code,
+          confidence: 88,
+          matchType: 'normalized',
+        };
+      }
+    }
+
+    // 5. Institutional Synonym Groups (85% confidence)
+    for (const group of SYNONYM_GROUPS) {
+      const tallyMatchesGroup = group.keywords.some(k => tallyLower === k || tallyLower.includes(k));
+      if (tallyMatchesGroup) {
+        const candidate = existingAccounts.find(a => {
+          const aLower = a.name.toLowerCase();
+          return group.targetKeywords.some(tk => aLower === tk || aLower.includes(tk));
+        });
+        if (candidate) {
+          return {
+            ...tLedger,
+            mappedAccountId: candidate.id,
+            mappedAccountName: candidate.name,
+            mappedAccountCode: candidate.code,
+            confidence: 85,
+            matchType: 'normalized',
+          };
+        }
+      }
+    }
+
+    // 6. Substring containment match (80% confidence for distinct names >= 5 chars)
+    if (normTally.length >= 5) {
+      const subMatch = existingAccounts.find(a => {
+        const na = normalize(a.name);
+        return na.length >= 5 && (na.includes(normTally) || normTally.includes(na));
+      });
+      if (subMatch) {
+        return {
+          ...tLedger,
+          mappedAccountId: subMatch.id,
+          mappedAccountName: subMatch.name,
+          mappedAccountCode: subMatch.code,
+          confidence: 80,
+          matchType: 'normalized',
+        };
+      }
+    }
+
     return {
       ...tLedger,
       confidence: 0,
@@ -855,7 +944,9 @@ export function validateTallyVouchers(
 
     // Check mapped accounts
     const hasUnmapped = v.entries.some(e => {
-      const mapping = ledgerMap.get(e.ledgerName.toLowerCase());
+      const clean = (e.ledgerName || '').trim().toLowerCase();
+      const norm = clean.replace(/[^a-z0-9]/g, '');
+      const mapping = ledgerMap.get(clean) || ledgerMap.get(norm);
       return !mapping || (!mapping.mappedAccountId && !mapping.isNewAccountProposed);
     });
 
@@ -1101,9 +1192,12 @@ export async function commitTallyImportBatch({
     }
   }
 
-  const ledgerByName = new Map<string, ParsedTallyLedger>(
-    resolvedLedgers.map(ledger => [ledger.tallyName.trim().toLowerCase(), ledger] as const)
-  );
+  const ledgerByName = new Map<string, ParsedTallyLedger>();
+  for (const ledger of resolvedLedgers) {
+    const clean = ledger.tallyName.trim().toLowerCase();
+    ledgerByName.set(clean, ledger);
+    ledgerByName.set(clean.replace(/[^a-z0-9]/g, ''), ledger);
+  }
 
   // 1. Build Journal Vouchers
   const newJVs: JournalVoucher[] = [];

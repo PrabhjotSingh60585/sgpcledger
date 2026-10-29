@@ -10,6 +10,7 @@ import {
   PaperSize,
   PageOrientation,
   PdfSignatoryConfig,
+  ReportAlignment,
 } from '@/lib/report-designer/template-types';
 import {
   REPORT_MODULES,
@@ -60,6 +61,12 @@ import {
   Trash2,
   Palette,
   Columns,
+  Maximize2,
+  Minimize2,
+  ZoomIn,
+  ZoomOut,
+  Building2,
+  RefreshCw,
 } from 'lucide-react';
 
 interface ReportDesignerClientProps {
@@ -86,8 +93,10 @@ export function ReportDesignerClient({
   // Selection states
   const [selectedModule, setSelectedModule] = React.useState<ReportModuleId>('accounting');
   const [selectedReportId, setSelectedReportId] = React.useState<string>('accounting_general_ledger');
-  const [activeFormatTab, setActiveFormatTab] = React.useState<'pdf' | 'excel' | 'layout' | 'signatories'>('pdf');
+  const [activeFormatTab, setActiveFormatTab] = React.useState<'branding' | 'pdf' | 'excel' | 'layout' | 'signatories'>('branding');
   const [previewMode, setPreviewMode] = React.useState<'pdf' | 'excel'>('pdf');
+  const [isFullScreenPreview, setIsFullScreenPreview] = React.useState<boolean>(false);
+  const [previewZoom, setPreviewZoom] = React.useState<number>(100);
 
   // Loaded template & definition state
   const [template, setTemplate] = React.useState<ReportCustomizationTemplate | null>(null);
@@ -116,17 +125,17 @@ export function ReportDesignerClient({
       try {
         const loaded = await getReportTemplate(selectedReportId, branchId);
         if (!cancelled) {
-          // If template has default school info, inject current branch identity if available
-          if (schoolIdentity?.schoolName && loaded.pdf.schoolName === 'SGPC INSTITUTIONAL NETWORK') {
+          // Sync school identity from settings whenever available
+          if (schoolIdentity?.schoolName) {
             loaded.pdf.schoolName = schoolIdentity.schoolName;
           }
-          if (schoolIdentity?.address && !loaded.pdf.address) {
+          if (schoolIdentity?.address) {
             loaded.pdf.address = schoolIdentity.address;
           }
-          if (schoolIdentity?.phone && !loaded.pdf.phone) {
+          if (schoolIdentity?.phone) {
             loaded.pdf.phone = schoolIdentity.phone;
           }
-          if (schoolIdentity?.email && !loaded.pdf.email) {
+          if (schoolIdentity?.email) {
             loaded.pdf.email = schoolIdentity.email;
           }
           if (schoolIdentity?.logoUrl) {
@@ -149,6 +158,34 @@ export function ReportDesignerClient({
       cancelled = true;
     };
   }, [selectedReportId, branchId, schoolIdentity]);
+
+  // Sync latest school settings into current report template
+  const handleSyncSchoolSettings = () => {
+    if (!template) return;
+    const sName = schoolIdentity?.schoolName || template.pdf.schoolName || 'SGPC Institutional School';
+    const sAddr = schoolIdentity?.address || template.pdf.address || '';
+    const sPhone = schoolIdentity?.phone || template.pdf.phone || '';
+    const sEmail = schoolIdentity?.email || template.pdf.email || '';
+    const sLogo = schoolIdentity?.logoUrl || template.pdf.logoUrl || '';
+
+    setTemplate({
+      ...template,
+      pdf: {
+        ...template.pdf,
+        schoolName: sName,
+        address: sAddr,
+        phone: sPhone,
+        email: sEmail,
+        logoUrl: sLogo,
+        showLogo: Boolean(sLogo || template.pdf.showLogo),
+      },
+    });
+    setIsDirty(true);
+    toast({
+      title: 'School Settings Synced 🟢',
+      description: `Loaded "${sName}" identity, contact details, and logo into report header.`,
+    });
+  };
 
   // Handle module switch
   const handleModuleChange = (mod: ReportModuleId) => {
@@ -456,6 +493,361 @@ export function ReportDesignerClient({
   // Auto-landscape recommendation check
   const isLandscapeRecommended = activeCols.length > 6;
 
+  // Render realistic live document preview (shared between inline card and full-screen view)
+  const renderDocumentPreview = (isFull: boolean = false) => {
+    if (!template || !reportDef) return null;
+
+    const totalWeight = activeCols.reduce((sum, c) => sum + (c.width || 10), 0) || 1;
+    const isLandscape = template.pdf.orientation === 'landscape';
+
+    if (previewMode === 'excel') {
+      return (
+        <div className={`border rounded-xl bg-white text-slate-900 shadow-md overflow-hidden text-xs ${isFull ? 'w-full max-w-6xl' : 'w-full'}`}>
+          {/* Excel Ribbon */}
+          <div
+            style={{ backgroundColor: template.excel.headerBgColor || '#047857' }}
+            className="text-white p-3 flex flex-wrap items-center justify-between font-mono text-[11px] gap-2 shadow-sm"
+          >
+            <span className="font-bold flex items-center gap-1.5">
+              <FileSpreadsheet className="h-4 w-4" /> {template.excel.sheetName || reportDef.title}.xlsx
+            </span>
+            <span className="text-[10px] opacity-90 bg-black/20 px-2 py-0.5 rounded">
+              {template.excel.freezePanes ? 'Frozen Panes Active' : 'Normal Scroll'} •{' '}
+              {template.excel.enableFilters ? 'AutoFilters Active' : 'No Filters'}
+            </span>
+          </div>
+
+          {/* Grid Table */}
+          <div className="overflow-x-auto max-h-[680px]">
+            <table className="w-full border-collapse text-[11px]">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 font-mono text-[10px]">
+                  <th className="border border-slate-300 p-1 w-10 text-center bg-slate-200">#</th>
+                  {activeCols.map((col, cIdx) => (
+                    <th key={col.id} className="border border-slate-300 p-1 text-center font-bold text-slate-600">
+                      {String.fromCharCode(65 + (cIdx % 26))}
+                    </th>
+                  ))}
+                </tr>
+                <tr style={{ backgroundColor: template.excel.headerBgColor || '#047857', color: template.excel.headerTextColor || '#ffffff' }}>
+                  <td className="border border-slate-400 p-2 text-center font-mono text-[10px] bg-slate-200 text-slate-700 font-bold">
+                    1
+                  </td>
+                  {activeCols.map((col) => (
+                    <th
+                      key={col.id}
+                      style={{
+                        textAlign: col.align || 'left',
+                        width: `${((col.width || 10) / totalWeight) * 100}%`,
+                      }}
+                      className="border border-slate-400/60 p-2 font-bold whitespace-nowrap"
+                    >
+                      {col.customHeader || col.id} {template.excel.enableFilters && '▼'}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {reportDef.sampleData.slice(0, isFull ? 12 : 6).map((row, rIdx) => (
+                  <tr
+                    key={rIdx}
+                    style={{
+                      backgroundColor: template.excel.zebraStripe && rIdx % 2 === 1 ? '#f8fafc' : '#ffffff',
+                    }}
+                    className="hover:bg-blue-50/50 border-b transition-colors"
+                  >
+                    <td className="border border-slate-200 p-1.5 text-center font-mono text-[10px] bg-slate-100 text-slate-600">
+                      {rIdx + 2}
+                    </td>
+                    {activeCols.map((col) => (
+                      <td
+                        key={col.id}
+                        style={{ textAlign: col.align || 'left' }}
+                        className="border border-slate-200 p-2 text-slate-800 whitespace-nowrap font-medium"
+                      >
+                        {col.numberFormat === 'currency_inr' && typeof row[col.id] === 'number'
+                          ? `₹${row[col.id].toLocaleString('en-IN')}`
+                          : String(row[col.id] ?? '')}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+
+                {template.excel.showTotalsRow && (
+                  <tr className="bg-slate-100 font-bold border-t-2 border-slate-400">
+                    <td className="border border-slate-300 p-2 text-center font-mono text-[10px] bg-slate-200 text-slate-700 font-bold">
+                      {reportDef.sampleData.slice(0, isFull ? 12 : 6).length + 2}
+                    </td>
+                    {activeCols.map((col, idx) => (
+                      <td key={col.id} style={{ textAlign: col.align || 'left' }} className="border border-slate-300 p-2 font-bold text-slate-900">
+                        {idx === 0 ? 'TOTAL' : col.numberFormat === 'currency_inr' || col.type === 'currency' ? '₹ 1,50,000.00' : ''}
+                      </td>
+                    ))}
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Excel Sheet Bar */}
+          <div className="bg-slate-100 border-t p-1.5 flex items-center gap-1.5 text-[10px]">
+            <span className="bg-white border rounded px-2.5 py-0.5 font-bold text-emerald-800 shadow-xs">
+              {template.excel.sheetName}
+            </span>
+            {template.excel.includeSummarySheet && (
+              <span className="text-slate-600 px-2.5 py-0.5 font-medium">Summary & Totals</span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // Realistic PDF Document View
+    return (
+      <div
+        style={{
+          paddingTop: `${Math.max(16, template.pdf.marginTop || 36)}px`,
+          paddingBottom: `${Math.max(16, template.pdf.marginBottom || 45)}px`,
+          paddingLeft: `${Math.max(16, template.pdf.marginLeft || 36)}px`,
+          paddingRight: `${Math.max(16, template.pdf.marginRight || 36)}px`,
+        }}
+        className={`mx-auto bg-white text-slate-900 shadow-xl rounded-xl border relative flex flex-col justify-between overflow-hidden transition-all duration-200 ${
+          isLandscape
+            ? isFull
+              ? 'w-full max-w-5xl min-h-[580px]'
+              : 'w-full max-w-3xl min-h-[520px]'
+            : isFull
+            ? 'w-full max-w-3xl min-h-[700px]'
+            : 'w-full max-w-2xl min-h-[560px]'
+        }`}
+      >
+        {/* Diagonally Rotated Watermark */}
+        {template.pdf.watermarkText && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-0 overflow-hidden">
+            <span className="transform -rotate-30 text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-widest text-slate-900/[0.07] border-4 border-dashed border-slate-900/[0.07] p-6 rounded-3xl select-none text-center">
+              {template.pdf.watermarkText}
+            </span>
+          </div>
+        )}
+
+        <div className="relative z-10 space-y-4">
+          {/* School Header Banner */}
+          {template.pdf.showHeader !== false && (
+            <div
+              style={{
+                backgroundColor: template.pdf.headerBgColor || '#1e3a8a',
+                color: template.pdf.headerTextColor || '#ffffff',
+                textAlign: template.pdf.headerAlignment || 'left',
+              }}
+              className="p-4 rounded-lg space-y-2 relative overflow-hidden shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-4">
+                {/* Logo + School Identity */}
+                <div className="flex items-center gap-3">
+                  {template.pdf.showLogo && (template.pdf.logoUrl || schoolIdentity?.logoUrl) && (
+                    <div className="shrink-0 bg-white/10 p-1 rounded-lg backdrop-blur-xs">
+                      <img
+                        src={template.pdf.logoUrl || schoolIdentity?.logoUrl}
+                        alt="School Logo"
+                        className="object-contain rounded"
+                        style={{
+                          width: `${template.pdf.logoWidth || 48}px`,
+                          height: `${template.pdf.logoWidth || 48}px`,
+                        }}
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <h4 className="font-black text-base sm:text-lg tracking-wide leading-tight">
+                      {template.pdf.schoolName || schoolIdentity?.schoolName || 'SGPC INSTITUTIONAL NETWORK'}
+                    </h4>
+                    {(template.pdf.address || schoolIdentity?.address) && (
+                      <p className="text-[10px] opacity-85 leading-tight mt-0.5">
+                        {template.pdf.address || schoolIdentity?.address}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-x-3 text-[9px] opacity-80 mt-1 font-mono">
+                      {(template.pdf.phone || schoolIdentity?.phone) && (
+                        <span>Tel: {template.pdf.phone || schoolIdentity?.phone}</span>
+                      )}
+                      {(template.pdf.email || schoolIdentity?.email) && (
+                        <span>Email: {template.pdf.email || schoolIdentity?.email}</span>
+                      )}
+                      {schoolIdentity?.schoolCode && (
+                        <span>Branch: {schoolIdentity.schoolCode}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Header Meta Badge */}
+                <div className="text-right shrink-0 space-y-0.5 text-[10px] opacity-90 hidden sm:block">
+                  <span className="inline-block bg-white/20 px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider">
+                    {template.pdf.paperSize} • {template.pdf.orientation.toUpperCase()}
+                  </span>
+                  <p className="font-mono text-[9px]">Session 2026-27</p>
+                  <p className="text-[9px] opacity-75">Certified Official Record</p>
+                </div>
+              </div>
+
+              {/* Title & Subtitle Bar */}
+              <div className="pt-2 border-t border-white/20 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black uppercase tracking-wider text-xs">
+                  {template.pdf.reportTitle || reportDef.title}
+                </span>
+                {template.pdf.reportSubtitle && (
+                  <span className="text-[10px] opacity-85 italic font-medium">
+                    {template.pdf.reportSubtitle}
+                  </span>
+                )}
+              </div>
+
+              {/* Accent Line */}
+              {template.pdf.showDividerLine !== false && (
+                <div
+                  style={{ backgroundColor: template.pdf.headerAccentColor || '#f59e0b' }}
+                  className="absolute bottom-0 left-0 right-0 h-1"
+                />
+              )}
+            </div>
+          )}
+
+          {/* Table */}
+          <div className="overflow-x-auto">
+            <table
+              style={{
+                fontSize: `${template.pdf.fontSize || 9}pt`,
+                borderColor: template.pdf.tableBorderColor || '#cbd5e1',
+                borderWidth: `${template.pdf.tableBorderWidth || 1}px`,
+              }}
+              className="w-full border-collapse border text-left"
+            >
+              <thead>
+                <tr
+                  style={{
+                    backgroundColor: template.pdf.tableHeaderBgColor || template.pdf.headerBgColor || '#1e3a8a',
+                    color: template.pdf.tableHeaderTextColor || '#ffffff',
+                  }}
+                >
+                  {activeCols.map((col) => (
+                    <th
+                      key={col.id}
+                      style={{
+                        textAlign: col.align || 'left',
+                        width: `${((col.width || 10) / totalWeight) * 100}%`,
+                        borderColor: template.pdf.tableBorderColor || '#cbd5e1',
+                      }}
+                      className="border p-2 font-bold tracking-tight"
+                    >
+                      {col.customHeader || col.id}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {reportDef.sampleData.slice(0, isFull ? 8 : 5).map((row, rIdx) => (
+                  <tr
+                    key={rIdx}
+                    style={{
+                      backgroundColor:
+                        template.pdf.zebraStriping && rIdx % 2 === 1
+                          ? template.pdf.zebraColor || '#f8fafc'
+                          : '#ffffff',
+                    }}
+                    className="hover:bg-blue-50/30 transition-colors"
+                  >
+                    {activeCols.map((col) => (
+                      <td
+                        key={col.id}
+                        style={{
+                          textAlign: col.align || 'left',
+                          padding: `${Math.max(3, ((template.pdf.rowHeight || 16) - (template.pdf.fontSize || 9)) / 2)}px 8px`,
+                          borderColor: template.pdf.tableBorderColor || '#e2e8f0',
+                        }}
+                        className="border text-slate-800"
+                      >
+                        {col.numberFormat === 'currency_inr' && typeof row[col.id] === 'number'
+                          ? `₹${row[col.id].toLocaleString('en-IN')}`
+                          : String(row[col.id] ?? '')}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+
+                {/* Grand Totals */}
+                {template.pdf.showGrandTotals && (
+                  <tr
+                    style={{
+                      backgroundColor: template.pdf.totalsBgColor || '#f1f5f9',
+                      color: template.pdf.totalsTextColor || '#0f172a',
+                    }}
+                    className="font-bold border-t-2 border-slate-400"
+                  >
+                    {activeCols.map((col, idx) => (
+                      <td
+                        key={col.id}
+                        style={{
+                          textAlign: col.align || 'left',
+                          padding: '6px 8px',
+                          borderColor: template.pdf.tableBorderColor || '#cbd5e1',
+                        }}
+                        className="border font-black text-slate-950"
+                      >
+                        {idx === 0
+                          ? 'GRAND TOTAL'
+                          : col.numberFormat === 'currency_inr' || col.type === 'currency'
+                          ? '₹ 1,50,000.00'
+                          : ''}
+                      </td>
+                    ))}
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Footer & Signatories */}
+        <div className="relative z-10 mt-6 pt-4 space-y-4">
+          {/* Signatories */}
+          {template.pdf.signatories && template.pdf.signatories.length > 0 && (
+            <div
+              className={`grid gap-4 pt-3 ${
+                template.pdf.signatories.length === 1
+                  ? 'grid-cols-1 max-w-xs mx-auto'
+                  : template.pdf.signatories.length === 2
+                  ? 'grid-cols-2'
+                  : template.pdf.signatories.length === 4
+                  ? 'grid-cols-4'
+                  : 'grid-cols-3'
+              }`}
+            >
+              {template.pdf.signatories.map((sig) => (
+                <div key={sig.id} className="text-center space-y-1">
+                  {sig.showSignatureLine && <div className="border-b-2 border-slate-400 w-3/4 mx-auto pb-6" />}
+                  <p className="font-bold text-[11px] text-slate-900">{sig.title}</p>
+                  {sig.name && <p className="text-[10px] text-slate-700 font-medium">{sig.name}</p>}
+                  {sig.designation && <p className="text-[9px] text-slate-500">{sig.designation}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Document Footer Notice */}
+          <div className="border-t pt-2 flex flex-wrap items-center justify-between text-[10px] text-slate-500 gap-2 font-mono">
+            <span>
+              {template.pdf.confidentialityNotice || 'SGPC Institutional Ledger • Official Certified Record'}
+            </span>
+            <span>{template.pdf.pageNumberFormat.replace('X', '1').replace('Y', '1')}</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
@@ -613,52 +1005,270 @@ export function ReportDesignerClient({
       </div>
 
       {/* Main Designer Grid: Controls (Left) vs Live Preview (Right) */}
-      <div className="grid gap-6 lg:grid-cols-[1.1fr_1.3fr]">
+      <div className="grid gap-6 xl:grid-cols-[1fr_1.35fr] items-start">
         {/* Left Column: Customization Controls */}
-        <Card className="flex flex-col">
+        <Card className="flex flex-col shadow-sm">
           <CardHeader className="border-b pb-3">
             <Tabs value={activeFormatTab} onValueChange={(v: any) => setActiveFormatTab(v)}>
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="pdf" className="text-xs">
-                  <FileText className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> PDF Table
+              <TabsList className="grid w-full grid-cols-5">
+                <TabsTrigger value="branding" className="text-xs font-bold">
+                  <Building2 className="mr-1.5 h-3.5 w-3.5 text-amber-600" /> Header
                 </TabsTrigger>
-                <TabsTrigger value="excel" className="text-xs">
-                  <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Excel Sheet
+                <TabsTrigger value="pdf" className="text-xs font-bold">
+                  <Columns className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> Columns
                 </TabsTrigger>
-                <TabsTrigger value="layout" className="text-xs">
-                  <Settings2 className="mr-1.5 h-3.5 w-3.5 text-blue-600" /> Page & Setup
+                <TabsTrigger value="excel" className="text-xs font-bold">
+                  <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Excel
                 </TabsTrigger>
-                <TabsTrigger value="signatories" className="text-xs">
+                <TabsTrigger value="layout" className="text-xs font-bold">
+                  <Settings2 className="mr-1.5 h-3.5 w-3.5 text-blue-600" /> Setup
+                </TabsTrigger>
+                <TabsTrigger value="signatories" className="text-xs font-bold">
                   <FileCheck2 className="mr-1.5 h-3.5 w-3.5 text-indigo-600" /> Signatures
                 </TabsTrigger>
               </TabsList>
             </Tabs>
           </CardHeader>
 
-          <CardContent className="p-4 space-y-4 flex-1 overflow-y-auto max-h-[720px]">
+          <CardContent className="p-4 space-y-4 flex-1 overflow-y-auto max-h-[760px]">
+            {/* TAB 0: SCHOOL HEADER & BRANDING */}
+            {activeFormatTab === 'branding' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between bg-amber-50/70 border border-amber-200 p-3 rounded-2xl">
+                  <div>
+                    <h4 className="text-xs font-black text-amber-950 flex items-center gap-1.5">
+                      <Building2 className="h-4 w-4 text-amber-700" /> School Header & Identity
+                    </h4>
+                    <p className="text-[11px] text-amber-800 font-medium mt-0.5">
+                      Automatically linked to your school customization settings.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSyncSchoolSettings}
+                    className="h-8 text-xs font-bold gap-1.5 bg-white hover:bg-amber-100 border-amber-300 text-amber-900 shadow-xs rounded-xl"
+                  >
+                    <RefreshCw className="h-3 w-3" /> Sync from Settings
+                  </Button>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold">School Name (Header Display)</Label>
+                    <Input
+                      value={template.pdf.schoolName || ''}
+                      placeholder="e.g. BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL"
+                      onChange={(e) => {
+                        setTemplate({ ...template, pdf: { ...template.pdf, schoolName: e.target.value } });
+                        setIsDirty(true);
+                      }}
+                      className="h-8 text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs font-bold">Report Main Title</Label>
+                      <Input
+                        value={template.pdf.reportTitle || reportDef.title}
+                        onChange={(e) => {
+                          setTemplate({ ...template, pdf: { ...template.pdf, reportTitle: e.target.value } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs font-bold">Subtitle / Section</Label>
+                      <Input
+                        value={template.pdf.reportSubtitle || ''}
+                        placeholder="e.g. Official Accounting Statement"
+                        onChange={(e) => {
+                          setTemplate({ ...template, pdf: { ...template.pdf, reportSubtitle: e.target.value } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold">School Address</Label>
+                    <Input
+                      value={template.pdf.address || ''}
+                      placeholder="Campus Address, City, Punjab"
+                      onChange={(e) => {
+                        setTemplate({ ...template, pdf: { ...template.pdf, address: e.target.value } });
+                        setIsDirty(true);
+                      }}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs font-bold">Contact Phone</Label>
+                      <Input
+                        value={template.pdf.phone || ''}
+                        placeholder="+91 98765 43210"
+                        onChange={(e) => {
+                          setTemplate({ ...template, pdf: { ...template.pdf, phone: e.target.value } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs font-bold">Contact Email</Label>
+                      <Input
+                        value={template.pdf.email || ''}
+                        placeholder="school@sgpc.org"
+                        onChange={(e) => {
+                          setTemplate({ ...template, pdf: { ...template.pdf, email: e.target.value } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Header Colors */}
+                  <div className="rounded-2xl border p-3.5 space-y-3 bg-muted/10">
+                    <h5 className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                      Header Colors & Accent Line
+                    </h5>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Background Color</Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={template.pdf.headerBgColor || '#1e3a8a'}
+                            onChange={(e) => {
+                              setTemplate({ ...template, pdf: { ...template.pdf, headerBgColor: e.target.value } });
+                              setIsDirty(true);
+                            }}
+                            className="h-8 w-10 cursor-pointer rounded-lg border p-0"
+                          />
+                          <span className="text-[11px] font-mono">{template.pdf.headerBgColor || '#1e3a8a'}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Accent Line Color</Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={template.pdf.headerAccentColor || '#f59e0b'}
+                            onChange={(e) => {
+                              setTemplate({ ...template, pdf: { ...template.pdf, headerAccentColor: e.target.value } });
+                              setIsDirty(true);
+                            }}
+                            className="h-8 w-10 cursor-pointer rounded-lg border p-0"
+                          />
+                          <span className="text-[11px] font-mono">{template.pdf.headerAccentColor || '#f59e0b'}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Header Text Color</Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={template.pdf.headerTextColor || '#ffffff'}
+                            onChange={(e) => {
+                              setTemplate({ ...template, pdf: { ...template.pdf, headerTextColor: e.target.value } });
+                              setIsDirty(true);
+                            }}
+                            className="h-8 w-10 cursor-pointer rounded-lg border p-0"
+                          />
+                          <span className="text-[11px] font-mono">{template.pdf.headerTextColor || '#ffffff'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Logo Options */}
+                  <div className="rounded-2xl border p-3.5 space-y-3 bg-muted/10">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label htmlFor="hdrShowLogo" className="text-xs font-bold cursor-pointer">
+                          Include School Logo
+                        </Label>
+                        <p className="text-[10px] text-muted-foreground">
+                          Renders official school crest or badge in document header.
+                        </p>
+                      </div>
+                      <Switch
+                        id="hdrShowLogo"
+                        checked={template.pdf.showLogo}
+                        onCheckedChange={(checked) => {
+                          setTemplate({ ...template, pdf: { ...template.pdf, showLogo: checked } });
+                          setIsDirty(true);
+                        }}
+                      />
+                    </div>
+
+                    {template.pdf.showLogo && (
+                      <div className="grid grid-cols-3 gap-3 pt-1">
+                        <div className="col-span-2 space-y-1">
+                          <Label className="text-[10px] text-muted-foreground">Logo URL</Label>
+                          <Input
+                            value={template.pdf.logoUrl || schoolIdentity?.logoUrl || ''}
+                            placeholder="https://... or /logo.png"
+                            onChange={(e) => {
+                              setTemplate({ ...template, pdf: { ...template.pdf, logoUrl: e.target.value } });
+                              setIsDirty(true);
+                            }}
+                            className="h-7 text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[10px] text-muted-foreground">Width (px)</Label>
+                          <Input
+                            type="number"
+                            min="24"
+                            max="96"
+                            value={template.pdf.logoWidth || 48}
+                            onChange={(e) => {
+                              setTemplate({ ...template, pdf: { ...template.pdf, logoWidth: Number(e.target.value) || 48 } });
+                              setIsDirty(true);
+                            }}
+                            className="h-7 text-xs text-center"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* TAB 1: PDF Table Columns */}
             {activeFormatTab === 'pdf' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
                       <Columns className="h-4 w-4 text-primary" /> Column Layout & Headers
                     </h3>
                     <p className="text-xs text-muted-foreground">
                       Reorder, rename headings, toggle visibility, and configure alignments.
                     </p>
                   </div>
-                  <Badge variant="outline" className="text-xs">
+                  <Badge variant="outline" className="text-xs font-bold">
                     {activeCols.length} of {template.pdf.columns.length} Visible
                   </Badge>
                 </div>
 
                 {/* Column Configuration List */}
-                <div className="space-y-2 border rounded-xl p-2 bg-muted/20">
+                <div className="space-y-2 border rounded-2xl p-2.5 bg-muted/20">
                   {template.pdf.columns.map((col, idx) => (
                     <div
                       key={col.id}
-                      className={`flex flex-col gap-2 rounded-lg border p-2.5 transition-colors ${
+                      className={`flex flex-col gap-2 rounded-xl border p-2.5 transition-colors ${
                         col.visible ? 'bg-background shadow-xs' : 'bg-muted/40 opacity-60'
                       }`}
                     >
@@ -678,7 +1288,7 @@ export function ReportDesignerClient({
                             )}
                           </Button>
                           <span className="text-xs font-mono text-muted-foreground">#{idx + 1}</span>
-                          <span className="text-xs font-medium text-foreground">{col.id}</span>
+                          <span className="text-xs font-bold text-foreground">{col.id}</span>
                         </div>
 
                         {/* Reorder Buttons */}
@@ -704,23 +1314,21 @@ export function ReportDesignerClient({
                         </div>
                       </div>
 
-                      {/* Header Name & Alignment Controls */}
                       {col.visible && (
-                        <div className="grid grid-cols-12 gap-2 pt-1 border-t border-dashed">
-                          <div className="col-span-5 space-y-1">
-                            <Label className="text-[10px] text-muted-foreground">Display Header</Label>
+                        <div className="grid grid-cols-12 gap-2 pt-1 border-t">
+                          <div className="col-span-6 space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Custom header label</Label>
                             <Input
-                              value={col.customHeader}
+                              value={col.customHeader || ''}
                               onChange={(e) => updateColumnProp(col.id, 'customHeader', e.target.value, 'pdf')}
                               className="h-7 text-xs"
                             />
                           </div>
-
-                          <div className="col-span-2 space-y-1">
+                          <div className="col-span-3 space-y-1">
                             <Label className="text-[10px] text-muted-foreground">Align</Label>
                             <Select
                               value={col.align}
-                              onValueChange={(val) => updateColumnProp(col.id, 'align', val, 'pdf')}
+                              onValueChange={(val: ReportAlignment) => updateColumnProp(col.id, 'align', val, 'pdf')}
                             >
                               <SelectTrigger className="h-7 text-xs">
                                 <SelectValue />
@@ -732,25 +1340,7 @@ export function ReportDesignerClient({
                               </SelectContent>
                             </Select>
                           </div>
-
                           <div className="col-span-3 space-y-1">
-                            <Label className="text-[10px] text-muted-foreground">Format</Label>
-                            <Select
-                              value={col.numberFormat || 'standard'}
-                              onValueChange={(val) => updateColumnProp(col.id, 'numberFormat', val, 'pdf')}
-                            >
-                              <SelectTrigger className="h-7 text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="standard">Standard</SelectItem>
-                                <SelectItem value="currency_inr">₹ INR</SelectItem>
-                                <SelectItem value="decimal_2">Dec (2)</SelectItem>
-                                <SelectItem value="date_dmy">DD/MM/YY</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="col-span-2 space-y-1">
                             <Label className="text-[10px] text-muted-foreground">Width weight</Label>
                             <Input
                               type="number"
@@ -768,13 +1358,13 @@ export function ReportDesignerClient({
                 </div>
 
                 {/* PDF Table Style Controls */}
-                <div className="rounded-xl border p-3 space-y-3 bg-muted/10">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Table Styling & Aggregations
+                <div className="rounded-2xl border p-3.5 space-y-3 bg-muted/10">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                    Table Styling & Typography
                   </h4>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="pdfZebra" className="text-xs cursor-pointer">
+                      <Label htmlFor="pdfZebra" className="text-xs cursor-pointer font-bold">
                         Zebra Striping
                       </Label>
                       <Switch
@@ -788,7 +1378,7 @@ export function ReportDesignerClient({
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="pdfTotals" className="text-xs cursor-pointer">
+                      <Label htmlFor="pdfTotals" className="text-xs cursor-pointer font-bold">
                         Grand Totals Row
                       </Label>
                       <Switch
@@ -804,19 +1394,37 @@ export function ReportDesignerClient({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs">Body font size</Label>
-                      <Input type="number" min="5" max="14" step="0.5" value={template.pdf.fontSize}
-                        onChange={(e) => { setTemplate({ ...template, pdf: { ...template.pdf, fontSize: Math.max(5, Math.min(14, Number(e.target.value) || 8)) } }); setIsDirty(true); }}
-                        className="h-8 text-xs" />
+                      <Label className="text-xs font-bold">Body font size (pt)</Label>
+                      <Input
+                        type="number"
+                        min="5"
+                        max="16"
+                        step="0.5"
+                        value={template.pdf.fontSize}
+                        onChange={(e) => {
+                          setTemplate({ ...template, pdf: { ...template.pdf, fontSize: Math.max(5, Math.min(16, Number(e.target.value) || 8)) } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 text-xs font-bold"
+                      />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs">Minimum row height (pt)</Label>
-                      <Input type="number" min="10" max="48" value={template.pdf.rowHeight}
-                        onChange={(e) => { setTemplate({ ...template, pdf: { ...template.pdf, rowHeight: Math.max(10, Math.min(48, Number(e.target.value) || 16)) } }); setIsDirty(true); }}
-                        className="h-8 text-xs" />
+                      <Label className="text-xs font-bold">Minimum row height (pt)</Label>
+                      <Input
+                        type="number"
+                        min="10"
+                        max="48"
+                        value={template.pdf.rowHeight}
+                        onChange={(e) => {
+                          setTemplate({ ...template, pdf: { ...template.pdf, rowHeight: Math.max(10, Math.min(48, Number(e.target.value) || 16)) } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 text-xs font-bold"
+                      />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+
+                  <div className="grid grid-cols-2 gap-3 pt-1">
                     {([
                       ['Table header background', 'tableHeaderBgColor'],
                       ['Table header text', 'tableHeaderTextColor'],
@@ -826,55 +1434,21 @@ export function ReportDesignerClient({
                       ['Totals text', 'totalsTextColor'],
                     ] as const).map(([label, key]) => (
                       <div key={key} className="space-y-1">
-                        <Label className="text-xs">{label}</Label>
+                        <Label className="text-[10px] text-muted-foreground">{label}</Label>
                         <div className="flex items-center gap-2">
-                          <input type="color" value={template.pdf[key] || '#ffffff'}
-                            onChange={(e) => { setTemplate({ ...template, pdf: { ...template.pdf, [key]: e.target.value } }); setIsDirty(true); }}
-                            className="h-8 w-10 cursor-pointer rounded border p-0" />
+                          <input
+                            type="color"
+                            value={template.pdf[key] || '#ffffff'}
+                            onChange={(e) => {
+                              setTemplate({ ...template, pdf: { ...template.pdf, [key]: e.target.value } });
+                              setIsDirty(true);
+                            }}
+                            className="h-8 w-10 cursor-pointer rounded-lg border p-0"
+                          />
                           <span className="text-xs font-mono">{template.pdf[key] || '#ffffff'}</span>
                         </div>
                       </div>
                     ))}
-                  </div>
-                  {/* Header Color Picker */}
-                  <div className="grid grid-cols-2 gap-3 pt-2">
-                    <div className="space-y-1">
-                      <Label className="text-xs">Header Color</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={template.pdf.headerBgColor}
-                          onChange={(e) => {
-                            setTemplate({
-                              ...template,
-                              pdf: { ...template.pdf, headerBgColor: e.target.value },
-                            });
-                            setIsDirty(true);
-                          }}
-                          className="h-8 w-10 cursor-pointer rounded border p-0"
-                        />
-                        <span className="text-xs font-mono">{template.pdf.headerBgColor}</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-xs">Accent Line Color</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={template.pdf.headerAccentColor}
-                          onChange={(e) => {
-                            setTemplate({
-                              ...template,
-                              pdf: { ...template.pdf, headerAccentColor: e.target.value },
-                            });
-                            setIsDirty(true);
-                          }}
-                          className="h-8 w-10 cursor-pointer rounded border p-0"
-                        />
-                        <span className="text-xs font-mono">{template.pdf.headerAccentColor}</span>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -883,73 +1457,57 @@ export function ReportDesignerClient({
             {/* TAB 2: Excel Settings */}
             {activeFormatTab === 'excel' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                      <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel Sheet & Columns
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      Configure Excel sheet name, freeze panes, auto-filters, formulas, and workbook info.
-                    </p>
-                  </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-bold">Excel Worksheet Name</Label>
+                  <Input
+                    value={template.excel.sheetName || reportDef.title}
+                    onChange={(e) => {
+                      setTemplate({ ...template, excel: { ...template.excel, sheetName: e.target.value } });
+                      setIsDirty(true);
+                    }}
+                    className="h-8 text-xs font-semibold"
+                  />
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-xs">Worksheet Name</Label>
-                    <Input
-                      value={template.excel.sheetName}
-                      onChange={(e) => {
-                        setTemplate({
-                          ...template,
-                          excel: { ...template.excel, sheetName: e.target.value },
-                        });
-                        setIsDirty(true);
-                      }}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-
+                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Workbook Title</Label>
-                    <Input
-                      value={template.excel.workbookTitle}
-                      onChange={(e) => {
-                        setTemplate({
-                          ...template,
-                          excel: { ...template.excel, workbookTitle: e.target.value },
-                        });
-                        setIsDirty(true);
-                      }}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs">Workbook Author</Label>
-                    <Input
-                      value={template.excel.workbookAuthor}
-                      onChange={(e) => {
-                        setTemplate({
-                          ...template,
-                          excel: { ...template.excel, workbookAuthor: e.target.value },
-                        });
-                        setIsDirty(true);
-                      }}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* Excel Toggles */}
-                <div className="rounded-xl border p-3 space-y-3 bg-muted/20">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label htmlFor="xlFreeze" className="text-xs font-medium cursor-pointer">
-                        Freeze Header Row
-                      </Label>
-                      <p className="text-[10px] text-muted-foreground">Keep header visible while scrolling</p>
+                    <Label className="text-xs font-bold">Header Background Color</Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={template.excel.headerBgColor || '#047857'}
+                        onChange={(e) => {
+                          setTemplate({ ...template, excel: { ...template.excel, headerBgColor: e.target.value } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 w-10 cursor-pointer rounded-lg border p-0"
+                      />
+                      <span className="text-xs font-mono">{template.excel.headerBgColor || '#047857'}</span>
                     </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold">Header Text Color</Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={template.excel.headerTextColor || '#ffffff'}
+                        onChange={(e) => {
+                          setTemplate({ ...template, excel: { ...template.excel, headerTextColor: e.target.value } });
+                          setIsDirty(true);
+                        }}
+                        className="h-8 w-10 cursor-pointer rounded-lg border p-0"
+                      />
+                      <span className="text-xs font-mono">{template.excel.headerTextColor || '#ffffff'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border p-3.5 space-y-3 bg-muted/10">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="xlFreeze" className="text-xs font-bold cursor-pointer">
+                      Freeze Header Panes
+                    </Label>
                     <Switch
                       id="xlFreeze"
                       checked={template.excel.freezePanes}
@@ -961,12 +1519,9 @@ export function ReportDesignerClient({
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <div>
-                      <Label htmlFor="xlFilters" className="text-xs font-medium cursor-pointer">
-                        Enable Auto-Filters
-                      </Label>
-                      <p className="text-[10px] text-muted-foreground">Enable Excel column sorting & filter dropdowns</p>
-                    </div>
+                    <Label htmlFor="xlFilters" className="text-xs font-bold cursor-pointer">
+                      Enable AutoFilters on Columns
+                    </Label>
                     <Switch
                       id="xlFilters"
                       checked={template.excel.enableFilters}
@@ -978,12 +1533,9 @@ export function ReportDesignerClient({
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <div>
-                      <Label htmlFor="xlTotals" className="text-xs font-medium cursor-pointer">
-                        Summary / Totals Row
-                      </Label>
-                      <p className="text-[10px] text-muted-foreground">Calculate totals for numeric columns</p>
-                    </div>
+                    <Label htmlFor="xlTotals" className="text-xs font-bold cursor-pointer">
+                      Show Totals Summary Row
+                    </Label>
                     <Switch
                       id="xlTotals"
                       checked={template.excel.showTotalsRow}
@@ -993,68 +1545,6 @@ export function ReportDesignerClient({
                       }}
                     />
                   </div>
-
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label htmlFor="xlSummarySheet" className="text-xs font-medium cursor-pointer">
-                        Include Summary Sheet
-                      </Label>
-                      <p className="text-[10px] text-muted-foreground">Add separate sheet with aggregations</p>
-                    </div>
-                    <Switch
-                      id="xlSummarySheet"
-                      checked={template.excel.includeSummarySheet}
-                      onCheckedChange={(checked) => {
-                        setTemplate({ ...template, excel: { ...template.excel, includeSummarySheet: checked } });
-                        setIsDirty(true);
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Excel Column List */}
-                <div className="space-y-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Excel Columns
-                  </h4>
-                  <div className="border rounded-xl p-2 bg-muted/10 space-y-1.5">
-                    {template.excel.columns.map((col, idx) => (
-                      <div
-                        key={col.id}
-                        className="flex items-center justify-between gap-2 p-1.5 rounded-lg border bg-background text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => toggleColumnVisibility(col.id, 'excel')}
-                          >
-                            {col.visible ? (
-                              <Eye className="h-3.5 w-3.5 text-emerald-600" />
-                            ) : (
-                              <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-                            )}
-                          </Button>
-                          <span className="font-mono text-muted-foreground">#{idx + 1}</span>
-                          <span className="font-medium">{col.customHeader || col.id}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-muted-foreground">Width:</span>
-                          <Input
-                            type="number"
-                            min="5"
-                            max="80"
-                            value={col.width}
-                            onChange={(e) =>
-                              updateColumnProp(col.id, 'width', parseInt(e.target.value) || 15, 'excel')
-                            }
-                            className="h-6 w-14 text-xs p-1 text-center"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </div>
             )}
@@ -1062,23 +1552,9 @@ export function ReportDesignerClient({
             {/* TAB 3: Page & Layout Setup */}
             {activeFormatTab === 'layout' && (
               <div className="space-y-4">
-                <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                  <Settings2 className="h-4 w-4 text-blue-600" /> PDF Page Dimensions & Orientation
-                </h3>
-
-                {isLandscapeRecommended && (
-                  <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 border border-amber-200 text-xs text-amber-900">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                    <span>
-                      <strong>Recommendation:</strong> This report has {activeCols.length} visible columns. Landscape
-                      orientation is recommended to prevent compressed text.
-                    </span>
-                  </div>
-                )}
-
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Paper Size</Label>
+                    <Label className="text-xs font-bold">Paper Size</Label>
                     <Select
                       value={template.pdf.paperSize}
                       onValueChange={(val: PaperSize) => {
@@ -1086,12 +1562,12 @@ export function ReportDesignerClient({
                         setIsDirty(true);
                       }}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger className="h-8 text-xs font-semibold">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="A4">A4 (Standard 210 x 297 mm)</SelectItem>
-                        <SelectItem value="A3">A3 (Large Format)</SelectItem>
+                        <SelectItem value="A3">A3 (Large Ledger Format)</SelectItem>
                         <SelectItem value="A5">A5 (Compact)</SelectItem>
                         <SelectItem value="Letter">Letter (8.5 x 11 in)</SelectItem>
                         <SelectItem value="Legal">Legal (8.5 x 14 in)</SelectItem>
@@ -1100,7 +1576,7 @@ export function ReportDesignerClient({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs">Orientation</Label>
+                    <Label className="text-xs font-bold">Orientation</Label>
                     <Select
                       value={template.pdf.orientation}
                       onValueChange={(val: PageOrientation) => {
@@ -1108,21 +1584,21 @@ export function ReportDesignerClient({
                         setIsDirty(true);
                       }}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger className="h-8 text-xs font-semibold">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="portrait">Portrait</SelectItem>
-                        <SelectItem value="landscape">Landscape</SelectItem>
-                        <SelectItem value="auto">Auto-Detect</SelectItem>
+                        <SelectItem value="portrait">Portrait (Vertical)</SelectItem>
+                        <SelectItem value="landscape">Landscape (Horizontal)</SelectItem>
+                        <SelectItem value="auto">Auto-Detect by Columns</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                 </div>
 
                 {/* Margins */}
-                <div className="space-y-2 border rounded-xl p-3 bg-muted/15">
-                  <Label className="text-xs font-semibold">Page Margins (Points / pt)</Label>
+                <div className="space-y-2 border rounded-2xl p-3 bg-muted/15">
+                  <Label className="text-xs font-bold">Page Margins (Points / pt)</Label>
                   <div className="grid grid-cols-4 gap-2">
                     <div className="space-y-1">
                       <Label className="text-[10px] text-muted-foreground">Top</Label>
@@ -1132,13 +1608,10 @@ export function ReportDesignerClient({
                         max="80"
                         value={template.pdf.marginTop}
                         onChange={(e) => {
-                          setTemplate({
-                            ...template,
-                            pdf: { ...template.pdf, marginTop: parseInt(e.target.value) || 36 },
-                          });
+                          setTemplate({ ...template, pdf: { ...template.pdf, marginTop: parseInt(e.target.value) || 36 } });
                           setIsDirty(true);
                         }}
-                        className="h-7 text-xs text-center"
+                        className="h-7 text-xs text-center font-bold"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1149,13 +1622,10 @@ export function ReportDesignerClient({
                         max="80"
                         value={template.pdf.marginBottom}
                         onChange={(e) => {
-                          setTemplate({
-                            ...template,
-                            pdf: { ...template.pdf, marginBottom: parseInt(e.target.value) || 45 },
-                          });
+                          setTemplate({ ...template, pdf: { ...template.pdf, marginBottom: parseInt(e.target.value) || 45 } });
                           setIsDirty(true);
                         }}
-                        className="h-7 text-xs text-center"
+                        className="h-7 text-xs text-center font-bold"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1166,13 +1636,10 @@ export function ReportDesignerClient({
                         max="80"
                         value={template.pdf.marginLeft}
                         onChange={(e) => {
-                          setTemplate({
-                            ...template,
-                            pdf: { ...template.pdf, marginLeft: parseInt(e.target.value) || 36 },
-                          });
+                          setTemplate({ ...template, pdf: { ...template.pdf, marginLeft: parseInt(e.target.value) || 36 } });
                           setIsDirty(true);
                         }}
-                        className="h-7 text-xs text-center"
+                        className="h-7 text-xs text-center font-bold"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1183,35 +1650,29 @@ export function ReportDesignerClient({
                         max="80"
                         value={template.pdf.marginRight}
                         onChange={(e) => {
-                          setTemplate({
-                            ...template,
-                            pdf: { ...template.pdf, marginRight: parseInt(e.target.value) || 36 },
-                          });
+                          setTemplate({ ...template, pdf: { ...template.pdf, marginRight: parseInt(e.target.value) || 36 } });
                           setIsDirty(true);
                         }}
-                        className="h-7 text-xs text-center"
+                        className="h-7 text-xs text-center font-bold"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Watermark & Confidentiality */}
-                <div className="space-y-2 border rounded-xl p-3 bg-muted/15">
-                  <Label className="text-xs font-semibold">Document Watermark & Confidentiality</Label>
+                <div className="space-y-2 border rounded-2xl p-3 bg-muted/15">
+                  <Label className="text-xs font-bold">Document Watermark & Confidentiality</Label>
                   <div className="space-y-2">
                     <div className="space-y-1">
-                      <Label className="text-[10px] text-muted-foreground">Watermark Text (Diagonal)</Label>
+                      <Label className="text-[10px] text-muted-foreground">Watermark Text (Diagonal Translucent)</Label>
                       <Input
                         value={template.pdf.watermarkText || ''}
                         placeholder="e.g. OFFICIAL SGPC RECORD, AUDIT VERIFIED"
                         onChange={(e) => {
-                          setTemplate({
-                            ...template,
-                            pdf: { ...template.pdf, watermarkText: e.target.value },
-                          });
+                          setTemplate({ ...template, pdf: { ...template.pdf, watermarkText: e.target.value } });
                           setIsDirty(true);
                         }}
-                        className="h-8 text-xs"
+                        className="h-8 text-xs font-semibold"
                       />
                     </div>
 
@@ -1221,10 +1682,7 @@ export function ReportDesignerClient({
                         value={template.pdf.confidentialityNotice || ''}
                         placeholder="e.g. Confidential: For SGPC Governing Committee use only."
                         onChange={(e) => {
-                          setTemplate({
-                            ...template,
-                            pdf: { ...template.pdf, confidentialityNotice: e.target.value },
-                          });
+                          setTemplate({ ...template, pdf: { ...template.pdf, confidentialityNotice: e.target.value } });
                           setIsDirty(true);
                         }}
                         className="h-8 text-xs"
@@ -1240,27 +1698,27 @@ export function ReportDesignerClient({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
                       <FileCheck2 className="h-4 w-4 text-indigo-600" /> Signatories & Approvals
                     </h3>
                     <p className="text-xs text-muted-foreground">
                       Configure official signature blocks at the bottom of the certified PDF.
                     </p>
                   </div>
-                  <Button variant="outline" size="sm" onClick={addSignatory} className="h-7 text-xs">
-                    <Plus className="mr-1 h-3.5 w-3.5" /> Add Signatory
+                  <Button variant="outline" size="sm" onClick={addSignatory} className="h-7 text-xs font-bold rounded-xl">
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add Signer
                   </Button>
                 </div>
 
                 <div className="space-y-2">
-                  {template.pdf.signatories.map((sig, idx) => (
-                    <div key={sig.id} className="rounded-xl border p-3 bg-muted/10 space-y-2">
+                  {template.pdf.signatories.map((sig) => (
+                    <div key={sig.id} className="border rounded-2xl p-3 space-y-2 bg-muted/20">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-foreground">Signatory #{idx + 1}</span>
+                        <span className="text-xs font-black text-slate-800">{sig.title}</span>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                          className="h-6 w-6 text-destructive"
                           onClick={() => removeSignatory(sig.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1277,7 +1735,7 @@ export function ReportDesignerClient({
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] text-muted-foreground">Designation / Department</Label>
+                          <Label className="text-[10px] text-muted-foreground">Designation</Label>
                           <Input
                             value={sig.designation || ''}
                             onChange={(e) => updateSignatory(sig.id, 'designation', e.target.value)}
@@ -1302,8 +1760,8 @@ export function ReportDesignerClient({
                             checked={sig.showSignatureLine}
                             onCheckedChange={(checked) => updateSignatory(sig.id, 'showSignatureLine', checked)}
                           />
-                          <Label htmlFor={`sigline_${sig.id}`} className="text-[10px] cursor-pointer">
-                            Line
+                          <Label htmlFor={`sigline_${sig.id}`} className="text-[10px] cursor-pointer font-bold">
+                            Signature Line
                           </Label>
                         </div>
                       </div>
@@ -1316,259 +1774,155 @@ export function ReportDesignerClient({
         </Card>
 
         {/* Right Column: Live Realistic Preview */}
-        <Card className="flex flex-col">
-          <CardHeader className="border-b pb-3 flex flex-row items-center justify-between">
+        <Card className="flex flex-col shadow-sm">
+          <CardHeader className="border-b pb-3 flex flex-row flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <Eye className="h-4 w-4 text-primary" /> Live Document Preview
               </CardTitle>
               <CardDescription className="text-xs">
-                Realistic sample data preview mirroring the generated export.
+                Real-time preview responding dynamically to all styles, headers & columns.
               </CardDescription>
             </div>
 
-            {/* Toggle Preview View */}
-            <div className="flex items-center gap-1 border rounded-lg p-0.5 bg-muted">
+            {/* Action buttons on Preview Card */}
+            <div className="flex items-center gap-2">
               <Button
-                variant={previewMode === 'pdf' ? 'secondary' : 'ghost'}
+                variant="outline"
                 size="sm"
-                className="h-7 text-xs"
-                onClick={() => setPreviewMode('pdf')}
+                className="h-8 gap-1.5 font-bold text-xs border-primary/40 text-primary hover:bg-primary/10 shadow-xs rounded-xl"
+                onClick={() => setIsFullScreenPreview(true)}
+                title="Expand live preview to full screen"
               >
-                <FileText className="mr-1 h-3.5 w-3.5 text-rose-600" /> PDF View
+                <Maximize2 className="h-3.5 w-3.5" /> Full Screen
               </Button>
-              <Button
-                variant={previewMode === 'excel' ? 'secondary' : 'ghost'}
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => setPreviewMode('excel')}
-              >
-                <FileSpreadsheet className="mr-1 h-3.5 w-3.5 text-emerald-600" /> Excel Grid
-              </Button>
+
+              {/* Toggle Preview View */}
+              <div className="flex items-center gap-1 border rounded-xl p-0.5 bg-muted">
+                <Button
+                  variant={previewMode === 'pdf' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="h-7 text-xs font-bold"
+                  onClick={() => setPreviewMode('pdf')}
+                >
+                  <FileText className="mr-1 h-3.5 w-3.5 text-rose-600" /> PDF View
+                </Button>
+                <Button
+                  variant={previewMode === 'excel' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="h-7 text-xs font-bold"
+                  onClick={() => setPreviewMode('excel')}
+                >
+                  <FileSpreadsheet className="mr-1 h-3.5 w-3.5 text-emerald-600" /> Excel Grid
+                </Button>
+              </div>
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 flex-1 overflow-auto max-h-[720px] bg-slate-50 dark:bg-slate-950/40">
-            {previewMode === 'pdf' ? (
-              /* Realistic PDF Document View */
-              <div className="mx-auto max-w-2xl bg-white text-slate-900 shadow-md rounded-lg p-6 border text-xs min-h-[500px] flex flex-col justify-between">
-                <div>
-                  {/* PDF Header Banner */}
-                  <div
-                    style={{ backgroundColor: template.pdf.headerBgColor }}
-                    className="p-4 rounded-t-md text-white space-y-1 relative overflow-hidden"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h4 className="font-bold text-sm tracking-wide">
-                          {schoolIdentity?.schoolName || template.pdf.schoolName}
-                        </h4>
-                        <p className="text-[10px] opacity-80">
-                          {schoolIdentity?.schoolName || template.pdf.schoolName || 'School'}
-                        </p>
-                      </div>
-                      <div className="text-right text-[10px] opacity-90">
-                        <p>Period: Session 2026-27</p>
-                        <p>Certified Record</p>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-white/20 flex items-center justify-between">
-                      <span className="font-semibold uppercase tracking-wider text-[11px]">
-                        {template.pdf.reportTitle || reportDef.title}
-                      </span>
-                      <span className="text-[10px] opacity-75 font-mono">
-                        {template.pdf.paperSize} • {template.pdf.orientation.toUpperCase()}
-                      </span>
-                    </div>
-
-                    {/* Accent Line */}
-                    <div
-                      style={{ backgroundColor: template.pdf.headerAccentColor }}
-                      className="absolute bottom-0 left-0 right-0 h-1"
-                    />
-                  </div>
-
-                  {/* PDF Table */}
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full border-collapse border border-slate-200 text-[10px]">
-                      <thead>
-                        <tr style={{ backgroundColor: template.pdf.headerBgColor, color: '#ffffff' }}>
-                          {activeCols.map((col) => (
-                            <th
-                              key={col.id}
-                              style={{ textAlign: col.align }}
-                              className="border border-slate-300 p-1.5 font-semibold"
-                            >
-                              {col.customHeader || col.id}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {reportDef.sampleData.slice(0, 5).map((row, rIdx) => (
-                          <tr
-                            key={rIdx}
-                            style={{
-                              backgroundColor:
-                                template.pdf.zebraStriping && rIdx % 2 === 1
-                                  ? template.pdf.zebraColor
-                                  : '#ffffff',
-                            }}
-                          >
-                            {activeCols.map((col) => (
-                              <td
-                                key={col.id}
-                                style={{ textAlign: col.align }}
-                                className="border border-slate-200 p-1.5 text-slate-700"
-                              >
-                                {col.numberFormat === 'currency_inr' && typeof row[col.id] === 'number'
-                                  ? `₹${row[col.id].toLocaleString('en-IN')}`
-                                  : String(row[col.id] ?? '')}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-
-                        {/* Grand Totals Preview */}
-                        {template.pdf.showGrandTotals && (
-                          <tr
-                            style={{
-                              backgroundColor: template.pdf.totalsBgColor,
-                              color: template.pdf.totalsTextColor,
-                            }}
-                            className="font-bold border-t-2 border-slate-400"
-                          >
-                            {activeCols.map((col, idx) => (
-                              <td
-                                key={col.id}
-                                style={{ textAlign: col.align }}
-                                className="border border-slate-300 p-1.5"
-                              >
-                                {idx === 0 ? 'GRAND TOTAL' : col.numberFormat === 'currency_inr' || col.type === 'currency' ? '₹ 1,50,000.00' : ''}
-                              </td>
-                            ))}
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Signatories & Footer */}
-                <div className="mt-8 pt-4 space-y-4">
-                  {/* Signatories */}
-                  {template.pdf.signatories && template.pdf.signatories.length > 0 && (
-                    <div className="grid grid-cols-3 gap-4 pt-4">
-                      {template.pdf.signatories.map((sig) => (
-                        <div key={sig.id} className="text-center space-y-1">
-                          {sig.showSignatureLine && <div className="border-b border-slate-400 w-3/4 mx-auto pb-6" />}
-                          <p className="font-bold text-[10px] text-slate-800">{sig.title}</p>
-                          {sig.designation && (
-                            <p className="text-[9px] text-slate-500">{sig.designation}</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Document Footer */}
-                  <div className="border-t pt-2 flex items-center justify-between text-[9px] text-slate-400">
-                    <span>
-                      {template.pdf.confidentialityNotice || 'SGPC Institutional Ledger • Official Certified Record'}
-                    </span>
-                    <span>{template.pdf.pageNumberFormat.replace('X', '1').replace('Y', '1')}</span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              /* Realistic Excel Grid View */
-              <div className="border rounded-lg bg-white text-slate-900 shadow-xs overflow-hidden text-xs">
-                {/* Excel Ribbon / Status */}
-                <div className="bg-emerald-700 text-white p-2.5 flex items-center justify-between font-mono text-[11px]">
-                  <span className="font-semibold">{template.excel.sheetName || reportDef.title}.xlsx</span>
-                  <span className="text-[10px] opacity-80">
-                    {template.excel.freezePanes ? 'Frozen Panes Active' : 'Normal Scroll'} |{' '}
-                    {template.excel.enableFilters ? 'Filters Enabled' : 'No Filters'}
-                  </span>
-                </div>
-
-                {/* Grid Table */}
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-[11px]">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-700 font-mono text-[10px]">
-                        <th className="border p-1 w-8 text-center bg-slate-200">#</th>
-                        {activeCols.map((col, cIdx) => (
-                          <th key={col.id} className="border p-1 text-center font-bold">
-                            {String.fromCharCode(65 + cIdx)}
-                          </th>
-                        ))}
-                      </tr>
-                      <tr style={{ backgroundColor: template.excel.headerBgColor, color: '#ffffff' }}>
-                        <td className="border p-1.5 text-center font-mono text-[10px] bg-slate-200 text-slate-600">
-                          1
-                        </td>
-                        {activeCols.map((col) => (
-                          <th
-                            key={col.id}
-                            style={{ textAlign: col.align }}
-                            className="border border-slate-600 p-1.5 font-bold whitespace-nowrap"
-                          >
-                            {col.customHeader || col.id} {template.excel.enableFilters && '▼'}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {reportDef.sampleData.slice(0, 5).map((row, rIdx) => (
-                        <tr key={rIdx} className="hover:bg-slate-50 border-b">
-                          <td className="border p-1.5 text-center font-mono text-[10px] bg-slate-100 text-slate-600">
-                            {rIdx + 2}
-                          </td>
-                          {activeCols.map((col) => (
-                            <td
-                              key={col.id}
-                              style={{ textAlign: col.align }}
-                              className="border p-1.5 text-slate-800 whitespace-nowrap"
-                            >
-                              {String(row[col.id] ?? '')}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-
-                      {template.excel.showTotalsRow && (
-                        <tr className="bg-slate-100 font-bold border-t-2 border-slate-400">
-                          <td className="border p-1.5 text-center font-mono text-[10px] bg-slate-200 text-slate-600">
-                            7
-                          </td>
-                          {activeCols.map((col, idx) => (
-                            <td key={col.id} style={{ textAlign: col.align }} className="border p-1.5">
-                              {idx === 0 ? 'TOTAL' : col.numberFormat === 'currency_inr' || col.type === 'currency' ? '₹ 1,50,000.00' : ''}
-                            </td>
-                          ))}
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Sheet Tabs Bar */}
-                <div className="bg-slate-100 border-t p-1 flex items-center gap-1 text-[10px]">
-                  <span className="bg-white border rounded px-2 py-0.5 font-semibold text-emerald-800 shadow-xs">
-                    {template.excel.sheetName}
-                  </span>
-                  {template.excel.includeSummarySheet && (
-                    <span className="text-slate-500 px-2 py-0.5">Summary & Totals</span>
-                  )}
-                  <span className="text-slate-400 px-1">+</span>
-                </div>
-              </div>
-            )}
+          <CardContent className="p-4 flex-1 overflow-auto max-h-[760px] bg-slate-100/70 dark:bg-slate-950/40 flex justify-center items-start">
+            {renderDocumentPreview(false)}
           </CardContent>
         </Card>
       </div>
+
+      {/* Full-Screen Live Preview Modal */}
+      {isFullScreenPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex flex-col p-4 md:p-6 animate-in fade-in duration-200">
+          {/* Full-Screen Header Toolbar */}
+          <div className="flex flex-wrap items-center justify-between bg-slate-900 border border-slate-800 text-white rounded-2xl px-5 py-3 shadow-2xl mb-4 shrink-0 gap-3">
+            <div className="flex items-center gap-3">
+              <Eye className="h-5 w-5 text-primary" />
+              <div>
+                <h3 className="font-black text-sm tracking-wide">
+                  Full-Screen Live Document Preview: {template.pdf.reportTitle || reportDef.title}
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  {template.pdf.schoolName || schoolIdentity?.schoolName || 'SGPC School'} • {template.pdf.paperSize} ({template.pdf.orientation.toUpperCase()})
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {/* Zoom Controls */}
+              <div className="flex items-center gap-1 bg-slate-800 rounded-xl p-1 border border-slate-700">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-slate-300 hover:text-white"
+                  onClick={() => setPreviewZoom((z) => Math.max(60, z - 15))}
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </Button>
+                <span className="text-xs font-mono px-2 text-slate-200 font-bold min-w-[50px] text-center">
+                  {previewZoom}%
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-slate-300 hover:text-white"
+                  onClick={() => setPreviewZoom((z) => Math.min(175, z + 15))}
+                  title="Zoom In"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-[11px] px-2 text-slate-400 hover:text-white"
+                  onClick={() => setPreviewZoom(100)}
+                >
+                  100%
+                </Button>
+              </div>
+
+              {/* View Mode Toggle */}
+              <div className="flex items-center gap-1 bg-slate-800 rounded-xl p-1 border border-slate-700">
+                <Button
+                  variant={previewMode === 'pdf' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="h-7 text-xs font-bold"
+                  onClick={() => setPreviewMode('pdf')}
+                >
+                  <FileText className="mr-1 h-3.5 w-3.5 text-rose-400" /> PDF
+                </Button>
+                <Button
+                  variant={previewMode === 'excel' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="h-7 text-xs font-bold"
+                  onClick={() => setPreviewMode('excel')}
+                >
+                  <FileSpreadsheet className="mr-1 h-3.5 w-3.5 text-emerald-400" /> Excel
+                </Button>
+              </div>
+
+              {/* Exit Fullscreen Button */}
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-8 gap-1.5 rounded-xl font-bold text-xs shadow-md"
+                onClick={() => setIsFullScreenPreview(false)}
+              >
+                <Minimize2 className="h-3.5 w-3.5" /> Exit Full Screen
+              </Button>
+            </div>
+          </div>
+
+          {/* Full-Screen Scrollable Document Canvas */}
+          <div className="flex-1 overflow-auto rounded-2xl bg-slate-900/60 border border-slate-800 p-6 flex justify-center items-start">
+            <div
+              style={{
+                transform: `scale(${previewZoom / 100})`,
+                transformOrigin: 'top center',
+                transition: 'transform 0.15s ease-out',
+              }}
+              className="w-full flex justify-center"
+            >
+              {renderDocumentPreview(true)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Backup & Data Migration Card */}
       <Card>

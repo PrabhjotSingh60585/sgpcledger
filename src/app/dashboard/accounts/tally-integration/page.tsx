@@ -299,6 +299,17 @@ export default function TallyIntegrationPage() {
           isNewAccountProposed: true,
         };
       }
+      if (accountId === 'UNMAPPED') {
+        return {
+          ...l,
+          mappedAccountId: undefined,
+          mappedAccountName: undefined,
+          mappedAccountCode: undefined,
+          confidence: 0,
+          matchType: 'unmapped',
+          isNewAccountProposed: false,
+        };
+      }
       const acc = existingAccounts.find(a => a.id === accountId);
       return {
         ...l,
@@ -337,7 +348,11 @@ export default function TallyIntegrationPage() {
   // Proceed to Step 4: Validation & Reconciliation
   const handleProceedToValidation = () => {
     const lMap = new Map<string, ParsedTallyLedger>();
-    mappedLedgers.forEach(l => lMap.set(l.tallyName.toLowerCase(), l));
+    mappedLedgers.forEach(l => {
+      const clean = l.tallyName.trim().toLowerCase();
+      lMap.set(clean, l);
+      lMap.set(clean.replace(/[^a-z0-9]/g, ''), l);
+    });
 
     const valResult = validateTallyVouchers(
       rawVouchers,
