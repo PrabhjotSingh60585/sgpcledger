@@ -90,6 +90,7 @@ export function useReportContext(): ReportContextState {
               customHeaderText: tpl.pdf.customHeaderText, customFooterText: tpl.pdf.customFooterText,
               confidentialityNotice: tpl.pdf.confidentialityNotice,
               schoolName: tpl.pdf.schoolName, address: tpl.pdf.address, phone: tpl.pdf.phone, email: tpl.pdf.email,
+              headerBgColor: tpl.pdf.headerBgColor, headerTextColor: tpl.pdf.headerTextColor, headerAccentColor: tpl.pdf.headerAccentColor,
               showReportingPeriod: tpl.pdf.showReportingPeriod, showGeneratedDate: tpl.pdf.showGeneratedDate,
               fontSize: tpl.pdf.fontSize, headerFontSize: tpl.pdf.headerFontSize, rowHeight: tpl.pdf.rowHeight,
               tableHeaderBgColor: tpl.pdf.tableHeaderBgColor, tableHeaderTextColor: tpl.pdf.tableHeaderTextColor,
