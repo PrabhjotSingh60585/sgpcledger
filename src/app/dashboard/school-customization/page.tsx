@@ -169,9 +169,38 @@ export default function SchoolCustomizationPage() {
         { merge: true }
       );
       setLoaded(true);
+
+      // Keep report templates aligned with the same saved branch identity/logo.
+      // A template-sync issue must not roll back or misreport the successful identity save.
+      let reportSyncNote = '';
+      try {
+        const themeColors: Record<Customization['theme'], string> = {
+          blue: '#1e3a8a',
+          green: '#065f46',
+          indigo: '#3730a3',
+          maroon: '#881337',
+        };
+        await applyBrandingToAllTemplates(
+          {
+            schoolName: form.schoolName.trim(),
+            branchName: branchId,
+            logoUrl: form.logoUrl.trim(),
+            address: form.address.trim(),
+            phone: form.phone.trim(),
+            email: form.email.trim(),
+            headerBgColor: themeColors[form.theme] || '#1e3a8a',
+          },
+          branchId,
+          { id: currentUser.uid, name: currentUserProfile?.name || 'Administrator' }
+        );
+        reportSyncNote = ' Report templates were also synced.';
+      } catch (syncError) {
+        console.error('Identity saved, but report branding sync needs retry', syncError);
+        reportSyncNote = ' Open “Sync Identity to All Reports” to retry report branding sync.';
+      }
       toast({
         title: 'School customization saved 🟢',
-        description: 'Identity settings updated for the selected branch.',
+        description: 'Identity settings updated for the selected branch.' + reportSyncNote,
       });
     } catch (error) {
       console.error('Unable to save branch customization settings', error);
