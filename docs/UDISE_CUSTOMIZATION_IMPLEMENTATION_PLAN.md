@@ -1,170 +1,231 @@
-# Implementation Plan: UDISE+ Data Preparation and School Customization
+# Delivery Plan: UDISE+ Preparation Centre and School Customization Centre
 
-**Status:** Planning document only — no application code, schema, rules, or production data changed by this plan.
-**Scope:** Feature 1 (UDISE+ Data Preparation Centre) and Feature 20 (School Customization Centre).
-**Core principle:** Reuse SGPC Ledger's existing student and branch records. Do not create a second student database or require staff to re-enter student information.
+**Repository:** SGPC Ledger  
+**Target branch:** `main` (proposed through this review branch)  
+**Scope:** Feature 1 — UDISE+ Data Preparation; Feature 20 — School Customization  
+**Status:** Implementation specification. This document is not proof that the modules have been built or tested.
 
-## 1. Outcomes
+## Executive decision
 
-### Feature 1 — UDISE+ Data Preparation Centre
-Provide an authorised, branch-scoped workflow to select an academic year, reuse existing student and school data, collect any required additional UDISE+ fields, validate records, review errors, and export government-format files for the user to upload manually. The application must not claim to submit data to UDISE+ or access the government portal.
+Deliver these as two separate modules that share the existing branch, student, school-profile, permission, audit and document-rendering infrastructure. The UDISE+ module must use the existing canonical student records and must not create duplicate students. The customization module must store branch-scoped preferences and must not change financial logic or allow one branch to affect another.
 
-### Feature 20 — School Customization Centre
-Allow authorised users to configure branch-specific school identity, approved logos, theme preferences, and supported document layouts. Changes must remain scoped to the selected branch. Platform-wide mandatory controls and centrally approved branding must not be overridden by branch users.
+Do not start by adding new collections or pages blindly. First map the current repository implementation, data shapes, access controls and reusable components. Build only confirmed gaps.
 
-## 2. Mandatory repository audit before coding
+## Definition of done
 
-Inspect the current `main` branch and reuse existing implementations wherever possible:
-- Student type/schema, student list and query hooks, admission number, class/section references, academic year and branchId.
-- School/institution profile and branch configuration records.
-- Authentication, role/permission presets, server-side authorization and Firestore security rules.
-- Existing settings pages, document template/letterhead types, logo/image upload utilities and storage rules.
-- CSV/export utilities, report components, audit logging, tests and existing route conventions.
+### UDISE+ Preparation Centre
+An authorised user can select a branch and academic year, preview existing eligible records, see required-field errors, correct missing source data through the proper existing workflow, validate against a versioned official specification, download the exact required CSV format, and inspect an export audit record. The application never claims to upload or submit to the UDISE+ portal.
 
-Search before creating new modules. Document existing reusable files and gaps. Do not assume that a UI label or manual entry means a feature is fully integrated.
+### School Customization Centre
+An authorised user can update permitted school identity and visual settings for their own branch, preview the effect, save changes, and see those settings reflected in supported screens and document templates. Unauthorized cross-branch changes are rejected server-side. Missing or invalid settings fall back to safe defaults.
 
-## 3. Feature 1 — UDISE+ Data Preparation
+---
 
-### 3.1 UI and workflow
-Add a UDISE+ Preparation Centre under the appropriate school/academic area, subject to existing navigation and permissions:
-1. Select branch (only branches the current user is authorised to access).
-2. Select academic year and UDISE+ reporting module/version.
-3. Preview the existing student/school records that will be used.
-4. Map existing fields to the official specification for that reporting cycle.
-5. Capture only additional required fields not present in existing records.
-6. Run validation and show errors grouped by student, field and severity.
-7. Let authorised users correct source records through existing student workflows, or edit supplemental UDISE-specific fields where appropriate.
-8. Re-run validation and preview totals and sample rows.
-9. Export only after explicit confirmation; provide a validation summary and export history.
+## Workstream 0 — Repository discovery and design (required before coding)
 
-### 3.2 Data and mapping
-- Use the existing canonical student records and stable student IDs; never duplicate student profiles.
-- Resolve class and section labels from existing references rather than copying inconsistent free-text labels.
-- Keep branchId and academicYear on any new UDISE-specific supplemental data.
-- Keep official field mappings/versioned specifications separate from student records so a future UDISE+ cycle can update mappings without rewriting core data.
-- Treat student identity, DOB, gender, guardian details, disability/category fields and other sensitive fields as restricted data. Export only fields required by the selected official format.
-- Use a documented mapping registry with source field, destination field, transform, validation rule, required/optional status and specification version.
-- Do not invent UDISE+ column names, codes or required fields. Obtain the applicable official schema/template for the reporting year and validate against it before declaring an export compliant.
+**Tasks**
+1. Inspect current student schema and data access patterns, including student IDs, admission number, class/section references, academic year and branchId.
+2. Inspect school/branch profile schemas and any existing branding, settings, letterhead, template or logo-upload facilities.
+3. Trace authentication, 2FA, role checks, server actions/API routes, Firestore rules and Storage rules.
+4. Locate existing CSV/export utilities, reports, document renderers, audit logs and test fixtures.
+5. Build a file-by-file reuse/gap matrix before introducing any schema or navigation.
+6. Obtain the applicable official UDISE+ specification/template and reporting year from an authoritative source. Create a field mapping only after that specification is confirmed.
 
-### 3.3 Validation and export
-Validate, as applicable to the official specification:
-- Required values and valid formats.
-- Date and code formats, permitted enumerations and length limits.
-- Duplicate or conflicting student identifiers.
-- Class/section references and academic-year consistency.
-- Missing values and invalid cross-field combinations.
-- Branch ownership of every exported record.
+**Deliverables**
+- Current-state file map and reuse decisions.
+- Data dictionary and permission matrix.
+- Official UDISE+ template/version recorded with provenance.
+- Migration decision: no migration unless a confirmed data gap requires one.
 
-Export requirements:
-- Generate UTF-8 CSV with exact required column order, quoting, delimiter and date/code formats as specified by the applicable template.
-- Preserve leading zeroes in codes and identifiers where required.
-- Prevent spreadsheet formula injection in text fields while preserving valid data.
-- Do not include internal notes, unrelated financial information, authentication data or unnecessary personal information.
-- Show record counts, errors/warnings, export timestamp, actor, branch, academic year and mapping/specification version.
-- Record an audit event without copying the full sensitive export into application logs.
-- Provide download only to authorised users; do not make the file public or upload it automatically to any government portal.
+**Exit gate:** Reviewer approves the mapping and security design before feature code is written.
 
-### 3.4 Suggested implementation modules
-Use existing project conventions after the audit. Potential module responsibilities:
-- UDISE+ centre page and student preview table.
-- Versioned mapping/specification registry.
-- Server-side branch-scoped data loader.
-- Validation service with unit-testable rules.
-- CSV serializer and secure download endpoint/action.
-- Export history/audit event.
-- Supplemental-field schema only for fields that cannot appropriately live in the canonical student record.
+## Workstream 1 — UDISE+ Data Preparation Centre
 
-Avoid creating a new collection or route until existing patterns and security rules have been reviewed.
+### 1.1 User journey and UI
+Add a school/academic navigation entry using the existing layout and permission conventions.
 
-## 4. Feature 20 — School Customization Centre
+1. Select the authorised branch and reporting academic year.
+2. Select the UDISE+ reporting section/profile supported by the confirmed official template.
+3. Load existing students and school data using existing records; display source and completeness indicators.
+4. Display a mapping preview: existing SGPC Ledger field → official destination field.
+5. Display errors and warnings grouped by record, field and severity, with a direct link to the existing profile edit flow where possible.
+6. Capture supplemental fields only if required by the official template and not represented in the canonical schema.
+7. Re-run validation after corrections.
+8. Show final record counts, excluded rows, warnings and a small preview of the output columns.
+9. Let the authorised user explicitly generate and download the CSV.
+10. Save a metadata-only export audit entry and provide export history.
 
-### 4.1 Settings
-Provide separate sections for:
-- School identity: approved display name, address, phone/email, school code and applicable affiliation details.
-- Logo and approved seal/signature assets, with file type/size checks and safe storage.
-- Theme: supported colour palette, light/dark preference and accessible contrast.
-- Supported dashboard/navigation preferences where already compatible with the app.
-- Document branding: header/footer, logo placement, school contact block and supported template options.
-- Preview and reset-to-approved-default actions.
+### 1.2 Data model and field mapping
+- Reuse the canonical Student and branch/school records. Never create a second student record for UDISE+.
+- Use stable internal student IDs to join related data. Do not rely on names as unique keys.
+- Resolve class/section from existing references; avoid uncontrolled free-text values.
+- Scope any supplemental UDISE-specific values by branch, student ID, academic year and specification version.
+- Keep field mapping in a versioned registry with: official field key, display label, source field or transformation, required flag, format/code set, validation function, privacy classification and template version.
+- Keep transformations pure and unit-testable.
+- Do not assume all UDISE+ data is student-only. Implement school, teacher, infrastructure or other sections only where supported by the confirmed reporting template and existing product scope.
+- Do not invent official field names, codes, column order or mandatory fields. Never mark an export “officially compliant” until validated against the applicable official specification.
 
-Only expose fields that are already supported or can be added without breaking existing templates. Do not promise arbitrary page-builder layouts or 100+ templates unless implemented and tested.
+### 1.3 Validation
+Implement layered validation:
+- Required-field and missing-value checks.
+- Data type, date, length, code-list and permitted-value checks.
+- Duplicate/conflicting identifiers.
+- Class/section and academic-year consistency.
+- Cross-field dependencies specified by the official template.
+- Branch ownership and record eligibility.
+- Export-specific constraints such as required ordering and formatting.
 
-### 4.2 Configuration model and scope
-- Store customization in a branch-scoped configuration using the existing institution/branch settings pattern.
-- Resolve effective settings predictably: platform mandatory defaults → centrally approved institution defaults → branch overrides where permitted → user-only display preferences.
-- Keep platform security, required legal text and mandatory SGPC identity controls non-overridable.
-- Avoid copying branding fields into every student, receipt or report record. Templates should resolve the active branch's settings at render time, while historical issued documents should retain a stable snapshot or version where legally/accountingly necessary.
-- Validate uploaded assets; use existing private/public storage rules appropriately. Never allow a branch to alter another branch's assets.
-- Provide safe fallback to defaults if settings are missing or invalid.
+Each issue must include record reference, field, severity, plain-language explanation and safe correction path. Warnings must be distinguishable from blocking errors. Never silently fabricate or overwrite student data to pass validation.
 
-### 4.3 Permissions
-Enforce permissions server-side and in Firestore/storage rules as applicable; hiding controls in the UI is not sufficient.
-- Developer: manage platform-wide defaults and permitted global settings.
-- Authorised head-office role: manage centrally approved institution settings within assigned authority.
-- Branch administrator: manage only the branch-specific fields explicitly granted to that role.
-- Staff/teacher: read approved branding for display/printing; no settings changes unless explicitly permitted.
-- All changes: record actor, branch, timestamp, changed field names and before/after values where safe. Do not log secrets or sensitive asset contents.
+### 1.4 CSV generation and privacy
+- Generate UTF-8 CSV with exact header names, order, quoting, delimiter and formats required by the selected official template.
+- Preserve leading zeroes and identifiers where the specification requires them.
+- Protect spreadsheet users against formula injection in free-text cells without corrupting valid official codes.
+- Include only data needed by the selected export; exclude fees, internal notes, passwords, authentication fields and unrelated personal data.
+- Generate downloads server-side or through an appropriately authorised mechanism. Do not expose unrestricted student collections to unauthenticated users.
+- Audit metadata only: actor, branch, reporting year, template version, timestamp, row count and validation summary. Do not log complete student rows or CSV contents.
+- Never automate login to, or submission on, the government portal.
 
-Use the actual role names and permission model already defined in the repository; do not create conflicting parallel role names or bypass current approval boundaries.
+### 1.5 Suggested module boundaries
+Adapt names to repository conventions after the audit:
+- Preparation centre UI and student preview.
+- Versioned official mapping registry.
+- Branch-authorised data loader.
+- Validation service.
+- CSV serializer/download handler.
+- Export history and audit event.
+- Optional supplemental-field persistence, only if required.
 
-### 4.4 Document integration
-Integrate customization incrementally into existing renderers for:
-- Fee receipts and payment receipts.
-- Report cards and academic documents.
-- Transfer/bonafide certificates and ID cards.
-- Notices, letters and other supported templates.
+### 1.6 UDISE+ acceptance tests
+- Uses existing students and produces no duplicate student profiles.
+- Branch A cannot read, validate, export or download Branch B data, including through direct requests.
+- Only students eligible for the selected branch and academic year are included.
+- Missing/invalid fields produce actionable errors; correcting source data changes the next validation result.
+- CSV headers, ordering, quoting, UTF-8, dates, codes and row counts match the confirmed official template.
+- Leading-zero identifiers remain correct.
+- Formula-injection payloads are safely handled.
+- Large datasets do not freeze the UI or exceed configured request limits.
+- Export history exists without storing the full sensitive payload.
+- No government portal submission or external upload occurs.
 
-For each renderer, confirm branch context, safe fallback, print/PDF output and historical-document behavior. Keep financial calculations and accounting data untouched.
+---
 
-## 5. Security and data integrity
-- Preserve Firebase Authentication, existing 2FA, role checks and branch isolation.
-- Never trust a client-provided branchId without verifying the signed-in user's access on the server.
-- Follow the repository's existing server-side access patterns and least-privilege Firestore/storage rules.
-- No public reads of student records to make exports work.
-- Avoid broad Firestore rule changes; add narrowly scoped access only after reviewing existing rules and tests.
-- Do not modify financial ledgers, receipts, salary, payment gateway or accounting workflows as part of these features.
-- Do not log full student rows or generated CSV contents.
-- Add audit events for exports and configuration changes.
+## Workstream 2 — School Customization Centre
 
-## 6. Testing plan
+### 2.1 Scope for the first release
+Implement the minimum coherent configuration set first:
+- School display name and approved identity details.
+- Address and approved contact details.
+- School logo and, where authorised, seal/signature asset.
+- Approved theme palette and light/dark preference where supported by the existing design system.
+- Supported document header/footer and logo placement.
+- Preview, save, cancel and reset-to-approved-default actions.
 
-### UDISE+ tests
-- Unit tests for each mapping and validation rule using the official versioned specification.
-- CSV tests for column order, encoding, quoting, date formats, leading-zero codes and formula-injection protection.
-- Existing student data is reused; export creates no duplicate student records.
-- Empty, incomplete, invalid and duplicate student datasets produce clear validation results.
-- Branch A user cannot preview, validate, export or download Branch B data.
-- Academic-year selection includes only records eligible for that cycle.
-- Large school datasets export without browser freezes or timeouts.
-- Export history captures metadata but not the full sensitive payload.
-- Manual upload compatibility verified against the official template in a controlled test; no portal submission automation.
+Do not promise arbitrary page-builder layouts, unlimited theme editing or a 100+ template library unless separately implemented and tested.
 
-### Customization tests
-- Branch A logo/theme change does not affect Branch B.
-- Unauthorized users cannot update configuration through direct API/Firestore calls.
-- Invalid or unavailable logo falls back safely.
-- Existing receipts, report cards and certificates still render with defaults and branch overrides.
-- Historical issued documents remain stable according to the chosen snapshot/version policy.
-- Responsive layout, keyboard navigation, contrast and print/PDF output are checked.
-- Reset-to-default cannot delete or modify another branch's settings.
+### 2.2 UI and workflow
+1. Load settings for the user's currently authorised branch.
+2. Show the effective value, source (platform, head office or branch) and whether it is editable.
+3. Edit allowed values and validate them before saving.
+4. Preview the dashboard identity and representative printable documents.
+5. Save through an authorised server-side operation.
+6. Show success/failure clearly; do not claim success before persistence is confirmed.
+7. Provide reset-to-default with confirmation and audit history.
 
-### Regression and release checks
-- Run lint, type-check, unit tests and relevant integration tests.
-- Test roles and branch isolation with at least two test branches.
-- Inspect Firestore/storage rules and server-side authorization.
-- Deploy to preview/staging first; review logs and exports with synthetic data.
-- Obtain school-side confirmation of the official UDISE+ specification and sample export before production enablement.
-- Release behind feature flags or controlled permissions if supported by the existing app.
-- Document rollback steps and avoid destructive migrations.
+### 2.3 Configuration and inheritance
+Use the existing branch/institution settings pattern if available. Avoid parallel sources of truth.
 
-## 7. Suggested delivery sequence
+Recommended effective-setting order:
+1. Platform-mandated security and legal controls (not overridable).
+2. Centrally approved SGPC/institution defaults.
+3. Branch overrides only for explicitly permitted fields.
+4. User-only display preferences, where supported.
 
-1. **Audit and specification confirmation:** map current code, permissions, schemas and official UDISE+ templates.
-2. **Shared data access and tests:** create/reuse safe branch-scoped readers and test fixtures.
-3. **UDISE+ MVP:** preview → validate → correct → export → audit history.
-4. **Customization MVP:** branch identity/logo/theme → preview → save → audit.
-5. **Document integration:** add branding to existing document renderers one by one.
-6. **Security/regression testing:** role isolation, cross-branch tests, export safety and document output.
-7. **Staged release:** staging sign-off, controlled production rollout and monitoring.
+Store branch-specific values once, scoped to branchId. Do not copy logo/theme fields into every student or receipt. Use the active branch settings when rendering new documents. For issued financial/academic documents, follow existing retention requirements and preserve a stable historical snapshot or version where changing branding later must not rewrite the historical document.
 
-Do not treat the two features as complete until their acceptance tests pass. The plan itself does not certify current functionality or official UDISE+ compliance.
+### 2.4 Asset handling
+- Reuse the existing secure upload/storage path if it meets requirements.
+- Restrict allowed image MIME types and extensions, size and dimensions; verify file content rather than trusting filename alone.
+- Use generated storage paths; avoid executable or HTML uploads.
+- Enforce read/write access for each asset and branch.
+- Use safe fallback branding if an asset is missing or cannot be loaded.
+- Do not put sensitive signature assets in unrestricted public storage unless the existing approved access model explicitly permits it.
+
+### 2.5 Permissions and audit
+Enforce permissions in server-side operations and Firestore/Storage rules as appropriate. Hiding a button is not access control.
+
+- Developer/platform authority: platform defaults and explicitly global controls.
+- Head Office/authorised central role: centrally governed institution defaults within assigned permissions.
+- Branch administrator: only editable branch-level settings for that branch.
+- Staff/teacher: read approved settings for screens and printing unless separately granted write access.
+
+Use the actual role names and permission model in the codebase. Do not create parallel roles or bypass current role/2FA checks. Audit actor, branch, timestamp, changed field names and safe before/after values. Never log secrets or raw asset contents.
+
+### 2.6 Document integration
+Integrate one renderer at a time, prioritising:
+1. Fee receipts and payment receipts.
+2. Report cards.
+3. Transfer/bonafide certificates and ID cards.
+4. Notices and letters.
+
+For each renderer, test branch context, missing-settings fallback, screen preview, print/PDF output and historical-document behavior. Keep accounting calculations, receipt numbering, payment status and financial records unchanged.
+
+### 2.7 Customization acceptance tests
+- Branch A can change only Branch A's permitted settings.
+- Branch A cannot change Branch B settings through UI, API, Firestore or Storage.
+- Centrally locked fields cannot be overridden by branch users.
+- Invalid or missing logos fall back safely.
+- Theme and logo changes appear only in supported views and documents.
+- Existing documents render correctly when no customization has been configured.
+- Existing financial and academic data remains unchanged.
+- Historical issued documents follow the agreed snapshot/version policy.
+- Reset affects only the current branch's permitted overrides.
+- Keyboard navigation, contrast, responsive layouts and printing are tested.
+
+---
+
+## Workstream 3 — Shared security, regression and operations
+
+- Preserve Firebase Authentication, existing 2FA, branch isolation and current accounting/approval permissions.
+- Never trust a client-provided branchId without checking the authenticated user's effective access.
+- Prefer narrow, test-backed permission changes; do not make student data public to support export.
+- Keep student records, financial records and configuration writes separate.
+- Add tests for denied access as well as successful flows.
+- Add feature flags or restricted access if supported by the existing app.
+- Use synthetic/test data in preview environments; never include production student data in test fixtures or logs.
+- Provide rollback instructions for code and any required additive schema change.
+- Run lint, type-check, unit tests, relevant integration tests and a production build before release.
+
+## Delivery sequence and gates
+
+| Stage | Work | Exit gate |
+|---|---|---|
+| 0 | Repository, data, permissions and official-template audit | Reviewed file map and approved data/security design |
+| 1 | UDISE+ mapping and validation service | Unit tests pass against the confirmed template |
+| 2 | UDISE+ preview, correction links, CSV download and audit history | Branch isolation and export tests pass |
+| 3 | Customization settings and branch-scoped persistence | Permission and cross-branch tests pass |
+| 4 | Logo upload, theme preview and settings inheritance | Invalid-asset and fallback tests pass |
+| 5 | Receipt, report-card and certificate integration | Document regression tests pass |
+| 6 | End-to-end testing with two or more synthetic branches | All acceptance criteria pass |
+| 7 | Staging review and controlled production rollout | School-side sign-off and rollback readiness |
+
+The schedule should be estimated after Stage 0 reveals the amount of existing reusable code. Do not commit to a fixed duration before the repository and official UDISE+ specification have been audited.
+
+## Release checklist
+
+- [ ] Official UDISE+ template and reporting year confirmed.
+- [ ] Mapping reviewed by a school data owner.
+- [ ] Existing student records reused; no duplicate database.
+- [ ] CSV output verified against the official template.
+- [ ] Branch isolation and denied-access tests pass.
+- [ ] School settings are branch-scoped and centrally governed.
+- [ ] Existing receipts, report cards and accounting workflows pass regression tests.
+- [ ] Audit events and safe error handling verified.
+- [ ] Staging approval, production rollout and rollback documented.
+
+## Out of scope for this delivery
+- Automated login, scraping or submission to the UDISE+ government portal.
+- Rebuilding the student database.
+- Changes to fee calculations, accounting ledgers, payroll or payment gateway flows.
+- A full drag-and-drop page builder or unrestricted custom themes.
+- Claiming production readiness before tests and school-side verification.
