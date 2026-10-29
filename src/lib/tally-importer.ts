@@ -217,10 +217,8 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
         // Proprietary Tally binary backup folder!
         const filesList: { name: string; size: number }[] = [];
         let totalBytes = 0;
-        let companyName = 'Protected Tally Company';
-        let companyNumber = fileNames.map((name) => name.match(/(?:^|\/)(\d{5,6})(?:\/|$)/)?.[1]).find(Boolean) || 'Unknown';
-        const filesList: { name: string; size: number }[] = [];
-        let totalBytes = 0;
+        const companyName = 'Protected Tally Company';
+        const companyNumber = fileNames.map((name) => name.match(/(?:^|\/)(\d{5,6})(?:\/|$)/)?.[1]).find(Boolean) || 'Unknown';
 
         // Inspect archive paths and sizes only; do not scan binary files for personal data.
         for (const f of fileNames) {
@@ -251,12 +249,6 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
           binaryMetadata: {
             companyName,
             companyNumber,
-            contactPerson,
-            phone,
-            email,
-            city,
-            country: 'India',
-            tallyVersion,
             fileCount: filesList.length,
             totalSizeBytes: totalBytes,
             files: filesList,
