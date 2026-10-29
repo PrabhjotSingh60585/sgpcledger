@@ -160,6 +160,55 @@ export function StudentFeeLedger({
     userReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
   [userReceipts]);
 
+  const [expandedReceiptId, setExpandedReceiptId] = React.useState<string | null>(null);
+  const [showReceiptHistory, setShowReceiptHistory] = React.useState(false);
+
+  const studentFeeStructure = React.useMemo(() => {
+    if (!currentStudent || !feeStructures?.length) return null;
+    return (currentStudent.feeStructureId && feeStructures.find(fs => fs.id === currentStudent.feeStructureId))
+      || feeStructures.find(fs => fs.classId === currentStudent.classId && (fs.section === currentStudent.section || fs.section === 'All' || !fs.section))
+      || feeStructures.find(fs => fs.classId === currentStudent.classId)
+      || null;
+  }, [currentStudent, feeStructures]);
+
+  const monthlyFeeBreakdown = React.useMemo(() => {
+    if (!studentFeeStructure) return [];
+    const remainingByHead = new Map<string, number[]>();
+    const monthlyRows = MONTHS.map((month, monthIndex) => {
+      let due = 0;
+      studentFeeStructure.heads.forEach(head => {
+        const amount = Math.max(0, Number(head.monthlyAmounts?.[month]) || 0);
+        due += amount;
+        const buckets = remainingByHead.get(head.name) || Array(MONTHS.length).fill(0);
+        buckets[monthIndex] = amount;
+        remainingByHead.set(head.name, buckets);
+      });
+      return { month, due, paid: 0, balance: due };
+    });
+    // Allocate itemised receipt payments to the oldest outstanding month for the same fee head.
+    // This gives a consistent month-by-month running ledger when receipts store fee heads but
+    // do not record an individual month allocation.
+    [...userReceipts].reverse().forEach(receipt => {
+      (receipt.items || []).forEach(item => {
+        const name = String(item.headName || '');
+        if (!name || Number(item.paidAmount) <= 0) return;
+        const matchingHead = [...remainingByHead.keys()].find(key => key.toLowerCase() === name.toLowerCase());
+        if (!matchingHead) return;
+        let amountLeft = Number(item.paidAmount) || 0;
+        const buckets = remainingByHead.get(matchingHead)!;
+        buckets.forEach((monthDue, index) => {
+          if (amountLeft <= 0 || monthDue <= 0) return;
+          const applied = Math.min(monthDue, amountLeft);
+          buckets[index] -= applied;
+          monthlyRows[index].paid += applied;
+          amountLeft -= applied;
+        });
+      });
+    });
+    return monthlyRows.map(row => ({ ...row, balance: Math.max(0, row.due - row.paid) }));
+  }, [studentFeeStructure, userReceipts]);
+
+
   // Fetch institutional receipt prefix
   React.useEffect(() => {
     if (!db) return;
@@ -712,6 +761,51 @@ export function StudentFeeLedger({
         </CardContent>
       </Card>
 
+      {/* Month-by-month fee ledger */}
+      {currentStudent && (
+        <Card className="overflow-hidden rounded-2xl border-slate-200 shadow-sm">
+          <CardHeader className="flex flex-col gap-2 bg-slate-50 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base font-black">Monthly Fee Balance</CardTitle>
+              <p className="text-xs text-slate-500">Month-wise demand, payments allocated against the oldest outstanding month, and remaining balance.</p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <Badge variant="outline">Annual demand: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.due, 0))}</Badge>
+              <Badge className="bg-emerald-100 text-emerald-800">Paid: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.paid, 0))}</Badge>
+              <Badge className="bg-rose-100 text-rose-800">Balance: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.balance, 0))}</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {monthlyFeeBreakdown.length ? (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow className="bg-slate-100">
+                    <TableHead>Fee Month</TableHead><TableHead className="text-right">Fee Due</TableHead>
+                    <TableHead className="text-right">Paid</TableHead><TableHead className="text-right">Balance</TableHead>
+                    <TableHead className="text-center">Status</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {monthlyFeeBreakdown.map(row => (
+                      <TableRow key={row.month}>
+                        <TableCell className="font-semibold">{row.month}</TableCell>
+                        <TableCell className="text-right font-mono">₹{currencyFormatter.format(row.due)}</TableCell>
+                        <TableCell className="text-right">
+                          <button type="button" className="font-mono font-bold text-emerald-700 underline decoration-dotted underline-offset-4 hover:text-emerald-900 disabled:cursor-default disabled:no-underline" onClick={() => setShowReceiptHistory(true)} title="Open payment history" disabled={row.paid <= 0}>
+                            ₹{currencyFormatter.format(row.paid)}
+                          </button>
+                        </TableCell>
+                        <TableCell className={cn("text-right font-mono font-bold", row.balance > 0 ? "text-rose-700" : "text-emerald-700")}>₹{currencyFormatter.format(row.balance)}</TableCell>
+                        <TableCell className="text-center"><Badge variant="outline" className={row.balance <= 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : row.paid > 0 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-rose-200 bg-rose-50 text-rose-700"}>{row.balance <= 0 ? "Paid" : row.paid > 0 ? "Partial" : "Unpaid"}</Badge></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : <p className="p-5 text-sm text-slate-500">No fee structure is assigned to this student. Assign a fee structure to calculate monthly dues.</p>}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Row 1: Profile Abstract & Historical Audit Journal */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
@@ -978,12 +1072,11 @@ export function StudentFeeLedger({
         <div className="space-y-6">
           <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden h-full flex flex-col bg-white">
             <CardHeader className="bg-slate-900 text-white py-3 px-6 shrink-0 flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setShowReceiptHistory(value => !value)} className="flex items-center gap-2 text-left hover:opacity-90">
                 <Receipt className="h-4 w-4 text-sky-400" />
-                <CardTitle className="text-xs font-black text-white uppercase tracking-wider">
-                  Historical Audit Journal
-                </CardTitle>
-              </div>
+                <span className="text-xs font-black text-white uppercase tracking-wider">Payment History</span>
+                <span className="text-[10px] text-slate-300 underline">{showReceiptHistory ? 'Hide details' : 'Open history'}</span>
+              </button>
               <div className="flex items-center gap-2">
                 <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-xs font-bold">
                   Total Paid: ₹{currencyFormatter.format(totalHistoricalReceipts)}
@@ -993,7 +1086,7 @@ export function StudentFeeLedger({
                 </Badge>
               </div>
             </CardHeader>
-            <CardContent className="p-0 bg-white flex-1 overflow-auto">
+            {showReceiptHistory && <CardContent className="p-0 bg-white flex-1 overflow-auto">
               <Table>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
                   <TableRow className="border-none">
@@ -1006,7 +1099,8 @@ export function StudentFeeLedger({
                 <TableBody>
                   {userReceipts.length > 0 ? (
                     userReceipts.map((r) => (
-                      <TableRow key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80 transition-all text-slate-900">
+                      <React.Fragment key={r.id}>
+                      <TableRow className="cursor-pointer border-b border-slate-100 text-slate-900 transition-all hover:bg-slate-50/80" onClick={() => setExpandedReceiptId(id => id === r.id ? null : r.id)}>
                         <TableCell className="pl-6 py-3 font-mono text-xs font-bold text-slate-900">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-black text-sky-800">{r.receiptNo}</span>
@@ -1085,6 +1179,19 @@ export function StudentFeeLedger({
                           </div>
                         </TableCell>
                       </TableRow>
+                      {expandedReceiptId === r.id && (
+                        <TableRow className="bg-sky-50/60">
+                          <TableCell colSpan={4} className="px-6 py-4">
+                            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                              <div><p className="text-slate-500">Payment method</p><p className="font-bold text-slate-900">{String(r.paymentMode || r.mode || 'Not recorded')} · {((r as any).source === 'online_upi' || (r as any).gateway) ? 'Online' : 'Offline / counter'}</p></div>
+                              <div><p className="text-slate-500">Transaction / reference</p><p className="break-all font-mono font-semibold text-slate-900">{r.referenceNo || (r as any).transactionId || (r as any).utr || (r as any).chequeNo || 'Not recorded'}</p></div>
+                              <div><p className="text-slate-500">Period / status</p><p className="font-semibold text-slate-900">{r.period || 'Period not recorded'} · {r.status || 'Paid'}</p></div>
+                              <div className="sm:col-span-2 lg:col-span-3"><p className="mb-1 text-slate-500">Fee-head breakdown</p><div className="flex flex-wrap gap-2">{(r.items || []).map((item, index) => <Badge key={index} variant="outline" className="bg-white">{item.headName}: ₹{currencyFormatter.format(Number(item.paidAmount) || 0)}</Badge>)}</div></div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      </React.Fragment>
                     ))
                   ) : (
                     <TableRow>
@@ -1095,7 +1202,7 @@ export function StudentFeeLedger({
                   )}
                 </TableBody>
               </Table>
-            </CardContent>
+            </CardContent>}
           </Card>
         </div>
       </div>
