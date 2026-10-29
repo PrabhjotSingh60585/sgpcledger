@@ -24,10 +24,10 @@ import {
 function safePdfText(value: unknown): string {
   return String(value ?? '')
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
-    .replace(/[^\\x20-\\x7E]/g, ' ')
-    .replace(/[\\t\\r\\n]+/g, ' ')
-    .replace(/\\s{2,}/g, ' ')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/[\t\r\n]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
