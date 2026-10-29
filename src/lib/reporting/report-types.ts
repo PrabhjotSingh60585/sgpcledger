@@ -58,6 +58,7 @@ export interface ReportMetadata {
     tableHeaderBgColor?: string; tableHeaderTextColor?: string; tableBorderColor?: string;
     tableBorderWidth?: number; zebraStriping?: boolean; zebraColor?: string;
     showGrandTotals?: boolean; totalsBgColor?: string; totalsTextColor?: string;
+    hideZeroBalance?: boolean;
   };
   excelCustomization?: {
     sheetName?: string; freezePanes?: boolean; enableFilters?: boolean; showTotalsRow?: boolean;
