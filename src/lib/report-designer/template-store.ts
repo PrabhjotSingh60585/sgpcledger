@@ -1,7 +1,7 @@
 import { firestore as db } from '@/firebase/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ReportCustomizationTemplate, TemplatePresetCategory, PdfCustomSettings, ExcelCustomSettings } from './template-types';
-import { createDefaultTemplateForReport, getReportDefinition } from './report-registry';
+import { REPORT_REGISTRY, createDefaultTemplateForReport, getReportDefinition } from './report-registry';
 
 const STORAGE_KEY_PREFIX = 'sgpc_report_template_';
 const BUNDLE_STORAGE_KEY_PREFIX = 'sgpc_report_bundle_';
@@ -244,26 +244,66 @@ export async function applyBrandingToAllTemplates(
     email?: string;
     headerBgColor?: string;
     headerTextColor?: string;
+    headerAccentColor?: string;
     watermarkText?: string;
   },
   branchId?: string,
   user?: { id: string; name?: string }
 ): Promise<number> {
-  const allCurrent = getLocalTemplatesForBranch(branchId);
+  const bId = branchId || 'global';
+  const allCurrent = getLocalTemplatesForBranch(bId);
+
+  // Persist master branding for the branch so all future templates inherit it automatically
+  const masterRecord = {
+    ...branding,
+    branchId: bId,
+    updatedAt: new Date().toISOString(),
+    updatedBy: user?.name || user?.id || 'Admin',
+  };
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem('sgpc_school_branding_' + bId, JSON.stringify(masterRecord));
+    } catch (e) {
+      console.warn('Failed to store school branding locally:', e);
+    }
+  }
+
+  try {
+    if (db) {
+      await setDoc(doc(db, 'system_settings', 'school_branding_' + bId), masterRecord, { merge: true });
+    }
+  } catch (err) {
+    console.warn('Failed to persist master branding to Firestore:', err);
+  }
+
   let updatedCount = 0;
 
-  for (const [reportId, tpl] of Object.entries(allCurrent)) {
+  // Propagate across ALL registered report definitions in the entire application
+  for (const report of REPORT_REGISTRY) {
+    const reportId = report.id;
+    let tpl = allCurrent[reportId];
+
+    if (!tpl) {
+      try {
+        tpl = await getReportTemplate(reportId, bId);
+      } catch {
+        tpl = createDefaultTemplateForReport(report, bId, branding);
+      }
+    }
+
     const updatedPdf: PdfCustomSettings = {
       ...tpl.pdf,
-      ...(branding.schoolName ? { schoolName: branding.schoolName } : {}),
-      ...(branding.branchName ? { branchName: branding.branchName } : {}),
+      ...(branding.schoolName ? { schoolName: branding.schoolName.replace(/₹/g, 'Rs.') } : {}),
+      ...(branding.branchName ? { branchName: branding.branchName.replace(/₹/g, 'Rs.') } : {}),
       ...(branding.logoUrl !== undefined ? { logoUrl: branding.logoUrl, showLogo: !!branding.logoUrl } : {}),
-      ...(branding.address ? { address: branding.address } : {}),
+      ...(branding.address ? { address: branding.address.replace(/₹/g, 'Rs.') } : {}),
       ...(branding.phone ? { phone: branding.phone } : {}),
       ...(branding.email ? { email: branding.email } : {}),
-      ...(branding.headerBgColor ? { headerBgColor: branding.headerBgColor } : {}),
-      ...(branding.headerTextColor ? { headerTextColor: branding.headerTextColor } : {}),
-      ...(branding.watermarkText !== undefined ? { watermarkText: branding.watermarkText } : {}),
+      ...(branding.headerBgColor ? { headerBgColor: branding.headerBgColor, tableHeaderBgColor: branding.headerBgColor } : {}),
+      ...(branding.headerTextColor ? { headerTextColor: branding.headerTextColor, tableHeaderTextColor: branding.headerTextColor } : {}),
+      ...(branding.headerAccentColor ? { headerAccentColor: branding.headerAccentColor } : {}),
+      ...(branding.watermarkText !== undefined ? { watermarkText: branding.watermarkText.replace(/₹/g, 'Rs.') } : {}),
     };
 
     const updatedExcel: ExcelCustomSettings = {
@@ -279,7 +319,7 @@ export async function applyBrandingToAllTemplates(
         pdf: updatedPdf,
         excel: updatedExcel,
       },
-      branchId,
+      bId,
       user
     );
     updatedCount++;

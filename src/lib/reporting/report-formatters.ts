@@ -8,7 +8,7 @@ const indianCurrencyFormatter = new Intl.NumberFormat('en-IN', {
 
 const plainDecimalFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
-  minimumFractionDigits: 0,
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
@@ -17,10 +17,11 @@ const plainDecimalFormatter = new Intl.NumberFormat('en-IN', {
  */
 export function formatReportCurrency(amount: unknown, showSymbol: boolean = true): string {
   const num = parseNumericValue(amount);
+  const formatted = plainDecimalFormatter.format(num);
   if (showSymbol) {
-    return indianCurrencyFormatter.format(num);
+    return 'Rs. ' + formatted;
   }
-  return plainDecimalFormatter.format(num);
+  return formatted;
 }
 
 /**
@@ -32,7 +33,7 @@ export function parseNumericValue(val: unknown): number {
   }
   if (!val) return 0;
   const cleaned = String(val)
-    .replace(/[₹,$\s]/g, '')
+    .replace(/[₹,$\s]|Rs\.?|INR/gi, '')
     .replace(/\((.*)\)/, '-$1')
     .trim();
   const parsed = Number(cleaned);

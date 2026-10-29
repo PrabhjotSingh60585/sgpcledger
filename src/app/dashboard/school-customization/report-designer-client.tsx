@@ -80,6 +80,9 @@ interface ReportDesignerClientProps {
     email?: string;
     logoUrl?: string;
     footerText?: string;
+    theme?: string;
+    headerBgColor?: string;
+    headerAccentColor?: string;
   };
 }
 
@@ -497,6 +500,19 @@ export function ReportDesignerClient({
   const renderDocumentPreview = (isFull: boolean = false) => {
     if (!template || !reportDef) return null;
 
+    // Calculate actual sample totals for numeric/currency columns
+    const sampleTotals: Record<string, number> = {};
+    if (reportDef && reportDef.sampleData) {
+      reportDef.sampleData.forEach((row) => {
+        activeCols.forEach((col) => {
+          if (col.type === 'currency' || col.numberFormat === 'currency_inr') {
+            const num = typeof row[col.id] === 'number' ? row[col.id] : parseFloat(String(row[col.id])) || 0;
+            sampleTotals[col.id] = (sampleTotals[col.id] || 0) + num;
+          }
+        });
+      });
+    }
+
     const totalWeight = activeCols.reduce((sum, c) => sum + (c.width || 10), 0) || 1;
     const isLandscape = template.pdf.orientation === 'landscape';
 
@@ -542,7 +558,7 @@ export function ReportDesignerClient({
                       }}
                       className="border border-slate-400/60 p-2 font-bold whitespace-nowrap"
                     >
-                      {col.customHeader || col.id} {template.excel.enableFilters && '▼'}
+                      {(col.customHeader || col.id).replace(/₹/g, 'Rs.')} {template.excel.enableFilters && '▼'}
                     </th>
                   ))}
                 </tr>
@@ -580,7 +596,11 @@ export function ReportDesignerClient({
                     </td>
                     {activeCols.map((col, idx) => (
                       <td key={col.id} style={{ textAlign: col.align || 'left' }} className="border border-slate-300 p-2 font-bold text-slate-900">
-                        {idx === 0 ? 'TOTAL' : col.numberFormat === 'currency_inr' || col.type === 'currency' ? '₹ 1,50,000.00' : ''}
+                        {idx === 0
+                          ? 'TOTAL'
+                          : (col.numberFormat === 'currency_inr' || col.type === 'currency') && sampleTotals[col.id] !== undefined
+                          ? 'Rs. ' + sampleTotals[col.id].toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                          : ''}
                       </td>
                     ))}
                   </tr>

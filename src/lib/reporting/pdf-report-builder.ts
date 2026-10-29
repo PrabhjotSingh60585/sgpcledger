@@ -177,13 +177,17 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   }
 
   // 4. Prepare Table Structure
-  const headHeaders = tableData.columns.map((c) => c.header.toUpperCase());
+  const headHeaders = tableData.columns.map((c) =>
+    c.header.replace(/₹/g, 'Rs.').toUpperCase()
+  );
   const columnStyles: Record<number, any> = {};
 
   // Normalize configured width weights to the printable page width so wide reports do not clip columns.
-  const columnWidthWeights = tableData.columns.map((col) =>
-    Math.max(1, Number(col.width) || Math.max(8, col.header.length))
-  );
+  const columnWidthWeights = tableData.columns.map((col) => {
+    const isCurrency = col.type === 'currency';
+    const minWeight = isCurrency ? 18 : 8;
+    return Math.max(minWeight, Number(col.width) || Math.max(minWeight, col.header.replace(/₹/g, 'Rs.').length));
+  });
   const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
 
   tableData.columns.forEach((col, idx) => {

@@ -192,6 +192,7 @@ export default function SchoolCustomizationPage() {
             phone: form.phone.trim(),
             email: form.email.trim(),
             headerBgColor: themeColors[form.theme] || '#1e3a8a',
+            headerAccentColor: '#f59e0b',
           },
           branchId,
           { id: currentUser.uid, name: currentUserProfile?.name || 'Administrator' }
@@ -237,13 +238,14 @@ export default function SchoolCustomizationPage() {
 
       const updatedCount = await applyBrandingToAllTemplates(
         {
-          schoolName: form.schoolName,
-          branchName: form.schoolName,
-          logoUrl: form.logoUrl,
-          address: form.address,
-          phone: form.phone,
-          email: form.email,
+          schoolName: form.schoolName.trim(),
+          branchName: branchId,
+          logoUrl: form.logoUrl.trim(),
+          address: form.address.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
           headerBgColor: themeColors[form.theme] || '#1e3a8a',
+          headerAccentColor: '#f59e0b',
         },
         branchId,
         { id: currentUser?.uid || 'user', name: currentUserProfile?.name || 'Administrator' }
@@ -323,6 +325,14 @@ export default function SchoolCustomizationPage() {
               email: form.email,
               logoUrl: form.logoUrl,
               footerText: form.footerText,
+              theme: form.theme,
+              headerBgColor: ({
+                blue: '#1e3a8a',
+                green: '#065f46',
+                indigo: '#3730a3',
+                maroon: '#881337',
+              } as const)[form.theme] || '#1e3a8a',
+              headerAccentColor: '#f59e0b',
             }}
           />
         </TabsContent>

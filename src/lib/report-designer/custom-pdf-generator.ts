@@ -84,9 +84,9 @@ export async function generateCustomPdf(
   const marginBottom = pdfConfig.marginBottom || 45;
   const printableWidth = pageWidth - marginLeft - marginRight;
 
-  const schoolName = options.schoolName || pdfConfig.schoolName || 'SGPC EDUCATIONAL INSTITUTION';
-  const reportTitle = pdfConfig.reportTitle || reportDef.title;
-  const reportSubtitle = pdfConfig.reportSubtitle || reportDef.description || '';
+  const schoolName = (options.schoolName || pdfConfig.schoolName || 'SGPC EDUCATIONAL INSTITUTION').replace(/₹/g, 'Rs.');
+  const reportTitle = (pdfConfig.reportTitle || reportDef.title).replace(/₹/g, 'Rs.');
+  const reportSubtitle = (pdfConfig.reportSubtitle || reportDef.description || '').replace(/₹/g, 'Rs.');
   const period = options.reportingPeriod || 'Session 2026-27';
   const dateStr = format(new Date(), 'dd-MMM-yyyy HH:mm:ss');
 
@@ -122,7 +122,7 @@ export async function generateCustomPdf(
     // Do not print internal branch IDs or affiliation boilerplate in report branding.
     if (pdfConfig.customHeaderText) {
       doc.setFontSize(8.5);
-      doc.text(doc.splitTextToSize(pdfConfig.customHeaderText, printableWidth - 28).slice(0, 2), textX, currentY + 31);
+      doc.text(doc.splitTextToSize(pdfConfig.customHeaderText.replace(/₹/g, 'Rs.'), printableWidth - 28).slice(0, 2), textX, currentY + 31);
     }
 
     if (pdfConfig.address || pdfConfig.phone || pdfConfig.email) {
@@ -160,19 +160,38 @@ export async function generateCustomPdf(
     }
   }
 
-  // 3. Prepare Table Headers and Column Styles
-  const headHeaders = finalColumns.map((col) => col.customHeader || col.id);
+  // 3. Prepare Table Headers and Column Styles (sanitizing ₹ to Rs. to prevent ¹ in PDF)
+  const headHeaders = finalColumns.map((col) => {
+    const raw = col.customHeader || col.id;
+    return raw.replace(/₹/g, 'Rs.');
+  });
   const columnStyles: Record<number, any> = {};
 
-  // Treat configured widths as relative weights and fit every visible column to the printable page.
-  // This avoids columns extending beyond the page when a template has many or wide fields.
-  const widthWeights = finalColumns.map((col) => Math.max(1, Number(col.width) || 1));
+  // Auto-fit calculation: measure header & content lengths, allocate generous weights to Currency & Running Balance
+  const widthWeights = finalColumns.map((col, idx) => {
+    const headerLen = headHeaders[idx].length;
+    let minWeight = Math.max(8, headerLen);
+    const isCurrency = col.type === 'currency' || col.numberFormat === 'currency_inr';
+    if (isCurrency) {
+      minWeight = Math.max(minWeight, 18);
+    } else if (col.type === 'date') {
+      minWeight = Math.max(minWeight, 12);
+    } else if (col.id === 'particulars' || col.id === 'narration' || col.id === 'description') {
+      minWeight = Math.max(minWeight, 26);
+    } else if (col.id === 'accountHead' || col.id === 'account') {
+      minWeight = Math.max(minWeight, 20);
+    }
+    const userConfigured = Number(col.width) || 0;
+    return Math.max(minWeight, userConfigured);
+  });
   const totalWidthWeight = widthWeights.reduce((sum, width) => sum + width, 0) || 1;
 
   finalColumns.forEach((col, idx) => {
+    const isCurrency = col.type === 'currency' || col.numberFormat === 'currency_inr';
     columnStyles[idx] = {
-      halign: col.align || 'left',
+      halign: col.align || (isCurrency ? 'right' : 'left'),
       cellWidth: (printableWidth * widthWeights[idx]) / totalWidthWeight,
+      minCellWidth: isCurrency ? 55 : 20,
       overflow: 'linebreak',
     };
   });
@@ -190,8 +209,8 @@ export async function generateCustomPdf(
       if (typeof val === 'number') {
         numericTotals[col.id] = (numericTotals[col.id] || 0) + val;
         // Format as Indian Rupee or standard number
-        if (col.numberFormat === 'currency_inr') {
-          return `₹${val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (col.numberFormat === 'currency_inr' || col.type === 'currency') {
+          return `Rs. ${val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         }
         return val.toLocaleString('en-IN');
       }
@@ -199,13 +218,13 @@ export async function generateCustomPdf(
       if (typeof val === 'string' && /^-?\d+(\.\d+)?$/.test(val.trim())) {
         const num = parseFloat(val);
         numericTotals[col.id] = (numericTotals[col.id] || 0) + num;
-        if (col.numberFormat === 'currency_inr') {
-          return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (col.numberFormat === 'currency_inr' || col.type === 'currency') {
+          return `Rs. ${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         }
         return num.toLocaleString('en-IN');
       }
 
-      return String(val);
+      return String(val).replace(/₹/g, 'Rs.');
     });
     bodyRows.push(rowCells);
   });
@@ -216,8 +235,8 @@ export async function generateCustomPdf(
       if (idx === 0) return 'GRAND TOTAL';
       if (numericTotals[col.id] !== undefined) {
         const sum = numericTotals[col.id];
-        if (col.numberFormat === 'currency_inr') {
-          return `₹${sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (col.numberFormat === 'currency_inr' || col.type === 'currency') {
+          return `Rs. ${sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         }
         return sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }
@@ -332,7 +351,7 @@ export async function generateCustomPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(42);
       // Angle diagonally across center
-      doc.text(pdfConfig.watermarkText, pageWidth / 2, pageHeight / 2, {
+      doc.text(pdfConfig.watermarkText.replace(/₹/g, 'Rs.'), pageWidth / 2, pageHeight / 2, {
         align: 'center',
         angle: 35,
       });
@@ -355,14 +374,12 @@ export async function generateCustomPdf(
       doc.setTextColor(100, 116, 139);
 
       // Left: Confidentiality or School Identity
-      const leftNote =
-        pdfConfig.confidentialityNotice ||
-        schoolName;
+      const leftNote = (pdfConfig.confidentialityNotice || schoolName).replace(/₹/g, 'Rs.');
       doc.text(leftNote, marginLeft, footerY);
 
       // Center: Custom footer text if provided
       if (pdfConfig.customFooterText) {
-        doc.text(pdfConfig.customFooterText, pageWidth / 2, footerY, { align: 'center' });
+        doc.text(pdfConfig.customFooterText.replace(/₹/g, 'Rs.'), pageWidth / 2, footerY, { align: 'center' });
       }
 
       // Right: Page numbering
