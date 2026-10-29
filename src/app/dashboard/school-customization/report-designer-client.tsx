@@ -299,7 +299,7 @@ export function ReportDesignerClient({
       });
       await downloadCustomPdfFile(template, reportDef, reportDef.sampleData, {
         schoolName: schoolIdentity?.schoolName || template.pdf.schoolName,
-        branchName: branchId || 'Main Campus',
+        branchName: schoolIdentity?.schoolName || template.pdf.schoolName,
       });
       toast({
         title: 'Sample PDF Exported 🟢',
@@ -320,7 +320,7 @@ export function ReportDesignerClient({
     try {
       downloadCustomExcelFile(template, reportDef, reportDef.sampleData, {
         schoolName: schoolIdentity?.schoolName || template.pdf.schoolName,
-        branchName: branchId || 'Main Campus',
+        branchName: schoolIdentity?.schoolName || template.pdf.schoolName,
       });
       toast({
         title: 'Sample Excel Exported 🟢',
@@ -707,7 +707,7 @@ export function ReportDesignerClient({
                       {/* Header Name & Alignment Controls */}
                       {col.visible && (
                         <div className="grid grid-cols-12 gap-2 pt-1 border-t border-dashed">
-                          <div className="col-span-6 space-y-1">
+                          <div className="col-span-5 space-y-1">
                             <Label className="text-[10px] text-muted-foreground">Display Header</Label>
                             <Input
                               value={col.customHeader}
@@ -716,7 +716,7 @@ export function ReportDesignerClient({
                             />
                           </div>
 
-                          <div className="col-span-3 space-y-1">
+                          <div className="col-span-2 space-y-1">
                             <Label className="text-[10px] text-muted-foreground">Align</Label>
                             <Select
                               value={col.align}
@@ -749,6 +749,17 @@ export function ReportDesignerClient({
                                 <SelectItem value="date_dmy">DD/MM/YY</SelectItem>
                               </SelectContent>
                             </Select>
+                          </div>
+                          <div className="col-span-2 space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">Width weight</Label>
+                            <Input
+                              type="number"
+                              min="1"
+                              max="100"
+                              value={col.width}
+                              onChange={(e) => updateColumnProp(col.id, 'width', Math.max(1, Math.min(100, Number(e.target.value) || 1)), 'pdf')}
+                              className="h-7 text-xs"
+                            />
                           </div>
                         </div>
                       )}
@@ -791,6 +802,40 @@ export function ReportDesignerClient({
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Body font size</Label>
+                      <Input type="number" min="5" max="14" step="0.5" value={template.pdf.fontSize}
+                        onChange={(e) => { setTemplate({ ...template, pdf: { ...template.pdf, fontSize: Math.max(5, Math.min(14, Number(e.target.value) || 8)) } }); setIsDirty(true); }}
+                        className="h-8 text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Minimum row height (pt)</Label>
+                      <Input type="number" min="10" max="48" value={template.pdf.rowHeight}
+                        onChange={(e) => { setTemplate({ ...template, pdf: { ...template.pdf, rowHeight: Math.max(10, Math.min(48, Number(e.target.value) || 16)) } }); setIsDirty(true); }}
+                        className="h-8 text-xs" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {([
+                      ['Table header background', 'tableHeaderBgColor'],
+                      ['Table header text', 'tableHeaderTextColor'],
+                      ['Table border', 'tableBorderColor'],
+                      ['Zebra row background', 'zebraColor'],
+                      ['Totals background', 'totalsBgColor'],
+                      ['Totals text', 'totalsTextColor'],
+                    ] as const).map(([label, key]) => (
+                      <div key={key} className="space-y-1">
+                        <Label className="text-xs">{label}</Label>
+                        <div className="flex items-center gap-2">
+                          <input type="color" value={template.pdf[key] || '#ffffff'}
+                            onChange={(e) => { setTemplate({ ...template, pdf: { ...template.pdf, [key]: e.target.value } }); setIsDirty(true); }}
+                            className="h-8 w-10 cursor-pointer rounded border p-0" />
+                          <span className="text-xs font-mono">{template.pdf[key] || '#ffffff'}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                   {/* Header Color Picker */}
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="space-y-1">
@@ -1319,7 +1364,7 @@ export function ReportDesignerClient({
                           {schoolIdentity?.schoolName || template.pdf.schoolName}
                         </h4>
                         <p className="text-[10px] opacity-80">
-                          Branch / Campus: {branchId || 'Institutional Directorate'} | SGPC Affiliated
+                          {schoolIdentity?.schoolName || template.pdf.schoolName || 'School'}
                         </p>
                       </div>
                       <div className="text-right text-[10px] opacity-90">
