@@ -1,0 +1,30 @@
+# Vercel only deploys the Next.js web app. Keep these source projects in GitHub
+# for their separate desktop, Android, legacy and gateway workflows.
+Api_Realtime.com/
+android/
+sgpcledger_flutter/
+coupi-pg/
+
+# Development tooling and repository documentation (not runtime assets)
+.github/
+.agents/
+.idea/
+.idx/
+.vscode/
+docs/
+extracted_budget_2026_27/
+
+# Desktop packaging assets; not needed by the Vercel Next.js deployment
+build/
+
+# Local source/reference material, generated page images and personal records.
+# Keep the public copies used by the website under public/.
+Budget files 2026-27_.zip
+Budget_Report_2025.xlsx
+Pending Salary 30092026.pdf
+budget.pdf
+budget_page_*.jpg
+
+# Generated update manifest is consumed from GitHub by desktop OTA clients.
+# Keep it in the repository, but don't include it in the Vercel upload.
+files-manifest.json
