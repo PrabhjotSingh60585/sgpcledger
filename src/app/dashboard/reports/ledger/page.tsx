@@ -275,6 +275,31 @@ function LedgerReportContent() {
     }
   };
 
+  const exportLedgerWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
+    try {
+      const rows = partyLedgers.map((ledger) => ({
+        partyName: ledger.party.id === currentUser?.uid ? (currentUser.displayName || 'My Ledger') : getEntityName(ledger.party.id),
+        type: ledger.party.type || '',
+        advance: ledger.totalAdvance,
+        utilized: ledger.totalUtilized,
+        balance: ledger.balance,
+      }));
+      await exportLiveReportWithDesigner({
+        reportId: 'party_advance_expense_ledger',
+        title: 'Party Advance & Expense Ledger',
+        moduleId: 'accounting',
+        rows,
+        format: exportFormat,
+        branchId: currentBranchId || 'global',
+        branchName: resolvedBranchName,
+        filename: 'party-advance-expense-ledger',
+      });
+      toast({ title: 'Customized export ready', description: 'Live ledger records exported using the saved Report Designer template.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
+    }
+  };
+
   return (
     <div className="space-y-8 text-slate-900">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -393,30 +418,7 @@ function LedgerReportContent() {
 
 export default function LedgerReportPage() {
 
-  const exportLedgerWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
-    try {
-      const rows = partyLedgers.map((ledger) => ({
-        partyName: ledger.party.id === currentUser?.uid ? (currentUser.displayName || 'My Ledger') : getEntityName(ledger.party.id),
-        type: ledger.party.type || '',
-        advance: ledger.totalAdvance,
-        utilized: ledger.totalUtilized,
-        balance: ledger.balance,
-      }));
-      await exportLiveReportWithDesigner({
-        reportId: 'party_advance_expense_ledger',
-        title: 'Party Advance & Expense Ledger',
-        moduleId: 'accounting',
-        rows,
-        format: exportFormat,
-        branchId: currentBranchId || 'global',
-        branchName: resolvedBranchName,
-        filename: 'party-advance-expense-ledger',
-      });
-      toast({ title: 'Customized export ready', description: 'Live ledger records exported using the saved Report Designer template.' });
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
-    }
-  };
+
 
   return (
     <Suspense fallback={
