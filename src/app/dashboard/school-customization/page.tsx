@@ -25,6 +25,7 @@ type Customization = {
   logoUrl: string;
   theme: 'blue' | 'green' | 'indigo' | 'maroon';
   footerText: string;
+  documents: { accentColor: string; fontSize: number; borderStyle: 'single' | 'double' | 'none'; showLogo: boolean; showAddress: boolean; headerText: string; documentFooter: string; principalTitle: string; teacherTitle: string; idCardWidthMm: number; idCardHeightMm: number };
 };
 
 const defaults: Customization = {
@@ -36,6 +37,7 @@ const defaults: Customization = {
   logoUrl: '',
   theme: 'blue',
   footerText: 'Managed by SGPC Institutional Directorate',
+  documents: { accentColor: '#1e3a8a', fontSize: 12, borderStyle: 'double', showLogo: true, showAddress: true, headerText: 'OFFICIAL SCHOOL DOCUMENT', documentFooter: 'Managed by SGPC Institutional Directorate', principalTitle: 'Principal / Authorized Signatory', teacherTitle: 'Class Teacher', idCardWidthMm: 86, idCardHeightMm: 54 },
 };
 
 const themes: Record<Customization['theme'], string> = {
@@ -240,12 +242,15 @@ export default function SchoolCustomizationPage() {
 
       {/* Main Tabs Container */}
       <Tabs defaultValue="report_designer" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2 md:w-auto md:inline-flex">
+        <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 md:w-auto md:inline-flex">
           <TabsTrigger value="report_designer" className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-primary" /> Report Designer & Export Settings
           </TabsTrigger>
           <TabsTrigger value="school_identity" className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-violet-600" /> School Identity & Branding
+          </TabsTrigger>
+          <TabsTrigger value="document_customization" className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" /> ID Cards & Certificates
           </TabsTrigger>
         </TabsList>
 
@@ -264,6 +269,30 @@ export default function SchoolCustomizationPage() {
               footerText: form.footerText,
             }}
           />
+        </TabsContent>
+
+
+        <TabsContent value="document_customization">
+          <Card>
+            <CardHeader><CardTitle>ID Card & Certificate Designer</CardTitle><CardDescription>Customize the layout used for Bonafide, Transfer, Character, Student of the Month certificates and student ID cards. Settings are saved with this branch's school customization.</CardDescription></CardHeader>
+            <CardContent className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-2"><Label>Accent colour</Label><Input type="color" value={form.documents.accentColor} onChange={e=>update('documents',{...form.documents,accentColor:e.target.value})}/></div>
+                <div className="space-y-2"><Label>Certificate font size (8–18 pt)</Label><Input type="number" min="8" max="18" value={form.documents.fontSize} onChange={e=>update('documents',{...form.documents,fontSize:Math.max(8,Math.min(18,Number(e.target.value)||12))})}/></div>
+                <div className="space-y-2"><Label>Border style</Label><select className="h-10 w-full rounded-md border bg-background px-3" value={form.documents.borderStyle} onChange={e=>update('documents',{...form.documents,borderStyle:e.target.value as 'single'|'double'|'none'})}><option value="single">Single line</option><option value="double">Double line</option><option value="none">No border</option></select></div>
+                <div className="space-y-2"><Label>ID card width (mm)</Label><Input type="number" min="70" max="120" value={form.documents.idCardWidthMm} onChange={e=>update('documents',{...form.documents,idCardWidthMm:Math.max(70,Math.min(120,Number(e.target.value)||86))})}/></div>
+                <div className="space-y-2"><Label>ID card height (mm)</Label><Input type="number" min="45" max="85" value={form.documents.idCardHeightMm} onChange={e=>update('documents',{...form.documents,idCardHeightMm:Math.max(45,Math.min(85,Number(e.target.value)||54))})}/></div>
+                <div className="space-y-2"><Label>Header label</Label><Input value={form.documents.headerText} onChange={e=>update('documents',{...form.documents,headerText:e.target.value})}/></div>
+                <div className="space-y-2"><Label>Document footer</Label><Input value={form.documents.documentFooter} onChange={e=>update('documents',{...form.documents,documentFooter:e.target.value})}/></div>
+                <div className="space-y-2"><Label>Principal / signatory label</Label><Input value={form.documents.principalTitle} onChange={e=>update('documents',{...form.documents,principalTitle:e.target.value})}/></div>
+                <div className="space-y-2"><Label>Teacher signature label</Label><Input value={form.documents.teacherTitle} onChange={e=>update('documents',{...form.documents,teacherTitle:e.target.value})}/></div>
+              </div>
+              <div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.documents.showLogo} onChange={e=>update('documents',{...form.documents,showLogo:e.target.checked})}/> Show school logo when available</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.documents.showAddress} onChange={e=>update('documents',{...form.documents,showAddress:e.target.checked})}/> Show address and contact details</label></div>
+              <div className="rounded-xl border p-4" style={{borderColor:form.documents.accentColor}}><div className="flex items-center gap-3" style={{color:form.documents.accentColor}}>{form.documents.showLogo && form.logoUrl ? <img src={form.logoUrl} alt="School logo preview" className="h-12 w-12 object-contain"/> : null}<div><p className="text-xs uppercase tracking-widest">{form.documents.headerText}</p><p className="text-lg font-bold">{form.schoolName || 'School Name'}</p>{form.documents.showAddress ? <p className="text-xs">{form.address} {form.phone ? ' · '+form.phone : ''}</p> : null}</div></div><div className="my-4 border-t pt-3 text-sm">Certificate title and student details preview</div><div className="flex justify-between text-xs"><span>{form.documents.teacherTitle}</span><span>{form.documents.principalTitle}</span></div><div className="mt-3 border-t pt-2 text-xs text-muted-foreground">{form.documents.documentFooter}</div></div>
+              <Button onClick={save} disabled={!canEdit || loading || saving}><Save className="mr-2 h-4 w-4"/>{saving ? 'Saving…' : 'Save ID Card & Certificate Settings'}</Button>
+              <p className="text-xs text-muted-foreground">Design settings do not replace the approval and verification required before official certificates are issued.</p>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* TAB 2: SCHOOL IDENTITY & BRANDING */}
