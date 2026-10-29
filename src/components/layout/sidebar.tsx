@@ -42,6 +42,7 @@ import {
   GitPullRequest,
   Receipt,
   FileSpreadsheet,
+  Palette,
   Send,
   ExternalLink,
   ChevronDown,
@@ -679,6 +680,20 @@ export function AppSidebar() {
           featureId: 'student_management',
         },
         {
+          href: '/dashboard/udise-preparation',
+          label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation',
+          icon: FileSpreadsheet,
+          color: 'bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800',
+          roles: ['admin', 'branch'],
+        },
+        {
+          href: '/dashboard/school-customization',
+          label: isPunjabi ? 'ਸਕੂਲ ਕਸਟਮਾਈਜ਼ੇਸ਼ਨ' : 'School Customization',
+          icon: Palette,
+          color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
+          roles: ['admin', 'branch'],
+        },
+        {
           href: '/dashboard/timetable',
           label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਡਾਇਰੀ' : 'Timetable & Digital Diary',
           icon: CalendarDays,
@@ -831,7 +846,7 @@ export function AppSidebar() {
     },
     {
       label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ, ਜਮਾਤਾਂ ਅਤੇ ਆਈ.ਡੀ. ਕਾਰਡ' : 'STUDENTS, CLASSES & ID CARDS',
-      items: itemsFor(['/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards']),
+      items: itemsFor(['/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards', '/dashboard/udise-preparation', '/dashboard/school-customization']),
     },
     {
       label: isPunjabi ? 'ਸੰਚਾਰ, ਮੈਸੇਜਿੰਗ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION, MESSAGING & GRIEVANCES',
