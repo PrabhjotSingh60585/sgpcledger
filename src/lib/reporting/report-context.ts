@@ -164,6 +164,7 @@ export function useReportContext(): ReportContextState {
                     ...orig,
                     header: ac.customHeader || orig.header,
                     align: ac.align || orig.align,
+                    width: ac.width || orig.width,
                   });
                 }
               });
