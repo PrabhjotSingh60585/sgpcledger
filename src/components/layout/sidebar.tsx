@@ -75,6 +75,8 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase/provider';
+import { doc, getDoc } from 'firebase/firestore';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
@@ -125,8 +127,26 @@ export function AppSidebar() {
   const searchParams = useSearchParams();
   const {
     currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments,
-    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, branchPermissionBoundaries, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, keyboardShortcuts
+    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, branchPermissionBoundaries, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, keyboardShortcuts, currentBranchId
   } = useData();
+  const firestore = useFirestore();
+  const [branchBranding, setBranchBranding] = React.useState<{ schoolName?: string; logoUrl?: string; schoolCode?: string } | null>(null);
+  const brandingBranchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
+  React.useEffect(() => {
+    let cancelled = false;
+    async function loadBranchBranding() {
+      if (!firestore || !brandingBranchId) { setBranchBranding(null); return; }
+      try {
+        const snapshot = await getDoc(doc(firestore, 'system_settings', 'school_customization_' + brandingBranchId));
+        if (!cancelled) setBranchBranding(snapshot.exists() ? (snapshot.data().settings || null) : null);
+      } catch (error) {
+        // Branding is optional; never block the dashboard if settings are unavailable.
+        if (!cancelled) setBranchBranding(null);
+      }
+    }
+    loadBranchBranding();
+    return () => { cancelled = true; };
+  }, [firestore, brandingBranchId]);
 
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
@@ -1086,6 +1106,17 @@ export function AppSidebar() {
         <Link href="/dashboard" className="block">
           <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
         </Link>
+        {branchBranding?.schoolName && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2.5">
+            {branchBranding.logoUrl && (
+              <img src={branchBranding.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-1" />
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-black uppercase tracking-wide text-white">{branchBranding.schoolName}</p>
+              {branchBranding.schoolCode && <p className="truncate text-[9px] text-white/50">{branchBranding.schoolCode}</p>}
+            </div>
+          </div>
+        )}
       </SidebarHeader>
 
       {selectedUserIdForAdmin && (
