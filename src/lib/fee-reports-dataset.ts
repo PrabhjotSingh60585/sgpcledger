@@ -752,7 +752,7 @@ function applyFeeReportTemplate(payload: UniversalReportPayload, template: Await
       header: config.customHeader || originalColumns[sourceIndex].header,
       align: config.align || originalColumns[sourceIndex].align,
       width: config.width || originalColumns[sourceIndex].width,
-      type: config.type || originalColumns[sourceIndex].type,
+      type: config.type === 'badge' ? 'text' : (config.type || originalColumns[sourceIndex].type),
     });
   }
 
