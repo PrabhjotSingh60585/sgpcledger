@@ -161,6 +161,10 @@ export function IncomeExpenditureStatement() {
   // Reset a month filter that no longer belongs to the chosen fiscal year
   const handleFiscalYearChange = (value: string) => {
     setSelectedFiscalYear(value);
+    if (value === 'ALL') {
+      setSelectedPeriod('all');
+      return;
+    }
     const [periodYear, periodMonth] = selectedPeriod.split('-');
     if (/^\d{4}$/.test(periodYear) && periodMonth) {
       const startYear = parseInt(value.split('-')[0], 10);
@@ -198,7 +202,7 @@ export function IncomeExpenditureStatement() {
       const monthKey = `${year}-${m.key}`;
 
       const mIncome = incomeTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
       const mExpense = expenditureTransactions
@@ -228,7 +232,7 @@ export function IncomeExpenditureStatement() {
 
     return quarters.map(q => {
       const qIncome = incomeTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.quarter === q.quarter)
+        .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
       const qExpense = expenditureTransactions
