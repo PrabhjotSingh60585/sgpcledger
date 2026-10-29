@@ -167,7 +167,7 @@ function decodeTallyXmlBuffer(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   if (bytes.length >= 2) {
     if (bytes[0] === 0xFF && bytes[1] === 0xFE) {
-      return new TextDecoder('utf-16le').decode(bytes.subarray(2)).replace(/^\\uFEFF/, '');
+      return new TextDecoder('utf-16le').decode(bytes.subarray(2)).replace(/^\uFEFF/, '');
     }
     if (bytes[0] === 0xFE && bytes[1] === 0xFF) {
       // TextDecoder supports UTF-16LE; swap big-endian byte pairs after the BOM.
@@ -178,7 +178,7 @@ function decodeTallyXmlBuffer(buffer: ArrayBuffer): string {
         littleEndian[i + 1] = body[i];
       }
       if (body.length % 2) littleEndian[body.length - 1] = body[body.length - 1];
-      return new TextDecoder('utf-16le').decode(littleEndian).replace(/^\\uFEFF/, '');
+      return new TextDecoder('utf-16le').decode(littleEndian).replace(/^\uFEFF/, '');
     }
   }
 
@@ -191,7 +191,7 @@ function decodeTallyXmlBuffer(buffer: ArrayBuffer): string {
     if (bytes[i] === 0) (i % 2 === 0 ? evenNuls++ : oddNuls++);
   }
   if (oddNuls > sampleLength / 8 && oddNuls > evenNuls * 2) {
-    return new TextDecoder('utf-16le').decode(bytes).replace(/^\\uFEFF/, '');
+    return new TextDecoder('utf-16le').decode(bytes).replace(/^\uFEFF/, '');
   }
   if (evenNuls > sampleLength / 8 && evenNuls > oddNuls * 2) {
     const swapped = new Uint8Array(bytes.length - (bytes.length % 2));
@@ -199,9 +199,9 @@ function decodeTallyXmlBuffer(buffer: ArrayBuffer): string {
       swapped[i] = bytes[i + 1];
       swapped[i + 1] = bytes[i];
     }
-    return new TextDecoder('utf-16le').decode(swapped).replace(/^\\uFEFF/, '');
+    return new TextDecoder('utf-16le').decode(swapped).replace(/^\uFEFF/, '');
   }
-  return new TextDecoder('utf-8').decode(bytes).replace(/^\\uFEFF/, '');
+  return new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
 }
 
 /**
