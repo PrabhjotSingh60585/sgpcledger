@@ -228,6 +228,19 @@ export default function TallyIntegrationPage() {
     setCurrentFile(file);
     setIsAnalyzingFile(true);
     setAnalysisResult(null);
+    // Never leave counts from a previous upload visible when the new file fails to parse.
+    setRawLedgers([]);
+    setRawVouchers([]);
+    setMappedLedgers([]);
+    setValidatedVouchers([]);
+    setValidationStats({
+      validCount: 0,
+      unbalancedCount: 0,
+      duplicateCount: 0,
+      unmappedCount: 0,
+      totalDebitSum: 0,
+      totalCreditSum: 0,
+    });
 
     try {
       const result = await detectAndAnalyzeTallyFile(file);
@@ -251,6 +264,15 @@ export default function TallyIntegrationPage() {
         setRawVouchers(vchs);
         if (vchs.length === 0 && ldgs.length > 0) {
           setImportMode('BOTH');
+          toast({
+            title: 'Ledger masters found, but no vouchers detected',
+            description: `Found ${ldgs.length} ledger masters in ${file.name}. For transactions, export Day Book as XML (Data Interchange) with Type of Vouchers set to All Vouchers.`,
+          });
+        } else if (vchs.length > 0) {
+          toast({
+            title: 'Tally file parsed successfully',
+            description: `Extracted ${vchs.length} vouchers and ${ldgs.length} ledger masters from ${file.name}.`,
+          });
         }
       }
     } catch (err: any) {
