@@ -177,7 +177,7 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
   // A. Check for XML export
   if (fileName.endsWith('.xml')) {
     const text = await file.text();
-    if (/<(?:[A-Za-z0-9_-]+:)?(?:ENVELOPE|TALLYMESSAGE|VOUCHER|LEDGER)(?:\\s|>)/i.test(text)) {
+    if (/<(?:[A-Za-z0-9_-]+:)?(?:ENVELOPE|TALLYMESSAGE|VOUCHER|LEDGER)(?:\s|>)/i.test(text)) {
       return {
         format: 'TALLY_XML',
         title: 'Tally Official XML Export',
