@@ -39,6 +39,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
+import { StudentAcademicActions } from '@/components/students/student-academic-actions';
 import { DynamicUpiPaymentCard } from './dynamic-upi-payment-card';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
@@ -760,6 +761,8 @@ export function StudentFeeLedger({
           </div>
         </CardContent>
       </Card>
+
+      {currentStudent && <StudentAcademicActions student={currentStudent} />}
 
       {/* Month-by-month fee ledger */}
       {currentStudent && (
