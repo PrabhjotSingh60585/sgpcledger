@@ -33,8 +33,8 @@ const pages = walk(routeRoot);
 const routeRows = pages.map((file) => {
   const source = read(file);
   const relative = path.relative(root, file).replace(/\\/g, '/');
-  const pdf = /handleExportPdf|downloadCustomPdfFile|generateCustomPdf|downloadPdfReport|\.save\(/i.test(source);
-  const excel = /handleExportExcel|downloadCustomExcelFile|generateCustomExcel|downloadExcelReport|writeFile\(/i.test(source);
+  const pdf = /handleExportPdf|downloadCustomPdfFile|generateCustomPdf|downloadPdfReport|\.save\(/i.test(source) || /export\w+WithDesigner\('pdf'\)/i.test(source);
+  const excel = /handleExportExcel|downloadCustomExcelFile|generateCustomExcel|downloadExcelReport|writeFile\(/i.test(source) || /export\w+WithDesigner\('excel'\)/i.test(source);
   const sharedDesigner = /getReportTemplate|getReportDefinition|downloadCustomPdfFile|downloadCustomExcelFile|generateCustomPdf|generateCustomExcel|exportLiveReportWithDesigner/.test(source);
   const usesSampleData = /reportDef\.sampleData|sampleData/.test(source);
   const usesLiveContext = /useData\(|useCollection\(|getDocs\(|collection\(|fetch\(|onSnapshot\(|useQuery\(/.test(source);
