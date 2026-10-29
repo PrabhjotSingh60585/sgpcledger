@@ -36,13 +36,11 @@ export default function NotFound() {
               Go Back
             </Button>
             <Button
-              asChild
+              onClick={() => router.push('/dashboard')}
               className="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold shadow-lg shadow-amber-500/20"
             >
-              <Link href="/dashboard">
-                <Home className="mr-2 h-4 w-4" />
-                Dashboard
-              </Link>
+              <Home className="mr-2 h-4 w-4" />
+              Dashboard
             </Button>
           </div>
           <div className="text-center">
