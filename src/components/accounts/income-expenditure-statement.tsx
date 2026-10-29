@@ -206,7 +206,7 @@ export function IncomeExpenditureStatement() {
         .reduce((sum, t) => sum + t.amount, 0);
 
       const mExpense = expenditureTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
       const mNet = mIncome - mExpense;
@@ -236,7 +236,7 @@ export function IncomeExpenditureStatement() {
         .reduce((sum, t) => sum + t.amount, 0);
 
       const qExpense = expenditureTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.quarter === q.quarter)
+        .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
       return {
