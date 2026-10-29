@@ -440,10 +440,10 @@ export function IdCardsHub() {
           <div className="relative z-10 space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-black uppercase tracking-widest bg-white/10 backdrop-blur border border-white/20">
               <CreditCard className="h-3.5 w-3.5" style={{ color: activeTheme.accentColor }} />
-              <span>Smart Biometric Identification Studio</span>
+              <span>Smart Biometric Identification</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-              Student & Staff ID Card Studio
+              Student & Staff ID Cards
             </h1>
             <p className="text-xs md:text-sm text-white/80 max-w-2xl font-medium">
               Issue, manage, print, and verify smart plastic CR80 & NFC cards for enrolled students and active staff with zero hardcoded placeholders.
