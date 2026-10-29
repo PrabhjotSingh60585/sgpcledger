@@ -85,7 +85,6 @@ export async function generateCustomPdf(
   const printableWidth = pageWidth - marginLeft - marginRight;
 
   const schoolName = options.schoolName || pdfConfig.schoolName || 'SGPC EDUCATIONAL INSTITUTION';
-  const branchName = options.branchName || pdfConfig.branchName || 'SGPC Institutional Directorate';
   const reportTitle = pdfConfig.reportTitle || reportDef.title;
   const reportSubtitle = pdfConfig.reportSubtitle || reportDef.description || '';
   const period = options.reportingPeriod || 'Session 2026-27';
