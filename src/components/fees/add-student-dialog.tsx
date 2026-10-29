@@ -161,7 +161,7 @@ export function AddStudentDialog({
   const form = useForm<FormValues>({
     resolver: zodResolver(studentFormSchema),
     defaultValues: {
-      academicYear: '2025-2026',
+      academicYear: '2026-2027',
       classId: '',
       section: '',
       admissionNo: `BAKS${Date.now()}`,
@@ -498,7 +498,7 @@ export function AddStudentDialog({
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fiscal Session*</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
-                                <SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="2024-2025" className="font-bold">2024-2025</SelectItem><SelectItem value="2025-2026" className="font-bold">2025-2026</SelectItem></SelectContent>
+                                <SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="2024-2025" className="font-bold">2024-2025</SelectItem><SelectItem value="2025-2026" className="font-bold">2025-2026</SelectItem><SelectItem value="2026-2027" className="font-bold">2026-2027</SelectItem></SelectContent>
                               </Select><FormMessage /></FormItem>
                           )} />
                           <FormField control={form.control} name="classId" render={({ field }) => (
