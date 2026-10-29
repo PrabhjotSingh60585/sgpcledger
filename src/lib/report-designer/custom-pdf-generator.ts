@@ -9,6 +9,17 @@ import {
   PageOrientation,
 } from './template-types';
 
+function isZeroBalanceRow(row: Record<string, any>): boolean {
+  const balanceKeys = Object.keys(row).filter((key) => /balance|outstanding|availablefunds|closingfunds/i.test(key.replace(/[ _-]/g, '')));
+  if (balanceKeys.length === 0) return false;
+  return balanceKeys.every((key) => {
+    const value = row[key];
+    if (value === null || value === undefined || value === '') return true;
+    const numeric = typeof value === 'number' ? value : Number(String(value).replace(/[₹,\s]/g, '').replace(/^Rs\.?/i, ''));
+    return Number.isFinite(numeric) && numeric === 0;
+  });
+}
+
 export interface CustomPdfExportOptions {
   schoolName?: string;
   branchName?: string;
@@ -38,6 +49,7 @@ export async function generateCustomPdf(
   options: CustomPdfExportOptions = {}
 ): Promise<jsPDF> {
   const pdfConfig = template.pdf;
+  const exportData = template.hideZeroBalance ? data.filter((row) => !isZeroBalanceRow(row)) : data;
 
   // 1. Columns configuration
   const activeColumns: CustomColumnConfig[] = [...pdfConfig.columns]
@@ -200,7 +212,7 @@ export async function generateCustomPdf(
   const numericTotals: Record<string, number> = {};
   const bodyRows: any[][] = [];
 
-  data.forEach((row) => {
+  exportData.forEach((row) => {
     const rowCells = finalColumns.map((col) => {
       const val = row[col.id];
       if (val === null || val === undefined) return '';
@@ -230,7 +242,7 @@ export async function generateCustomPdf(
   });
 
   // Add Grand Totals Row if enabled
-  if (pdfConfig.showGrandTotals && data.length > 0) {
+  if (pdfConfig.showGrandTotals && exportData.length > 0) {
     const totalRowCells = finalColumns.map((col, idx) => {
       if (idx === 0) return 'GRAND TOTAL';
       if (numericTotals[col.id] !== undefined) {
