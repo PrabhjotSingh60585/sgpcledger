@@ -398,6 +398,7 @@ export function OnlinePaymentPortal() {
   // Keep official verified receipts and accounting history immutable. Only rejected,
   // unposted payment-attempt documents may be removed from the review history.
   const deleteRejectedHistory = async () => {
+    if (!db) return;
     const rejected = filteredPayments.filter(payment => payment.status === 'rejected' && !payment.receiptId);
     if (!rejected.length) {
       toast({ title: 'No removable history', description: 'Only rejected attempts without a linked receipt can be deleted.' });
