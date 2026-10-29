@@ -9,18 +9,21 @@ import { findReportDefinitionByTitle } from '@/lib/report-designer/report-regist
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 
 const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
-  'sgpc-comparative-2025-26': 'fee_monthly_collection',
-  'sgpc-session-2024-25': 'fee_collection',
-  'classwise-summary': 'fee_class_collection',
-  'student-register': 'fee_collection',
-  'paid-unpaid': 'fee_outstanding',
-  'headwise-collection': 'fee_head_summary',
-  'discount-register': 'fee_discounts',
-  'cheque-list': 'fee_receipts',
-  'transport-audit': 'fee_collection',
-  'previous-dues': 'fee_outstanding',
-  'receipt-report': 'fee_receipts',
-  'fee-activity': 'fee_collection',
+  'sgpc-comparative-2025-26': 'fee_hub_sgpc-comparative-2025-26',
+  'sgpc-session-2024-25': 'fee_hub_sgpc-session-2024-25',
+  'classwise-summary': 'fee_hub_classwise-summary',
+  'student-register': 'fee_hub_student-register',
+  'paid-unpaid': 'fee_hub_paid-unpaid',
+  'headwise-collection': 'fee_hub_headwise-collection',
+  'discount-register': 'fee_hub_discount-register',
+  'cheque-list': 'fee_hub_cheque-list',
+  'transport-audit': 'fee_hub_transport-audit',
+  'previous-dues': 'fee_hub_previous-dues',
+  'receipt-report': 'fee_hub_receipt-report',
+  'fee-activity': 'fee_hub_fee-activity',
+  'student-fee-ledger': 'fee_hub_student-fee-ledger',
+  'late-fee-register': 'fee_hub_late-fee-register',
+  'fee-refunds-adjustments': 'fee_hub_fee-refunds-adjustments',
 };
 
 export type FeeReportCategory = 
@@ -35,7 +38,10 @@ export type FeeReportCategory =
   | 'transport-audit'
   | 'previous-dues'
   | 'fee-activity'
-  | 'receipt-report';
+  | 'receipt-report'
+  | 'student-fee-ledger'
+  | 'late-fee-register'
+  | 'fee-refunds-adjustments';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -152,9 +158,36 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     title: 'Fee Activity Audit Trail',
     shortTitle: 'Fee Activity',
     sourceFile: 'Live Fee Hub · Audit events',
-    description: 'Fee modification events, when an audit-event source is available in connected Fee Hub data.',
+    description: 'Receipt-based fee activity register from live Fee Hub data; system audit events are not included unless a dedicated audit source is connected.',
     badge: 'Security Trail',
     accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+  },
+  {
+    id: 'student-fee-ledger',
+    title: 'Individual Student Fee Ledger',
+    shortTitle: 'Student Fee Ledger',
+    sourceFile: 'Live Fee Hub · Student Assessments & Receipts',
+    description: 'Student-wise assessment and receipt history with a running balance calculated from active fee structures and receipts.',
+    badge: 'Student Ledger',
+    accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+  },
+  {
+    id: 'late-fee-register',
+    title: 'Late Fee & Penalties Register',
+    shortTitle: 'Late Fees',
+    sourceFile: 'Live Fee Hub · Student Fee Profiles',
+    description: 'Fine and waiver amounts recorded on student profiles, including waiver reasons and current status.',
+    badge: 'Fine Register',
+    accentColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+  },
+  {
+    id: 'fee-refunds-adjustments',
+    title: 'Fee Refunds & Adjustments Report',
+    shortTitle: 'Refunds & Adjustments',
+    sourceFile: 'Live Fee Hub · Cancelled Receipt Review',
+    description: 'Review cancelled receipts and identify items requiring refund verification. A cancelled receipt is not treated as proof of a completed refund.',
+    badge: 'Refund Review',
+    accentColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
   },
 ];
 
@@ -209,23 +242,25 @@ export function generateLiveDatabaseReport(
   let totalDemand = 0;
   let totalCollected = 0;
   let totalOutstanding = 0;
-  const getStudentDemand = (student: Student) => {
+  const getStudentGrossFee = (student: Student) => {
     const structure = structureList.find(fs => fs.classId === student.classId && fs.section === student.section)
       || structureList.find(fs => fs.classId === student.classId);
-    let gross = 0;
     if (structure?.heads?.length) {
-      gross = structure.heads.reduce((sum, head) =>
+      return structure.heads.reduce((sum, head) =>
         sum + Object.values(head.monthlyAmounts || {}).reduce((sub, amount) => sub + (Number(amount) || 0), 0), 0);
-    } else {
-      const classFee = classList.find(cf => cf.id === student.classId);
-      gross = (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
     }
-    let discount = 0;
-    if (student.discountType === 'Percentage' && Number(student.discountValue) > 0) {
-      discount = Math.round(gross * (Number(student.discountValue) / 100));
-    } else if (student.discountType === 'Fixed' && Number(student.discountValue) > 0) {
-      discount = Math.min(gross, Number(student.discountValue));
-    }
+    const classFee = classList.find(cf => cf.id === student.classId);
+    return (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+  };
+  const getStudentDiscount = (student: Student, gross = getStudentGrossFee(student)) => {
+    if (student.discountType === 'Percentage' && Number(student.discountValue) > 0) return Math.min(gross, Math.round(gross * Number(student.discountValue) / 100));
+    if (student.discountType === 'Fixed' && Number(student.discountValue) > 0) return Math.min(gross, Number(student.discountValue));
+    return 0;
+  };
+  const getStudentDemand = (student: Student) => {
+    const gross = getStudentGrossFee(student);
+    const discount = getStudentDiscount(student, gross);
+    /*
     const fine = student.fineWaived ? 0 : Number(student.fineAmount || student.lateFine || 0);
     return Math.max(0, gross - discount + fine);
   };
@@ -422,13 +457,68 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'discount-register': {
-      headers = ['Discount / Concession Record'];
-      rows = [];
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Concession Category', 'Gross Fee', 'Discount Amount', 'Net Demand', 'Approval Reference'];
+      rows = studentList.filter(student => Number(student.discountValue || 0) > 0 || Boolean(student.discountName)).map((student, index) => {
+        const gross = getStudentGrossFee(student);
+        const discount = getStudentDiscount(student, gross);
+        const net = Math.max(0, gross - discount);
+        totalDemand += gross; totalCollected += discount; totalOutstanding += net;
+        return [index + 1, student.admissionNo || '—', student.name || '—', student.fatherName || '—', `${getStudentClass(student)} ${student.section || ''}`.trim(), student.discountName || student.discountType || 'Concession', gross, discount, net, 'Not recorded in student fee profile'];
+      });
       break;
     }
     case 'fee-activity': {
-      headers = ['Audit Event'];
-      rows = [];
+      headers = ['Date & Time', 'Activity', 'Receipt No.', 'Student Name', 'Class & Section', 'Payment Mode', 'Amount', 'Status', 'Reference'];
+      rows = [...receiptList].sort((a, b) => new Date(b.transactionDate || b.createdAt || 0).getTime() - new Date(a.transactionDate || a.createdAt || 0).getTime()).map(receipt => {
+        const student = studentList.find(item => item.id === receipt.studentId);
+        const amount = Number(receipt.amount) || 0;
+        totalCollected += amount;
+        return [receipt.transactionDate || receipt.createdAt || '—', 'Fee receipt recorded', receipt.receiptNo || '—', student?.name || receipt.studentName || 'Record unavailable', student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : `${receipt.className || ''} ${receipt.section || ''}`.trim() || '—', receipt.mode || '—', amount, receipt.status || receipt.onlinePaymentStatus || 'Recorded', receipt.referenceNo || receipt.transactionId || receipt.id];
+      });
+      totalDemand = totalCollected;
+      break;
+    }
+    case 'student-fee-ledger': {
+      headers = ['Date', 'Admission No.', 'Student Name', 'Class & Section', 'Reference', 'Particulars', 'Fee Billed', 'Fee Paid', 'Running Balance'];
+      const ledgerRows: (string | number)[][] = [];
+      const sortedStudents = [...studentList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      sortedStudents.forEach(student => {
+        const demand = getStudentDemand(student);
+        let balance = demand;
+        const classSection = `${getStudentClass(student)} ${student.section || ''}`.trim();
+        ledgerRows.push(['Session assessment', student.admissionNo || '—', student.name || '—', classSection, student.feeStructureId || student.classId || '—', 'Calculated fee demand', demand, 0, balance]);
+        totalDemand += demand;
+        const studentReceipts = receiptList.filter(receipt => receipt.studentId === student.id).sort((a, b) => new Date(a.transactionDate || a.createdAt || 0).getTime() - new Date(b.transactionDate || b.createdAt || 0).getTime());
+        studentReceipts.forEach(receipt => {
+          const paid = Number(receipt.amount) || 0;
+          balance = Math.max(0, balance - paid);
+          totalCollected += paid;
+          ledgerRows.push([receipt.transactionDate || receipt.createdAt || '—', student.admissionNo || '—', student.name || '—', classSection, receipt.receiptNo || receipt.referenceNo || receipt.id, receipt.narration || `Fee receipt · ${receipt.mode || 'Payment'}`, 0, paid, balance]);
+        });
+        totalOutstanding += balance;
+      });
+      rows = ledgerRows;
+      break;
+    }
+    case 'late-fee-register': {
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Fine Reason', 'Fine Amount', 'Waived Amount', 'Net Fine', 'Waiver Reason', 'Status'];
+      rows = studentList.filter(student => Number(student.fineAmount || student.lateFine || 0) > 0).map((student, index) => {
+        const fine = Math.max(0, Number(student.fineAmount || student.lateFine || 0));
+        const waived = student.fineWaived ? fine : 0;
+        const netFine = Math.max(0, fine - waived);
+        totalDemand += fine; totalCollected += waived; totalOutstanding += netFine;
+        return [index + 1, student.admissionNo || '—', student.name || '—', `${getStudentClass(student)} ${student.section || ''}`.trim(), student.fineWaiverReason ? 'Fine recorded on student profile' : 'Fine reason not recorded', fine, waived, netFine, student.fineWaiverReason || '—', student.fineWaived ? 'Waived' : 'Collection status not recorded'];
+      });
+      break;
+    }
+    case 'fee-refunds-adjustments': {
+      headers = ['Date', 'Receipt No.', 'Student Name', 'Class & Section', 'Cancelled Receipt Amount', 'Payment Mode', 'Status / Verification', 'Reference'];
+      const cancelledReceipts = receiptList.filter(receipt => String(receipt.status || '').toLowerCase() === 'cancelled');
+      rows = cancelledReceipts.map(receipt => {
+        const student = studentList.find(item => item.id === receipt.studentId);
+        return [receipt.transactionDate || receipt.createdAt || '—', receipt.receiptNo || '—', student?.name || receipt.studentName || 'Record unavailable', student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : '—', Number(receipt.amount) || 0, receipt.mode || '—', 'Cancelled receipt — refund not verified', receipt.referenceNo || receipt.transactionId || receipt.id];
+      });
+      totalDemand = cancelledReceipts.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
       break;
     }
     case 'transport-audit': {
