@@ -1009,6 +1009,7 @@ export async function commitTallyImportBatch({
   currentUserName,
   importMode = 'HISTORICAL_TRANSACTIONS',
   targetModules = ['ALL_MODULES'],
+  replaceDefaultChartOfAccounts = false,
 }: {
   vouchers: ParsedTallyVoucher[];
   ledgers: ParsedTallyLedger[];
@@ -1020,6 +1021,7 @@ export async function commitTallyImportBatch({
   currentUserName?: string;
   importMode?: 'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH';
   targetModules?: ('ALL_MODULES' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS' | 'CHART_OF_ACCOUNTS')[];
+  replaceDefaultChartOfAccounts?: boolean;
 }): Promise<{
   success: boolean;
   batchId: string;
@@ -1096,7 +1098,7 @@ export async function commitTallyImportBatch({
     }
   }
 
-  const updatedAccounts = currentAccounts.map(account => ({ ...account }));
+  const updatedAccounts = replaceDefaultChartOfAccounts ? [] : currentAccounts.map(account => ({ ...account }));
   const createdAccountIds: string[] = [];
   const inferCategory = (parent: string, name: string): AccountHead['category'] => {
     const text = (parent + ' ' + name).toLowerCase();

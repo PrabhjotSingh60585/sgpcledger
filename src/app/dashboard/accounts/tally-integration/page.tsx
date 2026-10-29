@@ -55,7 +55,8 @@ import {
   ArrowUpDown,
   BookOpen,
   PieChart,
-  Calendar
+  Calendar,
+  Sparkles
 } from 'lucide-react';
 import { 
   detectAndAnalyzeTallyFile, 
@@ -106,7 +107,7 @@ export default function TallyIntegrationPage() {
   const { currentUserProfile, parties, employees, bankDetails } = useData();
 
   // Root Navigation Tab
-  const [activeTab, setActiveTab] = useState<'import' | 'history' | 'live' | 'templates' | 'export'>('import');
+  const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export'>('import');
 
   // =========================================================================
   // GUIDED TALLY IMPORT WORKFLOW STATES (Steps 1 to 5)
@@ -345,6 +346,51 @@ export default function TallyIntegrationPage() {
     });
   };
 
+  // State: Replace default Chart of Accounts with fresh Tally masters
+  const [replaceDefaultChartOfAccounts, setReplaceDefaultChartOfAccounts] = useState(false);
+  const [isClearAccountsOpen, setIsClearAccountsOpen] = useState(false);
+
+  // Fresh Tally Setup: All Tally ledgers become new heads, replacing default template accounts
+  const handleProposeAllAsNewTallyHeads = () => {
+    setMappedLedgers(prev => prev.map(l => ({
+      ...l,
+      mappedAccountId: undefined,
+      mappedAccountName: l.tallyName,
+      mappedAccountCode: 'Auto-Assign',
+      confidence: 100,
+      matchType: 'manual',
+      isNewAccountProposed: true,
+    })));
+    setReplaceDefaultChartOfAccounts(true);
+    toast({
+      title: 'Fresh Tally Masters Queued ✨',
+      description: 'All Tally ledgers set as new SGPC Account Heads. Default template accounts will be replaced upon commit.',
+    });
+  };
+
+  // Danger zone: Clear pre-existing default Chart of Accounts
+  const handleClearPreExistingAccounts = () => {
+    try {
+      const current = getStoredAccounts();
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('sgpc_accounts_heads_backup', JSON.stringify(current));
+        localStorage.setItem('sgpc_accounts_heads_v1', JSON.stringify([]));
+      }
+      refreshRecords();
+      setIsClearAccountsOpen(false);
+      toast({
+        title: 'Chart of Accounts Reset 🟢',
+        description: 'Default template accounts cleared. A safe backup was saved to storage. You can now import your fresh Tally Chart of Accounts.',
+      });
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Reset Failed',
+        description: e.message || 'Could not reset accounts in storage.',
+      });
+    }
+  };
+
   // Proceed to Step 4: Validation & Reconciliation
   const handleProceedToValidation = () => {
     const lMap = new Map<string, ParsedTallyLedger>();
@@ -417,6 +463,7 @@ export default function TallyIntegrationPage() {
         currentUserName: currentUserProfile?.name || 'Administrator',
         importMode,
         targetModules: selectedTargetModules,
+        replaceDefaultChartOfAccounts,
       });
 
       if (res.success) {
@@ -825,6 +872,13 @@ ${bodyData}
           >
             <UploadCloud className="h-4 w-4 mr-2" />
             Tally Import Centre
+          </TabsTrigger>
+          <TabsTrigger
+            value="guide"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <BookOpen className="h-4 w-4 mr-2" />
+            Step-by-Step Migration Guide
           </TabsTrigger>
           <TabsTrigger
             value="history"
@@ -1646,9 +1700,36 @@ ${bodyData}
                     >
                       Auto-Create Unmapped as New Heads
                     </Button>
+                    <Button
+                      onClick={handleProposeAllAsNewTallyHeads}
+                      className="h-10 px-4 rounded-xl font-black text-xs uppercase bg-purple-700 hover:bg-purple-600 text-white shadow-sm flex items-center gap-1.5"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Import Fresh: Set All Tally Ledgers as Heads & Replace Defaults
+                    </Button>
                   </div>
                 </div>
               </Card>
+
+              {replaceDefaultChartOfAccounts && (
+                <div className="flex items-center gap-3 p-4 bg-purple-50 border border-purple-200 text-purple-900 rounded-3xl text-xs font-semibold shadow-xs">
+                  <Sparkles className="h-5 w-5 text-purple-600 shrink-0" />
+                  <div className="flex-1">
+                    <p className="font-bold text-sm">Fresh Chart of Accounts Mode Active ✨</p>
+                    <p className="text-[11px] text-purple-800 mt-0.5">
+                      The pre-existing template accounts will be cleared on commit, and all your genuine Tally ledgers will become the sole, authoritative Chart of Accounts.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setReplaceDefaultChartOfAccounts(false)}
+                    className="h-7 text-[11px] font-bold border-purple-300 text-purple-800 hover:bg-purple-100 rounded-xl"
+                  >
+                    Cancel Fresh Mode
+                  </Button>
+                </div>
+              )}
 
               {/* Mapping Table */}
               <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
@@ -2299,6 +2380,186 @@ ${bodyData}
         </TabsContent>
 
         {/* =========================================================================
+            TAB: STEP-BY-STEP TALLY MIGRATION GUIDE & CLEAN SLATE SETUP
+           ========================================================================= */}
+        <TabsContent value="guide" className="space-y-6 m-0 animate-in fade-in duration-200">
+          {/* Header Banner */}
+          <Card className="rounded-3xl p-6 border-orange-200 bg-gradient-to-r from-orange-500/10 via-amber-500/5 to-white shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-orange-600 text-white font-mono text-[10px] uppercase font-bold">
+                    Official Migration Handbook
+                  </Badge>
+                  <Badge variant="outline" className="text-orange-800 border-orange-300 font-bold text-[10px]">
+                    TallyPrime & Tally.ERP 9 Compatible
+                  </Badge>
+                </div>
+                <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                  Complete Step-by-Step Guide: Migrate All Tally Data to SGPC Ledger
+                </h2>
+                <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
+                  Follow this 5-step operational playbook to export your school masters, day book, and cash transactions from Tally, clean pre-existing template accounts, map ledgers with zero manual effort, and establish an audit-compliant ledger.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={() => setActiveTab('import')}
+                  className="h-10 px-5 rounded-2xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-md gap-1.5"
+                >
+                  <UploadCloud className="h-4 w-4" /> Go to Import Centre
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          {/* Clean Slate Action Card */}
+          <Card className="rounded-3xl p-5 border-purple-200 bg-purple-50/40 shadow-xs">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h4 className="text-sm font-black text-purple-950 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-purple-700" />
+                  Clean Slate Option: Replace Default Template Accounts with Tally Masters
+                </h4>
+                <p className="text-xs text-purple-900/80 leading-relaxed max-w-3xl">
+                  By default, SGPC Ledger comes with 25 general template account heads (e.g., Golak, Sundry Creditors). If you want your genuine Tally Chart of Accounts to be the sole master accounts without old template heads, you can reset the pre-existing accounts before importing. A complete backup is automatically saved to your browser.
+                </p>
+              </div>
+              <Button
+                onClick={() => setIsClearAccountsOpen(true)}
+                variant="outline"
+                className="h-9 px-4 rounded-xl font-bold text-xs border-purple-300 text-purple-900 hover:bg-purple-100 shrink-0 gap-1.5 shadow-xs"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-purple-700" />
+                Reset & Clear Default Accounts
+              </Button>
+            </div>
+          </Card>
+
+          {/* 5-Step Visual Walkthrough Grid */}
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {/* Step 1 */}
+            <Card className="rounded-3xl p-5 border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="h-8 w-8 rounded-2xl bg-orange-100 text-orange-800 font-black text-sm flex items-center justify-center font-mono">
+                    1
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-mono">TallyPrime Step</Badge>
+                </div>
+                <h3 className="font-bold text-sm text-slate-900">
+                  Export XML or Enable Live Sync
+                </h3>
+                <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
+                  <p><strong>Option A (Export XML - Recommended):</strong></p>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                    <li>Open company in Tally &rarr; press <kbd className="bg-slate-100 px-1 rounded border">Alt + E</kbd></li>
+                    <li>Select <strong>Masters</strong> &rarr; Export Format: <strong>XML (Data Interchange)</strong></li>
+                    <li>Select <strong>Transactions</strong> &rarr; Period: <strong>All Financial Years</strong> &rarr; Export Format: <strong>XML</strong></li>
+                  </ul>
+                  <p className="pt-1"><strong>Option B (Live Tally Gateway):</strong></p>
+                  <p className="text-[11px]">Press <kbd className="bg-slate-100 px-1 rounded border">F1</kbd> &rarr; Settings &rarr; Connectivity &rarr; Enable Client/Server on <strong>Port 9000</strong>.</p>
+                </div>
+              </div>
+            </Card>
+
+            {/* Step 2 */}
+            <Card className="rounded-3xl p-5 border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="h-8 w-8 rounded-2xl bg-blue-100 text-blue-800 font-black text-sm flex items-center justify-center font-mono">
+                    2
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-mono">Import Centre</Badge>
+                </div>
+                <h3 className="font-bold text-sm text-slate-900">
+                  Upload & Multi-Year File Detection
+                </h3>
+                <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
+                  <p>Drag and drop your exported <code>.xml</code>, <code>.xlsx</code>, or Tally backup <code>.zip</code> into the Import Centre.</p>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                    <li>The system instantly identifies your company name, tally release, and total transactions.</li>
+                    <li>Multi-year transactions (e.g. 2024-25, 2025-26, 2026-27) are automatically segregated by financial year.</li>
+                    <li>Supports master-only files as well as full day-book transaction archives.</li>
+                  </ul>
+                </div>
+              </div>
+            </Card>
+
+            {/* Step 3 */}
+            <Card className="rounded-3xl p-5 border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="h-8 w-8 rounded-2xl bg-purple-100 text-purple-800 font-black text-sm flex items-center justify-center font-mono">
+                    3
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-mono">Mapping Engine</Badge>
+                </div>
+                <h3 className="font-bold text-sm text-slate-900">
+                  Intelligent Ledger Auto-Mapping
+                </h3>
+                <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
+                  <p>Our 6-pass mapping algorithm links Tally ledgers to Chart of Accounts heads:</p>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                    <li><strong>Exact (100%) & Normalized (95%):</strong> Matches cash, bank, salaries, utilities, and fee collections.</li>
+                    <li><strong>1-Click Fresh Setup:</strong> Click <em>"Import Fresh: Set All Tally Ledgers as Heads"</em> to replace pre-existing template accounts with your Tally Chart of Accounts.</li>
+                    <li><strong>Manual Adjustments:</strong> Select any specific account from the dropdown.</li>
+                  </ul>
+                </div>
+              </div>
+            </Card>
+
+            {/* Step 4 */}
+            <Card className="rounded-3xl p-5 border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="h-8 w-8 rounded-2xl bg-amber-100 text-amber-800 font-black text-sm flex items-center justify-center font-mono">
+                    4
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-mono">Zero Variance</Badge>
+                </div>
+                <h3 className="font-bold text-sm text-slate-900">
+                  Trial Balance & Duplicate Verification
+                </h3>
+                <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
+                  <p>Before posting a single rupee, the verification engine runs rigorous financial audits:</p>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                    <li><strong>Debit == Credit check:</strong> Every voucher must balance to ₹0.00 variance.</li>
+                    <li><strong>Duplicate Defense:</strong> Pre-existing vouchers with matching numbers and dates are quarantined to avoid double-posting.</li>
+                    <li><strong>Reconciliation CSV:</strong> Download a full audit breakdown of all verified and flagged entries.</li>
+                  </ul>
+                </div>
+              </div>
+            </Card>
+
+            {/* Step 5 */}
+            <Card className="rounded-3xl p-5 border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="h-8 w-8 rounded-2xl bg-emerald-100 text-emerald-800 font-black text-sm flex items-center justify-center font-mono">
+                    5
+                  </span>
+                  <Badge className="bg-emerald-600 text-white font-mono text-[10px]">1-Click Commit</Badge>
+                </div>
+                <h3 className="font-bold text-sm text-slate-900">
+                  Multi-Module Post & Audit Rollback
+                </h3>
+                <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
+                  <p>Select your target modules and finalize the batch:</p>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                    <li><strong>Day Book & Cash Book:</strong> Automatically populated with verified cash & bank transactions.</li>
+                    <li><strong>Journal Vouchers:</strong> Standard double-entry vouchers created for audits.</li>
+                    <li><strong>Chart of Accounts:</strong> Master heads and opening balances saved.</li>
+                    <li><strong>1-Click Rollback:</strong> Every batch receives an immutable batch ID; rollback anytime with zero data corruption.</li>
+                  </ul>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* =========================================================================
             TAB 2: IMPORT HISTORY & SAFE AUDIT ROLLBACK
            ========================================================================= */}
         <TabsContent value="history" className="space-y-6 m-0">
@@ -2843,6 +3104,40 @@ ${bodyData}
           </div>
         </TabsContent>
       </Tabs>
+      {/* Reset Pre-existing Chart of Accounts Dialog */}
+      <Dialog open={isClearAccountsOpen} onOpenChange={setIsClearAccountsOpen}>
+        <DialogContent className="rounded-3xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2 text-rose-700">
+              <Trash2 className="h-5 w-5 text-rose-600" />
+              Reset Pre-existing Chart of Accounts?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 pt-2 leading-relaxed">
+              This will clear the 25 default SGPC template accounts so that your imported Tally ledgers become the fresh, authoritative Chart of Accounts.
+              <br /><br />
+              <strong className="text-slate-800">Safety Notice:</strong> A complete backup of the current accounts is automatically saved to your browser storage (<code>sgpc_accounts_heads_backup</code>) before clearing.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsClearAccountsOpen(false)}
+              className="rounded-xl font-bold text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleClearPreExistingAccounts}
+              className="rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-500"
+            >
+              Yes, Clear Default Accounts for Tally
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
