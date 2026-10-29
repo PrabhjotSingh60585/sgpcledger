@@ -321,6 +321,45 @@ export default function TaxComplianceReportsPage() {
     }
   };
 
+  const exportTaxWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
+    try {
+      const rows = filteredPurchases.map((po) => {
+        const pd = po.purchaseDetails!;
+        const vendor = vendors.find((v) => v.id === pd.vendorId);
+        const cgst = Number(pd.cgst) || 0;
+        const sgst = Number(pd.sgst) || 0;
+        const igst = Number(pd.igst) || 0;
+        const cess = Number(pd.cess) || 0;
+        return {
+          date: pd.purchaseDate ? format(new Date(pd.purchaseDate), 'yyyy-MM-dd') : '',
+          invoiceNo: pd.billNumber || '',
+          vendorName: vendor?.name || 'Unknown',
+          gstin: pd.gstin || vendor?.gstin || 'Unregistered',
+          taxable: Number(pd.taxableValue) || 0,
+          cgst, sgst, igst, cess, totalGst: cgst + sgst + igst + cess,
+          tdsSection: pd.tdsSection || 'N/A',
+          tdsRate: Number(pd.tdsRate) || 0,
+          tdsAmount: Number(pd.tdsAmount) || 0,
+          gross: Number(pd.totalBillAmount) || 0,
+          status: po.status || '',
+        };
+      });
+      await exportLiveReportWithDesigner({
+        reportId: 'tax_compliance_register',
+        title: 'GST, TDS & Tax Compliance Register',
+        moduleId: 'admin_audit',
+        rows,
+        format: exportFormat,
+        branchId: currentBranchId || 'global',
+        branchName: resolvedBranchName,
+        filename: 'tax-compliance-register',
+      });
+      toast({ title: 'Customized export ready', description: 'Live tax records exported using the saved Report Designer template.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
+    }
+  };
+
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
       {/* Page Header */}
@@ -600,44 +639,7 @@ export default function TaxComplianceReportsPage() {
                       const pd = po.purchaseDetails!;
                       const vendor = vendors.find((v) => v.id === pd.vendorId);
                     
-  const exportTaxWithDesigner = async (exportFormat: 'pdf' | 'excel') => {
-    try {
-      const rows = filteredPurchases.map((po) => {
-        const pd = po.purchaseDetails!;
-        const vendor = vendors.find((v) => v.id === pd.vendorId);
-        const cgst = Number(pd.cgst) || 0;
-        const sgst = Number(pd.sgst) || 0;
-        const igst = Number(pd.igst) || 0;
-        const cess = Number(pd.cess) || 0;
-        return {
-          date: pd.purchaseDate ? format(new Date(pd.purchaseDate), 'yyyy-MM-dd') : '',
-          invoiceNo: pd.billNumber || '',
-          vendorName: vendor?.name || 'Unknown',
-          gstin: pd.gstin || vendor?.gstin || 'Unregistered',
-          taxable: Number(pd.taxableValue) || 0,
-          cgst, sgst, igst, cess, totalGst: cgst + sgst + igst + cess,
-          tdsSection: pd.tdsSection || 'N/A',
-          tdsRate: Number(pd.tdsRate) || 0,
-          tdsAmount: Number(pd.tdsAmount) || 0,
-          gross: Number(pd.totalBillAmount) || 0,
-          status: po.status || '',
-        };
-      });
-      await exportLiveReportWithDesigner({
-        reportId: 'tax_compliance_register',
-        title: 'GST, TDS & Tax Compliance Register',
-        moduleId: 'admin_audit',
-        rows,
-        format: exportFormat,
-        branchId: currentBranchId || 'global',
-        branchName: resolvedBranchName,
-        filename: 'tax-compliance-register',
-      });
-      toast({ title: 'Customized export ready', description: 'Live tax records exported using the saved Report Designer template.' });
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Export failed', description: error instanceof Error ? error.message : 'Could not export the customized report.' });
-    }
-  };
+
 
   return (
                         <TableRow key={po.id}>
