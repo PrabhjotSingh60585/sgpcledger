@@ -177,7 +177,7 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
   // A. Check for XML export
   if (fileName.endsWith('.xml')) {
     const text = await file.text();
-    if (text.includes('<ENVELOPE>') || text.includes('<TALLYMESSAGE>') || text.includes('<VOUCHER>') || text.includes('<LEDGER>')) {
+    if (/<(?:[A-Za-z0-9_-]+:)?(?:ENVELOPE|TALLYMESSAGE|VOUCHER|LEDGER)(?:\\s|>)/i.test(text)) {
       return {
         format: 'TALLY_XML',
         title: 'Tally Official XML Export',
@@ -358,17 +358,25 @@ export function parseTallyXml(xmlContent: string): {
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(xmlContent, 'text/xml');
+    const parseError = doc.getElementsByTagName('parsererror')[0];
+    if (parseError) throw new Error(`Invalid Tally XML: ${parseError.textContent?.trim() || 'XML could not be parsed.'}`);
+    // Match tag local names so namespace prefixes and XML nesting variations are tolerated.
+    const allElements = Array.from(doc.getElementsByTagName('*'));
+    const tagIs = (element: Element, expected: string) =>
+      (element.localName || element.tagName.split(':').pop() || '').toUpperCase() === expected.toUpperCase();
+    const firstTag = (root: Element | Document, expected: string): Element | null =>
+      Array.from(root.getElementsByTagName('*')).find((element) => tagIs(element, expected)) || null;
 
     // Extract Company Name if present in static variables or header
-    const cmpNode = doc.querySelector('SVCURRENTCOMPANY') || doc.querySelector('STATICVARIABLES > SVCURRENTCOMPANY');
+    const cmpNode = firstTag(doc, 'SVCURRENTCOMPANY');
     if (cmpNode && cmpNode.textContent) companyName = cmpNode.textContent.trim();
 
     // 1. Extract Ledgers
-    const ledgerNodes = doc.querySelectorAll('LEDGER, TALLYMESSAGE > LEDGER');
+    const ledgerNodes = allElements.filter((element) => tagIs(element, 'LEDGER'));
     const existingLedgerNames = new Set<string>();
 
     ledgerNodes.forEach((node, idx) => {
-      let name = node.getAttribute('NAME') || node.querySelector('NAME')?.textContent || '';
+      let name = node.getAttribute('NAME') || firstTag(node, 'NAME')?.textContent || '';
       if (!name) {
         const nestedName = node.querySelector('LANGUAGENAME\\.LIST NAME, NAME\\.LIST NAME');
         if (nestedName && nestedName.textContent) name = nestedName.textContent;
@@ -378,8 +386,8 @@ export function parseTallyXml(xmlContent: string): {
       if (!name || existingLedgerNames.has(name.toLowerCase())) return;
       existingLedgerNames.add(name.toLowerCase());
 
-      const parent = node.querySelector('PARENT')?.textContent?.trim() || 'Current Assets';
-      const opBalStr = node.querySelector('OPENINGBALANCE')?.textContent || '0';
+      const parent = firstTag(node, 'PARENT')?.textContent?.trim() || 'Current Assets';
+      const opBalStr = firstTag(node, 'OPENINGBALANCE')?.textContent || '0';
       const opNum = parseFloat(opBalStr.replace(/[^\d.-]/g, '')) || 0;
       const isDr = opBalStr.startsWith('-') || opBalStr.toLowerCase().includes('dr') || opNum < 0;
 
@@ -395,11 +403,11 @@ export function parseTallyXml(xmlContent: string): {
     });
 
     // 2. Extract Vouchers
-    const voucherNodes = doc.querySelectorAll('VOUCHER, TALLYMESSAGE > VOUCHER');
+    const voucherNodes = allElements.filter((element) => tagIs(element, 'VOUCHER'));
     voucherNodes.forEach((vNode, vIdx) => {
-      const vchType = vNode.getAttribute('VCHTYPE') || vNode.querySelector('VOUCHERTYPENAME')?.textContent || 'Journal';
-      const vchNo = vNode.querySelector('VOUCHERNUMBER')?.textContent || `TVCH-${vIdx + 1}`;
-      const rawDate = vNode.querySelector('DATE')?.textContent || vNode.querySelector('EFFECTIVEDATE')?.textContent || '';
+      const vchType = vNode.getAttribute('VCHTYPE') || firstTag(vNode, 'VOUCHERTYPENAME')?.textContent || 'Journal';
+      const vchNo = firstTag(vNode, 'VOUCHERNUMBER')?.textContent || `TVCH-${vIdx + 1}`;
+      const rawDate = firstTag(vNode, 'DATE')?.textContent || firstTag(vNode, 'EFFECTIVEDATE')?.textContent || '';
       
       let formattedDate = new Date().toISOString().slice(0, 10);
       if (rawDate.length === 8 && /^\d{8}$/.test(rawDate)) {
@@ -410,25 +418,29 @@ export function parseTallyXml(xmlContent: string): {
         if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
       }
 
-      const narration = vNode.querySelector('NARRATION')?.textContent || `${vchType} Voucher #${vchNo}`;
-      const guid = vNode.querySelector('GUID')?.textContent || undefined;
-      const ref = vNode.querySelector('REFERENCE')?.textContent || undefined;
+      const narration = firstTag(vNode, 'NARRATION')?.textContent || `${vchType} Voucher #${vchNo}`;
+      const guid = firstTag(vNode, 'GUID')?.textContent || undefined;
+      const ref = firstTag(vNode, 'REFERENCE')?.textContent || undefined;
 
       const entries: ParsedTallyVoucher['entries'] = [];
       let totalDr = 0;
       let totalCr = 0;
 
-      const entryNodes = vNode.querySelectorAll('ALLLEDGERENTRIES\\.LIST, LEDGERENTRIES\\.LIST');
+      const entryNodes = Array.from(vNode.getElementsByTagName('*')).filter((element) =>
+        ['ALLLEDGERENTRIES.LIST', 'LEDGERENTRIES.LIST'].includes(
+          (element.localName || element.tagName.split(':').pop() || '').toUpperCase()
+        )
+      );
       entryNodes.forEach((eNode, eIdx) => {
-        let lName = eNode.querySelector('LEDGERNAME')?.textContent?.trim() || '';
+        let lName = firstTag(eNode, 'LEDGERNAME')?.textContent?.trim() || '';
         if (!lName) {
           const nested = eNode.querySelector('LANGUAGENAME\\.LIST NAME, NAME');
           if (nested && nested.textContent) lName = nested.textContent.trim();
         }
         if (!lName) lName = 'General Ledger';
 
-        const isDeemedPositive = eNode.querySelector('ISDEEMEDPOSITIVE')?.textContent?.toLowerCase() === 'yes';
-        const amtStr = eNode.querySelector('AMOUNT')?.textContent || '0';
+        const isDeemedPositive = firstTag(eNode, 'ISDEEMEDPOSITIVE')?.textContent?.trim().toLowerCase() === 'yes';
+        const amtStr = firstTag(eNode, 'AMOUNT')?.textContent || '0';
         const rawAmt = parseFloat(amtStr.replace(/[^\d.-]/g, '')) || 0;
         
         // In Tally XML, negative AMOUNT usually indicates Debit, positive indicates Credit (or governed by ISDEEMEDPOSITIVE)
@@ -484,6 +496,11 @@ export function parseTallyXml(xmlContent: string): {
 
   } catch (err: any) {
     console.error('XML parsing error:', err);
+    throw new Error(err?.message || 'Could not parse this Tally XML file.');
+  }
+
+  if (ledgers.length === 0 && vouchers.length === 0) {
+    throw new Error('Valid XML was uploaded, but no Tally ledger masters or vouchers were found. Export Day Book as XML (Data Interchange) with Type of Vouchers set to All Vouchers, then upload that file.');
   }
 
   return { companyName, ledgers, vouchers };
