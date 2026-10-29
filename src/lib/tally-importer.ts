@@ -324,7 +324,7 @@ function sanitizeTallyXml(xmlContent: string): { xml: string; removedCount: numb
 
   let removedCount = 0;
   // Strip raw forbidden control characters first.
-  let xml = xmlContent.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uD800-\\uDFFF\\uFFFE\\uFFFF]/g, () => {
+  let xml = xmlContent.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/g, () => {
     removedCount += 1;
     return '';
   });
