@@ -20,6 +20,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
 import { OneTimePortalSignup } from '@/components/auth/one-time-portal-signup';
+import { ensureLocalStorageQuota } from '@/lib/storage-safety';
+import { getAuthErrorMessage } from '@/lib/auth-error';
 
 export default function HeadOfficeLoginPage() {
   const [email, setEmail] = useState('');
@@ -40,6 +42,7 @@ export default function HeadOfficeLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
+    ensureLocalStorageQuota();
     const remembered = loadRememberedCredentials('head-office');
     if (remembered.email) {
       setEmail(remembered.email);
@@ -182,6 +185,27 @@ export default function HeadOfficeLoginPage() {
       });
       router.push('/dashboard/head-office');
     } catch (err: any) {
+      console.warn('Head office login notice:', err);
+      const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
+
+      if (authInfo.isStorageError) {
+        toast({
+          title: authInfo.title,
+          description: authInfo.message,
+          className: 'bg-amber-950/90 text-amber-100 border-amber-500/40',
+        });
+        return;
+      }
+
+      if (authInfo.isNetworkError) {
+        toast({
+          variant: 'destructive',
+          title: authInfo.title,
+          description: authInfo.message,
+        });
+        return;
+      }
+
       // Secondary Verification: check cached / canonical credentials before lockout
       try {
         const offRes = await verifyOfflineCredentials(cleanEmail, password);
@@ -200,10 +224,10 @@ export default function HeadOfficeLoginPage() {
       setLockoutStatus(updated);
       toast({
         variant: 'destructive',
-        title: 'Authentication Failed',
+        title: authInfo.title || 'Authentication Failed',
         description: updated.isLocked
           ? 'Account locked for 15 minutes due to consecutive failed attempts.'
-          : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`
+          : `${authInfo.message || `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`}`
       });
     } finally {
       setIsSubmitting(false);

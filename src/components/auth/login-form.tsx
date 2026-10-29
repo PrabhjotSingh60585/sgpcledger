@@ -72,6 +72,7 @@ import {
   clearLoginLockout,
   type LockoutStatus,
 } from '@/lib/login-lockout';
+import { ensureLocalStorageQuota, isQuotaOrAssertionError, pruneBloatedLocalStorageKeys } from '@/lib/storage-safety';
 import {
   cacheOfflineUserCredentials,
   verifyOfflineCredentials,
@@ -189,6 +190,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
   }, [user, loading, router, isTwoFactorPending, isTwoFactorOpen]);
 
   useEffect(() => {
+    ensureLocalStorageQuota();
     const creds = loadRememberedCredentials(activeRole);
     if (creds.email) {
       setEmail(creds.email);
@@ -354,6 +356,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
     }
 
     try {
+      ensureLocalStorageQuota();
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       const normalizedEmail = (user.email || email).trim().toLowerCase();
@@ -630,6 +633,17 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         }
 
         router.push(getPortalLandingPath(activeRole));
+        return;
+      }
+
+      if (isQuotaOrAssertionError(error)) {
+        pruneBloatedLocalStorageKeys(true);
+        toast({
+          title: 'Browser Storage Cache Cleared',
+          description: 'Local storage quota was reached by cached data. Storage was automatically purged. Please click Sign In again!',
+          className: 'bg-amber-950/90 text-amber-100 border-amber-500/40',
+        });
+        setIsSubmitting(false);
         return;
       }
 

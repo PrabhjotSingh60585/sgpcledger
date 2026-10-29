@@ -18,6 +18,8 @@ import { LockedAccount2FAUnlock } from '@/components/auth/locked-account-2fa-unl
 import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ensureLocalStorageQuota } from '@/lib/storage-safety';
+import { getAuthErrorMessage } from '@/lib/auth-error';
 import Link from 'next/link';
 
 export default function AdminLoginPage() {
@@ -39,6 +41,7 @@ export default function AdminLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
+    ensureLocalStorageQuota();
     let active = true;
     const check = async () => {
       if (!loading && user && !isTwoFactorPending) {
@@ -148,9 +151,36 @@ export default function AdminLoginPage() {
       toast({ title: 'Auditor Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Auditor clearance granted.` });
       router.push('/dashboard/auditor');
     } catch (err: any) {
+      console.warn('Admin login notice:', err);
+      const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
+
+      if (authInfo.isStorageError) {
+        toast({
+          title: authInfo.title,
+          description: authInfo.message,
+          className: 'bg-amber-950/90 text-amber-100 border-amber-500/40',
+        });
+        return;
+      }
+
+      if (authInfo.isNetworkError) {
+        toast({
+          variant: 'destructive',
+          title: authInfo.title,
+          description: authInfo.message,
+        });
+        return;
+      }
+
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
-      toast({ variant: 'destructive', title: 'Login Failed', description: updated.isLocked ? 'Account locked for 15 minutes.' : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
+      toast({
+        variant: 'destructive',
+        title: authInfo.title || 'Login Failed',
+        description: updated.isLocked
+          ? 'Account locked for 15 minutes.'
+          : `${authInfo.message || `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`}`,
+      });
     } finally {
       setIsSubmitting(false);
     }

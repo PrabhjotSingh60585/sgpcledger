@@ -20,6 +20,8 @@ import { resolveRealUserProfile, isGenuineUid, syncUserIdentityToCloud, cleanupA
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
+import { ensureLocalStorageQuota } from '@/lib/storage-safety';
+import { getAuthErrorMessage } from '@/lib/auth-error';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +44,7 @@ export default function BranchLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
+    ensureLocalStorageQuota();
     const remembered = loadRememberedCredentials('branch');
     if (remembered.email) {
       setEmail(remembered.email);
@@ -123,6 +126,7 @@ export default function BranchLoginPage() {
     }
 
     try {
+      ensureLocalStorageQuota();
       // Branch users may enter their Branch/Institution ID or their registered email.
       // Resolve IDs server-side, then always authenticate with Firebase email + password.
       let authEmail = cleanEmail;
@@ -178,14 +182,35 @@ export default function BranchLoginPage() {
       toast({ title: 'Institution Portal Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
       router.push('/dashboard');
     } catch (err: any) {
+      console.warn('Institution login notice:', err);
+      const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
+
+      if (authInfo.isStorageError) {
+        toast({
+          title: authInfo.title,
+          description: authInfo.message,
+          className: 'bg-amber-950/90 text-amber-100 border-amber-500/40',
+        });
+        return;
+      }
+
+      if (authInfo.isNetworkError) {
+        toast({
+          variant: 'destructive',
+          title: authInfo.title,
+          description: authInfo.message,
+        });
+        return;
+      }
+
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
       const msg = updated.isLocked
         ? `10 failed attempts. Account locked for 15 minutes.`
         : (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found')
           ? `Invalid Branch ID/email or password. ${updated.remainingAttempts} attempt(s) remaining.`
-          : (err?.message || `Login failed. ${updated.remainingAttempts} attempt(s) remaining.`);
-      toast({ variant: 'destructive', title: 'Login Failed', description: msg });
+          : (authInfo.message || err?.message || `Login failed. ${updated.remainingAttempts} attempt(s) remaining.`);
+      toast({ variant: 'destructive', title: authInfo.title || 'Login Failed', description: msg });
     } finally {
       setIsSubmitting(false);
     }

@@ -20,6 +20,8 @@ import { resolveRealUserProfile, isGenuineUid, syncUserIdentityToCloud, cleanupA
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
+import { ensureLocalStorageQuota } from '@/lib/storage-safety';
+import { getAuthErrorMessage } from '@/lib/auth-error';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +44,7 @@ export default function PrincipalLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
+    ensureLocalStorageQuota();
     const remembered = loadRememberedCredentials('principal');
     if (remembered.email) {
       setEmail(remembered.email);
@@ -122,6 +125,7 @@ export default function PrincipalLoginPage() {
     }
 
     try {
+      ensureLocalStorageQuota();
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
       const uid = cred.user.uid;
       let profile: any = null;
@@ -162,12 +166,33 @@ export default function PrincipalLoginPage() {
       toast({ title: 'Principal Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
       router.push('/dashboard/principal');
     } catch (err: any) {
+      console.warn('Principal login notice:', err);
+      const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
+
+      if (authInfo.isStorageError) {
+        toast({
+          title: authInfo.title,
+          description: authInfo.message,
+          className: 'bg-amber-950/90 text-amber-100 border-amber-500/40',
+        });
+        return;
+      }
+
+      if (authInfo.isNetworkError) {
+        toast({
+          variant: 'destructive',
+          title: authInfo.title,
+          description: authInfo.message,
+        });
+        return;
+      }
+
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
       const msg = updated.isLocked
         ? `10 failed attempts. Account locked for 15 minutes.`
-        : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`;
-      toast({ variant: 'destructive', title: 'Login Failed', description: msg });
+        : `${authInfo.message || `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`}`;
+      toast({ variant: 'destructive', title: authInfo.title || 'Login Failed', description: msg });
     } finally {
       setIsSubmitting(false);
     }

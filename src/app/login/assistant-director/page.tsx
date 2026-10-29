@@ -16,6 +16,8 @@ import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/component
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { LockedAccount2FAUnlock } from '@/components/auth/locked-account-2fa-unlock';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
+import { ensureLocalStorageQuota } from '@/lib/storage-safety';
+import { getAuthErrorMessage } from '@/lib/auth-error';
 import Link from 'next/link';
 
 export default function AssistantDirectorLoginPage() {
@@ -36,6 +38,7 @@ export default function AssistantDirectorLoginPage() {
 
   // Remove legacy saved credentials for this privileged portal on its login page.
   useEffect(() => {
+    ensureLocalStorageQuota();
     try {
       window.localStorage.removeItem('sgpc_remembered_assistant-director');
     } catch (_) {}
@@ -167,6 +170,27 @@ export default function AssistantDirectorLoginPage() {
       });
       router.push('/dashboard/assistant-director');
     } catch (err: any) {
+      console.warn('Assistant Director login notice:', err);
+      const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
+
+      if (authInfo.isStorageError) {
+        toast({
+          title: authInfo.title,
+          description: authInfo.message,
+          className: 'bg-amber-950/90 text-amber-100 border-amber-500/40',
+        });
+        return;
+      }
+
+      if (authInfo.isNetworkError) {
+        toast({
+          variant: 'destructive',
+          title: authInfo.title,
+          description: authInfo.message,
+        });
+        return;
+      }
+
       // Secondary Verification: check cached / canonical credentials before lockout
       try {
         const offRes = await verifyOfflineCredentials(cleanEmail, password);
@@ -185,10 +209,10 @@ export default function AssistantDirectorLoginPage() {
       setLockoutStatus(updated);
       toast({
         variant: 'destructive',
-        title: 'Authentication Failed',
+        title: authInfo.title || 'Authentication Failed',
         description: updated.isLocked
           ? 'Account locked for 15 minutes due to consecutive failed attempts.'
-          : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`
+          : `${authInfo.message || `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`}`
       });
     } finally {
       setIsSubmitting(false);

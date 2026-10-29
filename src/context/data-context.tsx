@@ -25,6 +25,7 @@ import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '
 import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions';
 import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
 import { generateStudentAccessCode } from '@/lib/student-access-code';
+import { safeLocalStorageSet, pruneBloatedLocalStorageKeys } from '@/lib/storage-safety';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -437,20 +438,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         try {
           const snap = await getDocs(collection(db, colName));
           if (!snap.empty) {
-            const items = snap.docs.map(d => ({ ...d.data(), id: d.id }));
-            totalSynced += items.length;
-            if (typeof window !== 'undefined') {
-              try {
-                localStorage.setItem(`sgpc_l2_q_${colName}`, JSON.stringify(items));
-              } catch (_) {}
-            }
+            totalSynced += snap.docs.length;
           }
         } catch (_) {}
       }
       const nowStr = new Date().toLocaleString();
       setLastCloudSyncTime(nowStr);
       if (typeof window !== 'undefined') {
-        localStorage.setItem('sgpc_last_cloud_sync_time', nowStr);
+        pruneBloatedLocalStorageKeys(false);
+        safeLocalStorageSet('sgpc_last_cloud_sync_time', nowStr);
+        safeLocalStorageSet('sgpc_offline_sync_summary', JSON.stringify({ totalSynced, timestamp: Date.now() }));
       }
       toast({
         title: 'Offline Cache Synchronized 🚀',
@@ -1706,11 +1703,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     });
     const mergedData = Array.from(mergedMap.values());
 
-    // Cache locally for immediate zero-latency UI reactivity
+    // Cache locally for immediate zero-latency UI reactivity (bounded to latest 50 records)
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(`sgpc_biometric_data_${targetBranch}`, JSON.stringify(mergedData));
-        localStorage.setItem('sgpc_biometric_data_latest', JSON.stringify(mergedData));
+        const previewSlice = mergedData.slice(0, 50);
+        safeLocalStorageSet(`sgpc_biometric_data_${targetBranch}`, JSON.stringify(previewSlice));
+        safeLocalStorageSet('sgpc_biometric_data_latest', JSON.stringify(previewSlice));
       } catch (_) {}
     }
 

@@ -120,7 +120,9 @@ export function getStoredTallyBatches(): TallyImportBatch[] {
 export function saveStoredTallyBatches(batches: TallyImportBatch[]): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(TALLY_BATCHES_STORAGE_KEY, JSON.stringify(batches));
+    // Keep bounded to latest 5 import batches to prevent exhausting storage quota
+    const bounded = (batches || []).slice(-5);
+    localStorage.setItem(TALLY_BATCHES_STORAGE_KEY, JSON.stringify(bounded));
   } catch (e) {
     console.error('Failed to save tally batches', e);
   }

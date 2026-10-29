@@ -15,6 +15,7 @@ import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } fr
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials } from '@/lib/remember-device-auth';
+import { ensureLocalStorageQuota, isQuotaOrAssertionError, pruneBloatedLocalStorageKeys } from '@/lib/storage-safety';
 import type { UserProfile } from '@/lib/types';
 
 export default function SuperAdminLoginPage() {
@@ -34,6 +35,7 @@ export default function SuperAdminLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
+    ensureLocalStorageQuota();
     const remembered = loadRememberedCredentials('super-admin');
     if (remembered.email) {
       setEmail(remembered.email);
@@ -134,7 +136,16 @@ export default function SuperAdminLoginPage() {
         setIsSubmitting(false);
         return;
       } catch (err: any) {
-        // Fall through to failure handling
+        if (isQuotaOrAssertionError(err)) {
+          pruneBloatedLocalStorageKeys(true);
+          toast({
+            title: 'Browser Storage Cache Cleared',
+            description: 'Local storage quota was reached by cached data. Storage was automatically purged. Please click Sign In again!',
+            className: 'bg-amber-950/90 text-amber-100 border-amber-500/40',
+          });
+          setIsSubmitting(false);
+          return;
+        }
       }
     }
 
