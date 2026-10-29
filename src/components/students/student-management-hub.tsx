@@ -100,6 +100,7 @@ export function StudentManagementHub() {
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
+  const [selectedSection, setSelectedSection] = React.useState<string>('all');
   const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
   const [selectedStatus, setSelectedStatus] = React.useState<string>('all');
   const [deactivatingStudent, setDeactivatingStudent] = React.useState<Student | null>(null);
@@ -164,6 +165,10 @@ export function StudentManagementHub() {
       list = list.filter(s => s.classId === selectedClassId);
     }
 
+    if (selectedSection !== 'all') {
+      list = list.filter(s => String(s.section || 'A').trim() === selectedSection);
+    }
+
     if (selectedStudentType !== 'all') {
       list = list.filter(s => s.studentType === selectedStudentType);
     }
@@ -181,8 +186,24 @@ export function StudentManagementHub() {
         (s.phoneNumber && s.phoneNumber.includes(q))
       );
     }
-    return list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  }, [students, searchQuery, selectedClassId, selectedStudentType, selectedStatus, isAdmin, isBranch, staffInChargeClassIds]);
+    return list.sort((a, b) => {
+      const classA = classFees?.find(item => item.id === a.classId)?.name || a.className || '';
+      const classB = classFees?.find(item => item.id === b.classId)?.name || b.className || '';
+      return classA.localeCompare(classB, undefined, { numeric: true, sensitivity: 'base' })
+        || String(a.section || 'A').localeCompare(String(b.section || 'A'), undefined, { numeric: true, sensitivity: 'base' })
+        || String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+    });
+  }, [students, classFees, searchQuery, selectedClassId, selectedSection, selectedStudentType, selectedStatus, isAdmin, isBranch, staffInChargeClassIds]);
+
+  const sortedClasses = React.useMemo(() => [...(classFees || [])].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })
+  ), [classFees]);
+
+  const availableSections = React.useMemo(() => {
+    const roster = (students || []).filter(student => selectedClassId === 'all' || student.classId === selectedClassId);
+    return Array.from(new Set(roster.map(student => String(student.section || 'A').trim()).filter(Boolean)))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [students, selectedClassId]);
 
   const selectedStudent = React.useMemo(() => 
     students?.find(s => s.id === selectedStudentId) || null, 
@@ -255,6 +276,14 @@ export function StudentManagementHub() {
         'House': student.houseName || '',
         'Admission Type': student.studentType || 'Regular',
         'Academic Year': student.academicYear || '',
+        'UDISE+ Student National Code (PEN)': (student as any).udiseStudentNationalCode || '',
+        'Name as per Aadhaar': (student as any).udiseNameAsPerAadhaar || '',
+        'UDISE+ Data Completeness': [
+          (student as any).udiseStudentNationalCode,
+          (student as any).udiseNameAsPerAadhaar,
+          (student as any).udiseSocialCategory,
+          (student as any).udiseMinorityGroup,
+        ].every(value => String(value || '').trim()) ? 'Core fields present' : 'Review required',
         'Phone': student.phoneNumber || '',
         'Van Contact': student.privateVanMobile || '',
         'Student Portal Access Code': student.studentAccessCode || '',
@@ -412,6 +441,11 @@ export function StudentManagementHub() {
           <Link href="/dashboard/student-ranking">
             <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-4">
               <Award className="h-4 w-4 mr-1.5 text-yellow-400" /> Rankings
+            </Button>
+          </Link>
+          <Link href="/dashboard/udise-preparation">
+            <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-4">
+              <BookOpen className="h-4 w-4 mr-1.5 text-emerald-300" /> UDISE+
             </Button>
           </Link>
           <Link href="/dashboard/id-cards">
@@ -605,11 +639,24 @@ export function StudentManagementHub() {
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
                       <SelectItem value="all">All Classes</SelectItem>
-                      {(classFees || []).map(cf => (
+                      {sortedClasses.map(cf => (
                         <SelectItem key={cf.id} value={cf.id} className="font-medium text-xs">
                           {cf.name}
                         </SelectItem>
                       ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-slate-400" />
+                  <Select value={selectedSection} onValueChange={setSelectedSection}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[130px]">
+                      <SelectValue placeholder="All Sections" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="all">All Sections</SelectItem>
+                      {availableSections.map(section => <SelectItem key={section} value={section}>Section {section}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
