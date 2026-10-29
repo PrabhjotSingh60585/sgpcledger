@@ -30,7 +30,7 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
     },
     columns: tableData.columns,
     rows: tableData.rows,
-    totalsRow: tableData.totalsRow,
+    totalsRow: custom?.showTotalsRow === false ? undefined : tableData.totalsRow,
     kpis: metadata.kpis,
     freezeHeader: custom?.freezePanes !== false,
     enableFilters: custom?.enableFilters !== false,
