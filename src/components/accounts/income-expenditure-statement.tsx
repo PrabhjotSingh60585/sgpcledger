@@ -36,7 +36,7 @@ import {
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
-import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi, ExcelSheetDefinition } from '@/lib/reporting';
 import {
   buildIntegratedFinancialLedger,
@@ -53,6 +53,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export function IncomeExpenditureStatement() {
   const { toast } = useToast();
+  const { exportPdf, exportExcel } = useReportContext();
   const {
     studentReceipts,
     donations,
@@ -360,7 +361,7 @@ export function IncomeExpenditureStatement() {
 
       const payload: UniversalReportPayload = {
         metadata: {
-          title: 'PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT',
+          title: 'Income & Expenditure (Profit & Loss)',
           subtitle: `Financial Performance & Institutional Ledger Summary | Period: ${statement.periodLabel}`,
           category: 'Institutional Accounts',
           branchName: resolvedBranchName,
@@ -386,7 +387,7 @@ export function IncomeExpenditureStatement() {
         additionalSheets,
       };
 
-      downloadExcelReport(payload);
+      await exportExcel(payload);
 
       toast({
         title: 'Excel Export Complete 🟢',
@@ -453,7 +454,7 @@ export function IncomeExpenditureStatement() {
         orientation: 'portrait',
       };
 
-      await downloadPdfReport(payload);
+      await exportPdf(payload);
 
       toast({
         title: 'PDF Export Complete 🟢',
