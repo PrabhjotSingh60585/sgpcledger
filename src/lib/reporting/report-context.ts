@@ -219,7 +219,10 @@ export function useReportContext(): ReportContextState {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
-            if (tpl.hideZeroBalance) finalTableData = filterZeroBalanceRows(finalTableData);
+            if (tpl.hideZeroBalance) {
+              finalTableData = filterZeroBalanceRows(finalTableData);
+              finalTableData.totalsRow = undefined;
+            }
             fullMetadata.excelCustomization = {
               sheetName: tpl.excel.sheetName, freezePanes: tpl.excel.freezePanes,
               enableFilters: tpl.excel.enableFilters, showTotalsRow: tpl.excel.showTotalsRow,
