@@ -3,6 +3,8 @@ import * as React from 'react';
 import { jsPDF } from 'jspdf';
 import { GraduationCap, FileBadge, Download, ArrowRightLeft } from 'lucide-react';
 import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase/provider';
+import { doc, getDoc } from 'firebase/firestore';
 import type { Student } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,7 +24,14 @@ type CertificateId = typeof CERTIFICATES[number]['id'];
 const value = (v: unknown) => String(v ?? '').trim() || '________________';
 
 export function StudentAcademicActions({ student }: { student: Student }) {
-  const { classFees, updateStudent, currentUserProfile } = useData();
+  const { classFees, updateStudent, currentUserProfile, currentBranchId, selectedUserIdForAdmin } = useData();
+  const db = useFirestore();
+  const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
+  const [documentSettings, setDocumentSettings] = React.useState<any>({ accentColor: '#1e3a8a', fontSize: 12, borderStyle: 'double', showLogo: true, showAddress: true, headerText: 'OFFICIAL SCHOOL DOCUMENT', documentFooter: 'Managed by SGPC Institutional Directorate', principalTitle: 'Principal / Authorized Signatory', teacherTitle: 'Class Teacher', idCardWidthMm: 86, idCardHeightMm: 54 });
+  const [schoolAddress, setSchoolAddress] = React.useState('');
+  const [schoolPhone, setSchoolPhone] = React.useState('');
+  const [schoolEmail, setSchoolEmail] = React.useState('');
+  const [schoolLogoUrl, setSchoolLogoUrl] = React.useState('');
   const { toast } = useToast();
   const currentClass = classFees?.find(item => item.id === student.classId);
   const [targetClassId, setTargetClassId] = React.useState(student.classId || '');
@@ -34,6 +43,26 @@ export function StudentAcademicActions({ student }: { student: Student }) {
   const [schoolName, setSchoolName] = React.useState(String(currentUserProfile?.branchName || currentUserProfile?.schoolName || 'SGPC School'));
 
   React.useEffect(() => { setTargetClassId(student.classId || ''); setTargetSection(student.section || 'A'); }, [student.id, student.classId, student.section]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    async function loadDocumentSettings() {
+      if (!db || !branchId) return;
+      try {
+        const snapshot = await getDoc(doc(db, 'system_settings', 'school_customization_' + branchId));
+        if (cancelled || !snapshot.exists()) return;
+        const settings = snapshot.data().settings || {};
+        setDocumentSettings(previous => ({ ...previous, ...(settings.documents || {}) }));
+        setSchoolName(String(settings.schoolName || currentUserProfile?.branchName || currentUserProfile?.schoolName || 'SGPC School'));
+        setSchoolAddress(String(settings.address || ''));
+        setSchoolPhone(String(settings.phone || ''));
+        setSchoolEmail(String(settings.email || ''));
+        setSchoolLogoUrl(String(settings.logoUrl || ''));
+      } catch (error) { console.error('Could not load school document customization', error); }
+    }
+    loadDocumentSettings();
+    return () => { cancelled = true; };
+  }, [db, branchId, currentUserProfile?.branchName, currentUserProfile?.schoolName]);
 
   const promote = async () => {
     const next = classFees?.find(item => item.id === targetClassId);
@@ -52,20 +81,32 @@ export function StudentAcademicActions({ student }: { student: Student }) {
 
   const download = (kind: CertificateId) => {
     const idCard = kind === 'id-card';
-    const pdf = new jsPDF({ orientation: idCard ? 'landscape' : 'portrait', unit: 'mm', format: idCard ? [86, 54] : 'a4' });
+    const cardWidth = Math.max(70, Math.min(120, Number(documentSettings.idCardWidthMm) || 86));
+    const cardHeight = Math.max(45, Math.min(85, Number(documentSettings.idCardHeightMm) || 54));
+    const pdf = new jsPDF({ orientation: idCard ? (cardWidth >= cardHeight ? 'landscape' : 'portrait') : 'portrait', unit: 'mm', format: idCard ? [cardWidth, cardHeight] : 'a4' });
     const w = pdf.internal.pageSize.getWidth(), h = pdf.internal.pageSize.getHeight();
     const title: Record<CertificateId,string> = { bonafide:'BONAFIDE CERTIFICATE', transfer:'TRANSFER CERTIFICATE', character:'CHARACTER CERTIFICATE', 'id-card':'STUDENT ID CARD', 'student-month':'STUDENT OF THE MONTH' };
     const cls = `${currentClass?.name || student.className || '—'}${student.section ? ' - ' + student.section : ''}`;
-    pdf.setDrawColor(35,71,120); pdf.setLineWidth(idCard ? 0.8 : 1.2); pdf.roundedRect(8,8,w-16,h-16,3,3);
-    pdf.setTextColor(28,59,99); pdf.setFont('helvetica','bold'); pdf.setFontSize(idCard ? 9 : 18);
-    pdf.text(schoolName || 'SGPC School',w/2,idCard ? 16 : 25,{align:'center',maxWidth:w-28});
-    pdf.setFontSize(idCard ? 7 : 13); pdf.text(title[kind],w/2,idCard ? 23 : 43,{align:'center'});
+    const hex = String(documentSettings.accentColor || '#1e3a8a').replace('#', '');
+    const rgb = hex.length === 6 ? [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)] : [30,58,138];
+    pdf.setDrawColor(rgb[0],rgb[1],rgb[2]); pdf.setLineWidth(idCard ? 0.8 : 1.2);
+    if (documentSettings.borderStyle !== 'none') pdf.roundedRect(8,8,w-16,h-16,3,3);
+    if (documentSettings.borderStyle === 'double' && !idCard) pdf.roundedRect(10,10,w-20,h-20,2,2);
+    pdf.setTextColor(rgb[0],rgb[1],rgb[2]); pdf.setFont('helvetica','bold'); pdf.setFontSize(idCard ? 9 : 18);
+    if (documentSettings.headerText) { pdf.setFontSize(idCard ? 5 : 8); pdf.text(String(documentSettings.headerText),w/2,idCard ? 11 : 15,{align:'center',maxWidth:w-24}); }
+    pdf.setFontSize(idCard ? 9 : 18); pdf.text(schoolName || 'SGPC School',w/2,idCard ? 18 : 25,{align:'center',maxWidth:w-28});
+    pdf.setFontSize(idCard ? 7 : 13); pdf.text(title[kind],w/2,idCard ? 24 : 43,{align:'center'});
+    if (documentSettings.showLogo && schoolLogoUrl) { try { const response = await fetch(schoolLogoUrl, { mode: 'cors' }); if (response.ok) { const blob = await response.blob(); const reader = new FileReader(); const dataUrl: string = await new Promise((resolve, reject) => { reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(blob); }); pdf.addImage(dataUrl, 'PNG', 13, idCard ? 10 : 18, idCard ? 10 : 18, idCard ? 10 : 18); } } catch { /* External logo may block cross-origin embedding; other branding still prints. */ } }
     pdf.setTextColor(35,45,60); pdf.setFont('helvetica','normal');
     if (idCard) {
-      pdf.setFontSize(8); pdf.text(`Name: ${value(student.name)}`,14,31,{maxWidth:w-25}); pdf.text(`Father: ${value(student.fatherName)}`,14,37,{maxWidth:w-25});
-      pdf.text(`Class: ${cls}`,14,43,{maxWidth:w-25}); pdf.text(`Admission No: ${value(student.admissionNo)}`,14,49,{maxWidth:w-25});
+      pdf.setFontSize(8); pdf.text(`Name: ${value(student.name)}`,14,30,{maxWidth:w-25}); pdf.text(`Father: ${value(student.fatherName)}`,14,36,{maxWidth:w-25});
+      pdf.text(`Class: ${cls}`,14,42,{maxWidth:w-25}); pdf.text(`Admission No: ${value(student.admissionNo)}`,14,48,{maxWidth:w-25});
+      if (documentSettings.showAddress && schoolPhone) { pdf.setFontSize(5); pdf.text(schoolPhone, w-12, h-9, { align: 'right' }); }
     } else {
-      pdf.setFontSize(12);
+      if (documentSettings.showAddress) {
+        pdf.setFontSize(9); const contact = [schoolAddress, schoolPhone, schoolEmail].filter(Boolean).join(' · '); if (contact) pdf.text(contact, w/2, 54, { align: 'center', maxWidth: w-40 });
+      }
+      pdf.setFontSize(Number(documentSettings.fontSize) || 12);
       const lines = [
         `This is to certify that ${value(student.name)}, child of ${value(student.fatherName)},`,
         `bearing admission number ${value(student.admissionNo)}, is / was associated with ${schoolName}.`,
