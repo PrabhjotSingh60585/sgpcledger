@@ -61,6 +61,8 @@ export default function AccountsReportsPage() {
     return { label: `${startYear}-${startYear + 1}`, startDate: `${startYear}-04-01` };
   })();
   const [activeTab, setActiveTab] = useState('trial-balance');
+  const [showZeroBalance, setShowZeroBalance] = useState(false);
+  const [trialBalanceSearchTerm, setTrialBalanceSearchTerm] = useState('');
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
   const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
   const [groupSearchTerm, setGroupSearchTerm] = useState('');
@@ -144,6 +146,15 @@ export default function AccountsReportsPage() {
       };
     });
   }, [accounts, serverJournalEntries]);
+
+  const filteredTrialBalanceRows = useMemo(() => {
+    const needle = trialBalanceSearchTerm.trim().toLocaleLowerCase();
+    return trialBalanceRows.filter((row) => {
+      const matchesSearch = !needle || `${row.code} ${row.name} ${row.punjabiName || ''} ${row.category}`.toLocaleLowerCase().includes(needle);
+      const isZero = Math.abs(row.debit) < 0.005 && Math.abs(row.credit) < 0.005;
+      return matchesSearch && (showZeroBalance || !isZero);
+    });
+  }, [trialBalanceRows, trialBalanceSearchTerm, showZeroBalance]);
 
   const totalTrialDebit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.debit, 0), [trialBalanceRows]);
   const totalTrialCredit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.credit, 0), [trialBalanceRows]);
@@ -879,6 +890,18 @@ export default function AccountsReportsPage() {
                   <p className="text-xs text-amber-700">Unmatched counterpart accounts are marked “Review Required.” Imported vouchers remain Draft and must be checked before posting.</p>
                 </div>}
               </div>
+              <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="relative w-full md:max-w-md">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input aria-label="Search trial balance accounts" value={trialBalanceSearchTerm} onChange={(event) => setTrialBalanceSearchTerm(event.target.value)} placeholder="Filter by account name, code, or category…" className="h-10 rounded-xl pl-9 text-xs" />
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-xs font-semibold">
+                    <input type="checkbox" checked={showZeroBalance} onChange={(event) => setShowZeroBalance(event.target.checked)} className="h-4 w-4 accent-slate-900" /> Show zero-balance accounts
+                  </label>
+                  <Badge variant="outline" className="text-xs">Showing {filteredTrialBalanceRows.length} / {trialBalanceRows.length}</Badge>
+                </div>
+              </div>
               <div className="rounded-xl border overflow-hidden">
                 <Table>
                   <TableHeader className="bg-slate-50">
@@ -891,7 +914,7 @@ export default function AccountsReportsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {trialBalanceRows.map(row => (
+                    {filteredTrialBalanceRows.map(row => (
                       <TableRow key={row.id} className="hover:bg-slate-50/70 transition-colors">
                         <TableCell className="font-mono font-black text-xs text-slate-800">{row.code}</TableCell>
                         <TableCell>
