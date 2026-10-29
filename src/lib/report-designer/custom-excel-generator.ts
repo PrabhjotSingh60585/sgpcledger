@@ -1,6 +1,17 @@
 import * as XLSX from 'xlsx';
 import { ReportDefinition, ReportCustomizationTemplate, CustomColumnConfig } from './template-types';
 
+function isZeroBalanceRow(row: Record<string, any>): boolean {
+  const balanceKeys = Object.keys(row).filter((key) => /balance|outstanding|availablefunds|closingfunds/i.test(key.replace(/[ _-]/g, '')));
+  if (balanceKeys.length === 0) return false;
+  return balanceKeys.every((key) => {
+    const value = row[key];
+    if (value === null || value === undefined || value === '') return true;
+    const numeric = typeof value === 'number' ? value : Number(String(value).replace(/[₹,\s]/g, '').replace(/^Rs\.?/i, ''));
+    return Number.isFinite(numeric) && numeric === 0;
+  });
+}
+
 export interface CustomExcelExportOptions {
   schoolName?: string;
   branchName?: string;
@@ -19,6 +30,7 @@ export function generateCustomExcel(
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   const excelConfig = template.excel;
+  const exportData = template.hideZeroBalance ? data.filter((row) => !isZeroBalanceRow(row)) : data;
 
   // Filter and order active columns
   const activeColumns: CustomColumnConfig[] = [...excelConfig.columns]
@@ -52,7 +64,7 @@ export function generateCustomExcel(
   aoa.push([`School: ${schoolTitle}`]);
   aoa.push([`Report: ${reportTitle}  |  Period: ${period}`]);
   aoa.push([
-    `Generated On: ${new Date().toLocaleString('en-IN')}  |  Records: ${data.length}  |  Template: ${template.name}`,
+    `Generated On: ${new Date().toLocaleString('en-IN')}  |  Records: ${exportData.length}  |  Template: ${template.name}`,
   ]);
   aoa.push([]); // Spacer row
 
@@ -63,7 +75,7 @@ export function generateCustomExcel(
 
   // 3. Data Rows
   const numericTotals: Record<string, number> = {};
-  data.forEach((row) => {
+  exportData.forEach((row) => {
     const rowValues = finalColumns.map((col) => {
       const val = row[col.id];
       if (val === null || val === undefined) return '';
@@ -87,7 +99,7 @@ export function generateCustomExcel(
   });
 
   // 4. Totals Row if enabled
-  if (excelConfig.showTotalsRow && data.length > 0) {
+  if (excelConfig.showTotalsRow && exportData.length > 0) {
     const totalsRowValues = finalColumns.map((col, idx) => {
       if (idx === 0) return 'TOTAL / SUMMARY';
       if (numericTotals[col.id] !== undefined) {
@@ -104,7 +116,7 @@ export function generateCustomExcel(
   // Set Column Widths
   ws['!cols'] = finalColumns.map((c) => {
     const headerLength = (c.customHeader || c.id).length;
-    const contentLength = data.reduce((max, row) => Math.max(max, String(row[c.id] ?? '').length), 0);
+    const contentLength = exportData.reduce((max, row) => Math.max(max, String(row[c.id] ?? '').length), 0);
     // Keep the user's configured width where possible, but never truncate long headings or values.
     return { wch: Math.min(60, Math.max(8, Number(c.width) || 12, headerLength + 2, contentLength + 2)) };
   });
@@ -121,7 +133,7 @@ export function generateCustomExcel(
   }
 
   // Enable Auto-Filters
-  if (excelConfig.enableFilters && data.length > 0) {
+  if (excelConfig.enableFilters && exportData.length > 0) {
     const startCol = 0;
     const endCol = finalColumns.length - 1;
     const startRow = headerRowIdx;
@@ -147,7 +159,7 @@ export function generateCustomExcel(
       ['Institution', schoolTitle],
       ['School', schoolTitle],
       ['Report Name', reportTitle],
-      ['Total Records', data.length],
+      ['Total Records', exportData.length],
       ['Generated At', new Date().toLocaleString('en-IN')],
       [],
       ['COLUMN LEVEL AGGREGATIONS'],
