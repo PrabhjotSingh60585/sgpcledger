@@ -49,7 +49,7 @@ export function generateCustomExcel(
   const period = options.reportingPeriod || 'Session 2026-27';
 
   aoa.push([schoolTitle]);
-  aoa.push([`Branch / Campus: ${branchTitle}`]);
+  aoa.push([`School: ${schoolTitle}`]);
   aoa.push([`Report: ${reportTitle}  |  Period: ${period}`]);
   aoa.push([
     `Generated On: ${new Date().toLocaleString('en-IN')}  |  Records: ${data.length}  |  Template: ${template.name}`,
@@ -145,7 +145,7 @@ export function generateCustomExcel(
     const summaryAoa: any[][] = [
       ['REPORT SUMMARY & RECONCILIATION SHEET'],
       ['Institution', schoolTitle],
-      ['Branch', branchTitle],
+      ['School', schoolTitle],
       ['Report Name', reportTitle],
       ['Total Records', data.length],
       ['Generated At', new Date().toLocaleString('en-IN')],
