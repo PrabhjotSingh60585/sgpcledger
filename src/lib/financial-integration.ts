@@ -826,7 +826,7 @@ export function filterTransactionsByPeriod(
   periodType: 'all' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | string
 ): FinancialTransaction[] {
   return transactions.filter(t => {
-    if (fiscalYear && t.fiscalYear !== fiscalYear) return false;
+    if (fiscalYear && fiscalYear !== 'ALL' && t.fiscalYear !== fiscalYear) return false;
     if (periodType === 'all') return true;
     if (['Q1', 'Q2', 'Q3', 'Q4'].includes(periodType)) {
       return t.quarter === periodType;
@@ -856,7 +856,9 @@ export function computeIncomeAndExpenditureStatement(
   const expenditureCategories = aggregateCategories(expenseTx);
 
   const periodLabel =
-    periodType === 'all'
+    fiscalYear === 'ALL' && periodType === 'all'
+      ? 'All Financial Years (Total)'
+      : periodType === 'all'
       ? `Full Financial Year (${fiscalYear})`
       : ['Q1', 'Q2', 'Q3', 'Q4'].includes(periodType)
       ? `${periodType} (${fiscalYear})`
