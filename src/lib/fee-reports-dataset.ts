@@ -260,7 +260,6 @@ export function generateLiveDatabaseReport(
   const getStudentDemand = (student: Student) => {
     const gross = getStudentGrossFee(student);
     const discount = getStudentDiscount(student, gross);
-    /*
     const fine = student.fineWaived ? 0 : Number(student.fineAmount || student.lateFine || 0);
     return Math.max(0, gross - discount + fine);
   };
