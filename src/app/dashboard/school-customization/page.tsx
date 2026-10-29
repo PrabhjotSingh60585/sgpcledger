@@ -74,7 +74,7 @@ export default function SchoolCustomizationPage() {
         const snap = await getDoc(doc(db, 'system_settings', 'school_customization_' + branchId));
         if (cancelled) return;
         if (snap.exists()) {
-          setForm({ ...defaults, ...(snap.data().settings || {}) });
+          setForm({ ...defaults, ...(snap.data().settings || {}), documents: { ...defaults.documents, ...((snap.data().settings || {}).documents || {}) } });
         }
       } catch (error) {
         console.error('Unable to load branch customization settings', error);
