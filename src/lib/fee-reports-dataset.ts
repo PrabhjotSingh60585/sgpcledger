@@ -8,7 +8,7 @@ import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/repo
 import { findReportDefinitionByTitle, getReportDefinition } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 
-const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
+export const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'sgpc-comparative-2025-26': 'fee_hub_sgpc-comparative-2025-26',
   'sgpc-session-2024-25': 'fee_hub_sgpc-session-2024-25',
   'classwise-summary': 'fee_hub_classwise-summary',
