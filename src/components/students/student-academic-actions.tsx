@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { jsPDF } from 'jspdf';
-import { GraduationCap, FileBadge, Download, ArrowRightLeft } from 'lucide-react';
+import { GraduationCap, FileBadge, Download, ArrowRightLeft, Award, FileSpreadsheet } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc } from 'firebase/firestore';
@@ -18,7 +18,6 @@ const CERTIFICATES = [
   { id: 'transfer', title: 'Transfer Certificate', description: 'School leaving / transfer draft.' },
   { id: 'character', title: 'Character Certificate', description: 'Character and conduct draft.' },
   { id: 'id-card', title: 'Student ID Card', description: 'Printable student identity card.' },
-  { id: 'student-month', title: 'Student of the Month', description: 'Recognition certificate.' },
 ] as const;
 type CertificateId = typeof CERTIFICATES[number]['id'];
 const value = (v: unknown) => String(v ?? '').trim() || '________________';
@@ -39,7 +38,6 @@ export function StudentAcademicActions({ student }: { student: Student }) {
   const yearNow = new Date().getFullYear();
   const [academicYear, setAcademicYear] = React.useState(() => new Date().getMonth() >= 3 ? `${yearNow}-${String(yearNow + 1).slice(-2)}` : `${yearNow - 1}-${String(yearNow).slice(-2)}`);
   const [busy, setBusy] = React.useState(false);
-  const [awardMonth, setAwardMonth] = React.useState(new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' }));
   const [schoolName, setSchoolName] = React.useState(String(currentUserProfile?.branchName || currentUserProfile?.schoolName || 'SGPC School'));
 
   React.useEffect(() => { setTargetClassId(student.classId || ''); setTargetSection(student.section || 'A'); }, [student.id, student.classId, student.section]);
@@ -85,7 +83,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
     const cardHeight = Math.max(45, Math.min(85, Number(documentSettings.idCardHeightMm) || 54));
     const pdf = new jsPDF({ orientation: idCard ? (cardWidth >= cardHeight ? 'landscape' : 'portrait') : 'portrait', unit: 'mm', format: idCard ? [cardWidth, cardHeight] : 'a4' });
     const w = pdf.internal.pageSize.getWidth(), h = pdf.internal.pageSize.getHeight();
-    const title: Record<CertificateId,string> = { bonafide:'BONAFIDE CERTIFICATE', transfer:'TRANSFER CERTIFICATE', character:'CHARACTER CERTIFICATE', 'id-card':'STUDENT ID CARD', 'student-month':'STUDENT OF THE MONTH' };
+    const title: Record<CertificateId,string> = { bonafide:'BONAFIDE CERTIFICATE', transfer:'TRANSFER CERTIFICATE', character:'CHARACTER CERTIFICATE', 'id-card':'STUDENT ID CARD' };
     const cls = `${currentClass?.name || student.className || '—'}${student.section ? ' - ' + student.section : ''}`;
     const hex = String(documentSettings.accentColor || '#1e3a8a').replace('#', '');
     const rgb = hex.length === 6 ? [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)] : [30,58,138];
@@ -116,7 +114,6 @@ export function StudentAcademicActions({ student }: { student: Student }) {
       if(kind==='bonafide') pdf.text('Issued on request for official use.',22,y+8,{maxWidth:w-44});
       if(kind==='transfer') { pdf.text('Date of leaving: __________    Reason: __________________',22,y+8,{maxWidth:w-44}); pdf.text('Last class attended: __________    Conduct: __________',22,y+22,{maxWidth:w-44}); pdf.text('Verify all school records before formal issuance.',22,y+36,{maxWidth:w-44}); }
       if(kind==='character') pdf.text('Conduct as per school record: ______________________________',22,y+8,{maxWidth:w-44});
-      if(kind==='student-month') { pdf.setFont('helvetica','bold'); pdf.text(`Award month: ${awardMonth}`,w/2,y+12,{align:'center'}); pdf.setFont('helvetica','normal'); pdf.text('In recognition of effort, contribution, and achievement.',22,y+27,{maxWidth:w-44}); }
       pdf.setFontSize(10); pdf.text(`Date issued: ${new Date().toLocaleDateString('en-IN')}`,22,h-35); pdf.text(String(documentSettings.teacherTitle || 'Class Teacher'),25,h-20); pdf.text(String(documentSettings.principalTitle || 'Principal / Authorized Signatory'),w-25,h-20,{align:'right'}); if (documentSettings.documentFooter) { pdf.setFontSize(8); pdf.text(String(documentSettings.documentFooter),w/2,h-12,{align:'center',maxWidth:w-30}); }
     }
     pdf.save(`${kind}-${String(student.admissionNo || student.id).replace(/[^a-zA-Z0-9_-]/g,'_')}.pdf`);
@@ -139,9 +136,12 @@ export function StudentAcademicActions({ student }: { student: Student }) {
     <Card className="rounded-2xl border-slate-200 shadow-sm">
       <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileBadge className="h-5 w-5 text-indigo-700"/>Student Documents & Certificates</CardTitle><CardDescription>Download student-specific PDFs directly from this profile.</CardDescription></CardHeader>
       <CardContent className="space-y-3">
-        <div className="space-y-1.5"><Label>School / branch name</Label><Input value={schoolName} onChange={e=>setSchoolName(e.target.value)}/></div>
-        <div className="space-y-1.5"><Label>Student of the Month award month</Label><Input value={awardMonth} onChange={e=>setAwardMonth(e.target.value)} placeholder="October 2026"/></div>
+        <div className="rounded-xl bg-slate-50 p-3 text-sm"><p className="text-xs text-slate-500">School details are loaded from School Customization. Student name, father's name, class, section, admission number and academic year are filled from this profile.</p><p className="mt-1 font-semibold">{schoolName} · {student.name} · {currentClass?.name || student.className || 'Class not set'} {student.section ? '- ' + student.section : ''}</p></div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CERTIFICATES.map(cert=><div key={cert.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="text-sm font-bold">{cert.title}</p><p className="text-xs text-slate-500">{cert.description}</p></div><Button size="sm" variant="outline" onClick={()=>download(cert.id)} className="shrink-0"><Download className="mr-1.5 h-3.5 w-3.5"/>PDF</Button></div>)}</div>
+        <div className="flex flex-wrap gap-2 border-t pt-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => window.open('/dashboard/student-ranking?tab=sotm', '_blank', 'noopener,noreferrer')}><Award className="mr-2 h-4 w-4" />Student of the Month & Rankings</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => window.open('/dashboard/report-designer', '_blank', 'noopener,noreferrer')}><FileSpreadsheet className="mr-2 h-4 w-4" />Reports Designer</Button>
+        </div>
         <p className="text-xs text-amber-700">Transfer and character certificates are draft templates. Verify official details and obtain authorization before issuing.</p>
       </CardContent>
     </Card>
