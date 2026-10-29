@@ -247,7 +247,7 @@ service cloud.firestore {
           settingId == 'school_customization_' + request.resource.data.get('branchId', '') &&
           resource.data.get('branchId', '') == request.resource.data.get('branchId', '') &&
           (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation() ||
-            (isBranch() && request.resource.data.get('branchId', '') in [
+            ((isBranch() || currentProfile().data.get('role', '') == 'principal') && request.resource.data.get('branchId', '') in [
               request.auth.uid, currentProfile().data.get('branchId', '')
             ])))
         : (settingId == 'super_admin_config'
