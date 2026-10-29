@@ -215,30 +215,60 @@ service cloud.firestore {
     // System settings are readable by authenticated clients. Admin owns permission
     // governance; Super Admin cannot edit role/branch permission controls.
     match /system_settings/{settingId} {
+      // Branch customization is intentionally excluded from the broad legacy
+      // system-settings grants and receives dedicated branch-scoped permissions below.
       allow read: if isSignedIn() && (
-        !(settingId in ['user_permission_overrides', 'branch_permission_boundaries']) ||
-        isAdmin() || isBranch() || isExecutive()
+        (settingId.matches('school_customization_.*') &&
+          settingId == 'school_customization_' + resource.data.get('branchId', '') &&
+          (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation() ||
+            (isActiveUser() &&
+              resource.data.get('branchId', '') in [
+                request.auth.uid,
+                currentProfile().data.get('branchId', '')
+              ]))) ||
+        (!(settingId in ['user_permission_overrides', 'branch_permission_boundaries']) &&
+          !settingId.matches('school_customization_.*')) ||
+        (settingId in ['user_permission_overrides', 'branch_permission_boundaries'] &&
+          (isAdmin() || isBranch() || isExecutive()))
       );
-      allow create: if isSignedIn() &&
-        settingId != 'user_permission_overrides' &&
-        settingId != 'branch_permission_boundaries' &&
-        settingId != 'super_admin_config';
-      allow update: if settingId == 'super_admin_config'
-        ? (isSuperAdmin() &&
-          request.resource.data.get('rolePermissions', {}) == resource.data.get('rolePermissions', {}) &&
-          request.resource.data.get('enabledFeatures', {}) == resource.data.get('enabledFeatures', {}))
+      allow create: if settingId.matches('school_customization_.*')
+        ? (isSignedIn() &&
+          settingId == 'school_customization_' + request.resource.data.get('branchId', '') &&
+          (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation() ||
+            (isBranch() && request.resource.data.get('branchId', '') in [
+              request.auth.uid, currentProfile().data.get('branchId', '')
+            ])))
         : (isSignedIn() &&
           settingId != 'user_permission_overrides' &&
-          settingId != 'branch_permission_boundaries');
-      allow delete: if isSuperAdmin() &&
-        settingId != 'user_permission_overrides' &&
-        settingId != 'branch_permission_boundaries' &&
-        settingId != 'super_admin_config';
+          settingId != 'branch_permission_boundaries' &&
+          settingId != 'super_admin_config');
+      allow update: if settingId.matches('school_customization_.*')
+        ? (isSignedIn() &&
+          settingId == 'school_customization_' + request.resource.data.get('branchId', '') &&
+          resource.data.get('branchId', '') == request.resource.data.get('branchId', '') &&
+          (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation() ||
+            (isBranch() && request.resource.data.get('branchId', '') in [
+              request.auth.uid, currentProfile().data.get('branchId', '')
+            ])))
+        : (settingId == 'super_admin_config'
+          ? (isSuperAdmin() &&
+            request.resource.data.get('rolePermissions', {}) == resource.data.get('rolePermissions', {}) &&
+            request.resource.data.get('enabledFeatures', {}) == resource.data.get('enabledFeatures', {}))
+          : (isSignedIn() &&
+            settingId != 'user_permission_overrides' &&
+            settingId != 'branch_permission_boundaries'));
+      allow delete: if settingId.matches('school_customization_.*')
+        ? (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation())
+        : (isSuperAdmin() &&
+          settingId != 'user_permission_overrides' &&
+          settingId != 'branch_permission_boundaries' &&
+          settingId != 'super_admin_config');
 
       match /{allSubcollections=**} {
         allow read: if isSignedIn();
         allow write: if isSignedIn() && settingId != 'user_permission_overrides' &&
-          settingId != 'branch_permission_boundaries' && settingId != 'super_admin_config';
+          settingId != 'branch_permission_boundaries' && settingId != 'super_admin_config' &&
+          !settingId.matches('school_customization_.*');
       }
     }
 
