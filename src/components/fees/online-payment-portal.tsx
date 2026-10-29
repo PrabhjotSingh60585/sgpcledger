@@ -17,7 +17,7 @@ import {
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
   AlertTriangle, User, Calendar, Hash, CreditCard, Sparkles,
-  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2
+  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, Trash2, History
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
@@ -378,6 +378,57 @@ export function OnlinePaymentPortal() {
       toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update payment status.' });
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const bulkUpdatePending = async (status: 'verified' | 'rejected') => {
+    const pending = filteredPayments.filter(payment => payment.status === 'pending');
+    if (!pending.length) {
+      toast({ title: 'No pending payments', description: 'There are no pending transactions in the current filters.' });
+      return;
+    }
+    const actionLabel = status === 'verified' ? 'verify' : 'reject';
+    if (!window.confirm(`Are you sure you want to ${actionLabel} all ${pending.length} pending payment(s) in the current filtered view?`)) return;
+    for (const payment of pending) {
+      await updatePaymentStatus(payment.id, status, payment);
+    }
+    toast({ title: status === 'verified' ? 'Bulk verification complete' : 'Bulk rejection complete', description: `${pending.length} pending payment(s) processed. Review any individual failure messages.` });
+  };
+
+  // Keep official verified receipts and accounting history immutable. Only rejected,
+  // unposted payment-attempt documents may be removed from the review history.
+  const deleteRejectedHistory = async () => {
+    const rejected = filteredPayments.filter(payment => payment.status === 'rejected' && !payment.receiptId);
+    if (!rejected.length) {
+      toast({ title: 'No removable history', description: 'Only rejected attempts without a linked receipt can be deleted.' });
+      return;
+    }
+    if (!window.confirm(`Delete ${rejected.length} rejected payment-history record(s)? Verified receipts and posted transactions will be preserved.`)) return;
+    try {
+      for (const payment of rejected) {
+        await deleteDoc(doc(db!, 'online_fee_payments', payment.id));
+      }
+      await loadPayments();
+      toast({ title: 'Rejected history deleted', description: `${rejected.length} rejected attempt(s) removed. Verified payment records were not changed.` });
+    } catch (error) {
+      console.error('Delete rejected payment history failed:', error);
+      toast({ variant: 'destructive', title: 'Delete failed', description: 'Some history records could not be deleted. Refresh and review the list.' });
+    }
+  };
+
+  const deleteTransaction = async (payment: OnlineFeePayment) => {
+    if (!db || payment.status === 'verified' || payment.receiptId) {
+      toast({ variant: 'destructive', title: 'Transaction protected', description: 'Verified or receipt-linked payments cannot be deleted. Use a reversal or adjustment to correct posted records.' });
+      return;
+    }
+    if (!window.confirm(`Delete this ${payment.status} payment attempt for ${payment.studentName} — ${INR(payment.amount)}? This cannot be undone.`)) return;
+    try {
+      await deleteDoc(doc(db, 'online_fee_payments', payment.id));
+      await loadPayments();
+      toast({ title: 'Transaction deleted', description: 'The unposted payment attempt was removed.' });
+    } catch (error) {
+      console.error('Delete payment transaction failed:', error);
+      toast({ variant: 'destructive', title: 'Delete failed', description: 'The payment transaction could not be deleted.' });
     }
   };
 
@@ -987,6 +1038,18 @@ export function OnlinePaymentPortal() {
                 <CardDescription className="text-xs">Real-time ledger of SGPC Gateway (COUPI) and Razorpay transactions</CardDescription>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" disabled={isLoadingPayments || !filteredPayments.some(payment => payment.status === 'pending')} onClick={() => bulkUpdatePending('verified')} className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Verify All
+                </Button>
+                <Button size="sm" variant="outline" disabled={isLoadingPayments || !filteredPayments.some(payment => payment.status === 'pending')} onClick={() => bulkUpdatePending('rejected')} className="h-8 rounded-lg border-red-200 text-red-600 hover:bg-red-50 text-[10px] font-black uppercase">
+                  <XCircle className="h-3 w-3 mr-1" /> Reject All
+                </Button>
+                <Button size="sm" variant="outline" disabled={!filteredPayments.some(payment => payment.status === 'rejected' && !payment.receiptId)} onClick={deleteRejectedHistory} className="h-8 rounded-lg text-[10px] font-black uppercase">
+                  <History className="h-3 w-3 mr-1" /> Delete History
+                </Button>
+              </div>
+
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
@@ -1142,10 +1205,22 @@ export function OnlinePaymentPortal() {
                               </Button>
                             </div>
                           ) : (
-                            <div className="text-[10px] text-slate-400">
-                              <p className="font-bold text-slate-600">{payment.verifiedBy || 'System'}</p>
-                              <p>{payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleDateString('en-IN') : ''}</p>
+                            <div className="flex items-center justify-end gap-2 text-[10px] text-slate-400">
+                              <div className="text-right">
+                                <p className="font-bold text-slate-600">{payment.verifiedBy || 'System'}</p>
+                                <p>{payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleDateString('en-IN') : ''}</p>
+                              </div>
+                              {payment.status !== 'verified' && !payment.receiptId && (
+                                <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
                             </div>
+                          )}
+                          {payment.status === 'pending' && (
+                            <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
                           )}
                         </TableCell>
                       </TableRow>
