@@ -718,12 +718,11 @@ function applyFeeReportTemplate(payload: UniversalReportPayload, template: Await
   const originalColumns = [...payload.tableData.columns];
   const sourceColumnSettings = format === 'pdf' ? template.pdf.columns : template.excel.columns;
   const configuredColumns = [...(sourceColumnSettings || [])].sort((a, b) => a.order - b.order);
-  const visibleConfigs = configuredColumns.filter(column => column.visible);
   const handledIndexes = new Set<number>();
   const finalColumns: ReportColumn[] = [];
   const finalIndexes: number[] = [];
 
-  for (const config of visibleConfigs) {
+  for (const config of configuredColumns) {
     const field = templateFields.find(item => item.id === config.id);
     const expectedLabel = String(field?.label || '').trim().toLocaleLowerCase();
     // Prefer the report's real field label over generic col_0 ids. This matters
@@ -742,6 +741,7 @@ function applyFeeReportTemplate(payload: UniversalReportPayload, template: Await
     }
     if (sourceIndex < 0 || handledIndexes.has(sourceIndex)) continue;
     handledIndexes.add(sourceIndex);
+    if (!config.visible) continue;
     finalIndexes.push(sourceIndex);
     finalColumns.push({
       ...originalColumns[sourceIndex],
