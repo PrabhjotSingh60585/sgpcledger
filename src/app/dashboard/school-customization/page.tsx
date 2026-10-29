@@ -49,7 +49,7 @@ const themes: Record<Customization['theme'], string> = {
 
 export default function SchoolCustomizationPage() {
   const db = useFirestore();
-  const { currentUser, currentUserProfile, currentUserRole, currentBranchId, selectedUserIdForAdmin } = useData();
+  const { currentUser, currentUserProfile, currentUserRole, currentBranchId, selectedUserIdForAdmin, branches } = useData();
   const { toast } = useToast();
   const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
   const [form, setForm] = React.useState<Customization>(defaults);
@@ -73,9 +73,36 @@ export default function SchoolCustomizationPage() {
       try {
         const snap = await getDoc(doc(db, 'system_settings', 'school_customization_' + branchId));
         if (cancelled) return;
-        if (snap.exists()) {
-          setForm({ ...defaults, ...(snap.data().settings || {}), documents: { ...defaults.documents, ...((snap.data().settings || {}).documents || {}) } });
-        }
+        // Resolve identity from the existing branch/settings records first. Customization
+        // values already saved for this branch remain authoritative when populated.
+        const branchRecord = ((branches || []) as any[]).find((item) =>
+          [item?.id, item?.branchId, item?.branchCode, item?.code].some((value) => value && String(value) === String(branchId))
+        ) || {};
+        const branchSettings = (branchRecord.schoolSettings || branchRecord.settings || branchRecord.branding || {}) as Record<string, any>;
+        const identityFromSettings: Partial<Customization> = {
+          schoolName: branchRecord.schoolName || branchSettings.schoolName || branchRecord.branchName || branchRecord.name || currentUserProfile?.schoolName || currentUserProfile?.branchName || '',
+          schoolCode: branchRecord.schoolCode || branchRecord.branchCode || branchRecord.code || branchSettings.schoolCode || currentUserProfile?.branchCode || '',
+          address: branchRecord.schoolAddress || branchRecord.address || branchRecord.fullAddress || branchSettings.address || branchRecord.city || '',
+          phone: branchRecord.schoolPhone || branchRecord.contactPhone || branchRecord.phone || branchSettings.phone || currentUserProfile?.phoneNumber || currentUserProfile?.phone || '',
+          email: branchRecord.schoolEmail || branchRecord.contactEmail || branchRecord.email || branchSettings.email || currentUserProfile?.email || '',
+          logoUrl: branchRecord.schoolLogoUrl || branchRecord.branchLogoUrl || branchRecord.logoUrl || branchRecord.logoURL || branchSettings.schoolLogoUrl || branchSettings.branchLogoUrl || branchSettings.logoUrl || '',
+        };
+        const saved = snap.exists() ? ((snap.data().settings || {}) as Partial<Customization>) : {};
+        const firstValue = (savedValue: unknown, sourceValue: unknown, fallback = '') =>
+          typeof savedValue === 'string' && savedValue.trim() ? savedValue : (typeof sourceValue === 'string' && sourceValue.trim() ? sourceValue : fallback);
+        setForm({
+          ...defaults,
+          ...saved,
+          schoolName: firstValue(saved.schoolName, identityFromSettings.schoolName),
+          schoolCode: firstValue(saved.schoolCode, identityFromSettings.schoolCode),
+          address: firstValue(saved.address, identityFromSettings.address),
+          phone: firstValue(saved.phone, identityFromSettings.phone),
+          email: firstValue(saved.email, identityFromSettings.email),
+          logoUrl: firstValue(saved.logoUrl, identityFromSettings.logoUrl),
+          theme: saved.theme || defaults.theme,
+          footerText: firstValue(saved.footerText, undefined, defaults.footerText),
+          documents: { ...defaults.documents, ...(saved.documents || {}) },
+        });
       } catch (error) {
         console.error('Unable to load branch customization settings', error);
         if (!cancelled) {
@@ -96,7 +123,7 @@ export default function SchoolCustomizationPage() {
     return () => {
       cancelled = true;
     };
-  }, [db, branchId, toast]);
+  }, [db, branchId, branches, currentUserProfile, toast]);
 
   const update = <K extends keyof Customization>(key: K, value: Customization[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -145,9 +172,38 @@ export default function SchoolCustomizationPage() {
         { merge: true }
       );
       setLoaded(true);
+
+      // Keep report templates aligned with the same saved branch identity/logo.
+      // A template-sync issue must not roll back or misreport the successful identity save.
+      let reportSyncNote = '';
+      try {
+        const themeColors: Record<Customization['theme'], string> = {
+          blue: '#1e3a8a',
+          green: '#065f46',
+          indigo: '#3730a3',
+          maroon: '#881337',
+        };
+        await applyBrandingToAllTemplates(
+          {
+            schoolName: form.schoolName.trim(),
+            branchName: branchId,
+            logoUrl: form.logoUrl.trim(),
+            address: form.address.trim(),
+            phone: form.phone.trim(),
+            email: form.email.trim(),
+            headerBgColor: themeColors[form.theme] || '#1e3a8a',
+          },
+          branchId,
+          { id: currentUser.uid, name: currentUserProfile?.name || 'Administrator' }
+        );
+        reportSyncNote = ' Report templates were also synced.';
+      } catch (syncError) {
+        console.error('Identity saved, but report branding sync needs retry', syncError);
+        reportSyncNote = ' Open “Sync Identity to All Reports” to retry report branding sync.';
+      }
       toast({
         title: 'School customization saved 🟢',
-        description: 'Identity settings updated for the selected branch.',
+        description: 'Identity settings updated for the selected branch.' + reportSyncNote,
       });
     } catch (error) {
       console.error('Unable to save branch customization settings', error);
@@ -304,7 +360,7 @@ export default function SchoolCustomizationPage() {
                   <Building2 className="h-5 w-5" /> School Identity & Letterhead
                 </CardTitle>
                 <CardDescription>
-                  These values are stored in the selected branch's customization settings and used in official reports.
+                  School name, branch code, contact details, address and logo are automatically prefilled from existing branch/profile settings. Saved customization values take priority; edit and save only when a correction is needed.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
