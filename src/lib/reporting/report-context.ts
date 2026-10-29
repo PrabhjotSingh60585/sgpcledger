@@ -101,7 +101,10 @@ export function useReportContext(): ReportContextState {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
-            if (tpl.hideZeroBalance) finalTableData = filterZeroBalanceRows(finalTableData);
+            if (tpl.hideZeroBalance) {
+              finalTableData = filterZeroBalanceRows(finalTableData);
+              finalTableData.totalsRow = undefined;
+            }
             // Apply customized watermark if present
             if (tpl.pdf.watermarkText && !fullMetadata.watermarkText) {
               fullMetadata.watermarkText = tpl.pdf.watermarkText;
