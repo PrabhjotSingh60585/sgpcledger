@@ -46,7 +46,7 @@ export default function SchoolCustomizationPage() {
     return () => { cancelled = true; };
   }, [db, branchId, toast]);
 
-  const update = (key: keyof Customization, value: string) => setForm(prev => ({ ...prev, [key]: value }));
+  const update = <K extends keyof Customization>(key: K, value: Customization[K]) => setForm(prev => ({ ...prev, [key]: value }));
   const save = async () => {
     if (!db || !branchId || !currentUser?.uid || !canEdit) return;
     if (form.schoolName.trim().length < 2) { toast({ title: 'School name required', description: 'Enter the official school display name.', variant: 'destructive' }); return; }
@@ -89,7 +89,7 @@ export default function SchoolCustomizationPage() {
               <div className="space-y-2"><Label htmlFor="email">Contact email</Label><Input id="email" type="email" value={form.email} onChange={e => update('email', e.target.value)} placeholder="school@example.org" disabled={!canEdit || loading} /></div>
               <div className="space-y-2"><Label htmlFor="logoUrl">Logo image URL (HTTPS)</Label><Input id="logoUrl" value={form.logoUrl} onChange={e => update('logoUrl', e.target.value)} placeholder="https://..." disabled={!canEdit || loading} /></div>
               <div className="space-y-2"><Label htmlFor="footerText">Document footer text</Label><Input id="footerText" value={form.footerText} onChange={e => update('footerText', e.target.value)} placeholder="Footer text" disabled={!canEdit || loading} /></div>
-              <div className="space-y-2"><Label htmlFor="theme">Approved theme</Label><select id="theme" className="h-10 w-full rounded-md border bg-background px-3" value={form.theme} onChange={e => update('theme', e.target.value)} disabled={!canEdit || loading}>{Object.keys(themes).map(theme => <option key={theme} value={theme}>{theme[0].toUpperCase()+theme.slice(1)}</option>)}</select></div>
+              <div className="space-y-2"><Label htmlFor="theme">Approved theme</Label><select id="theme" className="h-10 w-full rounded-md border bg-background px-3" value={form.theme} onChange={e => update('theme', e.target.value as Customization['theme'])} disabled={!canEdit || loading}>{Object.keys(themes).map(theme => <option key={theme} value={theme}>{theme[0].toUpperCase()+theme.slice(1)}</option>)}</select></div>
             </div>
             <div className="flex flex-wrap gap-2 pt-2">
               <Button onClick={save} disabled={!canEdit || loading || saving}><Save className="mr-2 h-4 w-4" />{saving ? 'Saving…' : 'Save branch settings'}</Button>
