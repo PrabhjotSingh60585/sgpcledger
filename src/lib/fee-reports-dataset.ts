@@ -24,6 +24,8 @@ export const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>>
   'student-fee-ledger': 'fee_hub_student-fee-ledger',
   'late-fee-register': 'fee_hub_late-fee-register',
   'fee-refunds-adjustments': 'fee_hub_fee-refunds-adjustments',
+  'monthly-collection-trends': 'fee_hub_monthly-collection-trends',
+  'scholarships-concessions': 'fee_hub_scholarships-concessions',
 };
 
 export type FeeReportCategory = 
@@ -41,7 +43,9 @@ export type FeeReportCategory =
   | 'receipt-report'
   | 'student-fee-ledger'
   | 'late-fee-register'
-  | 'fee-refunds-adjustments';
+  | 'fee-refunds-adjustments'
+  | 'monthly-collection-trends'
+  | 'scholarships-concessions';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -188,6 +192,24 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     description: 'Review cancelled receipts and identify items requiring refund verification. A cancelled receipt is not treated as proof of a completed refund.',
     badge: 'Refund Review',
     accentColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+  },
+  {
+    id: 'monthly-collection-trends',
+    title: 'Monthly Fee Collection Trends',
+    shortTitle: 'Monthly Trends',
+    sourceFile: 'Live Fee Hub · Active Receipts',
+    description: 'Month-by-month fee collections grouped by recorded payment mode, with receipt counts and totals.',
+    badge: 'Collection Trends',
+    accentColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+  },
+  {
+    id: 'scholarships-concessions',
+    title: 'Fee Concessions & Scholarships Report',
+    shortTitle: 'Scholarships',
+    sourceFile: 'Live Fee Hub · Student Concession & Scholarship Fields',
+    description: 'Student concession settings and recorded scholarship indicators. Approval details and scholarship amounts are shown only when recorded.',
+    badge: 'Concessions',
+    accentColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
   },
 ];
 
@@ -521,6 +543,44 @@ export function generateLiveDatabaseReport(
       totalDemand = 0;
       totalCollected = 0;
       totalOutstanding = 0;
+      break;
+    }
+    case 'monthly-collection-trends': {
+      headers = ['Month', 'Cash Collection', 'UPI / Online Collection', 'Bank / Cheque / Card Collection', 'Total Collection', 'Receipt Count'];
+      const months = new Map<string, { date: Date; cash: number; online: number; bank: number; total: number; count: number }>();
+      receiptList.filter(receipt => String(receipt.status || '').toLowerCase() !== 'cancelled').forEach(receipt => {
+        const rawDate = receipt.transactionDate || receipt.receiptDate || receipt.receivedOn || receipt.createdAt;
+        const date = rawDate ? new Date(rawDate) : null;
+        if (!date || Number.isNaN(date.getTime())) return;
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        const entry = months.get(key) || { date, cash: 0, online: 0, bank: 0, total: 0, count: 0 };
+        const amount = Number(receipt.amount) || 0;
+        const mode = String(receipt.mode || receipt.paymentMode || '').toLowerCase();
+        if (/cash/.test(mode)) entry.cash += amount;
+        else if (/upi|online|razorpay|gateway|card/.test(mode)) entry.online += amount;
+        else entry.bank += amount;
+        entry.total += amount;
+        entry.count += 1;
+        months.set(key, entry);
+      });
+      rows = [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, item]) => [item.date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }), item.cash, item.online, item.bank, item.total, item.count]);
+      totalCollected = rows.reduce((sum, row) => sum + (Number(row[4]) || 0), 0);
+      totalDemand = totalCollected;
+      totalOutstanding = 0;
+      break;
+    }
+    case 'scholarships-concessions': {
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Concession / Scholarship', 'Gross Fee', 'Discount Amount', 'Net Fee After Recorded Discount', 'Scholarship Indicator', 'Approval Reference'];
+      const eligible = studentList.filter(student => Number(student.discountValue || 0) > 0 || Boolean(student.discountName) || Boolean(student.scholarshipReceived));
+      rows = eligible.map((student, index) => {
+        const gross = getStudentGrossFee(student);
+        const discount = getStudentDiscount(student, gross);
+        const scholarship = String(student.scholarshipReceived || '').trim();
+        totalDemand += gross;
+        totalCollected += discount;
+        totalOutstanding += Math.max(0, gross - discount);
+        return [index + 1, student.admissionNo || '—', student.name || '—', `${getStudentClass(student)} ${student.section || ''}`.trim(), student.discountName || (scholarship ? 'Scholarship recorded' : student.discountType || 'Concession'), gross, discount, Math.max(0, gross - discount), scholarship || 'Not recorded', 'Not recorded in student fee profile'];
+      });
       break;
     }
     case 'transport-audit': {
