@@ -8,6 +8,21 @@ import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/repo
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 
+const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
+  'sgpc-comparative-2025-26': 'fee_monthly_collection',
+  'sgpc-session-2024-25': 'fee_collection',
+  'classwise-summary': 'fee_class_collection',
+  'student-register': 'fee_collection',
+  'paid-unpaid': 'fee_outstanding',
+  'headwise-collection': 'fee_head_summary',
+  'discount-register': 'fee_discounts',
+  'cheque-list': 'fee_receipts',
+  'transport-audit': 'fee_collection',
+  'previous-dues': 'fee_outstanding',
+  'receipt-report': 'fee_receipts',
+  'fee-activity': 'fee_collection',
+};
+
 export type FeeReportCategory = 
   | 'sgpc-comparative-2025-26'
   | 'sgpc-session-2024-25'
@@ -624,9 +639,10 @@ export async function exportReportToPdf(
   // Fee Hub uses the shared PDF builder directly, so explicitly pass through the
   // same branch-scoped School Customization template used by the central report context.
   const reportDef = findReportDefinitionByTitle(reportData.title);
-  if (reportDef) {
+  const templateReportId = FEE_REPORT_TEMPLATE_IDS[reportData.reportId as FeeReportCategory] || reportDef?.id;
+  if (templateReportId) {
     try {
-      const template = await getReportTemplate(reportDef.id, branchId || 'global');
+      const template = await getReportTemplate(templateReportId, branchId || 'global');
       if (template) {
         const pdf = template.pdf;
         payload.orientation = pdf.orientation === 'auto' ? payload.orientation : pdf.orientation;
