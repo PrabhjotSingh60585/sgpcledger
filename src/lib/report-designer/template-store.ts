@@ -30,39 +30,43 @@ export async function getReportTemplate(
   const bId = branchId || 'global';
   const localKey = getLocalKey(reportId, bId);
 
-  // 1. Try local cache first for instant response
-  if (typeof window !== 'undefined') {
-    try {
-      const cached = localStorage.getItem(localKey);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && parsed.reportId === reportId) {
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.warn('LocalStorage read error for report template:', e);
-    }
-  }
-
-  // 2. Try Firestore
+  // Firestore is authoritative: cache-first loading caused stale saved templates to
+  // keep overriding the latest PDF/Excel settings after a template was edited elsewhere.
   try {
     if (db) {
       const docRef = doc(db, 'system_settings', `report_tpl_${bId}_${reportId}`);
       const snap = await getDoc(docRef);
       if (snap.exists()) {
         const data = snap.data() as ReportCustomizationTemplate;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(localKey, JSON.stringify(data));
+        if (data && data.reportId === reportId) {
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(localKey, JSON.stringify(data));
+            } catch (cacheError) {
+              console.warn('Could not refresh report template cache:', cacheError);
+            }
+          }
+          return data;
         }
-        return data;
       }
     }
   } catch (err) {
-    console.warn('Firestore fetch failed for report template, using default:', err);
+    console.warn('Firestore fetch failed for report template, trying local cache:', err);
   }
 
-  // 3. Fallback to default generated template
+  // Offline fallback only; always prefer the current server-saved template when available.
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem(localKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.reportId === reportId) return parsed;
+      }
+    } catch (e) {
+      console.warn('LocalStorage read error for report template:', e);
+    }
+  }
+
   return createDefaultTemplateForReport(reportId, bId);
 }
 
