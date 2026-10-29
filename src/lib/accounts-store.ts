@@ -464,8 +464,9 @@ export function getStoredAccounts(): AccountHead[] {
     const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
     if (data) {
       const parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Zero exact legacy demo balance pairs (user-edited values untouched)
+      if (Array.isArray(parsed)) {
+        // An explicitly saved empty array means the user cleared the chart; do not reseed defaults.
+        // Zero exact legacy demo balance pairs (user-edited values untouched).
         return zeroLegacyDemoBalances<AccountHead>(parsed);
       }
     }
