@@ -528,6 +528,8 @@ export function saveStoredDayBook(entries: DayBookEntry[]): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(entries));
+    // Notify mounted reports immediately after an import or day-book edit.
+    window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
   } catch (err) {
     console.error('Error saving day book', err);
   }
