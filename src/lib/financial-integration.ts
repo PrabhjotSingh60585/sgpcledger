@@ -12,6 +12,7 @@ import {
   FiscalBudget,
   Employee,
   Party,
+  DayBookEntry,
 } from '@/lib/types';
 import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
 
@@ -320,6 +321,8 @@ export interface BuildFinancialLedgerInput {
   fiscalBudgets?: FiscalBudget[];
   /** Live Budget Head / Grant parties — enables grant & budget-head attribution. */
   parties?: Party[];
+  /** Posted Tally/Day Book rows; Receipt/Payment vouchers feed the statement. */
+  dayBookEntries?: DayBookEntry[];
   branchId?: string | null;
 }
 
@@ -343,6 +346,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     employees = [],
     fiscalBudgets = [],
     parties = [],
+    dayBookEntries = [],
     branchId,
   } = input;
 
@@ -720,6 +724,53 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       linkedEntityId: adv.id,
       rawEntity: adv,
     });
+  });
+
+  // =========================================================================
+  // 8. POSTED TALLY DAY BOOK: include imported Receipt/Payment vouchers.
+  // Contra transfers are excluded because they move money between accounts,
+  // not income or expenditure. Use stable imported row IDs to avoid counting
+  // ordinary manual day-book entries alongside the operational modules.
+  // =========================================================================
+  dayBookEntries.forEach(entry => {
+    if (!entry.id?.startsWith('tdb-')) return;
+    if (branchId && entry.branchId && entry.branchId !== branchId) return;
+    const date = entry.date;
+    const amount = Number(entry.amount) || 0;
+    if (!date || amount <= 0) return;
+    const voucherType = String(entry.voucherType || entry.type || '').toLowerCase();
+    if (voucherType !== 'receipt' && voucherType !== 'payment') return;
+
+    const isIncome = voucherType === 'receipt';
+    const particulars = entry.particulars || entry.voucherNumber || 'Tally voucher';
+    const accountHead = isIncome ? entry.creditAccount : entry.debitAccount;
+    const matchedHead = matchTransactionToBudgetHead(
+      undefined,
+      accountHead || particulars,
+      isIncome ? 'income' : 'expense',
+      fiscalBudgets,
+      parties
+    );
+    const fy = getFiscalYear(date);
+    const quarter = getFiscalQuarter(date);
+    const { monthKey, monthName } = getMonthKeyAndName(date);
+    const tx: FinancialTransaction = {
+      id: `tally-${entry.id}`,
+      type: isIncome ? 'income' : 'expenditure',
+      source: 'day_book',
+      date, fiscalYear: fy, quarter, monthKey, monthName, amount,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars: `Tally ${entry.voucherType}: ${particulars}`,
+      referenceNo: entry.voucherNumber || entry.chequeOrRefNo || entry.id,
+      branchId: entry.branchId || branchId || 'main',
+      paymentMode: entry.paymentMode || 'Bank',
+      status: 'Imported',
+      linkedEntityId: entry.id,
+      rawEntity: entry,
+    };
+    (isIncome ? incomeTransactions : expenditureTransactions).push(tx);
   });
 
   // Sort chronologically descending
