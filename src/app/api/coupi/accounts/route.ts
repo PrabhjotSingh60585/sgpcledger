@@ -32,9 +32,9 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
   const standardContext = await getAdminRequestContext(request);
   if (standardContext) return standardContext;
 
-  // Principal is deliberately handled locally instead of widening the shared
-  // admin helper, which would grant branch-level access on unrelated APIs.
-  const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  // Narrow fallback for fee-account role aliases. Keep the shared auth helper
+  // unchanged so these permissions do not leak into unrelated API routes.
+  const token = request.headers.get('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
   if (!token) return null;
 
   try {
@@ -45,8 +45,18 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
     const profileSnapshot = await db.collection('users').doc(decoded.uid).get();
     if (!profileSnapshot.exists) return null;
     const profile = profileSnapshot.data() as AdminRequestContext['profile'];
-    const role = String(profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    if (role !== 'principal' || profile.status === 'suspended' || profile.status === 'deleted') return null;
+    const role = String(profile.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    if (profile.status === 'suspended' || profile.status === 'deleted') return null;
+
+    const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal']);
+    const adminRoles = new Set(['admin', 'auditor']);
+    const executiveRoles = new Set(['executive', 'secretary_education', 'assistant_director']);
+    const superAdminRoles = new Set(['superadmin', 'super_admin']);
+    const isBranch = branchRoles.has(role);
+    const isAdmin = adminRoles.has(role);
+    const isExecutive = executiveRoles.has(role);
+    const isSuperAdmin = superAdminRoles.has(role);
+    if (!isBranch && !isAdmin && !isExecutive && !isSuperAdmin) return null;
 
     if (profile.twoFactorEnabled) {
       const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
@@ -57,13 +67,14 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
     return {
       uid: decoded.uid,
       profile,
-      isSuperAdmin: false,
-      isAdmin: false,
-      isExecutive: false,
-      isBranch: true,
+      isSuperAdmin,
+      isAdmin,
+      isExecutive,
+      isBranch,
       authEmail: decoded.email?.toLowerCase() || null,
     };
-  } catch {
+  } catch (error) {
+    console.error('[Coupi Accounts] Fee-account authentication failed:', error);
     return null;
   }
 }
