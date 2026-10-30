@@ -80,7 +80,7 @@ const allReports: Report[] = [
         format: "PDF / LIVE", 
         href: "/dashboard/attendance", 
         icon: Fingerprint, 
-        category: 'Salary & Staff',
+        category: 'Staff & HR',
         badge: "Hardware Sync"
     },
     { 
@@ -89,7 +89,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/internal-audit-hub", 
         icon: ShieldCheck, 
-        category: 'Salary & Staff',
+        category: 'Staff & HR',
         badge: "Internal Audit"
     },
     { 
@@ -98,7 +98,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/pending-salaries",
         icon: FileSpreadsheet, 
-        category: 'Salary & Staff',
+        category: 'Staff & HR',
         badge: "Pending Proforma"
     },
     { 
@@ -107,7 +107,7 @@ const allReports: Report[] = [
         format: "PDF / LIVE", 
         href: "/dashboard/reports/salary-audit", 
         icon: ShieldCheck, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     { 
         title: "Consolidated Salary Bill", 
@@ -115,7 +115,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/salary-bill", 
         icon: Brush, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     { 
         title: "Staff Dossier & Service Book", 
@@ -123,7 +123,7 @@ const allReports: Report[] = [
         format: "PDF / LIVE", 
         href: "/dashboard/staff-documents", 
         icon: GraduationCap, 
-        category: 'Salary & Staff',
+        category: 'Staff & HR',
         badge: "Dossier Hub"
     },
     { 
@@ -132,7 +132,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/increments", 
         icon: TrendingUp, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     { 
         title: "Leave Audit Journal", 
@@ -140,7 +140,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/leave-data", 
         icon: ClipboardList, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     { 
         title: "Bank Submission Sheet", 
@@ -148,7 +148,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/approved-salary", 
         icon: CheckCircle, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     { 
         title: "Employee A/C Directory", 
@@ -156,7 +156,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/employee-accounts", 
         icon: Landmark, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     { 
         title: "Institutional Staff List", 
@@ -164,7 +164,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/employee-list", 
         icon: Users, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     
     // Advances & Finance
@@ -182,7 +182,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/accounts/reports", 
         icon: Scale, 
-        category: 'Advances & Finance',
+        category: 'Finance',
         badge: "Financial Statements"
     },
     { 
@@ -191,7 +191,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/accounts", 
         icon: Building2, 
-        category: 'Advances & Finance',
+        category: 'Finance',
         badge: "Double-Entry"
     },
     { 
@@ -200,7 +200,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/ledger", 
         icon: FileText, 
-        category: 'Advances & Finance' 
+        category: 'Finance' 
     },
     { 
         title: "Outstanding Advances", 
@@ -208,7 +208,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/outstanding-advances", 
         icon: AlertTriangle, 
-        category: 'Advances & Finance' 
+        category: 'Advances' 
     },
     { 
         title: "Budget Line Summary", 
@@ -216,7 +216,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/advance-summary", 
         icon: TrendingUp, 
-        category: 'Advances & Finance' 
+        category: 'Finance' 
     },
     { 
         title: "Opening Balance Log", 
@@ -224,7 +224,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/opening-balances", 
         icon: Coins, 
-        category: 'Advances & Finance' 
+        category: 'Finance' 
     },
     { 
         title: "Pending Liabilities", 
@@ -232,7 +232,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/pending-payments", 
         icon: Hourglass, 
-        category: 'Advances & Finance' 
+        category: 'Finance' 
     },
 
     // Surveys & Governance
