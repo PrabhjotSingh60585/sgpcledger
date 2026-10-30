@@ -2527,7 +2527,29 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addStationerySet = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stationery_sets', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
   const deleteStationerySet = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stationery_sets', id)); }, [db, branchRootId]);
 
-  const addPurchaseOrder = React.useCallback(async (po: any, s: any, bid?: string) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'purchase_orders', id), { ...po, id, status: s, budgetHeadId: bid, branchId: branchRootId, createdBy: user.uid, createdAt: new Date().toISOString() }); } }, [user, db, branchRootId]);
+  const addPurchaseOrder = React.useCallback(async (po: any, s: any, bid?: string) => {
+    if (user && db && branchRootId) {
+      const id = uuidv4();
+      // Generate once at requisition creation and retain for the entire PO lifecycle.
+      // Web Crypto provides a cryptographically strong random source; keep it as a string.
+      const random = new Uint32Array(1);
+      if (!globalThis.crypto?.getRandomValues) throw new Error('Secure random generator is unavailable. Please use a supported browser.');
+      globalThis.crypto.getRandomValues(random);
+      const physicalVerificationKey = String(10000000 + (random[0] % 90000000));
+      await setDoc(doc(db, 'purchase_orders', id), {
+        ...po,
+        id,
+        status: s,
+        budgetHeadId: bid,
+        branchId: branchRootId,
+        createdBy: user.uid,
+        createdAt: new Date().toISOString(),
+        physicalVerificationKey,
+        physicalVerification: { status: 'Pending' },
+        physicalVerificationHistory: [],
+      });
+    }
+  }, [user, db, branchRootId]);
   const updatePurchaseOrder = React.useCallback(async (id: string, bid: string, u: any) => { if (db) await updateDoc(doc(db, 'purchase_orders', id), u); }, [db]);
   const deletePurchaseOrder = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'purchase_orders', id)); }, [db]);
 
