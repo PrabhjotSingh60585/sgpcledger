@@ -399,7 +399,7 @@ export async function createCoupiReceivingAccount(
 export async function updateCoupiReceivingAccount(
   accountId: string,
   account: {
-    upiId?: string;
+    upiId?: string | null;
     payeeName?: string;
     bankName?: string;
     accountNumber?: string;

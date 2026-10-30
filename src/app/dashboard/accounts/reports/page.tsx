@@ -445,6 +445,7 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
+            reportTemplateId: 'accounting_trial_balance',
             subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -503,6 +504,7 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
+            reportTemplateId: 'accounting_balance_sheet',
             subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -550,6 +552,7 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            reportTemplateId: 'accounting_general_ledger',
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,
@@ -620,6 +623,7 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
+            reportTemplateId: 'accounting_trial_balance',
             subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -678,6 +682,7 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
+            reportTemplateId: 'accounting_balance_sheet',
             subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -725,6 +730,7 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            reportTemplateId: 'accounting_general_ledger',
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,

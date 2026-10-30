@@ -199,6 +199,7 @@ export default function TaxComplianceReportsPage() {
     const payload: UniversalReportPayload = {
       metadata: {
         title: 'STATUTORY GST, TDS & TAX COMPLIANCE REGISTER',
+            reportTemplateId: 'admin_compliance',
         subtitle: `Verified Invoice Tax Breakdown & Audit Register | ${totals.count} Invoices`,
         category: 'Taxation & Statutory Compliance',
         branchName: resolvedBranchName,
@@ -291,6 +292,7 @@ export default function TaxComplianceReportsPage() {
       const payload: UniversalReportPayload = {
         metadata: {
           title: 'STATUTORY GST, TDS & TAX COMPLIANCE REGISTER',
+            reportTemplateId: 'admin_compliance',
           subtitle: `Verified Invoice Tax Breakdown & Audit Register | ${totals.count} Invoices`,
           category: 'Taxation & Statutory Compliance',
           branchName: resolvedBranchName,

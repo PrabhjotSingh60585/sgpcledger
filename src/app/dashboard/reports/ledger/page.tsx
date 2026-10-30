@@ -183,6 +183,7 @@ function LedgerReportContent() {
       const payload: UniversalReportPayload = {
         metadata: {
           title: 'PARTY-WISE LEDGER SUMMARY & AUDIT REGISTER',
+            reportTemplateId: 'accounting_account_statements',
           subtitle: 'Institutional Advance Disbursal & Expenditure Adjustment Ledger',
           category: 'Party & Vendor Accounting',
           branchName: resolvedBranchName,
@@ -245,6 +246,7 @@ function LedgerReportContent() {
       const payload: UniversalReportPayload = {
         metadata: {
           title: 'PARTY-WISE LEDGER SUMMARY & AUDIT REGISTER',
+            reportTemplateId: 'accounting_account_statements',
           subtitle: 'Institutional Advance Disbursal & Expenditure Adjustment Ledger',
           category: 'Party & Vendor Accounting',
           branchName: resolvedBranchName,

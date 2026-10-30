@@ -207,6 +207,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       const payload: UniversalReportPayload = {
         metadata: {
           title: `ANNUAL BUDGET ESTIMATES & COMPARATIVE MATRIX (${budget.financialYear})`,
+            reportTemplateId: 'budget_allocation',
           subtitle: `ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ • Status: ${budget.status.toUpperCase()} | Budget ID: ${budget.budgetId}`,
           category: 'Institutional Budget & Finance',
           branchName: budget.institutionName || budget.budgetHead || 'SGPC Central Directorate',
