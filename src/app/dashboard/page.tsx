@@ -310,9 +310,6 @@ export default function DashboardPage() {
       {/* Branch Daily Operations Monitor & Daily Closing Ceremony */}
       {isBranch && <BranchDailyOperationsMonitor />}
 
-      {/* Branch Approval Dispatch — only visible to branch users */}
-      {isBranch && <BranchApprovalDispatch />}
-
       <div className="relative pt-4">
         <div className="absolute -top-4 left-0 text-[10px] font-black uppercase text-muted-foreground tracking-widest px-4 py-1 bg-muted/30 rounded-t-xl flex items-center gap-2">
             <RefreshCw className="h-2.5 w-2.5 animate-spin" />
@@ -321,26 +318,39 @@ export default function DashboardPage() {
         <OverviewCards startDate={startDate} endDate={endDate} />
       </div>
 
-      <Accordion type="single" collapsible className="w-full border-none" defaultValue="recent-activity">
-            <AccordionItem value="recent-activity" className="border-none">
-                <AccordionTrigger className="bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm px-4 md:px-8 py-4 md:py-6 rounded-3xl md:rounded-[2.5rem] border shadow-xl hover:no-underline group">
-                    <div className='flex items-center gap-4 md:gap-6 text-left'>
-                        <div className="h-10 w-10 md:h-14 md:w-14 rounded-xl md:rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-data-[state=open]:bg-primary group-data-[state=open]:text-white transition-all shadow-inner">
-                            <Clock className="h-5 w-5 md:h-7 md:w-7" />
-                        </div>
-                        <div>
-                            <h2 className="text-lg md:text-2xl font-black tracking-tight text-slate-900">Audit Journal: Performance Timeline</h2>
-                            <p className="text-[10px] md:text-sm text-muted-foreground font-medium">Historical audit trail for the active period selection.</p>
-                        </div>
-                    </div>
-                </AccordionTrigger>
-                <AccordionContent className="pt-6 md:pt-10 px-2 md:px-8">
-                     <div className="bg-white/30 dark:bg-slate-900/30 rounded-3xl md:rounded-[3rem] p-4 md:p-10 border-2 border-dashed border-muted">
-                        <RecentActivity startDate={startDate} endDate={endDate} />
-                     </div>
-                </AccordionContent>
-            </AccordionItem>
+      {/* Unified bottom section for branch approvals and audit activity */}
+      <section className="w-full space-y-5 pt-4">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">Daily Approved &amp; Pending</h2>
+            <p className="text-xs md:text-sm text-muted-foreground font-medium">Branch approval status and the latest institutional audit activity.</p>
+          </div>
+        </div>
+        {isBranch && <BranchApprovalDispatch />}
+        <Accordion type="single" collapsible className="w-full border-none" defaultValue="recent-activity">
+          <AccordionItem value="recent-activity" className="border-none">
+            <AccordionTrigger className="bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm px-4 md:px-8 py-4 md:py-6 rounded-3xl md:rounded-[2.5rem] border shadow-xl hover:no-underline group">
+              <div className="flex items-center gap-4 md:gap-6 text-left">
+                <div className="h-10 w-10 md:h-14 md:w-14 rounded-xl md:rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-data-[state=open]:bg-primary group-data-[state=open]:text-white transition-all shadow-inner">
+                  <Clock className="h-5 w-5 md:h-7 md:w-7" />
+                </div>
+                <div>
+                  <h3 className="text-lg md:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">Audit Journal</h3>
+                  <p className="text-[10px] md:text-sm text-muted-foreground font-medium">Historical audit trail for the active period selection.</p>
+                </div>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="pt-6 md:pt-10 px-2 md:px-8">
+              <div className="bg-white/30 dark:bg-slate-900/30 rounded-3xl md:rounded-[3rem] p-4 md:p-10 border-2 border-dashed border-muted">
+                <RecentActivity startDate={startDate} endDate={endDate} />
+              </div>
+            </AccordionContent>
+          </AccordionItem>
         </Accordion>
+      </section>
       </TabsContent>
 
       {isAdmin && <TabsContent value="approvals" className="mt-0"><AdminMultiBranchApprovalsHub /></TabsContent>}
