@@ -2532,10 +2532,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const id = uuidv4();
       // Generate once at requisition creation and retain for the entire PO lifecycle.
       // Web Crypto provides a cryptographically strong random source; keep it as a string.
-      const random = new Uint32Array(1);
       if (!globalThis.crypto?.getRandomValues) throw new Error('Secure random generator is unavailable. Please use a supported browser.');
-      globalThis.crypto.getRandomValues(random);
-      const physicalVerificationKey = String(10000000 + (random[0] % 90000000));
+      let physicalVerificationKey = '';
+      // Check the global purchase register to avoid issuing an already-used key.
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const random = new Uint32Array(1);
+        globalThis.crypto.getRandomValues(random);
+        const candidate = String(10000000 + (random[0] % 90000000));
+        const existing = await getDocs(query(collection(db, 'purchase_orders'), where('physicalVerificationKey', '==', candidate), limit(1)));
+        if (existing.empty) {
+          physicalVerificationKey = candidate;
+          break;
+        }
+      }
+      if (!physicalVerificationKey) throw new Error('Could not reserve a unique physical audit key. Please try again.');
       await setDoc(doc(db, 'purchase_orders', id), {
         ...po,
         id,
