@@ -280,6 +280,8 @@ export interface CoupiReceivingAccount {
   ifscCode?: string | null;
   branchName?: string | null;
   accountType: 'CURRENT' | 'SAVINGS' | 'TRUST';
+  /** Fee collection eligibility classification; only Management Account is eligible. */
+  accountPurpose?: 'Management Account' | 'FDR' | 'Daily Expenses';
   isTrustAccount?: boolean;
   branchIdentifier?: string | null;
   verificationStatus: 'VERIFIED' | 'PENDING' | 'ERROR';

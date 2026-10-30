@@ -10,13 +10,13 @@ export default function BankStatementImportPage() {
             <Landmark className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900">Import Bank Statement &amp; Set Up Account</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Upload an official CSV/XLSX bank statement. SGPC Ledger will extract available account details, identify the statement period and balances, and let you review before creating the account and importing transactions.</p>
+            <h1 className="text-2xl font-black tracking-tight text-slate-900">Import Bank Statement</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Upload an official CSV/XLSX bank statement and import its transactions into an existing bank account for BRS reconciliation. Create and classify accounts separately in Bank Account Management.</p>
           </div>
         </div>
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
           <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>Account details are extracted only when present in the uploaded file. Review the detected account number, bank, holder, IFSC, and balances before saving. This imports statement data; it does not create a direct live bank connection.</p>
+          <p>Account details are extracted only when present in the uploaded file. Select an existing bank account before importing. A statement upload is reconciliation evidence only; it does not create bank accounts or independently verify student fee payments.</p>
         </div>
       </div>
       <BRSClient />

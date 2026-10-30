@@ -435,6 +435,10 @@ export type BankDetail = {
   accountNumber: string;
   ifscCode: string;
   accountType?: string;
+  /** Institutional purpose; only Management Account is eligible for fee collection. */
+  accountPurpose?: 'Management Account' | 'FDR' | 'Daily Expenses';
+  /** Optional UPI VPA associated with this bank account. */
+  upiId?: string;
   openingBalance?: number;
   isLocked?: boolean;
   statementFirstEntryDate?: string;
