@@ -515,14 +515,20 @@ export default function ReportsPage() {
                         </div>
                         <div className="h-0.5 w-full bg-slate-200/80 dark:bg-slate-800 rounded-full" />
                     </div>
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div
+                        className="flex gap-5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-smooth pb-4 pr-2 [scrollbar-width:thin] [&>*]:snap-start"
+                        role="region"
+                        aria-label={`${category} report slider`}
+                        tabIndex={0}
+                    >
                         {categoryReports.map(report => (
-                            <ReportCard 
-                                key={report.title} 
-                                report={report} 
-                                header={reportHeader} 
-                                userId={selectedUserIdForAdmin || undefined} 
-                            />
+                            <div key={report.title} className="w-[min(84vw,340px)] min-w-[min(84vw,340px)] shrink-0">
+                                <ReportCard
+                                    report={report}
+                                    header={reportHeader}
+                                    userId={selectedUserIdForAdmin || undefined}
+                                />
+                            </div>
                         ))}
                     </div>
                 </div>
