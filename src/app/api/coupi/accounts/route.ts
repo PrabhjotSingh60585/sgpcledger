@@ -34,7 +34,7 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
 
   // Narrow fallback for fee-account role aliases. Keep the shared auth helper
   // unchanged so these permissions do not leak into unrelated API routes.
-  const token = request.headers.get('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token) return null;
 
   try {
@@ -45,7 +45,7 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
     const profileSnapshot = await db.collection('users').doc(decoded.uid).get();
     if (!profileSnapshot.exists) return null;
     const profile = profileSnapshot.data() as AdminRequestContext['profile'];
-    const role = String(profile.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    const role = String(profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
     const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal']);
