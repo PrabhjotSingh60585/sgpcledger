@@ -502,7 +502,7 @@ export function FeesHub() {
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <CardTitle className="text-sm font-black text-slate-900">Fee Hub Guided Workflow & Readiness Checklist</CardTitle>
+                                    <CardTitle className="text-sm font-black text-slate-900">Fee Management Guided Workflow & Readiness Checklist</CardTitle>
                                     <Badge variant="outline" className="text-[10px] font-black border-amber-300 bg-amber-50 text-amber-800">
                                         {completedSetupCount} of {setupChecklistItems.length} Stages Ready
                                     </Badge>
