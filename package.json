@@ -131,6 +131,7 @@
     },
     "asar": true,
     "files": [
+      "preload.js",
       "main.js",
       "build/**/*",
       ".next/standalone/**/*",
