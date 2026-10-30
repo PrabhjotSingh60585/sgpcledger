@@ -58,8 +58,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     try {
       const token = await getAuthToken();
       const tallyAccounts = getPersistedAccounts()
-        .filter((account: AccountHead) => account.isActive && account.category === 'Asset' &&
-          (account.subCategory === 'Bank Accounts' || /bank/i.test(account.name)) &&
+        .filter((account: AccountHead) => account.isActive &&
+          String(account.category).trim().toLowerCase() === 'asset' &&
+          String(account.subCategory).trim().toLowerCase() === 'bank accounts' &&
           (!effectiveBranchId || !account.branchId || String(account.branchId).trim().toLowerCase() === effectiveBranchId.trim().toLowerCase()))
         .map((account) => ({
           id: account.id,

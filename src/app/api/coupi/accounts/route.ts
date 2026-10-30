@@ -214,9 +214,9 @@ export async function POST(request: Request) {
       for (const ledger of tallyAccounts) {
         const ledgerId = String(ledger?.id || '').trim();
         const ledgerName = String(ledger?.name || '').trim();
-        const category = String(ledger?.category || '');
-        const subCategory = String(ledger?.subCategory || '');
-        if (!ledgerId || !ledgerName || category !== 'Asset' || (subCategory !== 'Bank Accounts' && !/bank/i.test(ledgerName))) continue;
+        const category = String(ledger?.category || '').trim().toLowerCase();
+        const subCategory = String(ledger?.subCategory || '').trim().toLowerCase();
+        if (!ledgerId || !ledgerName || category !== 'asset' || subCategory !== 'bank accounts') continue;
 
         const stableId = `tally_${createHash('sha256').update(`${branchIdentifier}:${ledgerId}`).digest('hex').slice(0, 32)}`;
         const prior = existingByTallyId.get(ledgerId);
@@ -228,8 +228,8 @@ export async function POST(request: Request) {
           merchantId: prior?.data.merchantId || 'sgpc_sovereign_merchant',
           tallyAccountId: ledgerId,
           tallyAccountCode: String(ledger.code || ''),
-          ledgerBalance: Number.isFinite(balance) ? balance : 0,
-          ledgerBalanceType: ledger.balanceType === 'Cr' ? 'Cr' : 'Dr',
+          ledgerBalance: Number.isFinite(balance) ? Math.abs(balance) : 0,
+          ledgerBalanceType: String(ledger.balanceType).trim().toLowerCase() === 'cr' ? 'Cr' : 'Dr',
           payeeName: ledgerName,
           bankName: ledgerName,
           accountType: 'TRUST',
