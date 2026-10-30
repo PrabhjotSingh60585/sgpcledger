@@ -6,6 +6,10 @@ import type { User } from 'firebase/auth';
 const OFFLINE_CREDENTIALS_KEY = 'sgpc_offline_credentials';
 const OFFLINE_SESSION_KEY = 'sgpc_active_offline_session';
 
+// Offline authentication is a browser-session credential, not a remembered login.
+// Keep only the reusable credential vault in localStorage; active sessions live
+// in sessionStorage and are discarded when the browser tab/session is closed.
+
 interface CachedUserRecord {
   email: string;
   passwordHash: string;
@@ -140,7 +144,7 @@ export async function verifyOfflineCredentials(
 export function setActiveOfflineSession(profile: UserProfile): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(OFFLINE_SESSION_KEY, JSON.stringify({
+    sessionStorage.setItem(OFFLINE_SESSION_KEY, JSON.stringify({
       profile,
       timestamp: Date.now(),
     }));
@@ -157,7 +161,7 @@ export function setActiveOfflineSession(profile: UserProfile): void {
 export function getActiveOfflineSession(): UserProfile | null {
   if (typeof window === 'undefined') return null;
   try {
-    const sessionStr = localStorage.getItem(OFFLINE_SESSION_KEY);
+    const sessionStr = sessionStorage.getItem(OFFLINE_SESSION_KEY);
     if (!sessionStr) return null;
     const parsed = JSON.parse(sessionStr);
     return parsed?.profile || null;
@@ -172,6 +176,8 @@ export function getActiveOfflineSession(): UserProfile | null {
 export function clearActiveOfflineSession(): void {
   if (typeof window === 'undefined') return;
   try {
+    sessionStorage.removeItem(OFFLINE_SESSION_KEY);
+    // Also remove any legacy persistent offline session from older app versions.
     localStorage.removeItem(OFFLINE_SESSION_KEY);
     window.dispatchEvent(new CustomEvent('sgpc-auth-changed'));
   } catch (e) {
