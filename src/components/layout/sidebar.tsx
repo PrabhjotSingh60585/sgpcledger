@@ -648,7 +648,7 @@ export function AppSidebar() {
       ]
     },
     {
-      label: isPunjabi ? 'ਵਿੱਤ, ਲੇਖਾ ਅਤੇ ਬੈਂਕਿੰਗ' : 'FINANCE, ACCOUNTS & BANKING',
+      label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: [
         { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
         ...(isAdmin ? [{ href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700', roles: ['admin'], featureId: 'procurement' }] : []),
@@ -665,26 +665,16 @@ export function AppSidebar() {
             { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ' : 'Day Book', icon: CalendarDays },
             { href: '/dashboard/accounts/journal-vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal Vouchers', icon: FileCheck2 },
             { href: '/dashboard/accounts/tally-integration', label: isPunjabi ? 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਸਿੰਕ' : 'TallyPrime Sync', icon: FileSpreadsheet },
-          ]
-        },
-        {
-          href: '/dashboard/banking',
-          label: isPunjabi ? 'ਬੈਂਕਿੰਗ ਤੇ ਚੈੱਕ ਬੁੱਕ' : 'Banking & Cheque Desk',
-          icon: Landmark,
-          color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-800',
-          duty: 'canManageBankDetails',
-          featureId: 'bank',
-          subItems: [
-            { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'BRS Reconciliation', icon: Scale, featureId: 'brs' },
-            { href: '/dashboard/banking?tab=cheques', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheques', icon: FileCheck2, featureId: 'cheque' },
             { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark, featureId: 'bank_accounts' },
+            { href: '/dashboard/banking?tab=cheques', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheque Register', icon: FileCheck2, featureId: 'cheque' },
+            { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'Bank Reconciliation (BRS)', icon: Scale, featureId: 'brs' },
           ]
         },
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਪ੍ਰਬੰਧਨ' : 'Advance Management', icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/fleet', label: isPunjabi ? 'ਵਾਹਨ ਤੇ ਤੇਲ ਲੌਜਿਸਟਿਕਸ' : 'Fleet & Fuel Logistics', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
-        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਹੱਬ' : 'Fee Hub', icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management', icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
         { href: '/dashboard/budgets', label: isPunjabi ? 'ਸੰਸਥਾ ਦਾ ਬਜਟ' : 'Institution Budget', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
-        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ ਤੇ ਵਿੱਤੀ ਵੰਡ' : (isAdmin ? 'Grant Sanctions' : 'Grant Allocations'), icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ ਤੇ ਵਿੱਤੀ ਵੰਡ' : 'Grant Management', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
     {
