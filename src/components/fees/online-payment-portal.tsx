@@ -42,7 +42,7 @@ export function OnlinePaymentPortal() {
   const { currentUserProfile, students } = useData();
   const { toast } = useToast();
 
-  const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
+  const branchId = currentUserProfile?.branchId || currentUserProfile?.branchCode || currentUserProfile?.uid;
   const currentRole = String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const isBranchUser = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(currentRole);
 
@@ -606,13 +606,13 @@ export function OnlinePaymentPortal() {
               </div>
             </CardHeader>
             <CardContent className="p-5">
-              <Tabs defaultValue="sgpc_branch" className="w-full">
+              <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} className="w-full">
                 <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
                   <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
                     Branch Account
                   </TabsTrigger>
-                  <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>}
-                  <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>}
+                  <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
+                  <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
                 </TabsList>
 
                 {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
