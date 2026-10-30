@@ -275,6 +275,10 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
             toast({ variant: 'destructive', title: 'Missing Bill', description: 'Please upload or capture the vendor bill.'});
             return;
         }
+        if (!currentUser) throw new Error('Please sign in again before submitting the purchase entry.');
+        const token = await currentUser.getIdToken();
+        // Final server OCR check prevents a bypass between preview and saving the purchase record.
+        await verifyPhysicalBillDocument(data.billDocument.dataUrl, po.physicalVerificationKey, token);
 
         const newDocument: any = {
             id: `doc_${Date.now()}`,
