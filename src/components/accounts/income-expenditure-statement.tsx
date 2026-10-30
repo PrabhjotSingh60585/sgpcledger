@@ -91,6 +91,8 @@ export function IncomeExpenditureStatement() {
     };
   }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [selectedBranchId, setSelectedBranchId] = useState<string>(currentBranchId || 'ALL');
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
   const [auditTypeFilter, setAuditTypeFilter] = useState<'all' | 'income' | 'expenditure'>('all');
@@ -129,10 +131,21 @@ export function IncomeExpenditureStatement() {
     selectedBranchId,
   ]);
 
+  const dateFilteredTransactions = useMemo(() => allTransactions.filter((transaction) =>
+    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
+  ), [allTransactions, dateFrom, dateTo]);
+  const dateFilteredIncome = useMemo(() => incomeTransactions.filter((transaction) =>
+    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
+  ), [incomeTransactions, dateFrom, dateTo]);
+  const dateFilteredExpenditure = useMemo(() => expenditureTransactions.filter((transaction) =>
+    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
+  ), [expenditureTransactions, dateFrom, dateTo]);
+
   // Compute Income & Expenditure summary for the selected period
   const statement = useMemo(() => {
-    return computeIncomeAndExpenditureStatement(allTransactions, selectedFiscalYear, selectedPeriod);
-  }, [allTransactions, selectedFiscalYear, selectedPeriod]);
+    return computeIncomeAndExpenditureStatement(dateFilteredTransactions, selectedFiscalYear, selectedPeriod);
+  }, [dateFilteredTransactions, selectedFiscalYear, selectedPeriod]);
+  const statementDateLabel = dateFrom || dateTo ? `${dateFrom || 'Start'} to ${dateTo || 'Today'}` : statement.periodLabel;
 
   // Fiscal-year dropdown options: current FY + two prior (derived, not hardcoded)
   const fiscalYearOptions = useMemo(() => {
@@ -202,11 +215,11 @@ export function IncomeExpenditureStatement() {
       const year = ['01', '02', '03'].includes(m.key) ? endYear : startYear;
       const monthKey = `${year}-${m.key}`;
 
-      const mIncome = incomeTransactions
+      const mIncome = dateFilteredIncome
         .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
-      const mExpense = expenditureTransactions
+      const mExpense = dateFilteredExpenditure
         .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
@@ -220,7 +233,7 @@ export function IncomeExpenditureStatement() {
         netSurplus: mNet,
       };
     });
-  }, [incomeTransactions, expenditureTransactions, selectedFiscalYear]);
+  }, [dateFilteredIncome, dateFilteredExpenditure, selectedFiscalYear]);
 
   // Quarterly breakdown
   const quarterlyBreakdown = useMemo(() => {
@@ -232,11 +245,11 @@ export function IncomeExpenditureStatement() {
     ];
 
     return quarters.map(q => {
-      const qIncome = incomeTransactions
+      const qIncome = dateFilteredIncome
         .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
-      const qExpense = expenditureTransactions
+      const qExpense = dateFilteredExpenditure
         .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
@@ -248,7 +261,7 @@ export function IncomeExpenditureStatement() {
         netSurplus: qIncome - qExpense,
       };
     });
-  }, [incomeTransactions, expenditureTransactions, selectedFiscalYear]);
+  }, [dateFilteredIncome, dateFilteredExpenditure, selectedFiscalYear]);
 
   // Filtered audit transactions
   const filteredAuditTransactions = useMemo(() => {
@@ -366,7 +379,7 @@ export function IncomeExpenditureStatement() {
           category: 'Institutional Accounts',
           branchName: resolvedBranchName,
           sessionOrPeriod: `FY ${selectedFiscalYear}`,
-          dateRange: statement.periodLabel,
+          dateRange: statementDateLabel,
           generatedDate: new Date().toLocaleDateString('en-IN'),
           includeQrCode: true,
           qrPayload: `https://sgpc-ledger.web.app/verify?type=PL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${selectedFiscalYear}&income=${statement.totalIncome}&expense=${statement.totalExpenditure}&surplus=${statement.netSurplus}`,
@@ -434,7 +447,7 @@ export function IncomeExpenditureStatement() {
           category: 'Institutional Accounts',
           branchName: resolvedBranchName,
           sessionOrPeriod: `FY ${selectedFiscalYear}`,
-          dateRange: statement.periodLabel,
+          dateRange: statementDateLabel,
           generatedDate: new Date().toLocaleDateString('en-IN'),
           includeQrCode: true,
           qrPayload: `https://sgpc-ledger.web.app/verify?type=PL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${selectedFiscalYear}&income=${statement.totalIncome}&expense=${statement.totalExpenditure}&surplus=${statement.netSurplus}`,
@@ -520,6 +533,16 @@ export function IncomeExpenditureStatement() {
               </SelectContent>
             </Select>
           </div>
+
+          <div className="space-y-1">
+            <label htmlFor="income-report-from" className="text-[10px] font-black uppercase text-slate-500 tracking-wider">From Date</label>
+            <Input id="income-report-from" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="h-10 w-40 rounded-xl text-xs bg-slate-50 border-slate-300" />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="income-report-to" className="text-[10px] font-black uppercase text-slate-500 tracking-wider">To Date</label>
+            <Input id="income-report-to" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="h-10 w-40 rounded-xl text-xs bg-slate-50 border-slate-300" />
+          </div>
+          {(dateFrom || dateTo) && <Button variant="ghost" size="sm" className="mt-4 h-9" onClick={() => { setDateFrom(''); setDateTo(''); }}>Clear Dates</Button>}
 
           {/* Branch Filter (if Admin/SuperAdmin) */}
           {(isAdmin || isSuperAdmin) && (

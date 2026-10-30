@@ -62,6 +62,10 @@ export default function AccountsReportsPage() {
     return { label: `${startYear}-${startYear + 1}`, startDate: `${startYear}-04-01` };
   })();
   const [activeTab, setActiveTab] = useState('trial-balance');
+  const [reportFiscalYear, setReportFiscalYear] = useState(fy.label);
+  const [reportMonth, setReportMonth] = useState('ALL');
+  const [reportFromDate, setReportFromDate] = useState('');
+  const [reportToDate, setReportToDate] = useState('');
   const [showZeroBalance, setShowZeroBalance] = useState(false);
   const [trialBalanceSearchTerm, setTrialBalanceSearchTerm] = useState('');
   const [trialBalanceCategory, setTrialBalanceCategory] = useState('ALL');
@@ -73,6 +77,49 @@ export default function AccountsReportsPage() {
   const ledgerStatementFileRef = React.useRef<HTMLInputElement>(null);
   const [parsedLedgerRows, setParsedLedgerRows] = useState<Array<{ date: string; voucherNo: string; particulars: string; debit: number; credit: number; reference?: string }>>([]);
   const [ledgerImportFileName, setLedgerImportFileName] = useState('');
+
+  const reportFiscalYearOptions = useMemo(() => {
+    const currentStartYear = Number(fy.label.slice(0, 4));
+    return [
+      { value: 'ALL', label: 'All financial years' },
+      ...Array.from({ length: 8 }, (_, index) => {
+        const startYear = currentStartYear - index;
+        return { value: `${startYear}-${startYear + 1}`, label: `FY ${startYear}-${String(startYear + 1).slice(-2)}` };
+      }),
+    ];
+  }, [fy.label]);
+  const reportPeriod = useMemo(() => {
+    const formatLocalDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const today = formatLocalDate(new Date());
+    const selectedStartYear = Number(reportFiscalYear.slice(0, 4));
+    let startDate = reportFiscalYear === 'ALL' ? '0001-01-01' : `${selectedStartYear}-04-01`;
+    let endDate = reportFiscalYear === 'ALL' ? today : `${selectedStartYear + 1}-03-31`;
+    if (reportFiscalYear !== 'ALL' && reportMonth !== 'ALL') {
+      const [yearText, monthText] = reportMonth.split('-');
+      const year = Number(yearText);
+      const month = Number(monthText);
+      startDate = `${yearText}-${monthText}-01`;
+      const monthEnd = formatLocalDate(new Date(year, month, 0));
+      endDate = monthEnd > today ? today : monthEnd;
+    } else if (endDate > today) {
+      endDate = today;
+    }
+    return {
+      startDate: reportFromDate || startDate,
+      endDate: reportToDate || endDate,
+      label: reportMonth !== 'ALL' ? reportMonth : reportFiscalYear,
+    };
+  }, [reportFiscalYear, reportMonth, reportFromDate, reportToDate]);
+  const reportMonthOptions = useMemo(() => {
+    if (reportFiscalYear === 'ALL') return [];
+    const startYear = Number(reportFiscalYear.slice(0, 4));
+    return Array.from({ length: 12 }, (_, index) => {
+      const month = (index + 3) % 12 + 1;
+      const year = month >= 4 ? startYear : startYear + 1;
+      const value = `${year}-${String(month).padStart(2, '0')}`;
+      return { value, label: new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) };
+    });
+  }, [reportFiscalYear]);
 
   useEffect(() => {
     setAccounts(getStoredAccounts());
@@ -136,20 +183,30 @@ export default function AccountsReportsPage() {
   // Trial Balance Calculations
   const trialBalanceRows = useMemo(() => {
     return accounts.map(acc => {
-      const balance = Number.isFinite(acc.currentBalance) ? acc.currentBalance : acc.openingBalance;
-      const signedLocalBalance = acc.balanceType === 'Dr' ? balance : -balance;
-      const serverMovement = serverJournalEntries.reduce((total, journal) => total + journal.lines.reduce((sum, line) => {
-        if (line.accountId !== acc.id) return sum;
-        return sum + line.debit - line.credit;
-      }, 0), 0);
-      const signedBalance = signedLocalBalance + serverMovement;
+      const openingSide = acc.openingBalanceType || acc.balanceType;
+      let signedBalance = (openingSide === 'Dr' ? 1 : -1) * Math.abs(acc.openingBalance || 0);
+      jvs.filter(voucher => (voucher.status === 'Posted' || voucher.status === 'Approved') && voucher.date <= reportPeriod.endDate)
+        .forEach(voucher => voucher.entries.filter(entry => entry.accountId === acc.id).forEach(entry => {
+          signedBalance += entry.debit - entry.credit;
+        }));
+      serverJournalEntries.filter(journal => journal.accountingDate <= reportPeriod.endDate).forEach(journal => {
+        journal.lines.filter(line => line.accountId === acc.id).forEach(line => {
+          signedBalance += line.debit - line.credit;
+        });
+      });
+      dayBook.filter(entry => entry.date <= reportPeriod.endDate).forEach(entry => {
+        const isDebit = entry.debitAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
+        const isCredit = entry.creditAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
+        if (isDebit) signedBalance += entry.amount;
+        if (isCredit) signedBalance -= entry.amount;
+      });
       return {
         ...acc,
         debit: Math.max(0, Number(signedBalance.toFixed(2))),
         credit: Math.max(0, Number((-signedBalance).toFixed(2))),
       };
     });
-  }, [accounts, serverJournalEntries]);
+  }, [accounts, dayBook, jvs, serverJournalEntries, reportPeriod.endDate]);
 
   const filteredTrialBalanceRows = useMemo(() => {
     const needle = trialBalanceSearchTerm.trim().toLocaleLowerCase();
@@ -233,9 +290,14 @@ export default function AccountsReportsPage() {
   const netSurplus = totalIncome - totalExpense;
 
   // Balance Sheet Calculations
-  const assetHeads = useMemo(() => accounts.filter(a => a.category === 'Asset'), [accounts]);
-  const liabilityHeads = useMemo(() => accounts.filter(a => a.category === 'Liability'), [accounts]);
-  const equityHeads = useMemo(() => accounts.filter(a => a.category === 'Equity'), [accounts]);
+  const periodAccounts = useMemo(() => trialBalanceRows.map((account) => ({
+    ...account,
+    currentBalance: Math.abs(account.debit - account.credit),
+    balanceType: account.debit >= account.credit ? 'Dr' as const : 'Cr' as const,
+  })), [trialBalanceRows]);
+  const assetHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Asset'), [periodAccounts]);
+  const liabilityHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Liability'), [periodAccounts]);
+  const equityHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Equity'), [periodAccounts]);
   const filteredAssetHeads = useMemo(() => assetHeads.filter((account) =>
     (balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Asset' || balanceSheetCategory === 'BANK_ACCOUNTS') &&
     (balanceSheetCategory !== 'BANK_ACCOUNTS' || account.subCategory.trim().toLowerCase() === 'bank accounts')
@@ -255,19 +317,11 @@ export default function AccountsReportsPage() {
     const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
     const openingSide = selectedAccount.openingBalanceType || selectedAccount.balanceType;
     const signedOpening = openingSide === normalSide ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
-    const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [{
-      date: fy.startDate,
-      vchNo: 'OP-BAL',
-      particulars: 'Opening Balance B/F',
-      debit: openingSide === 'Dr' ? selectedAccount.openingBalance : 0,
-      credit: openingSide === 'Cr' ? selectedAccount.openingBalance : 0,
-      balance: selectedAccount.openingBalance,
-      order: -1,
-    }];
+    const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [];
 
     // General Ledger is built from posted journal lines and legacy Day Book entries.
     // Only match Day Book names exactly to avoid accidental partial-name collisions.
-    jvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date >= fy.startDate).forEach(jv => {
+    jvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date <= reportPeriod.endDate).forEach(jv => {
       jv.entries.filter(entry => entry.accountId === selectedAccount.id).forEach(entry => {
         const signed = debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit;
         list.push({
@@ -283,7 +337,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    serverJournalEntries.filter(entry => entry.accountingDate >= fy.startDate).forEach(journal => {
+    serverJournalEntries.filter(entry => entry.accountingDate <= reportPeriod.endDate).forEach(journal => {
       journal.lines.filter(line => line.accountId === selectedAccount.id).forEach(line => {
         list.push({
           date: journal.accountingDate,
@@ -297,7 +351,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    dayBook.filter(entry => entry.date >= fy.startDate).forEach(entry => {
+    dayBook.filter(entry => entry.date <= reportPeriod.endDate).forEach(entry => {
       const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       if (!isDebit && !isCredit) return;
@@ -316,15 +370,32 @@ export default function AccountsReportsPage() {
 
     list.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || a.vchNo.localeCompare(b.vchNo));
     let running = signedOpening;
-    return list.map((tx, index) => {
-      if (index > 0) running += tx.balance;
-      return {
+    const periodTransactions: Array<(typeof list)[number] & { balanceSide: 'Dr' | 'Cr' }> = [];
+    list.forEach((tx) => {
+      if (tx.date < reportPeriod.startDate) {
+        running += tx.balance;
+        return;
+      }
+      if (tx.date > reportPeriod.endDate) return;
+      running += tx.balance;
+      periodTransactions.push({
         ...tx,
         balance: Math.abs(running),
         balanceSide: running >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
-      };
+      });
     });
-  }, [selectedAccount, dayBook, jvs, serverJournalEntries, fy.startDate]);
+    const openingRow = {
+      date: reportPeriod.startDate,
+      vchNo: 'OP-BAL',
+      particulars: 'Opening Balance B/F',
+      debit: running >= 0 ? Math.abs(running) : 0,
+      credit: running < 0 ? Math.abs(running) : 0,
+      balance: Math.abs(running),
+      balanceSide: running >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      order: -1,
+    };
+    return [openingRow, ...periodTransactions];
+  }, [selectedAccount, dayBook, jvs, serverJournalEntries, reportPeriod.startDate, reportPeriod.endDate]);
 
   const parseLedgerStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -459,13 +530,14 @@ export default function AccountsReportsPage() {
           metadata: {
             title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
             reportTemplateId: 'accounting_trial_balance',
-            subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
+            subtitle: `Institutional General Ledger Balance Summary | ${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
-            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${fy.label}&debit=${filteredTrialDebit}&credit=${filteredTrialCredit}`,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&period=${reportPeriod.label}&debit=${filteredTrialDebit}&credit=${filteredTrialCredit}`,
             kpis: [
               { label: 'Total Accounts', value: filteredTrialBalanceRows.length, color: 'blue' },
               { label: 'Total Debit', value: filteredTrialDebit, color: 'blue', rawNumber: filteredTrialDebit },
@@ -490,7 +562,7 @@ export default function AccountsReportsPage() {
               credit: filteredTrialCredit,
             },
           },
-          filename: `Trial_Balance_${fy.label.replace(/-/g, '_')}`,
+          filename: `Trial_Balance_${reportPeriod.startDate.replace(/-/g, '')}_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
@@ -518,10 +590,11 @@ export default function AccountsReportsPage() {
           metadata: {
             title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
             reportTemplateId: 'accounting_balance_sheet',
-            subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
+            subtitle: `Statement of Financial Position | As of ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `As of ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
             qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${filteredAssetsTotal}&liabilities=${filteredLiabilitiesTotal}`,
@@ -540,7 +613,7 @@ export default function AccountsReportsPage() {
             columns,
             rows,
           },
-          filename: `Balance_Sheet_${fy.label.replace(/-/g, '_')}`,
+          filename: `Balance_Sheet_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
@@ -569,7 +642,8 @@ export default function AccountsReportsPage() {
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
             qrPayload: `https://sgpc-ledger.web.app/verify?type=GL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&acc=${encodeURIComponent(selectedAccount.code)}&bal=${closingBal}`,
@@ -637,13 +711,14 @@ export default function AccountsReportsPage() {
           metadata: {
             title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
             reportTemplateId: 'accounting_trial_balance',
-            subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
+            subtitle: `Institutional General Ledger Balance Summary | ${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
-            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${fy.label}&debit=${filteredTrialDebit}&credit=${filteredTrialCredit}`,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&period=${reportPeriod.label}&debit=${filteredTrialDebit}&credit=${filteredTrialCredit}`,
             kpis: [
               { label: 'Total Heads', value: filteredTrialBalanceRows.length, color: 'blue' },
               { label: 'Total Debit', value: filteredTrialDebit, color: 'blue', rawNumber: filteredTrialDebit },
@@ -668,7 +743,7 @@ export default function AccountsReportsPage() {
               credit: filteredTrialCredit,
             },
           },
-          filename: `Trial_Balance_${fy.label.replace(/-/g, '_')}`,
+          filename: `Trial_Balance_${reportPeriod.startDate.replace(/-/g, '')}_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
@@ -696,10 +771,11 @@ export default function AccountsReportsPage() {
           metadata: {
             title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
             reportTemplateId: 'accounting_balance_sheet',
-            subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
+            subtitle: `Statement of Financial Position | As of ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `As of ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
             qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${filteredAssetsTotal}&liabilities=${filteredLiabilitiesTotal}`,
@@ -718,7 +794,7 @@ export default function AccountsReportsPage() {
             columns,
             rows,
           },
-          filename: `Balance_Sheet_${fy.label.replace(/-/g, '_')}`,
+          filename: `Balance_Sheet_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
@@ -747,7 +823,8 @@ export default function AccountsReportsPage() {
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
             qrPayload: `https://sgpc-ledger.web.app/verify?type=GL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&acc=${encodeURIComponent(selectedAccount.code)}&bal=${closingBal}`,
@@ -850,6 +927,36 @@ export default function AccountsReportsPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-white p-4 shadow-sm">
+        <div className="space-y-1">
+          <Label className="text-[10px] font-bold uppercase">Financial Year</Label>
+          <Select value={reportFiscalYear} onValueChange={(value) => { setReportFiscalYear(value); setReportMonth('ALL'); }}>
+            <SelectTrigger className="h-9 w-[175px] rounded-xl text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>{reportFiscalYearOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[10px] font-bold uppercase">Month</Label>
+          <Select value={reportMonth} onValueChange={setReportMonth} disabled={reportFiscalYear === 'ALL'}>
+            <SelectTrigger className="h-9 w-[175px] rounded-xl text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All months</SelectItem>
+              {reportMonthOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="accounts-report-from" className="text-[10px] font-bold uppercase">From Date</Label>
+          <Input id="accounts-report-from" type="date" value={reportFromDate} onChange={(event) => setReportFromDate(event.target.value)} className="h-9 w-[160px] rounded-xl text-xs" />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="accounts-report-to" className="text-[10px] font-bold uppercase">To Date</Label>
+          <Input id="accounts-report-to" type="date" value={reportToDate} onChange={(event) => setReportToDate(event.target.value)} className="h-9 w-[160px] rounded-xl text-xs" />
+        </div>
+        {(reportFromDate || reportToDate) && <Button size="sm" variant="ghost" className="h-9 rounded-xl" onClick={() => { setReportFromDate(''); setReportToDate(''); }}>Clear Dates</Button>}
+        <Badge variant="outline" className="ml-auto h-8 rounded-lg px-3 text-xs">Period: {reportPeriod.startDate} to {reportPeriod.endDate}</Badge>
+      </div>
+
       {/* TABS CONTROLLER */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
         <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-12 w-full md:w-auto flex flex-wrap">
@@ -874,7 +981,7 @@ export default function AccountsReportsPage() {
             <CardHeader className="p-4 md:p-6 pb-2 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-lg font-black uppercase">
-                  Trial Balance for Fiscal Year {fy.label}
+                  Trial Balance as of {reportPeriod.endDate}
                 </CardTitle>
                 <CardDescription className="text-xs font-medium">
                   Audited Trial Balance verifying Double-Entry Equilibrium (Debit = Credit).
