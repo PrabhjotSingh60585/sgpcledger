@@ -683,7 +683,7 @@ export function AppSidebar() {
       ]
     },
     {
-      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾਵਾਂ' : 'ACADEMICS & STUDENT SERVICES',
+      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਜਮਾਤਾਂ' : 'STUDENTS & CLASSES',
       items: [
         {
           href: '/dashboard/student-management',
