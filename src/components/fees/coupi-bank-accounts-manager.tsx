@@ -98,7 +98,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       // Resolve bank ledgers from accounting evidence, not only the optional
       // bankAccountId field on student_receipts. Tally-imported receipts commonly
       // exist as a two-sided bank-vs-fee ledger entry without that receipt link.
-      const feeLedgerPattern = /\b(fee|fees|tuition|admission|student|school fee|transport fee|exam fee|development fee)\b/i;
+      const feeLedgerPattern = /\\b(fee|fees|tuition|admission|transport fee|exam fee|development fee|school fee)\\b/i;
       const feeVoucherBankIds = new Set<string>();
 
       (studentReceipts || [])
@@ -121,7 +121,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         if (!isBankReceipt) continue;
         const debitName = normalized(entry.debitAccount);
         const creditName = normalized(entry.creditAccount);
-        const feeSide = [entry.debitAccount, entry.creditAccount, entry.accountHead, entry.particulars]
+        const feeSide = [entry.debitAccount, entry.creditAccount, entry.accountHead]
           .some((value) => feeLedgerPattern.test(String(value || '')));
         if (!feeSide) continue;
         loadedAccounts.forEach((account) => {
@@ -136,7 +136,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       for (const voucher of getStoredJournalVouchers()) {
         if (voucher.status === 'Voided' || voucher.status === 'Draft') continue;
         const lines = Array.isArray(voucher.entries) ? voucher.entries : [];
-        const hasFeeCredit = lines.some((line) => feeLedgerPattern.test(String(line.accountName || line.particulars || '')) && Number(line.credit) > 0);
+        const hasFeeCredit = lines.some((line) => feeLedgerPattern.test(`${String(line.accountName || '')} ${String(line.particulars || '')}`) && Number(line.credit) > 0);
         if (!hasFeeCredit) continue;
         lines.filter((line) => Number(line.debit) > 0).forEach((bankLine) => {
           loadedAccounts.forEach((account) => {
