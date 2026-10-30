@@ -187,7 +187,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     try {
       if (!currentUser) throw new Error('Please sign in again before uploading a bill.');
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Security-key scanning accepts JPG, PNG or WEBP page images. Convert PDF pages to images and upload them individually.');
-      if (file.size > 8 * 1024 * 1024) throw new Error('Each page image must be smaller than 8 MB.');
+      if (file.size > 4 * 1024 * 1024) throw new Error('Each page image must be smaller than 8 MB.');
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the selected file.'));
