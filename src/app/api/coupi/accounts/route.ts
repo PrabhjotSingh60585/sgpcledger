@@ -16,6 +16,18 @@ import { getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
+// Principals manage their own branch's fee collection setup, but must never
+// be able to read or write another branch's receiving accounts.
+function canManageOwnBranchFeeAccounts(authContext: Awaited<ReturnType<typeof getAdminRequestContext>>): boolean {
+  if (!authContext) return false;
+  const role = String(authContext.profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return authContext.isBranch || role === 'principal';
+}
+
+function getBranchScope(authContext: NonNullable<Awaited<ReturnType<typeof getAdminRequestContext>>>) {
+  return authContext.profile.branchId || authContext.profile.branchCode || authContext.uid;
+}
+
 /**
  * Handles GET /api/coupi/accounts
  * Lists receiving accounts and observers status for the authenticated institution.
@@ -28,15 +40,16 @@ export async function GET(request: Request) {
     }
 
     // Only authorized Super Admin, Admin, Executive, or Branch Manager can view receiving bank accounts
-    if (!authContext.isSuperAdmin && !authContext.isAdmin && !authContext.isExecutive && !authContext.isBranch) {
+    const isBranchFeeManager = canManageOwnBranchFeeAccounts(authContext);
+    if (!authContext.isSuperAdmin && !authContext.isAdmin && !authContext.isExecutive && !isBranchFeeManager) {
       return NextResponse.json({ success: false, error: 'Forbidden: Insufficient permissions to view receiving accounts.' }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
     const requestedBranchId = searchParams.get('branchId') || undefined;
-    const authenticatedBranchId = authContext.profile.branchId || authContext.profile.branchCode || authContext.uid;
-    const branchId = authContext.isBranch ? authenticatedBranchId : requestedBranchId;
-    if (authContext.isBranch && requestedBranchId && requestedBranchId !== authenticatedBranchId) {
+    const authenticatedBranchId = getBranchScope(authContext);
+    const branchId = isBranchFeeManager ? authenticatedBranchId : requestedBranchId;
+    if (isBranchFeeManager && requestedBranchId && requestedBranchId.toLowerCase() !== authenticatedBranchId.toLowerCase()) {
       return NextResponse.json({ success: false, error: 'You can only view accounts for your own branch.' }, { status: 403 });
     }
 
@@ -72,7 +85,7 @@ export async function GET(request: Request) {
 
     // Filter by branch if applicable
     const filteredAccounts = branchId
-      ? authContext.isBranch
+      ? isBranchFeeManager
         ? accounts.filter(a => a.branchIdentifier === branchId && a.source === 'tally_chart_of_accounts')
         : accounts.filter(a => !a.branchIdentifier || a.branchIdentifier === 'GLOBAL' || a.branchIdentifier === branchId)
       : accounts;
@@ -119,18 +132,19 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action, accountId, branchId, accountData } = body;
 
-    const authenticatedBranchId = authContext.profile.branchId || authContext.profile.branchCode || authContext.uid;
-    const branchIdMismatch = authContext.isBranch && branchId && branchId !== authenticatedBranchId;
+    const isBranchFeeManager = canManageOwnBranchFeeAccounts(authContext);
+    const authenticatedBranchId = getBranchScope(authContext);
+    const branchIdMismatch = isBranchFeeManager && branchId && branchId.toLowerCase() !== authenticatedBranchId.toLowerCase();
     if (branchIdMismatch) {
       return NextResponse.json({ success: false, error: 'You can only manage accounts for your own branch.' }, { status: 403 });
     }
     const canManageAllAccounts = authContext.isSuperAdmin || authContext.isAdmin;
-    const canBranchSyncOrSetUpi = authContext.isBranch && ['syncTallyAccounts', 'update'].includes(action);
+    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update'].includes(action);
     if (!canManageAllAccounts && !canBranchSyncOrSetUpi) {
       return NextResponse.json({ success: false, error: 'Only UPI ID updates are available to branch accounts.' }, { status: 403 });
     }
 
-    const targetBranchId = authContext.isBranch ? authenticatedBranchId : branchId;
+    const targetBranchId = isBranchFeeManager ? authenticatedBranchId : branchId;
     const db = getAdminDb();
 
     // Tally bank ledgers are the source of truth for Fee Hub account names and balances.
