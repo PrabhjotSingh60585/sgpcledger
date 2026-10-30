@@ -250,7 +250,8 @@ export default function TallyIntegrationPage() {
         setRawLedgers(ldgs);
         setRawVouchers(vchs);
         if (vchs.length === 0 && ldgs.length > 0) {
-          setImportMode('BOTH');
+          // Auto-switch to Opening Balances Only — file has only master heads (Chart of Accounts)
+          setImportMode('OPENING_BALANCES_ONLY');
         }
       }
     } catch (err: any) {
@@ -607,7 +608,8 @@ export default function TallyIntegrationPage() {
         setRawLedgers(parsed.ledgers);
         setRawVouchers(parsed.vouchers);
         if (parsed.vouchers.length === 0 && parsed.ledgers.length > 0) {
-          setImportMode('BOTH');
+          // Auto-switch to Opening Balances Only — file has only master heads
+          setImportMode('OPENING_BALANCES_ONLY');
         }
         setAnalysisResult({
           format: 'TALLY_XML',
@@ -1290,10 +1292,23 @@ ${bodyData}
                         </div>
 
                         {rawVouchers.length === 0 && rawLedgers.length > 0 && (
-                          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between">
-                            <span className="font-semibold">
-                              💡 Master Data file detected ({rawLedgers.length} ledgers). Opening balances (Total: ₹{rawLedgers.reduce((s, l) => s + (l.openingBalance || 0), 0).toLocaleString('en-IN')}) will be imported into Chart of Accounts.
-                            </span>
+                          <div className="space-y-2">
+                            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-start justify-between gap-3">
+                              <span className="font-semibold">
+                                📦 Master Data file detected ({rawLedgers.length} ledger heads). Opening balances (Total: Rs. {rawLedgers.reduce((s, l) => s + (l.openingBalance || 0), 0).toLocaleString('en-IN')}) will be imported into Chart of Accounts.
+                              </span>
+                            </div>
+                            {importMode === 'HISTORICAL_TRANSACTIONS' && (
+                              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center justify-between gap-3">
+                                <span className="font-semibold">⚠️ Mode Mismatch: &quot;Historical Transactions&quot; mode requires voucher data, but your file has 0 vouchers.</span>
+                                <button
+                                  onClick={() => setImportMode('OPENING_BALANCES_ONLY')}
+                                  className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold text-[10px] uppercase hover:bg-amber-500 transition-colors"
+                                >
+                                  Auto-Fix Mode
+                                </button>
+                              </div>
+                            )}
                           </div>
                         )}
 

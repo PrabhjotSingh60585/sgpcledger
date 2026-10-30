@@ -170,7 +170,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       const colorTuple =
         REPORT_THEME.kpiColors[kpi.color || 'blue'] || REPORT_THEME.kpiColors.blue;
       doc.setTextColor(colorTuple[0], colorTuple[1], colorTuple[2]);
-      doc.text(String(kpi.value), cardX + 6, currentY + 28);
+      doc.text(String(kpi.value).replace(/₹/g, 'Rs.'), cardX + 6, currentY + 28);
     });
 
     currentY += cardHeight + 16;
