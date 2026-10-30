@@ -1129,7 +1129,7 @@ export function UserPermissionsSheet({
                 <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-black">All Sidebar Slides</CardTitle>
-                    <CardDescription className="text-xs">Every slide registered in the system is listed here for branch staff permissions, including newer slides that were missing from the old permission screen.</CardDescription>
+                    <CardDescription className="text-xs">Set slide visibility and its Submit and Print permissions. These settings are saved per slide for this staff account.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {STAFF_SLIDE_FEATURES.map((feature) => {
@@ -1137,12 +1137,28 @@ export function UserPermissionsSheet({
                       const checked = Object.prototype.hasOwnProperty.call(localSlideOverrides, feature.id)
                         ? localSlideOverrides[feature.id] === true
                         : derived[feature.id] === true;
+                      const actionKey = (action: 'print' | 'submit') => `${feature.id}__${action}`;
                       return (
                         <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl border p-2.5">
-                          <div className="min-w-0"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
-                          <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
-                            setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
-                          }} />
+                          <div className="min-w-0 flex-1"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
+                          <div className="flex flex-wrap items-center justify-end gap-3">
+                            <label className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600">
+                              <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
+                                setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
+                              }} />
+                              Slide
+                            </label>
+                            {(['submit', 'print'] as const).map((action) => (
+                              <label key={action} className={`flex items-center gap-1.5 text-[10px] font-bold ${action === 'submit' ? 'text-violet-700' : 'text-cyan-700'}`}>
+                                <Switch
+                                  checked={localSlideOverrides[actionKey(action)] === true}
+                                  disabled={isSaving || !checked}
+                                  onCheckedChange={(enabled) => setLocalSlideOverrides((prev) => ({ ...prev, [actionKey(action)]: enabled }))}
+                                />
+                                {action === 'submit' ? 'Submit' : 'Print'}
+                              </label>
+                            ))}
+                          </div>
                         </div>
                       );
                     })}

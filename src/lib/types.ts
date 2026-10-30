@@ -2267,7 +2267,7 @@ export type ApprovalRequest = {
 /**
  * Per-user feature permission overrides.
  * Stored in Firestore at system_settings/user_permission_overrides.
- * Structure: { [userId]: { [featureId]: boolean } }
+ * Structure: { [userId]: { [featureId]: boolean, [featureId__print|featureId__submit]: boolean } }
  * Takes priority over global rolePermissions matrix.
  * Admin-owned permission updates are written through the authenticated Admin SDK endpoint; Super Admin is excluded.
  */

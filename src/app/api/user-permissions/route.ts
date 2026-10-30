@@ -87,7 +87,9 @@ export async function POST(req: Request) {
     const normalizedUpdates: Record<string, boolean> = {};
     if (batchUpdates && typeof batchUpdates === 'object') {
       for (const [fId, vis] of Object.entries(batchUpdates)) {
-        if (SLIDE_IDS.has(fId) && typeof vis === 'boolean') {
+        const [slideId, actionId, ...extraParts] = fId.split('__');
+        const isSlideAction = extraParts.length === 0 && SLIDE_IDS.has(slideId) && ['print', 'submit'].includes(actionId);
+        if ((SLIDE_IDS.has(fId) || isSlideAction) && typeof vis === 'boolean') {
           normalizedUpdates[fId] = vis;
         }
       }
