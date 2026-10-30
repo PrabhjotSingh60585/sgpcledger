@@ -1755,6 +1755,7 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js'),
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
@@ -1935,3 +1936,12 @@ app.on('before-quit', () => {
     } catch (_) {}
   }
 });
+
+
+// Minimal, read-only status endpoint for the isolated renderer POS bridge.
+ipcMain.handle('pos:bridge-status', async () => ({
+  available: true,
+  appVersion: getLocalAppVersion(),
+  platform: process.platform,
+  capabilities: ['BRIDGE_STATUS'],
+}));
