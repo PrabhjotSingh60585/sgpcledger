@@ -851,12 +851,12 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard/reception', '/dashboard/library']),
     },
     {
-      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ ਅਤੇ ਟਾਈਮ ਟੇਬਲ' : 'ACADEMIC PLANNING & TIMETABLE',
-      items: itemsFor(['/dashboard/academic-planner', '/dashboard/timetable']),
-    },
-    {
-      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ, ਜਮਾਤਾਂ ਅਤੇ ਆਈ.ਡੀ. ਕਾਰਡ' : 'STUDENTS, CLASSES & ID CARDS',
-      items: itemsFor(['/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards', '/dashboard/udise-preparation', '/dashboard/school-customization']),
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ' : 'ACADEMIC & STUDENT MANAGEMENT',
+      items: itemsFor([
+        '/dashboard/academic-planner', '/dashboard/timetable',
+        '/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards',
+        '/dashboard/udise-preparation', '/dashboard/school-customization',
+      ]),
     },
     {
       label: isPunjabi ? 'ਸੰਚਾਰ, ਮੈਸੇਜਿੰਗ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION, MESSAGING & GRIEVANCES',
