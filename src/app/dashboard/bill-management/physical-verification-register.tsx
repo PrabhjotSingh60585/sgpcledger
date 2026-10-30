@@ -82,7 +82,7 @@ function VerificationRow({ po }: { po: PurchaseOrder }) {
           supplierConfirmationRef: status === 'Verified' ? supplierConfirmationRef.trim() : verification?.supplierConfirmationRef,
           receiptEvidenceRef: status === 'Verified' ? receiptEvidenceRef.trim() : verification?.receiptEvidenceRef,
         },
-        physicalVerificationHistory: [...history, { ...entry, auditChecks: status === 'Verified' ? auditChecks : undefined, supplierConfirmationRef: status === 'Verified' ? supplierConfirmationRef.trim() : undefined, receiptEvidenceRef: status === 'Verified' ? receiptEvidenceRef.trim() : undefined }],
+        physicalVerificationHistory: [...history, entry],
       });
       toast({ title: status === 'Verified' ? 'Physical bill verified' : 'Discrepancy recorded', description: status === 'Verified' ? 'The original paper matched the approved online bill.' : 'The discrepancy has been added to the permanent verification history.' });
       setEnteredKey('');
