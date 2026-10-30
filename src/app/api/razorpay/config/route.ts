@@ -57,9 +57,9 @@ export async function POST(request: Request) {
 
     if (branchId) {
       const branches = existing.branches || {};
-      branches[branchId] = {
+      branches[requestedBranchId] = {
         keyId: cleanKeyId,
-        ...(cleanKeySecret ? { keySecret: cleanKeySecret } : (branches[branchId]?.keySecret ? { keySecret: branches[branchId].keySecret } : {})),
+        ...(cleanKeySecret ? { keySecret: cleanKeySecret } : (branches[requestedBranchId]?.keySecret ? { keySecret: branches[requestedBranchId].keySecret } : {})),
         enabled: Boolean(enabled),
         testMode: testMode ?? cleanKeyId.startsWith('rzp_test_'),
         instituteName: instituteName || existing.globalName || 'SGPC Institution',
