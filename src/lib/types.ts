@@ -1194,6 +1194,25 @@ export type PurchaseOrder = {
   grantId?: string;
   grantName?: string;
   purchasePermissionId?: string;
+  /** Immutable 8-digit code printed on every page for post-payment physical audit. */
+  physicalVerificationKey?: string;
+  physicalVerification?: {
+    status: 'Pending' | 'Verified' | 'Discrepancy';
+    verifiedBy?: string;
+    verifiedByName?: string;
+    verifiedAt?: string;
+    enteredKey?: string;
+    remarks?: string;
+  };
+  physicalVerificationHistory?: Array<{
+    id: string;
+    status: 'Verified' | 'Discrepancy';
+    actorId: string;
+    actorName: string;
+    enteredKey: string;
+    remarks: string;
+    timestamp: string;
+  }>;
 };
 
 export type PurchasePermission = {
