@@ -18,7 +18,7 @@ type Order = {id:string;transactionId:string;branchId:string;studentId:string;am
 const CONNECTIONS = ['ANDROID_SDK','APP_TO_APP','LAN_ECR','WIFI_ECR','USB','SERIAL','CLOUD_API','MANUAL'];
 
 export default function PosManagementPage() {
-  const { currentUserProfile, isAdmin, isSuperAdmin } = useData();
+  const { currentUserProfile, isAdmin, isSuperAdmin, isExecutive } = useData();
   const { toast } = useToast();
   const [devices,setDevices] = React.useState<Device[]>([]);
   const [orders,setOrders] = React.useState<Order[]>([]);
@@ -31,6 +31,7 @@ export default function PosManagementPage() {
   const [connectionType,setConnectionType] = React.useState('ANDROID_SDK');
   const [merchantId,setMerchantId] = React.useState('');
   const [terminalId,setTerminalId] = React.useState('');
+  const [desktopBridge,setDesktopBridge] = React.useState<{available:boolean;appVersion:string;platform:string;capabilities:string[]}|null>(null);
 
   const token = React.useCallback(async () => {
     const user = getAuth().currentUser;
@@ -58,6 +59,7 @@ export default function PosManagementPage() {
 
   React.useEffect(()=>{ setBranchId(String(currentUserProfile?.branchId || currentUserProfile?.branchCode || '')); },[currentUserProfile?.branchId,currentUserProfile?.branchCode]);
   React.useEffect(()=>{ if(currentUserProfile) void load(); },[currentUserProfile,load]);
+  React.useEffect(()=>{ let active=true; if(typeof window!=='undefined' && window.sgpcPosBridge){ window.sgpcPosBridge.getStatus().then(status=>{if(active)setDesktopBridge(status);}).catch(()=>{if(active)setDesktopBridge(null);}); } return ()=>{active=false;}; },[]);
 
   async function registerDevice(e:React.FormEvent) {
     e.preventDefault(); setSaving(true);
@@ -73,7 +75,7 @@ export default function PosManagementPage() {
     finally { setSaving(false); }
   }
 
-  const central = Boolean(isAdmin || isSuperAdmin);
+  const central = Boolean(isAdmin || isSuperAdmin || isExecutive);
   const money = (paise:number) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format((Number(paise)||0)/100);
 
   return <div className="mx-auto max-w-7xl space-y-6 pb-12">
@@ -81,6 +83,8 @@ export default function PosManagementPage() {
       <div className="flex items-center gap-3"><CreditCard className="h-7 w-7 text-cyan-300"/><div><h1 className="text-2xl font-black">Universal POS Connect</h1><p className="text-sm text-slate-300">Branch terminal registry, payment intents and transaction monitoring</p></div></div>
       <div className="mt-4 flex flex-wrap gap-2"><Badge variant="secondary">Provider-neutral engine</Badge><Badge variant="outline" className="border-amber-400 text-amber-300">Live charging disabled pending certification</Badge></div>
     </div>
+
+    <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-semibold">Electron bridge</p><p className="text-xs text-muted-foreground">{desktopBridge ? `Host connected · ${desktopBridge.platform} · v${desktopBridge.appVersion}` : 'Web mode or desktop bridge not available'}</p></div><Badge variant={desktopBridge?'default':'secondary'}>{desktopBridge?'Bridge loaded':'Not connected'}</Badge></CardContent></Card>
 
     <div className="grid gap-4 md:grid-cols-3">
       <Card><CardHeader className="pb-2"><CardDescription>Registered terminals</CardDescription><CardTitle className="text-3xl">{devices.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">All new registrations start disabled.</CardContent></Card>
