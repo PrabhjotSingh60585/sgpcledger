@@ -319,7 +319,7 @@ export function IncomeExpenditureStatement() {
         { id: 'status', header: 'Status', align: 'center' },
       ];
 
-      const auditSheetRows = statement.transactions.map(t => [
+      const auditSheetRows = filteredAuditTransactions.map(t => [
         t.date,
         t.type.toUpperCase(),
         t.source.replace('_', ' ').toUpperCase(),
@@ -344,7 +344,7 @@ export function IncomeExpenditureStatement() {
         {
           name: 'Audit_Transactions',
           title: 'TRANSACTION AUDIT TRAIL',
-          subtitle: `Session FY ${selectedFiscalYear} | ${statement.transactions.length} Verified Entries`,
+          subtitle: `Session FY ${selectedFiscalYear} | ${filteredAuditTransactions.length} Filtered Entries`,
           columns: auditColumns,
           rows: auditSheetRows,
           freezeHeader: true,
