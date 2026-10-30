@@ -4,7 +4,6 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { RecentActivity } from '@/components/dashboard/recent-activity-client';
-import { OperationalClearanceCard } from '@/components/dashboard/operational-clearance-card';
 import { BranchDailyOperationsMonitor } from '@/components/dashboard/branch-daily-operations-monitor';
 import { DemoEmptySetupGuide } from '@/components/dashboard/demo-empty-setup-guide';
 import { useData } from '@/context/data-context';
@@ -311,8 +310,6 @@ export default function DashboardPage() {
       {/* Branch Daily Operations Monitor & Daily Closing Ceremony */}
       {isBranch && <BranchDailyOperationsMonitor />}
 
-      {/* Operational Duties & Permissions Clearance Card */}
-      {isBranch && <OperationalClearanceCard />}
       {/* Branch Approval Dispatch — only visible to branch users */}
       {isBranch && <BranchApprovalDispatch />}
 
