@@ -5,7 +5,7 @@ import { getAdminRequestContext } from '@/lib/api-auth';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export async function POST(request: NextRequest) {
@@ -16,20 +16,20 @@ export async function POST(request: NextRequest) {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) return NextResponse.json({ error: 'Automatic document verification is unavailable. Upload is blocked until OCR is configured.' }, { status: 503 });
 
-    const body = await request.json();
-    const { fileBase64, fileType, expectedKey } = body || {};
+    const form = await request.formData();
+    const file = form.get('image');
+    const expectedKey = form.get('expectedKey');
     if (typeof expectedKey !== 'string' || !/^\d{8}$/.test(expectedKey)) {
       return NextResponse.json({ error: 'This purchase order does not have a valid 8-digit audit key.' }, { status: 400 });
     }
-    if (typeof fileBase64 !== 'string' || !fileBase64 || typeof fileType !== 'string' || !ALLOWED_TYPES.has(fileType)) {
+    if (!(file instanceof File) || !ALLOWED_TYPES.has(file.type)) {
       return NextResponse.json({ error: 'Upload a clear JPG, PNG or WEBP image. PDF files must be converted to page images before verification.' }, { status: 415 });
     }
-
-    const bytes = Buffer.from(fileBase64, 'base64');
-    if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) {
-      return NextResponse.json({ error: 'Each scanned page must be a non-empty image smaller than 8 MB.' }, { status: 413 });
+    if (!file.size || file.size > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: 'Each scanned page must be a non-empty image smaller than 4 MB.' }, { status: 413 });
     }
-    const dataUrl = `data:${fileType};base64,${bytes.toString('base64')}`;
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const dataUrl = `data:${file.type};base64,${bytes.toString('base64')}`;
     const openai = new OpenAI({ apiKey });
     const response = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
