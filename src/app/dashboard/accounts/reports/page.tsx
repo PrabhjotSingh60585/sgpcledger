@@ -31,6 +31,7 @@ import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers,
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
+import Link from 'next/link';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useData } from '@/context/data-context';
@@ -63,8 +64,10 @@ export default function AccountsReportsPage() {
   const [activeTab, setActiveTab] = useState('trial-balance');
   const [showZeroBalance, setShowZeroBalance] = useState(false);
   const [trialBalanceSearchTerm, setTrialBalanceSearchTerm] = useState('');
+  const [trialBalanceCategory, setTrialBalanceCategory] = useState('ALL');
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
   const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
+  const [ledgerCategory, setLedgerCategory] = useState('ALL');
   const [groupSearchTerm, setGroupSearchTerm] = useState('');
   const ledgerStatementFileRef = React.useRef<HTMLInputElement>(null);
   const [parsedLedgerRows, setParsedLedgerRows] = useState<Array<{ date: string; voucherNo: string; particulars: string; debit: number; credit: number; reference?: string }>>([]);
@@ -151,10 +154,11 @@ export default function AccountsReportsPage() {
     const needle = trialBalanceSearchTerm.trim().toLocaleLowerCase();
     return trialBalanceRows.filter((row) => {
       const matchesSearch = !needle || `${row.code} ${row.name} ${row.punjabiName || ''} ${row.category}`.toLocaleLowerCase().includes(needle);
+      const matchesCategory = trialBalanceCategory === 'ALL' || row.category === trialBalanceCategory;
       const isZero = Math.abs(row.debit) < 0.005 && Math.abs(row.credit) < 0.005;
-      return matchesSearch && (showZeroBalance || !isZero);
+      return matchesSearch && matchesCategory && (showZeroBalance || !isZero);
     });
-  }, [trialBalanceRows, trialBalanceSearchTerm, showZeroBalance]);
+  }, [trialBalanceRows, trialBalanceSearchTerm, trialBalanceCategory, showZeroBalance]);
 
   const totalTrialDebit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.debit, 0), [trialBalanceRows]);
   const totalTrialCredit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.credit, 0), [trialBalanceRows]);
@@ -210,13 +214,13 @@ export default function AccountsReportsPage() {
 
   const filteredLedgerAccounts = useMemo(() => {
     const query = ledgerSearchTerm.trim().toLocaleLowerCase();
-    if (!query) return accounts;
     return accounts.filter(account =>
-      `${account.code} ${account.name} ${account.category} ${account.subCategory}`
+      (ledgerCategory === 'ALL' || account.category === ledgerCategory) &&
+      (!query || `${account.code} ${account.name} ${account.category} ${account.subCategory}`
         .toLocaleLowerCase()
-        .includes(query)
+        .includes(query))
     );
-  }, [accounts, ledgerSearchTerm]);
+  }, [accounts, ledgerSearchTerm, ledgerCategory]);
 
   // Income & Expenditure Calculations
   const incomeHeads = useMemo(() => accounts.filter(a => a.category === 'Income'), [accounts]);
@@ -800,6 +804,12 @@ export default function AccountsReportsPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Button asChild variant="outline" size="sm" className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm">
+            <Link href="/dashboard/accounts"><Building2 className="h-3.5 w-3.5 mr-2" /> Accounts Management</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm">
+            <Link href="/dashboard/banking?tab=accounts"><Building2 className="h-3.5 w-3.5 mr-2 text-blue-600" /> Bank Accounts</Link>
+          </Button>
           {activeTab !== 'income-expenditure' && (
             <>
               <Button
@@ -902,6 +912,19 @@ export default function AccountsReportsPage() {
                   <Input aria-label="Search trial balance accounts" value={trialBalanceSearchTerm} onChange={(event) => setTrialBalanceSearchTerm(event.target.value)} placeholder="Filter by account name, code, or category…" className="h-10 rounded-xl pl-9 text-xs" />
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
+                  <Select value={trialBalanceCategory} onValueChange={setTrialBalanceCategory}>
+                    <SelectTrigger className="h-9 w-[155px] rounded-xl text-xs" aria-label="Filter trial balance by account category">
+                      <SelectValue placeholder="All categories" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All categories</SelectItem>
+                      <SelectItem value="Asset">Assets</SelectItem>
+                      <SelectItem value="Liability">Liabilities</SelectItem>
+                      <SelectItem value="Income">Income</SelectItem>
+                      <SelectItem value="Expense">Expenses</SelectItem>
+                      <SelectItem value="Equity">Equity</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <label className="flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-xs font-semibold">
                     <input type="checkbox" checked={showZeroBalance} onChange={(event) => setShowZeroBalance(event.target.checked)} className="h-4 w-4 accent-slate-900" /> Show zero-balance accounts
                   </label>
@@ -1075,6 +1098,23 @@ export default function AccountsReportsPage() {
                       className="h-10 rounded-xl pl-9 text-xs"
                     />
                   </div>
+                  <Select value={ledgerCategory} onValueChange={(category) => {
+                    setLedgerCategory(category);
+                    const nextAccount = accounts.find((account) => category === 'ALL' || account.category === category);
+                    if (nextAccount) setSelectedLedgerAccountId(nextAccount.id);
+                  }}>
+                    <SelectTrigger className="mb-2 h-9 rounded-xl text-xs" aria-label="Filter ledger accounts by category">
+                      <SelectValue placeholder="All account categories" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All account categories</SelectItem>
+                      <SelectItem value="Asset">Assets</SelectItem>
+                      <SelectItem value="Liability">Liabilities</SelectItem>
+                      <SelectItem value="Income">Income</SelectItem>
+                      <SelectItem value="Expense">Expenses</SelectItem>
+                      <SelectItem value="Equity">Equity</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <Select value={selectedLedgerAccountId} onValueChange={setSelectedLedgerAccountId}>
                     <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
                       <SelectValue />
