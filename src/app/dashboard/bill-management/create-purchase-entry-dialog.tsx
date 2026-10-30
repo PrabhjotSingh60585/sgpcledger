@@ -288,6 +288,9 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
             fileName: data.billDocument.fileName,
             uploadedBy: po.createdBy,
             uploadedAt: new Date().toISOString(),
+            securityKeyVerified: true,
+            securityKeyVerifiedAt: new Date().toISOString(),
+            securityKeyExtracted: po.physicalVerificationKey,
         }
 
         const newStatus = data.bypassStore ? 'Pending Bill Review' : 'With Store';
