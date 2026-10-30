@@ -869,8 +869,14 @@ export function AppSidebar() {
       items: [{ href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] }],
     },
     {
-      label: isPunjabi ? 'ਰਿਪੋਰਟਾਂ ਅਤੇ ਵਿਸ਼ਲੇਸ਼ਣ' : 'REPORTS & ANALYTICS',
-      items: [{ href: '/dashboard/reports', label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'Report Centre', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' }],
+      label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',
+      items: [
+        { href: '/dashboard/reports?category=Salary%20%26%20Staff', label: isPunjabi ? 'ਤਨਖਾਹ ਅਤੇ ਸਟਾਫ਼' : 'Salary & Staff', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Advances%20%26%20Finance', label: isPunjabi ? 'ਐਡਵਾਂਸ ਅਤੇ ਵਿੱਤ' : 'Advances & Finance', icon: Coins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Surveys%20%26%20Governance', label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਪ੍ਰਸ਼ਾਸਨ' : 'Surveys & Governance', icon: ClipboardCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Academic%20%26%20Revenue', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਆਮਦਨ' : 'Academic & Revenue', icon: GraduationCap, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Audit%20%26%20Inventory', label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਸਟਾਕ' : 'Audit & Inventory', icon: Scale, color: 'bg-gradient-to-br from-amber-400 via-orange-600 to-yellow-800', duty: 'canAccessReports', featureId: 'report' },
+      ],
     },
   ].filter(group => group.items.length > 0);
 
