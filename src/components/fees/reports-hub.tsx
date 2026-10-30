@@ -620,7 +620,7 @@ export function ReportsHub() {
                                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                         )}
                     >
-                        <Sparkles className="h-3.5 w-3.5" /> Live Fee Hub data
+                        <Sparkles className="h-3.5 w-3.5" /> Live Fee Management data
                     </button>
 
                     <button

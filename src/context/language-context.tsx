@@ -74,7 +74,7 @@ const DICTIONARY: Record<string, { en: string; pa: string }> = {
   'slide.cheques': { en: 'Cheques', pa: 'ਚੈੱਕ ਰਜਿਸਟਰ' },
   'slide.grants': { en: 'Grants', pa: 'ਗ੍ਰਾਂਟਾਂ' },
   'slide.budgets': { en: 'Institution Budget', pa: 'ਸੰਸਥਾ ਦਾ ਬਜਟ' },
-  'slide.fees': { en: 'Fee Hub', pa: 'ਫੀਸ ਹੱਬ' },
+  'slide.fees': { en: 'Fee Management', pa: 'ਫੀਸ ਪ੍ਰਬੰਧਨ' },
   'slide.donations': { en: 'Offerings', pa: 'ਭੇਟਾ ਅਤੇ ਦਾਨ' },
   'slide.fleet': { en: 'Fleet', pa: 'ਗੱਡੀਆਂ' },
   'slide.sarai': { en: 'Sarai', pa: 'ਸਰਾਏਂ' },
