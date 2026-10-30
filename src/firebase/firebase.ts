@@ -7,6 +7,7 @@ import {
   getAuth,
   initializeAuth,
   inMemoryPersistence,
+  browserSessionPersistence,
   type Auth,
 } from 'firebase/auth';
 import {
@@ -23,9 +24,9 @@ import { installLocalStorageSafetyGuard, pruneBloatedLocalStorageKeys } from '@/
 
 /**
  * PRODUCTION SINGLETON INITIALIZATION
- * Native app sessions intentionally use in-memory Firebase Auth persistence.
- * Android clears process memory on force-stop, so the next cold launch requires
- * a fresh sign-in. Browser sessions retain the existing Firebase persistence.
+ * Native app sessions use in-memory persistence. Browser sessions use
+ * browserSessionPersistence, so closing the browser session ends authentication
+ * instead of silently restoring a persistent login on the next browser launch.
  */
 export const firebaseApp: FirebaseApp =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -36,19 +37,21 @@ const isNativeApp =
 // A cached offline session is an authentication session, not just cached data.
 // Never restore it after a native app process has been restarted. Keep the
 // offline credential vault so the user can explicitly authenticate again.
-if (isNativeApp) {
+if (typeof window !== 'undefined') {
   try {
+    // Remove legacy localStorage-based offline sessions. Offline login state is
+    // now scoped to sessionStorage and cannot survive a closed browser session.
     window.localStorage.removeItem('sgpc_active_offline_session');
   } catch (error) {
-    console.warn('[Auth] Could not clear the previous native offline session:', error);
+    console.warn('[Auth] Could not clear the previous browser offline session:', error);
   }
 }
 
 function createAuth(app: FirebaseApp): Auth {
-  if (!isNativeApp) return getAuth(app);
-
   try {
-    return initializeAuth(app, { persistence: inMemoryPersistence });
+    return initializeAuth(app, {
+      persistence: isNativeApp ? inMemoryPersistence : browserSessionPersistence,
+    });
   } catch (error: any) {
     // Another module may already have initialized Auth for this Firebase app.
     // Reuse it rather than crashing startup. This fallback is logged because
@@ -57,7 +60,7 @@ function createAuth(app: FirebaseApp): Auth {
       error?.code === 'auth/already-initialized' ||
       String(error?.message || '').toLowerCase().includes('already initialized')
     ) {
-      console.warn('[Auth] Native Auth was initialized earlier; reusing the existing instance.');
+      console.warn('[Auth] Auth was initialized earlier; reusing the existing instance. Check that no module initializes Firebase Auth before firebase.ts.');
       return getAuth(app);
     }
     throw error;
