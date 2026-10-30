@@ -46,8 +46,9 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 
 export type ReportCategory = 
-    | 'Salary & Staff' 
-    | 'Advances & Finance' 
+    | 'Staff & HR' 
+    | 'Advances' 
+    | 'Finance' 
     | 'Surveys & Governance' 
     | 'Academic & Revenue' 
     | 'Audit & Inventory';
@@ -71,7 +72,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/attendance-sheet", 
         icon: CalendarDays, 
-        category: 'Salary & Staff' 
+        category: 'Staff & HR' 
     },
     { 
         title: "Biometric Punch & Machine Sync", 
@@ -173,7 +174,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/monthly-summary", 
         icon: BookCheck, 
-        category: 'Advances & Finance' 
+        category: 'Advances' 
     },
     { 
         title: "Accounts & Financial Statements", 
@@ -320,8 +321,9 @@ const allReports: Report[] = [
 ];
 
 const reportCategories: ReportCategory[] = [
-    'Salary & Staff', 
-    'Advances & Finance', 
+    'Staff & HR', 
+    'Advances', 
+    'Finance', 
     'Surveys & Governance', 
     'Academic & Revenue', 
     'Audit & Inventory'
