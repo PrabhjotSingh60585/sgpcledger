@@ -110,6 +110,11 @@ export async function dispatchPosPayment(
     throw new Error('The selected provider adapter does not support this device connection type.');
   }
   if (!adapter.capabilities.includes('INITIATE')) throw new Error('This POS adapter cannot initiate payments.');
+  // Persist dispatch state before contacting the terminal. If the process crashes
+  // after this point, recovery must inquire about this same transaction ID.
+  await applyPosProviderResult(db, request.transactionId, {
+    status: 'DISPATCHED', independentlyVerified: false,
+  });
   try {
     const result = await adapter.initiate(request);
     await applyPosProviderResult(db, request.transactionId, result);
