@@ -190,6 +190,12 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="p-8 pt-4 space-y-8 text-slate-900">
+            <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Permanent physical audit key</p>
+                <p className="font-mono text-2xl font-black tracking-[0.25em]">{po.physicalVerificationKey || 'Legacy bill – no key'}</p>
+                <p className="text-xs text-muted-foreground mt-1">The same key must be written on every page of the original bill and supporting papers. Physical verification takes place after payment and does not affect online approval.</p>
+            </div>
+
             <div className="space-y-6">
                 <FormField control={form.control} name="notes" render={({ field }) => (
                 <FormItem>
