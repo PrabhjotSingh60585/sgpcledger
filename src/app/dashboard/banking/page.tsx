@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useLanguage } from '@/context/language-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
-import { Scale, FileCheck2, Landmark, Building2, Sparkles } from 'lucide-react';
+import { Scale, FileCheck2, Landmark, Building2, Sparkles, CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
@@ -61,7 +62,10 @@ function BankingHubContent() {
             </p>
           </div>
 
-          <div className="shrink-0">
+          <div className="shrink-0 flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline" className="border-cyan-400/40 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20">
+              <Link href="/dashboard/pos"><CreditCard className="mr-2 h-4 w-4"/>Universal POS</Link>
+            </Button>
             <Button
               size="sm"
               onClick={() => setStatutoryOpen(true)}
