@@ -84,7 +84,7 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       for (const file of files) {
         try {
           if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error(`${file.name}: upload JPG, PNG or WEBP page images only; convert PDF pages to images.`);
-          if (file.size > 8 * 1024 * 1024) throw new Error(`${file.name}: page image must be smaller than 8 MB.`);
+          if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name}: page image must be smaller than 8 MB.`);
           const dataUrl = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read file.'));
