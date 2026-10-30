@@ -40,7 +40,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     if (authUser.providerId === 'offline') {
       throw new Error('Connect to the internet and sign in again to sync bank accounts. Offline sessions cannot access the account service.');
     }
-    const token = await authUser.getIdToken();
+    // Refresh claims before privileged account requests; a cached token may not
+    // yet contain the current two-factor verification claim.
+    const token = await authUser.getIdToken(true);
     if (!token || token === 'offline-token') {
       throw new Error('Your sign-in token is unavailable. Connect to the internet and sign in again.');
     }
