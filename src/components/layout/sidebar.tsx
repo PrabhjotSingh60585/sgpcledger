@@ -702,13 +702,6 @@ export function AppSidebar() {
           roles: ['admin', 'branch'],
         },
         {
-          href: '/dashboard/school-customization',
-          label: isPunjabi ? 'ਸਕੂਲ ਕਸਟਮਾਈਜ਼ੇਸ਼ਨ' : 'School Customization',
-          icon: Palette,
-          color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
-          roles: ['admin', 'branch'],
-        },
-        {
           href: '/dashboard/timetable',
           label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਡਾਇਰੀ' : 'Timetable & Digital Diary',
           icon: CalendarDays,
@@ -813,7 +806,6 @@ export function AppSidebar() {
         },
         { href: '/dashboard/feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' : 'Feedback & Grievance', icon: MessageSquare, color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-purple-800', featureId: 'feedback' },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
-        { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
     },
   ];
@@ -860,7 +852,7 @@ export function AppSidebar() {
       items: itemsFor([
         '/dashboard/academic-planner', '/dashboard/timetable',
         '/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards',
-        '/dashboard/udise-preparation', '/dashboard/school-customization',
+        '/dashboard/udise-preparation',
       ]),
     },
     {
@@ -868,8 +860,16 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard/messaging', '/dashboard/dispatch', '/dashboard/feedback']),
     },
     {
-      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ, ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਅਤੇ ਰਿਪੋਰਟਾਂ' : 'APPROVALS, WORKFLOWS & REPORTS',
-      items: itemsFor(['/dashboard/workflows', '/dashboard/reports']),
+      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
+      items: itemsFor(['/dashboard/workflows']),
+    },
+    {
+      label: isPunjabi ? 'ਸੰਸਥਾ ਸੈਟਅੱਪ' : 'INSTITUTIONAL SETUP',
+      items: [{ href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] }],
+    },
+    {
+      label: isPunjabi ? 'ਰਿਪੋਰਟਾਂ ਅਤੇ ਵਿਸ਼ਲੇਸ਼ਣ' : 'REPORTS & ANALYTICS',
+      items: [{ href: '/dashboard/reports', label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'Report Centre', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' }],
     },
   ].filter(group => group.items.length > 0);
 
