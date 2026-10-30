@@ -148,6 +148,11 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
       <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl">
         <DialogHeader>
           <DialogTitle className="text-xl font-black">Finalize Procurement Payment</DialogTitle>
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Permanent physical audit key</p>
+            <p className="font-mono text-xl font-black tracking-[0.2em]">{po.physicalVerificationKey || 'Legacy request – no key'}</p>
+            <p className="text-xs text-muted-foreground">Payment proceeds through the existing approval process. The original bill is checked separately after payment.</p>
+          </div>
           <DialogDescription className="font-medium">Confirm the fund release details for PO: {po.purpose}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
