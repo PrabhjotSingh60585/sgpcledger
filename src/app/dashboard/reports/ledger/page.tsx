@@ -110,7 +110,7 @@ function LedgerReportContent() {
 
   const resolvedBranchName = resolvedBranch.name;
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
       const summaryColumns: ReportColumn[] = [
         { id: 'partyName', header: 'Party / Staff Name', align: 'left' },
