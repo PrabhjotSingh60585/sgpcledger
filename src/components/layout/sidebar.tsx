@@ -848,12 +848,17 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard/reception', '/dashboard/library']),
     },
     {
-      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ' : 'ACADEMIC & STUDENT MANAGEMENT',
+      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਜਮਾਤ ਪ੍ਰਬੰਧਨ' : 'STUDENTS & CLASSES',
       items: itemsFor([
-        '/dashboard/academic-planner', '/dashboard/timetable',
-        '/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards',
+        '/dashboard/student-management',
+        '/dashboard/student-ranking',
         '/dashboard/udise-preparation',
+        '/dashboard/id-cards',
       ]),
+    },
+    {
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ' : 'ACADEMIC MANAGEMENT',
+      items: itemsFor(['/dashboard/academic-planner', '/dashboard/timetable']),
     },
     {
       label: isPunjabi ? 'ਸੰਚਾਰ, ਮੈਸੇਜਿੰਗ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION, MESSAGING & GRIEVANCES',
