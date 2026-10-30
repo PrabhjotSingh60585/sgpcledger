@@ -15,6 +15,18 @@ function VerificationRow({ po }: { po: PurchaseOrder }) {
   const { toast } = useToast();
   const [enteredKey, setEnteredKey] = React.useState('');
   const [remarks, setRemarks] = React.useState('');
+  const [supplierConfirmationRef, setSupplierConfirmationRef] = React.useState('');
+  const [receiptEvidenceRef, setReceiptEvidenceRef] = React.useState('');
+  const [auditChecks, setAuditChecks] = React.useState({
+    vendorIdentityMatched: false,
+    invoiceNumberMatched: false,
+    invoiceAmountMatched: false,
+    poItemsMatched: false,
+    originalPagesComplete: false,
+    originalPaperCompared: false,
+    goodsOrServiceReceiptConfirmed: false,
+    supplierConfirmationReceived: false,
+  });
   const [saving, setSaving] = React.useState(false);
   const verification = po.physicalVerification;
   const history = po.physicalVerificationHistory || [];
@@ -29,6 +41,22 @@ function VerificationRow({ po }: { po: PurchaseOrder }) {
     if (status === 'Verified' && enteredKey.trim() !== po.physicalVerificationKey) {
       toast({ variant: 'destructive', title: 'Key mismatch', description: 'The entered key does not match this approved online bill. Record a discrepancy instead.' });
       return;
+    }
+    if (status === 'Verified') {
+      const missing = Object.entries(auditChecks).filter(([, checked]) => !checked).map(([key]) => ({
+        vendorIdentityMatched: 'Vendor identity',
+        invoiceNumberMatched: 'Invoice number',
+        invoiceAmountMatched: 'Invoice amount',
+        poItemsMatched: 'PO items/quantities',
+        originalPagesComplete: 'All original pages',
+        originalPaperCompared: 'Original paper comparison',
+        goodsOrServiceReceiptConfirmed: 'Goods/service receipt evidence',
+        supplierConfirmationReceived: 'Independent supplier confirmation',
+      } as Record<string, string>)[key]);
+      if (missing.length || !supplierConfirmationRef.trim() || !receiptEvidenceRef.trim()) {
+        toast({ variant: 'destructive', title: 'Audit evidence incomplete', description: [...missing, !supplierConfirmationRef.trim() ? 'Supplier confirmation reference' : '', !receiptEvidenceRef.trim() ? 'GRN/service completion reference' : ''].filter(Boolean).join(', ') });
+        return;
+      }
     }
     setSaving(true);
     try {
@@ -50,12 +78,20 @@ function VerificationRow({ po }: { po: PurchaseOrder }) {
           verifiedAt: timestamp,
           enteredKey: enteredKey.trim(),
           remarks: remarks.trim(),
+          auditChecks: status === 'Verified' ? auditChecks : verification?.auditChecks,
+          supplierConfirmationRef: status === 'Verified' ? supplierConfirmationRef.trim() : verification?.supplierConfirmationRef,
+          receiptEvidenceRef: status === 'Verified' ? receiptEvidenceRef.trim() : verification?.receiptEvidenceRef,
         },
-        physicalVerificationHistory: [...history, entry],
+        physicalVerificationHistory: [...history, { ...entry, auditChecks: status === 'Verified' ? auditChecks : undefined, supplierConfirmationRef: status === 'Verified' ? supplierConfirmationRef.trim() : undefined, receiptEvidenceRef: status === 'Verified' ? receiptEvidenceRef.trim() : undefined }],
       });
       toast({ title: status === 'Verified' ? 'Physical bill verified' : 'Discrepancy recorded', description: status === 'Verified' ? 'The original paper matched the approved online bill.' : 'The discrepancy has been added to the permanent verification history.' });
       setEnteredKey('');
       setRemarks('');
+      if (status === 'Verified') {
+        setSupplierConfirmationRef('');
+        setReceiptEvidenceRef('');
+        setAuditChecks({ vendorIdentityMatched: false, invoiceNumberMatched: false, invoiceAmountMatched: false, poItemsMatched: false, originalPagesComplete: false, originalPaperCompared: false, goodsOrServiceReceiptConfirmed: false, supplierConfirmationReceived: false });
+      }
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Could not save verification', description: error?.message || 'Please try again.' });
     } finally {
@@ -89,12 +125,41 @@ function VerificationRow({ po }: { po: PurchaseOrder }) {
           </p>
         )}
         {po.physicalVerificationKey ? (
+          <>
+          <div className="rounded-xl border p-3 space-y-3">
+            <div>
+              <p className="text-sm font-semibold">Independent bill-integrity checklist</p>
+              <p className="text-xs text-muted-foreground">A matching handwritten key alone is not proof of authenticity. Complete every check before marking the original verified.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+              {([
+                ['vendorIdentityMatched', 'Vendor identity / GSTIN matches verified vendor details'],
+                ['invoiceNumberMatched', 'Invoice number and date match the submitted record'],
+                ['invoiceAmountMatched', 'Taxable value, GST and total amount match the approved bill'],
+                ['poItemsMatched', 'Items, quantities and rates match the purchase order'],
+                ['originalPagesComplete', 'Every page of the original invoice and attachments is present'],
+                ['originalPaperCompared', 'Original paper visually compared with the uploaded scan'],
+                ['goodsOrServiceReceiptConfirmed', 'Goods received (GRN) or service completion independently confirmed'],
+                ['supplierConfirmationReceived', 'Supplier independently confirmed invoice authenticity'],
+              ] as const).map(([key, label]) => (
+                <label key={key} className="flex items-start gap-2 rounded-lg bg-muted/40 p-2 cursor-pointer">
+                  <input type="checkbox" className="mt-1" checked={auditChecks[key]} onChange={e => setAuditChecks(prev => ({ ...prev, [key]: e.target.checked }))} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><label className="text-xs font-semibold">Supplier confirmation reference</label><Input value={supplierConfirmationRef} onChange={e => setSupplierConfirmationRef(e.target.value)} placeholder="Official email / call log / IRN verification ref" /></div>
+              <div><label className="text-xs font-semibold">GRN or service completion reference</label><Input value={receiptEvidenceRef} onChange={e => setReceiptEvidenceRef(e.target.value)} placeholder="GRN number / completion report reference" /></div>
+            </div>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-2">
             <Input value={enteredKey} onChange={e => setEnteredKey(e.target.value.replace(/\\D/g, '').slice(0, 8))} inputMode="numeric" maxLength={8} placeholder="Enter key from original bill" className="font-mono tracking-widest" />
             <Input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Audit remarks (optional)" />
             <Button disabled={saving || enteredKey.length !== 8} onClick={() => void record('Verified')} className="gap-1"><CheckCircle2 className="h-4 w-4" /> Match verified</Button>
             <Button disabled={saving || enteredKey.length !== 8} variant="destructive" onClick={() => void record('Discrepancy')} className="gap-1"><AlertTriangle className="h-4 w-4" /> Flag mismatch</Button>
           </div>
+          </>
         ) : (
           <p className="text-xs text-amber-700">This is a legacy purchase order created before security keys were introduced. It remains visible for manual audit; no key can be retroactively invented.</p>
         )}
