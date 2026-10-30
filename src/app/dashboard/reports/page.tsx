@@ -46,9 +46,8 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 
 export type ReportCategory = 
-    | 'Staff & HR' 
-    | 'Advances' 
-    | 'Finance' 
+    | 'Salary & Staff' 
+    | 'Advances & Finance' 
     | 'Surveys & Governance' 
     | 'Academic & Revenue' 
     | 'Audit & Inventory';
@@ -72,7 +71,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/attendance-sheet", 
         icon: CalendarDays, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     { 
         title: "Biometric Punch & Machine Sync", 
@@ -80,7 +79,7 @@ const allReports: Report[] = [
         format: "PDF / LIVE", 
         href: "/dashboard/attendance", 
         icon: Fingerprint, 
-        category: 'Staff & HR',
+        category: 'Salary & Staff',
         badge: "Hardware Sync"
     },
     { 
@@ -89,7 +88,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/internal-audit-hub", 
         icon: ShieldCheck, 
-        category: 'Staff & HR',
+        category: 'Salary & Staff',
         badge: "Internal Audit"
     },
     { 
@@ -98,7 +97,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/pending-salaries",
         icon: FileSpreadsheet, 
-        category: 'Staff & HR',
+        category: 'Salary & Staff',
         badge: "Pending Proforma"
     },
     { 
@@ -107,7 +106,7 @@ const allReports: Report[] = [
         format: "PDF / LIVE", 
         href: "/dashboard/reports/salary-audit", 
         icon: ShieldCheck, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     { 
         title: "Consolidated Salary Bill", 
@@ -115,7 +114,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/salary-bill", 
         icon: Brush, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     { 
         title: "Staff Dossier & Service Book", 
@@ -123,7 +122,7 @@ const allReports: Report[] = [
         format: "PDF / LIVE", 
         href: "/dashboard/staff-documents", 
         icon: GraduationCap, 
-        category: 'Staff & HR',
+        category: 'Salary & Staff',
         badge: "Dossier Hub"
     },
     { 
@@ -132,7 +131,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/increments", 
         icon: TrendingUp, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     { 
         title: "Leave Audit Journal", 
@@ -140,7 +139,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/leave-data", 
         icon: ClipboardList, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     { 
         title: "Bank Submission Sheet", 
@@ -148,7 +147,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/approved-salary", 
         icon: CheckCircle, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     { 
         title: "Employee A/C Directory", 
@@ -156,7 +155,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/employee-accounts", 
         icon: Landmark, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     { 
         title: "Institutional Staff List", 
@@ -164,7 +163,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/employee-list", 
         icon: Users, 
-        category: 'Staff & HR' 
+        category: 'Salary & Staff' 
     },
     
     // Advances & Finance
@@ -174,7 +173,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/monthly-summary", 
         icon: BookCheck, 
-        category: 'Advances' 
+        category: 'Advances & Finance' 
     },
     { 
         title: "Accounts & Financial Statements", 
@@ -182,7 +181,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/accounts/reports", 
         icon: Scale, 
-        category: 'Finance',
+        category: 'Advances & Finance',
         badge: "Financial Statements"
     },
     { 
@@ -191,7 +190,7 @@ const allReports: Report[] = [
         format: "PDF / EXCEL", 
         href: "/dashboard/accounts", 
         icon: Building2, 
-        category: 'Finance',
+        category: 'Advances & Finance',
         badge: "Double-Entry"
     },
     { 
@@ -200,7 +199,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/ledger", 
         icon: FileText, 
-        category: 'Finance' 
+        category: 'Advances & Finance' 
     },
     { 
         title: "Outstanding Advances", 
@@ -208,7 +207,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/outstanding-advances", 
         icon: AlertTriangle, 
-        category: 'Advances' 
+        category: 'Advances & Finance' 
     },
     { 
         title: "Budget Line Summary", 
@@ -216,7 +215,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/advance-summary", 
         icon: TrendingUp, 
-        category: 'Finance' 
+        category: 'Advances & Finance' 
     },
     { 
         title: "Opening Balance Log", 
@@ -224,7 +223,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/opening-balances", 
         icon: Coins, 
-        category: 'Finance' 
+        category: 'Advances & Finance' 
     },
     { 
         title: "Pending Liabilities", 
@@ -232,7 +231,7 @@ const allReports: Report[] = [
         format: "PDF", 
         href: "/dashboard/reports/pending-payments", 
         icon: Hourglass, 
-        category: 'Finance' 
+        category: 'Advances & Finance' 
     },
 
     // Surveys & Governance
@@ -321,9 +320,8 @@ const allReports: Report[] = [
 ];
 
 const reportCategories: ReportCategory[] = [
-    'Staff & HR', 
-    'Advances', 
-    'Finance', 
+    'Salary & Staff', 
+    'Advances & Finance', 
     'Surveys & Governance', 
     'Academic & Revenue', 
     'Audit & Inventory'
@@ -418,13 +416,13 @@ export default function ReportsPage() {
         <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                 <ClipboardCheck className="h-3.5 w-3.5" />
-                Institutional Audit &amp; Reporting Desk
+                SGPC LEDGER · INSTITUTIONAL REPORTING
             </div>
             <h1 className="text-3xl md:text-5xl font-black tracking-tight text-foreground">
-                Audit Registry &amp; Reports
+                Report Centre
             </h1>
             <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-2xl">
-                Generate high-accuracy authorized statements, compliance returns, and comparative performance analytics for Fiscal 2026-27.
+                Access institutional reports through five focused categories. Select a category to view only its relevant reports.
             </p>
         </div>
         
