@@ -259,7 +259,10 @@ export function OnlinePaymentPortal() {
     try {
       const res = await fetch('/api/coupi/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth?.currentUser?.getIdToken() || ''}`,
+        },
         body: JSON.stringify({
           branchId,
           apiUrl: coupiApiUrl.trim() || undefined,
@@ -294,9 +297,13 @@ export function OnlinePaymentPortal() {
     try {
       const res = await fetch('/api/coupi/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth?.currentUser?.getIdToken() || ''}`,
+        },
         body: JSON.stringify({
           action: 'test_connection',
+          branchId,
           apiUrl: coupiApiUrl.trim(),
         }),
       });
@@ -593,19 +600,19 @@ export function OnlinePaymentPortal() {
                   <Settings2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-sm font-black text-slate-900">{isBranchUser ? 'Fee Payment Setup' : 'Gateway Configuration'}</CardTitle>
-                  <CardDescription className="text-xs">{isBranchUser ? 'Add a UPI ID to a Tally bank ledger to enable fee collection.' : 'Setup SGPC Gateway (COUPI) and Razorpay credentials'}</CardDescription>
+                  <CardTitle className="text-sm font-black text-slate-900">{isBranchUser ? 'Branch Payment Gateway Setup' : 'Gateway Configuration'}</CardTitle>
+                  <CardDescription className="text-xs">{isBranchUser ? 'Configure this branch’s SGPC Gateway (COUPI) and Razorpay credentials.' : 'View branch payment gateway configuration'}</CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="p-5">
               <Tabs defaultValue="sgpc_branch" className="w-full">
-                <TabsList className={`grid ${isBranchUser ? 'grid-cols-1' : 'grid-cols-3'} bg-slate-100 p-1 rounded-xl mb-4`}>
+                <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
                   <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
                     Branch Account
                   </TabsTrigger>
-                  {!isBranchUser && <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>}
-                  {!isBranchUser && <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>}
+                  <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>}
+                  <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>}
                 </TabsList>
 
                 {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
