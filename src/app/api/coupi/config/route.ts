@@ -115,9 +115,9 @@ export async function POST(request: Request) {
 
     if (branchId) {
       const branches = existing.branches || {};
-      const existingBranch = branches[branchId] || {};
+      const existingBranch = branches[requestedBranchId] || {};
 
-      branches[branchId] = {
+      branches[requestedBranchId] = {
         apiUrl: cleanApiUrl || existingBranch.apiUrl || '',
         checkoutUrl: cleanCheckoutUrl || existingBranch.checkoutUrl || '',
         merchantId: cleanMerchantId || existingBranch.merchantId || '',
