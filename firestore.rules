@@ -601,7 +601,18 @@ service cloud.firestore {
     match /purchase_orders/{id} {
       allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
-      allow create, update: if belongsToBranch(request.resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId);
+      // The physical-audit key is immutable after creation. Only Operational Admin
+      // may append or change the post-payment physical-verification record.
+      allow update: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.get('physicalVerificationKey', '') == resource.data.get('physicalVerificationKey', '') &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'physicalVerification',
+            'physicalVerificationHistory'
+          ]) || isAdmin()
+        );
     }
 
     match /employees/{id} {
