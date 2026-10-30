@@ -1203,6 +1203,19 @@ export type PurchaseOrder = {
     verifiedAt?: string;
     enteredKey?: string;
     remarks?: string;
+    /** Independent evidence checks required before an auditor can mark the original bill verified. */
+    auditChecks?: {
+      vendorIdentityMatched: boolean;
+      invoiceNumberMatched: boolean;
+      invoiceAmountMatched: boolean;
+      poItemsMatched: boolean;
+      originalPagesComplete: boolean;
+      originalPaperCompared: boolean;
+      goodsOrServiceReceiptConfirmed: boolean;
+      supplierConfirmationReceived: boolean;
+    };
+    supplierConfirmationRef?: string;
+    receiptEvidenceRef?: string;
   };
   physicalVerificationHistory?: Array<{
     id: string;
