@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/firebase/provider';
+import { useData } from '@/context/data-context';
 import { getPersistedAccounts } from '@/lib/accounts-store';
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
@@ -19,7 +20,15 @@ interface CoupiBankAccountsManagerProps {
 export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerProps) {
   const { toast } = useToast();
   const { user: authUser, isUserLoading: authLoading } = useUser();
+  const { currentUserProfile, currentUserRole } = useData();
   const authReady = !authLoading;
+  const effectiveBranchId = React.useMemo(() => {
+    const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const isBranchScoped = ['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal'].includes(role);
+    return isBranchScoped
+      ? currentUserProfile?.branchId || currentUserProfile?.branchCode || authUser?.uid || branchId
+      : branchId;
+  }, [authUser?.uid, branchId, currentUserProfile?.branchCode, currentUserProfile?.branchId, currentUserProfile?.role, currentUserRole]);
   const [accounts, setAccounts] = React.useState<CoupiReceivingAccount[]>([]);
   const [upiValues, setUpiValues] = React.useState<Record<string, string>>({});
   const [savingId, setSavingId] = React.useState<string | null>(null);
@@ -47,7 +56,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       const tallyAccounts = getPersistedAccounts()
         .filter((account: AccountHead) => account.isActive && account.category === 'Asset' &&
           (account.subCategory === 'Bank Accounts' || /bank/i.test(account.name)) &&
-          (!branchId || !account.branchId || account.branchId === branchId))
+          (!effectiveBranchId || !account.branchId || String(account.branchId).trim().toLowerCase() === effectiveBranchId.trim().toLowerCase()))
         .map((account) => ({
           id: account.id,
           code: account.code,
@@ -62,7 +71,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         const syncResponse = await fetch('/api/coupi/accounts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ action: 'syncTallyAccounts', branchId, tallyAccounts }),
+          body: JSON.stringify({ action: 'syncTallyAccounts', branchId: effectiveBranchId, tallyAccounts }),
         });
         const syncData = await syncResponse.json();
         if (!syncResponse.ok || !syncData.success) {
@@ -70,7 +79,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         }
       }
 
-      const response = await fetch(`/api/coupi/accounts?branchId=${encodeURIComponent(branchId || '')}`, {
+      const response = await fetch(`/api/coupi/accounts?branchId=${encodeURIComponent(effectiveBranchId || '')}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
@@ -85,7 +94,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     } finally {
       setIsLoading(false);
     }
-  }, [authReady, branchId, getAuthToken, toast]);
+  }, [authReady, effectiveBranchId, getAuthToken, toast]);
 
   React.useEffect(() => {
     if (!authReady) return;
@@ -110,7 +119,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       const response = await fetch('/api/coupi/accounts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'update', accountId: account.id, branchId, accountData: { upiId } }),
+        body: JSON.stringify({ action: 'update', accountId: account.id, branchId: effectiveBranchId, accountData: { upiId } }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not save UPI ID.');
