@@ -5,9 +5,30 @@ import { UniversalReportPayload, ReportColumn } from './report-types';
 import { downloadPdfReport } from './pdf-report-builder';
 import { downloadExcelReport } from './excel-report-builder';
 import { useToast } from '@/hooks/use-toast';
-import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
+import { findReportDefinitionByTitle, getReportDefinition } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 
+
+function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): UniversalReportPayload['tableData'] {
+  const balanceColumns = tableData.columns
+    .map((column, index) => ({ column, index }))
+    .filter(({ column }) => /balance|outstanding|availablefunds|closingfunds/i.test(
+      `${column.id} ${column.header}`.replace(/[ _-]/g, '')
+    ));
+  if (balanceColumns.length === 0) return tableData;
+  return {
+    ...tableData,
+    rows: tableData.rows.filter((row) => {
+      const values = balanceColumns.map(({ column, index }) =>
+        Array.isArray(row) ? row[index] : (row as Record<string, any>)[column.id]
+      );
+      return !values.every((value) => {
+        if (value === null || value === undefined || value === '') return true;
+        return parseNumericValue(value) === 0;
+      });
+    }),
+  };
+}
 
 function buildConfiguredTotalsRow(tableData: UniversalReportPayload['tableData']): Record<string, number | string> | undefined {
   if (!tableData.columns.length || !tableData.rows.length) return undefined;
@@ -48,14 +69,18 @@ export interface ReportContextState {
  * Automatically applies school customized report templates if configured in School Customization.
  */
 export function useReportContext(): ReportContextState {
-  const { currentUserProfile, branches, currentBranchId } = useData();
+  const { currentUserProfile, branches, currentBranchId, selectedUserIdForAdmin } = useData();
   const { toast } = useToast();
 
   const branchIdentity = useMemo(() => {
     return resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
   }, [currentUserProfile, branches, currentBranchId]);
 
-  const effectiveBranchId = currentBranchId || currentUserProfile?.branchId || 'global';
+  const effectiveBranchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || 'global';
+
+  const resolveTemplateDefinition = (metadata: UniversalReportPayload['metadata']) =>
+    (metadata.reportTemplateId ? getReportDefinition(metadata.reportTemplateId) : undefined) ||
+    findReportDefinitionByTitle(metadata.title);
 
   const exportPdf = async (
     payload: Omit<UniversalReportPayload, 'metadata'> & {
@@ -75,11 +100,15 @@ export function useReportContext(): ReportContextState {
       let finalOrientation = payload.orientation;
 
       // Check if custom template exists for this report
-      const reportDef = findReportDefinitionByTitle(fullMetadata.title);
+      const reportDef = resolveTemplateDefinition(fullMetadata);
       if (reportDef) {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
+            if (tpl.hideZeroBalance) {
+              finalTableData = filterZeroBalanceRows(finalTableData);
+              finalTableData.totalsRow = undefined;
+            }
             // Apply customized watermark if present
             if (tpl.pdf.watermarkText && !fullMetadata.watermarkText) {
               fullMetadata.watermarkText = tpl.pdf.watermarkText;
@@ -115,7 +144,12 @@ export function useReportContext(): ReportContextState {
               zebraStriping: tpl.pdf.zebraStriping, zebraColor: tpl.pdf.zebraColor,
               showGrandTotals: tpl.pdf.showGrandTotals, totalsBgColor: tpl.pdf.totalsBgColor,
               totalsTextColor: tpl.pdf.totalsTextColor,
+              hideZeroBalance: tpl.hideZeroBalance,
+              reportTitle: tpl.pdf.reportTitle,
+              reportSubtitle: tpl.pdf.reportSubtitle,
             };
+            if (typeof tpl.pdf.reportTitle === 'string') fullMetadata.title = tpl.pdf.reportTitle;
+            if (typeof tpl.pdf.reportSubtitle === 'string') fullMetadata.subtitle = tpl.pdf.reportSubtitle;
 
             // Apply customized columns
             const activePdfCols = [...tpl.pdf.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
@@ -188,11 +222,15 @@ export function useReportContext(): ReportContextState {
 
       let finalTableData = { ...payload.tableData };
 
-      const reportDef = findReportDefinitionByTitle(fullMetadata.title);
+      const reportDef = resolveTemplateDefinition(fullMetadata);
       if (reportDef) {
         try {
           const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
           if (tpl) {
+            if (tpl.hideZeroBalance) {
+              finalTableData = filterZeroBalanceRows(finalTableData);
+              finalTableData.totalsRow = undefined;
+            }
             fullMetadata.excelCustomization = {
               sheetName: tpl.excel.sheetName, freezePanes: tpl.excel.freezePanes,
               enableFilters: tpl.excel.enableFilters, showTotalsRow: tpl.excel.showTotalsRow,

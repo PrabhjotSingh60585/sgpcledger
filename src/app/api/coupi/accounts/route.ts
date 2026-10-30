@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createHash } from 'crypto';
 import {
   listCoupiReceivingAccounts,
   createCoupiReceivingAccount,
@@ -10,10 +11,62 @@ import {
   getCoupiObserversStatus,
   getCoupiCredentials,
 } from '@/lib/coupi-server';
-import { getAdminRequestContext } from '@/lib/api-auth';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminRequestContext, type AdminRequestContext } from '@/lib/api-auth';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
+
+// Principals manage their own branch's fee collection setup, but must never
+// be able to read or write another branch's receiving accounts.
+function canManageOwnBranchFeeAccounts(authContext: Awaited<ReturnType<typeof getAdminRequestContext>>): boolean {
+  if (!authContext) return false;
+  const role = String(authContext.profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return authContext.isBranch || role === 'principal';
+}
+
+function getBranchScope(authContext: NonNullable<Awaited<ReturnType<typeof getAdminRequestContext>>>) {
+  return authContext.profile.branchId || authContext.profile.branchCode || authContext.uid;
+}
+
+async function getFeeAccountRequestContext(request: Request): Promise<AdminRequestContext | null> {
+  const standardContext = await getAdminRequestContext(request);
+  if (standardContext) return standardContext;
+
+  // Principal is deliberately handled locally instead of widening the shared
+  // admin helper, which would grant branch-level access on unrelated APIs.
+  const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  if (!token) return null;
+
+  try {
+    const adminAuth = getAdminAuth();
+    const db = getAdminDb();
+    if (!adminAuth || !db) return null;
+    const decoded = await adminAuth.verifyIdToken(token);
+    const profileSnapshot = await db.collection('users').doc(decoded.uid).get();
+    if (!profileSnapshot.exists) return null;
+    const profile = profileSnapshot.data() as AdminRequestContext['profile'];
+    const role = String(profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (role !== 'principal' || profile.status === 'suspended' || profile.status === 'deleted') return null;
+
+    if (profile.twoFactorEnabled) {
+      const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decoded as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;
+    }
+
+    return {
+      uid: decoded.uid,
+      profile,
+      isSuperAdmin: false,
+      isAdmin: false,
+      isExecutive: false,
+      isBranch: true,
+      authEmail: decoded.email?.toLowerCase() || null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Handles GET /api/coupi/accounts
@@ -21,18 +74,24 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: Request) {
   try {
-    const authContext = await getAdminRequestContext(request);
+    const authContext = await getFeeAccountRequestContext(request);
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required.' }, { status: 401 });
     }
 
     // Only authorized Super Admin, Admin, Executive, or Branch Manager can view receiving bank accounts
-    if (!authContext.isSuperAdmin && !authContext.isAdmin && !authContext.isExecutive && !authContext.isBranch) {
+    const isBranchFeeManager = canManageOwnBranchFeeAccounts(authContext);
+    if (!authContext.isSuperAdmin && !authContext.isAdmin && !authContext.isExecutive && !isBranchFeeManager) {
       return NextResponse.json({ success: false, error: 'Forbidden: Insufficient permissions to view receiving accounts.' }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
-    const branchId = searchParams.get('branchId') || (authContext.isBranch ? authContext.profile.branchId : undefined);
+    const requestedBranchId = searchParams.get('branchId') || undefined;
+    const authenticatedBranchId = getBranchScope(authContext);
+    const branchId = isBranchFeeManager ? authenticatedBranchId : requestedBranchId;
+    if (isBranchFeeManager && requestedBranchId && requestedBranchId.toLowerCase() !== authenticatedBranchId.toLowerCase()) {
+      return NextResponse.json({ success: false, error: 'You can only view accounts for your own branch.' }, { status: 403 });
+    }
 
     const db = getAdminDb();
     const [remoteAccounts, observerData, creds, localSnap] = await Promise.all([
@@ -65,8 +124,10 @@ export async function GET(request: Request) {
     const accounts = Array.from(mergedMap.values());
 
     // Filter by branch if applicable
-    const filteredAccounts = branchId 
-      ? accounts.filter(a => !a.branchIdentifier || a.branchIdentifier === 'GLOBAL' || a.branchIdentifier === branchId)
+    const filteredAccounts = branchId
+      ? isBranchFeeManager
+        ? accounts.filter(a => a.branchIdentifier === branchId && a.source === 'tally_chart_of_accounts')
+        : accounts.filter(a => !a.branchIdentifier || a.branchIdentifier === 'GLOBAL' || a.branchIdentifier === branchId)
       : accounts;
 
     // Mask sensitive full account numbers for browser safety
@@ -103,24 +164,94 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
-    const authContext = await getAdminRequestContext(request);
+    const authContext = await getFeeAccountRequestContext(request);
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required.' }, { status: 401 });
-    }
-
-    // Only Super Admin or Finance Central Admin can mutate receiving accounts
-    if (!authContext.isSuperAdmin && !authContext.isAdmin) {
-      return NextResponse.json(
-        { success: false, error: 'Forbidden: Managing receiving bank accounts is strictly restricted to Central Administrators.' },
-        { status: 403 }
-      );
     }
 
     const body = await request.json();
     const { action, accountId, branchId, accountData } = body;
 
-    const targetBranchId = branchId || (authContext.isBranch ? authContext.profile.branchId : undefined);
+    const isBranchFeeManager = canManageOwnBranchFeeAccounts(authContext);
+    const authenticatedBranchId = getBranchScope(authContext);
+    const branchIdMismatch = isBranchFeeManager && branchId && branchId.toLowerCase() !== authenticatedBranchId.toLowerCase();
+    if (branchIdMismatch) {
+      return NextResponse.json({ success: false, error: 'You can only manage accounts for your own branch.' }, { status: 403 });
+    }
+    const canManageAllAccounts = authContext.isSuperAdmin || authContext.isAdmin;
+    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update'].includes(action);
+    if (!canManageAllAccounts && !canBranchSyncOrSetUpi) {
+      return NextResponse.json({ success: false, error: 'Only UPI ID updates are available to branch accounts.' }, { status: 403 });
+    }
+
+    const targetBranchId = isBranchFeeManager ? authenticatedBranchId : branchId;
     const db = getAdminDb();
+
+    // Tally bank ledgers are the source of truth for Fee Hub account names and balances.
+    // Stable Firestore IDs make this operation safe to repeat without duplicating accounts.
+    if (action === 'syncTallyAccounts') {
+      if (!db) return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+      const branchIdentifier = targetBranchId || 'GLOBAL';
+      const tallyAccounts = Array.isArray(body.tallyAccounts) ? body.tallyAccounts : [];
+      if (tallyAccounts.length > 500) return NextResponse.json({ success: false, error: 'Too many Tally accounts in one sync.' }, { status: 400 });
+
+      const collectionRef = db.collection('coupi_receiving_accounts');
+      const existingSnap = await collectionRef.get();
+      const activeInScope = existingSnap.docs.some((item) => {
+        const data = item.data();
+        return data.isActive && (data.branchIdentifier === branchIdentifier || data.branchIdentifier === 'GLOBAL');
+      });
+      const existingByTallyId = new Map<string, { id: string; data: Record<string, any> }>();
+      existingSnap.forEach((item) => {
+        const data = item.data();
+        if (data.tallyAccountId && data.branchIdentifier === branchIdentifier) {
+          existingByTallyId.set(String(data.tallyAccountId), { id: item.id, data });
+        }
+      });
+
+      const batch = db.batch();
+      let syncedCount = 0;
+      for (const ledger of tallyAccounts) {
+        const ledgerId = String(ledger?.id || '').trim();
+        const ledgerName = String(ledger?.name || '').trim();
+        const category = String(ledger?.category || '').trim().toLowerCase();
+        const subCategory = String(ledger?.subCategory || '').trim().toLowerCase();
+        if (!ledgerId || !ledgerName || category !== 'asset' || subCategory !== 'bank accounts') continue;
+
+        const stableId = `tally_${createHash('sha256').update(`${branchIdentifier}:${ledgerId}`).digest('hex').slice(0, 32)}`;
+        const prior = existingByTallyId.get(ledgerId);
+        const ref = collectionRef.doc(prior?.id || stableId);
+        const balance = Number(ledger.currentBalance);
+        const now = new Date().toISOString();
+        batch.set(ref, {
+          id: ref.id,
+          merchantId: prior?.data.merchantId || 'sgpc_sovereign_merchant',
+          tallyAccountId: ledgerId,
+          tallyAccountCode: String(ledger.code || ''),
+          ledgerBalance: Number.isFinite(balance) ? Math.abs(balance) : 0,
+          ledgerBalanceType: String(ledger.balanceType).trim().toLowerCase() === 'cr' ? 'Cr' : 'Dr',
+          payeeName: ledgerName,
+          bankName: ledgerName,
+          accountType: 'TRUST',
+          accountPurpose: 'Management Account',
+          branchIdentifier,
+          upiId: prior?.data.upiId || null,
+          accountNumber: prior?.data.accountNumber || null,
+          fullAccountNumber: prior?.data.fullAccountNumber || null,
+          ifscCode: prior?.data.ifscCode || null,
+          verificationStatus: prior?.data.verificationStatus || 'PENDING',
+          isMerchantEnabled: true,
+          isActive: prior?.data.isActive ?? (!activeInScope && syncedCount === 0),
+          isSlotBusy: false,
+          createdAt: prior?.data.createdAt || now,
+          updatedAt: now,
+          source: 'tally_chart_of_accounts',
+        }, { merge: true });
+        syncedCount += 1;
+      }
+      if (syncedCount) await batch.commit();
+      return NextResponse.json({ success: true, syncedCount });
+    }
 
     // 1. CREATE ACCOUNT
     if (action === 'create') {
@@ -231,9 +362,27 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Account ID is required.' }, { status: 400 });
       }
 
+      const cleanUpiId = String(accountData?.upiId || '').trim();
+      if (cleanUpiId && !/^[^\s@]+@[^\s@]+$/.test(cleanUpiId)) {
+        return NextResponse.json({ success: false, error: 'Enter a valid UPI ID.' }, { status: 400 });
+      }
+      if (authContext.isBranch && !cleanUpiId) {
+        return NextResponse.json({ success: false, error: 'Enter a UPI ID to activate this branch fee account.' }, { status: 400 });
+      }
+      // Fee Hub account identity, ledger balance and bank details are Tally-owned.
+      // The only field users may change from this screen is the UPI ID.
+      const upiOnlyUpdate = { upiId: cleanUpiId || null };
+      if (authContext.isBranch) {
+        if (!db) return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+        const existingAccount = await db.collection('coupi_receiving_accounts').doc(accountId).get();
+        const existingData = existingAccount.data() || {};
+        if (!existingAccount.exists || existingData.branchIdentifier !== authenticatedBranchId || existingData.source !== 'tally_chart_of_accounts') {
+          return NextResponse.json({ success: false, error: 'Branch users may only add a UPI ID to their own Tally-synced bank accounts.' }, { status: 403 });
+        }
+      }
       let updated: any = null;
       try {
-        updated = await updateCoupiReceivingAccount(accountId, accountData, targetBranchId);
+        updated = await updateCoupiReceivingAccount(accountId, upiOnlyUpdate, targetBranchId);
       } catch (err: any) {
         console.warn('[Coupi Server update fallback to local Firestore]:', err.message);
       }
@@ -241,8 +390,7 @@ export async function POST(request: Request) {
       if (db) {
         const docRef = db.collection('coupi_receiving_accounts').doc(accountId);
         const cleanUpdate: any = {
-          ...(accountData || {}),
-          ifscCode: accountData?.ifscCode ? accountData.ifscCode.trim().toUpperCase() : undefined,
+          ...upiOnlyUpdate,
           updatedAt: new Date().toISOString(),
         };
         if (cleanUpdate.accountNumber) {
@@ -253,6 +401,28 @@ export async function POST(request: Request) {
         await docRef.set(cleanUpdate, { merge: true });
         const fresh = await docRef.get();
         updated = { id: accountId, ...(fresh.data() || {}) };
+
+        if (authContext.isBranch) {
+          // Selecting a receiving account is implicit in entering its UPI ID.
+          // Keep exactly one Tally ledger active for the branch gateway.
+          const branchAccounts = await db.collection('coupi_receiving_accounts').get();
+          const activationBatch = db.batch();
+          branchAccounts.forEach((item) => {
+            const data = item.data();
+            if (data.branchIdentifier === authenticatedBranchId && data.source === 'tally_chart_of_accounts') {
+              activationBatch.set(item.ref, { isActive: item.id === accountId, updatedAt: new Date().toISOString() }, { merge: true });
+            }
+          });
+          await activationBatch.commit();
+
+          // Keep the public branch payment page aligned with the Fee Hub UPI field,
+          // including when an older gateway setup already exists for this branch.
+          const branchGatewayRef = db.collection('branch_gateway_configs').doc(authenticatedBranchId);
+          const branchGatewaySnap = await branchGatewayRef.get();
+          if (branchGatewaySnap.exists) {
+            await branchGatewayRef.update({ upiVpa: cleanUpiId || '', updatedAt: new Date().toISOString() });
+          }
+        }
 
         await db.collection('audit_logs').add({
           action: 'COUPI_RECEIVING_ACCOUNT_UPDATED',

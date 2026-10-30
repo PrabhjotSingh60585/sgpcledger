@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CreatePurchaseOrderDialog } from './create-po-dialog';
+import { PhysicalVerificationRegister } from './physical-verification-register';
 import { getPurchaseOrderColumns } from './po-columns';
 import { PartiesTable } from '@/components/parties/parties-table';
 import { format } from 'date-fns';
@@ -431,7 +432,8 @@ export function PurchaseOrderClient() {
                         </Card>
                     </TabsContent>
 
-                    <TabsContent value="paid-history" className="m-0 focus-visible:ring-0">
+                    <TabsContent value="paid-history" className="m-0 focus-visible:ring-0 space-y-6">
+                        <PhysicalVerificationRegister purchaseOrders={paidPOs} />
                         <Card className="rounded-[3.5rem] border-none shadow-2xl overflow-hidden bg-white/50 backdrop-blur-sm">
                             <CardHeader className="border-b py-10 px-10 bg-muted/40">
                                 <div className='flex items-center gap-4 text-slate-900'>

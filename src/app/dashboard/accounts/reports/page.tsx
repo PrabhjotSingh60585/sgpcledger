@@ -31,10 +31,11 @@ import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers,
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
+import Link from 'next/link';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useData } from '@/context/data-context';
-import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -45,6 +46,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function AccountsReportsPage() {
   const { toast } = useToast();
+  const { exportPdf, exportExcel } = useReportContext();
   const db = useFirestore();
   const { currentUserProfile, currentBranchId, branches } = useData();
   type ServerJournalLine = { accountId: string; debit: number; credit: number; narration?: string };
@@ -60,12 +62,64 @@ export default function AccountsReportsPage() {
     return { label: `${startYear}-${startYear + 1}`, startDate: `${startYear}-04-01` };
   })();
   const [activeTab, setActiveTab] = useState('trial-balance');
+  const [reportFiscalYear, setReportFiscalYear] = useState(fy.label);
+  const [reportMonth, setReportMonth] = useState('ALL');
+  const [reportFromDate, setReportFromDate] = useState('');
+  const [reportToDate, setReportToDate] = useState('');
+  const [showZeroBalance, setShowZeroBalance] = useState(false);
+  const [trialBalanceSearchTerm, setTrialBalanceSearchTerm] = useState('');
+  const [trialBalanceCategory, setTrialBalanceCategory] = useState('ALL');
+  const [balanceSheetCategory, setBalanceSheetCategory] = useState('ALL');
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
   const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
+  const [ledgerCategory, setLedgerCategory] = useState('ALL');
   const [groupSearchTerm, setGroupSearchTerm] = useState('');
   const ledgerStatementFileRef = React.useRef<HTMLInputElement>(null);
   const [parsedLedgerRows, setParsedLedgerRows] = useState<Array<{ date: string; voucherNo: string; particulars: string; debit: number; credit: number; reference?: string }>>([]);
   const [ledgerImportFileName, setLedgerImportFileName] = useState('');
+
+  const reportFiscalYearOptions = useMemo(() => {
+    const currentStartYear = Number(fy.label.slice(0, 4));
+    return [
+      { value: 'ALL', label: 'All financial years' },
+      ...Array.from({ length: 8 }, (_, index) => {
+        const startYear = currentStartYear - index;
+        return { value: `${startYear}-${startYear + 1}`, label: `FY ${startYear}-${String(startYear + 1).slice(-2)}` };
+      }),
+    ];
+  }, [fy.label]);
+  const reportPeriod = useMemo(() => {
+    const formatLocalDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const today = formatLocalDate(new Date());
+    const selectedStartYear = Number(reportFiscalYear.slice(0, 4));
+    let startDate = reportFiscalYear === 'ALL' ? '0001-01-01' : `${selectedStartYear}-04-01`;
+    let endDate = reportFiscalYear === 'ALL' ? today : `${selectedStartYear + 1}-03-31`;
+    if (reportFiscalYear !== 'ALL' && reportMonth !== 'ALL') {
+      const [yearText, monthText] = reportMonth.split('-');
+      const year = Number(yearText);
+      const month = Number(monthText);
+      startDate = `${yearText}-${monthText}-01`;
+      const monthEnd = formatLocalDate(new Date(year, month, 0));
+      endDate = monthEnd > today ? today : monthEnd;
+    } else if (endDate > today) {
+      endDate = today;
+    }
+    return {
+      startDate: reportFromDate || startDate,
+      endDate: reportToDate || endDate,
+      label: reportMonth !== 'ALL' ? reportMonth : reportFiscalYear,
+    };
+  }, [reportFiscalYear, reportMonth, reportFromDate, reportToDate]);
+  const reportMonthOptions = useMemo(() => {
+    if (reportFiscalYear === 'ALL') return [];
+    const startYear = Number(reportFiscalYear.slice(0, 4));
+    return Array.from({ length: 12 }, (_, index) => {
+      const month = (index + 3) % 12 + 1;
+      const year = month >= 4 ? startYear : startYear + 1;
+      const value = `${year}-${String(month).padStart(2, '0')}`;
+      return { value, label: new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) };
+    });
+  }, [reportFiscalYear]);
 
   useEffect(() => {
     setAccounts(getStoredAccounts());
@@ -129,23 +183,44 @@ export default function AccountsReportsPage() {
   // Trial Balance Calculations
   const trialBalanceRows = useMemo(() => {
     return accounts.map(acc => {
-      const balance = Number.isFinite(acc.currentBalance) ? acc.currentBalance : acc.openingBalance;
-      const signedLocalBalance = acc.balanceType === 'Dr' ? balance : -balance;
-      const serverMovement = serverJournalEntries.reduce((total, journal) => total + journal.lines.reduce((sum, line) => {
-        if (line.accountId !== acc.id) return sum;
-        return sum + line.debit - line.credit;
-      }, 0), 0);
-      const signedBalance = signedLocalBalance + serverMovement;
+      const openingSide = acc.openingBalanceType || acc.balanceType;
+      let signedBalance = (openingSide === 'Dr' ? 1 : -1) * Math.abs(acc.openingBalance || 0);
+      jvs.filter(voucher => (voucher.status === 'Posted' || voucher.status === 'Approved') && voucher.date <= reportPeriod.endDate)
+        .forEach(voucher => voucher.entries.filter(entry => entry.accountId === acc.id).forEach(entry => {
+          signedBalance += entry.debit - entry.credit;
+        }));
+      serverJournalEntries.filter(journal => journal.accountingDate <= reportPeriod.endDate).forEach(journal => {
+        journal.lines.filter(line => line.accountId === acc.id).forEach(line => {
+          signedBalance += line.debit - line.credit;
+        });
+      });
+      dayBook.filter(entry => entry.date <= reportPeriod.endDate).forEach(entry => {
+        const isDebit = entry.debitAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
+        const isCredit = entry.creditAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
+        if (isDebit) signedBalance += entry.amount;
+        if (isCredit) signedBalance -= entry.amount;
+      });
       return {
         ...acc,
         debit: Math.max(0, Number(signedBalance.toFixed(2))),
         credit: Math.max(0, Number((-signedBalance).toFixed(2))),
       };
     });
-  }, [accounts, serverJournalEntries]);
+  }, [accounts, dayBook, jvs, serverJournalEntries, reportPeriod.endDate]);
 
-  const totalTrialDebit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.debit, 0), [trialBalanceRows]);
-  const totalTrialCredit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.credit, 0), [trialBalanceRows]);
+  const filteredTrialBalanceRows = useMemo(() => {
+    const needle = trialBalanceSearchTerm.trim().toLocaleLowerCase();
+    return trialBalanceRows.filter((row) => {
+      const matchesSearch = !needle || `${row.code} ${row.name} ${row.punjabiName || ''} ${row.category}`.toLocaleLowerCase().includes(needle);
+      const matchesCategory = trialBalanceCategory === 'ALL' || row.category === trialBalanceCategory ||
+        (trialBalanceCategory === 'BANK_ACCOUNTS' && row.category === 'Asset' && row.subCategory.trim().toLowerCase() === 'bank accounts');
+      const isZero = Math.abs(row.debit) < 0.005 && Math.abs(row.credit) < 0.005;
+      return matchesSearch && matchesCategory && (showZeroBalance || !isZero);
+    });
+  }, [trialBalanceRows, trialBalanceSearchTerm, trialBalanceCategory, showZeroBalance]);
+
+  const filteredTrialDebit = useMemo(() => filteredTrialBalanceRows.reduce((sum, row) => sum + row.debit, 0), [filteredTrialBalanceRows]);
+  const filteredTrialCredit = useMemo(() => filteredTrialBalanceRows.reduce((sum, row) => sum + row.credit, 0), [filteredTrialBalanceRows]);
 
   const accountGroups = useMemo(() => {
     const groups = new Map<string, {
@@ -198,13 +273,14 @@ export default function AccountsReportsPage() {
 
   const filteredLedgerAccounts = useMemo(() => {
     const query = ledgerSearchTerm.trim().toLocaleLowerCase();
-    if (!query) return accounts;
     return accounts.filter(account =>
-      `${account.code} ${account.name} ${account.category} ${account.subCategory}`
+      (ledgerCategory === 'ALL' || account.category === ledgerCategory ||
+        (ledgerCategory === 'BANK_ACCOUNTS' && account.category === 'Asset' && account.subCategory.trim().toLowerCase() === 'bank accounts')) &&
+      (!query || `${account.code} ${account.name} ${account.category} ${account.subCategory}`
         .toLocaleLowerCase()
-        .includes(query)
+        .includes(query))
     );
-  }, [accounts, ledgerSearchTerm]);
+  }, [accounts, ledgerSearchTerm, ledgerCategory]);
 
   // Income & Expenditure Calculations
   const incomeHeads = useMemo(() => accounts.filter(a => a.category === 'Income'), [accounts]);
@@ -214,12 +290,23 @@ export default function AccountsReportsPage() {
   const netSurplus = totalIncome - totalExpense;
 
   // Balance Sheet Calculations
-  const assetHeads = useMemo(() => accounts.filter(a => a.category === 'Asset'), [accounts]);
-  const liabilityHeads = useMemo(() => accounts.filter(a => a.category === 'Liability'), [accounts]);
-  const equityHeads = useMemo(() => accounts.filter(a => a.category === 'Equity'), [accounts]);
-  const totalAssets = useMemo(() => assetHeads.reduce((s, a) => s + (a.currentBalance || 0), 0), [assetHeads]);
-  const totalLiabilities = useMemo(() => liabilityHeads.reduce((s, a) => s + (a.currentBalance || 0), 0), [liabilityHeads]);
-  const totalEquity = useMemo(() => equityHeads.reduce((s, a) => s + (a.currentBalance || 0), 0), [equityHeads]);
+  const periodAccounts = useMemo(() => trialBalanceRows.map((account) => ({
+    ...account,
+    currentBalance: Math.abs(account.debit - account.credit),
+    balanceType: account.debit >= account.credit ? 'Dr' as const : 'Cr' as const,
+  })), [trialBalanceRows]);
+  const assetHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Asset'), [periodAccounts]);
+  const liabilityHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Liability'), [periodAccounts]);
+  const equityHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Equity'), [periodAccounts]);
+  const filteredAssetHeads = useMemo(() => assetHeads.filter((account) =>
+    (balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Asset' || balanceSheetCategory === 'BANK_ACCOUNTS') &&
+    (balanceSheetCategory !== 'BANK_ACCOUNTS' || account.subCategory.trim().toLowerCase() === 'bank accounts')
+  ), [assetHeads, balanceSheetCategory]);
+  const filteredLiabilityHeads = useMemo(() => balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Liability' ? liabilityHeads : [], [liabilityHeads, balanceSheetCategory]);
+  const filteredEquityHeads = useMemo(() => balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity' ? equityHeads : [], [equityHeads, balanceSheetCategory]);
+  const filteredAssetsTotal = useMemo(() => filteredAssetHeads.reduce((sum, account) => sum + (account.currentBalance || 0), 0), [filteredAssetHeads]);
+  const filteredLiabilitiesTotal = useMemo(() => filteredLiabilityHeads.reduce((sum, account) => sum + (account.currentBalance || 0), 0), [filteredLiabilityHeads]);
+  const filteredEquityTotal = useMemo(() => filteredEquityHeads.reduce((sum, account) => sum + (account.currentBalance || 0), 0), [filteredEquityHeads]);
 
   // General Ledger Statement Drill-down
   const selectedAccount = useMemo(() => accounts.find(a => a.id === selectedLedgerAccountId), [accounts, selectedLedgerAccountId]);
@@ -230,19 +317,11 @@ export default function AccountsReportsPage() {
     const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
     const openingSide = selectedAccount.openingBalanceType || selectedAccount.balanceType;
     const signedOpening = openingSide === normalSide ? selectedAccount.openingBalance : -selectedAccount.openingBalance;
-    const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [{
-      date: fy.startDate,
-      vchNo: 'OP-BAL',
-      particulars: 'Opening Balance B/F',
-      debit: openingSide === 'Dr' ? selectedAccount.openingBalance : 0,
-      credit: openingSide === 'Cr' ? selectedAccount.openingBalance : 0,
-      balance: selectedAccount.openingBalance,
-      order: -1,
-    }];
+    const list: Array<{ date: string; vchNo: string; particulars: string; debit: number; credit: number; balance: number; order: number }> = [];
 
     // General Ledger is built from posted journal lines and legacy Day Book entries.
     // Only match Day Book names exactly to avoid accidental partial-name collisions.
-    jvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date >= fy.startDate).forEach(jv => {
+    jvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date <= reportPeriod.endDate).forEach(jv => {
       jv.entries.filter(entry => entry.accountId === selectedAccount.id).forEach(entry => {
         const signed = debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit;
         list.push({
@@ -258,7 +337,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    serverJournalEntries.filter(entry => entry.accountingDate >= fy.startDate).forEach(journal => {
+    serverJournalEntries.filter(entry => entry.accountingDate <= reportPeriod.endDate).forEach(journal => {
       journal.lines.filter(line => line.accountId === selectedAccount.id).forEach(line => {
         list.push({
           date: journal.accountingDate,
@@ -272,7 +351,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    dayBook.filter(entry => entry.date >= fy.startDate).forEach(entry => {
+    dayBook.filter(entry => entry.date <= reportPeriod.endDate).forEach(entry => {
       const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       if (!isDebit && !isCredit) return;
@@ -291,15 +370,32 @@ export default function AccountsReportsPage() {
 
     list.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || a.vchNo.localeCompare(b.vchNo));
     let running = signedOpening;
-    return list.map((tx, index) => {
-      if (index > 0) running += tx.balance;
-      return {
+    const periodTransactions: Array<(typeof list)[number] & { balanceSide: 'Dr' | 'Cr' }> = [];
+    list.forEach((tx) => {
+      if (tx.date < reportPeriod.startDate) {
+        running += tx.balance;
+        return;
+      }
+      if (tx.date > reportPeriod.endDate) return;
+      running += tx.balance;
+      periodTransactions.push({
         ...tx,
         balance: Math.abs(running),
         balanceSide: running >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
-      };
+      });
     });
-  }, [selectedAccount, dayBook, jvs, serverJournalEntries, fy.startDate]);
+    const openingRow = {
+      date: reportPeriod.startDate,
+      vchNo: 'OP-BAL',
+      particulars: 'Opening Balance B/F',
+      debit: running >= 0 ? Math.abs(running) : 0,
+      credit: running < 0 ? Math.abs(running) : 0,
+      balance: Math.abs(running),
+      balanceSide: running >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      order: -1,
+    };
+    return [openingRow, ...periodTransactions];
+  }, [selectedAccount, dayBook, jvs, serverJournalEntries, reportPeriod.startDate, reportPeriod.endDate]);
 
   const parseLedgerStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -407,7 +503,7 @@ export default function AccountsReportsPage() {
 
   const resolvedBranchName = resolvedBranch.name;
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
       if (activeTab === 'trial-balance') {
         const columns: ReportColumn[] = [
@@ -419,7 +515,7 @@ export default function AccountsReportsPage() {
           { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency' },
         ];
 
-        const rows = trialBalanceRows.map(r => ({
+        const rows = filteredTrialBalanceRows.map(r => ({
           code: r.code,
           name: r.name,
           category: r.category,
@@ -428,23 +524,25 @@ export default function AccountsReportsPage() {
           credit: r.credit || 0,
         }));
 
-        const isBalanced = Math.abs(totalTrialDebit - totalTrialCredit) < 0.01;
+        const isBalanced = Math.abs(filteredTrialDebit - filteredTrialCredit) < 0.01;
 
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
-            subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
+            reportTemplateId: 'accounting_trial_balance',
+            subtitle: `Institutional General Ledger Balance Summary | ${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
-            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${fy.label}&debit=${totalTrialDebit}&credit=${totalTrialCredit}`,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&period=${reportPeriod.label}&debit=${filteredTrialDebit}&credit=${filteredTrialCredit}`,
             kpis: [
-              { label: 'Total Accounts', value: trialBalanceRows.length, color: 'blue' },
-              { label: 'Total Debit', value: totalTrialDebit, color: 'blue', rawNumber: totalTrialDebit },
-              { label: 'Total Credit', value: totalTrialCredit, color: 'amber', rawNumber: totalTrialCredit },
-              { label: 'Ledger Audit Status', value: isBalanced ? 'Balanced (ਨਿਰਪੱਖ)' : 'Unbalanced', color: isBalanced ? 'emerald' : 'rose' },
+              { label: 'Total Accounts', value: filteredTrialBalanceRows.length, color: 'blue' },
+              { label: 'Total Debit', value: filteredTrialDebit, color: 'blue', rawNumber: filteredTrialDebit },
+              { label: 'Total Credit', value: filteredTrialCredit, color: 'amber', rawNumber: filteredTrialCredit },
+              { label: 'Filtered Selection Check', value: isBalanced ? 'Selected rows balance' : 'Filtered subset', color: isBalanced ? 'emerald' : 'blue' },
             ],
             signatories: [
               { title: 'Bursar / Cashier', designation: 'General Accounts' },
@@ -460,15 +558,15 @@ export default function AccountsReportsPage() {
               name: 'GRAND TOTAL',
               category: '',
               subCategory: '',
-              debit: totalTrialDebit,
-              credit: totalTrialCredit,
+              debit: filteredTrialDebit,
+              credit: filteredTrialCredit,
             },
           },
-          filename: `Trial_Balance_${fy.label.replace(/-/g, '_')}`,
+          filename: `Trial_Balance_${reportPeriod.startDate.replace(/-/g, '')}_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
-        downloadExcelReport(payload);
+        await exportExcel(payload);
         toast({ title: 'Excel Downloaded', description: 'Trial Balance exported to formatted Excel.' });
       } else if (activeTab === 'balance-sheet') {
         const columns: ReportColumn[] = [
@@ -480,28 +578,30 @@ export default function AccountsReportsPage() {
         ];
 
         const rows = [
-          ...assetHeads.map(a => ['ASSET', a.code, a.name, a.subCategory || 'Ungrouped', a.currentBalance || 0]),
-          ['SUBTOTAL', '', 'Total Assets', '', totalAssets],
-          ...liabilityHeads.map(l => ['LIABILITY', l.code, l.name, l.subCategory || 'Ungrouped', l.currentBalance || 0]),
-          ['SUBTOTAL', '', 'Total Liabilities', '', totalLiabilities],
-          ...equityHeads.map(e => ['EQUITY', e.code, e.name, e.subCategory || 'Ungrouped', e.currentBalance || 0]),
-          ['SUBTOTAL', '', 'Total Capital & Reserves', '', totalEquity],
+          ...filteredAssetHeads.map(a => ['ASSET', a.code, a.name, a.subCategory || 'Ungrouped', a.currentBalance || 0]),
+          ...(filteredAssetHeads.length ? [['SUBTOTAL', '', balanceSheetCategory === 'BANK_ACCOUNTS' ? 'Total Bank Accounts' : 'Total Assets', '', filteredAssetsTotal]] : []),
+          ...filteredLiabilityHeads.map(l => ['LIABILITY', l.code, l.name, l.subCategory || 'Ungrouped', l.currentBalance || 0]),
+          ...(filteredLiabilityHeads.length ? [['SUBTOTAL', '', 'Total Liabilities', '', filteredLiabilitiesTotal]] : []),
+          ...filteredEquityHeads.map(e => ['EQUITY', e.code, e.name, e.subCategory || 'Ungrouped', e.currentBalance || 0]),
+          ...(filteredEquityHeads.length ? [['SUBTOTAL', '', 'Total Capital & Reserves', '', filteredEquityTotal]] : []),
         ];
 
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
-            subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
+            reportTemplateId: 'accounting_balance_sheet',
+            subtitle: `Statement of Financial Position | As of ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `As of ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
-            qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${totalAssets}&liabilities=${totalLiabilities}`,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${filteredAssetsTotal}&liabilities=${filteredLiabilitiesTotal}`,
             kpis: [
-              { label: 'Total Assets', value: totalAssets, color: 'blue', rawNumber: totalAssets },
-              { label: 'Total Liabilities', value: totalLiabilities, color: 'amber', rawNumber: totalLiabilities },
-              { label: 'Total Capital & Equity', value: totalEquity, color: 'emerald', rawNumber: totalEquity },
+              { label: 'Total Assets', value: filteredAssetsTotal, color: 'blue', rawNumber: filteredAssetsTotal },
+              { label: 'Total Liabilities', value: filteredLiabilitiesTotal, color: 'amber', rawNumber: filteredLiabilitiesTotal },
+              { label: 'Total Capital & Equity', value: filteredEquityTotal, color: 'emerald', rawNumber: filteredEquityTotal },
             ],
             signatories: [
               { title: 'Bursar / Cashier', designation: 'General Accounts' },
@@ -513,11 +613,11 @@ export default function AccountsReportsPage() {
             columns,
             rows,
           },
-          filename: `Balance_Sheet_${fy.label.replace(/-/g, '_')}`,
+          filename: `Balance_Sheet_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
-        downloadExcelReport(payload);
+        await exportExcel(payload);
         toast({ title: 'Excel Downloaded', description: 'Balance Sheet exported to formatted Excel.' });
       } else if (activeTab === 'ledger-statement' && selectedAccount) {
         const columns: ReportColumn[] = [
@@ -538,10 +638,12 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            reportTemplateId: 'accounting_general_ledger',
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
             qrPayload: `https://sgpc-ledger.web.app/verify?type=GL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&acc=${encodeURIComponent(selectedAccount.code)}&bal=${closingBal}`,
@@ -574,7 +676,7 @@ export default function AccountsReportsPage() {
           orientation: 'landscape',
         };
 
-        downloadExcelReport(payload);
+        await exportExcel(payload);
         toast({ title: 'Excel Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
     } catch (err: any) {
@@ -594,7 +696,7 @@ export default function AccountsReportsPage() {
           { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency', width: 25 },
         ];
 
-        const rows = trialBalanceRows.map(r => ({
+        const rows = filteredTrialBalanceRows.map(r => ({
           code: r.code,
           name: r.name,
           category: r.category,
@@ -603,23 +705,25 @@ export default function AccountsReportsPage() {
           credit: r.credit || 0,
         }));
 
-        const isBalanced = Math.abs(totalTrialDebit - totalTrialCredit) < 0.01;
+        const isBalanced = Math.abs(filteredTrialDebit - filteredTrialCredit) < 0.01;
 
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
-            subtitle: `Institutional General Ledger Balance Summary | Session: FY ${fy.label}`,
+            reportTemplateId: 'accounting_trial_balance',
+            subtitle: `Institutional General Ledger Balance Summary | ${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
-            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${fy.label}&debit=${totalTrialDebit}&credit=${totalTrialCredit}`,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=TB_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&period=${reportPeriod.label}&debit=${filteredTrialDebit}&credit=${filteredTrialCredit}`,
             kpis: [
-              { label: 'Total Heads', value: trialBalanceRows.length, color: 'blue' },
-              { label: 'Total Debit', value: totalTrialDebit, color: 'blue', rawNumber: totalTrialDebit },
-              { label: 'Total Credit', value: totalTrialCredit, color: 'amber', rawNumber: totalTrialCredit },
-              { label: 'Audit Status', value: isBalanced ? 'Balanced (ਨਿਰਪੱਖ)' : 'Unbalanced', color: isBalanced ? 'emerald' : 'rose' },
+              { label: 'Total Heads', value: filteredTrialBalanceRows.length, color: 'blue' },
+              { label: 'Total Debit', value: filteredTrialDebit, color: 'blue', rawNumber: filteredTrialDebit },
+              { label: 'Total Credit', value: filteredTrialCredit, color: 'amber', rawNumber: filteredTrialCredit },
+              { label: 'Filtered Selection Check', value: isBalanced ? 'Selected rows balance' : 'Filtered subset', color: isBalanced ? 'emerald' : 'blue' },
             ],
             signatories: [
               { title: 'Bursar / Cashier', designation: 'General Accounts' },
@@ -635,15 +739,15 @@ export default function AccountsReportsPage() {
               name: 'GRAND TOTAL',
               category: '',
               subCategory: '',
-              debit: totalTrialDebit,
-              credit: totalTrialCredit,
+              debit: filteredTrialDebit,
+              credit: filteredTrialCredit,
             },
           },
-          filename: `Trial_Balance_${fy.label.replace(/-/g, '_')}`,
+          filename: `Trial_Balance_${reportPeriod.startDate.replace(/-/g, '')}_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
-        await downloadPdfReport(payload);
+        await exportPdf(payload);
         toast({ title: 'PDF Downloaded', description: 'Trial Balance exported to official PDF.' });
       } else if (activeTab === 'balance-sheet') {
         const columns: ReportColumn[] = [
@@ -655,28 +759,30 @@ export default function AccountsReportsPage() {
         ];
 
         const rows = [
-          ...assetHeads.map(a => ['ASSET', a.code, a.name, a.subCategory || 'Ungrouped', a.currentBalance || 0]),
-          ['SUBTOTAL', '', 'Total Assets', '', totalAssets],
-          ...liabilityHeads.map(l => ['LIABILITY', l.code, l.name, l.subCategory || 'Ungrouped', l.currentBalance || 0]),
-          ['SUBTOTAL', '', 'Total Liabilities', '', totalLiabilities],
-          ...equityHeads.map(e => ['EQUITY', e.code, e.name, e.subCategory || 'Ungrouped', e.currentBalance || 0]),
-          ['SUBTOTAL', '', 'Total Capital & Reserves', '', totalEquity],
+          ...filteredAssetHeads.map(a => ['ASSET', a.code, a.name, a.subCategory || 'Ungrouped', a.currentBalance || 0]),
+          ...(filteredAssetHeads.length ? [['SUBTOTAL', '', balanceSheetCategory === 'BANK_ACCOUNTS' ? 'Total Bank Accounts' : 'Total Assets', '', filteredAssetsTotal]] : []),
+          ...filteredLiabilityHeads.map(l => ['LIABILITY', l.code, l.name, l.subCategory || 'Ungrouped', l.currentBalance || 0]),
+          ...(filteredLiabilityHeads.length ? [['SUBTOTAL', '', 'Total Liabilities', '', filteredLiabilitiesTotal]] : []),
+          ...filteredEquityHeads.map(e => ['EQUITY', e.code, e.name, e.subCategory || 'Ungrouped', e.currentBalance || 0]),
+          ...(filteredEquityHeads.length ? [['SUBTOTAL', '', 'Total Capital & Reserves', '', filteredEquityTotal]] : []),
         ];
 
         const payload: UniversalReportPayload = {
           metadata: {
             title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
-            subtitle: `Statement of Financial Position | As of ${new Date().toLocaleDateString('en-IN')}`,
+            reportTemplateId: 'accounting_balance_sheet',
+            subtitle: `Statement of Financial Position | As of ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `As of ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
-            qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${totalAssets}&liabilities=${totalLiabilities}`,
+            qrPayload: `https://sgpc-ledger.web.app/verify?type=BS_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&assets=${filteredAssetsTotal}&liabilities=${filteredLiabilitiesTotal}`,
             kpis: [
-              { label: 'Total Assets', value: totalAssets, color: 'blue', rawNumber: totalAssets },
-              { label: 'Total Liabilities', value: totalLiabilities, color: 'amber', rawNumber: totalLiabilities },
-              { label: 'Capital & Equity', value: totalEquity, color: 'emerald', rawNumber: totalEquity },
+              { label: 'Total Assets', value: filteredAssetsTotal, color: 'blue', rawNumber: filteredAssetsTotal },
+              { label: 'Total Liabilities', value: filteredLiabilitiesTotal, color: 'amber', rawNumber: filteredLiabilitiesTotal },
+              { label: 'Capital & Equity', value: filteredEquityTotal, color: 'emerald', rawNumber: filteredEquityTotal },
             ],
             signatories: [
               { title: 'Bursar / Cashier', designation: 'General Accounts' },
@@ -688,11 +794,11 @@ export default function AccountsReportsPage() {
             columns,
             rows,
           },
-          filename: `Balance_Sheet_${fy.label.replace(/-/g, '_')}`,
+          filename: `Balance_Sheet_${reportPeriod.endDate.replace(/-/g, '')}`,
           orientation: 'portrait',
         };
 
-        await downloadPdfReport(payload);
+        await exportPdf(payload);
         toast({ title: 'PDF Downloaded', description: 'Balance Sheet exported to official PDF.' });
       } else if (activeTab === 'ledger-statement' && selectedAccount) {
         const columns: ReportColumn[] = [
@@ -713,10 +819,12 @@ export default function AccountsReportsPage() {
         const payload: UniversalReportPayload = {
           metadata: {
             title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            reportTemplateId: 'accounting_general_ledger',
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,
-            sessionOrPeriod: `FY ${fy.label}`,
+            sessionOrPeriod: reportPeriod.label,
+            dateRange: `${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             generatedDate: new Date().toLocaleDateString('en-IN'),
             includeQrCode: true,
             qrPayload: `https://sgpc-ledger.web.app/verify?type=GL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&acc=${encodeURIComponent(selectedAccount.code)}&bal=${closingBal}`,
@@ -749,7 +857,7 @@ export default function AccountsReportsPage() {
           orientation: 'landscape',
         };
 
-        await downloadPdfReport(payload);
+        await exportPdf(payload);
         toast({ title: 'PDF Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
     } catch (err: any) {
@@ -782,6 +890,12 @@ export default function AccountsReportsPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Button asChild variant="outline" size="sm" className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm">
+            <Link href="/dashboard/accounts"><Building2 className="h-3.5 w-3.5 mr-2" /> Accounts Management</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm">
+            <Link href="/dashboard/banking?tab=accounts"><Building2 className="h-3.5 w-3.5 mr-2 text-blue-600" /> Bank Accounts</Link>
+          </Button>
           {activeTab !== 'income-expenditure' && (
             <>
               <Button
@@ -813,6 +927,36 @@ export default function AccountsReportsPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-white p-4 shadow-sm">
+        <div className="space-y-1">
+          <Label className="text-[10px] font-bold uppercase">Financial Year</Label>
+          <Select value={reportFiscalYear} onValueChange={(value) => { setReportFiscalYear(value); setReportMonth('ALL'); }}>
+            <SelectTrigger className="h-9 w-[175px] rounded-xl text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>{reportFiscalYearOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[10px] font-bold uppercase">Month</Label>
+          <Select value={reportMonth} onValueChange={setReportMonth} disabled={reportFiscalYear === 'ALL'}>
+            <SelectTrigger className="h-9 w-[175px] rounded-xl text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All months</SelectItem>
+              {reportMonthOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="accounts-report-from" className="text-[10px] font-bold uppercase">From Date</Label>
+          <Input id="accounts-report-from" type="date" value={reportFromDate} onChange={(event) => setReportFromDate(event.target.value)} className="h-9 w-[160px] rounded-xl text-xs" />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="accounts-report-to" className="text-[10px] font-bold uppercase">To Date</Label>
+          <Input id="accounts-report-to" type="date" value={reportToDate} onChange={(event) => setReportToDate(event.target.value)} className="h-9 w-[160px] rounded-xl text-xs" />
+        </div>
+        {(reportFromDate || reportToDate) && <Button size="sm" variant="ghost" className="h-9 rounded-xl" onClick={() => { setReportFromDate(''); setReportToDate(''); }}>Clear Dates</Button>}
+        <Badge variant="outline" className="ml-auto h-8 rounded-lg px-3 text-xs">Period: {reportPeriod.startDate} to {reportPeriod.endDate}</Badge>
+      </div>
+
       {/* TABS CONTROLLER */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
         <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-12 w-full md:w-auto flex flex-wrap">
@@ -837,7 +981,7 @@ export default function AccountsReportsPage() {
             <CardHeader className="p-4 md:p-6 pb-2 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-lg font-black uppercase">
-                  Trial Balance for Fiscal Year {fy.label}
+                  Trial Balance as of {reportPeriod.endDate}
                 </CardTitle>
                 <CardDescription className="text-xs font-medium">
                   Audited Trial Balance verifying Double-Entry Equilibrium (Debit = Credit).
@@ -847,13 +991,13 @@ export default function AccountsReportsPage() {
               <div className="flex items-center gap-2">
                 <Badge
                   variant="outline"
-                  className={Math.abs(totalTrialDebit - totalTrialCredit) < 0.05
+                  className={Math.abs(filteredTrialDebit - filteredTrialCredit) < 0.05
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300 text-xs font-black uppercase px-3 py-1'
                     : 'bg-rose-50 text-rose-800 border-rose-300 text-xs font-black uppercase px-3 py-1'}
                 >
-                  {Math.abs(totalTrialDebit - totalTrialCredit) < 0.05
-                    ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Books Reconciled</>
-                    : <>Variance: {currencyFormatter.format(Math.abs(totalTrialDebit - totalTrialCredit))}</>}
+                  {Math.abs(filteredTrialDebit - filteredTrialCredit) < 0.05
+                    ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Filtered totals balance</>
+                    : <>Filtered Dr/Cr difference: {currencyFormatter.format(Math.abs(filteredTrialDebit - filteredTrialCredit))}</>}
                 </Badge>
               </div>
             </CardHeader>
@@ -878,6 +1022,32 @@ export default function AccountsReportsPage() {
                   <p className="text-xs text-amber-700">Unmatched counterpart accounts are marked “Review Required.” Imported vouchers remain Draft and must be checked before posting.</p>
                 </div>}
               </div>
+              <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="relative w-full md:max-w-md">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input aria-label="Search trial balance accounts" value={trialBalanceSearchTerm} onChange={(event) => setTrialBalanceSearchTerm(event.target.value)} placeholder="Filter by account name, code, or category…" className="h-10 rounded-xl pl-9 text-xs" />
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Select value={trialBalanceCategory} onValueChange={setTrialBalanceCategory}>
+                    <SelectTrigger className="h-9 w-[155px] rounded-xl text-xs" aria-label="Filter trial balance by account category">
+                      <SelectValue placeholder="All categories" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All categories</SelectItem>
+                      <SelectItem value="Asset">Assets</SelectItem>
+                      <SelectItem value="BANK_ACCOUNTS">Bank Accounts</SelectItem>
+                      <SelectItem value="Liability">Liabilities</SelectItem>
+                      <SelectItem value="Income">Income</SelectItem>
+                      <SelectItem value="Expense">Expenses</SelectItem>
+                      <SelectItem value="Equity">Equity</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-xs font-semibold">
+                    <input type="checkbox" checked={showZeroBalance} onChange={(event) => setShowZeroBalance(event.target.checked)} className="h-4 w-4 accent-slate-900" /> Show zero-balance accounts
+                  </label>
+                  <Badge variant="outline" className="text-xs">Showing {filteredTrialBalanceRows.length} / {trialBalanceRows.length}</Badge>
+                </div>
+              </div>
               <div className="rounded-xl border overflow-hidden">
                 <Table>
                   <TableHeader className="bg-slate-50">
@@ -890,7 +1060,7 @@ export default function AccountsReportsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {trialBalanceRows.map(row => (
+                    {filteredTrialBalanceRows.map(row => (
                       <TableRow key={row.id} className="hover:bg-slate-50/70 transition-colors">
                         <TableCell className="font-mono font-black text-xs text-slate-800">{row.code}</TableCell>
                         <TableCell>
@@ -921,10 +1091,10 @@ export default function AccountsReportsPage() {
                         Grand Total Balance
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm text-emerald-800">
-                        {currencyFormatter.format(totalTrialDebit)}
+                        {currencyFormatter.format(filteredTrialDebit)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm text-emerald-800">
-                        {currencyFormatter.format(totalTrialCredit)}
+                        {currencyFormatter.format(filteredTrialCredit)}
                       </TableCell>
                     </TableRow>
                   </TableFooter>
@@ -941,13 +1111,28 @@ export default function AccountsReportsPage() {
 
         {/* TAB 3: BALANCE SHEET */}
         <TabsContent value="balance-sheet" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-3">
+            <div className="text-xs font-bold text-muted-foreground">Filter balance sheet accounts</div>
+            <Select value={balanceSheetCategory} onValueChange={setBalanceSheetCategory}>
+              <SelectTrigger className="h-9 w-[190px] rounded-xl text-xs" aria-label="Filter balance sheet by account category">
+                <SelectValue placeholder="All categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All categories</SelectItem>
+                <SelectItem value="Asset">Assets</SelectItem>
+                <SelectItem value="BANK_ACCOUNTS">Bank Accounts</SelectItem>
+                <SelectItem value="Liability">Liabilities</SelectItem>
+                <SelectItem value="Equity">Equity</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* LIABILITIES & CAPITAL */}
             <Card className="rounded-2xl border-slate-200 shadow-sm">
               <CardHeader className="bg-slate-50 p-4 border-b">
                 <CardTitle className="text-sm font-black uppercase text-slate-800 flex items-center justify-between">
                   <span>Liabilities & Capital Funds</span>
-                  <span>{currencyFormatter.format(totalLiabilities + totalEquity + netSurplus)}</span>
+                  <span>{currencyFormatter.format(filteredLiabilitiesTotal + filteredEquityTotal + ((balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity') ? netSurplus : 0))}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -956,7 +1141,7 @@ export default function AccountsReportsPage() {
                     <TableRow className="bg-slate-50/60 font-bold text-xs">
                       <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Capital & Corpus Funds</TableCell>
                     </TableRow>
-                    {equityHeads.map(e => (
+                    {filteredEquityHeads.map(e => (
                       <TableRow key={e.id}>
                         <TableCell className="text-xs font-bold text-slate-900">{e.name}</TableCell>
                         <TableCell className="text-right font-mono font-bold text-xs">
@@ -964,17 +1149,17 @@ export default function AccountsReportsPage() {
                         </TableCell>
                       </TableRow>
                     ))}
-                    <TableRow>
+                    {(balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity') && <TableRow>
                       <TableCell className="text-xs font-bold text-emerald-700">Add: Current Year Surplus</TableCell>
                       <TableCell className="text-right font-mono font-bold text-xs text-emerald-700">
                         {currencyFormatter.format(netSurplus)}
                       </TableCell>
-                    </TableRow>
+                    </TableRow>}
 
                     <TableRow className="bg-slate-50/60 font-bold text-xs">
                       <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Current Liabilities & Creditors</TableCell>
                     </TableRow>
-                    {liabilityHeads.map(l => (
+                    {filteredLiabilityHeads.map(l => (
                       <TableRow key={l.id}>
                         <TableCell className="text-xs font-bold text-slate-900">{l.name}</TableCell>
                         <TableCell className="text-right font-mono font-bold text-xs">
@@ -992,7 +1177,7 @@ export default function AccountsReportsPage() {
               <CardHeader className="bg-slate-50 p-4 border-b">
                 <CardTitle className="text-sm font-black uppercase text-slate-800 flex items-center justify-between">
                   <span>Assets & Properties</span>
-                  <span>{currencyFormatter.format(totalAssets)}</span>
+                  <span>{currencyFormatter.format(filteredAssetsTotal)}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -1001,7 +1186,7 @@ export default function AccountsReportsPage() {
                     <TableRow className="bg-slate-50/60 font-bold text-xs">
                       <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Fixed Assets & Land</TableCell>
                     </TableRow>
-                    {assetHeads.filter(a => a.subCategory.includes('Fixed')).map(a => (
+                    {filteredAssetHeads.filter(a => a.subCategory.includes('Fixed')).map(a => (
                       <TableRow key={a.id}>
                         <TableCell className="text-xs font-bold text-slate-900">{a.name}</TableCell>
                         <TableCell className="text-right font-mono font-bold text-xs">
@@ -1013,7 +1198,7 @@ export default function AccountsReportsPage() {
                     <TableRow className="bg-slate-50/60 font-bold text-xs">
                       <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Current Assets, Bank & Cash</TableCell>
                     </TableRow>
-                    {assetHeads.filter(a => !a.subCategory.includes('Fixed')).map(a => (
+                    {filteredAssetHeads.filter(a => !a.subCategory.includes('Fixed')).map(a => (
                       <TableRow key={a.id}>
                         <TableCell className="text-xs font-bold text-slate-900">{a.name}</TableCell>
                         <TableCell className="text-right font-mono font-bold text-xs">
@@ -1045,6 +1230,25 @@ export default function AccountsReportsPage() {
                       className="h-10 rounded-xl pl-9 text-xs"
                     />
                   </div>
+                  <Select value={ledgerCategory} onValueChange={(category) => {
+                    setLedgerCategory(category);
+                    const nextAccount = accounts.find((account) => category === 'ALL' || account.category === category ||
+                      (category === 'BANK_ACCOUNTS' && account.category === 'Asset' && account.subCategory.trim().toLowerCase() === 'bank accounts'));
+                    if (nextAccount) setSelectedLedgerAccountId(nextAccount.id);
+                  }}>
+                    <SelectTrigger className="mb-2 h-9 rounded-xl text-xs" aria-label="Filter ledger accounts by category">
+                      <SelectValue placeholder="All account categories" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All account categories</SelectItem>
+                      <SelectItem value="Asset">Assets</SelectItem>
+                      <SelectItem value="BANK_ACCOUNTS">Bank Accounts</SelectItem>
+                      <SelectItem value="Liability">Liabilities</SelectItem>
+                      <SelectItem value="Income">Income</SelectItem>
+                      <SelectItem value="Expense">Expenses</SelectItem>
+                      <SelectItem value="Equity">Equity</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <Select value={selectedLedgerAccountId} onValueChange={setSelectedLedgerAccountId}>
                     <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
                       <SelectValue />

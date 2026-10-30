@@ -16,6 +16,21 @@ import {
   sanitizeReportFilename,
 } from './report-formatters';
 
+/**
+ * jsPDF's built-in Helvetica font does not contain Punjabi/other complex-script glyphs.
+ * Strip unsupported glyphs before drawing so headings show clean English text rather
+ * than replacement characters or random-looking symbols.
+ */
+function safePdfText(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/[\t\r\n]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function hexToRgb(hex: string, fallback: [number, number, number] = [30, 58, 138]): [number, number, number] {
   const clean = String(hex || '').replace('#', '').trim();
   const normalized = clean.length === 3 ? clean.split('').map((part) => part + part).join('') : clean;
@@ -56,8 +71,8 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   // Generate unique document tracking ID
   const docId = metadata.documentRef || uuidv4();
   const dateStr = metadata.generatedDate || format(new Date(), 'dd-MMM-yyyy HH:mm:ss');
-  const institutionName = custom?.schoolName || metadata.branchName || REPORT_THEME.institution.fullName;
-  const branchName = (metadata.branchName || custom?.schoolName || 'School').toUpperCase();
+  const institutionName = safePdfText(custom?.schoolName || metadata.branchName || REPORT_THEME.institution.fullName);
+  const branchName = safePdfText(metadata.branchName || custom?.schoolName || 'School').toUpperCase();
 
   // 1. Generate QR Code
   let qrDataUrl: string | null = null;
@@ -104,14 +119,14 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   doc.setTextColor(...REPORT_THEME.colors.headerSubtitle);
   doc.setFont('helvetica', 'normal');
   const subtext = [
-    metadata.title.toUpperCase(),
-    custom?.showReportingPeriod === false ? null : metadata.sessionOrPeriod ? `PERIOD: ${metadata.sessionOrPeriod}` : null,
-    metadata.status ? `STATUS: [${metadata.status.toUpperCase()}]` : null,
+    safePdfText(metadata.title).toUpperCase(),
+    custom?.showReportingPeriod === false ? null : metadata.sessionOrPeriod ? `PERIOD: ${safePdfText(metadata.sessionOrPeriod)}` : null,
+    metadata.status ? `STATUS: [${safePdfText(metadata.status).toUpperCase()}]` : null,
   ]
     .filter(Boolean)
     .join('  |  ');
   if (custom?.showHeader !== false) {
-    const headerLine = [custom?.customHeaderText, custom?.address, custom?.phone, custom?.email].filter(Boolean).join(' | ');
+    const headerLine = safePdfText([custom?.customHeaderText, custom?.address, custom?.phone, custom?.email].filter(Boolean).join(' | '));
     doc.text(subtext, marginLeft, 56);
     if (headerLine) { doc.setFontSize(7.5); doc.text(doc.splitTextToSize(headerLine, printableWidth).slice(0, 2), marginLeft, 67); }
   }
@@ -136,13 +151,13 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   doc.setTextColor(...REPORT_THEME.colors.textPrimary);
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
-  doc.text(metadata.title.toUpperCase(), 40, currentY);
+  doc.text(safePdfText(metadata.title).toUpperCase(), 40, currentY);
 
   if (metadata.subtitle) {
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...REPORT_THEME.colors.textMuted);
-    doc.text(metadata.subtitle, 40, currentY + 12);
+    doc.text(safePdfText(metadata.subtitle), 40, currentY + 12);
     currentY += 14;
   }
   currentY += 12;
@@ -164,13 +179,13 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       doc.setFontSize(6.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(100, 116, 139);
-      doc.text(kpi.label.toUpperCase(), cardX + 6, currentY + 13);
+      doc.text(safePdfText(kpi.label).toUpperCase(), cardX + 6, currentY + 13);
 
       doc.setFontSize(10.5);
       const colorTuple =
         REPORT_THEME.kpiColors[kpi.color || 'blue'] || REPORT_THEME.kpiColors.blue;
       doc.setTextColor(colorTuple[0], colorTuple[1], colorTuple[2]);
-      doc.text(String(kpi.value).replace(/₹/g, 'Rs.'), cardX + 6, currentY + 28);
+      doc.text(safePdfText(String(kpi.value).replace(/₹/g, 'Rs.')), cardX + 6, currentY + 28);
     });
 
     currentY += cardHeight + 16;
@@ -178,7 +193,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
   // 4. Prepare Table Structure
   const headHeaders = tableData.columns.map((c) =>
-    c.header.replace(/₹/g, 'Rs.').toUpperCase()
+    safePdfText(c.header.replace(/₹/g, 'Rs.')).toUpperCase()
   );
   const columnStyles: Record<number, any> = {};
 
@@ -210,7 +225,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
         if (colDef?.type === 'date') {
           return formatReportDate(cell);
         }
-        return cell !== null && cell !== undefined ? String(cell) : '-';
+        return safePdfText(cell !== null && cell !== undefined ? String(cell) : '-');
       });
     }
 
@@ -223,7 +238,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       if (col.type === 'date') {
         return formatReportDate(val);
       }
-      return val !== null && val !== undefined ? String(val) : '-';
+      return safePdfText(val !== null && val !== undefined ? String(val) : '-');
     });
   });
 
@@ -237,19 +252,19 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
           if (colDef?.type === 'currency' && typeof cell === 'number') {
             return formatReportCurrency(cell, true);
           }
-          return cell !== null && cell !== undefined ? String(cell) : '';
+          return safePdfText(cell !== null && cell !== undefined ? String(cell) : '');
         })
       : tableData.columns.map((col, idx) => {
           if (idx === 0 && (!totalsObj || !totalsObj[col.id])) return 'GRAND TOTAL';
           const val = totalsObj?.[col.id];
           if (val === undefined || val === null || val === '') return '';
           if (col.type === 'currency') return formatReportCurrency(parseNumericValue(val), true);
-          return String(val);
+          return safePdfText(val);
         });
 
     bodyRows.push(
       totalRowCells.map((content) => ({
-        content,
+        content: safePdfText(content),
         styles: {
           fontStyle: 'bold',
           fillColor: hexToRgb(custom?.totalsBgColor || '#f1f5f9', REPORT_THEME.colors.totalRowBg),
@@ -294,7 +309,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     didDrawPage: (data: any) => {
       // Watermark if status is Draft or Unverified
       const watermark =
-        metadata.watermarkText ||
+        safePdfText(metadata.watermarkText) ||
         (metadata.status?.toLowerCase().includes('draft')
           ? 'DRAFT - PRELIMINARY ESTIMATE'
           : metadata.status?.toLowerCase().includes('pending')
@@ -307,7 +322,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(240, 240, 246);
         try {
-          doc.text(watermark, pageWidth / 2, pageHeight / 2, {
+          doc.text(safePdfText(watermark), pageWidth / 2, pageHeight / 2, {
             align: 'center',
             angle: 25,
           });
@@ -323,7 +338,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       if (custom?.showFooter !== false) {
         doc.setTextColor(...hexToRgb(custom?.tableBorderColor || '#94a3b8', [148, 163, 184]));
         const footerText = [custom?.customFooterText, custom?.confidentialityNotice].filter(Boolean).join(' | ');
-        if (footerText) doc.text(doc.splitTextToSize(footerText, printableWidth).slice(0, 1), marginLeft, pageHeight - 20);
+        if (footerText) doc.text(doc.splitTextToSize(safePdfText(footerText), printableWidth).slice(0, 1), marginLeft, pageHeight - 20);
         if (custom?.showPageNumber !== false) {
           const pageLabel = custom?.pageNumberFormat === 'X / Y' ? `${data.pageNumber} / ${doc.getNumberOfPages()}` : custom?.pageNumberFormat === 'Page X' ? `Page ${data.pageNumber}` : `Page ${data.pageNumber} of ${doc.getNumberOfPages()}`;
           doc.text(pageLabel, pageWidth - marginRight, pageHeight - 20, { align: 'right' });
@@ -350,13 +365,13 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       doc.setFontSize(7.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(71, 85, 105);
-      doc.text(sig.title, sigX + sigColWidth / 2, finalY + 28, { align: 'center' });
+      doc.text(safePdfText(sig.title), sigX + sigColWidth / 2, finalY + 28, { align: 'center' });
 
       if (sig.name) {
         doc.setFontSize(7);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(100, 116, 139);
-        doc.text(sig.name, sigX + sigColWidth / 2, finalY + 38, { align: 'center' });
+        doc.text(safePdfText(sig.name), sigX + sigColWidth / 2, finalY + 38, { align: 'center' });
       }
     });
   }

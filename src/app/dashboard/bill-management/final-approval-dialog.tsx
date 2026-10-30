@@ -106,6 +106,11 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
               </Badge>
             )}
           </div>
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Permanent physical audit key</p>
+            <p className="font-mono text-xl font-black tracking-[0.2em]">{po.physicalVerificationKey || 'Legacy request – no key'}</p>
+            <p className="text-xs text-muted-foreground">Write this same key on every page of the original bill and supporting papers. Physical audit is post-payment and does not delay this online approval.</p>
+          </div>
           <DialogDescription>
             {exceedsExecutiveThreshold
               ? `Total PO value is ₹${total.toLocaleString('en-IN')}, which exceeds ₹5,000 and requires Executive Secretariat authorization.`

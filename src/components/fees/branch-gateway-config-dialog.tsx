@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
+import { useAuth } from '@/firebase/provider';
 import type { BranchGatewayConfig } from '@/lib/types';
 
 interface BranchGatewayConfigDialogProps {
@@ -43,6 +44,7 @@ export function BranchGatewayConfigDialog({
   };
 
   const { bankDetails } = useData();
+  const auth = useAuth();
   const { toast } = useToast();
 
   const [loading, setLoading] = React.useState(false);
@@ -197,7 +199,10 @@ export function BranchGatewayConfigDialog({
 
       const res = await fetch('/api/banking/sgpc-gateway', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth?.currentUser?.getIdToken() || ''}`,
+        },
         body: JSON.stringify(payload),
       });
 

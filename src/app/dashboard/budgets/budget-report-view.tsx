@@ -8,7 +8,7 @@ import { BudgetDocument, BudgetHeadRow } from '@/types/budget-builder';
 import { exportBudgetToExcelFile } from '@/lib/budget-storage';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
-import { downloadPdfReport } from '@/lib/reporting';
+import { useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
 export type ReportLangMode = 'pa' | 'bilingual' | 'en';
@@ -19,6 +19,7 @@ interface BudgetReportViewProps {
 
 export function BudgetReportView({ budget }: BudgetReportViewProps) {
   const { toast } = useToast();
+  const { exportPdf } = useReportContext();
   const { isPunjabi, toGurmukhiDigits } = useLanguage();
 
   // Three-mode language support: Punjabi (Gurmukhi), Bilingual (SGPC standard), or English
@@ -206,6 +207,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       const payload: UniversalReportPayload = {
         metadata: {
           title: `ANNUAL BUDGET ESTIMATES & COMPARATIVE MATRIX (${budget.financialYear})`,
+            reportTemplateId: 'budget_allocation',
           subtitle: `ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ • Status: ${budget.status.toUpperCase()} | Budget ID: ${budget.budgetId}`,
           category: 'Institutional Budget & Finance',
           branchName: budget.institutionName || budget.budgetHead || 'SGPC Central Directorate',
@@ -229,7 +231,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         orientation: 'landscape',
       };
 
-      await downloadPdfReport(payload);
+      await exportPdf(payload);
       toast({
         title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'PDF Export Complete',
         description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Generated official Budget Report PDF.'

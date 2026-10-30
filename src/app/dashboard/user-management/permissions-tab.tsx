@@ -451,7 +451,7 @@ export function UserPermissionsSheet({
     if (['head_office', 'admin', 'administrator'].includes(targetPortalRole)) {
       return ['salary', 'leaves', 'finance', 'fees', 'procurement', 'inventory', 'communications', 'hr', 'fleet', 'academics'];
     }
-    if (['branch', 'branch_manager', 'branch_head'].includes(targetPortalRole)) {
+    if (['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(targetPortalRole)) {
       return ['salary', 'leaves', 'finance', 'fees', 'procurement', 'inventory', 'communications', 'hr', 'fleet', 'academics'];
     }
     if (targetPortalRole === 'principal') {
@@ -488,7 +488,7 @@ export function UserPermissionsSheet({
     if (['secretary_education', 'executive', 'assistant_director'].includes(targetPortalRole)) {
       return ['core', 'salary', 'leaves', 'finance', 'fees', 'bills', 'inventory', 'communications', 'hr', 'fleet', 'workflows', 'surveys'];
     }
-    if (['head_office', 'admin', 'administrator', 'branch', 'branch_manager', 'branch_head'].includes(targetPortalRole)) {
+    if (['head_office', 'admin', 'administrator', 'branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(targetPortalRole)) {
       return ['core', 'salary', 'leaves', 'finance', 'fees', 'bills', 'inventory', 'communications', 'hr', 'fleet', 'academics', 'workflows', 'surveys'];
     }
     if (targetPortalRole === 'principal') {
@@ -570,11 +570,11 @@ export function UserPermissionsSheet({
   const handleToggleGranular = (
     moduleId: string,
     subModuleId: string,
-    action: 'read' | 'write' | 'edit',
+    action: 'read' | 'write' | 'edit' | 'submit' | 'approve' | 'print',
     checked: boolean
   ) => {
     // Check if Admin branch ceiling allows this action
-    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true };
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
     if (checked && !bound[action]) {
       toast({
         variant: 'destructive',
@@ -587,18 +587,22 @@ export function UserPermissionsSheet({
     setLocalGranular((prev) => {
       const next = { ...prev };
       const mod = { ...(next[moduleId] || {}) };
-      const curSub = mod[subModuleId] || { read: false, write: false, edit: false };
+      const curSub = mod[subModuleId] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
 
       mod[subModuleId] = {
         ...curSub,
         [action]: checked,
       };
 
-      // If read is unchecked, uncheck write and edit
+      // Read is required for all other actions; Submit also requires Write.
       if (action === 'read' && !checked) {
         mod[subModuleId].write = false;
         mod[subModuleId].edit = false;
+        mod[subModuleId].submit = false;
+        mod[subModuleId].approve = false;
+        mod[subModuleId].print = false;
       }
+      if (action === 'write' && !checked) mod[subModuleId].submit = false;
 
       next[moduleId] = mod;
       return next;
@@ -608,7 +612,7 @@ export function UserPermissionsSheet({
   // Quick module-level toggles
   const handleToggleAllModuleAction = (
     moduleId: string,
-    action: 'read' | 'write' | 'edit',
+    action: 'read' | 'write' | 'edit' | 'submit' | 'approve' | 'print',
     enable: boolean
   ) => {
     setLocalGranular((prev) => {
@@ -618,9 +622,14 @@ export function UserPermissionsSheet({
 
       const mod = { ...(next[moduleId] || {}) };
       modDef.subModules.forEach((sub) => {
-        const bound = branchBoundary?.[moduleId]?.[sub.id] || { read: true, write: true, edit: true };
-        const allowed = enable ? bound[action] : false;
-        const cur = mod[sub.id] || { read: false, write: false, edit: false };
+        const bound = branchBoundary?.[moduleId]?.[sub.id] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
+        const cur = mod[sub.id] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
+        const prerequisitesMet = action === 'read' || action === 'write'
+          ? true
+          : action === 'submit'
+            ? cur.read && cur.write
+            : cur.read;
+        const allowed = enable ? Boolean(bound[action] && prerequisitesMet) : false;
 
         mod[sub.id] = {
           ...cur,
@@ -629,7 +638,11 @@ export function UserPermissionsSheet({
         if (action === 'read' && !enable) {
           mod[sub.id].write = false;
           mod[sub.id].edit = false;
+          mod[sub.id].submit = false;
+          mod[sub.id].approve = false;
+          mod[sub.id].print = false;
         }
+        if (action === 'write' && !enable) mod[sub.id].submit = false;
       });
       next[moduleId] = mod;
       return next;
@@ -910,6 +923,8 @@ export function UserPermissionsSheet({
                   <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50">Read = View Only</Badge>
                   <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50">Write = Create</Badge>
                   <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50">Edit = Update</Badge>
+                  <Badge variant="outline" className="border-violet-300 text-violet-700 bg-violet-50">Submit = Send</Badge>
+                  <Badge variant="outline" className="border-cyan-300 text-cyan-700 bg-cyan-50">Print = Export</Badge>
                 </div>
                 {!isTeacher && (
                   <span className="text-[10px] text-muted-foreground italic">
@@ -970,13 +985,29 @@ export function UserPermissionsSheet({
                           >
                             + Edit
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-1.5 font-bold hover:bg-slate-200"
+                            onClick={() => handleToggleAllModuleAction(mod.id, 'submit', true)}
+                          >
+                            + Submit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-1.5 font-bold hover:bg-slate-200"
+                            onClick={() => handleToggleAllModuleAction(mod.id, 'print', true)}
+                          >
+                            + Print
+                          </Button>
                         </div>
                       </div>
 
                       <div className="p-3 divide-y divide-slate-100">
                         {mod.subModules.map((sub) => {
-                          const cur = modPerms[sub.id] || { read: false, write: false, edit: false };
-                          const bound = modBound[sub.id] || { read: true, write: true, edit: true };
+                          const cur = modPerms[sub.id] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
+                          const bound = modBound[sub.id] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
 
                           return (
                             <div key={sub.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1014,6 +1045,22 @@ export function UserPermissionsSheet({
                                     onCheckedChange={(c) => handleToggleGranular(mod.id, sub.id, 'edit', Boolean(c))}
                                   />
                                   <span className="text-amber-700">Edit</span>
+                                </label>
+                                <label className={`flex items-center gap-1 text-[11px] font-bold cursor-pointer ${(!bound.submit || !cur.read || !cur.write) ? 'opacity-40' : ''}`}>
+                                  <Checkbox
+                                    checked={Boolean(cur.submit)}
+                                    disabled={!bound.submit || !cur.read || !cur.write || isSaving}
+                                    onCheckedChange={(c) => handleToggleGranular(mod.id, sub.id, 'submit', Boolean(c))}
+                                  />
+                                  <span className="text-violet-700">Submit</span>
+                                </label>
+                                <label className={`flex items-center gap-1 text-[11px] font-bold cursor-pointer ${(!bound.print || !cur.read) ? 'opacity-40' : ''}`}>
+                                  <Checkbox
+                                    checked={Boolean(cur.print)}
+                                    disabled={!bound.print || !cur.read || isSaving}
+                                    onCheckedChange={(c) => handleToggleGranular(mod.id, sub.id, 'print', Boolean(c))}
+                                  />
+                                  <span className="text-cyan-700">Print</span>
                                 </label>
                               </div>
                             </div>
@@ -1082,7 +1129,7 @@ export function UserPermissionsSheet({
                 <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-black">All Sidebar Slides</CardTitle>
-                    <CardDescription className="text-xs">Every slide registered in the system is listed here for branch staff permissions, including newer slides that were missing from the old permission screen.</CardDescription>
+                    <CardDescription className="text-xs">Set slide visibility and its Submit and Print permissions. These settings are saved per slide for this staff account.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {STAFF_SLIDE_FEATURES.map((feature) => {
@@ -1090,12 +1137,28 @@ export function UserPermissionsSheet({
                       const checked = Object.prototype.hasOwnProperty.call(localSlideOverrides, feature.id)
                         ? localSlideOverrides[feature.id] === true
                         : derived[feature.id] === true;
+                      const actionKey = (action: 'print' | 'submit') => `${feature.id}__${action}`;
                       return (
                         <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl border p-2.5">
-                          <div className="min-w-0"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
-                          <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
-                            setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
-                          }} />
+                          <div className="min-w-0 flex-1"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
+                          <div className="flex flex-wrap items-center justify-end gap-3">
+                            <label className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600">
+                              <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
+                                setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
+                              }} />
+                              Slide
+                            </label>
+                            {(['submit', 'print'] as const).map((action) => (
+                              <label key={action} className={`flex items-center gap-1.5 text-[10px] font-bold ${action === 'submit' ? 'text-violet-700' : 'text-cyan-700'}`}>
+                                <Switch
+                                  checked={localSlideOverrides[actionKey(action)] === true}
+                                  disabled={isSaving || !checked}
+                                  onCheckedChange={(enabled) => setLocalSlideOverrides((prev) => ({ ...prev, [actionKey(action)]: enabled }))}
+                                />
+                                {action === 'submit' ? 'Submit' : 'Print'}
+                              </label>
+                            ))}
+                          </div>
                         </div>
                       );
                     })}
@@ -1153,13 +1216,13 @@ export default function PermissionsTab() {
   const isAdminController = ['admin', 'administrator'].includes(normalizedCurrentRole);
   const isDeveloperController = Boolean(isSuperAdmin) ||
     ['superadmin', 'super_admin', 'developer'].includes(normalizedCurrentRole);
-  const isBranchController = ['branch', 'branch_manager', 'branch_head'].includes(normalizedCurrentRole);
+  const isBranchController = ['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal'].includes(normalizedCurrentRole);
   const portalForRole = (role?: string) => {
     const normalized = normalizePortalRole(role);
     if (['executive', 'secretary_education'].includes(normalized)) return 'secretary_education';
     if (normalized === 'assistant_director') return 'assistant_director';
     if (normalized === 'head_office') return 'head_office';
-    if (['branch', 'branch_manager', 'branch_head'].includes(normalized)) return 'branch';
+    if (['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(normalized)) return 'branch';
     if (normalized === 'principal') return 'principal';
     if (normalized === 'student') return 'student';
     if (['user', 'staff', 'teacher', 'accountant'].includes(normalized)) return 'staff';

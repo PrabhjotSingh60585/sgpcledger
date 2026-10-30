@@ -24,7 +24,14 @@ export async function GET(request: Request) {
     if (!snap.empty) {
       const allAccounts: any[] = [];
       snap.forEach(d => {
-        allAccounts.push({ id: d.id, ...d.data() });
+        const account = { id: d.id, ...d.data() } as any;
+        // Explicitly exclude FDR and daily-expense accounts. Preserve legacy receiving
+        // accounts without a purpose classification until an administrator classifies them.
+        const purpose = String(account.accountPurpose || '').toLowerCase();
+        const isEligiblePurpose = purpose
+          ? purpose === 'management account'
+          : !['fdr', 'daily expenses'].includes(String(account.accountType || '').toLowerCase());
+        if (isEligiblePurpose) allAccounts.push(account);
       });
 
       // Priority 1: Active account matching branch

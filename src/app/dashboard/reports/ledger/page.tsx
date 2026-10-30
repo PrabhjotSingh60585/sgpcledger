@@ -10,7 +10,7 @@ import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Loader2, Printer, Download, FileSpreadsheet } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi, ExcelSheetDefinition } from '@/lib/reporting';
 import { Suspense } from 'react';
 
@@ -45,6 +45,7 @@ const LedgerRow = ({ transaction, getEntityName }: { transaction: LedgerTransact
 
 function LedgerReportContent() {
   const { toast } = useToast();
+  const { exportPdf, exportExcel } = useReportContext();
   const { parties, advances, expenses, currentUser, currentUserProfile, currentBranchId, branches, getEntityName } = useData();
 
   const partyLedgers = React.useMemo(() => {
@@ -109,7 +110,7 @@ function LedgerReportContent() {
 
   const resolvedBranchName = resolvedBranch.name;
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
       const summaryColumns: ReportColumn[] = [
         { id: 'partyName', header: 'Party / Staff Name', align: 'left' },
@@ -182,6 +183,7 @@ function LedgerReportContent() {
       const payload: UniversalReportPayload = {
         metadata: {
           title: 'PARTY-WISE LEDGER SUMMARY & AUDIT REGISTER',
+            reportTemplateId: 'accounting_account_statements',
           subtitle: 'Institutional Advance Disbursal & Expenditure Adjustment Ledger',
           category: 'Party & Vendor Accounting',
           branchName: resolvedBranchName,
@@ -205,7 +207,7 @@ function LedgerReportContent() {
         additionalSheets,
       };
 
-      downloadExcelReport(payload);
+      await exportExcel(payload);
       toast({ title: 'Excel Downloaded', description: 'Party-wise ledger exported to formatted Excel.' });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message || 'Could not export Excel.', variant: 'destructive' });
@@ -244,6 +246,7 @@ function LedgerReportContent() {
       const payload: UniversalReportPayload = {
         metadata: {
           title: 'PARTY-WISE LEDGER SUMMARY & AUDIT REGISTER',
+            reportTemplateId: 'accounting_account_statements',
           subtitle: 'Institutional Advance Disbursal & Expenditure Adjustment Ledger',
           category: 'Party & Vendor Accounting',
           branchName: resolvedBranchName,
@@ -266,7 +269,7 @@ function LedgerReportContent() {
         orientation: 'portrait',
       };
 
-      await downloadPdfReport(payload);
+      await exportPdf(payload);
       toast({ title: 'PDF Downloaded', description: 'Party-wise ledger exported to official PDF.' });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message || 'Could not export PDF.', variant: 'destructive' });

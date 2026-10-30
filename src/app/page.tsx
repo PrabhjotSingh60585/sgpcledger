@@ -206,6 +206,12 @@ export default function HomePage() {
           </span>
         </h1>
 
+        {/* Institutional accountability tagline */}
+        <p className="mt-6 max-w-4xl text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-center" aria-label="Accountable for Every Rupee, Every Student’s Future">
+          <span className="text-amber-300">Accountable for Every Rupee,</span>{' '}
+          <span className="text-white">Every Student’s Future.</span>
+        </p>
+
         {/* Hero Subtitle */}
         <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl font-medium leading-relaxed">
           The integrated institutional governance, school ERP and digital learning platform for SGPC offices, Gurdwaras, colleges and schools. Unify double-entry accounting, Tally-ready reports, bank reconciliation, fee collection and payment gateways, payroll and biometric attendance, 46-head budgets, procurement, inventory, multi-branch approvals, DAK correspondence, academic planning, AI-assisted e-learning, homework, examinations, report cards, timetables, digital learning resources and parent communication in one role-based system.

@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { generateFirebaseAIJson } from '@/lib/firebase-ai';
@@ -33,6 +34,7 @@ import Image from 'next/image';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AddPartyDialog } from '@/components/parties/add-party-dialog';
+import { verifyPhysicalBillDocument } from '@/lib/verify-physical-bill-document';
 
 const purchaseItemSchema = z.object({
   poItemId: z.string(),
@@ -70,7 +72,7 @@ const purchaseEntryFormSchema = z.object({
 type PurchaseEntryFormValues = z.infer<typeof purchaseEntryFormSchema>;
 
 export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
-  const { parties, updatePurchaseOrder } = useData();
+  const { parties, updatePurchaseOrder, currentUser } = useData();
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -78,6 +80,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
   const [showCamera, setShowCamera] = React.useState(false);
   const [isExtracting, setIsExtracting] = React.useState(false);
   const [isScanning, setIsScanning] = React.useState(false);
+  const [isVerifyingKey, setIsVerifyingKey] = React.useState(false);
 
   const handleAIAutoFill = async () => {
     if (!billDocument?.dataUrl) return;
@@ -178,15 +181,30 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     setShowCamera(false);
   }, []);
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const dataUrl = e.target?.result as string;
-        form.setValue('billDocument', { dataUrl, fileType: file.type, fileName: file.name });
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    setIsVerifyingKey(true);
+    try {
+      if (!currentUser) throw new Error('Please sign in again before uploading a bill.');
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Security-key scanning accepts JPG, PNG or WEBP page images. Convert PDF pages to images and upload them individually.');
+      if (file.size > 4 * 1024 * 1024) throw new Error('Each page image must be smaller than 8 MB.');
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the selected file.'));
+        reader.onerror = () => reject(new Error('Could not read the selected file.'));
+        reader.readAsDataURL(file);
+      });
+      const token = await currentUser.getIdToken();
+      await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
+      form.setValue('billDocument', { dataUrl, fileType: file.type, fileName: file.name }, { shouldValidate: true, shouldDirty: true });
+      toast({ title: 'Security key matched', description: 'The uploaded bill page matches this Purchase Order and is ready to submit.' });
+    } catch (error: any) {
+      form.setValue('billDocument', undefined);
+      toast({ variant: 'destructive', title: 'Bill upload rejected', description: error?.message || 'The security key could not be verified.' });
+    } finally {
+      setIsVerifyingKey(false);
+      if (event.target) event.target.value = '';
     }
   };
 
@@ -200,12 +218,15 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     try {
       const result = await scanDocument();
       if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
+      const token = await currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again before scanning a bill.');
+      await verifyPhysicalBillDocument(result.dataUrl, po.physicalVerificationKey, token);
       form.setValue('billDocument', {
         dataUrl: result.dataUrl,
         fileType: result.fileType || 'image/jpeg',
         fileName: result.fileName || `scanned-bill-${Date.now()}.jpg`,
       }, { shouldValidate: true, shouldDirty: true });
-      toast({ title: 'Scan Ready', description: 'Scanned bill attached. Review it before saving the purchase entry.' });
+      toast({ title: 'Security key matched', description: 'Scanned bill accepted for this Purchase Order.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Scan Failed', description: error?.message || 'Could not scan from the connected printer/scanner.' });
     } finally {
@@ -227,21 +248,25 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     }
   };
 
-  const handleCapture = () => {
-    if (videoRef.current) {
+  const handleCapture = async () => {
+    if (!videoRef.current) return;
+    setIsVerifyingKey(true);
+    try {
       const canvas = document.createElement('canvas');
       canvas.width = videoRef.current.videoWidth;
       canvas.height = videoRef.current.videoHeight;
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
-      
-      form.setValue('billDocument', {
-        dataUrl,
-        fileType: 'image/jpeg',
-        fileName: `bill-capture-${Date.now()}.jpg`,
-      });
-
+      const token = await currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again before scanning a bill.');
+      await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
+      form.setValue('billDocument', { dataUrl, fileType: 'image/jpeg', fileName: `bill-capture-${Date.now()}.jpg` });
+      toast({ title: 'Security key matched', description: 'Camera capture accepted for this Purchase Order.' });
       stopCamera();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Bill capture rejected', description: error?.message || 'The security key could not be verified.' });
+    } finally {
+      setIsVerifyingKey(false);
     }
   };
 
@@ -251,6 +276,10 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
             toast({ variant: 'destructive', title: 'Missing Bill', description: 'Please upload or capture the vendor bill.'});
             return;
         }
+        if (!currentUser) throw new Error('Please sign in again before submitting the purchase entry.');
+        const token = await currentUser.getIdToken();
+        // Final server OCR check prevents a bypass between preview and saving the purchase record.
+        await verifyPhysicalBillDocument(data.billDocument.dataUrl, po.physicalVerificationKey, token);
 
         const newDocument: any = {
             id: `doc_${Date.now()}`,
@@ -260,6 +289,9 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
             fileName: data.billDocument.fileName,
             uploadedBy: po.createdBy,
             uploadedAt: new Date().toISOString(),
+            securityKeyVerified: true,
+            securityKeyVerifiedAt: new Date().toISOString(),
+            securityKeyExtracted: po.physicalVerificationKey,
         }
 
         const newStatus = data.bypassStore ? 'Pending Bill Review' : 'With Store';
@@ -319,13 +351,22 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 text-slate-900">
             
+            <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary">Permanent physical audit key</Label>
+                    <Badge variant="outline">8-digit key</Badge>
+                </div>
+                <p className="font-mono text-2xl font-black tracking-[0.25em]">{po.physicalVerificationKey || 'Not available for this legacy request'}</p>
+                <p className="text-xs text-muted-foreground">Before scanning or uploading the final vendor bill, write this exact key clearly on every page of the original bill and each supporting paper. Keep the key unchanged for post-payment Internal Auditor verification.</p>
+            </div>
+
             <div className='space-y-2 border rounded-3xl p-6 bg-muted/20 relative group'>
                 <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Vendor Bill Archive*</Label>
                 <div className="flex gap-2">
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-4 w-4" /> Camera</Button>
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handlePrinterScan} disabled={isScanning}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}{isScanning ? 'Scanning…' : 'Scan Bill'}</Button>
-                    {billDocument && (
+                    {isVerifyingKey && <p className="mt-3 text-xs font-semibold text-amber-700">Scanning page and matching the 8-digit security key…</p>}\n                {billDocument && (
                       <Button 
                         type="button" 
                         variant="default" 
@@ -339,7 +380,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                       </Button>
                     )}
                 </div>
-                <Input type="file" ref={fileInputRef} className="hidden" accept="image/*,.pdf" onChange={handleFileChange} />
+                <Input type="file" ref={fileInputRef} className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
                 {billDocument && (
                     <div className="relative group w-32 h-32 mt-4 rounded-2xl overflow-hidden border-2 border-primary/5 shadow-sm">
                         <Image src={billDocument.dataUrl} alt="Bill preview" fill className="object-cover" />

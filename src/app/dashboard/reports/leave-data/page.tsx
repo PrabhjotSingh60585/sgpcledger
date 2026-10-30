@@ -6,16 +6,17 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
-import 'jspdf-autotable';
 import { useSearchParams } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { format } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Suspense } from 'react';
+import { getReportDefinition } from '@/lib/report-designer/report-registry';
+import { getReportTemplate } from '@/lib/report-designer/template-store';
+import { generateCustomPdf } from '@/lib/report-designer/custom-pdf-generator';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,10 +31,9 @@ interface LeaveSummary {
 }
 
 function LeaveDataContent() {
-    const { employees, salaries, currentUser, employeeGroups, getGroupName, currentUserRole, currentUserProfile } = useData();
+    const { employees, salaries, currentUser, employeeGroups, getGroupName, currentUserRole, currentUserProfile, currentBranchId, selectedUserIdForAdmin } = useData();
     const { toast } = useToast();
     const searchParams = useSearchParams();
-    const defaultHeader = searchParams.get('header') || 'Leave Data Report';
     
     const today = new Date();
     const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -99,30 +99,30 @@ function LeaveDataContent() {
             return;
         }
 
-        const doc = new jsPDF();
-        doc.setFontSize(14);
-        doc.text(defaultHeader, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-        doc.setFontSize(12);
-        doc.text(reportTitle, doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
-
-        const head = [['Name', 'Designation', 'Total CL', 'Total LWP', 'Total ML', 'Total Leaves']];
-        const body = leaveData.map((data) => {
-            return [
-                data.name,
-                data.designation,
-                data.totalCL,
-                data.totalLWP,
-                data.totalML,
-                data.totalLeaves,
-            ];
-        });
-
-        (doc as any).autoTable({
-            head: head,
-            body: body,
-            startY: 30,
-            theme: 'grid',
-        });
+        const reportDef = getReportDefinition('leave_data');
+        if (!reportDef) {
+            toast({ variant: 'destructive', title: 'Report template unavailable', description: 'The leave report definition could not be loaded.' });
+            return;
+        }
+        // Use the same selected branch scope as Report Designer so administrators
+        // apply the exact branch template they edited.
+        const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || 'global';
+        const savedTemplate = await getReportTemplate('leave_data', branchId);
+        const headerOverride = searchParams.get('header');
+        const template = headerOverride
+            ? { ...savedTemplate, pdf: { ...savedTemplate.pdf, reportTitle: headerOverride } }
+            : savedTemplate;
+        const doc = await generateCustomPdf(
+            template,
+            reportDef,
+            leaveData.map((data) => ({ ...data })),
+            {
+                schoolName: currentUserProfile?.branchName || 'Shiromani Gurdwara Parbandhak Committee',
+                branchName: currentUserProfile?.branchName || '',
+                reportingPeriod: reportTitle,
+                filename: month === 'all' ? `leave-data-report-${year}` : `leave-data-report-${month}-${year}`,
+            }
+        );
 
         const fileName = month === 'all' ? `leave-data-report-${year}` : `leave-data-report-${month}-${year}`;
         await generateSecurePdf(firestore, doc, 'Document Export', currentUser?.uid || 'Unknown', currentUserProfile?.branchId || 'Unknown', { approvalStatus: 'Draft' });

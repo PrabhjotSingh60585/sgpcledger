@@ -885,38 +885,10 @@ Please suggest potential matched pairs, explain why they match, and point out an
     setIsSaving(true);
     try {
         if (stagingTarget === 'bank') {
-            let bankId = selectedBankId;
-            if (!bankId || bankId === 'auto') {
-              const normalizedAccountNumber = (newAccountNumber || '').trim().replace(/\s+/g, '');
-              const duplicate = normalizedAccountNumber ? bankDetails.find(account => String(account.accountNumber || '').replace(/\s+/g, '') === normalizedAccountNumber) : undefined;
-              if (duplicate) {
-                bankId = duplicate.id;
-                setSelectedBankId(duplicate.id);
-              } else {
-                const finalBankName = (newBankName || '').trim() || 'Bank Account';
-                const finalHolderName = (newAccountHolder || '').trim() || currentUserProfile?.branchName || 'School / Institutional Account';
-                const finalAcctNumber = normalizedAccountNumber || `AC-${Date.now().toString().slice(-6)}`;
-                const finalIfsc = (newIfsc || '').trim().toUpperCase() || 'NOT_PROVIDED';
-
-                bankId = await addBankDetail({
-                  bankName: finalBankName,
-                  accountHolderName: finalHolderName,
-                  accountNumber: finalAcctNumber,
-                  ifscCode: finalIfsc,
-                  accountType: 'Current',
-                  openingBalance: statementOpeningBalance,
-                  isLocked: true,
-                  syncStatus: 'MANUAL_STATEMENT',
-                  provider: 'MANUAL',
-                  connectionStatus: 'Not Connected',
-                  statementFirstEntryDate: statementFirstDate,
-                  statementLastEntryDate: statementLastDate,
-                  statementEndingBalance,
-                  statementVerifiedAt: new Date().toISOString(),
-                  statementSourceFile: uploadedFileName || 'Bank statement',
-                } as any);
-                setSelectedBankId(bankId);
-              }
+            const bankId = selectedBankId;
+            const existingBankDetail = bankDetails.find(bank => bank.id === bankId);
+            if (!bankId || !existingBankDetail) {
+              throw new Error('Select an existing bank account before importing a statement. Statement imports cannot create bank accounts.');
             }
             const transactions = stagedTransactions.map(t => ({
                 bankAccountId: bankId,
@@ -1028,7 +1000,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 });
             }
         }
-        toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Statement imported. A new account is created and locked when no account was selected; statement first/last entries set the period and balances.' : 'Records committed to the ledger.' });
+        toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Statement transactions were imported for reconciliation against the selected bank account.' : 'Records committed to the ledger.' });
         setStagedTransactions([]); setUploadedFileUrl(null); setUploadedEvidenceFile(null);
     } catch (error) { toast({ variant: 'destructive', title: 'Save Failed' }); } finally { setIsSaving(false); }
   };
@@ -1305,7 +1277,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                             {(!selectedBankId || selectedBankId === 'auto' || !startDate || !endDate) && (
                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-primary bg-primary/10 px-4 py-2 rounded-full border border-primary/20 flex items-center gap-2">
                                     <Sparkles className="w-4 h-4 text-primary" /> 
-                                    {selectedBankId && selectedBankId !== 'auto' ? "Statement period will be read from the file" : "Bank accounts auto-setup from statement (Opening balance read from last entry)"}
+                                    {selectedBankId && selectedBankId !== 'auto' ? "Statement period will be read from the file" : "Select an existing Tally bank ledger before importing; statements cannot create bank accounts."}
                                 </p>
                             )}
                         </div>

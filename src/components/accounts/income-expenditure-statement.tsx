@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/data-context';
+import { getStoredDayBook } from '@/lib/accounts-store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,7 +36,7 @@ import {
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
-import { downloadPdfReport, downloadExcelReport, resolveAuthenticatedBranchName } from '@/lib/reporting';
+import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi, ExcelSheetDefinition } from '@/lib/reporting';
 import {
   buildIntegratedFinancialLedger,
@@ -52,6 +53,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export function IncomeExpenditureStatement() {
   const { toast } = useToast();
+  const { exportPdf, exportExcel } = useReportContext();
   const {
     studentReceipts,
     donations,
@@ -75,7 +77,22 @@ export function IncomeExpenditureStatement() {
   const isAdmin = currentUserRole === 'admin';
 
   const [selectedFiscalYear, setSelectedFiscalYear] = useState(() => getFiscalYear());
+  const [tallyDayBookEntries, setTallyDayBookEntries] = useState<ReturnType<typeof getStoredDayBook>>([]);
+
+  // Keep the statement synchronized with same-tab Tally imports and other tabs.
+  useEffect(() => {
+    const refreshDayBook = () => setTallyDayBookEntries(getStoredDayBook());
+    refreshDayBook();
+    window.addEventListener('sgpc:daybook-updated', refreshDayBook);
+    window.addEventListener('storage', refreshDayBook);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refreshDayBook);
+      window.removeEventListener('storage', refreshDayBook);
+    };
+  }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [selectedBranchId, setSelectedBranchId] = useState<string>(currentBranchId || 'ALL');
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
   const [auditTypeFilter, setAuditTypeFilter] = useState<'all' | 'income' | 'expenditure'>('all');
@@ -95,6 +112,7 @@ export function IncomeExpenditureStatement() {
       employees,
       fiscalBudgets,
       parties,
+      dayBookEntries: tallyDayBookEntries,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
   }, [
@@ -109,23 +127,35 @@ export function IncomeExpenditureStatement() {
     employees,
     fiscalBudgets,
     parties,
+    tallyDayBookEntries,
     selectedBranchId,
   ]);
 
+  const dateFilteredTransactions = useMemo(() => allTransactions.filter((transaction) =>
+    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
+  ), [allTransactions, dateFrom, dateTo]);
+  const dateFilteredIncome = useMemo(() => incomeTransactions.filter((transaction) =>
+    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
+  ), [incomeTransactions, dateFrom, dateTo]);
+  const dateFilteredExpenditure = useMemo(() => expenditureTransactions.filter((transaction) =>
+    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
+  ), [expenditureTransactions, dateFrom, dateTo]);
+
   // Compute Income & Expenditure summary for the selected period
   const statement = useMemo(() => {
-    return computeIncomeAndExpenditureStatement(allTransactions, selectedFiscalYear, selectedPeriod);
-  }, [allTransactions, selectedFiscalYear, selectedPeriod]);
+    return computeIncomeAndExpenditureStatement(dateFilteredTransactions, selectedFiscalYear, selectedPeriod);
+  }, [dateFilteredTransactions, selectedFiscalYear, selectedPeriod]);
+  const statementDateLabel = dateFrom || dateTo ? `${dateFrom || 'Start'} to ${dateTo || 'Today'}` : statement.periodLabel;
 
   // Fiscal-year dropdown options: current FY + two prior (derived, not hardcoded)
   const fiscalYearOptions = useMemo(() => {
     const currentStart = parseInt(getFiscalYear().split('-')[0], 10) || new Date().getFullYear();
-    return [0, 1, 2].map(offset => {
+    return [{ value: 'ALL', label: 'All Financial Years (Total)' }, ...[0, 1, 2].map(offset => {
       const startYear = currentStart - offset;
       const value = `${startYear}-${startYear + 1}`;
       const suffix = offset === 0 ? ' (Active)' : offset === 1 ? ' (Prior)' : ' (Archive)';
       return { value, label: `${value}${suffix}` };
-    });
+    })];
   }, []);
 
   // Month options follow the selected fiscal year (Apr -> Mar)
@@ -145,6 +175,10 @@ export function IncomeExpenditureStatement() {
   // Reset a month filter that no longer belongs to the chosen fiscal year
   const handleFiscalYearChange = (value: string) => {
     setSelectedFiscalYear(value);
+    if (value === 'ALL') {
+      setSelectedPeriod('all');
+      return;
+    }
     const [periodYear, periodMonth] = selectedPeriod.split('-');
     if (/^\d{4}$/.test(periodYear) && periodMonth) {
       const startYear = parseInt(value.split('-')[0], 10);
@@ -181,12 +215,12 @@ export function IncomeExpenditureStatement() {
       const year = ['01', '02', '03'].includes(m.key) ? endYear : startYear;
       const monthKey = `${year}-${m.key}`;
 
-      const mIncome = incomeTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+      const mIncome = dateFilteredIncome
+        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
-      const mExpense = expenditureTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+      const mExpense = dateFilteredExpenditure
+        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
       const mNet = mIncome - mExpense;
@@ -199,7 +233,7 @@ export function IncomeExpenditureStatement() {
         netSurplus: mNet,
       };
     });
-  }, [incomeTransactions, expenditureTransactions, selectedFiscalYear]);
+  }, [dateFilteredIncome, dateFilteredExpenditure, selectedFiscalYear]);
 
   // Quarterly breakdown
   const quarterlyBreakdown = useMemo(() => {
@@ -211,12 +245,12 @@ export function IncomeExpenditureStatement() {
     ];
 
     return quarters.map(q => {
-      const qIncome = incomeTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.quarter === q.quarter)
+      const qIncome = dateFilteredIncome
+        .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
-      const qExpense = expenditureTransactions
-        .filter(t => t.fiscalYear === selectedFiscalYear && t.quarter === q.quarter)
+      const qExpense = dateFilteredExpenditure
+        .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
       return {
@@ -227,7 +261,7 @@ export function IncomeExpenditureStatement() {
         netSurplus: qIncome - qExpense,
       };
     });
-  }, [incomeTransactions, expenditureTransactions, selectedFiscalYear]);
+  }, [dateFilteredIncome, dateFilteredExpenditure, selectedFiscalYear]);
 
   // Filtered audit transactions
   const filteredAuditTransactions = useMemo(() => {
@@ -259,7 +293,7 @@ export function IncomeExpenditureStatement() {
   const resolvedBranchName = resolvedBranch.name;
 
   // Handle Export to Excel
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
       const summaryColumns: ReportColumn[] = [
         { id: 'type', header: 'Account Classification', align: 'left' },
@@ -298,7 +332,7 @@ export function IncomeExpenditureStatement() {
         { id: 'status', header: 'Status', align: 'center' },
       ];
 
-      const auditSheetRows = statement.transactions.map(t => [
+      const auditSheetRows = filteredAuditTransactions.map(t => [
         t.date,
         t.type.toUpperCase(),
         t.source.replace('_', ' ').toUpperCase(),
@@ -323,7 +357,7 @@ export function IncomeExpenditureStatement() {
         {
           name: 'Audit_Transactions',
           title: 'TRANSACTION AUDIT TRAIL',
-          subtitle: `Session FY ${selectedFiscalYear} | ${statement.transactions.length} Verified Entries`,
+          subtitle: `Session FY ${selectedFiscalYear} | ${filteredAuditTransactions.length} Filtered Entries`,
           columns: auditColumns,
           rows: auditSheetRows,
           freezeHeader: true,
@@ -340,12 +374,12 @@ export function IncomeExpenditureStatement() {
 
       const payload: UniversalReportPayload = {
         metadata: {
-          title: 'PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT',
+          title: 'Income & Expenditure (Profit & Loss)',
           subtitle: `Financial Performance & Institutional Ledger Summary | Period: ${statement.periodLabel}`,
           category: 'Institutional Accounts',
           branchName: resolvedBranchName,
           sessionOrPeriod: `FY ${selectedFiscalYear}`,
-          dateRange: statement.periodLabel,
+          dateRange: statementDateLabel,
           generatedDate: new Date().toLocaleDateString('en-IN'),
           includeQrCode: true,
           qrPayload: `https://sgpc-ledger.web.app/verify?type=PL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${selectedFiscalYear}&income=${statement.totalIncome}&expense=${statement.totalExpenditure}&surplus=${statement.netSurplus}`,
@@ -366,7 +400,7 @@ export function IncomeExpenditureStatement() {
         additionalSheets,
       };
 
-      downloadExcelReport(payload);
+      await exportExcel(payload);
 
       toast({
         title: 'Excel Export Complete 🟢',
@@ -413,7 +447,7 @@ export function IncomeExpenditureStatement() {
           category: 'Institutional Accounts',
           branchName: resolvedBranchName,
           sessionOrPeriod: `FY ${selectedFiscalYear}`,
-          dateRange: statement.periodLabel,
+          dateRange: statementDateLabel,
           generatedDate: new Date().toLocaleDateString('en-IN'),
           includeQrCode: true,
           qrPayload: `https://sgpc-ledger.web.app/verify?type=PL_AUDIT&branch=${encodeURIComponent(resolvedBranchName)}&fy=${selectedFiscalYear}&income=${statement.totalIncome}&expense=${statement.totalExpenditure}&surplus=${statement.netSurplus}`,
@@ -433,7 +467,7 @@ export function IncomeExpenditureStatement() {
         orientation: 'portrait',
       };
 
-      await downloadPdfReport(payload);
+      await exportPdf(payload);
 
       toast({
         title: 'PDF Export Complete 🟢',
@@ -499,6 +533,16 @@ export function IncomeExpenditureStatement() {
               </SelectContent>
             </Select>
           </div>
+
+          <div className="space-y-1">
+            <label htmlFor="income-report-from" className="text-[10px] font-black uppercase text-slate-500 tracking-wider">From Date</label>
+            <Input id="income-report-from" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="h-10 w-40 rounded-xl text-xs bg-slate-50 border-slate-300" />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="income-report-to" className="text-[10px] font-black uppercase text-slate-500 tracking-wider">To Date</label>
+            <Input id="income-report-to" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="h-10 w-40 rounded-xl text-xs bg-slate-50 border-slate-300" />
+          </div>
+          {(dateFrom || dateTo) && <Button variant="ghost" size="sm" className="mt-4 h-9" onClick={() => { setDateFrom(''); setDateTo(''); }}>Clear Dates</Button>}
 
           {/* Branch Filter (if Admin/SuperAdmin) */}
           {(isAdmin || isSuperAdmin) && (

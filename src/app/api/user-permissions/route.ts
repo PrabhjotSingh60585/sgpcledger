@@ -87,7 +87,9 @@ export async function POST(req: Request) {
     const normalizedUpdates: Record<string, boolean> = {};
     if (batchUpdates && typeof batchUpdates === 'object') {
       for (const [fId, vis] of Object.entries(batchUpdates)) {
-        if (SLIDE_IDS.has(fId) && typeof vis === 'boolean') {
+        const [slideId, actionId, ...extraParts] = fId.split('__');
+        const isSlideAction = extraParts.length === 0 && SLIDE_IDS.has(slideId) && ['print', 'submit'].includes(actionId);
+        if ((SLIDE_IDS.has(fId) || isSlideAction) && typeof vis === 'boolean') {
           normalizedUpdates[fId] = vis;
         }
       }
@@ -181,7 +183,9 @@ export async function POST(req: Request) {
 
     let allowed = false;
 
-    const requestedTargetRole = String(target?.role || '').toLowerCase();
+    const requestedTargetRole = String(target?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const requesterRole = String(requester.profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const isBranchController = requester.isBranch || requesterRole === 'principal';
 
     if (['superadmin', 'super-admin'].includes(requestedTargetRole)) {
       return NextResponse.json({ success: false, error: 'Super Admin accounts cannot be modified through portal permissions.' }, { status: 403 });
@@ -195,7 +199,7 @@ export async function POST(req: Request) {
     if (['branch', 'branch_manager', 'principal'].includes(requestedTargetRole) && !requester.isAdmin && !requester.isSuperAdmin) {
       return NextResponse.json({ success: false, error: 'Only Admin / Super Admin can control Branch and Principal portal permissions.' }, { status: 403 });
     }
-    if (['user', 'staff', 'student'].includes(requestedTargetRole) && !requester.isBranch && !requester.isAdmin && !requester.isSuperAdmin) {
+    if (['user', 'staff', 'student'].includes(requestedTargetRole) && !isBranchController && !requester.isAdmin && !requester.isSuperAdmin) {
       return NextResponse.json({ success: false, error: 'Only the assigned Branch, Admin, or Super Admin can control Staff and Student portal permissions.' }, { status: 403 });
     }
 
@@ -217,7 +221,7 @@ export async function POST(req: Request) {
       allowed = true; // Super Admin has supreme root authority across all portals and roles
     } else if (requester.isAdmin) {
       allowed = ['head_office', 'branch', 'branch_manager', 'principal', 'user', 'staff'].includes(requestedTargetRole);
-    } else if (requester.isBranch) {
+    } else if (isBranchController) {
       // Branch team records live in two places: the per-branch subcollection and
       // the legacy top-level teamMembers collection (written by create-user and
       // the provisioning fallback). Both must be checked for branch scope.
@@ -311,7 +315,7 @@ export async function POST(req: Request) {
     };
 
     // Stamping branch attribution for own staff
-    if (requester.isBranch) {
+    if (isBranchController) {
       const empData = matchingEmpDoc?.exists ? matchingEmpDoc.data() : null;
       const branchIdToAttribute = target?.branchId ||
         empData?.branchId ||
@@ -339,9 +343,10 @@ export async function POST(req: Request) {
       recordUpdates.assignedPresetId = assignedPresetId || null;
     }
     if (hasGranularUpdates) {
-      // 1. Fetch Admin Branch Boundary if requester is Branch
-      let effectiveBoundary: any = null;
-      if (requester.isBranch) {
+      // 1. Fetch the Admin ceiling for branch-scoped controllers.
+      const { getDefaultBranchBoundary } = await import('@/lib/granular-permissions');
+      let effectiveBoundary: any = getDefaultBranchBoundary();
+      if (isBranchController) {
         const candidateBranchRoots = Array.from(new Set([
           requester.uid,
           requester.profile.uid,

@@ -228,6 +228,19 @@ export default function TallyIntegrationPage() {
     setCurrentFile(file);
     setIsAnalyzingFile(true);
     setAnalysisResult(null);
+    // Never leave counts from a previous upload visible when the new file fails to parse.
+    setRawLedgers([]);
+    setRawVouchers([]);
+    setMappedLedgers([]);
+    setValidatedVouchers([]);
+    setValidationStats({
+      validCount: 0,
+      unbalancedCount: 0,
+      duplicateCount: 0,
+      unmappedCount: 0,
+      totalDebitSum: 0,
+      totalCreditSum: 0,
+    });
 
     try {
       const result = await detectAndAnalyzeTallyFile(file);
@@ -252,6 +265,15 @@ export default function TallyIntegrationPage() {
         if (vchs.length === 0 && ldgs.length > 0) {
           // Auto-switch to Opening Balances Only — file has only master heads (Chart of Accounts)
           setImportMode('OPENING_BALANCES_ONLY');
+          toast({
+            title: 'Ledger masters found, but no vouchers detected',
+            description: `Found ${ldgs.length} ledger masters in ${file.name}. Opening balances will be imported into Chart of Accounts.`,
+          });
+        } else if (vchs.length > 0) {
+          toast({
+            title: 'Tally file parsed successfully',
+            description: `Extracted ${vchs.length} vouchers and ${ldgs.length} ledger masters from ${file.name}.`,
+          });
         }
       }
     } catch (err: any) {
@@ -1102,10 +1124,10 @@ ${bodyData}
                             <div className="space-y-1 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <h3 className="text-lg font-black uppercase tracking-tight text-amber-950">
-                                  TallyPrime Proprietary Company Database Detected
+                                  Tally Company Backup Detected
                                 </h3>
                                 <Badge className="bg-amber-600 text-white font-mono text-[9px] uppercase">
-                                  Release 1800 Series
+                                  Backup format
                                 </Badge>
                               </div>
                               <p className="text-xs font-semibold text-amber-900 leading-relaxed">
@@ -1117,7 +1139,7 @@ ${bodyData}
                           {/* Extracted Authentic Metadata Grid */}
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-white border border-amber-200/80 shadow-sm text-xs">
                             <div>
-                              <p className="text-[10px] font-black uppercase text-muted-foreground">Institution Name</p>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">Detected Backup Type</p>
                               <p className="font-black text-slate-900 mt-0.5 truncate" title={analysisResult.binaryMetadata.companyName}>
                                 {analysisResult.binaryMetadata.companyName}
                               </p>
@@ -1129,27 +1151,27 @@ ${bodyData}
                               </p>
                             </div>
                             <div>
-                              <p className="text-[10px] font-black uppercase text-muted-foreground">In-charge / Contact</p>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground">Contact details</p>
                               <p className="font-black text-slate-900 mt-0.5">
-                                {analysisResult.binaryMetadata.contactPerson || 'N/A'}
+                                Not available in backup metadata
                               </p>
                             </div>
                             <div>
                               <p className="text-[10px] font-black uppercase text-muted-foreground">Phone Number</p>
                               <p className="font-black text-slate-900 mt-0.5 font-mono">
-                                {analysisResult.binaryMetadata.phone || 'N/A'}
+                                Not available in backup metadata
                               </p>
                             </div>
                             <div>
                               <p className="text-[10px] font-black uppercase text-muted-foreground">Registered Email</p>
                               <p className="font-black text-slate-900 mt-0.5 font-mono truncate" title={analysisResult.binaryMetadata.email}>
-                                {analysisResult.binaryMetadata.email || 'N/A'}
+                                Not available in backup metadata
                               </p>
                             </div>
                             <div>
                               <p className="text-[10px] font-black uppercase text-muted-foreground">Database Files</p>
                               <p className="font-black text-slate-900 mt-0.5 font-mono">
-                                {analysisResult.binaryMetadata.fileCount} C-ISAM files ({(analysisResult.binaryMetadata.totalSizeBytes / (1024 * 1024)).toFixed(2)} MB)
+                                {analysisResult.binaryMetadata.fileCount} files ({(analysisResult.binaryMetadata.totalSizeBytes / (1024 * 1024)).toFixed(2)} MB)
                               </p>
                             </div>
                           </div>
@@ -1179,10 +1201,10 @@ ${bodyData}
                               <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between">
                                 <div>
                                   <div className="flex items-center gap-2 text-xs font-black text-orange-600">
-                                    <Radio className="h-4 w-4" /> Option 1: 1-Click Live
+                                    <Radio className="h-4 w-4" /> Option 1: Live connection
                                   </div>
                                   <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
-                                    Open TallyPrime on port 9000 with company <code>{analysisResult.binaryMetadata.companyNumber}</code> open, then fetch records over the local XML server.
+                                    This works only if TallyPrime is already open and its local XML/HTTP interface is enabled and reachable from this browser. It does not unlock or decode this backup.
                                   </p>
                                 </div>
                                 <Button
@@ -2988,7 +3010,7 @@ ${bodyData}
                   Proprietary Backup Folder (e.g. 010000)
                 </div>
                 <p className="text-slate-600 leading-relaxed">
-                  If you have a binary backup folder like <code>010000.zip</code>, simply paste the folder into your Tally data directory (usually <code>C:\ProgramData\TallyPrime\Data\010000</code>). Open Tally, load the company, and use Step 1 or Option 1 (Live Gateway) to pull all records cleanly.
+                  A ZIP containing Tally's proprietary company database cannot be imported directly here. Restore it using TallyPrime on an authorised computer, then export masters and vouchers as XML (Data Interchange) and upload those XML files. Do not rename or manually copy extracted files into the live data directory.
                 </p>
               </div>
 

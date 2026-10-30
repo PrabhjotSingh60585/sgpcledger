@@ -390,7 +390,7 @@ export const DEFAULT_EVENTS: EventPlan[] = [];
 // ==========================================
 // LOCAL STORAGE PERSISTENCE HELPERS
 // ==========================================
-const ACCOUNTS_STORAGE_KEY = 'sgpc_accounts_heads_v1';
+export const ACCOUNTS_STORAGE_KEY = 'sgpc_accounts_heads_v1';
 const JV_STORAGE_KEY = 'sgpc_journal_vouchers_v1';
 const DAY_BOOK_STORAGE_KEY = 'sgpc_day_book_v1';
 const ARCHIVED_DAY_BOOK_STORAGE_KEY = 'sgpc_archived_day_book_v1';
@@ -464,8 +464,9 @@ export function getStoredAccounts(): AccountHead[] {
     const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
     if (data) {
       const parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Zero exact legacy demo balance pairs (user-edited values untouched)
+      if (Array.isArray(parsed)) {
+        // An explicitly saved empty array means the user cleared the chart; do not reseed defaults.
+        // Zero exact legacy demo balance pairs (user-edited values untouched).
         return zeroLegacyDemoBalances<AccountHead>(parsed);
       }
     }
@@ -475,10 +476,25 @@ export function getStoredAccounts(): AccountHead[] {
   return DEFAULT_ACCOUNTS;
 }
 
+/** Returns only explicitly saved chart accounts, excluding built-in demo/default ledgers. */
+export function getPersistedAccounts(): AccountHead[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    if (!data) return [];
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? zeroLegacyDemoBalances<AccountHead>(parsed) : [];
+  } catch (err) {
+    console.error('Error reading persisted chart accounts', err);
+    return [];
+  }
+}
+
 export function saveStoredAccounts(accounts: AccountHead[]): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+    window.dispatchEvent(new Event('sgpc:accounts-updated'));
   } catch (err) {
     console.error('Error saving accounts', err);
   }
@@ -527,6 +543,8 @@ export function saveStoredDayBook(entries: DayBookEntry[]): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(entries));
+    // Notify mounted reports immediately after an import or day-book edit.
+    window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
   } catch (err) {
     console.error('Error saving day book', err);
   }

@@ -271,6 +271,11 @@ export function verifyCoupiWebhookSignature(params: {
 
 export interface CoupiReceivingAccount {
   id: string;
+  /** Source chart-of-accounts ledger for automatically synchronized Fee Hub accounts. */
+  tallyAccountId?: string;
+  tallyAccountCode?: string;
+  ledgerBalance?: number;
+  ledgerBalanceType?: 'Dr' | 'Cr';
   merchantId: string;
   upiId?: string | null;
   payeeName: string;
@@ -280,6 +285,8 @@ export interface CoupiReceivingAccount {
   ifscCode?: string | null;
   branchName?: string | null;
   accountType: 'CURRENT' | 'SAVINGS' | 'TRUST';
+  /** Fee collection eligibility classification; only Management Account is eligible. */
+  accountPurpose?: 'Management Account' | 'FDR' | 'Daily Expenses';
   isTrustAccount?: boolean;
   branchIdentifier?: string | null;
   verificationStatus: 'VERIFIED' | 'PENDING' | 'ERROR';
@@ -392,7 +399,7 @@ export async function createCoupiReceivingAccount(
 export async function updateCoupiReceivingAccount(
   accountId: string,
   account: {
-    upiId?: string;
+    upiId?: string | null;
     payeeName?: string;
     bankName?: string;
     accountNumber?: string;

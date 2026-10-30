@@ -131,9 +131,9 @@ const handleVerify = async (e: React.FormEvent) => {
         throw new Error('Your sign-in session expired. Please sign in again.');
       }
 
-      // Verify the second factor on the server and replace the first-factor-only
-      // Firebase session with a token carrying a short-lived, auth-time-bound
-      // second-factor proof.
+      // Verify the second factor on the server. The server writes the proof as
+      // a Firebase custom claim; refresh this user's token to receive it rather
+      // than minting and exchanging a second custom token.
       const completionResponse = await fetch('/api/auth/2fa/complete', {
         method: 'POST',
         headers: {
@@ -143,12 +143,18 @@ const handleVerify = async (e: React.FormEvent) => {
         body: JSON.stringify({ code: cleanCode }),
       });
       const completion = await completionResponse.json();
-      if (!completionResponse.ok || !completion.success || !completion.customToken) {
+      if (!completionResponse.ok || !completion.success) {
         throw new Error(completion.error || 'Second-factor verification failed. Please check the code and try again.');
       }
 
-      const { signInWithCustomToken } = await import('firebase/auth');
-      await signInWithCustomToken(auth, completion.customToken);
+      const user = auth.currentUser;
+      if (!user) throw new Error('Your sign-in session expired. Please sign in again.');
+      const refreshedToken = await user.getIdTokenResult(true);
+      const verifiedAt = Number(refreshedToken.claims.twoFactorVerifiedAt || 0);
+      const authTime = Number(refreshedToken.claims.auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) {
+        throw new Error('The code was accepted, but the verified session is still refreshing. Please try again.');
+      }
 
       toast({
         title: '2-Step Verification Passed',

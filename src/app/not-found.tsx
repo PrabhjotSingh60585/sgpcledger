@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileQuestion, Home, ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -27,31 +25,30 @@ export default function NotFound() {
         </CardHeader>
         <CardContent className="space-y-4 pt-4">
           <div className="flex flex-col sm:flex-row gap-2">
-            <Button
-              variant="outline"
+            <button
+              type="button"
               onClick={() => router.back()}
-              className="flex-1 border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-200"
+              className="inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-md border border-slate-700 bg-slate-800/50 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800"
             >
               <ArrowLeft className="mr-2 h-4 w-4" />
               Go Back
-            </Button>
-            <Button
-              asChild
-              className="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold shadow-lg shadow-amber-500/20"
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/dashboard')}
+              className="inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-md bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition-colors hover:from-amber-600 hover:to-amber-700"
             >
-              <Link href="/dashboard">
-                <Home className="mr-2 h-4 w-4" />
-                Dashboard
-              </Link>
-            </Button>
+              <Home className="mr-2 h-4 w-4" />
+              Dashboard
+            </button>
           </div>
           <div className="text-center">
-            <Link
+            <a
               href="/login"
               className="text-xs text-slate-500 hover:text-amber-400 transition-colors"
             >
               Return to Authentication Portal
-            </Link>
+            </a>
           </div>
         </CardContent>
       </Card>

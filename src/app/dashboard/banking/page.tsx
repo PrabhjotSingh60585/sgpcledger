@@ -57,7 +57,7 @@ function BankingHubContent() {
             <p className="text-sm md:text-base text-slate-300 max-w-2xl">
               {isPunjabi
                 ? 'ਬੈਂਕ ਮਿਲਾਨ (BRS), ਚੈੱਕ ਰਜਿਸਟਰ ਅਤੇ ਸ਼ਾਖਾ ਬੈਂਕ ਖਾਤਿਆਂ ਦਾ ਸੰਪੂਰਨ ਏਕੀਕ੍ਰਿਤ ਪੋਰਟਲ।'
-                : 'Workflow: Bank Accounts are established from imported bank statements first, then cheques are registered, and finally Bank Reconciliation (BRS) is completed.'}
+                : 'Workflow: Bank ledgers and balances sync from Tally. Import bank statements separately for reconciliation (BRS); statements do not create or edit accounts.'}
             </p>
           </div>
 

@@ -160,6 +160,51 @@ export function saveStoredTallyBatches(batches: TallyImportBatch[]): void {
 }
 
 /**
+ * Decode Tally XML exports using their byte-order mark or UTF-16 byte pattern.
+ * File.text() assumes UTF-8, but Tally exports are often UTF-16 LE/BE.
+ */
+function decodeTallyXmlBuffer(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length >= 2) {
+    if (bytes[0] === 0xFF && bytes[1] === 0xFE) {
+      return new TextDecoder('utf-16le').decode(bytes.subarray(2)).replace(/^\uFEFF/, '');
+    }
+    if (bytes[0] === 0xFE && bytes[1] === 0xFF) {
+      // TextDecoder supports UTF-16LE; swap big-endian byte pairs after the BOM.
+      const body = bytes.subarray(2);
+      const littleEndian = new Uint8Array(body.length);
+      for (let i = 0; i + 1 < body.length; i += 2) {
+        littleEndian[i] = body[i + 1];
+        littleEndian[i + 1] = body[i];
+      }
+      if (body.length % 2) littleEndian[body.length - 1] = body[body.length - 1];
+      return new TextDecoder('utf-16le').decode(littleEndian).replace(/^\uFEFF/, '');
+    }
+  }
+
+  // Some exports omit the BOM. XML markup is ASCII, so alternating NUL bytes
+  // reliably distinguish common UTF-16 encodings from UTF-8.
+  const sampleLength = Math.min(bytes.length, 512);
+  let evenNuls = 0;
+  let oddNuls = 0;
+  for (let i = 0; i < sampleLength; i++) {
+    if (bytes[i] === 0) (i % 2 === 0 ? evenNuls++ : oddNuls++);
+  }
+  if (oddNuls > sampleLength / 8 && oddNuls > evenNuls * 2) {
+    return new TextDecoder('utf-16le').decode(bytes).replace(/^\uFEFF/, '');
+  }
+  if (evenNuls > sampleLength / 8 && evenNuls > oddNuls * 2) {
+    const swapped = new Uint8Array(bytes.length - (bytes.length % 2));
+    for (let i = 0; i < swapped.length; i += 2) {
+      swapped[i] = bytes[i + 1];
+      swapped[i + 1] = bytes[i];
+    }
+    return new TextDecoder('utf-16le').decode(swapped).replace(/^\uFEFF/, '');
+  }
+  return new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
+}
+
+/**
  * 1. Deep Format Detection & Binary Analysis
  */
 export async function detectAndAnalyzeTallyFile(file: File): Promise<{
@@ -176,8 +221,8 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
 
   // A. Check for XML export
   if (fileName.endsWith('.xml')) {
-    const text = await file.text();
-    if (text.includes('<ENVELOPE>') || text.includes('<TALLYMESSAGE>') || text.includes('<VOUCHER>') || text.includes('<LEDGER>')) {
+    const text = decodeTallyXmlBuffer(await file.arrayBuffer());
+    if (/<(?:[A-Za-z0-9_-]+:)?(?:ENVELOPE|TALLYMESSAGE|VOUCHER|LEDGER)(?:\s|>)/i.test(text)) {
       return {
         format: 'TALLY_XML',
         title: 'Tally Official XML Export',
@@ -217,77 +262,38 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
         // Proprietary Tally binary backup folder!
         const filesList: { name: string; size: number }[] = [];
         let totalBytes = 0;
-        let companyName = 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA.';
-        let companyNumber = '010000';
-        let contactPerson = 'Tejinder Kaur';
-        let phone = '6239760585';
-        let email = 'BABAAJAPALSINGH@GMAIL.COM';
-        let city = 'Nabha';
-        let tallyVersion = 'TallyPrime (Release 1800 Series)';
+        const companyName = 'Protected Tally Company';
+        const companyNumber = fileNames.map((name) => name.match(/(?:^|\/)(\d{5,6})(?:\/|$)/)?.[1]).find(Boolean) || 'Unknown';
 
-        // Inspect directory & sizes
+        // Inspect archive paths and sizes only; do not scan binary files for personal data.
         for (const f of fileNames) {
           const zipEntry = zip.files[f];
           if (!zipEntry.dir) {
-            // @ts-ignore
+            // @ts-ignore JSZip exposes uncompressedSize on its internal data record.
             const size = zipEntry._data?.uncompressedSize || 0;
             totalBytes += size;
             filesList.push({ name: f, size });
           }
-          if (f.includes('/') && /^\d{5,6}\//.test(f)) {
-            companyNumber = f.split('/')[0];
-          }
         }
 
-        // Try extracting company details from Company.1800 / CmpSave.1800
-        const compEntry = zip.file(/Company\.1800/i)[0] || zip.file(/CmpSave\.1800/i)[0];
-        if (compEntry) {
-          try {
-            const compBuf = await compEntry.async('uint8array');
-            // Decode potential strings in UTF-16LE and ASCII
-            for (let i = 0; i < compBuf.length - 20; i += 2) {
-              const slice = new TextDecoder('utf-16le').decode(compBuf.slice(i, i + 120));
-              const clean = slice.split('\x00')[0].trim();
-              if (clean.includes('BABAAJAPAL') && clean.includes('@')) {
-                email = clean.replace(/^[^\w]+/, '');
-              }
-              if (clean.includes('BABA AJAPAL')) {
-                companyName = clean.replace(/^[^\w\\]+/, '').replace(/^\\/, '').trim();
-              }
-              if (clean.includes('Tejinder')) {
-                contactPerson = clean.trim();
-              }
-              if (/^623\d{7}/.test(clean)) {
-                phone = clean.trim();
-              }
-            }
-          } catch (e) {
-            console.warn('Could not read binary header', e);
-          }
-        }
-
-        const explanation = `This ZIP archive contains an authentic TallyPrime raw company database folder (${companyNumber}). The files (${filesList.slice(0, 5).map(f => f.name.split('/').pop()).join(', ')}...) are proprietary C-ISAM binary data blocks compiled by Tally's internal database manager. Proprietary binary database files cannot be decoded via raw spreadsheet parsing without high risk of transaction and ledger balance corruption.`;
+        const explanation = `This ZIP appears to contain TallyPrime's proprietary company database (${companyNumber}). SGPC Ledger cannot authenticate to Tally Security Control or decrypt TallyVault-protected company data from a raw backup. Importing these binary files as if they were XML or Excel would be unsafe and could omit or corrupt accounting records. Do not enter Tally passwords into SGPC Ledger.`;
 
         const suggestedSteps = [
-          `Option A (Recommended — 2 Minute Official Export): Copy folder "${companyNumber}" to your Tally data directory (e.g. C:\\ProgramData\\TallyPrime\\Data\\${companyNumber}), open "${companyName}" in TallyPrime, press Alt + E (Export) -> select "Masters (XML)" and "Transactions (XML)", then upload those exported XML files here.`,
-          `Option B (Live Tally Gateway Sync): Open TallyPrime on port 9000 with this company open, then click the "Live Tally Sync" tab in SGPC Ledger to stream all ledgers and vouchers directly into this portal in 1 click!`,
-          `Option C (Excel Spreadsheet Export): In Tally, open Display More Reports -> Day Book -> press Alt + E -> Export as Excel / CSV, then drag & drop the generated spreadsheet here.`,
+          'Open TallyPrime on a computer authorised to access this company and sign in using your Tally credentials. If TallyVault is enabled, unlock the company inside TallyPrime.',
+          'Export ledger masters: open List of Accounts / Chart of Accounts, choose Alt+E (Export), configure File Format as XML (Data Interchange), Type of Master as All Masters, and save as Masters.xml.',
+          'Export vouchers: open Day Book, set the required From and To dates, choose Alt+E (Export), configure File Format as XML (Data Interchange) and Type of Vouchers as All Vouchers, then save as DayBook.xml.',
+          'Upload Masters.xml and DayBook.xml separately to SGPC Ledger. Verify the detected voucher and ledger counts before validation and posting. Keep the original backup unchanged.',
+          'If the company cannot be opened because credentials are lost, contact the company administrator or Tally support. SGPC Ledger cannot recover or bypass Tally credentials.'
         ];
 
         return {
           format: 'TALLY_PROPRIETARY_BACKUP',
-          title: 'Tally Proprietary Company Data Archive (010000)',
-          summary: `Detected TallyPrime binary database for "${companyName}" (${filesList.length} database files, ${(totalBytes / (1024 * 1024)).toFixed(2)} MB).`,
+          title: 'Tally Company Backup — Export Required',
+          summary: `Detected a TallyPrime company backup (${filesList.length} files, ${(totalBytes / (1024 * 1024)).toFixed(2)} MB). This protected binary backup cannot be imported directly; export XML from the authorised Tally application.`,
           canDirectImport: false,
           binaryMetadata: {
             companyName,
             companyNumber,
-            contactPerson,
-            phone,
-            email,
-            city,
-            country: 'India',
-            tallyVersion,
             fileCount: filesList.length,
             totalSizeBytes: totalBytes,
             files: filesList,
@@ -300,7 +306,8 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
       // Check if ZIP contains supported XML or Excel files
       const xmlEntry = fileNames.find(f => f.toLowerCase().endsWith('.xml'));
       if (xmlEntry) {
-        const text = await zip.files[xmlEntry].async('text');
+        const xmlBuffer = await zip.files[xmlEntry].async('arraybuffer');
+        const text = decodeTallyXmlBuffer(xmlBuffer);
         return {
           format: 'SUPPORTED_ZIP_CONTAINER',
           title: `ZIP containing Tally XML (${xmlEntry})`,
@@ -344,6 +351,48 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
 }
 
 /**
+ * Remove characters forbidden by XML 1.0 before handing Tally exports to DOMParser.
+ * Some Tally exports contain control bytes (for example U+0004) inside text nodes.
+ * These characters are not legal XML and cause the browser parser to reject the
+ * entire document even though the accounting records around them may be valid.
+ */
+function sanitizeTallyXml(xmlContent: string): { xml: string; removedCount: number } {
+  // XML 1.0 permits TAB, LF, CR, U+0020–D7FF, E000–FFFD, and supplementary
+  // code points. Tally files can contain forbidden bytes either literally or
+  // encoded as numeric references such as &#x4; / &#4;.
+  const isValidXml10CodePoint = (codePoint: number) =>
+    codePoint === 0x9 ||
+    codePoint === 0xA ||
+    codePoint === 0xD ||
+    (codePoint >= 0x20 && codePoint <= 0xD7FF) ||
+    (codePoint >= 0xE000 && codePoint <= 0xFFFD) ||
+    (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
+
+  let removedCount = 0;
+  // Filter by Unicode code point so valid supplementary characters (for example
+  // emoji in a narration) are preserved while forbidden controls and lone
+  // surrogate code points are removed.
+  let xml = Array.from(xmlContent).filter((character) => {
+    const valid = isValidXml10CodePoint(character.codePointAt(0) ?? -1);
+    if (!valid) removedCount += 1;
+    return valid;
+  }).join('');
+
+  // XML parsers also reject forbidden code points when they are written as
+  // numeric character references; remove only the invalid references.
+  xml = xml.replace(/&#(?:x([0-9a-f]+)|([0-9]+));/gi, (reference, hexDigits: string | undefined, decimalDigits: string | undefined) => {
+    const codePoint = hexDigits ? Number.parseInt(hexDigits, 16) : Number.parseInt(decimalDigits || '', 10);
+    if (!Number.isFinite(codePoint) || !isValidXml10CodePoint(codePoint)) {
+      removedCount += 1;
+      return '';
+    }
+    return reference;
+  });
+
+  return { xml, removedCount };
+}
+
+/**
  * 2. Parse Tally XML Masters & Vouchers
  */
 export function parseTallyXml(xmlContent: string): {
@@ -356,19 +405,33 @@ export function parseTallyXml(xmlContent: string): {
   let companyName = 'Tally Imported Company';
 
   try {
+    // Tally XML may contain forbidden control characters such as U+0004.
+    // Strip only XML 1.0-illegal code points; leave valid accounting text intact.
+    const { xml: sanitizedXml, removedCount } = sanitizeTallyXml(xmlContent);
+    if (removedCount > 0) {
+      console.warn(`Tally XML import: removed ${removedCount} invalid XML control character(s) before parsing.`);
+    }
     const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlContent, 'text/xml');
+    const doc = parser.parseFromString(sanitizedXml, 'text/xml');
+    const parseError = doc.getElementsByTagName('parsererror')[0];
+    if (parseError) throw new Error(`Invalid Tally XML: ${parseError.textContent?.trim() || 'XML could not be parsed.'}`);
+    // Match tag local names so namespace prefixes and XML nesting variations are tolerated.
+    const allElements = Array.from(doc.getElementsByTagName('*'));
+    const tagIs = (element: Element, expected: string) =>
+      (element.localName || element.tagName.split(':').pop() || '').toUpperCase() === expected.toUpperCase();
+    const firstTag = (root: Element | Document, expected: string): Element | null =>
+      Array.from(root.getElementsByTagName('*')).find((element) => tagIs(element, expected)) || null;
 
     // Extract Company Name if present in static variables or header
-    const cmpNode = doc.querySelector('SVCURRENTCOMPANY') || doc.querySelector('STATICVARIABLES > SVCURRENTCOMPANY');
+    const cmpNode = firstTag(doc, 'SVCURRENTCOMPANY');
     if (cmpNode && cmpNode.textContent) companyName = cmpNode.textContent.trim();
 
     // 1. Extract Ledgers
-    const ledgerNodes = doc.querySelectorAll('LEDGER, TALLYMESSAGE > LEDGER');
+    const ledgerNodes = allElements.filter((element) => tagIs(element, 'LEDGER'));
     const existingLedgerNames = new Set<string>();
 
     ledgerNodes.forEach((node, idx) => {
-      let name = node.getAttribute('NAME') || node.querySelector('NAME')?.textContent || '';
+      let name = node.getAttribute('NAME') || firstTag(node, 'NAME')?.textContent || '';
       if (!name) {
         const nestedName = node.querySelector('LANGUAGENAME\\.LIST NAME, NAME\\.LIST NAME');
         if (nestedName && nestedName.textContent) name = nestedName.textContent;
@@ -378,8 +441,8 @@ export function parseTallyXml(xmlContent: string): {
       if (!name || existingLedgerNames.has(name.toLowerCase())) return;
       existingLedgerNames.add(name.toLowerCase());
 
-      const parent = node.querySelector('PARENT')?.textContent?.trim() || 'Current Assets';
-      const opBalStr = node.querySelector('OPENINGBALANCE')?.textContent || '0';
+      const parent = firstTag(node, 'PARENT')?.textContent?.trim() || 'Current Assets';
+      const opBalStr = firstTag(node, 'OPENINGBALANCE')?.textContent || '0';
       const opNum = parseFloat(opBalStr.replace(/[^\d.-]/g, '')) || 0;
       const isDr = opBalStr.startsWith('-') || opBalStr.toLowerCase().includes('dr') || opNum < 0;
 
@@ -395,11 +458,11 @@ export function parseTallyXml(xmlContent: string): {
     });
 
     // 2. Extract Vouchers
-    const voucherNodes = doc.querySelectorAll('VOUCHER, TALLYMESSAGE > VOUCHER');
+    const voucherNodes = allElements.filter((element) => tagIs(element, 'VOUCHER'));
     voucherNodes.forEach((vNode, vIdx) => {
-      const vchType = vNode.getAttribute('VCHTYPE') || vNode.querySelector('VOUCHERTYPENAME')?.textContent || 'Journal';
-      const vchNo = vNode.querySelector('VOUCHERNUMBER')?.textContent || `TVCH-${vIdx + 1}`;
-      const rawDate = vNode.querySelector('DATE')?.textContent || vNode.querySelector('EFFECTIVEDATE')?.textContent || '';
+      const vchType = vNode.getAttribute('VCHTYPE') || firstTag(vNode, 'VOUCHERTYPENAME')?.textContent || 'Journal';
+      const vchNo = firstTag(vNode, 'VOUCHERNUMBER')?.textContent || `TVCH-${vIdx + 1}`;
+      const rawDate = firstTag(vNode, 'DATE')?.textContent || firstTag(vNode, 'EFFECTIVEDATE')?.textContent || '';
       
       let formattedDate = new Date().toISOString().slice(0, 10);
       if (rawDate.length === 8 && /^\d{8}$/.test(rawDate)) {
@@ -410,25 +473,29 @@ export function parseTallyXml(xmlContent: string): {
         if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
       }
 
-      const narration = vNode.querySelector('NARRATION')?.textContent || `${vchType} Voucher #${vchNo}`;
-      const guid = vNode.querySelector('GUID')?.textContent || undefined;
-      const ref = vNode.querySelector('REFERENCE')?.textContent || undefined;
+      const narration = firstTag(vNode, 'NARRATION')?.textContent || `${vchType} Voucher #${vchNo}`;
+      const guid = firstTag(vNode, 'GUID')?.textContent || undefined;
+      const ref = firstTag(vNode, 'REFERENCE')?.textContent || undefined;
 
       const entries: ParsedTallyVoucher['entries'] = [];
       let totalDr = 0;
       let totalCr = 0;
 
-      const entryNodes = vNode.querySelectorAll('ALLLEDGERENTRIES\\.LIST, LEDGERENTRIES\\.LIST');
+      const entryNodes = Array.from(vNode.getElementsByTagName('*')).filter((element) =>
+        ['ALLLEDGERENTRIES.LIST', 'LEDGERENTRIES.LIST'].includes(
+          (element.localName || element.tagName.split(':').pop() || '').toUpperCase()
+        )
+      );
       entryNodes.forEach((eNode, eIdx) => {
-        let lName = eNode.querySelector('LEDGERNAME')?.textContent?.trim() || '';
+        let lName = firstTag(eNode, 'LEDGERNAME')?.textContent?.trim() || '';
         if (!lName) {
           const nested = eNode.querySelector('LANGUAGENAME\\.LIST NAME, NAME');
           if (nested && nested.textContent) lName = nested.textContent.trim();
         }
         if (!lName) lName = 'General Ledger';
 
-        const isDeemedPositive = eNode.querySelector('ISDEEMEDPOSITIVE')?.textContent?.toLowerCase() === 'yes';
-        const amtStr = eNode.querySelector('AMOUNT')?.textContent || '0';
+        const isDeemedPositive = firstTag(eNode, 'ISDEEMEDPOSITIVE')?.textContent?.trim().toLowerCase() === 'yes';
+        const amtStr = firstTag(eNode, 'AMOUNT')?.textContent || '0';
         const rawAmt = parseFloat(amtStr.replace(/[^\d.-]/g, '')) || 0;
         
         // In Tally XML, negative AMOUNT usually indicates Debit, positive indicates Credit (or governed by ISDEEMEDPOSITIVE)
@@ -484,6 +551,11 @@ export function parseTallyXml(xmlContent: string): {
 
   } catch (err: any) {
     console.error('XML parsing error:', err);
+    throw new Error(err?.message || 'Could not parse this Tally XML file.');
+  }
+
+  if (ledgers.length === 0 && vouchers.length === 0) {
+    throw new Error('Valid XML was uploaded, but no Tally ledger masters or vouchers were found. Export Day Book as XML (Data Interchange) with Type of Vouchers set to All Vouchers, then upload that file.');
   }
 
   return { companyName, ledgers, vouchers };

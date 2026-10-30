@@ -167,6 +167,8 @@ export interface ReportCustomizationTemplate {
   name: string;
   description?: string;
   presetCategory?: TemplatePresetCategory;
+  /** Hide financial report rows whose balance-type fields are all zero. */
+  hideZeroBalance?: boolean;
   isDefaultExcel: boolean;
   isDefaultPdf: boolean;
   excel: ExcelCustomSettings;

@@ -67,8 +67,7 @@ export async function POST(req: Request) {
       twoFactorVerifiedAt: verifiedAt,
     });
 
-    const customToken = await auth.createCustomToken(decoded.uid);
-    return NextResponse.json({ success: true, verified: true, customToken });
+    return NextResponse.json({ success: true, verified: true });
   } catch (error) {
     console.error('[2FA completion] Verification failed:', error);
     return NextResponse.json({ success: false, error: 'Unable to complete second-factor verification.' }, { status: 500 });

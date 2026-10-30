@@ -28,6 +28,8 @@ export interface ReportSignatory {
 
 export interface ReportMetadata {
   title: string;
+  /** Explicit Report Designer template ID for live PDF/Excel exports. */
+  reportTemplateId?: string;
   subtitle?: string;
   category?: string;
   branchName?: string;
@@ -58,6 +60,8 @@ export interface ReportMetadata {
     tableHeaderBgColor?: string; tableHeaderTextColor?: string; tableBorderColor?: string;
     tableBorderWidth?: number; zebraStriping?: boolean; zebraColor?: string;
     showGrandTotals?: boolean; totalsBgColor?: string; totalsTextColor?: string;
+    hideZeroBalance?: boolean;
+    reportTitle?: string; reportSubtitle?: string;
   };
   excelCustomization?: {
     sheetName?: string; freezePanes?: boolean; enableFilters?: boolean; showTotalsRow?: boolean;

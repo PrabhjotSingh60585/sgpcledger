@@ -764,51 +764,6 @@ export function StudentFeeLedger({
 
       {currentStudent && <StudentAcademicActions student={currentStudent} />}
 
-      {/* Month-by-month fee ledger */}
-      {currentStudent && (
-        <Card className="overflow-hidden rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="flex flex-col gap-2 bg-slate-50 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-base font-black">Monthly Fee Balance</CardTitle>
-              <p className="text-xs text-slate-500">Month-wise demand, payments allocated against the oldest outstanding month, and remaining balance.</p>
-            </div>
-            <div className="flex flex-wrap gap-2 text-xs">
-              <Badge variant="outline">Annual demand: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.due, 0))}</Badge>
-              <Badge className="bg-emerald-100 text-emerald-800">Paid: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.paid, 0))}</Badge>
-              <Badge className="bg-rose-100 text-rose-800">Balance: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.balance, 0))}</Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            {monthlyFeeBreakdown.length ? (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader><TableRow className="bg-slate-100">
-                    <TableHead>Fee Month</TableHead><TableHead className="text-right">Fee Due</TableHead>
-                    <TableHead className="text-right">Paid</TableHead><TableHead className="text-right">Balance</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {monthlyFeeBreakdown.map(row => (
-                      <TableRow key={row.month}>
-                        <TableCell className="font-semibold">{row.month}</TableCell>
-                        <TableCell className="text-right font-mono">₹{currencyFormatter.format(row.due)}</TableCell>
-                        <TableCell className="text-right">
-                          <button type="button" className="font-mono font-bold text-emerald-700 underline decoration-dotted underline-offset-4 hover:text-emerald-900 disabled:cursor-default disabled:no-underline" onClick={() => setShowReceiptHistory(true)} title="Open payment history" disabled={row.paid <= 0}>
-                            ₹{currencyFormatter.format(row.paid)}
-                          </button>
-                        </TableCell>
-                        <TableCell className={cn("text-right font-mono font-bold", row.balance > 0 ? "text-rose-700" : "text-emerald-700")}>₹{currencyFormatter.format(row.balance)}</TableCell>
-                        <TableCell className="text-center"><Badge variant="outline" className={row.balance <= 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : row.paid > 0 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-rose-200 bg-rose-50 text-rose-700"}>{row.balance <= 0 ? "Paid" : row.paid > 0 ? "Partial" : "Unpaid"}</Badge></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : <p className="p-5 text-sm text-slate-500">No fee structure is assigned to this student. Assign a fee structure to calculate monthly dues.</p>}
-          </CardContent>
-        </Card>
-      )}
-
       {/* Row 1: Profile Abstract & Historical Audit Journal */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
@@ -1498,6 +1453,39 @@ export function StudentFeeLedger({
           </Card>
         </div>
       </div>
+
+      {/* Month-by-month fee ledger */}
+      {currentStudent && (
+        <Card className="overflow-hidden rounded-2xl border-slate-200 shadow-sm">
+          <CardHeader className="flex flex-col gap-2 bg-slate-50 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base font-black">Monthly Fee Balance</CardTitle>
+              <p className="text-xs text-slate-500">Month-wise demand, payments allocated against the oldest outstanding month, and remaining balance.</p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <Badge variant="outline">Annual demand: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.due, 0))}</Badge>
+              <Badge className="bg-emerald-100 text-emerald-800">Paid: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.paid, 0))}</Badge>
+              <Badge className="bg-rose-100 text-rose-800">Balance: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.balance, 0))}</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-4">
+            {monthlyFeeBreakdown.length ? (
+              <div className="flex flex-col gap-3">
+                {monthlyFeeBreakdown.map(row => (
+                  <div key={row.month} className={cn("grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(100px,1fr)_repeat(3,minmax(90px,1fr))_auto] sm:items-center", row.balance > 0 ? "border-rose-100 bg-rose-50/40" : "border-emerald-100 bg-emerald-50/30")}>
+                    <div className="font-bold text-slate-900">{row.month}</div>
+                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Fee Due</p><p className="font-mono font-semibold text-slate-900">₹{currencyFormatter.format(row.due)}</p></div>
+                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Paid</p><button type="button" className="font-mono font-bold text-emerald-700 underline decoration-dotted underline-offset-4 hover:text-emerald-900 disabled:cursor-default disabled:no-underline" onClick={() => setShowReceiptHistory(true)} title="Open payment history" disabled={row.paid <= 0}>₹{currencyFormatter.format(row.paid)}</button></div>
+                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Balance</p><p className={cn("font-mono font-black", row.balance > 0 ? "text-rose-700" : "text-emerald-700")}>₹{currencyFormatter.format(row.balance)}</p></div>
+                    <div className="sm:text-right"><Badge variant="outline" className={row.balance <= 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : row.paid > 0 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-rose-200 bg-rose-50 text-rose-700"}>{row.balance <= 0 ? "Paid" : row.paid > 0 ? "Partial" : "Unpaid"}</Badge></div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="p-5 text-sm text-slate-500">No fee structure is assigned to this student. Assign a fee structure to calculate monthly dues.</p>}
+          </CardContent>
+        </Card>
+      )}
+
 
       {/* Camera Capture Modal */}
       {showCamera && (

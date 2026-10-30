@@ -435,6 +435,10 @@ export type BankDetail = {
   accountNumber: string;
   ifscCode: string;
   accountType?: string;
+  /** Institutional purpose; only Management Account is eligible for fee collection. */
+  accountPurpose?: 'Management Account' | 'FDR' | 'Daily Expenses';
+  /** Optional UPI VPA associated with this bank account. */
+  upiId?: string;
   openingBalance?: number;
   isLocked?: boolean;
   statementFirstEntryDate?: string;
@@ -1167,7 +1171,7 @@ export type PurchaseOrder = {
   status: 'Draft' | 'Submitted' | 'With Branch Manager' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
   items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
   purpose: string;
-  documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string }[];
+  documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string; securityKeyVerified?: boolean; securityKeyVerifiedAt?: string; securityKeyExtracted?: string }[];
   purchaseDetails?: {
     vendorId: string;
     billNumber: string;
@@ -1194,6 +1198,38 @@ export type PurchaseOrder = {
   grantId?: string;
   grantName?: string;
   purchasePermissionId?: string;
+  /** Immutable 8-digit code printed on every page for post-payment physical audit. */
+  physicalVerificationKey?: string;
+  physicalVerification?: {
+    status: 'Pending' | 'Verified' | 'Discrepancy';
+    verifiedBy?: string;
+    verifiedByName?: string;
+    verifiedAt?: string;
+    enteredKey?: string;
+    remarks?: string;
+    /** Independent evidence checks required before an auditor can mark the original bill verified. */
+    auditChecks?: {
+      vendorIdentityMatched: boolean;
+      invoiceNumberMatched: boolean;
+      invoiceAmountMatched: boolean;
+      poItemsMatched: boolean;
+      originalPagesComplete: boolean;
+      originalPaperCompared: boolean;
+      goodsOrServiceReceiptConfirmed: boolean;
+      supplierConfirmationReceived: boolean;
+    };
+    supplierConfirmationRef?: string;
+    receiptEvidenceRef?: string;
+  };
+  physicalVerificationHistory?: Array<{
+    id: string;
+    status: 'Verified' | 'Discrepancy';
+    actorId: string;
+    actorName: string;
+    enteredKey: string;
+    remarks: string;
+    timestamp: string;
+  }>;
 };
 
 export type PurchasePermission = {
@@ -2231,7 +2267,7 @@ export type ApprovalRequest = {
 /**
  * Per-user feature permission overrides.
  * Stored in Firestore at system_settings/user_permission_overrides.
- * Structure: { [userId]: { [featureId]: boolean } }
+ * Structure: { [userId]: { [featureId]: boolean, [featureId__print|featureId__submit]: boolean } }
  * Takes priority over global rolePermissions matrix.
  * Admin-owned permission updates are written through the authenticated Admin SDK endpoint; Super Admin is excluded.
  */
