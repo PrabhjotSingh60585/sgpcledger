@@ -26,6 +26,9 @@ const reviewDocumentSchema = z.object({
   stage: z.literal('review'),
   uploadedAt: z.string(),
   uploadedBy: z.string(),
+  securityKeyVerified: z.boolean().optional(),
+  securityKeyVerifiedAt: z.string().optional(),
+  securityKeyExtracted: z.string().optional(),
 });
 
 const reviewFormSchema = z.object({
@@ -97,6 +100,9 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
             stage: 'review',
             uploadedAt: new Date().toISOString(),
             uploadedBy: currentUser.uid,
+            securityKeyVerified: true,
+            securityKeyVerifiedAt: new Date().toISOString(),
+            securityKeyExtracted: po.physicalVerificationKey,
           });
           accepted += 1;
         } catch (error: any) {
@@ -131,6 +137,9 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
         stage: 'review',
         uploadedAt: new Date().toISOString(),
         uploadedBy: currentUser?.uid || '',
+        securityKeyVerified: true,
+        securityKeyVerifiedAt: new Date().toISOString(),
+        securityKeyExtracted: po.physicalVerificationKey,
       });
       toast({ title: 'Security key matched', description: 'Scanned page accepted for this Purchase Order.' });
     } catch (error: any) {
@@ -173,6 +182,9 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
         stage: 'review',
         uploadedAt: new Date().toISOString(),
         uploadedBy: currentUser.uid,
+        securityKeyVerified: true,
+        securityKeyVerifiedAt: new Date().toISOString(),
+        securityKeyExtracted: po.physicalVerificationKey,
       });
       toast({ title: 'Security key matched', description: 'Camera page accepted for this Purchase Order.' });
       stopCamera();
