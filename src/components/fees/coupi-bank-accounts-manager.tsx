@@ -1,14 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, Landmark, RefreshCw, Save } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/firebase/provider';
+import { useUser } from '@/firebase/provider';
 import { getPersistedAccounts } from '@/lib/accounts-store';
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
@@ -19,26 +18,24 @@ interface CoupiBankAccountsManagerProps {
 
 export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerProps) {
   const { toast } = useToast();
-  const auth = useAuth();
-  const [authUser, setAuthUser] = React.useState<User | null>(null);
-  const [authReady, setAuthReady] = React.useState(false);
+  const { user: authUser, isUserLoading: authLoading } = useUser();
+  const authReady = !authLoading;
   const [accounts, setAccounts] = React.useState<CoupiReceivingAccount[]>([]);
   const [upiValues, setUpiValues] = React.useState<Record<string, string>>({});
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState('');
 
-  React.useEffect(() => {
-    if (!auth) return;
-    return onAuthStateChanged(auth, (user) => {
-      setAuthUser(user);
-      setAuthReady(true);
-    });
-  }, [auth]);
-
   const getAuthToken = React.useCallback(async () => {
     if (!authUser) throw new Error('Your sign-in session is not ready. Refresh the page and sign in again.');
-    return authUser.getIdToken();
+    if (authUser.providerId === 'offline') {
+      throw new Error('Connect to the internet and sign in again to sync bank accounts. Offline sessions cannot access the account service.');
+    }
+    const token = await authUser.getIdToken();
+    if (!token || token === 'offline-token') {
+      throw new Error('Your sign-in token is unavailable. Connect to the internet and sign in again.');
+    }
+    return token;
   }, [authUser]);
 
   const loadData = React.useCallback(async () => {
