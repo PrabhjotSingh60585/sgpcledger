@@ -39,6 +39,7 @@ import {
     Scale,
 } from "lucide-react";
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
@@ -383,7 +384,9 @@ const ReportCard = ({ report, header, userId }: { report: Report; header: string
 export default function ReportsPage() {
   const { currentUser, currentUserRole, allUsers, selectedUserIdForAdmin, safeNonAdminUsers, setSelectedUserIdForAdmin } = useData();
   const isAdmin = currentUserRole === 'admin';
-  const [selectedFilterCategory, setSelectedFilterCategory] = React.useState<string>('All');
+  const searchParams = useSearchParams();
+  const requestedCategory = searchParams.get('category');
+  const selectedFilterCategory = reportCategories.includes(requestedCategory as ReportCategory) ? requestedCategory as ReportCategory : 'All';
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   
   const selectedUser = React.useMemo(() => {
@@ -456,37 +459,8 @@ export default function ReportsPage() {
         )}
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
-        {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" role="tablist" aria-label="Report categories">
-          {['All', ...reportCategories].map(cat => {
-            const isActive = selectedFilterCategory === cat;
-            const count = cat === 'All' ? reports.length : reports.filter(r => r.category === cat).length;
-            return (
-              <button
-                key={cat}
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setSelectedFilterCategory(cat)}
-                className={`h-9 px-3 rounded-xl font-black text-xs transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'bg-slate-100/80 dark:bg-slate-800/80 text-muted-foreground hover:text-foreground hover:bg-slate-200/60 dark:hover:bg-slate-700/60'
-                }`}
-              >
-                <span>{cat}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
-                }`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search */}
+      {/* Search only: category selection is now handled by individual Report Centre sidebar slides. */}
+      <div className="flex justify-end bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
         <div className="relative w-full md:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
@@ -500,7 +474,7 @@ export default function ReportsPage() {
 
       {/* Reports Display by Category */}
       <div className="grid gap-12">
-        {reportCategories.map(category => {
+        {(selectedFilterCategory === 'All' ? reportCategories : [selectedFilterCategory]).map(category => {
             const categoryReports = filteredReports.filter(r => r.category === category);
             if (categoryReports.length === 0) return null;
 
@@ -543,14 +517,14 @@ export default function ReportsPage() {
                 <div className="space-y-1">
                     <h4 className="text-sm font-black uppercase text-foreground">No Matching Reports Found</h4>
                     <p className="text-xs text-muted-foreground">
-                        Try adjusting your search query or reset category filter to see all institutional reports.
+                        Try adjusting your search query or choose another category from the Report Centre sidebar.
                     </p>
                 </div>
                 <Button 
                     variant="outline" 
                     size="sm" 
                     className="rounded-xl font-bold text-xs"
-                    onClick={() => { setSelectedFilterCategory('All'); setSearchQuery(''); }}
+                    onClick={() => setSearchQuery('')}
                 >
                     Reset Filters
                 </Button>
