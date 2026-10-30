@@ -182,9 +182,12 @@ function VerificationRow({ po }: { po: PurchaseOrder }) {
 }
 
 export function PhysicalVerificationRegister({ purchaseOrders }: { purchaseOrders: PurchaseOrder[] }) {
-  const { currentUserRole } = useData();
+  const { currentUserRole, currentUserProfile } = useData();
   const [query, setQuery] = React.useState('');
-  const isAuditor = currentUserRole === 'admin' || currentUserRole === 'auditor';
+  const role = String(currentUserProfile?.role || '').toLowerCase();
+  const designation = String(currentUserProfile?.designation || '').toLowerCase();
+  const isAuditor = currentUserRole === 'admin' || role === 'admin' ||
+    role === 'auditor' || designation.includes('internal auditor');
   if (!isAuditor) return null;
   const paid = (purchaseOrders || []).filter(po => po.status === 'Paid');
   const filtered = paid.filter(po => {
