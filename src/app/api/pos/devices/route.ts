@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const context = await getAdminRequestContext(request);
   if (!context) return NextResponse.json({success:false,error:'Authentication required.'},{status:401});
-  if (!context.isAdmin && !context.isSuperAdmin && !context.isBranch) return NextResponse.json({success:false,error:'Only authorized administrators can register POS devices.'},{status:403});
+  if (!context.isAdmin && !context.isSuperAdmin && !context.isExecutive && !context.isBranch) return NextResponse.json({success:false,error:'Only authorized administrators can register POS devices.'},{status:403});
   const db = getAdminDb();
   if (!db) return NextResponse.json({success:false,error:'Database service unavailable.'},{status:503});
   try {
