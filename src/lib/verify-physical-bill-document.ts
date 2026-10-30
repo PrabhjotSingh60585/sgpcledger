@@ -16,14 +16,16 @@ export async function verifyPhysicalBillDocument(
   if (!match) {
     throw new Error('Automatic key scanning currently accepts JPG, PNG or WEBP page images only. Convert each PDF page to a clear image and upload the pages individually.');
   }
-  const [, fileType, fileBase64] = match;
+  const [, fileType] = match;
+  const imageBlob = await (await fetch(dataUrl)).blob();
+  if (imageBlob.size > 4 * 1024 * 1024) throw new Error('Each page image must be smaller than 4 MB for secure scanning.');
+  const form = new FormData();
+  form.append('image', imageBlob, 'physical-bill-page');
+  form.append('expectedKey', expectedKey);
   const response = await fetch('/api/bill-verification/ocr', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({ fileType, fileBase64, expectedKey }),
+    headers: { Authorization: `Bearer ${idToken}` },
+    body: form,
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'Automatic security-key scanning failed. Upload rejected.');
