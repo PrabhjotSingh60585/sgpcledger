@@ -120,7 +120,7 @@ export default function TaxComplianceReportsPage() {
   const resolvedBranchName = resolvedBranch.name;
 
   // Export to Excel using Universal Standard
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (filteredPurchases.length === 0) {
       toast({ variant: 'destructive', title: 'Export Failed', description: 'No records to export.' });
       return;

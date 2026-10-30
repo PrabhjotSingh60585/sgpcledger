@@ -280,7 +280,7 @@ export function IncomeExpenditureStatement() {
   const resolvedBranchName = resolvedBranch.name;
 
   // Handle Export to Excel
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
       const summaryColumns: ReportColumn[] = [
         { id: 'type', header: 'Account Classification', align: 'left' },
