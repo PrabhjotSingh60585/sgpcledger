@@ -828,16 +828,14 @@ export function AppSidebar() {
       ]),
     },
     {
-      label: isPunjabi ? 'ਲੇਖਾ-ਜੋਖਾ ਅਤੇ ਬੈਂਕਿੰਗ' : 'ACCOUNTS & BANKING',
-      items: itemsFor(['/dashboard/accounts', '/dashboard/banking']),
-    },
-    {
-      label: isPunjabi ? 'ਫੀਸ ਅਤੇ ਵਸੂਲੀ' : 'FEES & COLLECTIONS',
-      items: itemsFor(['/dashboard/fee-management']),
-    },
-    {
-      label: isPunjabi ? 'ਐਡਵਾਂਸ, ਬਜਟ ਅਤੇ ਗ੍ਰਾਂਟਾਂ' : 'ADVANCES, BUDGETS & GRANTS',
-      items: itemsFor(['/dashboard/advances', '/dashboard/budgets', '/dashboard/grant']),
+      label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
+      items: itemsFor([
+        '/dashboard/accounts',
+        '/dashboard/fee-management',
+        '/dashboard/advances',
+        '/dashboard/budgets',
+        '/dashboard/grant',
+      ]),
     },
     {
       label: isPunjabi ? 'ਖਰੀਦ, ਸਟਾਕ ਅਤੇ ਵਾਹਨ' : 'PURCHASES, INVENTORY & FLEET',
