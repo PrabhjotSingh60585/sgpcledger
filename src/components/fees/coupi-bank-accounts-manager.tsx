@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
-import { ACCOUNTS_STORAGE_KEY, getPersistedAccounts } from '@/lib/accounts-store';
+import { ACCOUNTS_STORAGE_KEY, getPersistedAccounts, getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
 
@@ -95,9 +95,61 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not load Fee Hub accounts.');
 
       const loadedAccounts: CoupiReceivingAccount[] = data.accounts || [];
-      const feeVoucherBankIds = new Set((studentReceipts || [])
+      // Resolve bank ledgers from accounting evidence, not only the optional
+      // bankAccountId field on student_receipts. Tally-imported receipts commonly
+      // exist as a two-sided bank-vs-fee ledger entry without that receipt link.
+      const feeLedgerPattern = /\\b(fee|fees|tuition|admission|student|school fee|transport fee|exam fee|development fee)\\b/i;
+      const feeVoucherBankIds = new Set<string>();
+
+      (studentReceipts || [])
         .filter((receipt) => receipt.status !== 'Cancelled' && Number(receipt.amount) > 0 && Boolean(receipt.bankAccountId))
-        .map((receipt) => String(receipt.bankAccountId).trim()));
+        .forEach((receipt) => feeVoucherBankIds.add(String(receipt.bankAccountId).trim()));
+
+      const normalized = (value: unknown) => String(value || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+      const bankLedgerKeys = (account: CoupiReceivingAccount) => [
+        account.id,
+        account.tallyAccountId,
+        account.payeeName,
+        account.bankName,
+        account.tallyAccountCode,
+      ].filter(Boolean).map(normalized);
+
+      const dayBookEntries = getStoredDayBook();
+      for (const entry of dayBookEntries) {
+        const isBankReceipt = ['bank', 'online', 'cheque'].includes(normalized(entry.paymentMode)) &&
+          (normalized(entry.voucherType || entry.type) === 'receipt' || normalized(entry.sourceType) === 'fee');
+        if (!isBankReceipt) continue;
+        const debitName = normalized(entry.debitAccount);
+        const creditName = normalized(entry.creditAccount);
+        const feeSide = [entry.debitAccount, entry.creditAccount, entry.accountHead, entry.particulars]
+          .some((value) => feeLedgerPattern.test(String(value || '')));
+        if (!feeSide) continue;
+        loadedAccounts.forEach((account) => {
+          const keys = bankLedgerKeys(account);
+          if (keys.some((key) => key && (key === debitName || key === creditName))) {
+            feeVoucherBankIds.add(account.id);
+            if (account.tallyAccountId) feeVoucherBankIds.add(account.tallyAccountId);
+          }
+        });
+      }
+
+      for (const voucher of getStoredJournalVouchers()) {
+        if (voucher.status === 'Voided' || voucher.status === 'Draft') continue;
+        const lines = Array.isArray(voucher.entries) ? voucher.entries : [];
+        const hasFeeCredit = lines.some((line) => feeLedgerPattern.test(String(line.accountName || line.particulars || '')) && Number(line.credit) > 0);
+        if (!hasFeeCredit) continue;
+        lines.filter((line) => Number(line.debit) > 0).forEach((bankLine) => {
+          loadedAccounts.forEach((account) => {
+            const keys = bankLedgerKeys(account);
+            const lineKeys = [bankLine.accountId, bankLine.accountName, bankLine.accountCode].filter(Boolean).map(normalized);
+            if (lineKeys.some((key) => keys.includes(key))) {
+              feeVoucherBankIds.add(account.id);
+              if (account.tallyAccountId) feeVoucherBankIds.add(account.tallyAccountId);
+            }
+          });
+        });
+      }
+
       const accountsWithFeeVouchers = loadedAccounts.filter((account) =>
         feeVoucherBankIds.has(account.id) || Boolean(account.tallyAccountId && feeVoucherBankIds.has(account.tallyAccountId))
       );
@@ -157,7 +209,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2 text-base"><Landmark className="h-4 w-4 text-emerald-600" /> Fee Collection Bank Accounts</CardTitle>
-            <CardDescription className="mt-1 text-xs">Bank ledgers sync from Tally with their current balances. Add or update only the UPI ID here.</CardDescription>
+            <CardDescription className="mt-1 text-xs">Bank ledgers sync from Tally. Fee-linked bank entries are identified from student receipts, Day Book and posted journal vouchers. Add or update only the UPI ID here.</CardDescription>
           </div>
           <Button size="sm" variant="outline" onClick={() => void loadData()} disabled={isLoading} className="gap-2 rounded-xl">
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Sync Tally
@@ -170,7 +222,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><RefreshCw className="h-4 w-4 animate-spin" />Syncing Tally bank ledgers…</div>
         ) : accounts.length === 0 ? (
           <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            No Asset bank ledgers with student fee receipts found. Record a student fee receipt against a bank account to see it here.
+            No matching fee-linked bank entries found. This list checks student receipt bank links and Tally/Day Book entries where a fee-named ledger is credited against a bank ledger.
           </div>
         ) : accounts.map((account) => {
           const isDirty = (upiValues[account.id] || '') !== (account.upiId || '');
