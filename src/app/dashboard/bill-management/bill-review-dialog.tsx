@@ -16,6 +16,7 @@ import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
+import { verifyPhysicalBillDocument } from '@/lib/verify-physical-bill-document';
 
 const reviewDocumentSchema = z.object({
   id: z.string(),
@@ -46,6 +47,7 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [isScanning, setIsScanning] = React.useState(false);
+  const [isVerifyingKeys, setIsVerifyingKeys] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(reviewFormSchema),
@@ -68,15 +70,27 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
     setShowCamera(false);
   }, []);
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files && currentUser) {
-      Array.from(files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const dataUrl = e.target?.result as string;
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    setIsVerifyingKeys(true);
+    let accepted = 0;
+    try {
+      if (!currentUser) throw new Error('Please sign in again before uploading documents.');
+      const token = await currentUser.getIdToken();
+      for (const file of files) {
+        try {
+          if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error(`${file.name}: upload JPG, PNG or WEBP page images only; convert PDF pages to images.`);
+          if (file.size > 8 * 1024 * 1024) throw new Error(`${file.name}: page image must be smaller than 8 MB.`);
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read file.'));
+            reader.onerror = () => reject(new Error('Could not read file.'));
+            reader.readAsDataURL(file);
+          });
+          await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
           append({
-            id: `review_doc_${Date.now()}_${Math.random()}`,
+            id: `review_doc_${Date.now()}_${Math.random().toString(36).slice(2)}`,
             url: dataUrl,
             fileName: file.name,
             type: 'Final Bill Form',
@@ -84,11 +98,16 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
             uploadedAt: new Date().toISOString(),
             uploadedBy: currentUser.uid,
           });
-        };
-        reader.readAsDataURL(file);
-      });
+          accepted += 1;
+        } catch (error: any) {
+          toast({ variant: 'destructive', title: 'Document rejected', description: error?.message || `${file.name}: security key could not be verified.` });
+        }
+      }
+      if (accepted) toast({ title: 'Security key matched', description: `${accepted} page image(s) accepted after OCR verification.` });
+    } finally {
+      setIsVerifyingKeys(false);
+      if (event.target) event.target.value = '';
     }
-    if (event.target) event.target.value = '';
   };
 
   const handlePrinterScan = async (documentType: 'Final Bill Form' | 'Supporting Document') => {
@@ -101,6 +120,9 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
     try {
       const result = await scanDocument();
       if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
+      const token = await currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again before scanning a document.');
+      await verifyPhysicalBillDocument(result.dataUrl, po.physicalVerificationKey, token);
       append({
         id: `review_scan_${Date.now()}_${Math.random().toString(36).slice(2)}`,
         url: result.dataUrl,
@@ -110,7 +132,7 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
         uploadedAt: new Date().toISOString(),
         uploadedBy: currentUser?.uid || '',
       });
-      toast({ title: 'Scan Ready', description: documentType === 'Final Bill Form' ? 'Scanned bill attached for review.' : 'Scanned letter attached as a supporting document.' });
+      toast({ title: 'Security key matched', description: 'Scanned page accepted for this Purchase Order.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Scan Failed', description: error?.message || 'Could not scan from the connected printer/scanner.' });
     } finally {
@@ -132,14 +154,17 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
     }
   };
 
-  const handleCapture = () => {
-    if (videoRef.current && currentUser) {
+  const handleCapture = async () => {
+    if (!videoRef.current || !currentUser) return;
+    setIsVerifyingKeys(true);
+    try {
       const canvas = document.createElement('canvas');
       canvas.width = videoRef.current.videoWidth;
       canvas.height = videoRef.current.videoHeight;
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
-      
+      const token = await currentUser.getIdToken();
+      await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
       append({
         id: `review_doc_${Date.now()}_${Math.random()}`,
         url: dataUrl,
@@ -149,13 +174,23 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
         uploadedAt: new Date().toISOString(),
         uploadedBy: currentUser.uid,
       });
-
+      toast({ title: 'Security key matched', description: 'Camera page accepted for this Purchase Order.' });
       stopCamera();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Document rejected', description: error?.message || 'Security key verification failed.' });
+    } finally {
+      setIsVerifyingKeys(false);
     }
   };
 
   async function onSubmit(data: FormValues) {
     try {
+      if (!currentUser) throw new Error('Please sign in again before submitting the bill review.');
+      const token = await currentUser.getIdToken();
+      // Re-check every document at final submission; never trust client-side upload state alone.
+      for (const document of data.documents) {
+        await verifyPhysicalBillDocument(document.url, po.physicalVerificationKey, token);
+      }
       await updatePurchaseOrder(po.id, po.branchId, {
         status: 'Awaiting Final Approval',
         reviewDetails: {
@@ -211,10 +246,10 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
                         <div className="flex gap-2">
                             <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
                             <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-4 w-4" /> Lens</Button>
-                            <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => void handlePrinterScan('Final Bill Form')} disabled={isScanning}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}Scan Bill</Button>
+                            <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => void handlePrinterScan('Final Bill Form')} disabled={isScanning || isVerifyingKeys}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}Scan Bill</Button>
                             <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => void handlePrinterScan('Supporting Document')} disabled={isScanning}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}Scan Letter</Button>
                         </div>
-                        <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,.pdf" onChange={handleFileChange} />
+                        {isVerifyingKeys && <p className="text-xs font-semibold text-amber-700">Scanning every page and checking the Purchase Order security key…</p>}\n                        <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
