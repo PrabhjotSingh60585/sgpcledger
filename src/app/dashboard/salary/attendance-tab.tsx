@@ -3890,6 +3890,9 @@ export default function AttendanceManagementTab() {
             >
               <Server className="mr-2 h-3.5 w-3.5" /> Processor & Live Pull
             </TabsTrigger>
+
+
+
             <TabsTrigger
               value="unmapped-mapping"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-amber-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-amber-700 data-[state=active]:text-amber-700"
@@ -3909,6 +3912,18 @@ export default function AttendanceManagementTab() {
               <Activity className="mr-2 h-3.5 w-3.5" /> Live Logs Feed
             </TabsTrigger>
             <TabsTrigger
+              value="settings"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-slate-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-slate-600 data-[state=active]:text-slate-800"
+            >
+              <SettingsIcon className="mr-2 h-3.5 w-3.5" /> Settings
+            </TabsTrigger>
+            <TabsTrigger
+              value="detailed-report"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-indigo-700 data-[state=active]:text-indigo-700"
+            >
+              <LayoutGrid className="mr-2 h-3.5 w-3.5 text-indigo-600" /> Attendance Matrix
+            </TabsTrigger>
+            <TabsTrigger
               value="spreadsheet"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-700 data-[state=active]:text-emerald-700"
             >
@@ -3920,18 +3935,8 @@ export default function AttendanceManagementTab() {
             >
               <Cpu className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Biometric Terminals (ADMS)
             </TabsTrigger>
-            <TabsTrigger
-              value="detailed-report"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-indigo-700 data-[state=active]:text-indigo-700"
-            >
-              <LayoutGrid className="mr-2 h-3.5 w-3.5 text-indigo-600" /> Attendance Matrix
-            </TabsTrigger>
-            <TabsTrigger
-              value="settings"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-slate-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-slate-600 data-[state=active]:text-slate-800"
-            >
-              <SettingsIcon className="mr-2 h-3.5 w-3.5" /> Settings
-            </TabsTrigger>
+
+
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
