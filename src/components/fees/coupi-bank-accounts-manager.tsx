@@ -20,7 +20,7 @@ interface CoupiBankAccountsManagerProps {
 export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerProps) {
   const { toast } = useToast();
   const { user: authUser, isUserLoading: authLoading } = useUser();
-  const { currentUserProfile, currentUserRole } = useData();
+  const { currentUserProfile, currentUserRole, studentReceipts } = useData();
   const authReady = !authLoading;
   const effectiveBranchId = React.useMemo(() => {
     const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -91,8 +91,14 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not load Fee Hub accounts.');
 
       const loadedAccounts: CoupiReceivingAccount[] = data.accounts || [];
-      setAccounts(loadedAccounts);
-      setUpiValues(Object.fromEntries(loadedAccounts.map((account) => [account.id, account.upiId || ''])));
+      const feeVoucherBankIds = new Set((studentReceipts || [])
+        .filter((receipt) => receipt.status !== 'Cancelled' && Number(receipt.amount) > 0 && Boolean(receipt.bankAccountId))
+        .map((receipt) => String(receipt.bankAccountId).trim()));
+      const accountsWithFeeVouchers = loadedAccounts.filter((account) =>
+        feeVoucherBankIds.has(account.id) || Boolean(account.tallyAccountId && feeVoucherBankIds.has(account.tallyAccountId))
+      );
+      setAccounts(accountsWithFeeVouchers);
+      setUpiValues(Object.fromEntries(accountsWithFeeVouchers.map((account) => [account.id, account.upiId || ''])));
     } catch (error: any) {
       setLoadError(error?.message || 'Unable to load Fee Hub bank accounts.');
       toast({ variant: 'destructive', title: 'Fee Hub account sync failed', description: error?.message || 'Unable to load accounts.' });
@@ -100,7 +106,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       requestInFlightRef.current = false;
       setIsLoading(false);
     }
-  }, [authReady, effectiveBranchId, getAuthToken, toast]);
+  }, [authReady, effectiveBranchId, getAuthToken, studentReceipts, toast]);
 
   React.useEffect(() => {
     if (!authReady) return;
@@ -160,7 +166,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><RefreshCw className="h-4 w-4 animate-spin" />Syncing Tally bank ledgers…</div>
         ) : accounts.length === 0 ? (
           <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            No Tally bank ledgers found. Import or sync the bank ledgers in Chart of Accounts; Fee Hub will add them automatically.
+            No Asset bank ledgers with student fee receipts found. Record a student fee receipt against a bank account to see it here.
           </div>
         ) : accounts.map((account) => {
           const isDirty = (upiValues[account.id] || '') !== (account.upiId || '');
