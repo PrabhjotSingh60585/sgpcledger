@@ -416,13 +416,13 @@ export default function ReportsPage() {
         <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                 <ClipboardCheck className="h-3.5 w-3.5" />
-                Institutional Audit &amp; Reporting Desk
+                SGPC LEDGER · INSTITUTIONAL REPORTING
             </div>
             <h1 className="text-3xl md:text-5xl font-black tracking-tight text-foreground">
-                Audit Registry &amp; Reports
+                Report Centre
             </h1>
             <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-2xl">
-                Generate high-accuracy authorized statements, compliance returns, and comparative performance analytics for Fiscal 2026-27.
+                Access institutional reports through five focused categories. Select a category to view only its relevant reports.
             </p>
         </div>
         
@@ -459,13 +459,15 @@ export default function ReportsPage() {
       {/* Filter and Search Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
         {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" role="tablist" aria-label="Report categories">
           {['All', ...reportCategories].map(cat => {
             const isActive = selectedFilterCategory === cat;
             const count = cat === 'All' ? reports.length : reports.filter(r => r.category === cat).length;
             return (
               <button
                 key={cat}
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setSelectedFilterCategory(cat)}
                 className={`h-9 px-3 rounded-xl font-black text-xs transition-all whitespace-nowrap flex items-center gap-1.5 ${
                   isActive

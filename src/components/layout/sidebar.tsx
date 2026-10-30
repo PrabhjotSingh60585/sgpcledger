@@ -650,9 +650,6 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: [
-        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        ...(isAdmin ? [{ href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700', roles: ['admin'], featureId: 'procurement' }] : []),
-        { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
         {
           href: '/dashboard/accounts',
           label: isPunjabi ? 'ਖਾਤਾ ਪ੍ਰਬੰਧਨ' : 'Account Management',
@@ -670,11 +667,19 @@ export function AppSidebar() {
             { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'Bank Reconciliation (BRS)', icon: Scale, featureId: 'brs' },
           ]
         },
-        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਪ੍ਰਬੰਧਨ' : 'Advance Management', icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
-        { href: '/dashboard/fleet', label: isPunjabi ? 'ਵਾਹਨ ਤੇ ਤੇਲ ਲੌਜਿਸਟਿਕਸ' : 'Fleet & Fuel Logistics', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
         { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management', icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
-        { href: '/dashboard/budgets', label: isPunjabi ? 'ਸੰਸਥਾ ਦਾ ਬਜਟ' : 'Institution Budget', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
-        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ ਤੇ ਵਿੱਤੀ ਵੰਡ' : 'Grant Management', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਪ੍ਰਬੰਧਨ' : 'Advance Management', icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ ਪ੍ਰਬੰਧਨ' : 'Budget Management', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
+        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟ ਬਜਟ' : 'Grant Budget', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+      ]
+    },
+    {
+      label: isPunjabi ? 'ਖਰੀਦ ਅਤੇ ਸੰਚਾਲਨ ਪ੍ਰਬੰਧਨ' : 'PROCUREMENT & OPERATIONS',
+      items: [
+        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        ...(isAdmin ? [{ href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700', roles: ['admin'], featureId: 'procurement' }] : []),
+        { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'ਵਾਹਨ ਤੇ ਤੇਲ ਲੌਜਿਸਟਿਕਸ' : 'Fleet & Fuel Logistics', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
       ]
     },
     {
@@ -694,13 +699,6 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation',
           icon: FileSpreadsheet,
           color: 'bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800',
-          roles: ['admin', 'branch'],
-        },
-        {
-          href: '/dashboard/school-customization',
-          label: isPunjabi ? 'ਸਕੂਲ ਕਸਟਮਾਈਜ਼ੇਸ਼ਨ' : 'School Customization',
-          icon: Palette,
-          color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
           roles: ['admin', 'branch'],
         },
         {
@@ -808,7 +806,6 @@ export function AppSidebar() {
         },
         { href: '/dashboard/feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' : 'Feedback & Grievance', icon: MessageSquare, color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-purple-800', featureId: 'feedback' },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
-        { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
     },
   ];
@@ -851,20 +848,33 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard/reception', '/dashboard/library']),
     },
     {
-      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ' : 'ACADEMIC & STUDENT MANAGEMENT',
+      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਜਮਾਤ ਪ੍ਰਬੰਧਨ' : 'STUDENTS & CLASSES',
       items: itemsFor([
-        '/dashboard/academic-planner', '/dashboard/timetable',
-        '/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards',
-        '/dashboard/udise-preparation', '/dashboard/school-customization',
+        '/dashboard/student-management',
+        '/dashboard/student-ranking',
+        '/dashboard/udise-preparation',
+        '/dashboard/id-cards',
       ]),
+    },
+    {
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ' : 'ACADEMIC MANAGEMENT',
+      items: itemsFor(['/dashboard/academic-planner', '/dashboard/timetable']),
     },
     {
       label: isPunjabi ? 'ਸੰਚਾਰ, ਮੈਸੇਜਿੰਗ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION, MESSAGING & GRIEVANCES',
       items: itemsFor(['/dashboard/messaging', '/dashboard/dispatch', '/dashboard/feedback']),
     },
     {
-      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ, ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਅਤੇ ਰਿਪੋਰਟਾਂ' : 'APPROVALS, WORKFLOWS & REPORTS',
-      items: itemsFor(['/dashboard/workflows', '/dashboard/reports']),
+      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
+      items: itemsFor(['/dashboard/workflows']),
+    },
+    {
+      label: isPunjabi ? 'ਸੰਸਥਾ ਸੈਟਅੱਪ' : 'INSTITUTIONAL SETUP',
+      items: [{ href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] }],
+    },
+    {
+      label: isPunjabi ? 'ਰਿਪੋਰਟਾਂ ਅਤੇ ਵਿਸ਼ਲੇਸ਼ਣ' : 'REPORTS & ANALYTICS',
+      items: [{ href: '/dashboard/reports', label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'Report Centre', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' }],
     },
   ].filter(group => group.items.length > 0);
 

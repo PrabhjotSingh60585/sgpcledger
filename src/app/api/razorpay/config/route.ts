@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getRazorpayCredentials } from '@/lib/razorpay-server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { getRequestPrincipal } from '@/lib/api-auth';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export async function GET(request: Request) {
   try {
@@ -27,14 +27,19 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const principal = await getRequestPrincipal(request);
-    if (!principal) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
-    if (!principal.isSuperAdmin && !principal.isAdmin) {
-      return NextResponse.json({ success: false, error: 'Only Central Admin can configure Razorpay. Branch users can update only their UPI ID in Fee Hub.' }, { status: 403 });
+    const authContext = await getAdminRequestContext(request);
+    if (!authContext) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    if (!authContext.isBranch) {
+      return NextResponse.json({ success: false, error: 'Only the assigned branch account can configure its own Razorpay settings.' }, { status: 403 });
     }
 
     const body = await request.json();
     const { keyId, keySecret, branchId, enabled = true, testMode, instituteName } = body;
+    const requestedBranchId = String(branchId || '').trim();
+    const assignedBranchId = String(authContext.profile.branchId || authContext.profile.branchCode || authContext.uid).trim();
+    if (!requestedBranchId || requestedBranchId !== assignedBranchId) {
+      return NextResponse.json({ success: false, error: 'You can configure payment settings only for your assigned branch.' }, { status: 403 });
+    }
 
     const db = getAdminDb();
     if (!db) {
@@ -52,9 +57,9 @@ export async function POST(request: Request) {
 
     if (branchId) {
       const branches = existing.branches || {};
-      branches[branchId] = {
+      branches[requestedBranchId] = {
         keyId: cleanKeyId,
-        ...(cleanKeySecret ? { keySecret: cleanKeySecret } : (branches[branchId]?.keySecret ? { keySecret: branches[branchId].keySecret } : {})),
+        ...(cleanKeySecret ? { keySecret: cleanKeySecret } : (branches[requestedBranchId]?.keySecret ? { keySecret: branches[requestedBranchId].keySecret } : {})),
         enabled: Boolean(enabled),
         testMode: testMode ?? cleanKeyId.startsWith('rzp_test_'),
         instituteName: instituteName || existing.globalName || 'SGPC Institution',
@@ -64,16 +69,6 @@ export async function POST(request: Request) {
       await docRef.set({
         ...existing,
         branches,
-        updatedAt: new Date().toISOString(),
-      }, { merge: true });
-    } else {
-      await docRef.set({
-        ...existing,
-        keyId: cleanKeyId,
-        ...(cleanKeySecret ? { keySecret: cleanKeySecret } : (existing.keySecret ? { keySecret: existing.keySecret } : {})),
-        enabled: Boolean(enabled),
-        testMode: testMode ?? cleanKeyId.startsWith('rzp_test_'),
-        globalName: instituteName || existing.globalName || 'SGPC Institution',
         updatedAt: new Date().toISOString(),
       }, { merge: true });
     }

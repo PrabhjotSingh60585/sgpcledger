@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCoupiCredentials } from '@/lib/coupi-server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { getRequestPrincipal } from '@/lib/api-auth';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export async function GET(request: Request) {
   try {
@@ -31,20 +31,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const principal = await getRequestPrincipal(request);
-  if (!principal) {
+  const authContext = await getAdminRequestContext(request);
+  if (!authContext) {
     return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   }
-
-  // Gateway credentials are privileged configuration, not operational approvals.
-  // Developer/Super Admin and explicitly authorised central finance administrators
-  // may configure them; branch staff and parent/student accounts may not.
-  const role = String(principal.role || '').toLowerCase();
-  const canConfigureGateway =
-    Boolean(principal.isSuperAdmin) ||
-    ['developer', 'admin', 'auditor', 'secretary_education'].includes(role);
-  if (!canConfigureGateway) {
-    return NextResponse.json({ success: false, error: 'Not authorised to configure payment gateway settings.' }, { status: 403 });
+  if (!authContext.isBranch) {
+    return NextResponse.json({ success: false, error: 'Only the assigned branch account can configure its own SGPC Gateway settings.' }, { status: 403 });
   }
 
   try {
@@ -62,6 +54,12 @@ export async function POST(request: Request) {
       action,
     } = body;
 
+    const requestedBranchId = String(branchId || '').trim();
+    const assignedBranchId = String(authContext.profile.branchId || authContext.profile.branchCode || authContext.uid).trim();
+    if (!requestedBranchId || requestedBranchId !== assignedBranchId) {
+      return NextResponse.json({ success: false, error: 'You can configure payment settings only for your assigned branch.' }, { status: 403 });
+    }
+
     const db = getAdminDb();
     if (!db) {
       return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 503 });
@@ -73,7 +71,8 @@ export async function POST(request: Request) {
 
     // Action: Health Check / Test Connection
     if (action === 'test_connection') {
-      const targetApiUrl = String(apiUrl || existing.apiUrl || process.env.COUPI_API_URL || '').trim().replace(/\/+$/, '');
+      const branchConfig = existing.branches?.[requestedBranchId] || {};
+      const targetApiUrl = String(apiUrl || branchConfig.apiUrl || process.env.COUPI_API_URL || '').trim().replace(/\/+$/, '');
       if (!targetApiUrl) {
         return NextResponse.json({
           success: true,
@@ -116,9 +115,9 @@ export async function POST(request: Request) {
 
     if (branchId) {
       const branches = existing.branches || {};
-      const existingBranch = branches[branchId] || {};
+      const existingBranch = branches[requestedBranchId] || {};
 
-      branches[branchId] = {
+      branches[requestedBranchId] = {
         apiUrl: cleanApiUrl || existingBranch.apiUrl || '',
         checkoutUrl: cleanCheckoutUrl || existingBranch.checkoutUrl || '',
         merchantId: cleanMerchantId || existingBranch.merchantId || '',
@@ -133,19 +132,6 @@ export async function POST(request: Request) {
       await docRef.set({
         ...existing,
         branches,
-        updatedAt: new Date().toISOString(),
-      }, { merge: true });
-    } else {
-      await docRef.set({
-        ...existing,
-        apiUrl: cleanApiUrl || existing.apiUrl || '',
-        checkoutUrl: cleanCheckoutUrl || existing.checkoutUrl || '',
-        merchantId: cleanMerchantId || existing.merchantId || '',
-        webhookSecret: cleanSecret ? cleanSecret : (existing.webhookSecret || ''),
-        enabled: Boolean(enabled),
-        testMode: Boolean(testMode),
-        paymentMethodLabel: paymentMethodLabel || existing.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)',
-        instituteName: instituteName || existing.instituteName || 'SGPC Institution',
         updatedAt: new Date().toISOString(),
       }, { merge: true });
     }
