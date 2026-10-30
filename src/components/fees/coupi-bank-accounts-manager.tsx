@@ -51,6 +51,10 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   }, [authUser]);
 
   const loadData = React.useCallback(async () => {
+    if (!authUser) {
+      setLoadError('Please sign in to access bank accounts. Unauthorized: Authentication required.');
+      return;
+    }
     if (!authReady || requestInFlightRef.current) return;
     requestInFlightRef.current = true;
     setIsLoading(true);
