@@ -390,7 +390,7 @@ export const DEFAULT_EVENTS: EventPlan[] = [];
 // ==========================================
 // LOCAL STORAGE PERSISTENCE HELPERS
 // ==========================================
-const ACCOUNTS_STORAGE_KEY = 'sgpc_accounts_heads_v1';
+export const ACCOUNTS_STORAGE_KEY = 'sgpc_accounts_heads_v1';
 const JV_STORAGE_KEY = 'sgpc_journal_vouchers_v1';
 const DAY_BOOK_STORAGE_KEY = 'sgpc_day_book_v1';
 const ARCHIVED_DAY_BOOK_STORAGE_KEY = 'sgpc_archived_day_book_v1';

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
-import { getPersistedAccounts } from '@/lib/accounts-store';
+import { ACCOUNTS_STORAGE_KEY, getPersistedAccounts } from '@/lib/accounts-store';
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
 
@@ -34,6 +34,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState('');
+  const requestInFlightRef = React.useRef(false);
 
   const getAuthToken = React.useCallback(async () => {
     if (!authUser) throw new Error('Your sign-in session is not ready. Refresh the page and sign in again.');
@@ -50,7 +51,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   }, [authUser]);
 
   const loadData = React.useCallback(async () => {
-    if (!authReady) return;
+    if (!authReady || requestInFlightRef.current) return;
+    requestInFlightRef.current = true;
     setIsLoading(true);
     setLoadError('');
     try {
@@ -94,18 +96,22 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       setLoadError(error?.message || 'Unable to load Fee Hub bank accounts.');
       toast({ variant: 'destructive', title: 'Fee Hub account sync failed', description: error?.message || 'Unable to load accounts.' });
     } finally {
+      requestInFlightRef.current = false;
       setIsLoading(false);
     }
   }, [authReady, effectiveBranchId, getAuthToken, toast]);
 
   React.useEffect(() => {
     if (!authReady) return;
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === ACCOUNTS_STORAGE_KEY) void loadData();
+    };
     void loadData();
     window.addEventListener('sgpc:accounts-updated', loadData);
-    window.addEventListener('storage', loadData);
+    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('sgpc:accounts-updated', loadData);
-      window.removeEventListener('storage', loadData);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [authReady, loadData]);
 
