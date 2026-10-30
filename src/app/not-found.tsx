@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileQuestion, Home, ArrowLeft } from 'lucide-react';
@@ -44,12 +43,12 @@ export default function NotFound() {
             </Button>
           </div>
           <div className="text-center">
-            <Link
+            <a
               href="/login"
               className="text-xs text-slate-500 hover:text-amber-400 transition-colors"
             >
               Return to Authentication Portal
-            </Link>
+            </a>
           </div>
         </CardContent>
       </Card>
