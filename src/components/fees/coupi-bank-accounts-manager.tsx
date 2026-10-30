@@ -98,7 +98,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       // Resolve bank ledgers from accounting evidence, not only the optional
       // bankAccountId field on student_receipts. Tally-imported receipts commonly
       // exist as a two-sided bank-vs-fee ledger entry without that receipt link.
-      const feeLedgerPattern = /\\b(fee|fees|tuition|admission|transport fee|exam fee|development fee|school fee)\\b/i;
+      const feeLedgerPattern = /\b(fee|fees|tuition|admission|transport fee|exam fee|development fee|school fee)\b/i;
       const feeVoucherBankIds = new Set<string>();
 
       (studentReceipts || [])
