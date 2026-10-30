@@ -319,6 +319,15 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 text-slate-900">
             
+            <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary">Permanent physical audit key</Label>
+                    <Badge variant="outline">8-digit key</Badge>
+                </div>
+                <p className="font-mono text-2xl font-black tracking-[0.25em]">{po.physicalVerificationKey || 'Not available for this legacy request'}</p>
+                <p className="text-xs text-muted-foreground">Before scanning or uploading the final vendor bill, write this exact key clearly on every page of the original bill and each supporting paper. Keep the key unchanged for post-payment Internal Auditor verification.</p>
+            </div>
+
             <div className='space-y-2 border rounded-3xl p-6 bg-muted/20 relative group'>
                 <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Vendor Bill Archive*</Label>
                 <div className="flex gap-2">
