@@ -4,6 +4,10 @@
 Provide one provider-neutral payment engine for SGPC Ledger web and Electron clients. Provider-specific adapters are isolated behind `PosProviderAdapter`. HDFC, SBI, ICICI, Pine Labs and other providers can be added without changing fee collection or accounting.
 
 ## Implemented foundation
+- POS Device Management screen at `/dashboard/pos`, linked from the Banking Hub.
+- Authenticated branch-scoped device registry APIs and payment-intent listing/creation APIs.
+- Electron preload bridge with context isolation and an allow-listed, read-only bridge-status IPC method; the renderer cannot access arbitrary IPC.
+- POS safety tests runnable with `npm run test:pos`.
 - Shared device, payment, provider and result contracts in `src/lib/pos/types.ts`.
 - Runtime provider registry in `src/lib/pos/registry.ts`.
 - Firestore payment-order creation with idempotency in `src/lib/pos/payment-engine.ts`.
@@ -45,7 +49,7 @@ Use server-only HDFC credentials from environment/secret management. Keep the El
 - `pos_audit_logs`: actor, branch, device and state changes.
 
 ## Required next steps for production
-1. Obtain HDFC Android Smart POS model, MID/TID, ECR/SDK documentation, sandbox credentials and certification requirements.
+1. Obtain HDFC Android Smart POS model, MID/TID, ECR/SDK documentation, sandbox credentials and certification requirements. The current Electron bridge reports host availability only; it does not yet send terminal commands.
 2. Implement and test the HDFC adapter against the approved SDK/protocol.
 3. Implement additional provider adapters only when their official integration documents are available.
 4. Add authenticated Next.js routes and UI using existing staff authentication/RBAC.
