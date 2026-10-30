@@ -11,12 +11,12 @@ export default function BankStatementImportPage() {
           </div>
           <div>
             <h1 className="text-2xl font-black tracking-tight text-slate-900">Import Bank Statement</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Upload an official CSV/XLSX bank statement and import its transactions into an existing bank account for BRS reconciliation. Create and classify accounts separately in Bank Account Management.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Upload an official CSV/XLSX statement to reconcile transactions against a bank ledger already synced from Tally.</p>
           </div>
         </div>
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
           <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>Account details are extracted only when present in the uploaded file. Select an existing bank account before importing. A statement upload is reconciliation evidence only; it does not create bank accounts or independently verify student fee payments.</p>
+          <p>Choose an existing Tally bank ledger before importing. Statements are used only for reconciliation; bank names and balances come from the Chart of Accounts, and statement uploads do not set up accounts or verify fee payments.</p>
         </div>
       </div>
       <BRSClient />

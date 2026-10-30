@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { BranchGatewayConfig } from '@/lib/types';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -135,6 +136,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const authContext = await getAdminRequestContext(request);
+    if (!authContext) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    if (!authContext.isAdmin && !authContext.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Central Admin can edit branch gateway settings. Branch users can update only their UPI ID in Fee Hub.' }, { status: 403 });
+    }
+
     const body = await request.json();
     const {
       branchId,

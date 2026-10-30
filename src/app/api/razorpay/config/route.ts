@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getRazorpayCredentials } from '@/lib/razorpay-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getRequestPrincipal } from '@/lib/api-auth';
 
 export async function GET(request: Request) {
   try {
@@ -26,6 +27,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const principal = await getRequestPrincipal(request);
+    if (!principal) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    if (!principal.isSuperAdmin && !principal.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Central Admin can configure Razorpay. Branch users can update only their UPI ID in Fee Hub.' }, { status: 403 });
+    }
+
     const body = await request.json();
     const { keyId, keySecret, branchId, enabled = true, testMode, instituteName } = body;
 

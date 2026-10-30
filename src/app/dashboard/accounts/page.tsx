@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
   Building2, 
   ExternalLink, 
@@ -50,6 +51,7 @@ import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
+import { CoupiBankAccountsManager } from '@/components/fees/coupi-bank-accounts-manager';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +66,15 @@ interface ServerJournal {
   totalCredit: number;
   postedAt?: string;
   lines: Array<{ accountId: string; debit: number; credit: number; narration?: string }>;
+}
+
+function getFiscalYearLabel(accountingDate: string): string | null {
+  const match = accountingDate.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const startYear = month >= 4 ? year : year - 1;
+  return `FY ${startYear}-${String(startYear + 1).slice(-2)}`;
 }
 
 const MODULES = [
@@ -185,6 +196,7 @@ export default function AccountsHubPage() {
   const [journalStartDate, setJournalStartDate] = useState('');
   const [journalEndDate, setJournalEndDate] = useState('');
   const [journalSearch, setJournalSearch] = useState('');
+  const [journalFinancialYear, setJournalFinancialYear] = useState('CURRENT');
 
   const inr = (value: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -397,12 +409,23 @@ export default function AccountsHubPage() {
 
   const tags = ['ALL', 'Master Records', 'Daily Registers', 'Journal Entries', 'Financial Statements', 'Sync & Import', 'Reconciliation'];
 
+  const journalFinancialYears = useMemo(() => {
+    const years = new Set(serverJournals.map((journal) => getFiscalYearLabel(String(journal.accountingDate || ''))).filter((year): year is string => Boolean(year)));
+    years.add(currentFY);
+    return Array.from(years).sort((left, right) => right.localeCompare(left));
+  }, [serverJournals, currentFY]);
+
   // Dashboard filters are applied to posted server journals only; local drafts are never presented as posted financial activity.
   const filteredServerJournals = useMemo(() => {
     const needle = journalSearch.trim().toLowerCase();
+    const selectedFY = journalFinancialYear === 'CURRENT' ? currentFY : journalFinancialYear;
+    const fyStartYear = selectedFY === 'ALL' ? null : Number(selectedFY.match(/\d{4}/)?.[0]);
+    const fyStartDate = fyStartYear ? `${fyStartYear}-04-01` : '';
+    const fyEndDate = fyStartYear ? `${fyStartYear + 1}-03-31` : '';
     return serverJournals
       .filter((journal) => {
         const date = String(journal.accountingDate || '').slice(0, 10);
+        if (fyStartDate && (!date || date < fyStartDate || date > fyEndDate)) return false;
         if (journalStartDate && (!date || date < journalStartDate)) return false;
         if (journalEndDate && (!date || date > journalEndDate)) return false;
         if (needle && ![journal.id, journal.narration, journal.sourceModule, journal.sourceRecordId]
@@ -410,7 +433,7 @@ export default function AccountsHubPage() {
         return true;
       })
       .sort((left, right) => String(right.accountingDate || '').localeCompare(String(left.accountingDate || '')));
-  }, [serverJournals, journalStartDate, journalEndDate, journalSearch]);
+  }, [serverJournals, journalFinancialYear, currentFY, journalStartDate, journalEndDate, journalSearch]);
 
   const filteredJournalTotals = useMemo(() => filteredServerJournals.reduce((totals, journal) => ({
     debit: totals.debit + (Number(journal.totalDebit) || 0),
@@ -624,7 +647,7 @@ export default function AccountsHubPage() {
 
         {/* TAB 1: ACCOUNT OVERVIEW */}
         <TabsContent value="account_overview" className="space-y-6 focus:outline-none">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <Card className="rounded-2xl border-slate-200 shadow-sm">
               <CardHeader className="pb-2"><CardDescription>Chart of Accounts</CardDescription><CardTitle className="text-2xl">{accounts.length}</CardTitle></CardHeader>
               <CardContent className="pt-0"><Link className="text-xs font-bold text-indigo-600 hover:underline" href="/dashboard/accounts/chart-of-accounts">Open account register →</Link></CardContent>
@@ -635,6 +658,10 @@ export default function AccountsHubPage() {
             </Card>
             <Card className="rounded-2xl border-slate-200 shadow-sm">
               <CardHeader className="pb-2"><CardDescription>Posted Debit Total</CardDescription><CardTitle className="text-xl">{inr(filteredJournalTotals.debit)}</CardTitle></CardHeader>
+              <CardContent className="pt-0"><p className="text-xs text-slate-500">{journalFinancialYear === 'ALL' ? 'All financial years' : journalFinancialYear === 'CURRENT' ? currentFY : journalFinancialYear}</p></CardContent>
+            </Card>
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="pb-2"><CardDescription>Posted Credit Total</CardDescription><CardTitle className="text-xl">{inr(filteredJournalTotals.credit)}</CardTitle></CardHeader>
               <CardContent className="pt-0"><p className="text-xs text-slate-500">Filtered journal activity</p></CardContent>
             </Card>
             <Card className="rounded-2xl border-slate-200 shadow-sm">
@@ -643,20 +670,42 @@ export default function AccountsHubPage() {
             </Card>
           </div>
 
+          <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm">
+            <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-emerald-50/70 p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 shadow-sm">
+                  <Landmark className="h-5 w-5 animate-pulse" />
+                  <span className="absolute -right-1 -top-1 h-3 w-3 animate-ping rounded-full bg-emerald-400/70" />
+                  <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-black">Bank & Fee Collection Accounts</CardTitle>
+                  <CardDescription className="mt-1 max-w-3xl text-xs leading-relaxed">
+                    Tally bank ledgers and balances, UPI setup for fee collection, and the active receiving account in one place. Bank statements remain available separately for reconciliation.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-6">
+              <CoupiBankAccountsManager branchId={currentBranchId || currentUserProfile?.branchId || undefined} />
+            </CardContent>
+          </Card>
+
           <Card className="rounded-2xl border-slate-200 shadow-sm">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base"><SlidersHorizontal className="h-4 w-4" /> Account Activity Filters</CardTitle>
-              <CardDescription className="text-xs">Filter server-posted journal activity by accounting date and voucher narration/source. These filters do not alter accounting records.</CardDescription>
+              <CardDescription className="text-xs">View posted journal amounts by financial year, date range, or narration/source. These filters do not alter accounting records.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+                <div className="space-y-1"><label htmlFor="journal-financial-year" className="text-xs font-bold text-slate-600">Financial year</label><Select value={journalFinancialYear} onValueChange={setJournalFinancialYear}><SelectTrigger id="journal-financial-year" className="h-10 rounded-xl bg-white"><SelectValue placeholder="Select financial year" /></SelectTrigger><SelectContent><SelectItem value="CURRENT">Current ({currentFY})</SelectItem><SelectItem value="ALL">All financial years</SelectItem>{journalFinancialYears.filter((year) => year !== currentFY).map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}</SelectContent></Select></div>
                 <div className="space-y-1"><label htmlFor="journal-start-date" className="text-xs font-bold text-slate-600">From date</label><input id="journal-start-date" type="date" value={journalStartDate} onChange={(event) => setJournalStartDate(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></div>
                 <div className="space-y-1"><label htmlFor="journal-end-date" className="text-xs font-bold text-slate-600">To date</label><input id="journal-end-date" type="date" min={journalStartDate || undefined} value={journalEndDate} onChange={(event) => setJournalEndDate(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></div>
                 <div className="space-y-1 md:col-span-2"><label htmlFor="journal-search" className="text-xs font-bold text-slate-600">Search posted activity</label><input id="journal-search" type="search" placeholder="Narration, source module, voucher reference…" value={journalSearch} onChange={(event) => setJournalSearch(event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" /></div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                 <p className="text-xs text-slate-500">Showing <strong>{filteredServerJournals.length}</strong> of {serverJournals.length} posted entries · Credit total: <strong>{inr(filteredJournalTotals.credit)}</strong></p>
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setJournalStartDate(''); setJournalEndDate(''); setJournalSearch(''); }}>Clear filters</Button>
+                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => { setJournalFinancialYear('CURRENT'); setJournalStartDate(''); setJournalEndDate(''); setJournalSearch(''); }}>Clear filters</Button>
               </div>
             </CardContent>
           </Card>

@@ -127,7 +127,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       profile?.email?.toLowerCase() === 'iadesgpc@gmail.com'
     );
     const isBranch = isDesignatedBranch || (!isAdmin && !isExecutive && !isSuperAdmin && (
-      profile?.role === 'branch' || profile?.role === 'branch_manager'
+      ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(String(profile?.role || '').toLowerCase().replace(/[\\s-]+/g, '_'))
     ));
 
     if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;

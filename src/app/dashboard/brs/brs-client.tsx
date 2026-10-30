@@ -1000,7 +1000,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 });
             }
         }
-        toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Statement imported. A new account is created and locked when no account was selected; statement first/last entries set the period and balances.' : 'Records committed to the ledger.' });
+        toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Statement transactions were imported for reconciliation against the selected bank account.' : 'Records committed to the ledger.' });
         setStagedTransactions([]); setUploadedFileUrl(null); setUploadedEvidenceFile(null);
     } catch (error) { toast({ variant: 'destructive', title: 'Save Failed' }); } finally { setIsSaving(false); }
   };
@@ -1277,7 +1277,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                             {(!selectedBankId || selectedBankId === 'auto' || !startDate || !endDate) && (
                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-primary bg-primary/10 px-4 py-2 rounded-full border border-primary/20 flex items-center gap-2">
                                     <Sparkles className="w-4 h-4 text-primary" /> 
-                                    {selectedBankId && selectedBankId !== 'auto' ? "Statement period will be read from the file" : "Bank accounts auto-setup from statement (Opening balance read from last entry)"}
+                                    {selectedBankId && selectedBankId !== 'auto' ? "Statement period will be read from the file" : "Select an existing Tally bank ledger before importing; statements cannot create bank accounts."}
                                 </p>
                             )}
                         </div>

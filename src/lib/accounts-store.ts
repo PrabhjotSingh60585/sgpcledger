@@ -476,10 +476,25 @@ export function getStoredAccounts(): AccountHead[] {
   return DEFAULT_ACCOUNTS;
 }
 
+/** Returns only explicitly saved chart accounts, excluding built-in demo/default ledgers. */
+export function getPersistedAccounts(): AccountHead[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    if (!data) return [];
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? zeroLegacyDemoBalances<AccountHead>(parsed) : [];
+  } catch (err) {
+    console.error('Error reading persisted chart accounts', err);
+    return [];
+  }
+}
+
 export function saveStoredAccounts(accounts: AccountHead[]): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+    window.dispatchEvent(new Event('sgpc:accounts-updated'));
   } catch (err) {
     console.error('Error saving accounts', err);
   }

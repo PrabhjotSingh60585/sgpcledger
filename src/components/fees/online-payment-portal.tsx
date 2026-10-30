@@ -2,8 +2,9 @@
 
 import * as React from 'react';
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/data-context';
-import { useFirestore } from '@/firebase/provider';
+import { useAuth, useFirestore } from '@/firebase/provider';
 import { doc, setDoc, getDoc, collection, query, where, getDocs, updateDoc, deleteDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,7 +18,7 @@ import {
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
   AlertTriangle, User, Calendar, Hash, CreditCard, Sparkles,
-  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, Trash2, History
+  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, Trash2, History, ArrowRight
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
@@ -37,10 +38,13 @@ function generateUpiLink(vpa: string, name: string, amount = 0, note = '') {
 
 export function OnlinePaymentPortal() {
   const db = useFirestore();
+  const auth = useAuth();
   const { currentUserProfile, students } = useData();
   const { toast } = useToast();
 
   const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
+  const currentRole = String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const isBranchUser = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(currentRole);
 
   // Razorpay config state
   const [razorpayKeyId, setRazorpayKeyId] = useState('');
@@ -195,7 +199,10 @@ export function OnlinePaymentPortal() {
     try {
       const res = await fetch('/api/razorpay/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth?.currentUser?.getIdToken() || ''}`,
+        },
         body: JSON.stringify({
           keyId: razorpayKeyId.trim(),
           keySecret: razorpayKeySecret.trim() || undefined,
@@ -586,27 +593,39 @@ export function OnlinePaymentPortal() {
                   <Settings2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-sm font-black text-slate-900">Gateway Configuration</CardTitle>
-                  <CardDescription className="text-xs">Setup SGPC Gateway (COUPI) and Razorpay credentials</CardDescription>
+                  <CardTitle className="text-sm font-black text-slate-900">{isBranchUser ? 'Fee Payment Setup' : 'Gateway Configuration'}</CardTitle>
+                  <CardDescription className="text-xs">{isBranchUser ? 'Add a UPI ID to a Tally bank ledger to enable fee collection.' : 'Setup SGPC Gateway (COUPI) and Razorpay credentials'}</CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="p-5">
               <Tabs defaultValue="sgpc_branch" className="w-full">
-                <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
+                <TabsList className={`grid ${isBranchUser ? 'grid-cols-1' : 'grid-cols-3'} bg-slate-100 p-1 rounded-xl mb-4`}>
                   <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
                     Branch Account
                   </TabsTrigger>
-                  <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">
-                    Core Gateway
-                  </TabsTrigger>
-                  <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
-                    Razorpay
-                  </TabsTrigger>
+                  {!isBranchUser && <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>}
+                  {!isBranchUser && <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>}
                 </TabsList>
 
                 {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
                 <TabsContent value="sgpc_branch" className="space-y-4 m-0 focus-visible:ring-0">
+                  {isBranchUser ? (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                          <Landmark className="h-5 w-5 animate-pulse" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-black text-slate-900">Bank and UPI setup moved to Accounts</p>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-600">Manage Tally bank balances and enter the fee collection UPI ID in the Account Management Centre.</p>
+                          <Link href="/dashboard/accounts" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-amber-800 hover:underline">
+                            Open Account Management Centre <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  ) : <>
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs">
                     <span className="font-bold text-slate-700">Branch Gateway Status:</span>
                     <Badge variant="outline" className={sgpcBranchConfig ? "border-amber-500 text-amber-800 bg-amber-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
@@ -656,6 +675,7 @@ export function OnlinePaymentPortal() {
                     <Building2 className="h-4 w-4" />
                     {sgpcBranchConfig ? 'Edit Branch Gateway Account' : 'Setup Branch Gateway Account'}
                   </Button>
+                  </>}
                 </TabsContent>
 
                 {/* SGPC GATEWAY CONFIGURATION */}
@@ -1234,7 +1254,7 @@ export function OnlinePaymentPortal() {
         </div>
       </div>
 
-      {branchId && (
+      {branchId && !isBranchUser && (
         <BranchGatewayConfigDialog
           branchId={branchId}
           branchName={instituteName}
