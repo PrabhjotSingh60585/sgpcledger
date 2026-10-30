@@ -20,10 +20,11 @@ export async function GET(request: Request) {
   const branchId = context.isBranch ? ownBranch(context) : requested;
   if (context.isBranch && (!branchId || (requested && requested !== branchId))) return NextResponse.json({success:false,error:'Branch access denied.'},{status:403});
   try {
-    let query: FirebaseFirestore.Query = db.collection('pos_payment_orders').orderBy('createdAt','desc');
+    let query: FirebaseFirestore.Query = db.collection('pos_payment_orders');
     if (branchId) query = query.where('branchId','==',branchId);
-    const snap = await query.limit(100).get();
-    return NextResponse.json({success:true,orders:snap.docs.map(d=>({id:d.id,...d.data()}))});
+    const snap = await query.limit(250).get();
+    const orders = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a:any,b:any)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,100);
+    return NextResponse.json({success:true,orders});
   } catch (error) {
     return NextResponse.json({success:false,error:error instanceof Error?error.message:'Unable to load POS transactions.'},{status:500});
   }
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const context = await getAdminRequestContext(request);
   if (!context) return NextResponse.json({success:false,error:'Authentication required.'},{status:401});
-  if (!context.isAdmin && !context.isSuperAdmin && !context.isBranch) return NextResponse.json({success:false,error:'You are not authorized to create POS payment intents.'},{status:403});
+  if (!context.isAdmin && !context.isSuperAdmin && !context.isExecutive && !context.isBranch) return NextResponse.json({success:false,error:'You are not authorized to create POS payment intents.'},{status:403});
   const db = getAdminDb();
   if (!db) return NextResponse.json({success:false,error:'Database service unavailable.'},{status:503});
   try {
