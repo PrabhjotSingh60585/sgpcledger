@@ -167,14 +167,13 @@ export default function Error({
               )}
             </Button>
             <Button
-              asChild
+              type="button"
               variant="outline"
+              onClick={() => window.location.assign('/dashboard')}
               className="border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-200"
             >
-              <Link href="/dashboard">
-                <Home className="mr-2 h-4 w-4" />
-                Dashboard
-              </Link>
+              <Home className="mr-2 h-4 w-4" />
+              Dashboard
             </Button>
           </div>
 
