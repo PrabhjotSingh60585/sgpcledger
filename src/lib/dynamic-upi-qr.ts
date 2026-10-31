@@ -54,14 +54,14 @@ export async function resolveTrustBankConfig(branchId?: string): Promise<TrustBa
       data.isActive === true &&
       data.upiId &&
       data.upiVerificationStatus === 'verified' &&
-      data.upiOwnershipStatus === 'exact_account_match' &&
+      data.upiOwnershipStatus === 'name_matched' &&
       data.isMerchantEnabled === true &&
       data.accountPurpose === 'Management Account'
     );
   });
 
   if (!verified) {
-    throw new Error('No provider-verified UPI ID with an exact Tally bank account and IFSC match is active for this branch. Configure and verify one in Bank Account Management.');
+    throw new Error('No provider-verified UPI ID with a beneficiary name matching the centrally verified bank account holder is active for this branch. Configure and verify one in Bank Account Management.');
   }
 
   const data = verified.data();
