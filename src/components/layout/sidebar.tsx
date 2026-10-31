@@ -324,7 +324,6 @@ export function AppSidebar() {
 
         <SidebarFooter className="mt-auto shrink-0 p-4 md:p-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           <div className="flex flex-col gap-3">
-            >
             <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
               <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
               <div className="space-y-1.5">
@@ -555,7 +554,6 @@ export function AppSidebar() {
 
         <SidebarFooter className="mt-auto shrink-0 p-4 md:p-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           <div className="flex flex-col gap-3">
-            >
             <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
               <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
               <div className="space-y-1.5">
@@ -1093,7 +1091,6 @@ export function AppSidebar() {
 
       <SidebarFooter className="mt-auto shrink-0 p-4 md:p-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="flex flex-col gap-3">
-          >
           <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
             <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
             <div className="space-y-1.5">
