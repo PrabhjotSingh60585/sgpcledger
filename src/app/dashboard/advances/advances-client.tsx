@@ -1,3 +1,6 @@
+import { TallyPeriodMovementView } from '@/components/advances/tally-period-movement-view';
+import { TallyDisbursementAuditView } from '@/components/advances/tally-disbursement-audit-view';
+import { RecordAdvanceDisbursementDialog } from '@/components/advances/record-advance-disbursement-dialog';
 'use client';
 
 import * as React from 'react';
@@ -375,6 +378,7 @@ export function AdvancesClient() {
                     {canManageAdvances && (
                         <div className="flex items-center gap-2">
                             <GoogleSheetAdvanceSyncDialog />
+                            <RecordAdvanceDisbursementDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold gap-2 bg-emerald-700 hover:bg-emerald-600 text-white"><Wallet className="h-4 w-4" /> Disburse Advance (Tally)</Button>} />
                             <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold gap-2"><PlusCircle className="h-4 w-4" /> Request Advance</Button>} />
                         </div>
                     )}
@@ -445,6 +449,12 @@ export function AdvancesClient() {
                             </TabsTrigger>
                             <TabsTrigger value="ledger" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
                                 Audit Ledger
+                            </TabsTrigger>
+                            <TabsTrigger value="period-movement" className="flex-1 min-w-[170px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
+                                📊 Period Movement (Tally)
+                            </TabsTrigger>
+                            <TabsTrigger value="disbursement-audit" className="flex-1 min-w-[160px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
+                                🔍 Disbursement Audit
                             </TabsTrigger>
                         </TabsList>
                     </div>
@@ -539,6 +549,14 @@ export function AdvancesClient() {
                                 )}
                             />
                         </Card>
+                    </TabsContent>
+
+                    <TabsContent value="period-movement" className="m-0 focus-visible:ring-0">
+                        <TallyPeriodMovementView />
+                    </TabsContent>
+
+                    <TabsContent value="disbursement-audit" className="m-0 focus-visible:ring-0">
+                        <TallyDisbursementAuditView />
                     </TabsContent>
                 </Tabs>
             ) : (

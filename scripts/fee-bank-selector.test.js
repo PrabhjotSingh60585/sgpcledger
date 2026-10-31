@@ -228,3 +228,4 @@ test('7. Permissions: Branch accountant, cashier, bursar, and staff have fee acc
   assert.equal(checkBranchAccess({ role: 'principal', branchId: 'nabha_campus' }), true);
   assert.equal(checkBranchAccess({ role: 'user', branchId: 'nabha_campus' }), true);
 });
+

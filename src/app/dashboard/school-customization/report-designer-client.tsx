@@ -758,9 +758,10 @@ export function ReportDesignerClient({
                       style={{
                         textAlign: col.align || 'left',
                         width: `${((col.width || 10) / totalWeight) * 100}%`,
+                        minWidth: col.type === 'currency' || col.numberFormat === 'currency_inr' ? '88px' : '60px',
                         borderColor: template.pdf.tableBorderColor || '#cbd5e1',
                       }}
-                      className="border p-2 font-bold tracking-tight"
+                      className="border p-2 font-bold tracking-tight whitespace-nowrap"
                     >
                       {col.customHeader || col.id}
                     </th>
@@ -787,10 +788,12 @@ export function ReportDesignerClient({
                           padding: `${Math.max(3, ((template.pdf.rowHeight || 16) - (template.pdf.fontSize || 9)) / 2)}px 8px`,
                           borderColor: template.pdf.tableBorderColor || '#e2e8f0',
                         }}
-                        className="border text-slate-800"
+                        className={`border text-slate-800 ${col.type === 'currency' || col.numberFormat === 'currency_inr' ? 'whitespace-nowrap font-mono' : ''}`}
                       >
-                        {col.numberFormat === 'currency_inr' && typeof row[col.id] === 'number'
-                          ? `₹${row[col.id].toLocaleString('en-IN')}`
+                        {(col.numberFormat === 'currency_inr' || col.type === 'currency') && typeof row[col.id] === 'number'
+                          ? `₹ ${row[col.id].toLocaleString('en-IN')}`
+                          : (col.numberFormat === 'currency_inr' || col.type === 'currency') && typeof row[col.id] === 'string' && /^-?\d+(\.\d+)?$/.test(row[col.id].trim())
+                          ? `₹ ${parseFloat(row[col.id]).toLocaleString('en-IN')}`
                           : String(row[col.id] ?? '')}
                       </td>
                     ))}
@@ -819,7 +822,7 @@ export function ReportDesignerClient({
                         {idx === 0
                           ? 'GRAND TOTAL'
                           : (col.numberFormat === 'currency_inr' || col.type === 'currency') && sampleTotals[col.id] !== undefined
-                          ? `₹${sampleTotals[col.id].toLocaleString('en-IN')}`
+                          ? `₹ ${sampleTotals[col.id].toLocaleString('en-IN')}`
                           : col.numberFormat === 'currency_inr' || col.type === 'currency'
                           ? '₹ 0'
                           : ''}

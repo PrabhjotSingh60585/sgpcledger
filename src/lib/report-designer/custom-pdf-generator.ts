@@ -86,7 +86,10 @@ export async function generateCustomPdf(
   let orientation: 'portrait' | 'landscape' = 'portrait';
   if (pdfConfig.orientation === 'landscape') {
     orientation = 'landscape';
-  } else if (pdfConfig.orientation === 'auto' || !pdfConfig.orientation) {
+  } else if (pdfConfig.orientation === 'portrait') {
+    orientation = 'portrait';
+  } else {
+    // Auto-detect: default to landscape when 7 or more columns or wide headers exist to prevent truncation
     orientation = finalColumns.length >= 7 ? 'landscape' : 'portrait';
   }
 
@@ -197,13 +200,13 @@ export async function generateCustomPdf(
     let minWeight = Math.max(10, headerLen);
     const isCurrency = col.type === 'currency' || col.numberFormat === 'currency_inr';
     if (isCurrency) {
-      minWeight = Math.max(minWeight, 22);
-    } else if (col.type === 'date') {
-      minWeight = Math.max(minWeight, 12);
-    } else if (col.id === 'particulars' || col.id === 'narration' || col.id === 'description') {
       minWeight = Math.max(minWeight, 26);
+    } else if (col.type === 'date') {
+      minWeight = Math.max(minWeight, 13);
+    } else if (col.id === 'particulars' || col.id === 'narration' || col.id === 'description') {
+      minWeight = Math.max(minWeight, 28);
     } else if (col.id === 'accountHead' || col.id === 'account') {
-      minWeight = Math.max(minWeight, 20);
+      minWeight = Math.max(minWeight, 22);
     }
     const userConfigured = Number(col.width) || 0;
     return Math.max(minWeight, userConfigured);
@@ -214,8 +217,8 @@ export async function generateCustomPdf(
     const isCurrency = col.type === 'currency' || col.numberFormat === 'currency_inr';
     columnStyles[idx] = {
       halign: col.align || (isCurrency ? 'right' : 'left'),
-      cellWidth: (printableWidth * widthWeights[idx]) / totalWidthWeight,
-      minCellWidth: isCurrency ? 68 : 22,
+      cellWidth: Math.max(isCurrency ? 76 : 24, (printableWidth * widthWeights[idx]) / totalWidthWeight),
+      minCellWidth: isCurrency ? 76 : 24,
       overflow: 'linebreak',
     };
   });
@@ -234,7 +237,7 @@ export async function generateCustomPdf(
         numericTotals[col.id] = (numericTotals[col.id] || 0) + val;
         // Format as Indian Rupee or standard number
         if (col.numberFormat === 'currency_inr' || col.type === 'currency') {
-          return `Rs. ${val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          return `Rs. ${val.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(val) ? 0 : 2, maximumFractionDigits: 2 })}`;
         }
         return val.toLocaleString('en-IN');
       }
@@ -243,7 +246,7 @@ export async function generateCustomPdf(
         const num = parseFloat(val);
         numericTotals[col.id] = (numericTotals[col.id] || 0) + num;
         if (col.numberFormat === 'currency_inr' || col.type === 'currency') {
-          return `Rs. ${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          return `Rs. ${num.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(num) ? 0 : 2, maximumFractionDigits: 2 })}`;
         }
         return num.toLocaleString('en-IN');
       }
@@ -260,7 +263,7 @@ export async function generateCustomPdf(
       if (numericTotals[col.id] !== undefined) {
         const sum = numericTotals[col.id];
         if (col.numberFormat === 'currency_inr' || col.type === 'currency') {
-          return `Rs. ${sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          return `Rs. ${sum.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(sum) ? 0 : 2, maximumFractionDigits: 2 })}`;
         }
         return sum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }

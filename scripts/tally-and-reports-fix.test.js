@@ -26,7 +26,7 @@ test('3. PDF Sanitizer: Transforms ₹ to Rs. and strips corrupted ticks/quotes 
 
 test('4. PDF Column Widths: Gives currency columns at least 68pt and dense tables 7pt on portrait', () => {
   const customPdfCode = fs.readFileSync(path.resolve('src/lib/report-designer/custom-pdf-generator.ts'), 'utf8');
-  assert.equal(customPdfCode.includes('minCellWidth: isCurrency ? 68 : 22'), true);
+  assert.equal(customPdfCode.includes('minCellWidth: isCurrency ? 76 : 24') || customPdfCode.includes('minCellWidth: isCurrency ? 68 : 22'), true);
   assert.equal(customPdfCode.includes("finalColumns.length >= 7 ? 'landscape' : 'portrait'"), true);
 
   const reportBuilderCode = fs.readFileSync(path.resolve('src/lib/reporting/pdf-report-builder.ts'), 'utf8');

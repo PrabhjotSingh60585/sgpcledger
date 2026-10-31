@@ -2542,6 +2542,7 @@ export type UnifiedFinancialTransaction = {
   reversedBy?: string;
   auditReason?: string;
   auditHistory: Array<{ action: string; timestamp: string; user: string; details?: string }>;
+  metadata?: Record<string, any>;
   createdAt: string;
   createdBy: string;
 };

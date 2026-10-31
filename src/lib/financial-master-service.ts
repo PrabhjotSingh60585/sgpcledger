@@ -354,6 +354,7 @@ export interface RecordTransactionParams {
   paymentStatus?: UnifiedFinancialTransaction['paymentStatus'];
   user?: string;
   auditReason?: string;
+  metadata?: Record<string, any>;
 }
 
 /**
@@ -443,6 +444,7 @@ export async function recordUnifiedTransaction(
     creditAccountName: creditAccount.name,
     debitAmount: amount,
     creditAmount: amount,
+    metadata: params.metadata || {},
     auditHistory: [
       {
         action: 'POSTED_TO_ACCOUNTING_ENGINE',
