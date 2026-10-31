@@ -793,10 +793,6 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard/workflows']),
     },
     {
-      label: isPunjabi ? 'ਸੰਸਥਾ ਸੈਟਅੱਪ' : 'INSTITUTIONAL SETUP',
-      items: [{ href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] }],
-    },
-    {
       label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',
       items: [
         { href: '/dashboard/reports?category=Salary%20%26%20Staff', label: isPunjabi ? 'ਤਨਖਾਹ ਅਤੇ ਸਟਾਫ਼' : 'Salary & Staff', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', duty: 'canAccessReports', featureId: 'report' },
