@@ -84,6 +84,9 @@ export async function POST(request: Request) {
     const snap = await ref.get();
     if (!snap.exists) return NextResponse.json({ success: false, error: 'Tally bank account not found.' }, { status: 404 });
     const account = snap.data() || {};
+    if (validationId && String(account.upiVerificationReference || '') !== validationId) {
+      return NextResponse.json({ success: false, error: 'Verification reference does not belong to this bank account and pending UPI request.' }, { status: 403 });
+    }
     const ownBranchId = branchScope(context);
     const isPrivileged = Boolean(context.isSuperAdmin || context.isAdmin);
     if (!isPrivileged && (!ownBranchId || account.branchIdentifier !== ownBranchId)) {
