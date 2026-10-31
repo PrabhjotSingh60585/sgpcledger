@@ -210,6 +210,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         const resolvedUpi = (head as any).upiId || existing?.upiId || null;
 
         const merged: CoupiReceivingAccount = {
+          ...(existing || {}),
           id: existing?.id || head.id,
           tallyAccountId: head.id,
           tallyAccountCode: head.code,
@@ -219,6 +220,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           fullAccountNumber: (head as any).fullAccountNumber || resolvedAccNumber,
           ifscCode: resolvedIfsc,
           upiId: resolvedUpi,
+          upiVerificationStatus: (existing as any)?.upiVerificationStatus || 'unverified',
+          upiOwnershipStatus: (existing as any)?.upiOwnershipStatus || 'unverified',
+          upiVerificationReference: (existing as any)?.upiVerificationReference || null,
           ledgerBalance: Number(head.currentBalance) || 0,
           ledgerBalanceType: head.balanceType === 'Cr' ? 'Cr' : 'Dr',
           isActive: existing?.isActive ?? false,
