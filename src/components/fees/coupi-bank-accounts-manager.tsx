@@ -489,7 +489,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           accountId: account.id,
-          ...(validationId && (account as any).upiVerificationStatus === 'pending' ? { validationId } : { upiId }),
+          ...(validationId && (account as any).upiVerificationStatus === 'pending' && upiId === String(account.upiId || '').trim().toLowerCase() ? { validationId } : { upiId }),
         }),
       });
       const data = await response.json();
