@@ -97,6 +97,18 @@ export function InAppExcelLedger() {
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('ALL');
   const [isSaving, setIsSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [tallyDayBookEntries, setTallyDayBookEntries] = useState<ReturnType<typeof getStoredDayBook>>([]);
+
+  useEffect(() => {
+    const refreshTallyDayBook = () => setTallyDayBookEntries(getStoredDayBook());
+    refreshTallyDayBook();
+    window.addEventListener('sgpc:daybook-updated', refreshTallyDayBook);
+    window.addEventListener('storage', refreshTallyDayBook);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refreshTallyDayBook);
+      window.removeEventListener('storage', refreshTallyDayBook);
+    };
+  }, []);
 
   // Sheet 1: Day Book Rows
   const [dayBookRows, setDayBookRows] = useState<ExcelDayBookRow[]>([]);
@@ -227,6 +239,7 @@ export function InAppExcelLedger() {
       employees,
       fiscalBudgets,
       parties,
+      dayBookEntries: tallyDayBookEntries,
       branchId: currentBranchId,
     });
 
