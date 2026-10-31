@@ -23,34 +23,38 @@ export async function GET(request: Request) {
       .limit(50)
       .get();
 
-    const verified = snap.docs.find((doc) => {
+    const eligibleBankAccounts = snap.docs.filter((doc) => {
       const data = doc.data();
       return Boolean(
-        data.isActive === true &&
-        data.upiId &&
-        data.upiVerificationStatus === 'verified' &&
-        data.upiOwnershipStatus === 'name_matched' &&
-        data.isMerchantEnabled === true &&
+        data.bankDetailsVerifiedAt &&
+        data.bankDetailsVerifiedBy &&
         data.accountPurpose === 'Management Account'
       );
     });
+    const selected = eligibleBankAccounts.find((doc) => doc.data().isActive === true) || eligibleBankAccounts[0];
 
-    if (!verified) {
+    if (!selected) {
       return NextResponse.json({
         success: true,
         hasAccount: false,
         account: null,
-        message: 'No provider-verified UPI receiving account is active for this branch.',
+        message: 'No centrally verified Management Account is configured for this branch.',
       });
     }
 
-    const data = verified.data();
+    const data = selected.data();
+    const upiVerified = data.isActive === true &&
+      data.upiVerificationStatus === 'verified' &&
+      data.upiOwnershipStatus === 'name_matched' &&
+      data.isMerchantEnabled === true &&
+      Boolean(data.upiId);
+
     const accountNumber = String(data.fullAccountNumber || data.accountNumber || '');
     return NextResponse.json({
       success: true,
       hasAccount: true,
       account: {
-        id: verified.id,
+        id: selected.id,
         payeeName: data.upiVerifiedBeneficiaryName || data.payeeName || 'SGPC Educational Institution',
         bankName: data.bankName || 'Institutional Bank',
         accountNumber: accountNumber || null,
@@ -58,9 +62,9 @@ export async function GET(request: Request) {
         branchName: data.branchName || null,
         accountType: data.accountType || 'TRUST',
         isTrustAccount: true,
-        upiId: data.upiId,
-        upiVerificationStatus: data.upiVerificationStatus,
-        upiOwnershipStatus: data.upiOwnershipStatus,
+        upiId: upiVerified ? data.upiId : null,
+        upiVerificationStatus: data.upiVerificationStatus || 'unverified',
+        upiOwnershipStatus: data.upiOwnershipStatus || 'unverified',
       },
     });
   } catch (error: any) {
