@@ -138,6 +138,18 @@ export function ExecutiveDashboardClient() {
   // Filters & State
   const [selectedBranchId, setSelectedBranchId] = useState<string>('ALL');
   const [selectedFy, setSelectedFy] = useState<string>(() => getFiscalYear());
+  const [tallyDayBookEntries, setTallyDayBookEntries] = useState<ReturnType<typeof getStoredDayBook>>([]);
+
+  useEffect(() => {
+    const refreshTallyDayBook = () => setTallyDayBookEntries(getStoredDayBook());
+    refreshTallyDayBook();
+    window.addEventListener('sgpc:daybook-updated', refreshTallyDayBook);
+    window.addEventListener('storage', refreshTallyDayBook);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refreshTallyDayBook);
+      window.removeEventListener('storage', refreshTallyDayBook);
+    };
+  }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals' | 'office-notes' | 'records' | 'notices' | 'compliance'>('financials');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
@@ -238,6 +250,7 @@ export function ExecutiveDashboardClient() {
       employees,
       fiscalBudgets,
       parties,
+      dayBookEntries: tallyDayBookEntries,
       branchId: branchFilter,
     });
   }, [
@@ -253,6 +266,7 @@ export function ExecutiveDashboardClient() {
     employees,
     fiscalBudgets,
     parties,
+    tallyDayBookEntries,
   ]);
 
   // Filtered transactions by fiscal year & chosen period
