@@ -212,7 +212,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'You can only manage accounts for your own branch.' }, { status: 403 });
     }
     const canManageAllAccounts = authContext.isSuperAdmin || authContext.isAdmin;
-    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update', 'confirmBankDetails', 'activate'].includes(action);
+    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update', 'activate'].includes(action);
     if (!canManageAllAccounts && !canBranchSyncOrSetUpi) {
       return NextResponse.json({ success: false, error: 'Only account confirmation and UPI ID updates are available to branch accounts.' }, { status: 403 });
     }
@@ -458,6 +458,12 @@ export async function POST(request: Request) {
       const cleanBankName = String(accountData?.bankName || '').trim();
       const cleanPayeeName = String(accountData?.payeeName || '').trim();
 
+      // Branch Admins may submit a VPA for automatic verification, but cannot
+      // replace the trusted bank identity used for the ownership comparison.
+      if (!canManageAllAccounts && (cleanAcc || cleanIfsc || cleanBankName || cleanPayeeName || accountData?.verifiedViaStatement)) {
+        return NextResponse.json({ success: false, error: 'Bank account number, IFSC and account-holder identity can only be confirmed by the central Auditor/Admin. Branch Admins can submit UPI IDs after those details are verified.' }, { status: 403 });
+      }
+
       const accountUpdates: Record<string, any> = {
         updatedAt: new Date().toISOString(),
       };
@@ -472,6 +478,8 @@ export async function POST(request: Request) {
         accountUpdates.verifiedViaStatement = true;
         accountUpdates.verificationStatus = 'VERIFIED';
         accountUpdates.lastVerifiedAt = new Date().toISOString();
+        accountUpdates.bankDetailsVerifiedBy = authContext.uid;
+        accountUpdates.bankDetailsVerifiedAt = new Date().toISOString();
         if (accountData?.statementSourceFile) {
           accountUpdates.statementSourceFile = String(accountData.statementSourceFile);
         }
