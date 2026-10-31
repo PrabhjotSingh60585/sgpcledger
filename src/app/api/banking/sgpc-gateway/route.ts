@@ -38,7 +38,7 @@ export async function GET(request: Request) {
         const verified = verifiedSnap.docs.find((doc) => {
           const account = doc.data();
           return account.isActive === true && account.upiVerificationStatus === 'verified' &&
-            account.upiOwnershipStatus === 'exact_account_match' &&
+            account.upiOwnershipStatus === 'name_matched' &&
             account.accountPurpose === 'Management Account' &&
             account.isMerchantEnabled === true &&
             Boolean(account.upiId);
@@ -95,7 +95,7 @@ export async function GET(request: Request) {
         bankName: acc.bankName || 'Punjab & Sind Bank',
         accountNumber: acc.accountNumber || '',
         ifscCode: acc.ifscCode || '',
-        upiVpa: acc.upiVerificationStatus === 'verified' && acc.upiOwnershipStatus === 'exact_account_match' ? (acc.upiId || '') : '',
+        upiVpa: acc.upiVerificationStatus === 'verified' && acc.upiOwnershipStatus === 'name_matched' ? (acc.upiId || '') : '',
         isActive: acc.isActive !== false,
         testMode: false,
         autoGenerateReceipt: true,
