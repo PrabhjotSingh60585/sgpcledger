@@ -98,7 +98,7 @@ export async function startVpaOwnershipValidation(input: {
   });
 
   if (!result.id) throw new Error('The provider did not return a verification reference.');
-  return evaluateRazorpayResult(result, { ...input, vpa: cleanVpa });
+  return evaluateRazorpayResult(result, { accountHolderName: input.accountHolderName, vpa: cleanVpa });
 }
 
 export async function refreshVpaOwnershipValidation(input: {
@@ -109,12 +109,12 @@ export async function refreshVpaOwnershipValidation(input: {
   ifscCode: string;
 }): Promise<VpaOwnershipResult> {
   const result = await razorpayRequest(`/fund_accounts/validations/${encodeURIComponent(input.validationId)}`, 'GET');
-  return evaluateRazorpayResult(result, { ...input, vpa: input.vpa.trim().toLowerCase() });
+  return evaluateRazorpayResult(result, { accountHolderName: input.accountHolderName, vpa: input.vpa.trim().toLowerCase() });
 }
 
 function evaluateRazorpayResult(
   result: RazorpayValidation,
-  expected: { accountHolderName: string; accountNumber: string; ifscCode: string; vpa: string }
+  expected: { accountHolderName: string; vpa: string }
 ): VpaOwnershipResult {
   const validationId = String(result.id || '');
   if (result.status === 'created') {
