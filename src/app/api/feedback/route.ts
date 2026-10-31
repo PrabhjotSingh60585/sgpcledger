@@ -12,13 +12,13 @@ export async function GET(req: Request) {
     const profileDoc = await db.collection('users').doc(decoded.uid).get();
     const profile = profileDoc.exists ? profileDoc.data() || {} : {};
     const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\s-]+/g, '_');
-    const portalByRole: Record<string, string> = { branch: 'institution', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer', superadmin: 'developer', admin: 'head_office', executive: 'secretary_education' };
+    const portalByRole: Record<string, string> = { branch: 'institution', branch_manager: 'institution', branch_admin: 'institution', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer', superadmin: 'developer', admin: 'head_office', executive: 'secretary_education' };
     const isPrivilegedReviewer = ['developer', 'superadmin', 'admin'].includes(role);
     const snapshot = await db.collection('staff_grievances').orderBy('createdAt', 'desc').limit(500).get();
     const tickets = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     const branchId = String(profile.branchId || profile.branchCode || '').trim();
     const visible = ['branch', 'branch_manager', 'branch_admin'].includes(role)
-      ? tickets.filter((ticket: any) => Boolean(branchId) && String(ticket.branchId || '') === branchId)
+      ? tickets.filter((ticket: any) => Boolean(branchId) && String(ticket.branchId || '').toLowerCase() === branchId.toLowerCase())
       : tickets.filter((ticket: any) => ticket.staffUid === decoded.uid || (portalByRole[role] && ticket.targetPortal === portalByRole[role]) || (isPrivilegedReviewer && ticket.targetPortal));
     return NextResponse.json({ success: true, tickets: visible }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error: any) {
@@ -153,14 +153,13 @@ export async function PATCH(req: Request) {
     const profileDoc = await db.collection('users').doc(decoded.uid).get();
     const profile = profileDoc.exists ? profileDoc.data() || {} : {};
     const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\s-]+/g, '_');
-    if (!['admin', 'superadmin', 'developer'].includes(role)) {
-      return NextResponse.json({ success: false, error: 'Only authorized central administrators can send official replies and update ticket status.' }, { status: 403 });
-    }
     const body = await req.json();
     const ticketId = String(body.ticketId || '').trim();
+    const action = String(body.action || 'reply');
     const reply = String(body.reply || '').trim();
     const allowedStatuses = ['Open', 'Under Review', 'In Progress', 'Resolved', 'Closed'];
-    if (!ticketId || !reply) return NextResponse.json({ success: false, error: 'Ticket ID and official reply are required.' }, { status: 400 });
+    if (!ticketId || !['reply', 'forward'].includes(action)) return NextResponse.json({ success: false, error: 'Ticket ID and a valid action are required.' }, { status: 400 });
+    if (action === 'reply' && !reply) return NextResponse.json({ success: false, error: 'An official reply is required.' }, { status: 400 });
     if (reply.length > 10000) return NextResponse.json({ success: false, error: 'Reply must be 10,000 characters or fewer.' }, { status: 400 });
     const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 5).filter((item: any) =>
       item && typeof item.name === 'string' && typeof item.url === 'string' &&
@@ -169,13 +168,47 @@ export async function PATCH(req: Request) {
     const ticketRef = db.collection('staff_grievances').doc(ticketId);
     const ticketDoc = await ticketRef.get();
     if (!ticketDoc.exists) return NextResponse.json({ success: false, error: 'Feedback ticket not found.' }, { status: 404 });
+    const ticket = ticketDoc.data() || {};
+    const isCentral = ['admin', 'superadmin', 'developer'].includes(role);
+    const portalByRole: Record<string, string> = { branch: 'institution', branch_manager: 'institution', branch_admin: 'institution', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', executive: 'secretary_education' };
+    const branchId = String(profile.branchId || profile.branchCode || '').trim().toLowerCase();
+    const inBranch = ['branch', 'branch_manager', 'branch_admin'].includes(role) && branchId &&
+      String(ticket.branchId || '').trim().toLowerCase() === branchId;
+    const assignedPortal = portalByRole[role] && ticket.targetPortal === portalByRole[role];
+    if (!isCentral && !inBranch && !assignedPortal) {
+      return NextResponse.json({ success: false, error: 'You are not authorized to act on this ticket.' }, { status: 403 });
+    }
     const now = new Date().toISOString();
+    if (action === 'forward') {
+      const higherAuthority: Record<string, string> = {
+        institution: 'head_office', auditor: 'head_office', head_office: 'secretary_education',
+        secretary_education: 'developer', assistant_director: 'secretary_education', developer: 'developer',
+      };
+      const nextPortal = String(body.targetPortal || higherAuthority[String(ticket.targetPortal || 'institution')] || '');
+      const allowedPortals = ['institution', 'auditor', 'secretary_education', 'assistant_director', 'head_office', 'developer'];
+      if (!allowedPortals.includes(nextPortal) || nextPortal === ticket.targetPortal) {
+        return NextResponse.json({ success: false, error: 'Select a valid higher authority for forwarding.' }, { status: 400 });
+      }
+      await ticketRef.update({
+        targetPortal: nextPortal,
+        targetRole: ({ institution: 'branch', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer' } as Record<string, string>)[nextPortal],
+        status: 'Under Review',
+        forwardingHistory: [...(Array.isArray(ticket.forwardingHistory) ? ticket.forwardingHistory : []), {
+          fromPortal: ticket.targetPortal || null, toPortal: nextPortal, forwardedBy: decoded.uid,
+          forwardedByRole: role, note: String(body.note || '').trim().slice(0, 2000), forwardedAt: now,
+        }],
+        updatedAt: now,
+      });
+      return NextResponse.json({ success: true, message: 'Ticket forwarded to the higher authority.' }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+    }
     const patch: Record<string, any> = {
       status: allowedStatuses.includes(String(body.status)) ? String(body.status) : 'Under Review',
       adminRemarks: reply,
       resolutionSummary: reply,
       resolvedBy: String(profile.displayName || profile.name || decoded.name || 'Authorized Administrator'),
-      resolvedAt: now,
+      resolvedAt: ['Resolved', 'Closed'].includes(String(body.status)) ? now : null,
+      lastActionBy: String(profile.displayName || profile.name || decoded.name || decoded.uid),
+      lastActionAt: now,
       updatedAt: now,
       replyAttachments: attachments,
     };

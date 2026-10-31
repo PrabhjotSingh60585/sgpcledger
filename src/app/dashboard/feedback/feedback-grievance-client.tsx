@@ -53,6 +53,8 @@ export type GrievanceTicket = {
   description: string;
   isAnonymous: boolean;
   status: 'Open' | 'Under Review' | 'In Progress' | 'Resolved' | 'Closed';
+  targetPortal?: string;
+  forwardingHistory?: { fromPortal?: string; toPortal: string; forwardedBy?: string; note?: string; forwardedAt: string }[];
   staffUid: string;
   staffName: string;
   staffEmail: string;
@@ -87,6 +89,8 @@ export function FeedbackGrievanceClient() {
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin' || effectiveRole === 'superadmin';
   const isBranch = ['branch', 'branch_manager', 'branch_admin'].includes(String(effectiveRole).toLowerCase().replace(/[\s-]+/g, '_'));
+  const normalizedRole = String(effectiveRole).toLowerCase().replace(/[\s-]+/g, '_');
+  const canReviewTickets = isAdmin || isBranch || ['developer', 'executive', 'secretary_education', 'assistant_director', 'head_office', 'auditor'].includes(normalizedRole);
   const isStaff = !isAdmin && !isBranch;
 
   // Resolved employee profile for current staff
@@ -129,6 +133,8 @@ export function FeedbackGrievanceClient() {
   // Admin resolution dialog state
   const [resolveDialogOpen, setResolveDialogOpen] = React.useState(false);
   const [resolutionStatus, setResolutionStatus] = React.useState<GrievanceTicket['status']>('Resolved');
+  const [ticketAction, setTicketAction] = React.useState<'reply' | 'forward'>('reply');
+  const [forwardTarget, setForwardTarget] = React.useState('head_office');
   const [resolutionRemarks, setResolutionRemarks] = React.useState<string>('');
   const [replyEvidence, setReplyEvidence] = React.useState<File[]>([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
@@ -266,18 +272,18 @@ export function FeedbackGrievanceClient() {
 
   const handleUpdateStatus = async () => {
     if (!selectedTicket || !currentUser) return;
-    if (!resolutionRemarks.trim()) {
+    if (ticketAction === 'reply' && !resolutionRemarks.trim()) {
       toast({ variant: 'destructive', title: 'Reply required', description: 'Enter feedback or a proposed solution before sending your reply.' });
       return;
     }
-    if (replyEvidence.some((file) => file.size > 10 * 1024 * 1024)) {
+    if (ticketAction === 'reply' && replyEvidence.some((file) => file.size > 10 * 1024 * 1024)) {
       toast({ variant: 'destructive', title: 'File too large', description: 'Each evidence file must be 10 MB or smaller.' });
       return;
     }
     setIsUpdatingStatus(true);
     try {
       const uploadedAttachments: { name: string; url: string; contentType: string }[] = [];
-      if (replyEvidence.length) {
+      if (ticketAction === 'reply' && replyEvidence.length) {
         const storage = getStorage();
         for (const file of replyEvidence) {
           const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -292,14 +298,22 @@ export function FeedbackGrievanceClient() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           ticketId: selectedTicket.id,
+          action: ticketAction,
           status: resolutionStatus,
           reply: resolutionRemarks.trim(),
+          targetPortal: forwardTarget,
+          note: resolutionRemarks.trim(),
           attachments: uploadedAttachments,
         }),
       });
       const result = await response.json();
       if (!response.ok || !result?.success) throw new Error(result?.error || 'Could not save official reply.');
-      toast({ title: 'Official Reply Saved', description: `Reply and evidence saved for ticket ${selectedTicket.ticketNo}.` });
+      toast({
+        title: ticketAction === 'forward' ? 'Ticket Forwarded' : 'Official Reply Saved',
+        description: ticketAction === 'forward'
+          ? `Ticket ${selectedTicket.ticketNo} forwarded to the selected authority.`
+          : `Reply and evidence saved for ticket ${selectedTicket.ticketNo}.`,
+      });
       setResolveDialogOpen(false);
       setResolutionRemarks('');
       setReplyEvidence([]);
@@ -821,7 +835,7 @@ export function FeedbackGrievanceClient() {
                           </Button>
 
                           {/* Admin Resolution Trigger */}
-                          {isAdmin && (
+                          {canReviewTickets && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -829,13 +843,15 @@ export function FeedbackGrievanceClient() {
                                 setSelectedTicket(ticket);
                                 setResolutionStatus(ticket.status);
                                 setResolutionRemarks(ticket.adminRemarks || ticket.resolutionSummary || '');
+                                setTicketAction('reply');
+                                setForwardTarget(({ institution: 'head_office', auditor: 'head_office', head_office: 'secretary_education', secretary_education: 'developer', assistant_director: 'secretary_education', developer: 'developer' } as Record<string, string>)[ticket.targetPortal || 'institution'] || 'head_office');
                                 setReplyEvidence([]);
                                 setResolveDialogOpen(true);
                               }}
                               className="h-8 rounded-xl text-xs font-bold gap-1 mt-1 border-rose-200 dark:border-rose-900"
                             >
                               <ShieldCheck className="h-3 w-3 text-rose-500" />
-                              Update Resolution
+                              Take Action
                             </Button>
                           )}
                         </div>
@@ -947,11 +963,28 @@ export function FeedbackGrievanceClient() {
               Action Ticket {selectedTicket?.ticketNo}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Send an official feedback reply or solution, attach supporting evidence, and update the ticket status.
+              Reply to the staff member, update the ticket status, or forward it to a higher authority.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
+            <div className="flex gap-2">
+              <Button type="button" size="sm" variant={ticketAction === 'reply' ? 'default' : 'outline'} onClick={() => setTicketAction('reply')} className="rounded-xl">Reply / Update</Button>
+              <Button type="button" size="sm" variant={ticketAction === 'forward' ? 'default' : 'outline'} onClick={() => setTicketAction('forward')} className="rounded-xl">Forward Higher</Button>
+            </div>
+            {ticketAction === 'forward' && <div className="space-y-2">
+              <Label className="text-xs font-bold uppercase">Forward To</Label>
+              <Select value={forwardTarget} onValueChange={setForwardTarget}>
+                <SelectTrigger className="rounded-xl font-bold text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="head_office">Head Office</SelectItem>
+                  <SelectItem value="secretary_education">Secretary Education</SelectItem>
+                  <SelectItem value="assistant_director">Assistant Director</SelectItem>
+                  <SelectItem value="developer">Developer / Central Authority</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>}
+            {ticketAction === 'reply' && <div className="space-y-2">
             <div className="space-y-2">
               <Label className="text-xs font-bold uppercase">Update Status</Label>
               <Select value={resolutionStatus} onValueChange={(v: any) => setResolutionStatus(v)}>
@@ -977,6 +1010,7 @@ export function FeedbackGrievanceClient() {
                 className="rounded-xl font-medium text-xs min-h-[100px] resize-none"
               />
             </div>
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="feedback-reply-evidence" className="text-xs font-bold uppercase">Attach Documents / Evidence (optional)</Label>
               <Input
@@ -1003,7 +1037,7 @@ export function FeedbackGrievanceClient() {
               className="rounded-xl font-black bg-rose-600 hover:bg-rose-500 text-white"
             >
               {isUpdatingStatus ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
-              Send Reply & Save
+              {ticketAction === 'forward' ? 'Forward Ticket' : 'Send Reply & Save'}
             </Button>
           </DialogFooter>
         </DialogContent>

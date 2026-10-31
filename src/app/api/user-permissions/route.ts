@@ -49,15 +49,20 @@ export async function POST(req: Request) {
       const snap = await boundariesDocRef.get();
       const current = snap.exists ? (snap.data() as Record<string, any>) : {};
 
+      // Store the ceiling under every identifier used by branch profiles. Older
+      // records may carry only branchUid/branchCode while newer records use uid.
       const boundaryKeys = new Set([
         targetBranchId,
+        branchProfile.id,
         branchProfile.uid,
         branchProfile.branchId,
+        branchProfile.branchUid,
         branchProfile.branchCode,
         branchProfile.email,
-      ].filter(Boolean));
+      ].filter((key): key is string => typeof key === 'string' && Boolean(key.trim())));
       boundaryKeys.forEach((key) => {
-        current[String(key)] = branchBoundaryUpdates;
+        current[key.trim()] = branchBoundaryUpdates;
+        current[key.trim().toLowerCase()] = branchBoundaryUpdates;
       });
       await boundariesDocRef.set(current, { merge: true });
 

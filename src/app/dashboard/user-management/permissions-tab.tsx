@@ -170,14 +170,20 @@ export function BranchBoundariesDialog({
   const [isSaving, setIsSaving] = React.useState(false);
 
   const initialBoundaries = React.useMemo(() => {
-    return branchPermissionBoundaries[branchId] || getDefaultBranchBoundary();
+    return branchPermissionBoundaries[branchId] ||
+      branchPermissionBoundaries[branchId.toLowerCase()] ||
+      Object.entries(branchPermissionBoundaries).find(([key]) => key.toLowerCase() === branchId.toLowerCase())?.[1] ||
+      getDefaultBranchBoundary();
   }, [branchPermissionBoundaries, branchId]);
 
   const [boundaries, setBoundaries] = React.useState<GranularPermissionMap>(initialBoundaries);
 
   React.useEffect(() => {
     if (open) {
-      setBoundaries(branchPermissionBoundaries[branchId] || getDefaultBranchBoundary());
+      setBoundaries(branchPermissionBoundaries[branchId] ||
+        branchPermissionBoundaries[branchId.toLowerCase()] ||
+        Object.entries(branchPermissionBoundaries).find(([key]) => key.toLowerCase() === branchId.toLowerCase())?.[1] ||
+        getDefaultBranchBoundary());
     }
   }, [branchPermissionBoundaries, branchId, open]);
 
