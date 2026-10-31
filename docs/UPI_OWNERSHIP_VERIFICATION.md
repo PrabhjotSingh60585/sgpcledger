@@ -8,9 +8,9 @@
 - Activation requires all of the following from the provider response:
   - VPA is active.
   - Registered beneficiary name matches the separately confirmed bank account-holder name.
-  - Provider-returned bank account number matches the Tally-linked bank account number.
-  - Provider-returned IFSC matches the Tally-linked IFSC.
+  - Provider-returned registered beneficiary name exactly matches the centrally confirmed bank account-holder name.
 - Changing the bank account number, IFSC, or confirmed account-holder name invalidates the UPI verification.
+- RazorpayX VPA validation confirms VPA activity and the bank-registered beneficiary name; it does not expose the VPA's underlying bank account number/IFSC. SGPC Ledger therefore records `name_matched`, not exact account-number linkage.
 - Dynamic fee QR and public payment-account endpoints only resolve active, exact-match verified Management Accounts.
 - Direct UPI writes through legacy bank-account editing and legacy UPI registration endpoints are rejected.
 
