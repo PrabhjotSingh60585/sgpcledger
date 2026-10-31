@@ -298,6 +298,7 @@ export function InAppExcelLedger() {
     employees,
     fiscalBudgets,
     parties,
+    tallyDayBookEntries,
     currentBranchId,
     toast,
   ]);
@@ -306,20 +307,26 @@ export function InAppExcelLedger() {
   const handleSaveToLocalStore = () => {
     setIsSaving(true);
     try {
-      const storeEntries = dayBookRows.map((r) => ({
-        id: r.id,
-        date: r.date,
-        voucherNo: r.voucherNo,
-        voucherType: r.voucherType as any,
-        accountHead: r.accountHead,
-        particulars: r.particulars,
-        inflow: r.inflow,
-        outflow: r.outflow,
-        mode: r.mode as any,
-        referenceNo: r.referenceNo,
-      }));
-      // Legacy dual-shape: flat sheet rows persisted under the day book key
-      saveStoredDayBook(storeEntries as unknown as DayBookEntry[]);
+      const storeEntries = dayBookRows
+        // Imported Tally rows remain immutable source records. The spreadsheet
+        // is a reporting/editing surface and must not flatten their double-entry
+        // bank, narration, voucher and audit fields on save.
+        .filter((r) => !String(r.id || '').startsWith('tdb-'))
+        .map((r) => ({
+          id: r.id,
+          date: r.date,
+          voucherNo: r.voucherNo,
+          voucherType: r.voucherType as any,
+          accountHead: r.accountHead,
+          particulars: r.particulars,
+          inflow: r.inflow,
+          outflow: r.outflow,
+          mode: r.mode as any,
+          referenceNo: r.referenceNo,
+        }));
+      const immutableTallyRows = getStoredDayBook().filter((entry) => String(entry.id || '').startsWith('tdb-'));
+      // Keep authoritative Tally rows intact while saving editable spreadsheet rows.
+      saveStoredDayBook([...immutableTallyRows, ...storeEntries] as unknown as DayBookEntry[]);
       setHasUnsavedChanges(false);
       toast({
         title: 'Ledger Saved Locally 💾',
