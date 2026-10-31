@@ -32,14 +32,9 @@ export interface DynamicUpiQrResult {
 }
 
 /**
- * Resolves the authoritative trust bank account and verified UPI ID (VPA)
- * for a specific branch in SGPC Ledger.
- *
- * Precedence:
- * 1. Branch Gateway Config (`branch_gateway_configs/{branchId}`)
- * 2. Active COUPI Receiving Account for this branch (`coupi_receiving_accounts`)
- * 3. System UPI Config (`system_settings/upi_config`)
- * 4. Safe Institutional Fallback
+ * Resolves only a provider-verified UPI destination for the requested branch.
+ * Legacy branch gateway fields, global UPI settings and hard-coded fallback VPAs
+ * are intentionally not trusted for fee collection.
  */
 export async function resolveTrustBankConfig(branchId?: string): Promise<TrustBankConfig> {
   const db = getAdminDb();
