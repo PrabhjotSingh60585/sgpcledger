@@ -55,11 +55,6 @@ export function OnlinePaymentPortal() {
   const [isSavingRazorpay, setIsSavingRazorpay] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
 
-  // UPI config state
-  const [upiVpa, setUpiVpa] = useState('');
-  const [instituteName, setInstituteName] = useState('');
-  const [isSavingUpi, setIsSavingUpi] = useState(false);
-
   // COUPI PG config state
   const [coupiApiUrl, setCoupiApiUrl] = useState('');
   const [coupiCheckoutUrl, setCoupiCheckoutUrl] = useState('');
@@ -155,27 +150,6 @@ export function OnlinePaymentPortal() {
     }
   }, [branchId]);
 
-  // Load UPI config
-  const loadUpiConfig = useCallback(async () => {
-    if (!db || !branchId) return;
-    try {
-      const snap = await getDoc(doc(db, 'system_settings', 'upi_config'));
-      if (snap.exists()) {
-        const data = snap.data();
-        setUpiVpa(data?.branches?.[branchId]?.vpa || data?.globalVpa || '');
-        setInstituteName(data?.branches?.[branchId]?.name || data?.globalName || '');
-      }
-    } catch (e) {
-      console.warn('Could not load UPI config:', e);
-    }
-  }, [db, branchId]);
-
-  useEffect(() => {
-    loadBranchGatewayConfig();
-    loadRazorpayConfig();
-    loadCoupiConfig();
-    loadUpiConfig();
-  }, [loadBranchGatewayConfig, loadRazorpayConfig, loadCoupiConfig, loadUpiConfig]);
 
   const loadPayments = useCallback(async () => {
     if (!db || !branchId) return;
@@ -293,32 +267,6 @@ export function OnlinePaymentPortal() {
       toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save Razorpay settings.' });
     } finally {
       setIsSavingRazorpay(false);
-    }
-  };
-
-  const saveUpiConfig = async () => {
-    if (!db || !branchId || !upiVpa.trim()) {
-      toast({ variant: 'destructive', title: 'UPI VPA Required', description: 'Please enter your UPI handle (e.g. institute@sbi).' });
-      return;
-    }
-    setIsSavingUpi(true);
-    try {
-      const ref = doc(db, 'system_settings', 'upi_config');
-      const snap = await getDoc(ref);
-      const existing = snap.exists() ? snap.data() : {};
-      await setDoc(ref, {
-        ...existing,
-        branches: {
-          ...(existing.branches || {}),
-          [branchId]: { vpa: upiVpa.trim(), name: instituteName.trim() || 'SGPC Institution' },
-        },
-        updatedAt: new Date().toISOString(),
-      }, { merge: true });
-      toast({ title: '✅ UPI Config Saved', description: `Parents can scan QR and transfer to ${upiVpa.trim()}` });
-    } catch {
-      toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save UPI configuration.' });
-    } finally {
-      setIsSavingUpi(false);
     }
   };
 
