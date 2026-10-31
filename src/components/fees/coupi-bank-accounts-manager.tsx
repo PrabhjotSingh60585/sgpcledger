@@ -412,7 +412,6 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
             fullAccountNumber: cleanAcc,
             ifscCode: cleanIfsc,
             bankName: cleanBankName,
-            ...(cleanUpi ? { upiId: cleanUpi } : {}),
             verificationStatus: 'VERIFIED',
           };
         }
@@ -434,7 +433,6 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
               ifscCode: cleanIfsc,
               bankName: cleanBankName,
               payeeName: cleanPayee,
-              upiId: cleanUpi || undefined,
               verifiedViaStatement: true,
               statementSourceFile: statementFile?.name || 'statement_uploaded',
             },
@@ -460,54 +458,48 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     }
   };
 
-  // Save UPI ID and confirm fee collection activation
+  // Save a UPI ID only through provider-backed ownership verification.
   const saveUpiId = async (account: CoupiReceivingAccount) => {
-    const upiId = (upiValues[account.id] || '').trim();
-    if (upiId && !/^[^\s@]+@[^\s@]+$/.test(upiId)) {
+    const upiId = (upiValues[account.id] || '').trim().toLowerCase();
+    const validationId = String((account as any).upiVerificationReference || '');
+    if (!upiId && !validationId) {
+      toast({ variant: 'destructive', title: 'UPI ID required', description: 'Enter the UPI ID you want to verify.' });
+      return;
+    }
+    if (upiId && !/^[a-z0-9.\\-_]{2,100}@[a-z0-9.\\-_]{2,64}$/i.test(upiId)) {
       toast({ variant: 'destructive', title: 'Check the UPI ID', description: 'Enter a valid UPI ID such as school@bank.' });
+      return;
+    }
+    if (!account.accountNumber || !account.ifscCode) {
+      toast({ variant: 'destructive', title: 'Bank details required', description: 'Confirm the Tally-linked bank account number and IFSC before verifying UPI ownership.' });
       return;
     }
 
     setSavingId(account.id);
     try {
       const token = await getAuthToken();
-
-      // 1. Update local accounts store
-      const allMaster = getStoredAccounts();
-      const updatedMaster = allMaster.map((acc) => {
-        if (acc.id === account.tallyAccountId || acc.id === account.id) {
-          return { ...acc, upiId: upiId || null };
-        }
-        return acc;
+      if (!token || token === 'offline-token') throw new Error('A live authenticated session is required for provider verification.');
+      const response = await fetch('/api/banking/upi-ownership', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          accountId: account.id,
+          ...(validationId && (account as any).upiVerificationStatus === 'pending' ? { validationId } : { upiId }),
+        }),
       });
-      saveStoredAccounts(updatedMaster);
-
-      // 2. Persist to server
-      if (token && token !== 'offline-token') {
-        const response = await fetch('/api/coupi/accounts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            action: 'update',
-            accountId: account.id,
-            branchId: effectiveBranchId,
-            accountData: { upiId, isActive: true },
-          }),
-        });
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-          console.warn('[Server update note]:', data.error);
-        }
+      const data = await response.json();
+      if (!response.ok && response.status !== 202) throw new Error(data.error || 'UPI ownership verification failed.');
+      if (data.status === 'verified') {
+        toast({ title: 'UPI ownership verified', description: 'Provider confirmed the beneficiary and exact bank account/IFSC match against the Tally record. UPI is now eligible for fee QR collection.' });
+      } else if (data.status === 'pending') {
+        toast({ title: 'UPI verification pending', description: 'The provider has not completed verification yet. UPI remains disabled. Press Check Verification after some time.' });
+      } else {
+        throw new Error(data.error || 'UPI verification was not successful.');
       }
-
-      toast({ 
-        title: '🟢 Fee Collection Bank Activated', 
-        description: `Saved UPI ID (${upiId || 'Direct Bank'}) for ${account.payeeName}. Dynamic QR payments and counter receipts are ready.` 
-      });
-
       await loadData();
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could not save UPI ID', description: error?.message || 'Please try again.' });
+      toast({ variant: 'destructive', title: 'UPI verification not completed', description: error?.message || 'Please try again.' });
+      await loadData();
     } finally {
       setSavingId(null);
     }
@@ -635,11 +627,13 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                   <div className="space-y-1">
                     <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center justify-between">
                       <span>UPI ID / VPA</span>
-                      {account.upiId && (
-                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">
-                          active for live qr
-                        </span>
-                      )}
+                      {(account as any).upiVerificationStatus === 'verified' ? (
+                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">provider verified · active for live qr</span>
+                      ) : (account as any).upiVerificationStatus === 'pending' ? (
+                        <span className="text-[10px] text-amber-600 font-semibold lowercase">provider verification pending</span>
+                      ) : account.upiId ? (
+                        <span className="text-[10px] text-rose-600 font-semibold lowercase">not verified · blocked for live qr</span>
+                      ) : null}
                     </Label>
                     <div className="relative">
                       <Input
@@ -660,7 +654,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                     <Button
                       size="sm"
                       onClick={() => void saveUpiId(account)}
-                      disabled={savingId === account.id || (!isDirty && account.isActive)}
+                      disabled={savingId === account.id || (!isDirty && account.isActive && (account as any).upiVerificationStatus === 'verified')}
                       className={`gap-1.5 rounded-xl font-bold h-9 text-xs transition-all ${
                         account.isActive && !isDirty
                           ? 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'
@@ -672,7 +666,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                       ) : (
                         <Save className="h-3.5 w-3.5" />
                       )}
-                      {account.isActive && !isDirty ? 'Confirmed & Active' : 'Confirm Fee Collection'}
+                      {(account as any).upiVerificationStatus === 'pending' ? 'Check Verification' : (account as any).upiVerificationStatus === 'verified' && account.isActive && !isDirty ? 'Verified & Active' : 'Verify & Activate UPI'}
                     </Button>
                   </div>
                 </div>
@@ -729,7 +723,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                   {statementFile ? statementFile.name : 'Click to upload Fee Statement or drag & drop'}
                 </p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Supports Bank PDF Statements, Excel (.xlsx/.xls), CSV, or Day Book TXT
+                  Supports Bank PDF Statements, Excel (.xlsx/.xls), CSV, or Day Book TXT. UPI ownership is verified separately against the Tally account.
                 </p>
               </div>
               {isParsingStatement && (
