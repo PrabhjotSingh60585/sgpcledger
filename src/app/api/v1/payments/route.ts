@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import QRCode from 'qrcode';
+import { resolveTrustBankConfig } from '@/lib/dynamic-upi-qr';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,71 +45,20 @@ export async function POST(request: Request) {
     const branchId = metadata.branchId || '';
 
     const db = getAdminDb();
-    let vpa = '';
-    let payeeName = 'SGPC Educational Institution';
-    let bankName = 'Punjab & Sind Bank';
-    let accountNumber = '';
-    let ifscCode = '';
-
-    if (db) {
-      // 1. Resolve branch gateway config
-      if (branchId) {
-        try {
-          const bDoc = await db.collection('branch_gateway_configs').doc(branchId).get();
-          if (bDoc.exists) {
-            const bData = bDoc.data();
-            if (bData?.upiVpa) vpa = bData.upiVpa;
-            if (bData?.payeeName) payeeName = bData.payeeName;
-            if (bData?.bankName) bankName = bData.bankName;
-            if (bData?.accountNumber) accountNumber = bData.accountNumber;
-            if (bData?.ifscCode) ifscCode = bData.ifscCode;
-          }
-        } catch {}
-      }
-
-      // 2. Resolve coupi receiving accounts
-      if (!vpa) {
-        try {
-          const accSnap = await db.collection('coupi_receiving_accounts').get();
-          if (!accSnap.empty) {
-            let matched: any = null;
-            if (branchId) {
-              matched = accSnap.docs.find(d => d.data().isActive && d.data().branchIdentifier === branchId);
-            }
-            if (!matched) {
-              matched = accSnap.docs.find(d => d.data().isActive);
-            }
-            if (!matched && accSnap.docs.length > 0) {
-              matched = accSnap.docs[0];
-            }
-            if (matched) {
-              const aData = matched.data();
-              if (aData.upiId) vpa = aData.upiId;
-              if (aData.payeeName) payeeName = aData.payeeName;
-              if (aData.bankName) bankName = aData.bankName;
-              if (aData.accountNumber) accountNumber = aData.accountNumber;
-              if (aData.ifscCode) ifscCode = aData.ifscCode;
-            }
-          }
-        } catch {}
-      }
-
-      // 3. Resolve upi_config fallback
-      if (!vpa) {
-        try {
-          const upiSnap = await db.collection('system_settings').doc('upi_config').get();
-          if (upiSnap.exists) {
-            const uData = upiSnap.data() || {};
-            vpa = (branchId && uData.branches?.[branchId]?.vpa) || uData.globalVpa || '';
-            payeeName = (branchId && uData.branches?.[branchId]?.name) || uData.globalName || payeeName;
-          }
-        } catch {}
-      }
+    let trustConfig;
+    try {
+      trustConfig = await resolveTrustBankConfig(branchId);
+    } catch (error: any) {
+      return NextResponse.json({
+        success: false,
+        error: error?.message || 'No verified branch UPI receiving account is configured.',
+      }, { status: 422 });
     }
-
-    if (!vpa) {
-      vpa = 'babaajapalsingh@psb'; // Institutional fallback VPA
-    }
+    const vpa = trustConfig.vpa;
+    const payeeName = trustConfig.payeeName;
+    const bankName = trustConfig.bankName;
+    const accountNumber = trustConfig.accountNumber || '';
+    const ifscCode = trustConfig.ifscCode || '';
 
     const note = `Fee ${admissionNo ? admissionNo + ' ' : ''}${studentName}`.trim().substring(0, 50);
     const upiParams = new URLSearchParams({
