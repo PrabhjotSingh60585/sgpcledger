@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 
 export type VpaOwnershipResult =
   | { status: 'pending'; provider: 'razorpayx'; validationId: string; message: string }
-  | { status: 'verified'; provider: 'razorpayx'; validationId: string; registeredName: string; accountNumberLast4: string; ifscCode: string; ownershipStatus: 'exact_account_match' }
+  | { status: 'verified'; provider: 'razorpayx'; validationId: string; registeredName: string; ownershipStatus: 'name_matched' }
   | { status: 'rejected'; provider: 'razorpayx'; validationId?: string; reason: string };
 
 type RazorpayValidation = {
@@ -13,7 +13,6 @@ type RazorpayValidation = {
     registered_name?: string | null;
     name_match_score?: string | number | null;
     validated_account_type?: string | null;
-    bank_account?: { account_number?: string; bank_routing_code?: string; bank_name?: string } | null;
   };
   fund_account?: { vpa?: { address?: string } };
   error?: { description?: string };
@@ -141,28 +140,14 @@ function evaluateRazorpayResult(
     return { status: 'rejected', provider: 'razorpayx', validationId, reason: 'The UPI beneficiary name does not exactly match the Tally bank account holder name.' };
   }
 
-  const bankAccount = values.bank_account || {};
-  const providerAccount = String(bankAccount.account_number || '').replace(/\\D/g, '');
-  const expectedAccount = String(expected.accountNumber || '').replace(/\\D/g, '');
-  const providerIfsc = String(bankAccount.bank_routing_code || '').trim().toUpperCase();
-  const expectedIfsc = String(expected.ifscCode || '').trim().toUpperCase();
-
-  if (!providerAccount || !providerIfsc || providerAccount !== expectedAccount || providerIfsc !== expectedIfsc) {
-    return {
-      status: 'rejected',
-      provider: 'razorpayx',
-      validationId,
-      reason: 'The provider did not confirm the exact same bank account number and IFSC as the Tally bank ledger. UPI activation is blocked.',
-    };
-  }
-
+  // RazorpayX VPA validation returns the active/inactive VPA state and the
+  // bank-registered beneficiary name. It does not expose the underlying bank
+  // account number/IFSC for a VPA, so record this honestly as name_matched.
   return {
     status: 'verified',
     provider: 'razorpayx',
     validationId,
     registeredName,
-    accountNumberLast4: providerAccount.slice(-4),
-    ifscCode: providerIfsc,
-    ownershipStatus: 'exact_account_match',
+    ownershipStatus: 'name_matched',
   };
 }
