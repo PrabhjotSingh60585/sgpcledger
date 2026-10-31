@@ -495,7 +495,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       const data = await response.json();
       if (!response.ok && response.status !== 202) throw new Error(data.error || 'UPI ownership verification failed.');
       if (data.status === 'verified') {
-        toast({ title: 'UPI ownership verified', description: 'Provider confirmed the beneficiary and exact bank account/IFSC match against the Tally record. UPI is now eligible for fee QR collection.' });
+        toast({ title: 'UPI ownership verified', description: 'Provider confirmed the VPA is active and its registered beneficiary name matches the centrally verified bank account holder. UPI is now eligible for fee QR collection.' });
       } else if (data.status === 'pending') {
         toast({ title: 'UPI verification pending', description: 'The provider has not completed verification yet. UPI remains disabled. Press Check Verification after some time.' });
       } else {
