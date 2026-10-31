@@ -20,6 +20,7 @@ export interface DeviceInfo {
 
 const STORAGE_KEY_DEVICE_ID = 'sgpc_hardware_device_id';
 const STORAGE_KEY_TRUSTED_DEVICES = 'sgpc_trusted_superadmin_devices';
+const STORAGE_KEY_TRUSTED_DEVICES_RESET = 'sgpc_trusted_devices_reset_v1';
 
 /**
  * Generate or retrieve persistent hardware device ID
@@ -104,6 +105,14 @@ export function isCurrentDeviceTrusted(deviceId?: string): boolean {
   const id = deviceId || getOrCreateDeviceId();
 
   try {
+    // One-time security reset: revoke every device trusted before this release.
+    // Each browser applies the reset on its first post-deployment visit.
+    if (localStorage.getItem(STORAGE_KEY_TRUSTED_DEVICES_RESET) !== '1') {
+      localStorage.removeItem(STORAGE_KEY_TRUSTED_DEVICES);
+      localStorage.setItem(STORAGE_KEY_TRUSTED_DEVICES_RESET, '1');
+      return false;
+    }
+
     const raw = localStorage.getItem(STORAGE_KEY_TRUSTED_DEVICES);
     if (!raw) return false;
     const devices: Record<string, { authorizedAt: string; expiresAt?: number }> = JSON.parse(raw);
@@ -337,6 +346,8 @@ export function isDeviceAllowedToLogin(deviceId?: string, macAddress?: string): 
 export function getTrustedDevicesList(): any[] {
   if (typeof window === 'undefined') return [];
   try {
+    // Ensure legacy trusted-device entries are revoked before displaying the list.
+    isCurrentDeviceTrusted();
     const raw = localStorage.getItem(STORAGE_KEY_TRUSTED_DEVICES);
     if (!raw) return [];
     const devices = JSON.parse(raw);
