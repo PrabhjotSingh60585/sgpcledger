@@ -267,26 +267,18 @@ export async function POST(request: Request) {
         syncedCount += 1;
       }
 
-      const staleTallyRefs = existingSnap.docs.filter((item) => {
-        const data = item.data();
-        return data.branchIdentifier === branchIdentifier &&
-          data.source === 'tally_chart_of_accounts' &&
-          Boolean(data.tallyAccountId) &&
-          !incomingTallyIds.has(String(data.tallyAccountId)) &&
-          data.isActive !== false;
-      }).map((item) => item.ref);
-
-      // Firestore batches are limited to 500 writes. Commit in safe chunks.
-      const writes = [
-        ...existingSnap.docs
-          .filter((item) => {
+      const staleTallyRefs = incomingTallyIds.size > 0
+        ? existingSnap.docs.filter((item) => {
             const data = item.data();
-            return data.tallyAccountId && data.branchIdentifier === branchIdentifier &&
-              incomingTallyIds.has(String(data.tallyAccountId));
-          })
-          .map((item) => item.ref),
-      ];
-      // Existing upserts above are already queued in the first batch. Commit it,
+            return data.branchIdentifier === branchIdentifier &&
+              data.source === 'tally_chart_of_accounts' &&
+              Boolean(data.tallyAccountId) &&
+              !incomingTallyIds.has(String(data.tallyAccountId)) &&
+              data.isActive !== false;
+          }).map((item) => item.ref)
+        : [];
+
+      // Existing upserts above are queued in the first batch. Commit it,
       // then retire stale records in independent bounded batches.
       if (syncedCount) await batch.commit();
       for (let offset = 0; offset < staleTallyRefs.length; offset += 450) {
