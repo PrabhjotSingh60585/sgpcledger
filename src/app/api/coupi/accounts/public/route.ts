@@ -29,7 +29,7 @@ export async function GET(request: Request) {
         data.isActive === true &&
         data.upiId &&
         data.upiVerificationStatus === 'verified' &&
-        data.upiOwnershipStatus === 'exact_account_match' &&
+        data.upiOwnershipStatus === 'name_matched' &&
         data.isMerchantEnabled === true &&
         data.accountPurpose === 'Management Account'
       );
