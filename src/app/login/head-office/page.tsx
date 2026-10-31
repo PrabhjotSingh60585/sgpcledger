@@ -1,5 +1,6 @@
-import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 'use client';
+
+import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 
 import { useState, useEffect } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';

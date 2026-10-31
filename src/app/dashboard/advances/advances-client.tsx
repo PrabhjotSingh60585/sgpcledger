@@ -1,7 +1,8 @@
+'use client';
+
 import { TallyPeriodMovementView } from '@/components/advances/tally-period-movement-view';
 import { TallyDisbursementAuditView } from '@/components/advances/tally-disbursement-audit-view';
 import { RecordAdvanceDisbursementDialog } from '@/components/advances/record-advance-disbursement-dialog';
-'use client';
 
 import * as React from 'react';
 import { useUser } from '@/firebase';
