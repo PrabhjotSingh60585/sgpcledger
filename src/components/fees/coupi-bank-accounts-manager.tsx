@@ -400,7 +400,6 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       const cleanIfsc = formIfscCode.trim().toUpperCase().replace(/\s+/g, '');
       const cleanBankName = formBankName.trim() || 'Institutional Bank';
       const cleanPayee = formPayeeName.trim() || selectedAccountForStatement.payeeName;
-      const cleanUpi = formUpiId.trim();
 
       // 1. Update local Master Accounts store
       const allMaster = getStoredAccounts();
@@ -789,8 +788,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
 
                 <div className="sm:col-span-2 space-y-1">
                   <Label className="text-[10px] font-bold text-slate-600 uppercase">
-                    UPI ID / VPA for Fee Collection (Optional now or enter later)
+                    UPI ID / VPA
                   </Label>
+                  <p className="text-[11px] text-slate-500">UPI IDs must be added separately and provider-verified against this Tally bank account before fee collection is enabled.</p>
                   <Input
                     value={formUpiId}
                     onChange={(e) => setFormUpiId(e.target.value)}
