@@ -49,9 +49,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Only Management Accounts can receive fee collection UPI mappings.' }, { status: 400 });
     }
 
+    if (!account.bankDetailsVerifiedAt || !account.bankDetailsVerifiedBy) {
+      return NextResponse.json({ success: false, error: 'The central Auditor/Admin must first verify this Tally-linked bank account identity. Branch Admins cannot self-certify bank account details.' }, { status: 422 });
+    }
     const expectedAccountNumber = String(account.fullAccountNumber || account.accountNumber || '').trim();
     const expectedIfsc = String(account.ifscCode || '').trim().toUpperCase();
-    const accountHolderName = String(account.accountHolderName || account.payeeName || '').trim();
+    const accountHolderName = String(account.accountHolderName || '').trim();
     if (!expectedAccountNumber || !expectedIfsc || !accountHolderName) {
       return NextResponse.json({ success: false, error: 'Complete the Tally-linked bank account holder name, account number and IFSC before verifying UPI.' }, { status: 422 });
     }
