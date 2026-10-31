@@ -581,7 +581,7 @@ export function ReportDesignerClient({
                         style={{ textAlign: col.align || 'left' }}
                         className="border border-slate-200 p-2 text-slate-800 whitespace-nowrap font-medium"
                       >
-                        {col.numberFormat === 'currency_inr' && typeof row[col.id] === 'number'
+                        {(col.numberFormat === 'currency_inr' || col.type === 'currency') && typeof row[col.id] === 'number'
                           ? `₹${row[col.id].toLocaleString('en-IN')}`
                           : String(row[col.id] ?? '')}
                       </td>
@@ -818,8 +818,10 @@ export function ReportDesignerClient({
                       >
                         {idx === 0
                           ? 'GRAND TOTAL'
+                          : (col.numberFormat === 'currency_inr' || col.type === 'currency') && sampleTotals[col.id] !== undefined
+                          ? `₹${sampleTotals[col.id].toLocaleString('en-IN')}`
                           : col.numberFormat === 'currency_inr' || col.type === 'currency'
-                          ? '₹ 1,50,000.00'
+                          ? '₹ 0'
                           : ''}
                       </td>
                     ))}

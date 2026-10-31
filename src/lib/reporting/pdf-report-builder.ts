@@ -23,6 +23,8 @@ import {
  */
 function safePdfText(value: unknown): string {
   return String(value ?? '')
+    .replace(/₹/g, 'Rs. ')
+    .replace(/[`'’]/g, '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\x20-\x7E]/g, ' ')
@@ -200,16 +202,18 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   // Normalize configured width weights to the printable page width so wide reports do not clip columns.
   const columnWidthWeights = tableData.columns.map((col) => {
     const isCurrency = col.type === 'currency';
-    const minWeight = isCurrency ? 18 : 8;
+    const minWeight = isCurrency ? 22 : 8;
     return Math.max(minWeight, Number(col.width) || Math.max(minWeight, col.header.replace(/₹/g, 'Rs.').length));
   });
   const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
 
   tableData.columns.forEach((col, idx) => {
     const align = col.align || (col.type === 'currency' || col.type === 'number' ? 'right' : 'left');
+    const isCurrency = col.type === 'currency';
     columnStyles[idx] = {
       halign: align,
       cellWidth: (printableWidth * columnWidthWeights[idx]) / totalColumnWidthWeight,
+      minCellWidth: isCurrency ? 68 : 22,
       overflow: 'linebreak',
     };
   });
@@ -276,8 +280,8 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
   // Calculate font sizes according to column density
   const colCount = tableData.columns.length;
-  const tableFontSize = custom?.fontSize || (colCount > 12 ? 6 : colCount > 8 ? 7 : 8);
-  const cellPadding = colCount > 12 ? 2.5 : 3.5;
+  const tableFontSize = custom?.fontSize || (colCount >= 8 && orientation === 'portrait' ? 7 : (colCount > 12 ? 6 : 8));
+  const cellPadding = colCount >= 8 && orientation === 'portrait' ? 2.5 : 3.5;
 
   // 5. Render autoTable
   (doc as any).autoTable({

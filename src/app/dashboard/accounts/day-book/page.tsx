@@ -491,9 +491,7 @@ export default function DayBookPage() {
             <Printer className="h-3.5 w-3.5 mr-2" /> Print Day Sheet
           </Button>
 
-          <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-            <DialogTrigger asChild>
-              <Button
+          <Button
             variant="outline"
             size="sm"
             onClick={() => setIsTallyImportOpen(true)}
@@ -503,9 +501,11 @@ export default function DayBookPage() {
             <span>Import Tally / Cash Book</span>
           </Button>
 
-          <Button className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md">
-            <Plus className="h-4 w-4 mr-2" /> Post Daily Voucher
-          </Button>
+          <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+            <DialogTrigger asChild>
+              <Button className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md">
+                <Plus className="h-4 w-4 mr-2" /> Post Daily Voucher
+              </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[550px] rounded-3xl">
               <DialogHeader>

@@ -1313,6 +1313,23 @@ ${bodyData}
                           </div>
                         </div>
 
+                        {rawVouchers.length === 0 && rawLedgers.length === 0 && (
+                          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-2.5">
+                            <div className="flex items-center gap-2 font-black text-amber-900 text-sm">
+                              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
+                              <span>Company Header Verified ({companyName}), but 0 Transactions and 0 Ledger Heads Found</span>
+                            </div>
+                            <p className="text-slate-700 leading-relaxed text-xs">
+                              The XML payload contains official company tags but no voucher rows or ledger accounts. To export full accounting data from Tally:
+                            </p>
+                            <ul className="list-disc list-inside space-y-1.5 text-slate-800 font-medium pl-1 text-[11px]">
+                              <li><strong>For Vouchers & Day Book:</strong> In TallyPrime, go to <em>Display More Reports → Day Book</em>, press <em>Alt+F2</em> to cover the full accounting year, then press <em>Ctrl+E (Export) → XML (Data Interchange)</em>.</li>
+                              <li><strong>For Masters & Chart of Accounts:</strong> In Tally, press <em>Alt+E → Masters → Ledgers</em>, or go to <em>Chart of Accounts → Ledgers → Alt+E</em>.</li>
+                              <li><strong>Ensure Voucher Type:</strong> In Tally Export Configuration, verify that <em>Type of Vouchers</em> is set to <em>All Vouchers</em>.</li>
+                            </ul>
+                          </div>
+                        )}
+
                         {rawVouchers.length === 0 && rawLedgers.length > 0 && (
                           <div className="space-y-2">
                             <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-start justify-between gap-3">
@@ -1337,9 +1354,12 @@ ${bodyData}
                         <div className="flex justify-end pt-2">
                           <Button
                             onClick={handleProceedToPreview}
-                            className="h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
+                            disabled={rawVouchers.length === 0 && rawLedgers.length === 0}
+                            className="h-11 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            {rawVouchers.length === 0 && rawLedgers.length > 0
+                            {rawVouchers.length === 0 && rawLedgers.length === 0
+                              ? '0 Records Found in File'
+                              : rawVouchers.length === 0 && rawLedgers.length > 0
                               ? `Proceed to Master Heads Preview (${rawLedgers.length} Heads)`
                               : 'Proceed to Data Preview'}
                             <ArrowRight className="h-4 w-4 ml-2" />

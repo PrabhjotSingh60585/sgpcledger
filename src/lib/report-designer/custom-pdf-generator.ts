@@ -11,6 +11,8 @@ import {
 
 function safePdfText(value: unknown): string {
   return String(value ?? '')
+    .replace(/₹/g, 'Rs. ')
+    .replace(/[`'’]/g, '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\x20-\x7E]/g, ' ')
@@ -84,8 +86,8 @@ export async function generateCustomPdf(
   let orientation: 'portrait' | 'landscape' = 'portrait';
   if (pdfConfig.orientation === 'landscape') {
     orientation = 'landscape';
-  } else if (pdfConfig.orientation === 'auto') {
-    orientation = finalColumns.length > 6 ? 'landscape' : 'portrait';
+  } else if (pdfConfig.orientation === 'auto' || !pdfConfig.orientation) {
+    orientation = finalColumns.length >= 7 ? 'landscape' : 'portrait';
   }
 
   // Paper Format
@@ -192,10 +194,10 @@ export async function generateCustomPdf(
   // Auto-fit calculation: measure header & content lengths, allocate generous weights to Currency & Running Balance
   const widthWeights = finalColumns.map((col, idx) => {
     const headerLen = headHeaders[idx].length;
-    let minWeight = Math.max(8, headerLen);
+    let minWeight = Math.max(10, headerLen);
     const isCurrency = col.type === 'currency' || col.numberFormat === 'currency_inr';
     if (isCurrency) {
-      minWeight = Math.max(minWeight, 18);
+      minWeight = Math.max(minWeight, 22);
     } else if (col.type === 'date') {
       minWeight = Math.max(minWeight, 12);
     } else if (col.id === 'particulars' || col.id === 'narration' || col.id === 'description') {
@@ -213,7 +215,7 @@ export async function generateCustomPdf(
     columnStyles[idx] = {
       halign: col.align || (isCurrency ? 'right' : 'left'),
       cellWidth: (printableWidth * widthWeights[idx]) / totalWidthWeight,
-      minCellWidth: isCurrency ? 55 : 20,
+      minCellWidth: isCurrency ? 68 : 22,
       overflow: 'linebreak',
     };
   });
@@ -291,8 +293,8 @@ export async function generateCustomPdf(
       right: marginRight,
     },
     styles: {
-      fontSize: pdfConfig.fontSize || 8,
-      cellPadding: 3.5,
+      fontSize: finalColumns.length >= 8 && orientation === 'portrait' ? 7 : (pdfConfig.fontSize || 8),
+      cellPadding: finalColumns.length >= 8 && orientation === 'portrait' ? 2.5 : 3.5,
       minCellHeight: Math.max(10, Number(pdfConfig.rowHeight) || 16),
       overflow: 'linebreak',
       textColor: [30, 41, 59],
