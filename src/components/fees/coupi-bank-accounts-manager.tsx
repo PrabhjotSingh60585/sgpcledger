@@ -103,7 +103,6 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   const [formAccountNumber, setFormAccountNumber] = React.useState('');
   const [formIfscCode, setFormIfscCode] = React.useState('');
   const [formPayeeName, setFormPayeeName] = React.useState('');
-  const [formUpiId, setFormUpiId] = React.useState('');
   const [isSavingConfirmedDetails, setIsSavingConfirmedDetails] = React.useState(false);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -340,8 +339,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     setFormBankName(account.bankName || 'Punjab & Sind Bank');
     setFormAccountNumber(account.fullAccountNumber || account.accountNumber || '');
     setFormIfscCode(account.ifscCode || '');
-    setFormPayeeName(account.payeeName || '');
-    setFormUpiId(account.upiId || upiValues[account.id] || '');
+    setFormPayeeName((account as any).accountHolderName || account.payeeName || '');
     setStatementDialogOpen(true);
   };
 
@@ -361,7 +359,6 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       if (extracted.accountNumber) setFormAccountNumber(extracted.accountNumber);
       if (extracted.ifscCode) setFormIfscCode(extracted.ifscCode);
       if (extracted.payeeName) setFormPayeeName(extracted.payeeName);
-      if (extracted.upiId) setFormUpiId(extracted.upiId);
 
       toast({
         title: '🏦 Statement Details Auto-Fetched',
@@ -786,18 +783,6 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                   />
                 </div>
 
-                <div className="sm:col-span-2 space-y-1">
-                  <Label className="text-[10px] font-bold text-slate-600 uppercase">
-                    UPI ID / VPA
-                  </Label>
-                  <p className="text-[11px] text-slate-500">UPI IDs must be added separately and provider-verified against this Tally bank account before fee collection is enabled.</p>
-                  <Input
-                    value={formUpiId}
-                    onChange={(e) => setFormUpiId(e.target.value)}
-                    placeholder="e.g. babaajapalsingh@psb"
-                    className="h-9 text-xs font-mono bg-white border-slate-200 rounded-xl"
-                  />
-                </div>
               </div>
             </div>
           </div>
