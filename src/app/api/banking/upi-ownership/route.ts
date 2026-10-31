@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { refreshVpaOwnershipValidation, startVpaOwnershipValidation } from '@/lib/upi-ownership-verification';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +16,56 @@ function canManageBranch(context: any): boolean {
   return ['branch_admin', 'branch', 'branch_manager', 'branch_head', 'principal'].includes(role);
 }
 
+async function getBranchAwareRequestContext(request: Request): Promise<any> {
+  const standard = await getAdminRequestContext(request);
+  if (standard) return standard;
+
+  // Match the narrow fee-account role fallback used by /api/coupi/accounts.
+  const token = request.headers.get('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  if (!token) return null;
+  try {
+    const adminAuth = getAdminAuth();
+    const db = getAdminDb();
+    if (!adminAuth || !db) return null;
+    const decoded = await adminAuth.verifyIdToken(token);
+    const profileSnapshot = await db.collection('users').doc(decoded.uid).get();
+    if (!profileSnapshot.exists) return null;
+    const profile = profileSnapshot.data() || {};
+    const role = String(profile.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    if (profile.status === 'suspended' || profile.status === 'deleted') return null;
+
+    const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal']);
+    const adminRoles = new Set(['admin', 'auditor']);
+    const superAdminRoles = new Set(['superadmin', 'super_admin']);
+    const isBranch = branchRoles.has(role) || Boolean(profile.branchId);
+    const isAdmin = adminRoles.has(role);
+    const isSuperAdmin = superAdminRoles.has(role);
+    if (!isBranch && !isAdmin && !isSuperAdmin) return null;
+
+    if (profile.twoFactorEnabled) {
+      const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decoded as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;
+    }
+
+    return {
+      uid: decoded.uid,
+      profile,
+      isSuperAdmin,
+      isAdmin,
+      isExecutive: false,
+      isBranch,
+      authEmail: decoded.email?.toLowerCase() || null,
+    };
+  } catch (error) {
+    console.error('[UPI Ownership] Authentication fallback failed:', error);
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   try {
-    const context = await getAdminRequestContext(request);
+    const context = await getBranchAwareRequestContext(request);
     if (!context || !canManageBranch(context)) {
       return NextResponse.json({ success: false, error: 'Only an authorised Branch Admin can verify a UPI ID.' }, { status: 403 });
     }
