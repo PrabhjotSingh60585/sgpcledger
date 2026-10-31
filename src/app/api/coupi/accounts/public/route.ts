@@ -20,13 +20,13 @@ export async function GET(request: Request) {
 
     const snap = await db.collection('coupi_receiving_accounts')
       .where('branchIdentifier', '==', branchId)
-      .where('isActive', '==', true)
-      .limit(25)
+      .limit(50)
       .get();
 
     const verified = snap.docs.find((doc) => {
       const data = doc.data();
       return Boolean(
+        data.isActive === true &&
         data.upiId &&
         data.upiVerificationStatus === 'verified' &&
         data.upiOwnershipStatus === 'exact_account_match' &&
