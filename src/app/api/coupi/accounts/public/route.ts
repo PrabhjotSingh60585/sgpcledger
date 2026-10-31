@@ -53,7 +53,7 @@ export async function GET(request: Request) {
         id: verified.id,
         payeeName: data.upiVerifiedBeneficiaryName || data.payeeName || 'SGPC Educational Institution',
         bankName: data.bankName || 'Institutional Bank',
-        accountNumber: accountNumber ? `••••${accountNumber.slice(-4)}` : null,
+        accountNumber: accountNumber || null,
         ifscCode: data.ifscCode || null,
         branchName: data.branchName || null,
         accountType: data.accountType || 'TRUST',
