@@ -33,12 +33,11 @@ export async function GET(request: Request) {
       try {
         const verifiedSnap = await db.collection('coupi_receiving_accounts')
           .where('branchIdentifier', '==', branchId)
-          .where('isActive', '==', true)
-          .limit(25)
+          .limit(50)
           .get();
         const verified = verifiedSnap.docs.find((doc) => {
           const account = doc.data();
-          return account.upiVerificationStatus === 'verified' &&
+          return account.isActive === true && account.upiVerificationStatus === 'verified' &&
             account.upiOwnershipStatus === 'exact_account_match' &&
             account.accountPurpose === 'Management Account' &&
             account.isMerchantEnabled === true &&
@@ -190,6 +189,9 @@ export async function POST(request: Request) {
     const cleanMerchantId = merchantId.trim().toUpperCase();
     const cleanAccountNumber = accountNumber.trim().replace(/\s+/g, '');
     const cleanIfsc = ifscCode.trim().toUpperCase().replace(/\s+/g, '');
+    if (String(upiVpa || '').trim()) {
+      return NextResponse.json({ success: false, error: 'UPI IDs must be added and provider-verified in Bank Account Management. SGPC Gateway settings cannot directly register a UPI ID.' }, { status: 400 });
+    }
 
     const gatewayConfig: BranchGatewayConfig = {
       branchId: branchId.trim(),
