@@ -140,8 +140,6 @@ export async function POST(request: Request) {
     if (result.status === 'verified') {
       update.upiId = upiId || account.upiId;
       update.upiVerifiedBeneficiaryName = result.registeredName;
-      update.upiVerifiedAccountLast4 = result.accountNumberLast4;
-      update.upiVerifiedIfsc = result.ifscCode;
       update.upiVerifiedAt = new Date().toISOString();
       update.isMerchantEnabled = true;
     } else if (result.status === 'rejected') {
@@ -180,7 +178,7 @@ export async function POST(request: Request) {
     });
 
     if (result.status === 'verified') {
-      return NextResponse.json({ success: true, status: 'verified', message: 'UPI ownership verified. Exact bank account and IFSC match the Tally record.' });
+      return NextResponse.json({ success: true, status: 'verified', message: 'UPI verified. The provider confirms the VPA is active and its registered beneficiary name matches the Auditor-verified bank account holder.' });
     }
     if (result.status === 'pending') {
       return NextResponse.json({ success: true, status: 'pending', validationId: result.validationId, message: result.message }, { status: 202 });
