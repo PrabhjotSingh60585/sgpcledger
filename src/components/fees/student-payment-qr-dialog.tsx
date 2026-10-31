@@ -13,8 +13,6 @@ import {
   Landmark, Building2, Settings, ArrowUpRight
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore } from '@/firebase/provider';
-import { doc, getDoc } from 'firebase/firestore';
 import type { Student, BranchGatewayConfig, FeeStructure, StudentReceipt } from '@/lib/types';
 import { buildStudentFeeReport } from '@/lib/student-fee-report';
 import { openRazorpayCheckout } from '@/lib/razorpay';
@@ -48,7 +46,6 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   const [isSetupDialogOpen, setIsSetupDialogOpen] = React.useState(false);
 
   const { toast } = useToast();
-  const db = useFirestore();
 
   const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL || 'https://www.sgpcledger.org';
   const origin = (() => {
@@ -176,22 +173,6 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
       })
       .catch(() => {});
 
-    // 3. Load UPI config fallback
-    if (db) {
-      getDoc(doc(db, 'system_settings', 'upi_config'))
-        .then(snap => {
-          if (snap.exists()) {
-            const data = snap.data();
-            const branchConfig = data?.branches?.[student.branchId];
-            if (!upiVpa) setUpiVpa(branchConfig?.vpa || data?.globalVpa || '');
-            if (instituteName === 'SGPC Institution') {
-              setInstituteName(branchConfig?.name || data?.globalName || 'SGPC Institution');
-            }
-          }
-        })
-        .catch(() => {});
-    }
-
     // 4. Load Razorpay config
     fetch(`/api/razorpay/config?branchId=${student.branchId}`)
       .then(res => res.json())
@@ -201,25 +182,8 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
         }
       })
       .catch(() => {});
-  }, [db, open, student.branchId]);
+  }, [open, student.branchId]);
 
-  const upiLink = React.useMemo(() => {
-    const vpa = (sgpcConfig?.upiVpa) || upiVpa || 'institution@upi';
-    const params = new URLSearchParams({
-      pa: vpa,
-      pn: sgpcConfig?.payeeName || instituteName,
-      // UPI remarks should prefill student name, father's name, class and reference.
-      // UPI apps commonly limit the remarks field to about 80 characters.
-      tn: `Student:${student.name || ''} Father:${student.fatherName || ''} Class:${student.className || student.currentClass || ''} Ref:${String(student.admissionNo || student.id || '').replace(/\s+/g, '').slice(0, 20)}`
-        .replace(/\s+/g, ' ').trim().slice(0, 80),
-      cu: 'INR',
-      tr: `SGPC-${String(student.admissionNo || student.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`,
-    });
-    if (customAmount > 0) params.set('am', customAmount.toFixed(2));
-    return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
-  }, [sgpcConfig, upiVpa, instituteName, student.admissionNo, customAmount]);
-
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiLink)}&margin=2`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(paymentUrl);
