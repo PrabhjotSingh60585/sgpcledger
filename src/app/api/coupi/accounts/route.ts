@@ -208,9 +208,11 @@ export async function POST(request: Request) {
 
       const collectionRef = db.collection('coupi_receiving_accounts');
       const existingSnap = await collectionRef.get();
-      const activeInScope = existingSnap.docs.some((item) => {
+      const activeNonTallyInScope = existingSnap.docs.some((item) => {
         const data = item.data();
-        return data.isActive && (data.branchIdentifier === branchIdentifier || data.branchIdentifier === 'GLOBAL');
+        return data.isActive &&
+          (data.branchIdentifier === branchIdentifier || data.branchIdentifier === 'GLOBAL') &&
+          data.source !== 'tally_chart_of_accounts';
       });
       const existingByTallyId = new Map<string, { id: string; data: Record<string, any> }>();
       existingSnap.forEach((item) => {
@@ -225,6 +227,13 @@ export async function POST(request: Request) {
       // bank ledgers that no longer exist in the latest non-empty Tally master.
       // Never touch manually-created bank accounts or another branch's records.
       const incomingTallyIds = new Set<string>();
+      const incomingHasActiveTallyMatch = tallyAccounts.some((ledger: any) => {
+        const id = String(ledger?.id || '').trim();
+        const category = String(ledger?.category || '').trim().toLowerCase();
+        const subCategory = String(ledger?.subCategory || '').trim().toLowerCase();
+        return Boolean(id && category === 'asset' && subCategory === 'bank accounts' &&
+          existingByTallyId.get(id)?.data.isActive);
+      });
       const batch = db.batch();
       let syncedCount = 0;
       for (const ledger of tallyAccounts) {
@@ -258,7 +267,7 @@ export async function POST(request: Request) {
           ifscCode: prior?.data.ifscCode || null,
           verificationStatus: prior?.data.verificationStatus || 'PENDING',
           isMerchantEnabled: true,
-          isActive: prior?.data.isActive ?? (!activeInScope && syncedCount === 0),
+          isActive: prior?.data.isActive ?? (!activeNonTallyInScope && !incomingHasActiveTallyMatch && syncedCount === 0),
           isSlotBusy: false,
           createdAt: prior?.data.createdAt || now,
           updatedAt: now,
