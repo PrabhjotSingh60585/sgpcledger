@@ -4,8 +4,9 @@ import { getAdminDb } from '@/lib/firebase-admin';
 export const dynamic = 'force-dynamic';
 
 /**
- * Public payment-page lookup. Only returns a receiving account whose VPA has
- * completed provider verification and exact Tally account + IFSC matching.
+ * Public payment-page lookup. Exposes centrally verified Management Account
+ * bank details for manual transfer; includes a UPI ID only after provider
+ * validation confirms an active VPA and matching registered beneficiary name.
  */
 export async function GET(request: Request) {
   try {
