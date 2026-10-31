@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 
     const expectedAccountNumber = String(account.fullAccountNumber || account.accountNumber || '').trim();
     const expectedIfsc = String(account.ifscCode || '').trim().toUpperCase();
-    const accountHolderName = String(account.payeeName || '').trim();
+    const accountHolderName = String(account.accountHolderName || account.payeeName || '').trim();
     if (!expectedAccountNumber || !expectedIfsc || !accountHolderName) {
       return NextResponse.json({ success: false, error: 'Complete the Tally-linked bank account holder name, account number and IFSC before verifying UPI.' }, { status: 422 });
     }
