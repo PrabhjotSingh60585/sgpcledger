@@ -48,6 +48,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { EditReceiptDialog } from './edit-receipt-dialog';
 import { PrintReceiptDialog } from './print-receipt-dialog';
+import { getStoredAccounts } from '@/lib/accounts-store';
 import { OverrideStudentDetailsDialog } from './override-student-details-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -128,6 +129,31 @@ export function StudentFeeLedger({
   const [manualReceiptNo, setManualReceiptNo] = React.useState('');
   const [paymentMode, setPaymentMode] = React.useState<'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay'>('Cash');
   const [receivingBankId, setReceivingBankId] = React.useState('');
+
+  // Discovered fee receiving bank accounts from Chart of Accounts
+  const availableFeeBanks = React.useMemo(() => {
+    const masterAccs = getStoredAccounts();
+    const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|punjab & sind|punjab and sind|cooperative)\b/i;
+    const branchScope = currentStudent?.branchId || '';
+    
+    return masterAccs.filter((acc) => {
+      if (!acc.isActive) return false;
+      const cat = String(acc.category || '').toLowerCase();
+      const sub = String(acc.subCategory || '').toLowerCase();
+      const grp = String((acc as any).accountGroup || '').toLowerCase();
+      const name = String(acc.name || '').toLowerCase();
+      const isAsset = cat === 'asset' || !cat;
+      const isBank = sub.includes('bank') || grp.includes('bank') || bankKeywords.test(name);
+      const matchesBranch = !branchScope || !acc.branchId || acc.branchId.toLowerCase() === branchScope.toLowerCase();
+      return isAsset && isBank && matchesBranch;
+    });
+  }, [currentStudent?.branchId]);
+
+  React.useEffect(() => {
+    if (!receivingBankId && availableFeeBanks.length > 0) {
+      setReceivingBankId(availableFeeBanks[0].id);
+    }
+  }, [availableFeeBanks, receivingBankId]);
   const [sourceBankName, setSourceBankName] = React.useState('');
   const [referenceNo, setReferenceNo] = React.useState('');
   const [authorizedBy, setAuthorizedBy] = React.useState('Not Selected');
@@ -1286,6 +1312,39 @@ export function StudentFeeLedger({
                   </SelectContent>
                 </Select>
               </div>
+
+              {paymentMode !== 'Cash' && (
+                <div className="col-span-2 space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <Landmark className="h-3 w-3 text-emerald-600" /> Fee Collection Receiving Bank Account *
+                    </span>
+                    {availableFeeBanks.find(b => b.id === receivingBankId) && (
+                      <span className="text-[10px] text-emerald-700 font-bold">
+                        {(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.accountNumber 
+                          ? `A/C ••••${String((availableFeeBanks.find(b => b.id === receivingBankId) as any)?.accountNumber).slice(-4)}` 
+                          : 'Details Pending Confirmation'}
+                        {(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.upiId 
+                          ? ` · UPI: ${(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.upiId}` 
+                          : ''}
+                      </span>
+                    )}
+                  </Label>
+                  <Select value={receivingBankId} onValueChange={(v) => setReceivingBankId(v)}>
+                    <SelectTrigger className="bg-white border-slate-200 h-10 font-bold text-slate-900 rounded-xl">
+                      <SelectValue placeholder="Select Fee Collection Bank" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
+                      {availableFeeBanks.map((b) => (
+                        <SelectItem key={b.id} value={b.id} className="font-bold">
+                          {b.name} {(b as any).accountNumber ? `(••••${String((b as any).accountNumber).slice(-4)})` : '(Details Unconfirmed)'}
+                          {(b as any).upiId ? ` [UPI: ${(b as any).upiId}]` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               {/* Financial Calculation Summary Tiles */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5 shadow-sm">

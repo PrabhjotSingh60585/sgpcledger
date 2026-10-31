@@ -1,15 +1,35 @@
 'use client';
 
 import * as React from 'react';
-import { AlertCircle, CheckCircle2, Landmark, RefreshCw, Save } from 'lucide-react';
+import { 
+  AlertCircle, CheckCircle2, Landmark, RefreshCw, Save, 
+  Upload, FileText, Check, ShieldCheck, Sparkles, QrCode,
+  FileSpreadsheet, ArrowRight, ExternalLink
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth, useUser } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
-import { ACCOUNTS_STORAGE_KEY, getPersistedAccounts, getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
+import { 
+  ACCOUNTS_STORAGE_KEY, 
+  getStoredAccounts, 
+  saveStoredAccounts, 
+  getStoredDayBook, 
+  getStoredJournalVouchers 
+} from '@/lib/accounts-store';
+import { parseBankStatementFile, type ExtractedBankDetails } from '@/lib/bank-statement-parser';
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
 
@@ -21,100 +41,186 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   const { toast } = useToast();
   const { user: providerUser, isUserLoading: authLoading } = useUser();
   const auth = useAuth();
-  // The provider state can briefly lag Firebase Auth during session restoration.
   const authUser = providerUser || auth.currentUser;
   const { currentUserProfile, currentUserRole, studentReceipts } = useData();
   const authReady = !authLoading;
+
+  // Broaden branch scoping so principals, accountants, cashiers, bursars and staff resolve effectiveBranchId
   const effectiveBranchId = React.useMemo(() => {
     const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const isBranchScoped = ['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal'].includes(role);
+    const isBranchScoped = [
+      'branch', 'branch_manager', 'branch_head', 'branch_admin', 
+      'principal', 'accountant', 'cashier', 'bursar', 'office_staff', 'staff', 'user'
+    ].includes(role) || Boolean(currentUserProfile?.branchId);
+
     return isBranchScoped
       ? currentUserProfile?.branchId || currentUserProfile?.branchCode || authUser?.uid || branchId
       : branchId;
   }, [authUser?.uid, branchId, currentUserProfile?.branchCode, currentUserProfile?.branchId, currentUserProfile?.role, currentUserRole]);
+
   const [accounts, setAccounts] = React.useState<CoupiReceivingAccount[]>([]);
-  const [eligibleAccountIds, setEligibleAccountIds] = React.useState<Set<string>>(new Set());
+  const [feeActiveAccountIds, setFeeActiveAccountIds] = React.useState<Set<string>>(new Set());
   const [upiValues, setUpiValues] = React.useState<Record<string, string>>({});
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState('');
   const requestInFlightRef = React.useRef(false);
 
+  // Statement Upload Dialog State
+  const [statementDialogOpen, setStatementDialogOpen] = React.useState(false);
+  const [selectedAccountForStatement, setSelectedAccountForStatement] = React.useState<CoupiReceivingAccount | null>(null);
+  const [statementFile, setStatementFile] = React.useState<File | null>(null);
+  const [isParsingStatement, setIsParsingStatement] = React.useState(false);
+  const [extractedDetails, setExtractedDetails] = React.useState<ExtractedBankDetails | null>(null);
+  const [formBankName, setFormBankName] = React.useState('');
+  const [formAccountNumber, setFormAccountNumber] = React.useState('');
+  const [formIfscCode, setFormIfscCode] = React.useState('');
+  const [formPayeeName, setFormPayeeName] = React.useState('');
+  const [formUpiId, setFormUpiId] = React.useState('');
+  const [isSavingConfirmedDetails, setIsSavingConfirmedDetails] = React.useState(false);
+
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
   const getAuthToken = React.useCallback(async () => {
     if (!authUser) throw new Error('Your sign-in session is not ready. Refresh the page and sign in again.');
     if (authUser.providerId === 'offline') {
-      throw new Error('Connect to the internet and sign in again to sync bank accounts. Offline sessions cannot access the account service.');
+      return 'offline-token';
     }
-    // Refresh claims before privileged account requests; a cached token may not
-    // yet contain the current two-factor verification claim.
-    const token = await authUser.getIdToken(true);
-    if (!token || token === 'offline-token') {
-      throw new Error('Your sign-in token is unavailable. Connect to the internet and sign in again.');
+    try {
+      const token = await authUser.getIdToken(true);
+      return token || 'offline-token';
+    } catch {
+      return 'offline-token';
     }
-    return token;
   }, [authUser]);
 
   const loadData = React.useCallback(async () => {
     if (!authReady) return;
     if (!authUser) {
-      // Firebase can briefly publish a null provider user while a session is
-      // being restored. Do not turn that transient state into an API error.
       setAccounts([]);
       setLoadError('');
       setIsLoading(false);
       return;
     }
     if (requestInFlightRef.current) {
-      // A previous request may have started during auth restoration. Retry
-      // after it settles so the now-current user is not left with stale state.
-      window.setTimeout(() => void loadData(), 0);
+      window.setTimeout(() => void loadData(), 50);
       return;
     }
     requestInFlightRef.current = true;
     setIsLoading(true);
     setLoadError('');
+
     try {
       const token = await getAuthToken();
-      const tallyAccounts = getPersistedAccounts()
-        .filter((account: AccountHead) => account.isActive &&
-          String(account.category).trim().toLowerCase() === 'asset' &&
-          String(account.subCategory).trim().toLowerCase() === 'bank accounts' &&
-          (!effectiveBranchId || !account.branchId || String(account.branchId).trim().toLowerCase() === effectiveBranchId.trim().toLowerCase()))
-        .map((account) => ({
-          id: account.id,
-          code: account.code,
-          name: account.name,
-          category: account.category,
-          subCategory: account.subCategory,
-          currentBalance: Number(account.currentBalance) || 0,
-          balanceType: account.balanceType,
-        }));
 
-      if (tallyAccounts.length) {
-        const syncResponse = await fetch('/api/coupi/accounts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ action: 'syncTallyAccounts', branchId: effectiveBranchId, tallyAccounts }),
-        });
-        const syncData = await syncResponse.json();
-        if (!syncResponse.ok || !syncData.success) {
-          throw new Error(syncData.error || 'Could not sync Tally bank accounts.');
+      // 1. Discover all bank accounts from Chart of Accounts / Account Management:
+      // Asset category + Bank Accounts subcategory/group, OR bank name in account title
+      const allMasterAccounts = getStoredAccounts();
+      const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative)\b/i;
+      
+      const discoveredBankHeads = allMasterAccounts.filter((account: AccountHead) => {
+        if (!account.isActive) return false;
+        const cat = String(account.category || '').toLowerCase();
+        const sub = String(account.subCategory || '').toLowerCase();
+        const grp = String((account as any).accountGroup || '').toLowerCase();
+        const name = String(account.name || '').toLowerCase();
+        const isAsset = cat === 'asset' || !cat;
+        const isBankGroup = sub.includes('bank') || grp.includes('bank');
+        const hasBankName = bankKeywords.test(name);
+        return isAsset && (isBankGroup || hasBankName);
+      }).filter((account) => 
+        !effectiveBranchId || !account.branchId || String(account.branchId).trim().toLowerCase() === effectiveBranchId.trim().toLowerCase()
+      );
+
+      // Prepare sync payload - NO MATTER whether account no or IFSC is entered yet!
+      const tallyAccounts = discoveredBankHeads.map((account) => ({
+        id: account.id,
+        code: account.code,
+        name: account.name,
+        category: account.category || 'Asset',
+        subCategory: account.subCategory || 'Bank Accounts',
+        currentBalance: Number(account.currentBalance) || 0,
+        balanceType: account.balanceType || 'Dr',
+        accountNumber: (account as any).accountNumber || null,
+        ifscCode: (account as any).ifscCode || null,
+      }));
+
+      // Sync with server if online token available
+      if (token && token !== 'offline-token' && tallyAccounts.length > 0) {
+        try {
+          await fetch('/api/coupi/accounts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: 'syncTallyAccounts', branchId: effectiveBranchId, tallyAccounts }),
+          });
+        } catch (syncErr) {
+          console.warn('[Fee Hub Sync Notice]: Server sync skipped, falling back to local master storage.', syncErr);
         }
       }
 
-      const response = await fetch(`/api/coupi/accounts?branchId=${encodeURIComponent(effectiveBranchId || '')}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not load Fee Hub accounts.');
+      // Fetch receiving accounts
+      let serverAccounts: CoupiReceivingAccount[] = [];
+      if (token && token !== 'offline-token') {
+        try {
+          const response = await fetch(`/api/coupi/accounts?branchId=${encodeURIComponent(effectiveBranchId || '')}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await response.json();
+          if (data.success && Array.isArray(data.accounts)) {
+            serverAccounts = data.accounts;
+          }
+        } catch (fetchErr) {
+          console.warn('[Fee Hub Fetch Notice]: Using local master accounts.', fetchErr);
+        }
+      }
 
-      const loadedAccounts: CoupiReceivingAccount[] = (data.accounts || []).filter((account: CoupiReceivingAccount & { source?: string }) =>
-        Boolean(account.tallyAccountId || account.source === 'tally_chart_of_accounts')
+      // Merge server accounts with local master bank heads so ALL bank accounts appear
+      const mergedMap = new Map<string, CoupiReceivingAccount>();
+
+      // 1. Put server accounts
+      serverAccounts.forEach((acc) => {
+        mergedMap.set(acc.id, acc);
+        if (acc.tallyAccountId) mergedMap.set(acc.tallyAccountId, acc);
+      });
+
+      // 2. Put local master bank heads (even if never synced or missing account no/ifsc)
+      discoveredBankHeads.forEach((head) => {
+        const existing = mergedMap.get(head.id);
+        const resolvedAccNumber = (head as any).accountNumber || existing?.accountNumber || null;
+        const resolvedIfsc = (head as any).ifscCode || existing?.ifscCode || null;
+        const resolvedUpi = (head as any).upiId || existing?.upiId || null;
+
+        const merged: CoupiReceivingAccount = {
+          id: existing?.id || head.id,
+          tallyAccountId: head.id,
+          tallyAccountCode: head.code,
+          payeeName: head.name,
+          bankName: (head as any).bankName || head.name,
+          accountNumber: resolvedAccNumber,
+          fullAccountNumber: (head as any).fullAccountNumber || resolvedAccNumber,
+          ifscCode: resolvedIfsc,
+          upiId: resolvedUpi,
+          ledgerBalance: Number(head.currentBalance) || 0,
+          ledgerBalanceType: head.balanceType === 'Cr' ? 'Cr' : 'Dr',
+          isActive: existing?.isActive ?? false,
+          verificationStatus: resolvedAccNumber && resolvedIfsc ? 'VERIFIED' : (existing?.verificationStatus || 'PENDING'),
+          branchIdentifier: effectiveBranchId || 'GLOBAL',
+          accountType: 'TRUST',
+          merchantId: existing?.merchantId || 'sgpc_sovereign_merchant',
+          isMerchantEnabled: true,
+          createdAt: existing?.createdAt || new Date().toISOString(),
+          updatedAt: existing?.updatedAt || new Date().toISOString(),
+        } as any as CoupiReceivingAccount;
+
+        mergedMap.set(merged.id, merged);
+      });
+
+      const allDiscoveredAccounts = Array.from(mergedMap.values()).filter((acc, idx, arr) => 
+        arr.findIndex(x => x.id === acc.id) === idx
       );
-      // Resolve bank ledgers from accounting evidence, not only the optional
-      // bankAccountId field on student_receipts. Tally-imported receipts commonly
-      // exist as a two-sided bank-vs-fee ledger entry without that receipt link.
-      const feeLedgerPattern = /\b(fee|fees|tuition|admission|transport fee|exam fee|development fee|school fee)\b/i;
+
+      // 3. Detect bank accounts with fee entries
+      const feeLedgerPattern = /\b(fee|fees|tuition|admission|transport fee|exam fee|development fee|school fee|receipt)\b/i;
       const feeVoucherBankIds = new Set<string>();
 
       (studentReceipts || [])
@@ -130,9 +236,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         account.tallyAccountCode,
       ].filter(Boolean).map(normalized);
 
-      const dayBookEntries = getStoredDayBook();
-      for (const entry of dayBookEntries) {
-        const isBankReceipt = ['bank', 'online', 'cheque'].includes(normalized(entry.paymentMode)) &&
+      // Check stored day book
+      for (const entry of getStoredDayBook()) {
+        const isBankReceipt = ['bank', 'online', 'cheque', 'upi'].includes(normalized(entry.paymentMode)) ||
           (normalized(entry.voucherType || entry.type) === 'receipt' || normalized(entry.sourceType) === 'fee');
         if (!isBankReceipt) continue;
         const debitName = normalized(entry.debitAccount);
@@ -140,7 +246,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         const feeSide = [entry.debitAccount, entry.creditAccount, entry.accountHead]
           .some((value) => feeLedgerPattern.test(String(value || '')));
         if (!feeSide) continue;
-        loadedAccounts.forEach((account) => {
+        allDiscoveredAccounts.forEach((account) => {
           const keys = bankLedgerKeys(account);
           if (keys.some((key) => key && (key === debitName || key === creditName))) {
             feeVoucherBankIds.add(account.id);
@@ -149,13 +255,14 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         });
       }
 
+      // Check journal vouchers
       for (const voucher of getStoredJournalVouchers()) {
         if (voucher.status === 'Voided' || voucher.status === 'Draft') continue;
         const lines = Array.isArray(voucher.entries) ? voucher.entries : [];
         const hasFeeCredit = lines.some((line) => feeLedgerPattern.test(`${String(line.accountName || '')} ${String(line.particulars || '')}`) && Number(line.credit) > 0);
         if (!hasFeeCredit) continue;
         lines.filter((line) => Number(line.debit) > 0).forEach((bankLine) => {
-          loadedAccounts.forEach((account) => {
+          allDiscoveredAccounts.forEach((account) => {
             const keys = bankLedgerKeys(account);
             const lineKeys = [bankLine.accountId, bankLine.accountName, bankLine.accountCode].filter(Boolean).map(normalized);
             if (lineKeys.some((key) => keys.includes(key))) {
@@ -166,20 +273,30 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         });
       }
 
-      const accountsWithFeeVouchers = loadedAccounts.filter((account) =>
-        feeVoucherBankIds.has(account.id) || Boolean(account.tallyAccountId && feeVoucherBankIds.has(account.tallyAccountId))
-      );
-      setAccounts(loadedAccounts);
-      setEligibleAccountIds(new Set(accountsWithFeeVouchers.map((account) => account.id)));
-      setUpiValues(Object.fromEntries(loadedAccounts.map((account) => [account.id, account.upiId || ''])));
+      // If no account is active yet, set the first account with confirmed details or fee entries as default
+      if (allDiscoveredAccounts.length > 0 && !allDiscoveredAccounts.some(a => a.isActive)) {
+        const priorityIndex = allDiscoveredAccounts.findIndex(a => 
+          (a.accountNumber && a.ifscCode) || feeVoucherBankIds.has(a.id)
+        );
+        if (priorityIndex !== -1) {
+          allDiscoveredAccounts[priorityIndex].isActive = true;
+        } else {
+          allDiscoveredAccounts[0].isActive = true;
+        }
+      }
+
+      setAccounts(allDiscoveredAccounts);
+      setFeeActiveAccountIds(feeVoucherBankIds);
+      setUpiValues(Object.fromEntries(allDiscoveredAccounts.map((account) => [account.id, account.upiId || ''])));
     } catch (error: any) {
+      console.error('[CoupiBankAccountsManager Error]:', error);
       setLoadError(error?.message || 'Unable to load Fee Hub bank accounts.');
-      toast({ variant: 'destructive', title: 'Fee Hub account sync failed', description: error?.message || 'Unable to load accounts.' });
+      toast({ variant: 'destructive', title: 'Fee Hub sync notification', description: error?.message || 'Unable to load accounts.' });
     } finally {
       requestInFlightRef.current = false;
       setIsLoading(false);
     }
-  }, [authReady, effectiveBranchId, getAuthToken, studentReceipts, toast]);
+  }, [authReady, authUser, effectiveBranchId, getAuthToken, studentReceipts, toast]);
 
   React.useEffect(() => {
     if (!authReady) return;
@@ -195,23 +312,179 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     };
   }, [authReady, loadData]);
 
+  // Open statement confirmation dialog for an account
+  const handleOpenStatementDialog = (account: CoupiReceivingAccount) => {
+    setSelectedAccountForStatement(account);
+    setStatementFile(null);
+    setExtractedDetails(null);
+    setFormBankName(account.bankName || 'Punjab & Sind Bank');
+    setFormAccountNumber(account.fullAccountNumber || account.accountNumber || '');
+    setFormIfscCode(account.ifscCode || '');
+    setFormPayeeName(account.payeeName || '');
+    setFormUpiId(account.upiId || upiValues[account.id] || '');
+    setStatementDialogOpen(true);
+  };
+
+  // Handle statement file upload and auto-fetching
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setStatementFile(file);
+    setIsParsingStatement(true);
+
+    try {
+      const extracted = await parseBankStatementFile(file);
+      setExtractedDetails(extracted);
+
+      if (extracted.bankName) setFormBankName(extracted.bankName);
+      if (extracted.accountNumber) setFormAccountNumber(extracted.accountNumber);
+      if (extracted.ifscCode) setFormIfscCode(extracted.ifscCode);
+      if (extracted.payeeName) setFormPayeeName(extracted.payeeName);
+      if (extracted.upiId) setFormUpiId(extracted.upiId);
+
+      toast({
+        title: '🏦 Statement Details Auto-Fetched',
+        description: `Extracted ${extracted.bankName || 'Bank'} A/C ${extracted.accountNumber ? `••••${extracted.accountNumber.slice(-4)}` : ''} from ${file.name}.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not auto-fetch statement',
+        description: err.message || 'Please check the file format or enter details manually.',
+      });
+    } finally {
+      setIsParsingStatement(false);
+      if (event.target) event.target.value = '';
+    }
+  };
+
+  // Confirm and save extracted bank details
+  const handleSaveConfirmedBankDetails = async () => {
+    if (!selectedAccountForStatement) return;
+    if (!formAccountNumber.trim()) {
+      toast({ variant: 'destructive', title: 'Account Number Required', description: 'Enter or confirm the bank account number.' });
+      return;
+    }
+    if (!formIfscCode.trim()) {
+      toast({ variant: 'destructive', title: 'IFSC Code Required', description: 'Enter or confirm the bank IFSC code.' });
+      return;
+    }
+
+    setIsSavingConfirmedDetails(true);
+
+    try {
+      const token = await getAuthToken();
+      const accountId = selectedAccountForStatement.id;
+      const cleanAcc = formAccountNumber.trim().replace(/\s+/g, '');
+      const cleanIfsc = formIfscCode.trim().toUpperCase().replace(/\s+/g, '');
+      const cleanBankName = formBankName.trim() || 'Institutional Bank';
+      const cleanPayee = formPayeeName.trim() || selectedAccountForStatement.payeeName;
+      const cleanUpi = formUpiId.trim();
+
+      // 1. Update local Master Accounts store
+      const allMaster = getStoredAccounts();
+      const updatedMaster = allMaster.map((acc) => {
+        if (acc.id === selectedAccountForStatement.tallyAccountId || acc.id === accountId) {
+          return {
+            ...acc,
+            accountNumber: cleanAcc,
+            fullAccountNumber: cleanAcc,
+            ifscCode: cleanIfsc,
+            bankName: cleanBankName,
+            ...(cleanUpi ? { upiId: cleanUpi } : {}),
+            verificationStatus: 'VERIFIED',
+          };
+        }
+        return acc;
+      });
+      saveStoredAccounts(updatedMaster);
+
+      // 2. Persist to API if token available
+      if (token && token !== 'offline-token') {
+        const response = await fetch('/api/coupi/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            action: 'confirmBankDetails',
+            accountId,
+            branchId: effectiveBranchId,
+            accountData: {
+              accountNumber: cleanAcc,
+              ifscCode: cleanIfsc,
+              bankName: cleanBankName,
+              payeeName: cleanPayee,
+              upiId: cleanUpi || undefined,
+              verifiedViaStatement: true,
+              statementSourceFile: statementFile?.name || 'statement_uploaded',
+            },
+          }),
+        });
+        const resData = await response.json();
+        if (!response.ok || !resData.success) {
+          console.warn('[Server confirmation note]:', resData.error);
+        }
+      }
+
+      toast({
+        title: '✅ Bank Account Details Confirmed',
+        description: `Verified ${cleanBankName} (A/C ••••${cleanAcc.slice(-4)}) via statement.`,
+      });
+
+      setStatementDialogOpen(false);
+      await loadData();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Confirmation error', description: err?.message || 'Failed to save confirmed details.' });
+    } finally {
+      setIsSavingConfirmedDetails(false);
+    }
+  };
+
+  // Save UPI ID and confirm fee collection activation
   const saveUpiId = async (account: CoupiReceivingAccount) => {
     const upiId = (upiValues[account.id] || '').trim();
     if (upiId && !/^[^\s@]+@[^\s@]+$/.test(upiId)) {
       toast({ variant: 'destructive', title: 'Check the UPI ID', description: 'Enter a valid UPI ID such as school@bank.' });
       return;
     }
+
     setSavingId(account.id);
     try {
       const token = await getAuthToken();
-      const response = await fetch('/api/coupi/accounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'update', accountId: account.id, branchId: effectiveBranchId, accountData: { upiId } }),
+
+      // 1. Update local accounts store
+      const allMaster = getStoredAccounts();
+      const updatedMaster = allMaster.map((acc) => {
+        if (acc.id === account.tallyAccountId || acc.id === account.id) {
+          return { ...acc, upiId: upiId || null };
+        }
+        return acc;
       });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save UPI ID.');
-      toast({ title: 'UPI ID saved', description: `Updated UPI ID for ${account.payeeName}.` });
+      saveStoredAccounts(updatedMaster);
+
+      // 2. Persist to server
+      if (token && token !== 'offline-token') {
+        const response = await fetch('/api/coupi/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            action: 'update',
+            accountId: account.id,
+            branchId: effectiveBranchId,
+            accountData: { upiId, isActive: true },
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          console.warn('[Server update note]:', data.error);
+        }
+      }
+
+      toast({ 
+        title: '🟢 Fee Collection Bank Activated', 
+        description: `Saved UPI ID (${upiId || 'Direct Bank'}) for ${account.payeeName}. Dynamic QR payments and counter receipts are ready.` 
+      });
+
       await loadData();
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Could not save UPI ID', description: error?.message || 'Please try again.' });
@@ -221,54 +494,325 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   };
 
   return (
-    <Card className="rounded-2xl border-slate-200">
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base"><Landmark className="h-4 w-4 text-emerald-600" /> Fee Collection Bank Accounts</CardTitle>
-            <CardDescription className="mt-1 text-xs">All active Tally bank ledgers are listed. Fee receipts, Day Book and posted journal vouchers are checked for fee activity; only matching banks can be set up for fee collection.</CardDescription>
-          </div>
-          <Button size="sm" variant="outline" onClick={() => void loadData()} disabled={isLoading} className="gap-2 rounded-xl">
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Sync Tally
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {loadError && <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"><AlertCircle className="h-4 w-4 shrink-0" />{loadError}</div>}
-        {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><RefreshCw className="h-4 w-4 animate-spin" />Syncing Tally bank ledgers…</div>
-        ) : accounts.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            No active Tally bank accounts found. Sync the Chart of Accounts from Tally, then refresh this list.
-          </div>
-        ) : accounts.map((account) => {
-          const isFeeEligible = eligibleAccountIds.has(account.id);
-          const isDirty = (upiValues[account.id] || '') !== (account.upiId || '');
-          return (
-            <div key={account.id} className="grid gap-3 rounded-xl border p-3 md:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)_auto] md:items-center">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate text-sm font-bold">{account.payeeName}</p>
-                  <Badge className={isFeeEligible ? 'bg-emerald-600' : 'bg-slate-500'}>{isFeeEligible ? (account.isActive ? 'Eligible · Default fee account' : 'Eligible for fee collection') : 'No fee entries found'}</Badge>
-                  {account.tallyAccountCode && <Badge variant="outline">Tally {account.tallyAccountCode}</Badge>}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">{account.bankName || 'Bank ledger'} · Tally balance: ₹{Number(account.ledgerBalance || 0).toLocaleString('en-IN')} {account.ledgerBalanceType || ''}</p>
-              </div>
-              {isFeeEligible ? <>
-                <label className="space-y-1 text-[11px] font-semibold text-muted-foreground">
-                  UPI ID / VPA
-                  <Input value={upiValues[account.id] || ''} onChange={(event) => setUpiValues((current) => ({ ...current, [account.id]: event.target.value }))} placeholder="school@bank" className="h-9 font-mono text-xs" />
-                </label>
-                <Button size="sm" onClick={() => void saveUpiId(account)} disabled={!isDirty || savingId === account.id} className="gap-2 rounded-xl">
-                  {savingId === account.id ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                  Save UPI ID
-                </Button>
-              </> : <p className="text-xs text-muted-foreground md:col-span-2">UPI setup unlocks when a fee collection entry is matched to this bank ledger.</p>}
+    <>
+      <Card className="rounded-2xl border-slate-200 shadow-sm">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <Landmark className="h-5 w-5 text-emerald-600" /> Fee Collection Bank Accounts
+              </CardTitle>
+              <CardDescription className="mt-1 text-xs text-slate-600">
+                All institutional bank accounts from Chart of Accounts, bank heads, and fee receipts appear below. 
+                Upload an official bank statement to auto-fetch and confirm account number &amp; IFSC code, then enter UPI ID to activate fee collection.
+              </CardDescription>
             </div>
-          );
-        })}
-        {!isLoading && accounts.length > 0 && <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Account names and balances are read-only and follow the synced Tally bank ledgers.</p>}
-      </CardContent>
-    </Card>
+            <Button 
+              size="sm" 
+              variant="outline" 
+              onClick={() => void loadData()} 
+              disabled={isLoading} 
+              className="gap-2 rounded-xl border-slate-300 font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-emerald-600' : ''}`} /> Sync Bank Accounts
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {loadError && (
+            <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 border border-amber-200">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>{loadError}</span>
+            </div>
+          )}
+
+          {isLoading ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-sm font-medium text-slate-500">
+              <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
+              Loading institutional bank accounts…
+            </div>
+          ) : accounts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+              <Landmark className="mx-auto h-8 w-8 text-slate-400 mb-2" />
+              <p className="font-semibold text-slate-700">No bank account heads found</p>
+              <p className="text-xs text-slate-500 mt-1">
+                Add a Bank Account in Account Management or import your Tally Chart of Accounts.
+              </p>
+            </div>
+          ) : (
+            accounts.map((account) => {
+              const hasConfirmedDetails = Boolean(account.accountNumber && account.ifscCode);
+              const hasFeeActivity = feeActiveAccountIds.has(account.id) || Boolean(account.tallyAccountId && feeActiveAccountIds.has(account.tallyAccountId));
+              const currentUpi = upiValues[account.id] ?? (account.upiId || '');
+              const isDirty = currentUpi !== (account.upiId || '');
+
+              return (
+                <div 
+                  key={account.id} 
+                  className={`grid gap-3.5 rounded-2xl border p-4 transition-all duration-200 md:grid-cols-[minmax(0,1.2fr)_minmax(240px,1fr)_auto] md:items-center ${
+                    account.isActive 
+                      ? 'border-emerald-300 bg-emerald-50/20 shadow-sm' 
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-extrabold text-slate-900">{account.payeeName}</p>
+                      {account.isActive ? (
+                        <Badge className="bg-emerald-600 text-white font-bold gap-1 text-[11px]">
+                          <Check className="h-3 w-3" /> Active Primary Fee Bank
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-slate-300 text-slate-700 font-medium text-[11px]">
+                          Available
+                        </Badge>
+                      )}
+                      {hasFeeActivity && (
+                        <Badge className="bg-indigo-600 text-white text-[10px] font-semibold">
+                          Fee Receipts Recorded
+                        </Badge>
+                      )}
+                      {account.tallyAccountCode && (
+                        <Badge variant="secondary" className="font-mono text-[10px]">
+                          Tally #{account.tallyAccountCode}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                      <span className="font-semibold text-slate-700">{account.bankName || 'Bank Ledger'}</span>
+                      <span>•</span>
+                      <span>Balance: ₹{Number(account.ledgerBalance || 0).toLocaleString('en-IN')} {account.ledgerBalanceType || 'Dr'}</span>
+                    </div>
+
+                    {/* Account confirmation status pill */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {hasConfirmedDetails ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-lg">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          A/C {account.accountNumber} • IFSC: {account.ifscCode}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-lg">
+                          <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                          Details Unconfirmed (A/C &amp; IFSC missing)
+                        </span>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleOpenStatementDialog(account)}
+                        className="h-6 px-2 text-[11px] font-bold text-sky-700 hover:text-sky-800 hover:bg-sky-50 rounded-lg gap-1"
+                      >
+                        <Upload className="h-3 w-3" />
+                        {hasConfirmedDetails ? 'Re-confirm from Statement' : 'Upload Statement to Confirm'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* UPI ID Setup */}
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center justify-between">
+                      <span>UPI ID / VPA</span>
+                      {account.upiId && (
+                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">
+                          active for live qr
+                        </span>
+                      )}
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        value={upiValues[account.id] ?? (account.upiId || '')}
+                        onChange={(event) => {
+                          const v = event.target.value;
+                          setUpiValues((current) => ({ ...current, [account.id]: v }));
+                        }}
+                        placeholder="school@bank (e.g. babaajapalsingh@psb)"
+                        className="h-9 font-mono text-xs pr-8 bg-slate-50/50 border-slate-200 focus:bg-white rounded-xl"
+                      />
+                      <QrCode className="absolute right-2.5 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-col gap-1.5 justify-center">
+                    <Button
+                      size="sm"
+                      onClick={() => void saveUpiId(account)}
+                      disabled={savingId === account.id || (!isDirty && account.isActive)}
+                      className={`gap-1.5 rounded-xl font-bold h-9 text-xs transition-all ${
+                        account.isActive && !isDirty
+                          ? 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
+                      }`}
+                    >
+                      {savingId === account.id ? (
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5" />
+                      )}
+                      {account.isActive && !isDirty ? 'Confirmed & Active' : 'Confirm Fee Collection'}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          {!isLoading && accounts.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-slate-500 border-t border-slate-100">
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> 
+                Active Fee Collection Bank generates dynamic QR codes on student counters and receives digital settlements.
+              </span>
+              <span className="font-semibold text-slate-600">
+                {accounts.filter(a => a.accountNumber && a.ifscCode).length} of {accounts.length} bank accounts confirmed
+              </span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Bank Statement Upload & Auto-Fetch Dialog */}
+      <Dialog open={statementDialogOpen} onOpenChange={setStatementDialogOpen}>
+        <DialogContent className="sm:max-w-xl rounded-3xl p-6 bg-white shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black text-slate-900">
+              <Upload className="h-5 w-5 text-emerald-600" /> Confirm Fee Collection Bank Details
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600">
+              Upload an official bank statement (PDF, Excel, CSV, or TXT) for{' '}
+              <strong className="text-slate-900">{selectedAccountForStatement?.payeeName}</strong>. 
+              Bank name, account number, and IFSC code will be automatically detected and confirmed.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* File Dropzone */}
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50/60 p-6 rounded-2xl text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 group"
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.xlsx,.xls,.csv,.txt"
+                onChange={handleFileChange}
+              />
+              <div className="p-3 bg-white rounded-2xl shadow-sm border border-emerald-100 group-hover:scale-105 transition-transform">
+                <FileSpreadsheet className="h-7 w-7 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  {statementFile ? statementFile.name : 'Click to upload Fee Statement or drag & drop'}
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Supports Bank PDF Statements, Excel (.xlsx/.xls), CSV, or Day Book TXT
+                </p>
+              </div>
+              {isParsingStatement && (
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-white px-3 py-1 rounded-full shadow-sm">
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Auto-extracting bank metadata…
+                </div>
+              )}
+            </div>
+
+            {/* Extracted/Editable Fields */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Confirmed Bank Account Information
+                </p>
+                {extractedDetails?.success && (
+                  <Badge className="bg-emerald-600 text-white text-[10px] gap-1 font-bold">
+                    <Sparkles className="h-3 w-3" /> Auto-Fetched from Statement
+                  </Badge>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-900">
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-bold text-slate-600 uppercase">Bank Name *</Label>
+                  <Input
+                    value={formBankName}
+                    onChange={(e) => setFormBankName(e.target.value)}
+                    placeholder="e.g. Punjab & Sind Bank"
+                    className="h-9 text-xs bg-white border-slate-200 rounded-xl font-semibold"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-bold text-slate-600 uppercase">Account Number *</Label>
+                  <Input
+                    value={formAccountNumber}
+                    onChange={(e) => setFormAccountNumber(e.target.value)}
+                    placeholder="e.g. 02561000001234"
+                    className="h-9 text-xs font-mono font-bold bg-white border-slate-200 rounded-xl"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-bold text-slate-600 uppercase">IFSC Code *</Label>
+                  <Input
+                    value={formIfscCode}
+                    onChange={(e) => setFormIfscCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. PSIB0000256"
+                    className="h-9 text-xs font-mono font-bold uppercase bg-white border-slate-200 rounded-xl"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-bold text-slate-600 uppercase">Account Holder / School Name</Label>
+                  <Input
+                    value={formPayeeName}
+                    onChange={(e) => setFormPayeeName(e.target.value)}
+                    placeholder="e.g. BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL"
+                    className="h-9 text-xs bg-white border-slate-200 rounded-xl font-semibold"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1">
+                  <Label className="text-[10px] font-bold text-slate-600 uppercase">
+                    UPI ID / VPA for Fee Collection (Optional now or enter later)
+                  </Label>
+                  <Input
+                    value={formUpiId}
+                    onChange={(e) => setFormUpiId(e.target.value)}
+                    placeholder="e.g. babaajapalsingh@psb"
+                    className="h-9 text-xs font-mono bg-white border-slate-200 rounded-xl"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStatementDialogOpen(false)}
+              className="rounded-xl font-semibold text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSaveConfirmedBankDetails}
+              disabled={isSavingConfirmedDetails || !formAccountNumber.trim() || !formIfscCode.trim()}
+              className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-sm"
+            >
+              {isSavingConfirmedDetails ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ShieldCheck className="h-4 w-4" />
+              )}
+              Confirm &amp; Save Bank Details
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

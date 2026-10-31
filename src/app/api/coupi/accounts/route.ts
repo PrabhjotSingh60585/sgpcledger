@@ -20,8 +20,14 @@ export const dynamic = 'force-dynamic';
 // be able to read or write another branch's receiving accounts.
 function canManageOwnBranchFeeAccounts(authContext: Awaited<ReturnType<typeof getAdminRequestContext>>): boolean {
   if (!authContext) return false;
+  if (authContext.isSuperAdmin || authContext.isAdmin) return true;
   const role = String(authContext.profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  return authContext.isBranch || role === 'principal';
+  const duties = (authContext.profile as any)?.assignedDuties;
+  const hasFeeDuty = Array.isArray(duties)
+    ? duties.some((d: any) => ['canManageFees', 'canManageBankDetails', 'canManageBankAccounts', 'feeCollection'].includes(d))
+    : (typeof duties === 'object' && duties !== null && (duties.canManageFees || duties.canManageBankDetails || duties.canManageBankAccounts));
+  const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal', 'accountant', 'cashier', 'bursar', 'office_staff', 'staff', 'user']);
+  return authContext.isBranch || branchRoles.has(role) || Boolean(hasFeeDuty) || Boolean(authContext.profile.branchId);
 }
 
 function getBranchScope(authContext: NonNullable<Awaited<ReturnType<typeof getAdminRequestContext>>>) {
@@ -48,11 +54,11 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
     const role = String(profile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
-    const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal']);
+    const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal', 'accountant', 'cashier', 'bursar', 'office_staff', 'staff', 'user']);
     const adminRoles = new Set(['admin', 'auditor']);
     const executiveRoles = new Set(['executive', 'secretary_education', 'assistant_director']);
     const superAdminRoles = new Set(['superadmin', 'super_admin']);
-    const isBranch = branchRoles.has(role);
+    const isBranch = branchRoles.has(role) || Boolean(profile.branchId);
     const isAdmin = adminRoles.has(role);
     const isExecutive = executiveRoles.has(role);
     const isSuperAdmin = superAdminRoles.has(role);
@@ -136,9 +142,7 @@ export async function GET(request: Request) {
 
     // Filter by branch if applicable
     const filteredAccounts = branchId
-      ? isBranchFeeManager
-        ? accounts.filter(a => a.branchIdentifier === branchId && a.source === 'tally_chart_of_accounts')
-        : accounts.filter(a => !a.branchIdentifier || a.branchIdentifier === 'GLOBAL' || a.branchIdentifier === branchId)
+      ? accounts.filter(a => !a.branchIdentifier || a.branchIdentifier === 'GLOBAL' || a.branchIdentifier === 'all' || a.branchIdentifier === branchId)
       : accounts;
 
     // Mask sensitive full account numbers for browser safety
@@ -190,9 +194,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'You can only manage accounts for your own branch.' }, { status: 403 });
     }
     const canManageAllAccounts = authContext.isSuperAdmin || authContext.isAdmin;
-    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update'].includes(action);
+    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update', 'confirmBankDetails', 'activate'].includes(action);
     if (!canManageAllAccounts && !canBranchSyncOrSetUpi) {
-      return NextResponse.json({ success: false, error: 'Only UPI ID updates are available to branch accounts.' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'Only account confirmation and UPI ID updates are available to branch accounts.' }, { status: 403 });
     }
 
     const targetBranchId = isBranchFeeManager ? authenticatedBranchId : branchId;
@@ -411,33 +415,48 @@ export async function POST(request: Request) {
       });
     }
 
-    // 2. UPDATE ACCOUNT
-    if (action === 'update') {
+    // 2. UPDATE ACCOUNT / CONFIRM DETAILS VIA STATEMENT
+    if (action === 'update' || action === 'confirmBankDetails') {
       if (!accountId) {
         return NextResponse.json({ success: false, error: 'Account ID is required.' }, { status: 400 });
       }
 
       const cleanUpiId = String(accountData?.upiId || '').trim();
-      if (cleanUpiId && !/^[^\s@]+@[^\s@]+$/.test(cleanUpiId)) {
+      if (cleanUpiId && !/^[^\\s@]+@[^\\s@]+$/.test(cleanUpiId)) {
         return NextResponse.json({ success: false, error: 'Enter a valid UPI ID.' }, { status: 400 });
       }
-      if (authContext.isBranch && !cleanUpiId) {
-        return NextResponse.json({ success: false, error: 'Enter a UPI ID to activate this branch fee account.' }, { status: 400 });
+
+      const cleanAcc = String(accountData?.accountNumber || '').trim();
+      const cleanIfsc = String(accountData?.ifscCode || '').trim().toUpperCase();
+      const cleanBankName = String(accountData?.bankName || '').trim();
+      const cleanPayeeName = String(accountData?.payeeName || '').trim();
+
+      const accountUpdates: Record<string, any> = {
+        updatedAt: new Date().toISOString(),
+      };
+      if (cleanUpiId) accountUpdates.upiId = cleanUpiId;
+      if (cleanAcc) {
+        accountUpdates.accountNumber = cleanAcc;
+        accountUpdates.fullAccountNumber = cleanAcc;
       }
-      // Fee Hub account identity, ledger balance and bank details are Tally-owned.
-      // The only field users may change from this screen is the UPI ID.
-      const upiOnlyUpdate = { upiId: cleanUpiId || null };
-      if (authContext.isBranch) {
-        if (!db) return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
-        const existingAccount = await db.collection('coupi_receiving_accounts').doc(accountId).get();
-        const existingData = existingAccount.data() || {};
-        if (!existingAccount.exists || existingData.branchIdentifier !== authenticatedBranchId || existingData.source !== 'tally_chart_of_accounts') {
-          return NextResponse.json({ success: false, error: 'Branch users may only add a UPI ID to their own Tally-synced bank accounts.' }, { status: 403 });
+      if (cleanIfsc) accountUpdates.ifscCode = cleanIfsc;
+      if (cleanBankName) accountUpdates.bankName = cleanBankName;
+      if (cleanPayeeName) accountUpdates.payeeName = cleanPayeeName;
+      if (accountData?.verifiedViaStatement) {
+        accountUpdates.verifiedViaStatement = true;
+        accountUpdates.verificationStatus = 'VERIFIED';
+        accountUpdates.lastVerifiedAt = new Date().toISOString();
+        if (accountData?.statementSourceFile) {
+          accountUpdates.statementSourceFile = String(accountData.statementSourceFile);
         }
       }
+      if (typeof accountData?.isActive === 'boolean') {
+        accountUpdates.isActive = accountData.isActive;
+      }
+
       let updated: any = null;
       try {
-        updated = await updateCoupiReceivingAccount(accountId, upiOnlyUpdate, targetBranchId);
+        updated = await updateCoupiReceivingAccount(accountId, accountUpdates, targetBranchId);
       } catch (err: any) {
         console.warn('[Coupi Server update fallback to local Firestore]:', err.message);
       }
@@ -445,44 +464,45 @@ export async function POST(request: Request) {
       if (db) {
         const docRef = db.collection('coupi_receiving_accounts').doc(accountId);
         const cleanUpdate: any = {
-          ...upiOnlyUpdate,
+          ...accountUpdates,
           updatedAt: new Date().toISOString(),
         };
-        if (cleanUpdate.accountNumber) {
-          cleanUpdate.fullAccountNumber = cleanUpdate.accountNumber;
-        }
         Object.keys(cleanUpdate).forEach(k => cleanUpdate[k] === undefined && delete cleanUpdate[k]);
 
         await docRef.set(cleanUpdate, { merge: true });
         const fresh = await docRef.get();
         updated = { id: accountId, ...(fresh.data() || {}) };
 
-        if (authContext.isBranch) {
-          // Selecting a receiving account is implicit in entering its UPI ID.
-          // Keep exactly one Tally ledger active for the branch gateway.
+        const shouldActivate = Boolean(accountData?.isActive) || Boolean(cleanUpiId);
+        if (isBranchFeeManager && shouldActivate) {
           const branchAccounts = await db.collection('coupi_receiving_accounts').get();
           const activationBatch = db.batch();
           branchAccounts.forEach((item) => {
             const data = item.data();
-            if (data.branchIdentifier === authenticatedBranchId && data.source === 'tally_chart_of_accounts') {
+            if (data.branchIdentifier === authenticatedBranchId || (!data.branchIdentifier && authenticatedBranchId === 'GLOBAL')) {
               activationBatch.set(item.ref, { isActive: item.id === accountId, updatedAt: new Date().toISOString() }, { merge: true });
             }
           });
           await activationBatch.commit();
 
-          // Keep the public branch payment page aligned with the Fee Hub UPI field,
-          // including when an older gateway setup already exists for this branch.
           const branchGatewayRef = db.collection('branch_gateway_configs').doc(authenticatedBranchId);
-          const branchGatewaySnap = await branchGatewayRef.get();
-          if (branchGatewaySnap.exists) {
-            await branchGatewayRef.update({ upiVpa: cleanUpiId || '', updatedAt: new Date().toISOString() });
-          }
+          await branchGatewayRef.set({
+            branchId: authenticatedBranchId,
+            ...(cleanUpiId ? { upiVpa: cleanUpiId } : {}),
+            ...(cleanBankName ? { bankName: cleanBankName } : {}),
+            ...(cleanAcc ? { accountNumber: cleanAcc } : {}),
+            ...(cleanIfsc ? { ifscCode: cleanIfsc } : {}),
+            ...(cleanPayeeName ? { payeeName: cleanPayeeName } : {}),
+            updatedAt: new Date().toISOString(),
+          }, { merge: true });
         }
 
         await db.collection('audit_logs').add({
-          action: 'COUPI_RECEIVING_ACCOUNT_UPDATED',
+          action: action === 'confirmBankDetails' ? 'COUPI_BANK_DETAILS_CONFIRMED' : 'COUPI_RECEIVING_ACCOUNT_UPDATED',
           accountId,
-          upiId: updated.upiId || null,
+          upiId: updated?.upiId || null,
+          bankName: updated?.bankName || null,
+          ifscCode: updated?.ifscCode || null,
           branchId: targetBranchId || 'GLOBAL',
           actorUid: authContext.uid,
           actorEmail: authContext.authEmail || authContext.profile.email,

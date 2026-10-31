@@ -309,7 +309,7 @@ test('5.2 Cryptographic Integrity: Tampered ciphertext or wrong key throws authe
   );
 
   // Tamper with ciphertext
-  const tamperedEnvelope = { ...envelope, ciphertext: 'A' + envelope.ciphertext.slice(1) };
+  const tamperedEnvelope = { ...envelope, ciphertext: envelope.ciphertext.slice(0, -2) + 'XY' };
   await assert.rejects(
     async () => {
       await decryptPayload(tamperedEnvelope, keyValid);
