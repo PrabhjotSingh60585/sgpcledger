@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { authenticatePosRequest, buildPosAuthError } from '@/lib/pos-auth';
 import type { PosSession, PosSessionOpenInput, PosSessionCloseInput } from '@/lib/pos-types';
+import type { Query, DocumentData } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +53,7 @@ export async function GET(req: Request) {
     const status = url.searchParams.get('status') as PosSession['status'] | undefined;
     const deviceId = url.searchParams.get('deviceId') || undefined;
 
-    let query: any = db.collection('pos_sessions');
+    let query: Query<DocumentData> = db.collection('pos_sessions');
     if (branchId) query = query.where('branchId', '==', branchId);
     if (status) query = query.where('status', '==', status);
     if (deviceId) query = query.where('deviceId', '==', deviceId);

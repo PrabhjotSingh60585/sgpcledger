@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { authenticatePosRequest, buildPosAuthError } from '@/lib/pos-auth';
 import type { PosTransaction, PosTransactionInput } from '@/lib/pos-types';
+import type { Query, DocumentData } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
@@ -53,7 +54,7 @@ export async function GET(req: Request) {
     const deviceId = url.searchParams.get('deviceId') || undefined;
     const type = url.searchParams.get('type') as PosTransaction['type'] | undefined;
 
-    let query: any = db.collection('pos_transactions');
+    let query: Query<DocumentData> = db.collection('pos_transactions');
     if (branchId) query = query.where('branchId', '==', branchId);
     if (sessionId) query = query.where('sessionId', '==', sessionId);
     if (deviceId) query = query.where('deviceId', '==', deviceId);
