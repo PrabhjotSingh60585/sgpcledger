@@ -86,6 +86,7 @@ import {
   defaultHeads as initialDefaultHeads
 } from './budget-heads-data';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { getStoredDayBook } from '@/lib/accounts-store';
 import { useLanguage } from '@/context/language-context';
 
 export type { SgpcBudgetHeadTemplate };
@@ -119,6 +120,18 @@ export function BudgetsClient() {
   // Navigation
   const [activeTab, setActiveTab] = React.useState<string>('builder');
   const [twoFactorPassedForBudget, setTwoFactorPassedForBudget] = React.useState(false);
+  const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
+
+  React.useEffect(() => {
+    const refreshTallyDayBook = () => setTallyDayBookEntries(getStoredDayBook());
+    refreshTallyDayBook();
+    window.addEventListener('sgpc:daybook-updated', refreshTallyDayBook);
+    window.addEventListener('storage', refreshTallyDayBook);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refreshTallyDayBook);
+      window.removeEventListener('storage', refreshTallyDayBook);
+    };
+  }, []);
 
   React.useEffect(() => {
     const email = (currentUserProfile?.email || currentUser?.email || '').toLowerCase().trim();
@@ -214,6 +227,7 @@ export function BudgetsClient() {
       employees,
       fiscalBudgets,
       parties,
+      dayBookEntries: tallyDayBookEntries,
       branchId: currentBranchId,
     });
   }, [
@@ -228,6 +242,7 @@ export function BudgetsClient() {
     employees,
     fiscalBudgets,
     parties,
+    tallyDayBookEntries,
     currentBranchId,
   ]);
 
