@@ -268,6 +268,10 @@ export async function POST(request: Request) {
 
         const stableId = `tally_${createHash('sha256').update(`${branchIdentifier}:${ledgerId}`).digest('hex').slice(0, 32)}`;
         const prior = existingByTallyId.get(ledgerId);
+        const identityChanged = Boolean(prior && (
+          (ledger.accountNumber && String(prior.data.fullAccountNumber || prior.data.accountNumber || '').replace(/\\s+/g, '') !== String(ledger.accountNumber).replace(/\\s+/g, '')) ||
+          (ledger.ifscCode && String(prior.data.ifscCode || '').toUpperCase() !== String(ledger.ifscCode).toUpperCase())
+        ));
         const ref = collectionRef.doc(prior?.id || stableId);
         const balance = Number(ledger.currentBalance);
         const now = new Date().toISOString();
@@ -283,13 +287,15 @@ export async function POST(request: Request) {
           accountType: 'TRUST',
           accountPurpose: 'Management Account',
           branchIdentifier,
-          upiId: prior?.data.upiId || null,
+          upiId: identityChanged ? null : (prior?.data.upiId || null),
           accountNumber: prior?.data.accountNumber || null,
           fullAccountNumber: prior?.data.fullAccountNumber || null,
           ifscCode: prior?.data.ifscCode || null,
           verificationStatus: prior?.data.verificationStatus || 'PENDING',
-          isMerchantEnabled: true,
-          isActive: prior?.data.isActive ?? (!activeNonTallyInScope && !incomingHasActiveTallyMatch && syncedCount === 0),
+          upiVerificationStatus: identityChanged ? 'unverified' : (prior?.data.upiVerificationStatus || 'unverified'),
+          upiOwnershipStatus: identityChanged ? 'unverified' : (prior?.data.upiOwnershipStatus || 'unverified'),
+          isMerchantEnabled: identityChanged ? false : true,
+          isActive: identityChanged ? false : (prior?.data.isActive ?? (!activeNonTallyInScope && !incomingHasActiveTallyMatch && syncedCount === 0)),
           isSlotBusy: false,
           createdAt: prior?.data.createdAt || now,
           updatedAt: now,
