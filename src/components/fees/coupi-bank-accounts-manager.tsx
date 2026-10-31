@@ -644,6 +644,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                         <span className="text-[10px] text-rose-600 font-semibold lowercase">not verified · blocked for live qr</span>
                       ) : null}
                     </Label>
+                    <p className="text-[10px] text-slate-500">The Auditor must first confirm this bank account identity. The provider then checks the active UPI's registered beneficiary name against that verified account holder.</p>
                     <div className="relative">
                       <Input
                         value={upiValues[account.id] ?? (account.upiId || '')}
