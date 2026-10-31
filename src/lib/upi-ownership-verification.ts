@@ -125,7 +125,7 @@ function evaluateRazorpayResult(
   }
 
   const providerVpa = String(result.fund_account?.vpa?.address || '').trim().toLowerCase();
-  if (!providerVpa || providerVpa !== expected.vpa.trim().toLowerCase()) {
+  if (providerVpa && providerVpa !== expected.vpa.trim().toLowerCase()) {
     return { status: 'rejected', provider: 'razorpayx', validationId, reason: 'The provider validation reference does not belong to the UPI ID currently being submitted.' };
   }
 
