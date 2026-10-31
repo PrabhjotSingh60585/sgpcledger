@@ -61,3 +61,4 @@ export function clearSession2FaVerified(uid?: string | null, email?: string | nu
 
   window.sessionStorage.removeItem(SESSION_TIMESTAMP_KEY);
 }
+

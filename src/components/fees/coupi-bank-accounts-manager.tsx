@@ -33,6 +33,33 @@ import { parseBankStatementFile, type ExtractedBankDetails } from '@/lib/bank-st
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
 
+
+export const isEligibleFeeBankAccount = (acc: any): boolean => {
+  if (!acc) return false;
+  const name = String(acc.name || acc.payeeName || acc.bankName || '').trim();
+  const sub = String(acc.subCategory || '').trim().toLowerCase();
+  const grp = String(acc.accountGroup || '').trim().toLowerCase();
+  const cat = String(acc.category || '').trim().toLowerCase();
+
+  // 1. Strictly exclude interest, charges, commission, loan, overdraft, fixed deposits, term deposits:
+  const ineligibleWords = /\b(interest|interst|intt|int\.|charges|commission|tds|loan|od\b|overdraft|fixed deposit|term deposit|fd\b|depreciation|audit fee|salary|bill|expense|income)\b/i;
+  if (ineligibleWords.test(name) || ineligibleWords.test(sub) || ineligibleWords.test(grp)) {
+    return false;
+  }
+
+  // 2. Must not be categorized as income, expense, or liability
+  if (cat.includes('income') || cat.includes('expense') || cat.includes('liability')) {
+    return false;
+  }
+
+  // 3. Must be under a bank group OR contain an authentic bank name:
+  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|savings? a\/c)\b/i;
+  const isBankGroup = sub.includes('bank') || grp.includes('bank');
+  const hasBankName = bankKeywords.test(name);
+
+  return (cat === 'asset' || !cat) && (isBankGroup || hasBankName);
+};
+
 interface CoupiBankAccountsManagerProps {
   branchId?: string;
 }
@@ -120,14 +147,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       
       const discoveredBankHeads = allMasterAccounts.filter((account: AccountHead) => {
         if (!account.isActive) return false;
-        const cat = String(account.category || '').toLowerCase();
-        const sub = String(account.subCategory || '').toLowerCase();
-        const grp = String((account as any).accountGroup || '').toLowerCase();
-        const name = String(account.name || '').toLowerCase();
-        const isAsset = cat === 'asset' || !cat;
-        const isBankGroup = sub.includes('bank') || grp.includes('bank');
-        const hasBankName = bankKeywords.test(name);
-        return isAsset && (isBankGroup || hasBankName);
+        return isEligibleFeeBankAccount(account);
       }).filter((account) => 
         !effectiveBranchId || !account.branchId || String(account.branchId).trim().toLowerCase() === effectiveBranchId.trim().toLowerCase()
       );
@@ -215,9 +235,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         mergedMap.set(merged.id, merged);
       });
 
-      const allDiscoveredAccounts = Array.from(mergedMap.values()).filter((acc, idx, arr) => 
-        arr.findIndex(x => x.id === acc.id) === idx
-      );
+      const allDiscoveredAccounts = Array.from(mergedMap.values())
+        .filter((acc, idx, arr) => arr.findIndex(x => x.id === acc.id) === idx)
+        .filter(isEligibleFeeBankAccount);
 
       // 3. Detect bank accounts with fee entries
       const feeLedgerPattern = /\b(fee|fees|tuition|admission|transport fee|exam fee|development fee|school fee|receipt)\b/i;

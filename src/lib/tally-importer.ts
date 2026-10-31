@@ -594,7 +594,7 @@ export function parseTallyXml(xmlContent: string): {
     // 2b. Fallback: Extract Vouchers from DSPRECORD / DSPVCHRECORD (Tally Day Book & Register report exports)
     if (vouchers.length === 0) {
       const dspRecordNodes = allElements.filter((element) =>
-        tagIs(element, 'DSPRECORD') || tagIs(element, 'DSPVCHRECORD') || tagIs(element, 'DSPVCHDETAIL') || (tagIs(element, 'RECORD') && firstTag(element, 'DSPVCHDATE'))
+        tagIn(element, ['DSPRECORD', 'DSPVCHRECORD', 'DSPVCHDETAIL', 'DSPEXPLVCH', 'DSPVCHDATA', 'DSPVCHENTRY', 'DSPVOUCHER', 'DSPREPORTRECORD', 'DSPACCLINE', 'VCHRECORD']) || (tagIn(element, ['RECORD', 'ROW', 'LINE']) && (firstTag(element, 'DSPVCHDATE') || firstTag(element, 'DSPVCHNO') || firstTag(element, 'DATE') || firstTag(element, 'DSPAMOUNT') || firstTag(element, 'AMOUNT')))
       );
 
       dspRecordNodes.forEach((rNode, rIdx) => {

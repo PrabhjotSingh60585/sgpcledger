@@ -446,3 +446,4 @@ export function TallyPeriodMovementView({ branchId, onRefreshNeeded }: TallyPeri
     </div>
   );
 }
+

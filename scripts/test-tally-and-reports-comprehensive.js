@@ -41,3 +41,4 @@ test('5. Summary Report: Contains direct RecordAdvanceDisbursementDialog', () =>
   const summaryCode = fs.readFileSync(path.resolve('src/app/dashboard/advances/summary-report.tsx'), 'utf8');
   assert.equal(summaryCode.includes('RecordAdvanceDisbursementDialog'), true);
 });
+

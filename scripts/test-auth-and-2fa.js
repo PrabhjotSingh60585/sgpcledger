@@ -1,7 +1,26 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { generateTotpSecret, generateTotpToken, verifyTotpToken } = require('../src/lib/totp');
+const ts = require('typescript');
+const totpTsCode = fs.readFileSync(path.resolve(__dirname, '../src/lib/totp.ts'), 'utf8');
+const totpJsCode = ts.transpileModule(totpTsCode, { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
+const customRequire = (id) => {
+  if (id.startsWith('@/')) {
+    const rel = path.resolve(__dirname, '../src', id.slice(2));
+    if (fs.existsSync(rel + '.ts')) {
+      const code = fs.readFileSync(rel + '.ts', 'utf8');
+      const transpiled = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+      const m = { exports: {} };
+      new Function('module', 'exports', 'require', transpiled)(m, m.exports, customRequire);
+      return m.exports;
+    }
+  }
+  return require(id);
+};
+const totpModule = { exports: {} };
+const totpFn = new Function('module', 'exports', 'require', totpJsCode);
+totpFn(totpModule, totpModule.exports, customRequire);
+const { generateTotpSecret, generateTotpToken, verifyTotpToken } = totpModule.exports;
 
 console.log('--- Testing 2FA & Authenticator Security ---');
 
@@ -83,3 +102,4 @@ assert.ok(!settingsCode.includes('function BranchExecutiveOverrideCard() {\n  co
 console.log('✅ Settings page unified 2FA & Google Authenticator configuration verified.');
 
 console.log('🎉 ALL TESTS PASSED SUCCESSFULLY!');
+

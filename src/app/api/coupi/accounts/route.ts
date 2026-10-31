@@ -89,6 +89,24 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
  * Handles GET /api/coupi/accounts
  * Lists receiving accounts and observers status for the authenticated institution.
  */
+
+function isEligibleFeeAccount(account: any): boolean {
+  if (!account) return false;
+  const name = String(account.payeeName || account.bankName || account.name || '').trim();
+  const sub = String(account.subCategory || '').trim().toLowerCase();
+  const cat = String(account.category || '').trim().toLowerCase();
+  const grp = String(account.accountGroup || '').trim().toLowerCase();
+  
+  const ineligible = /\b(interest|interst|intt|int\.|charges|commission|tds|loan|od\b|overdraft|fixed deposit|term deposit|fd\b|depreciation|audit fee|salary|bill|expense|income)\b/i;
+  if (ineligible.test(name) || ineligible.test(sub) || ineligible.test(grp)) return false;
+  if (cat.includes('income') || cat.includes('expense') || cat.includes('liability')) return false;
+
+  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|savings? a\/c)\b/i;
+  const isBankGroup = sub.includes('bank') || grp.includes('bank');
+  const hasBankName = bankKeywords.test(name);
+  return (cat === 'asset' || !cat) && (isBankGroup || hasBankName);
+}
+
 export async function GET(request: Request) {
   try {
     const authContext = await getFeeAccountRequestContext(request);
@@ -141,9 +159,9 @@ export async function GET(request: Request) {
     const accounts = Array.from(mergedMap.values());
 
     // Filter by branch if applicable
-    const filteredAccounts = branchId
+    const filteredAccounts = (branchId
       ? accounts.filter(a => !a.branchIdentifier || a.branchIdentifier === 'GLOBAL' || a.branchIdentifier === 'all' || a.branchIdentifier === branchId)
-      : accounts;
+      : accounts).filter(isEligibleFeeAccount);
 
     // Mask sensitive full account numbers for browser safety
     const safeAccounts = filteredAccounts.map(acc => {
@@ -245,7 +263,7 @@ export async function POST(request: Request) {
         const ledgerName = String(ledger?.name || '').trim();
         const category = String(ledger?.category || '').trim().toLowerCase();
         const subCategory = String(ledger?.subCategory || '').trim().toLowerCase();
-        if (!ledgerId || !ledgerName || category !== 'asset' || subCategory !== 'bank accounts') continue;
+        if (!ledgerId || !ledgerName || category !== 'asset' || subCategory !== 'bank accounts' || !isEligibleFeeAccount(ledger)) continue;
         incomingTallyIds.add(ledgerId);
 
         const stableId = `tally_${createHash('sha256').update(`${branchIdentifier}:${ledgerId}`).digest('hex').slice(0, 32)}`;
@@ -280,16 +298,16 @@ export async function POST(request: Request) {
         syncedCount += 1;
       }
 
-      const staleTallyRefs = incomingTallyIds.size > 0
-        ? existingSnap.docs.filter((item) => {
-            const data = item.data();
-            return data.branchIdentifier === branchIdentifier &&
-              data.source === 'tally_chart_of_accounts' &&
-              Boolean(data.tallyAccountId) &&
-              !incomingTallyIds.has(String(data.tallyAccountId)) &&
-              data.isActive !== false;
-          }).map((item) => item.ref)
-        : [];
+      const staleTallyRefs = existingSnap.docs.filter((item) => {
+        const data = item.data();
+        if (!isEligibleFeeAccount(data)) return true;
+        return incomingTallyIds.size > 0 &&
+          data.branchIdentifier === branchIdentifier &&
+          data.source === 'tally_chart_of_accounts' &&
+          Boolean(data.tallyAccountId) &&
+          !incomingTallyIds.has(String(data.tallyAccountId)) &&
+          data.isActive !== false;
+      }).map((item) => item.ref);
 
       // Existing upserts above are queued in the first batch. Commit it,
       // then retire stale records in independent bounded batches.

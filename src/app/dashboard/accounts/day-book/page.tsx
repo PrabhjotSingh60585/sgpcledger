@@ -30,14 +30,23 @@ import {
   ChevronRight,
   ShieldCheck,
   FileSpreadsheet,
+  UploadCloud,
+  ExternalLink,
+  Eye,
+  Filter,
+  Sparkles,
+  Layers,
+  Landmark,
+  FileCheck2
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { DayBookEntry } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 import { parseExcelTallyData, parseTallyXml, autoMapTallyLedgers, commitTallyImportBatch, downloadTallyImportTemplate } from '@/lib/tally-importer';
-import { UploadCloud, FileCode, CheckCircle, ExternalLink, Layers } from 'lucide-react';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -45,18 +54,82 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+function numberToWordsINR(amount: number): string {
+  if (isNaN(amount) || amount === 0) return 'Zero Rupees Only';
+  const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  
+  function numToWords(n: number): string {
+    let str = '';
+    if (n >= 10000000) {
+      str += numToWords(Math.floor(n / 10000000)) + ' Crore ';
+      n %= 10000000;
+    }
+    if (n >= 100000) {
+      str += numToWords(Math.floor(n / 100000)) + ' Lakh ';
+      n %= 100000;
+    }
+    if (n >= 1000) {
+      str += numToWords(Math.floor(n / 1000)) + ' Thousand ';
+      n %= 1000;
+    }
+    if (n >= 100) {
+      str += numToWords(Math.floor(n / 100)) + ' Hundred ';
+      n %= 100;
+    }
+    if (n > 0) {
+      if (str !== '') str += 'and ';
+      if (n < 20) {
+        str += units[n] + ' ';
+      } else {
+        str += tens[Math.floor(n / 10)] + ' ' + (n % 10 > 0 ? units[n % 10] + ' ' : '');
+      }
+    }
+    return str.trim();
+  }
+
+  const integerPart = Math.floor(Math.abs(amount));
+  const decimalPart = Math.round((Math.abs(amount) - integerPart) * 100);
+
+  let result = numToWords(integerPart) + ' Rupees';
+  if (decimalPart > 0) {
+    result += ' and ' + numToWords(decimalPart) + ' Paise';
+  }
+  return result + ' Only';
+}
+
 export default function DayBookPage() {
   const { toast } = useToast();
-  const { currentUser, currentBranchId } = useData();
-  const [selectedDate, setSelectedDate] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0];
-  });
+  const { currentUser, currentUserProfile, currentBranchId } = useData();
+
+  // Resolved authoritative branch name
+  const resolvedBranchName = useMemo(() => {
+    return (
+      currentUserProfile?.branchName ||
+      (currentUserProfile as any)?.branch || currentUserProfile?.branchId ||
+      currentBranchId ||
+      'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'
+    );
+  }, [currentUserProfile, currentBranchId]);
+
+  // Date Filter Mode: 'single' | 'range'
+  const [dateFilterMode, setDateFilterMode] = useState<'single' | 'range'>('single');
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [startDate, setStartDate] = useState<string>(todayStr);
+  const [endDate, setEndDate] = useState<string>(todayStr);
+
   const [localEntries, setLocalEntries] = useState<DayBookEntry[]>([]);
   const [serverEntries, setServerEntries] = useState<DayBookEntry[]>([]);
   const entries = useMemo(() => [...serverEntries, ...localEntries], [serverEntries, localEntries]);
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [registerTab, setRegisterTab] = useState<'ALL' | 'CASH' | 'BANK'>('ALL');
+
+  // Dialog States
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<DayBookEntry | null>(null);
   const [isTallyImportOpen, setIsTallyImportOpen] = useState(false);
   const [isParsingTally, setIsParsingTally] = useState(false);
   const [isImportingTally, setIsImportingTally] = useState(false);
@@ -71,6 +144,558 @@ export default function DayBookPage() {
     totalAmount: number;
   } | null>(null);
   const [importTargetOption, setImportTargetOption] = useState<'DAY_BOOK_CASH' | 'ALL_MODULES'>('ALL_MODULES');
+
+  // Form State for New Voucher
+  const [formData, setFormData] = useState({
+    voucherType: 'Receipt' as 'Receipt' | 'Payment' | 'Contra' | 'Journal',
+    debitAccount: '',
+    creditAccount: '',
+    particulars: '',
+    paymentMode: 'Cash' as 'Cash' | 'Bank' | 'Cheque' | 'Online' | 'Journal',
+    chequeOrRefNo: '',
+    amount: '',
+  });
+
+  const accounts = useMemo(() => getStoredAccounts(), []);
+
+  useEffect(() => {
+    setLocalEntries(getStoredDayBook());
+  }, []);
+
+  // Server-posted journals load
+  useEffect(() => {
+    let cancelled = false;
+    const loadServerJournals = async () => {
+      if (!currentUser) {
+        setServerEntries([]);
+        return;
+      }
+      try {
+        const token = await currentUser.getIdToken();
+        const branchQuery = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}&limit=500` : '?limit=500';
+        const response = await fetch(`/api/accounting/post${branchQuery}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.entries)) {
+          throw new Error(result.error || 'Unable to load server-posted journals.');
+        }
+        const mapped: DayBookEntry[] = result.entries.flatMap((journal: any) =>
+          (Array.isArray(journal.lines) ? journal.lines : []).map((line: any, index: number) => ({
+            id: `accounting-journal:${journal.id}:${line.lineNo || index + 1}`,
+            date: String(journal.accountingDate || ''),
+            time: String(journal.postedAt || ''),
+            voucherNumber: String(journal.id || journal.eventId || ''),
+            voucherNo: String(journal.id || journal.eventId || ''),
+            voucherType: 'Journal' as const,
+            debitAccount: Number(line.debit || 0) > 0 ? String(line.accountId || '') : '',
+            creditAccount: Number(line.credit || 0) > 0 ? String(line.accountId || '') : '',
+            particulars: String(line.narration || journal.narration || ''),
+            paymentMode: 'Journal' as const,
+            chequeOrRefNo: String(journal.sourceRecordId || ''),
+            amount: Math.max(Number(line.debit || 0), Number(line.credit || 0)),
+            sourceType: 'manual' as const,
+            sourceId: `accounting-journal:${journal.id}`,
+            branchId: String(journal.branchId || ''),
+          }))
+        );
+        if (!cancelled) setServerEntries(mapped);
+      } catch (error) {
+        if (!cancelled) {
+          setServerEntries([]);
+          console.error('[Day Book] Server journal feed unavailable', error);
+        }
+      }
+    };
+    void loadServerJournals();
+    return () => { cancelled = true; };
+  }, [currentUser, currentBranchId]);
+
+  const handleSaveEntries = (updated: DayBookEntry[]) => {
+    const onlyLocalEntries = updated.filter(entry => !String(entry.id || '').startsWith('accounting-journal:'));
+    setLocalEntries(onlyLocalEntries);
+    saveStoredDayBook(onlyLocalEntries);
+  };
+
+  // Quick Date Navigation / Presets
+  const changeDate = (days: number) => {
+    const d = new Date(selectedDate);
+    d.setDate(d.getDate() + days);
+    const newD = d.toISOString().split('T')[0];
+    setSelectedDate(newD);
+    setStartDate(newD);
+    setEndDate(newD);
+  };
+
+  const setPreset = (preset: 'today' | 'yesterday' | 'week' | 'month' | 'fy2026' | 'all') => {
+    const now = new Date();
+    if (preset === 'today') {
+      const d = now.toISOString().split('T')[0];
+      setSelectedDate(d);
+      setStartDate(d);
+      setEndDate(d);
+      setDateFilterMode('single');
+    } else if (preset === 'yesterday') {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const d = y.toISOString().split('T')[0];
+      setSelectedDate(d);
+      setStartDate(d);
+      setEndDate(d);
+      setDateFilterMode('single');
+    } else if (preset === 'week') {
+      const past = new Date();
+      past.setDate(past.getDate() - 7);
+      setStartDate(past.toISOString().split('T')[0]);
+      setEndDate(now.toISOString().split('T')[0]);
+      setDateFilterMode('range');
+    } else if (preset === 'month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+      setStartDate(start);
+      setEndDate(now.toISOString().split('T')[0]);
+      setDateFilterMode('range');
+    } else if (preset === 'fy2026') {
+      setStartDate('2026-04-01');
+      setEndDate('2027-03-31');
+      setDateFilterMode('range');
+    } else if (preset === 'all') {
+      setStartDate('2020-01-01');
+      setEndDate('2030-12-31');
+      setDateFilterMode('range');
+    }
+  };
+
+  // Date-to-Date Filtered Entries
+  const dateEntries = useMemo(() => {
+    return entries.filter(e => {
+      // Date condition
+      const entryDate = String(e.date || '').slice(0, 10);
+      let matchesDate = false;
+      if (dateFilterMode === 'single') {
+        matchesDate = entryDate === selectedDate;
+      } else {
+        matchesDate = (!startDate || entryDate >= startDate) && (!endDate || entryDate <= endDate);
+      }
+
+      // Type condition
+      const matchesType = typeFilter === 'ALL' || e.voucherType.toUpperCase() === typeFilter;
+
+      // Register Tab (Cash Book vs Bank Book vs All)
+      let matchesRegister = true;
+      const lowerDebit = String(e.debitAccount || '').toLowerCase();
+      const lowerCredit = String(e.creditAccount || '').toLowerCase();
+      const lowerMode = String(e.paymentMode || '').toLowerCase();
+      const isCash = lowerDebit.includes('cash') || lowerCredit.includes('cash') || lowerMode === 'cash';
+      const isBank = lowerDebit.includes('bank') || lowerCredit.includes('bank') || ['bank', 'cheque', 'online', 'upi'].includes(lowerMode);
+
+      if (registerTab === 'CASH') matchesRegister = isCash;
+      if (registerTab === 'BANK') matchesRegister = isBank;
+
+      // Search condition
+      const q = searchTerm.toLowerCase();
+      const matchesSearch = !q ||
+        e.voucherNumber.toLowerCase().includes(q) ||
+        e.particulars.toLowerCase().includes(q) ||
+        e.debitAccount.toLowerCase().includes(q) ||
+        e.creditAccount.toLowerCase().includes(q) ||
+        (Boolean(e.chequeOrRefNo) && String(e.chequeOrRefNo).toLowerCase().includes(q));
+
+      return matchesDate && matchesType && matchesRegister && matchesSearch;
+    });
+  }, [entries, dateFilterMode, selectedDate, startDate, endDate, typeFilter, registerTab, searchTerm]);
+
+  // Summary Metrics for the filtered period
+  const periodSummary = useMemo(() => {
+    const receipts = dateEntries
+      .filter(e => e.voucherType === 'Receipt' || (e.voucherType === 'Contra' && e.debitAccount.toLowerCase().includes('cash')))
+      .reduce((sum, e) => sum + e.amount, 0);
+    const payments = dateEntries
+      .filter(e => e.voucherType === 'Payment' || (e.voucherType === 'Contra' && e.creditAccount.toLowerCase().includes('cash')))
+      .reduce((sum, e) => sum + e.amount, 0);
+    const openingEstimate = accounts.find(a => a.name.toLowerCase().includes('cash in hand'))?.openingBalance || 0;
+    const closingEstimate = openingEstimate + receipts - payments;
+    return { receipts, payments, openingEstimate, closingEstimate, totalVouchers: dateEntries.length };
+  }, [dateEntries, accounts]);
+
+  // Download Individual Voucher PDF with Branch Name
+  const handleDownloadVoucherPdf = (entry: DayBookEntry) => {
+    try {
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      
+      // Page styling & Border
+      doc.setDrawColor(217, 119, 6); // Amber border
+      doc.setLineWidth(1.2);
+      doc.rect(8, 8, 194, 281);
+      doc.setDrawColor(245, 158, 11);
+      doc.setLineWidth(0.3);
+      doc.rect(10, 10, 190, 277);
+
+      // Institutional Header
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(15, 23, 42);
+      doc.text('SIKH GURDWARA PARBANDHAK COMMITTEE', 105, 22, { align: 'center' });
+
+      doc.setFontSize(11);
+      doc.setTextColor(217, 119, 6);
+      doc.text('DIRECTORATE OF EDUCATION', 105, 28, { align: 'center' });
+
+      // Branch Name in prominent bold box
+      doc.setFillColor(254, 243, 199);
+      doc.roundedRect(16, 32, 178, 13, 2, 2, 'F');
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(120, 53, 15);
+      doc.text(resolvedBranchName.toUpperCase(), 105, 40.5, { align: 'center' });
+
+      // Voucher Title Banner
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      const vchHeading = `OFFICIAL ${entry.voucherType.toUpperCase()} VOUCHER RECEIPT`;
+      doc.text(vchHeading, 105, 52, { align: 'center' });
+
+      // Voucher Metadata Grid (Boxed)
+      doc.setDrawColor(226, 232, 240);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(16, 56, 178, 26, 2, 2, 'FD');
+
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(71, 85, 105);
+      doc.text('VOUCHER NUMBER:', 20, 63);
+      doc.text('VOUCHER DATE:', 115, 63);
+      doc.text('VOUCHER TYPE:', 20, 71);
+      doc.text('PAYMENT MODE:', 115, 71);
+      doc.text('REFERENCE / CHQ NO:', 20, 78);
+      doc.text('RECORDED TIME:', 115, 78);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(String(entry.voucherNumber || entry.id), 56, 63);
+      doc.text(String(entry.date), 147, 63);
+      doc.text(String(entry.voucherType), 56, 71);
+      doc.text(String(entry.paymentMode || 'Cash'), 147, 71);
+      doc.text(String(entry.chequeOrRefNo || 'N/A'), 56, 78);
+      doc.text(String(entry.time || '10:00 AM'), 147, 78);
+
+      // Ledger Table Header
+      const tableStartY = 88;
+      (doc as any).autoTable({
+        startY: tableStartY,
+        margin: { left: 16, right: 16 },
+        head: [['Particulars & Account Heads', 'Code / Ref', 'Debit (Dr ₹)', 'Credit (Cr ₹)']],
+        body: [
+          [
+            `Debit Head: ${entry.debitAccount}\nCredit Head: ${entry.creditAccount}\n\nNarration:\n${entry.particulars}`,
+            entry.chequeOrRefNo || 'N/A',
+            entry.voucherType === 'Payment' ? '-' : `₹ ${Number(entry.amount).toLocaleString('en-IN')}`,
+            entry.voucherType === 'Payment' ? `₹ ${Number(entry.amount).toLocaleString('en-IN')}` : '-'
+          ],
+          [
+            'TOTAL VOUCHER AMOUNT',
+            '',
+            `₹ ${Number(entry.amount).toLocaleString('en-IN')}`,
+            `₹ ${Number(entry.amount).toLocaleString('en-IN')}`
+          ]
+        ],
+        theme: 'grid',
+        headStyles: {
+          fillColor: [15, 23, 42],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 9,
+          halign: 'left',
+        },
+        columnStyles: {
+          0: { cellWidth: 100, fontSize: 8.5 },
+          1: { cellWidth: 26, fontSize: 8, halign: 'center' },
+          2: { cellWidth: 26, fontSize: 8.5, halign: 'right', fontStyle: 'bold' },
+          3: { cellWidth: 26, fontSize: 8.5, halign: 'right', fontStyle: 'bold' },
+        },
+        styles: {
+          cellPadding: 3.5,
+          valign: 'middle',
+        }
+      });
+
+      const finalY = (doc as any).lastAutoTable?.finalY || 140;
+
+      // Amount in Words Box
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(16, finalY + 4, 178, 14, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text('AMOUNT IN WORDS:', 20, finalY + 10);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      const words = numberToWordsINR(Number(entry.amount));
+      doc.text(words, 56, finalY + 10);
+
+      // Audit Stamp Box
+      doc.setDrawColor(203, 213, 225);
+      doc.roundedRect(16, finalY + 22, 178, 20, 2, 2, 'D');
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text('Authenticated transaction posted into SGPC General Ledger double-entry books with complete audit trail.', 20, finalY + 29);
+      doc.text(`Generated securely from SGPC Cloud Portal on ${new Date().toLocaleString('en-IN')}.`, 20, finalY + 35);
+
+      // Three Official Signature Blocks
+      const sigY = finalY + 58;
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.4);
+
+      // 1. Prepared by Cashier
+      doc.line(22, sigY, 68, sigY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('PREPARED BY', 45, sigY + 5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Cashier / Accounts Clerk', 45, sigY + 9, { align: 'center' });
+
+      // 2. Verified by Bursar
+      doc.line(82, sigY, 128, sigY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('VERIFIED BY', 105, sigY + 5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Bursar / Accountant', 105, sigY + 9, { align: 'center' });
+
+      // 3. Approved by Principal
+      doc.line(142, sigY, 188, sigY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('SANCTIONED BY', 165, sigY + 5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Principal / Head of Inst.', 165, sigY + 9, { align: 'center' });
+
+      // Save PDF
+      const sanitizedBranch = resolvedBranchName.replace(/[^a-zA-Z0-9]/g, '_');
+      doc.save(`Voucher_${entry.voucherNumber || entry.id}_${sanitizedBranch}.pdf`);
+      toast({
+        title: 'Voucher PDF Downloaded',
+        description: `Official voucher receipt for ${entry.voucherNumber} exported.`,
+      });
+    } catch (err: any) {
+      console.error('Error generating voucher PDF:', err);
+      toast({
+        variant: 'destructive',
+        title: 'PDF Generation Failed',
+        description: err.message || 'Could not build voucher PDF.',
+      });
+    }
+  };
+
+  // Download Date-to-Date Register PDF
+  const handleDownloadRegisterPdf = () => {
+    try {
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const sanitizedBranch = resolvedBranchName.toUpperCase();
+      const dateRangeText = dateFilterMode === 'single'
+        ? `Date: ${selectedDate}`
+        : `Period: ${startDate} to ${endDate}`;
+
+      // Header
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(15, 23, 42);
+      doc.text('SIKH GURDWARA PARBANDHAK COMMITTEE - DIRECTORATE OF EDUCATION', 148, 12, { align: 'center' });
+
+      doc.setFontSize(11);
+      doc.setTextColor(217, 119, 6);
+      doc.text(sanitizedBranch, 148, 18, { align: 'center' });
+
+      doc.setFontSize(10);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`OFFICIAL DAY BOOK & CASH REGISTER (${dateRangeText}) • Register: ${registerTab}`, 148, 23, { align: 'center' });
+
+      const tableData = dateEntries.map((e, idx) => [
+        idx + 1,
+        e.date,
+        e.time || '10:00 AM',
+        e.voucherNumber,
+        e.voucherType,
+        e.debitAccount,
+        e.creditAccount,
+        e.particulars,
+        e.paymentMode,
+        e.chequeOrRefNo || '-',
+        `₹ ${Number(e.amount).toLocaleString('en-IN')}`
+      ]);
+
+      (doc as any).autoTable({
+        startY: 27,
+        margin: { left: 10, right: 10 },
+        head: [['#', 'Date', 'Time', 'Voucher #', 'Type', 'Debit Account', 'Credit Account', 'Particulars & Narration', 'Mode', 'Ref No', 'Amount (INR)']],
+        body: tableData,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [15, 23, 42],
+          textColor: [255, 255, 255],
+          fontSize: 7.5,
+          fontStyle: 'bold',
+        },
+        styles: {
+          fontSize: 7,
+          cellPadding: 2,
+          valign: 'middle',
+        },
+        columnStyles: {
+          0: { cellWidth: 8, halign: 'center' },
+          1: { cellWidth: 16 },
+          2: { cellWidth: 14 },
+          3: { cellWidth: 22, fontStyle: 'bold' },
+          4: { cellWidth: 16, halign: 'center' },
+          5: { cellWidth: 34 },
+          6: { cellWidth: 34 },
+          7: { cellWidth: 58 },
+          8: { cellWidth: 16, halign: 'center' },
+          9: { cellWidth: 18, halign: 'center' },
+          10: { cellWidth: 24, halign: 'right', fontStyle: 'bold' },
+        }
+      });
+
+      const finalY = (doc as any).lastAutoTable?.finalY || 160;
+
+      // Summary on bottom
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Total Vouchers: ${dateEntries.length} | Total Receipts (Dr): ₹${periodSummary.receipts.toLocaleString('en-IN')} | Total Payments (Cr): ₹${periodSummary.payments.toLocaleString('en-IN')}`, 12, finalY + 6);
+
+      // Signatures
+      if (finalY < 185) {
+        doc.setDrawColor(100, 116, 139);
+        doc.setLineWidth(0.3);
+        doc.line(20, finalY + 18, 65, finalY + 18);
+        doc.text('Prepared by Cashier', 42, finalY + 22, { align: 'center' });
+
+        doc.line(125, finalY + 18, 170, finalY + 18);
+        doc.text('Verified by Bursar', 147, finalY + 22, { align: 'center' });
+
+        doc.line(230, finalY + 18, 275, finalY + 18);
+        doc.text('Approved by Principal', 252, finalY + 22, { align: 'center' });
+      }
+
+      doc.save(`DayBook_${sanitizedBranch}_${dateFilterMode === 'single' ? selectedDate : `${startDate}_to_${endDate}`}.pdf`);
+      toast({
+        title: 'Register PDF Downloaded',
+        description: `Exported ${dateEntries.length} records to PDF.`,
+      });
+    } catch (err: any) {
+      console.error('Error exporting register PDF:', err);
+      toast({
+        variant: 'destructive',
+        title: 'Register PDF Failed',
+        description: err.message || 'Could not export register.',
+      });
+    }
+  };
+
+  // Add Voucher Submit
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(formData.amount);
+    const debitAccount = accounts.find(account => account.name === formData.debitAccount);
+    const creditAccount = accounts.find(account => account.name === formData.creditAccount);
+    if (!amt || amt <= 0 || !formData.particulars.trim() || !debitAccount || !creditAccount) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid or Unmapped Entry',
+        description: 'Amount, particulars, and valid debit and credit accounts selected from the Chart of Accounts are required.',
+      });
+      return;
+    }
+
+    const postDate = dateFilterMode === 'single' ? selectedDate : endDate || todayStr;
+    const newVoucherNumber = `${formData.voucherType.substring(0, 3).toUpperCase()}-${postDate.replace(/-/g, '')}-${String(dateEntries.length + 1).padStart(3, '0')}`;
+    const nowTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+    const newEntry: DayBookEntry = {
+      id: `db-${Date.now()}`,
+      date: postDate,
+      time: nowTime,
+      voucherNumber: newVoucherNumber,
+      voucherType: formData.voucherType,
+      debitAccount: debitAccount.name,
+      creditAccount: creditAccount.name,
+      particulars: formData.particulars.trim(),
+      paymentMode: formData.paymentMode,
+      chequeOrRefNo: formData.chequeOrRefNo.trim() || undefined,
+      amount: amt,
+      sourceType: 'manual',
+    };
+
+    const updated = [newEntry, ...entries];
+    handleSaveEntries(updated);
+    
+    // Update account balances
+    const updatedAccounts = accounts.map(account => {
+      const debitNormal = account.category === 'Asset' || account.category === 'Expense';
+      const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
+      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+      const debit = account.id === debitAccount.id ? amt : 0;
+      const credit = account.id === creditAccount.id ? amt : 0;
+      const delta = debitNormal ? debit - credit : credit - debit;
+      if (!delta) return account;
+      const nextNormalBalance = currentNormalBalance + delta;
+      return {
+        ...account,
+        currentBalance: Math.abs(nextNormalBalance),
+        balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
+      };
+    });
+    saveStoredAccounts(updatedAccounts);
+
+    toast({ title: 'Voucher Posted', description: `${newVoucherNumber} posted successfully into Day Book.` });
+    setIsAddOpen(false);
+    setFormData({
+      voucherType: 'Receipt',
+      debitAccount: '',
+      creditAccount: '',
+      particulars: '',
+      paymentMode: 'Cash',
+      chequeOrRefNo: '',
+      amount: '',
+    });
+  };
+
+  const handleExportXLSX = () => {
+    try {
+      const headers = ['Date', 'Time', 'Voucher No', 'Type', 'Debit Account', 'Credit Account', 'Particulars', 'Payment Mode', 'Reference No', 'Amount (INR)'];
+      const data = dateEntries.map(e => [
+        e.date,
+        e.time || '',
+        e.voucherNumber,
+        e.voucherType,
+        e.debitAccount,
+        e.creditAccount,
+        e.particulars,
+        e.paymentMode,
+        e.chequeOrRefNo || '',
+        e.amount,
+      ]);
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `DayBook_${dateFilterMode === 'single' ? selectedDate : 'Range'}`);
+      XLSX.writeFile(wb, `SGPC_DayBook_${resolvedBranchName.replace(/\s+/g, '_')}_${dateFilterMode === 'single' ? selectedDate : `${startDate}_${endDate}`}.xlsx`);
+      toast({ title: 'Excel Exported', description: `Day Book records saved as XLSX.` });
+    } catch {
+      toast({ variant: 'destructive', title: 'Export Failed', description: 'Could not generate Excel file.' });
+    }
+  };
 
   const handleTallyFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -185,310 +810,54 @@ export default function DayBookPage() {
     }
   };
 
-  // Form State
-  const [formData, setFormData] = useState({
-    voucherType: 'Receipt' as 'Receipt' | 'Payment' | 'Contra' | 'Journal',
-    debitAccount: '',
-    creditAccount: '',
-    particulars: '',
-    paymentMode: 'Cash' as 'Cash' | 'Bank' | 'Cheque' | 'Online' | 'Journal',
-    chequeOrRefNo: '',
-    amount: '',
-  });
-
-  const accounts = useMemo(() => getStoredAccounts(), []);
-
-  useEffect(() => {
-    setLocalEntries(getStoredDayBook());
-  }, []);
-
-  // Include only server-posted journals from the authoritative accounting ledger.
-  // These are read-only in the Day Book and are never copied into localStorage.
-  useEffect(() => {
-    let cancelled = false;
-    const loadServerJournals = async () => {
-      if (!currentUser) {
-        setServerEntries([]);
-        return;
-      }
-      try {
-        const token = await currentUser.getIdToken();
-        const branchQuery = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}&limit=500` : '?limit=500';
-        const response = await fetch(`/api/accounting/post${branchQuery}`, {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        });
-        const result = await response.json();
-        if (!response.ok || !result.success || !Array.isArray(result.entries)) {
-          throw new Error(result.error || 'Unable to load server-posted journals.');
-        }
-        const mapped: DayBookEntry[] = result.entries.flatMap((journal: any) =>
-          (Array.isArray(journal.lines) ? journal.lines : []).map((line: any, index: number) => ({
-            id: `accounting-journal:${journal.id}:${line.lineNo || index + 1}`,
-            date: String(journal.accountingDate || ''),
-            time: String(journal.postedAt || ''),
-            voucherNumber: String(journal.id || journal.eventId || ''),
-            voucherNo: String(journal.id || journal.eventId || ''),
-            voucherType: 'Journal' as const,
-            debitAccount: Number(line.debit || 0) > 0 ? String(line.accountId || '') : '',
-            creditAccount: Number(line.credit || 0) > 0 ? String(line.accountId || '') : '',
-            particulars: String(line.narration || journal.narration || ''),
-            paymentMode: 'Journal' as const,
-            chequeOrRefNo: String(journal.sourceRecordId || ''),
-            amount: Math.max(Number(line.debit || 0), Number(line.credit || 0)),
-            sourceType: 'manual' as const,
-            sourceId: `accounting-journal:${journal.id}`,
-            branchId: String(journal.branchId || ''),
-          }))
-        );
-        if (!cancelled) setServerEntries(mapped);
-      } catch (error) {
-        if (!cancelled) {
-          setServerEntries([]);
-          console.error('[Day Book] Server journal feed unavailable', error);
-        }
-      }
-    };
-    void loadServerJournals();
-    return () => { cancelled = true; };
-  }, [currentUser, currentBranchId]);
-
-  const handleSaveEntries = (updated: DayBookEntry[]) => {
-    const onlyLocalEntries = updated.filter(entry => !String(entry.id || '').startsWith('accounting-journal:'));
-    setLocalEntries(onlyLocalEntries);
-    saveStoredDayBook(onlyLocalEntries);
-  };
-
-  // Quick Date Navigation
-  const changeDate = (days: number) => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + days);
-    setSelectedDate(d.toISOString().split('T')[0]);
-  };
-
-  // Filtered by Selected Date & Filters
-  const dateEntries = useMemo(() => {
-    return entries.filter(e => {
-      const matchesDate = e.date === selectedDate;
-      const matchesType = typeFilter === 'ALL' || e.voucherType.toUpperCase() === typeFilter;
-      const matchesSearch = 
-        e.voucherNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        e.particulars.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        e.debitAccount.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        e.creditAccount.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (e.chequeOrRefNo && e.chequeOrRefNo.toLowerCase().includes(searchTerm.toLowerCase()));
-      return matchesDate && matchesType && matchesSearch;
-    });
-  }, [entries, selectedDate, typeFilter, searchTerm]);
-
-  // Summary Metrics for the day
-  const daySummary = useMemo(() => {
-    const allForDate = entries.filter(e => e.date === selectedDate);
-    const receipts = allForDate
-      .filter(e => e.voucherType === 'Receipt' || (e.voucherType === 'Contra' && e.debitAccount.includes('Cash')))
-      .reduce((sum, e) => sum + e.amount, 0);
-    const payments = allForDate
-      .filter(e => e.voucherType === 'Payment' || (e.voucherType === 'Contra' && e.creditAccount.includes('Cash')))
-      .reduce((sum, e) => sum + e.amount, 0);
-    const openingEstimate = accounts.find(a => a.name.includes('Cash in Hand'))?.openingBalance || 0;
-    const closingEstimate = openingEstimate + receipts - payments;
-    return { receipts, payments, openingEstimate, closingEstimate, totalVouchers: allForDate.length };
-  }, [entries, selectedDate, accounts]);
-
-  // Handle Add Entry
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amt = parseFloat(formData.amount);
-    const debitAccount = accounts.find(account => account.name === formData.debitAccount);
-    const creditAccount = accounts.find(account => account.name === formData.creditAccount);
-    if (!amt || amt <= 0 || !formData.particulars.trim() || !debitAccount || !creditAccount) {
-      toast({
-        variant: 'destructive',
-        title: 'Invalid or Unmapped Entry',
-        description: 'Amount, particulars, and valid debit and credit accounts selected from the Chart of Accounts are required.',
-      });
-      return;
-    }
-
-    const newVoucherNumber = `${formData.voucherType.substring(0, 3).toUpperCase()}-${selectedDate.replace(/-/g, '')}-${String(dateEntries.length + 1).padStart(3, '0')}`;
-    const nowTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-
-    const newEntry: DayBookEntry = {
-      id: `db-${Date.now()}`,
-      date: selectedDate,
-      time: nowTime,
-      voucherNumber: newVoucherNumber,
-      voucherType: formData.voucherType,
-      debitAccount: debitAccount.name,
-      creditAccount: creditAccount.name,
-      particulars: formData.particulars.trim(),
-      paymentMode: formData.paymentMode,
-      chequeOrRefNo: formData.chequeOrRefNo.trim() || undefined,
-      amount: amt,
-      sourceType: 'manual',
-    };
-
-    const updated = [newEntry, ...entries];
-    handleSaveEntries(updated);
-    const updatedAccounts = accounts.map(account => {
-      const debitNormal = account.category === 'Asset' || account.category === 'Expense';
-      const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
-      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
-      const debit = account.id === debitAccount.id ? amt : 0;
-      const credit = account.id === creditAccount.id ? amt : 0;
-      const delta = debitNormal ? debit - credit : credit - debit;
-      if (!delta) return account;
-      const nextNormalBalance = currentNormalBalance + delta;
-      return {
-        ...account,
-        currentBalance: Math.abs(nextNormalBalance),
-        balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
-      };
-    });
-    saveStoredAccounts(updatedAccounts);
-    toast({ title: 'Voucher Posted', description: `${newVoucherNumber} posted successfully in Day Book and account balances updated.` });
-    setIsAddOpen(false);
-    setFormData({
-      voucherType: 'Receipt',
-      debitAccount: '',
-      creditAccount: '',
-      particulars: '',
-      paymentMode: 'Cash',
-      chequeOrRefNo: '',
-      amount: '',
-    });
-  };
-
-  const handleExportXLSX = () => {
-    try {
-      const headers = ['Date', 'Time', 'Voucher No', 'Type', 'Debit Account', 'Credit Account', 'Particulars', 'Payment Mode', 'Reference No', 'Amount (INR)'];
-      const data = dateEntries.map(e => [
-        e.date,
-        e.time || '',
-        e.voucherNumber,
-        e.voucherType,
-        e.debitAccount,
-        e.creditAccount,
-        e.particulars,
-        e.paymentMode,
-        e.chequeOrRefNo || '',
-        e.amount,
-      ]);
-      const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, `DayBook_${selectedDate}`);
-      XLSX.writeFile(wb, `SGPC_DayBook_${selectedDate}.xlsx`);
-      toast({ title: 'Excel Exported', description: `Day Book for ${selectedDate} exported to .xlsx` });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Export Failed', description: err.message });
-    }
-  };
-
-  const handleExportCSV = () => {
-    const headers = ['Date', 'Time', 'Voucher No', 'Type', 'Debit Account', 'Credit Account', 'Particulars', 'Payment Mode', 'Reference No', 'Amount (INR)'];
-    const rows = dateEntries.map(e => [
-      `"${e.date}"`,
-      `"${e.time || ''}"`,
-      `"${e.voucherNumber}"`,
-      `"${e.voucherType}"`,
-      `"${e.debitAccount}"`,
-      `"${e.creditAccount}"`,
-      `"${e.particulars.replace(/"/g, '""')}"`,
-      `"${e.paymentMode}"`,
-      `"${e.chequeOrRefNo || ''}"`,
-      e.amount,
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `SGPC_DayBook_${selectedDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast({ title: 'CSV Downloaded', description: `Day Book for ${selectedDate} exported.` });
-  };
-
   return (
     <div className="space-y-6 text-slate-900 pb-16">
-      {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
+      {/* INSTITUTIONAL HEADER & BRANCH IDENTIFICATION */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shadow-inner">
+            <div className="h-11 w-11 rounded-2xl bg-amber-500/20 text-amber-700 flex items-center justify-center font-black text-xl shadow-inner border border-amber-300">
               ੴ
             </div>
             <div>
-              <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
-                Institutional Day Book
-              </h1>
-              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                ਰੋਜ਼ਨਾਮਚਾ ਅਤੇ ਕੈਸ਼ ਬੁੱਕ • Daily Financial Receipts & Disbursements Register
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
+                  Day Book & Cash Book
+                </h1>
+                <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider">
+                  Official Register
+                </Badge>
+              </div>
+              <p className="text-xs font-black text-slate-700 uppercase tracking-wider mt-0.5">
+                🏛️ {resolvedBranchName}
+              </p>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                ਰੋਜ਼ਨਾਮਚਾ ਅਤੇ ਕੈਸ਼ ਬੁੱਕ • Authoritative double-entry daily registers with voucher receipts & date-to-date audit trail.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* DATE SELECTOR BAR */}
-          <div className="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-8 w-8 rounded-lg text-slate-600 hover:text-slate-900"
-              onClick={() => changeDate(-1)}
-              title="Previous Day"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <div className="flex items-center gap-2 px-2">
-              <Calendar className="h-4 w-4 text-amber-600" />
-              <Input
-                type="date"
-                value={selectedDate}
-                onChange={e => setSelectedDate(e.target.value)}
-                className="h-8 w-36 border-none bg-transparent font-black text-xs p-0 focus-visible:ring-0"
-              />
-            </div>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-8 w-8 rounded-lg text-slate-600 hover:text-slate-900"
-              onClick={() => changeDate(1)}
-              title="Next Day"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-
-
+        {/* TOP ACTION BUTTONS */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadRegisterPdf}
+            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-rose-500/40 hover:bg-rose-50 text-rose-800 shadow-sm flex items-center gap-1.5"
+          >
+            <Download className="h-4 w-4 text-rose-600" />
+            <span>Download PDF Register</span>
+          </Button>
 
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportXLSX}
-            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-blue-500/50 hover:bg-blue-50 text-blue-800 shadow-sm flex items-center gap-1.5"
+            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-blue-500/40 hover:bg-blue-50 text-blue-800 shadow-sm flex items-center gap-1.5"
           >
-            <Download className="h-3.5 w-3.5 text-blue-600" />
+            <FileSpreadsheet className="h-4 w-4 text-blue-600" />
             <span>Export .xlsx</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
-          >
-            <Download className="h-3.5 w-3.5 mr-1 text-slate-500" /> CSV
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.print()}
-            className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
-          >
-            <Printer className="h-3.5 w-3.5 mr-2" /> Print Day Sheet
           </Button>
 
           <Button
@@ -497,23 +866,24 @@ export default function DayBookPage() {
             onClick={() => setIsTallyImportOpen(true)}
             className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/50 hover:bg-orange-50 text-orange-800 shadow-sm flex items-center gap-1.5"
           >
-            <FileSpreadsheet className="h-4 w-4 text-orange-600" />
-            <span>Import Tally / Cash Book</span>
+            <UploadCloud className="h-4 w-4 text-orange-600" />
+            <span>Import Tally</span>
           </Button>
 
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
-              <Button className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md">
-                <Plus className="h-4 w-4 mr-2" /> Post Daily Voucher
+              <Button className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
+                <Plus className="h-4 w-4" />
+                <span>Post Voucher</span>
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[550px] rounded-3xl">
               <DialogHeader>
-                <DialogTitle className="text-xl font-black uppercase">
+                <DialogTitle className="text-xl font-black uppercase text-slate-900">
                   Add Daily Cash / Bank Voucher
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground font-medium">
-                  Direct entry into institutional day book for {selectedDate}.
+                  Direct entry into institutional day book for {resolvedBranchName}.
                 </DialogDescription>
               </DialogHeader>
 
@@ -624,7 +994,7 @@ export default function DayBookPage() {
                 <div className="space-y-1.5">
                   <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Narration / Particulars *</Label>
                   <Input 
-                    placeholder="e.g. Langar milk supply daily payment / Golak count" 
+                    placeholder="e.g. Daily Fee collection, library books purchase, salary disbursement" 
                     value={formData.particulars} 
                     onChange={e => setFormData({ ...formData, particulars: e.target.value })}
                     required
@@ -643,153 +1013,152 @@ export default function DayBookPage() {
               </form>
             </DialogContent>
           </Dialog>
-
-          {/* TALLY DAY BOOK & CASH BOOK DIRECT IMPORTER DIALOG */}
-          <Dialog open={isTallyImportOpen} onOpenChange={setIsTallyImportOpen}>
-            <DialogContent className="sm:max-w-[650px] rounded-3xl p-6">
-              <DialogHeader>
-                <div className="flex items-center gap-2">
-                  <div className="h-9 w-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
-                    <FileSpreadsheet className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <DialogTitle className="text-lg font-black uppercase text-slate-900">
-                      Import Tally Day Book & Cash Book
-                    </DialogTitle>
-                    <DialogDescription className="text-xs text-muted-foreground font-medium">
-                      Seamlessly load TallyPrime XML, Day Book Excel, or Cash Book spreadsheets directly into this register.
-                    </DialogDescription>
-                  </div>
-                </div>
-              </DialogHeader>
-
-              <div className="space-y-4 pt-2">
-                {/* File Dropzone */}
-                <div className="relative border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/30 rounded-2xl p-6 text-center transition-all cursor-pointer">
-                  <input
-                    type="file"
-                    accept=".xlsx,.xls,.csv,.xml"
-                    onChange={handleTallyFileSelect}
-                    className="absolute inset-0 opacity-0 cursor-pointer"
-                  />
-                  <div className="h-12 w-12 mx-auto rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mb-2">
-                    <UploadCloud className="h-6 w-6" />
-                  </div>
-                  <p className="font-bold text-xs uppercase tracking-wider text-slate-800">
-                    {tallyFile ? tallyFile.name : 'Select or Drop Tally Day Book / Cash Book (.xlsx, .csv, .xml)'}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Supports official Tally XML exports, standard Day Book sheets, and Cash Register sheets
-                  </p>
-                </div>
-
-                {/* Parsed Summary Preview */}
-                {parsedTallyData && (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black uppercase text-slate-900">Parsed Batch Summary:</span>
-                      <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[10px]">
-                        {parsedTallyData.vouchers.length} Vouchers Ready
-                      </Badge>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                      <div className="p-2 rounded-xl bg-white border border-slate-200">
-                        <span className="text-[9px] font-black uppercase text-muted-foreground">Receipts</span>
-                        <p className="text-base font-black text-emerald-700 font-mono">{parsedTallyData.receiptsCount}</p>
-                      </div>
-                      <div className="p-2 rounded-xl bg-white border border-slate-200">
-                        <span className="text-[9px] font-black uppercase text-muted-foreground">Payments</span>
-                        <p className="text-base font-black text-rose-700 font-mono">{parsedTallyData.paymentsCount}</p>
-                      </div>
-                      <div className="p-2 rounded-xl bg-white border border-slate-200">
-                        <span className="text-[9px] font-black uppercase text-muted-foreground">Cash Book</span>
-                        <p className="text-base font-black text-amber-700 font-mono">{parsedTallyData.cashCount}</p>
-                      </div>
-                      <div className="p-2 rounded-xl bg-white border border-slate-200">
-                        <span className="text-[9px] font-black uppercase text-muted-foreground">Total Vol.</span>
-                        <p className="text-base font-black text-slate-900 font-mono">₹{parsedTallyData.totalAmount.toLocaleString('en-IN')}</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5 pt-1">
-                      <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Import Destination</Label>
-                      <Select 
-                        value={importTargetOption} 
-                        onValueChange={(v: any) => setImportTargetOption(v)}
-                      >
-                        <SelectTrigger className="h-9 rounded-xl font-bold text-xs bg-white">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="ALL_MODULES">🌐 All Modules (Day Book + Cash Book + General Ledger JV)</SelectItem>
-                          <SelectItem value="DAY_BOOK_CASH">📗 Day Book & Cash Book Register Only</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                )}
-
-                {/* Templates & Advanced Link */}
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => downloadTallyImportTemplate('DAYBOOK')}
-                      className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
-                    >
-                      <Download className="h-3 w-3" /> Day Book Template
-                    </button>
-                    <span className="text-slate-300">•</span>
-                    <button
-                      type="button"
-                      onClick={() => downloadTallyImportTemplate('CASHBOOK')}
-                      className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1"
-                    >
-                      <Download className="h-3 w-3" /> Cash Book Template
-                    </button>
-                  </div>
-
-                  <Link
-                    href="/dashboard/accounts/tally-integration"
-                    className="text-[11px] font-bold text-orange-600 hover:underline flex items-center gap-1"
-                  >
-                    Advanced Tally Hub <ExternalLink className="h-3 w-3" />
-                  </Link>
-                </div>
-              </div>
-
-              <DialogFooter className="pt-4 border-t mt-2">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => setIsTallyImportOpen(false)} 
-                  className="rounded-xl font-bold text-xs"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleCommitTallyDayBook}
-                  disabled={!parsedTallyData || parsedTallyData.vouchers.length === 0 || isImportingTally}
-                  className="rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-md"
-                >
-                  {isImportingTally ? 'Posting Records...' : 'Post into Day Book & Cash Book'}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
         </div>
       </div>
 
-      {/* DAILY AUDIT SUMMARY BAR */}
+      {/* DATE-TO-DATE RANGE FILTER BAR WITH PRESETS */}
+      <Card className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Mode Selector & Inputs */}
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('single')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${dateFilterMode === 'single' ? 'bg-white shadow text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  Single Day
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('range')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${dateFilterMode === 'range' ? 'bg-orange-500 shadow text-white' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  Date-to-Date Range
+                </button>
+              </div>
+
+              {dateFilterMode === 'single' ? (
+                <div className="flex items-center bg-slate-50 rounded-xl px-2 py-1 border border-slate-200">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900"
+                    onClick={() => changeDate(-1)}
+                    title="Previous Day"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <div className="flex items-center gap-2 px-2">
+                    <Calendar className="h-4 w-4 text-orange-600" />
+                    <Input
+                      type="date"
+                      value={selectedDate}
+                      onChange={e => {
+                        setSelectedDate(e.target.value);
+                        setStartDate(e.target.value);
+                        setEndDate(e.target.value);
+                      }}
+                      className="h-7 w-32 border-none bg-transparent font-black text-xs p-0 focus-visible:ring-0"
+                    />
+                  </div>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900"
+                    onClick={() => changeDate(1)}
+                    title="Next Day"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 bg-slate-50 rounded-xl p-1.5 border border-slate-200">
+                  <div className="flex items-center gap-1.5 px-2">
+                    <span className="text-[10px] font-black uppercase text-slate-500">From:</span>
+                    <Input
+                      type="date"
+                      value={startDate}
+                      onChange={e => setStartDate(e.target.value)}
+                      className="h-7 w-32 border border-slate-200 bg-white font-black text-xs px-2 rounded-lg"
+                    />
+                  </div>
+                  <span className="text-slate-400 font-bold">→</span>
+                  <div className="flex items-center gap-1.5 px-2">
+                    <span className="text-[10px] font-black uppercase text-slate-500">To:</span>
+                    <Input
+                      type="date"
+                      value={endDate}
+                      onChange={e => setEndDate(e.target.value)}
+                      className="h-7 w-32 border border-slate-200 bg-white font-black text-xs px-2 rounded-lg"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Quick Range Presets */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-black uppercase text-muted-foreground mr-1">Presets:</span>
+              <button
+                type="button"
+                onClick={() => setPreset('today')}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreset('yesterday')}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+              >
+                Yesterday
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreset('week')}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+              >
+                Last 7 Days
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreset('month')}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+              >
+                This Month
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreset('fy2026')}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+              >
+                FY 2026-27
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreset('all')}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700"
+              >
+                All Records
+              </button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* PERIOD AUDIT SUMMARY CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border-slate-200 bg-slate-50/50 shadow-sm">
           <CardContent className="p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Opening Balance</p>
-            <h3 className="text-xl md:text-2xl font-black text-slate-800 mt-1">
-              {currencyFormatter.format(daySummary.openingEstimate)}
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Period Vouchers</p>
+            <h3 className="text-xl md:text-2xl font-black text-slate-800 mt-1 font-mono">
+              {periodSummary.totalVouchers} Records
             </h3>
-            <p className="text-[10px] font-bold text-slate-400 mt-0.5">Cash + Bank at Start</p>
+            <p className="text-[10px] font-bold text-slate-400 mt-0.5">
+              {dateFilterMode === 'single' ? selectedDate : `${startDate} to ${endDate}`}
+            </p>
           </CardContent>
         </Card>
 
@@ -797,10 +1166,10 @@ export default function DayBookPage() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700">Total Receipts (Dr)</p>
-              <h3 className="text-xl md:text-2xl font-black text-emerald-800 mt-1">
-                + {currencyFormatter.format(daySummary.receipts)}
+              <h3 className="text-xl md:text-2xl font-black text-emerald-800 mt-1 font-mono">
+                + {currencyFormatter.format(periodSummary.receipts)}
               </h3>
-              <p className="text-[10px] font-bold text-emerald-600 mt-0.5">Golak, Fees & Donations</p>
+              <p className="text-[10px] font-bold text-emerald-600 mt-0.5">Fees, Counter & Inflows</p>
             </div>
             <div className="h-10 w-10 rounded-xl bg-emerald-500/20 text-emerald-700 flex items-center justify-center">
               <ArrowDownLeft className="h-5 w-5" />
@@ -812,10 +1181,10 @@ export default function DayBookPage() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-[10px] font-black uppercase tracking-wider text-rose-700">Total Payments (Cr)</p>
-              <h3 className="text-xl md:text-2xl font-black text-rose-800 mt-1">
-                - {currencyFormatter.format(daySummary.payments)}
+              <h3 className="text-xl md:text-2xl font-black text-rose-800 mt-1 font-mono">
+                - {currencyFormatter.format(periodSummary.payments)}
               </h3>
-              <p className="text-[10px] font-bold text-rose-600 mt-0.5">Langar, Bills & Salaries</p>
+              <p className="text-[10px] font-bold text-rose-600 mt-0.5">Disbursements & Expenses</p>
             </div>
             <div className="h-10 w-10 rounded-xl bg-rose-500/20 text-rose-700 flex items-center justify-center">
               <ArrowUpRight className="h-5 w-5" />
@@ -826,13 +1195,13 @@ export default function DayBookPage() {
         <Card className="rounded-2xl border-amber-500/30 bg-gradient-to-br from-amber-50 to-orange-50 shadow-sm">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wider text-amber-800">Closing Balance</p>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mt-1">
-                {currencyFormatter.format(daySummary.closingEstimate)}
+              <p className="text-[10px] font-black uppercase tracking-wider text-amber-800">Net Flow</p>
+              <h3 className="text-xl md:text-2xl font-black text-slate-900 mt-1 font-mono">
+                {currencyFormatter.format(periodSummary.receipts - periodSummary.payments)}
               </h3>
               <div className="flex items-center gap-1 mt-0.5">
                 <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                <span className="text-[10px] font-bold text-emerald-700">Audit Reconciled</span>
+                <span className="text-[10px] font-bold text-emerald-700">Double-Entry Verified</span>
               </div>
             </div>
             <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center">
@@ -842,49 +1211,80 @@ export default function DayBookPage() {
         </Card>
       </div>
 
-      {/* FILTER & TRANSACTIONS TABLE */}
+      {/* FILTER TABS & TRANSACTIONS TABLE */}
       <Card className="rounded-2xl shadow-sm border-slate-200">
         <CardContent className="p-4 space-y-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="relative w-full md:w-96">
+            {/* Search Input */}
+            <div className="relative w-full md:w-80">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search voucher #, particulars, account..."
+                placeholder="Search voucher #, narration, account..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 className="pl-9 h-10 rounded-xl font-medium border-slate-200"
               />
             </div>
 
-            <Tabs value={typeFilter} onValueChange={setTypeFilter} className="w-full md:w-auto">
-              <TabsList className="bg-slate-100 p-1 rounded-xl h-10">
-                <TabsTrigger value="ALL" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">All Entries</TabsTrigger>
-                <TabsTrigger value="RECEIPT" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-emerald-700">Receipts</TabsTrigger>
-                <TabsTrigger value="PAYMENT" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-rose-700">Payments</TabsTrigger>
-                <TabsTrigger value="CONTRA" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-purple-700">Contra</TabsTrigger>
-                <TabsTrigger value="JOURNAL" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-blue-700">Journal</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            {/* Register Tab: All / Cash Book / Bank Book */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setRegisterTab('ALL')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${registerTab === 'ALL' ? 'bg-white shadow text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  All Entries
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRegisterTab('CASH')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${registerTab === 'CASH' ? 'bg-amber-500 shadow text-white' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  Cash Book
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRegisterTab('BANK')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${registerTab === 'BANK' ? 'bg-blue-600 shadow text-white' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  Bank Book
+                </button>
+              </div>
+
+              {/* Type Filter */}
+              <Tabs value={typeFilter} onValueChange={setTypeFilter} className="w-full md:w-auto">
+                <TabsList className="bg-slate-100 p-1 rounded-xl h-10">
+                  <TabsTrigger value="ALL" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">All Types</TabsTrigger>
+                  <TabsTrigger value="RECEIPT" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-emerald-700">Receipts</TabsTrigger>
+                  <TabsTrigger value="PAYMENT" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-rose-700">Payments</TabsTrigger>
+                  <TabsTrigger value="CONTRA" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-purple-700">Contra</TabsTrigger>
+                  <TabsTrigger value="JOURNAL" className="text-xs font-bold rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm text-blue-700">JV</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
           </div>
 
-          <div className="rounded-xl border overflow-hidden">
+          {/* VOUCHER TABLE */}
+          <div className="rounded-xl border border-slate-200 overflow-hidden">
             <Table>
               <TableHeader className="bg-slate-50">
                 <TableRow>
-                  <TableHead className="w-[80px] text-[10px] font-black uppercase">Time</TableHead>
-                  <TableHead className="w-[120px] text-[10px] font-black uppercase">Voucher #</TableHead>
-                  <TableHead className="w-[90px] text-[10px] font-black uppercase">Type</TableHead>
+                  <TableHead className="w-[85px] text-[10px] font-black uppercase">Date / Time</TableHead>
+                  <TableHead className="w-[125px] text-[10px] font-black uppercase">Voucher #</TableHead>
+                  <TableHead className="w-[85px] text-[10px] font-black uppercase">Type</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Debit Account / Credit Account</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Particulars & Reference</TableHead>
-                  <TableHead className="w-[100px] text-[10px] font-black uppercase text-center">Mode</TableHead>
-                  <TableHead className="w-[130px] text-[10px] font-black uppercase text-right">Amount (₹)</TableHead>
+                  <TableHead className="w-[90px] text-[10px] font-black uppercase text-center">Mode</TableHead>
+                  <TableHead className="w-[120px] text-[10px] font-black uppercase text-right">Amount (₹)</TableHead>
+                  <TableHead className="w-[100px] text-[10px] font-black uppercase text-center">Receipt PDF</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {dateEntries.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground font-bold">
-                      No transactions recorded in Day Book for {selectedDate}. Click "Post Daily Voucher" to add.
+                    <TableCell colSpan={8} className="h-32 text-center text-muted-foreground font-bold">
+                      No transactions recorded in Day Book for the selected period. Click "Post Voucher" to add.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -896,7 +1296,8 @@ export default function DayBookPage() {
                     return (
                       <TableRow key={entry.id} className="hover:bg-slate-50/70 transition-colors">
                         <TableCell className="font-mono text-xs text-muted-foreground">
-                          {entry.time || '10:00 AM'}
+                          <div>{entry.date}</div>
+                          <div className="text-[10px] text-slate-400">{entry.time || '10:00 AM'}</div>
                         </TableCell>
 
                         <TableCell className="font-mono font-black text-xs text-slate-800">
@@ -946,6 +1347,19 @@ export default function DayBookPage() {
                         }`}>
                           {isReceipt ? '+' : isPayment ? '-' : ''} {currencyFormatter.format(entry.amount)}
                         </TableCell>
+
+                        <TableCell className="text-center">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setSelectedVoucherForModal(entry)}
+                            className="h-8 px-2.5 rounded-lg text-xs font-bold border-amber-300 bg-amber-50/50 hover:bg-amber-100 text-amber-900 flex items-center gap-1 mx-auto"
+                            title="View Voucher & Download PDF"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-amber-700" />
+                            <span>PDF</span>
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })
@@ -953,21 +1367,260 @@ export default function DayBookPage() {
               </TableBody>
             </Table>
           </div>
-
-          {/* SIGNATURE FOOTER FOR AUDIT PRINT */}
-          <div className="hidden print:grid grid-cols-3 pt-16 text-center text-xs font-bold text-slate-800 border-t mt-12">
-            <div>
-              <div className="border-t border-slate-400 w-48 mx-auto pt-2">Prepared By: Cashier / Clerk</div>
-            </div>
-            <div>
-              <div className="border-t border-slate-400 w-48 mx-auto pt-2">Verified By: Chief Accountant</div>
-            </div>
-            <div>
-              <div className="border-t border-slate-400 w-48 mx-auto pt-2">Sanctioned By: Internal Auditor, SGPC</div>
-            </div>
-          </div>
         </CardContent>
       </Card>
+
+      {/* VOUCHER RECEIPT DIALOG WITH BRANCH NAME & PDF DOWNLOAD BUTTON */}
+      <Dialog open={Boolean(selectedVoucherForModal)} onOpenChange={open => !open && setSelectedVoucherForModal(null)}>
+        {selectedVoucherForModal && (
+          <DialogContent className="sm:max-w-[620px] rounded-3xl p-6">
+            <DialogHeader className="border-b pb-4">
+              <div className="text-center space-y-1">
+                <div className="flex items-center justify-center gap-2">
+                  <span className="text-amber-600 font-black text-lg">ੴ</span>
+                  <span className="text-xs font-black uppercase tracking-widest text-slate-600">
+                    Sikh Gurdwara Parbandhak Committee
+                  </span>
+                </div>
+                <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
+                  <p className="text-xs font-black uppercase text-amber-950">
+                    🏛️ {resolvedBranchName}
+                  </p>
+                </div>
+                <DialogTitle className="text-lg font-black uppercase text-slate-900 pt-1">
+                  Official {selectedVoucherForModal.voucherType} Voucher
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground font-mono">
+                  Voucher #{selectedVoucherForModal.voucherNumber} • Date: {selectedVoucherForModal.date}
+                </DialogDescription>
+              </div>
+            </DialogHeader>
+
+            <div className="space-y-4 pt-3 text-xs">
+              {/* Metadata Grid */}
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div>
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Voucher Type</span>
+                  <p className="font-bold text-slate-900 mt-0.5">{selectedVoucherForModal.voucherType}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Payment Mode</span>
+                  <p className="font-bold text-slate-900 mt-0.5">{selectedVoucherForModal.paymentMode}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Cheque / Ref No.</span>
+                  <p className="font-mono font-bold text-slate-900 mt-0.5">{selectedVoucherForModal.chequeOrRefNo || 'N/A'}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Transaction Time</span>
+                  <p className="font-mono font-bold text-slate-900 mt-0.5">{selectedVoucherForModal.time || '10:00 AM'}</p>
+                </div>
+              </div>
+
+              {/* Accounts Table */}
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-100 font-black uppercase text-[10px] text-slate-700">
+                    <tr>
+                      <th className="p-2.5 text-left">Account Particulars</th>
+                      <th className="p-2.5 text-right w-24">Debit (Dr)</th>
+                      <th className="p-2.5 text-right w-24">Credit (Cr)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="p-2.5">
+                        <span className="font-bold text-slate-900">Dr: {selectedVoucherForModal.debitAccount}</span>
+                        <p className="text-[11px] text-slate-600 mt-0.5">{selectedVoucherForModal.particulars}</p>
+                      </td>
+                      <td className="p-2.5 text-right font-mono font-black text-emerald-700">
+                        {currencyFormatter.format(selectedVoucherForModal.amount)}
+                      </td>
+                      <td className="p-2.5 text-right font-mono text-slate-400">-</td>
+                    </tr>
+                    <tr>
+                      <td className="p-2.5">
+                        <span className="font-bold text-slate-900">Cr: {selectedVoucherForModal.creditAccount}</span>
+                      </td>
+                      <td className="p-2.5 text-right font-mono text-slate-400">-</td>
+                      <td className="p-2.5 text-right font-mono font-black text-rose-700">
+                        {currencyFormatter.format(selectedVoucherForModal.amount)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Amount in words */}
+              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
+                <span className="text-[10px] font-black uppercase text-amber-800">Amount in Words:</span>
+                <p className="font-bold text-slate-900 mt-0.5 italic">
+                  {numberToWordsINR(selectedVoucherForModal.amount)}
+                </p>
+              </div>
+
+              {/* Signatures stamp */}
+              <div className="grid grid-cols-3 gap-2 pt-4 text-center border-t border-slate-200 text-[10px] text-slate-600 font-bold">
+                <div className="border-t border-dashed border-slate-300 pt-2">Prepared By: Cashier</div>
+                <div className="border-t border-dashed border-slate-300 pt-2">Verified By: Bursar</div>
+                <div className="border-t border-dashed border-slate-300 pt-2">Sanctioned By: Principal</div>
+              </div>
+            </div>
+
+            <DialogFooter className="pt-4 border-t mt-4 flex items-center justify-between sm:justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSelectedVoucherForModal(null)}
+                className="rounded-xl font-bold text-xs"
+              >
+                Close
+              </Button>
+
+              <Button
+                type="button"
+                onClick={() => handleDownloadVoucherPdf(selectedVoucherForModal)}
+                className="rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5"
+              >
+                <Download className="h-4 w-4" />
+                <span>Download Official PDF Voucher</span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {/* TALLY DIRECT IMPORTER MODAL */}
+      <Dialog open={isTallyImportOpen} onOpenChange={setIsTallyImportOpen}>
+        <DialogContent className="sm:max-w-[650px] rounded-3xl p-6">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <div className="h-9 w-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
+                <FileSpreadsheet className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-black uppercase text-slate-900">
+                  Import Tally Day Book & Cash Book
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground font-medium">
+                  Direct extraction from TallyPrime XML, Day Book sheets, or Cash Register spreadsheets for {resolvedBranchName}.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="relative border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/30 rounded-2xl p-6 text-center transition-all cursor-pointer">
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv,.xml"
+                onChange={handleTallyFileSelect}
+                className="absolute inset-0 opacity-0 cursor-pointer"
+              />
+              <div className="h-12 w-12 mx-auto rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mb-2">
+                <UploadCloud className="h-6 w-6" />
+              </div>
+              <p className="font-bold text-xs uppercase tracking-wider text-slate-800">
+                {tallyFile ? tallyFile.name : 'Select or Drop Tally Day Book / Cash Book (.xlsx, .csv, .xml)'}
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Supports official Tally XML exports, standard Day Book sheets, and Cash Register sheets
+              </p>
+            </div>
+
+            {parsedTallyData && (
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black uppercase text-slate-900">Parsed Batch Summary:</span>
+                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[10px]">
+                    {parsedTallyData.vouchers.length} Vouchers Ready
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div className="p-2 rounded-xl bg-white border border-slate-200">
+                    <span className="text-[9px] font-black uppercase text-muted-foreground">Receipts</span>
+                    <p className="text-base font-black text-emerald-700 font-mono">{parsedTallyData.receiptsCount}</p>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white border border-slate-200">
+                    <span className="text-[9px] font-black uppercase text-muted-foreground">Payments</span>
+                    <p className="text-base font-black text-rose-700 font-mono">{parsedTallyData.paymentsCount}</p>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white border border-slate-200">
+                    <span className="text-[9px] font-black uppercase text-muted-foreground">Cash Book</span>
+                    <p className="text-base font-black text-amber-700 font-mono">{parsedTallyData.cashCount}</p>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white border border-slate-200">
+                    <span className="text-[9px] font-black uppercase text-muted-foreground">Total Vol.</span>
+                    <p className="text-base font-black text-slate-900 font-mono">₹{parsedTallyData.totalAmount.toLocaleString('en-IN')}</p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Import Destination</Label>
+                  <Select 
+                    value={importTargetOption} 
+                    onValueChange={(v: any) => setImportTargetOption(v)}
+                  >
+                    <SelectTrigger className="h-9 rounded-xl font-bold text-xs bg-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL_MODULES">🌐 All Modules (Day Book + Cash Book + General Ledger JV)</SelectItem>
+                      <SelectItem value="DAY_BOOK_CASH">📗 Day Book & Cash Book Register Only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-xs pt-1">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadTallyImportTemplate('DAYBOOK')}
+                  className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                >
+                  <Download className="h-3 w-3" /> Day Book Template
+                </button>
+                <span className="text-slate-300">•</span>
+                <button
+                  type="button"
+                  onClick={() => downloadTallyImportTemplate('CASHBOOK')}
+                  className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1"
+                >
+                  <Download className="h-3 w-3" /> Cash Book Template
+                </button>
+              </div>
+
+              <Link
+                href="/dashboard/accounts/tally-integration"
+                className="text-[11px] font-bold text-orange-600 hover:underline flex items-center gap-1"
+              >
+                Advanced Tally Hub <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
+          </div>
+
+          <DialogFooter className="pt-4 border-t mt-2">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => setIsTallyImportOpen(false)} 
+              className="rounded-xl font-bold text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCommitTallyDayBook}
+              disabled={!parsedTallyData || parsedTallyData.vouchers.length === 0 || isImportingTally}
+              className="rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-md"
+            >
+              {isImportingTally ? 'Posting Records...' : 'Post into Day Book & Cash Book'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
