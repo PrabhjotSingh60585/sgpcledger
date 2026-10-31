@@ -280,7 +280,7 @@ export interface CoupiReceivingAccount {
   upiId?: string | null;
   /** Provider-backed UPI beneficiary ownership state; never inferred from syntax. */
   upiVerificationStatus?: 'unverified' | 'pending' | 'verified' | 'rejected';
-  upiOwnershipStatus?: 'unverified' | 'pending' | 'name_matched' | 'exact_account_match' | 'rejected';
+  upiOwnershipStatus?: 'unverified' | 'pending' | 'name_matched' | 'rejected';
   upiVerificationReference?: string | null;
   upiVerifiedBeneficiaryName?: string | null;
   accountHolderName?: string | null;
