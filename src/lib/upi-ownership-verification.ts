@@ -20,7 +20,7 @@ type RazorpayValidation = {
 
 function normalizeName(value: string): string {
   return value.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
-    .replace(/[^a-z0-9 ]/g, ' ').replace(/\\b(limited|ltd|private|pvt|trust|society|school)\\b/g, ' ')
+    .replace(/[^a-z0-9 ]/g, ' ').replace(/\\b(limited|ltd|private|pvt)\\b/g, ' ')
     .replace(/\\s+/g, ' ').trim();
 }
 
