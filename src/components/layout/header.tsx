@@ -56,7 +56,6 @@ import {
 import { Badge } from '../ui/badge';
 import { NotificationCenter } from './notification-center';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 import { NetworkStatusIndicator } from '@/components/network/network-warning-banner';
 import { clearActiveOfflineSession } from '@/lib/offline-auth';
 import { useImmersiveMode } from '@/context/immersive-mode-context';
@@ -78,7 +77,6 @@ export function Header() {
     const isAdmin = currentUserRole === 'admin';
     const isExecutive = currentUserRole === 'executive';
     const canFilterBranches = isAdmin || isExecutive;
-    const [isClearCacheOpen, setIsClearCacheOpen] = React.useState(false);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
     const [isRefreshing, setIsRefreshing] = React.useState(false);
     const { isImmersive, toggleImmersive } = useImmersiveMode();
@@ -467,18 +465,6 @@ export function Header() {
 
                         <DropdownMenuSeparator className="my-1.5" />
 
-                        {/* System Utilities */}
-                        <DropdownMenuItem
-                            onSelect={(e) => {
-                                e.preventDefault();
-                                setIsClearCacheOpen(true);
-                            }}
-                            className="cursor-pointer focus:bg-amber-500 focus:text-slate-950 rounded-xl h-10 px-3 text-amber-700 dark:text-amber-400 font-black"
-                        >
-                            <Zap className="mr-3 h-4 w-4 text-amber-500 fill-current" />
-                            <span className="font-black uppercase text-[10px] tracking-wider">Clear Cache & Boost Speed</span>
-                        </DropdownMenuItem>
-
                         <DropdownMenuSub>
                             <DropdownMenuSubTrigger className="rounded-xl h-10 px-3 focus:bg-primary focus:text-white">
                                 <Sun className="mr-3 h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
@@ -548,8 +534,6 @@ export function Header() {
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
-
-            <ClearCacheDialog open={isClearCacheOpen} onOpenChange={setIsClearCacheOpen} />
         </header>
     );
 }
