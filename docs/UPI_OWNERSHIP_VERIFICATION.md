@@ -3,6 +3,7 @@
 ## Behaviour
 
 - Branch Admins can submit a UPI ID only for a Tally-imported bank ledger in their own branch.
+- The central Auditor/Admin must first confirm the account number, IFSC and account-holder name. Branch Admins cannot self-certify or edit this trusted bank identity.
 - A UPI ID remains disabled while provider verification is pending.
 - Activation requires all of the following from the provider response:
   - VPA is active.
@@ -36,14 +37,15 @@ If the RazorpayX account cannot be used, do not replace this check with a simple
 
 ## Deployment checklist
 
-1. Obtain RazorpayX eligibility and production API credentials.
-2. Allowlist the actual outbound IP used by the deployed verification service.
-3. Add the three environment variables to the production deployment's server environment.
-4. Deploy the application.
-5. Verify with a controlled institutional bank account and UPI ID.
-6. Confirm mismatched VPA, account number and IFSC are rejected.
-7. Confirm QR generation returns HTTP 422 when the branch has no exact-match verified UPI destination.
-8. Review audit logs for pending, verified and rejected attempts.
+1. Have the central Auditor/Admin confirm each Tally-linked bank account's account number, IFSC and account-holder name.
+2. Obtain RazorpayX eligibility and production API credentials.
+3. Allowlist the actual outbound IP used by the deployed verification service.
+4. Add the three environment variables to the production deployment's server environment.
+5. Deploy the application.
+6. Verify with a controlled institutional bank account and UPI ID.
+7. Confirm mismatched VPA, account number and IFSC are rejected.
+8. Confirm QR generation returns HTTP 422 when the branch has no exact-match verified UPI destination.
+9. Review audit logs for pending, verified and rejected attempts.
 
 ## Safety
 
