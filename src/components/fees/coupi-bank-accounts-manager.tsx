@@ -57,11 +57,19 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   const loadData = React.useCallback(async () => {
     if (!authReady) return;
     if (!authUser) {
-      setLoadError('Please sign in to access bank accounts. Unauthorized: Authentication required.');
+      // Firebase can briefly publish a null provider user while a session is
+      // being restored. Do not turn that transient state into an API error.
+      setAccounts([]);
+      setLoadError('');
       setIsLoading(false);
       return;
     }
-    if (requestInFlightRef.current) return;
+    if (requestInFlightRef.current) {
+      // A previous request may have started during auth restoration. Retry
+      // after it settles so the now-current user is not left with stale state.
+      window.setTimeout(() => void loadData(), 0);
+      return;
+    }
     requestInFlightRef.current = true;
     setIsLoading(true);
     setLoadError('');
