@@ -278,6 +278,12 @@ export interface CoupiReceivingAccount {
   ledgerBalanceType?: 'Dr' | 'Cr';
   merchantId: string;
   upiId?: string | null;
+  /** Provider-backed UPI beneficiary ownership state; never inferred from syntax. */
+  upiVerificationStatus?: 'unverified' | 'pending' | 'verified' | 'rejected';
+  upiOwnershipStatus?: 'unverified' | 'pending' | 'name_matched' | 'exact_account_match' | 'rejected';
+  upiVerificationReference?: string | null;
+  upiVerifiedBeneficiaryName?: string | null;
+  accountHolderName?: string | null;
   payeeName: string;
   bankName?: string | null;
   accountNumber?: string | null;
