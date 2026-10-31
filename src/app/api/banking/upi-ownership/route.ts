@@ -103,6 +103,19 @@ export async function POST(request: Request) {
       update.isMerchantEnabled = false;
     }
     await ref.set(update, { merge: true });
+    if (result.status === 'verified') {
+      const branchAccounts = await db.collection('coupi_receiving_accounts')
+        .where('branchIdentifier', '==', account.branchIdentifier)
+        .get();
+      const activationBatch = db.batch();
+      branchAccounts.forEach((doc) => {
+        activationBatch.set(doc.ref, {
+          isActive: doc.id === accountId,
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      });
+      await activationBatch.commit();
+    }
 
     await db.collection('audit_logs').add({
       action: result.status === 'verified' ? 'UPI_OWNERSHIP_VERIFIED' : result.status === 'rejected' ? 'UPI_OWNERSHIP_REJECTED' : 'UPI_OWNERSHIP_PENDING',
