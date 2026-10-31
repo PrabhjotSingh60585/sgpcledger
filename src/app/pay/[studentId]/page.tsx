@@ -22,9 +22,6 @@ import { openRazorpayCheckout } from '@/lib/razorpay';
 import { openCoupiCheckout } from '@/lib/coupi';
 import { generateQrDataUrl } from '@/lib/qr-code';
 
-const UPI_VPA_COLLECTION = 'system_settings';
-const UPI_VPA_DOC = 'upi_config';
-
 function generateUpiLink(vpa: string, name: string, amount: number, note: string) {
   const params = new URLSearchParams({
     pa: vpa,
@@ -181,17 +178,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
               setReceivingAccount(accData.account);
               if (accData.account.payeeName) instName = accData.account.payeeName;
               if (accData.account.upiId) vpa = accData.account.upiId;
-            }
-          }
-
-          if (!vpa) {
-            const upiSnap = await getDoc(doc(db, UPI_VPA_COLLECTION, UPI_VPA_DOC));
-            if (upiSnap.exists()) {
-              const data = upiSnap.data();
-              vpa = data?.branches?.[st.branchId]?.vpa || data?.globalVpa || '';
-              if (!instName || instName === 'SGPC Institution') {
-                instName = data?.branches?.[st.branchId]?.name || data?.globalName || 'SGPC Institution';
-              }
             }
           }
 
