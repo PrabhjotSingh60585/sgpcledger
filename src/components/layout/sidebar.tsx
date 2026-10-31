@@ -693,13 +693,10 @@ export function AppSidebar() {
           roles: ['admin', 'branch'],
           duty: 'canManageFees',
           featureId: 'student_management',
-        },
-        {
-          href: '/dashboard/udise-preparation',
-          label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation',
-          icon: FileSpreadsheet,
-          color: 'bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800',
-          roles: ['admin', 'branch'],
+          subItems: [
+            { href: '/dashboard/udise-preparation', label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation', icon: FileSpreadsheet },
+            { href: '/dashboard/id-cards', label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ, ਬੱਸ ਪਾਸ ਤੇ ਸਰਟੀਫਿਕੇਟ' : 'ID Cards, Bus Pass & Certificates', icon: Contact, duty: 'canIssueIdCards', featureId: 'id_cards' },
+          ],
         },
         {
           href: '/dashboard/timetable',
@@ -748,20 +745,6 @@ export function AppSidebar() {
             { href: '/dashboard/student-ranking?tab=sotm', label: isPunjabi ? 'ਮਹੀਨੇ ਦਾ ਵਿਦਿਆਰਥੀ' : 'Student of the Month', icon: Sparkles },
             { href: '/dashboard/student-ranking?tab=evaluations', label: isPunjabi ? 'ਮਾਸਿਕ ਮੁਲਾਂਕਣ' : 'Monthly Evaluations', icon: ClipboardList },
             { href: '/dashboard/student-ranking?tab=adaptive', label: isPunjabi ? 'ਅਨੁਕੂਲ ਸਿੱਖਿਆ' : 'Adaptive Learning Paths', icon: Target },
-          ]
-        },
-        {
-          href: '/dashboard/id-cards',
-          label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ, ਬੱਸ ਪਾਸ ਤੇ ਸਰਟੀਫਿਕੇਟ' : 'ID Cards, Bus Pass & Certificates',
-          icon: Contact,
-          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700',
-          roles: ['admin', 'branch'],
-          duty: 'canIssueIdCards',
-          featureId: 'id_cards',
-          subItems: [
-            { href: '/dashboard/id-cards?tab=id_cards', label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ ਟੈਂਪਲੇਟਸ' : 'ID Card Templates', icon: Contact },
-            { href: '/dashboard/id-cards?tab=bus_pass', label: isPunjabi ? 'ਬੱਸ ਪਾਸ ਟੈਂਪਲੇਟਸ' : 'Bus Pass Templates', icon: Ticket },
-            { href: '/dashboard/id-cards?tab=certificates', label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ ਟੈਂਪਲੇਟਸ' : 'Certificate Templates', icon: ScrollText },
           ]
         },
       ]
@@ -1108,17 +1091,6 @@ export function AppSidebar() {
         <Link href="/dashboard" className="block">
           <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
         </Link>
-        {branchBranding?.schoolName && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2.5">
-            {branchBranding.logoUrl && (
-              <img src={branchBranding.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-1" />
-            )}
-            <div className="min-w-0">
-              <p className="truncate text-[10px] font-black uppercase tracking-wide text-white">{branchBranding.schoolName}</p>
-              {branchBranding.schoolCode && <p className="truncate text-[9px] text-white/50">{branchBranding.schoolCode}</p>}
-            </div>
-          </div>
-        )}
       </SidebarHeader>
 
       {selectedUserIdForAdmin && (
@@ -1142,7 +1114,7 @@ export function AppSidebar() {
         </div>
       )}
 
-      <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-5 md:space-y-6 pt-2 md:pt-4">
+      <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-3 md:space-y-4 pt-2 md:pt-3">
         {/* Quick Collapse All / Expand All Action Button */}
         <div className="px-2">
           <Button
@@ -1176,7 +1148,7 @@ export function AppSidebar() {
             <SidebarGroup key={group.label} className="p-0">
               <SidebarGroupLabel 
                 onClick={() => toggleGroupCollapse(group.label)}
-                className="cursor-pointer select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-3 mb-2 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+                className="cursor-pointer select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-2 mb-1 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
               >
                 <span>{group.label}</span>
                 <ChevronDown className={cn(

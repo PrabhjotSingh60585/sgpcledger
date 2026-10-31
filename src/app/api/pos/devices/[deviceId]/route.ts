@@ -29,9 +29,10 @@ function posAuthResponse(auth: { authenticated: boolean; error?: { status: numbe
 /** GET /api/pos/devices/[deviceId] — get a single POS device */
 export async function GET(
   req: Request,
-  { params }: { params: { deviceId: string } }
+  { params }: { params: Promise<{ deviceId: string }> }
 ) {
   try {
+    const { deviceId } = await params;
     const auth = await authenticatePosRequest(req);
     const handled = posAuthResponse(auth);
     if (handled.handled) return handled.response!;
@@ -44,7 +45,7 @@ export async function GET(
       );
     }
 
-    const deviceDoc = await db.collection('pos_devices').doc(params.deviceId).get();
+    const deviceDoc = await db.collection('pos_devices').doc(deviceId).get();
     if (!deviceDoc.exists) {
       return NextResponse.json(
         { success: false, error: 'POS device not found.' },
@@ -81,9 +82,10 @@ export async function GET(
 /** PUT /api/pos/devices/[deviceId] — update a POS device */
 export async function PUT(
   req: Request,
-  { params }: { params: { deviceId: string } }
+  { params }: { params: Promise<{ deviceId: string }> }
 ) {
   try {
+    const { deviceId } = await params;
     const auth = await authenticatePosRequest(req);
     const handled = posAuthResponse(auth);
     if (handled.handled) return handled.response!;
@@ -96,7 +98,7 @@ export async function PUT(
       );
     }
 
-    const deviceDoc = await db.collection('pos_devices').doc(params.deviceId).get();
+    const deviceDoc = await db.collection('pos_devices').doc(deviceId).get();
     if (!deviceDoc.exists) {
       return NextResponse.json(
         { success: false, error: 'POS device not found.' },
@@ -132,9 +134,9 @@ export async function PUT(
     const updateData: Partial<PosDevice> = { ...parsed.data };
     if (updateData.branchId === undefined) updateData.branchId = existing.branchId;
 
-    await db.collection('pos_devices').doc(params.deviceId).update(updateData);
+    await db.collection('pos_devices').doc(deviceId).update(updateData);
 
-    const updatedDoc = await db.collection('pos_devices').doc(params.deviceId).get();
+    const updatedDoc = await db.collection('pos_devices').doc(deviceId).get();
     const updated: PosDevice = {
       deviceId: updatedDoc.id,
       ...(updatedDoc.data() as Partial<PosDevice>),
@@ -158,9 +160,10 @@ export async function PUT(
 /** DELETE /api/pos/devices/[deviceId] — block (soft-delete) a POS device */
 export async function DELETE(
   req: Request,
-  { params }: { params: { deviceId: string } }
+  { params }: { params: Promise<{ deviceId: string }> }
 ) {
   try {
+    const { deviceId } = await params;
     const auth = await authenticatePosRequest(req);
     const handled = posAuthResponse(auth);
     if (handled.handled) return handled.response!;
@@ -173,7 +176,7 @@ export async function DELETE(
       );
     }
 
-    const deviceDoc = await db.collection('pos_devices').doc(params.deviceId).get();
+    const deviceDoc = await db.collection('pos_devices').doc(deviceId).get();
     if (!deviceDoc.exists) {
       return NextResponse.json(
         { success: false, error: 'POS device not found.' },
@@ -193,7 +196,7 @@ export async function DELETE(
       );
     }
 
-    await db.collection('pos_devices').doc(params.deviceId).update({
+    await db.collection('pos_devices').doc(deviceId).update({
       status: 'blocked',
       blockedAt: new Date().toISOString(),
       blockedBy: auth.deviceId ?? 'system',
