@@ -29,21 +29,24 @@ export async function GET(request: Request) {
     const branchDoc = await db.collection('branch_gateway_configs').doc(branchId).get();
     if (branchDoc.exists) {
       const data = branchDoc.data() as BranchGatewayConfig;
-      let effectiveVpa = (data.upiVpa || '').trim();
-      if (!effectiveVpa) {
-        try {
-          const accSnap = await db.collection('coupi_receiving_accounts').where('branchIdentifier', '==', branchId).limit(1).get();
-          if (!accSnap.empty && accSnap.docs[0].data().upiId) {
-            effectiveVpa = accSnap.docs[0].data().upiId.trim();
-          } else {
-            const upiSnap = await db.collection('system_settings').doc('upi_config').get();
-            const uData = upiSnap.exists ? upiSnap.data() || {} : {};
-            effectiveVpa = (uData.branches?.[branchId]?.vpa || uData.globalVpa || 'babaajapalsingh@psb').trim();
-          }
-        } catch {
-          effectiveVpa = 'babaajapalsingh@psb';
-        }
-      }
+      let effectiveVpa = '';
+      try {
+        const verifiedSnap = await db.collection('coupi_receiving_accounts')
+          .where('branchIdentifier', '==', branchId)
+          .where('isActive', '==', true)
+          .limit(25)
+          .get();
+        const verified = verifiedSnap.docs.find((doc) => {
+          const account = doc.data();
+          return account.upiVerificationStatus === 'verified' &&
+            account.upiOwnershipStatus === 'exact_account_match' &&
+            account.accountPurpose === 'Management Account' &&
+            account.isMerchantEnabled === true &&
+            Boolean(account.upiId);
+        });
+        if (verified) effectiveVpa = String(verified.data().upiId).trim();
+      } catch {}
+
 
       return NextResponse.json({
         success: true,
@@ -69,6 +72,7 @@ export async function GET(request: Request) {
           config: {
             ...branchCfg,
             branchId,
+            upiVpa: '',
             secretKey: undefined,
           },
         });
@@ -92,7 +96,7 @@ export async function GET(request: Request) {
         bankName: acc.bankName || 'Punjab & Sind Bank',
         accountNumber: acc.accountNumber || '',
         ifscCode: acc.ifscCode || '',
-        upiVpa: acc.upiId || '',
+        upiVpa: acc.upiVerificationStatus === 'verified' && acc.upiOwnershipStatus === 'exact_account_match' ? (acc.upiId || '') : '',
         isActive: acc.isActive !== false,
         testMode: false,
         autoGenerateReceipt: true,
@@ -114,7 +118,7 @@ export async function GET(request: Request) {
       bankName: 'Punjab & Sind Bank',
       accountNumber: '02561000001234',
       ifscCode: 'PSIB0000256',
-      upiVpa: 'babaajapalsingh@psb',
+      upiVpa: '',
       isActive: true,
       testMode: false,
       autoGenerateReceipt: true,
@@ -200,7 +204,7 @@ export async function POST(request: Request) {
       bankName: (bankName || 'Punjab & Sind Bank').trim(),
       accountNumber: cleanAccountNumber,
       ifscCode: cleanIfsc,
-      upiVpa: upiVpa.trim(),
+      upiVpa: '',
       isActive: Boolean(isActive),
       testMode: Boolean(testMode),
       autoGenerateReceipt: Boolean(autoGenerateReceipt),
@@ -232,7 +236,6 @@ export async function POST(request: Request) {
         bankName: (bankName || 'Punjab & Sind Bank').trim(),
         accountNumber: cleanAccountNumber,
         ifscCode: cleanIfsc,
-        upiId: upiVpa.trim(),
         isActive: Boolean(isActive),
         accountType: 'SGPC_GATEWAY_SETTLEMENT',
         updatedAt: nowIso,
