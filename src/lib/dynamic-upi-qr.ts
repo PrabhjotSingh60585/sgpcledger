@@ -50,13 +50,13 @@ export async function resolveTrustBankConfig(branchId?: string): Promise<TrustBa
 
   const snapshot = await db.collection('coupi_receiving_accounts')
     .where('branchIdentifier', '==', cleanBranchId)
-    .where('isActive', '==', true)
-    .limit(25)
+    .limit(50)
     .get();
 
   const verified = snapshot.docs.find((doc) => {
     const data = doc.data();
     return Boolean(
+      data.isActive === true &&
       data.upiId &&
       data.upiVerificationStatus === 'verified' &&
       data.upiOwnershipStatus === 'exact_account_match' &&
