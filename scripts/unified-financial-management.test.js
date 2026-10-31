@@ -1,0 +1,372 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ts = require('typescript');
+
+// Mock localStorage for headless test environment if undefined
+if (typeof global.window === 'undefined') {
+  const store = new Map();
+  global.window = {
+    dispatchEvent: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  global.localStorage = {
+    getItem: (k) => store.get(k) || null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
+  };
+  global.CustomEvent = class CustomEvent {
+    constructor(type, init) {
+      this.type = type;
+      this.detail = init?.detail;
+    }
+  };
+  global.Event = class Event {
+    constructor(type) {
+      this.type = type;
+    }
+  };
+}
+
+// Module resolver hook for TypeScript files
+const origResolve = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, isMain, options) {
+  if (request.startsWith('@/')) {
+    const target = path.resolve(__dirname, '..', 'src', request.slice(2));
+    if (fs.existsSync(target + '.ts')) return target + '.ts';
+    if (fs.existsSync(target + '.tsx')) return target + '.tsx';
+    if (fs.existsSync(target + '.js')) return target + '.js';
+    if (fs.existsSync(target)) return target;
+  }
+  if (request.startsWith('.')) {
+    const dir = parent ? path.dirname(parent.filename) : __dirname;
+    const target = path.resolve(dir, request);
+    if (fs.existsSync(target + '.ts')) return target + '.ts';
+    if (fs.existsSync(target + '.tsx')) return target + '.tsx';
+    if (fs.existsSync(target + '.js')) return target + '.js';
+  }
+  return origResolve.call(this, request, parent, isMain, options);
+};
+
+require.extensions['.ts'] = function (module, filename) {
+  const source = fs.readFileSync(filename, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  module._compile(compiled, filename);
+};
+
+require.extensions['.tsx'] = require.extensions['.ts'];
+
+function loadTypeScriptModule(relativePath) {
+  return require(path.resolve(__dirname, '..', relativePath));
+}
+
+const {
+  getAllMasterAccounts,
+  getMasterAccountById,
+  validateAccountTransactionEligibility,
+  setAccountStatus,
+  syncBankAccountToMaster,
+  recordUnifiedTransaction,
+  reverseUnifiedTransaction,
+  getStoredUnifiedTransactions,
+  getMasterBankAccounts,
+  getMasterCashAccounts,
+  getMasterIncomeLedgers,
+  getMasterExpenseLedgers,
+  getMasterAdvanceControlLedgers,
+  getMasterSalaryPayableLedgers,
+  generateTallyDifferenceReport,
+} = loadTypeScriptModule('src/lib/financial-master-service.ts');
+
+const {
+  getStoredAccounts,
+  saveStoredAccounts,
+  DEFAULT_ACCOUNTS,
+} = loadTypeScriptModule('src/lib/accounts-store.ts');
+
+test('1. Add a bank account -> Available in all authorized slides', async () => {
+  // Reset accounts to defaults
+  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+
+  const newBank = {
+    id: 'bank-axis-9921',
+    bankName: 'Axis Bank (Fee Collection)',
+    accountHolderName: 'SGPC Management Nabha',
+    accountNumber: '912010045679921',
+    ifscCode: 'UTIB0001234',
+    accountPurpose: 'Management Account',
+    openingBalance: 250000,
+    branchId: 'Main Campus',
+    isLocked: false,
+  };
+
+  const syncedAccount = syncBankAccountToMaster(newBank, 'Superintendent');
+  assert.ok(syncedAccount, 'Synced master account must be created');
+  assert.equal(syncedAccount.bankDetailId, 'bank-axis-9921');
+  assert.equal(syncedAccount.category, 'Asset');
+  assert.equal(syncedAccount.accountPurpose, 'Management Account');
+
+  // Verify availability in Bank Accounts slide
+  const bankAccounts = getMasterBankAccounts('Main Campus');
+  assert.ok(
+    bankAccounts.some((a) => a.id === syncedAccount.id || a.bankAccountNumber === '912010045679921'),
+    'Bank account must be available in Bank & Cash Management slide'
+  );
+
+  // Verify availability in Fee Collection slide
+  const feeManagementBank = getMasterBankAccounts('Main Campus', 'Management Account');
+  assert.ok(
+    feeManagementBank.some((a) => a.id === syncedAccount.id),
+    'Authorized Management Account must be available in Fee Collection slide'
+  );
+});
+
+test('2. Disable an account -> New entries strictly blocked', async () => {
+  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  const targetId = 'acc-1020'; // State Bank of India
+
+  // Check initially active
+  const checkBefore = validateAccountTransactionEligibility(targetId, { action: 'debit' });
+  assert.equal(checkBefore.allowed, true, 'Active account should allow transactions');
+
+  // Disable account
+  const statusRes = setAccountStatus(targetId, 'Inactive', 'Internal Auditor', 'Audit investigation');
+  assert.equal(statusRes.success, true);
+  assert.equal(statusRes.account?.status, 'Inactive');
+
+  // Attempt to validate transaction on disabled account
+  const checkAfter = validateAccountTransactionEligibility(targetId, { action: 'debit' });
+  assert.equal(checkAfter.allowed, false, 'Disabled account must strictly block transactions');
+  assert.match(checkAfter.reason, /Disabled \/ Inactive|strictly blocked/i);
+
+  // Attempt to post transaction through accounting engine
+  const postAttempt = await recordUnifiedTransaction({
+    branchId: 'Main Campus',
+    transactionDate: '2026-05-10',
+    amount: 15000,
+    sourceModule: 'bill_payment',
+    narration: 'Payment for generator diesel',
+    debitAccountId: 'acc-4030', // Electricity/Diesel expense
+    creditAccountId: targetId, // Disabled Bank
+  });
+
+  assert.equal(postAttempt.success, false, 'Engine must reject transaction involving disabled account');
+  assert.match(postAttempt.message, /Credit Account Invalid|Disabled/i);
+});
+
+test('3. Issue an advance -> Outstanding advance increases', async () => {
+  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  const advanceControlLedger = 'acc-1050'; // Staff Salary & Tour Advances Receivable (Asset)
+  const issuingBank = 'acc-1020'; // State Bank of India
+  const advanceAmount = 12000;
+
+  // Reactivate bank in case previous test disabled it
+  setAccountStatus(issuingBank, 'Active');
+
+  const beforeAcc = getMasterAccountById(advanceControlLedger);
+  const initialBalance = beforeAcc?.currentBalance || 0;
+
+  const res = await recordUnifiedTransaction({
+    branchId: 'Main Campus',
+    transactionDate: '2026-05-15',
+    amount: advanceAmount,
+    sourceModule: 'advance_disbursement',
+    narration: 'Tour advance sanctioned to Bhai Gurmeet Singh for Gurpurab duties',
+    debitAccountId: advanceControlLedger,
+    creditAccountId: issuingBank,
+    user: 'Principal',
+  });
+
+  assert.equal(res.success, true);
+  assert.ok(res.transaction?.transactionId);
+
+  const afterAcc = getMasterAccountById(advanceControlLedger);
+  assert.equal(
+    afterAcc.currentBalance,
+    initialBalance + advanceAmount,
+    'Advance asset ledger balance must increase by disbursed amount'
+  );
+});
+
+test('4. Settle an advance -> Outstanding advance decreases', async () => {
+  const advanceControlLedger = 'acc-1050';
+  const expenseLedger = 'acc-4040'; // Gurpurab Samagam Expense
+  const settlementAmount = 10000;
+
+  const beforeAcc = getMasterAccountById(advanceControlLedger);
+  const initialBalance = beforeAcc?.currentBalance || 0;
+
+  // Settle advance against verified expense bills
+  const res = await recordUnifiedTransaction({
+    branchId: 'Main Campus',
+    transactionDate: '2026-05-20',
+    amount: settlementAmount,
+    sourceModule: 'advance_settlement',
+    narration: 'Settlement of tour advance against verified food and travel receipts',
+    debitAccountId: expenseLedger,
+    creditAccountId: advanceControlLedger,
+    user: 'Accounts Superintendent',
+  });
+
+  assert.equal(res.success, true);
+
+  const afterAcc = getMasterAccountById(advanceControlLedger);
+  assert.equal(
+    afterAcc.currentBalance,
+    initialBalance - settlementAmount,
+    'Advance asset ledger balance must decrease after settlement'
+  );
+});
+
+test('5. Receive student fees -> Correct bank and fee accounting', async () => {
+  const bankAccount = 'acc-1040'; // HDFC Bank Fee Collection (Asset)
+  const feeIncomeLedger = 'acc-3030'; // Student Tuition & Academic Fees (Income)
+  const feeAmount = 24500;
+
+  setAccountStatus(bankAccount, 'Active');
+  setAccountStatus(feeIncomeLedger, 'Active');
+
+  const bankBefore = getMasterAccountById(bankAccount)?.currentBalance || 0;
+  const incomeBefore = getMasterAccountById(feeIncomeLedger)?.currentBalance || 0;
+
+  const res = await recordUnifiedTransaction({
+    branchId: 'Main Campus',
+    transactionDate: '2026-05-22',
+    amount: feeAmount,
+    sourceModule: 'fee_collection',
+    narration: 'Quarter 1 Tuition Fee Collection for Grade 10-A (Receipt #REC-2026-0812)',
+    debitAccountId: bankAccount,
+    creditAccountId: feeIncomeLedger,
+    referenceNumber: 'REC-2026-0812',
+    user: 'Fee Cashier',
+  });
+
+  assert.equal(res.success, true);
+
+  const bankAfter = getMasterAccountById(bankAccount)?.currentBalance || 0;
+  const incomeAfter = getMasterAccountById(feeIncomeLedger)?.currentBalance || 0;
+
+  assert.equal(bankAfter, bankBefore + feeAmount, 'Bank balance must increase by fee collection');
+  assert.equal(incomeAfter, incomeBefore + feeAmount, 'Fee Income balance must increase');
+});
+
+test('6. Pay salary -> Salary payable is cleared correctly', async () => {
+  const salaryPayable = 'acc-2030'; // Statutory/Salary Payable (Liability)
+  const salaryBank = 'acc-1020'; // SBI Treasury
+  const salaryDisbursement = 85000;
+
+  setAccountStatus(salaryPayable, 'Active');
+  setAccountStatus(salaryBank, 'Active');
+
+  const payableBefore = getMasterAccountById(salaryPayable)?.currentBalance || 0;
+
+  const res = await recordUnifiedTransaction({
+    branchId: 'Main Campus',
+    transactionDate: '2026-05-31',
+    amount: salaryDisbursement,
+    sourceModule: 'payroll_disbursement',
+    narration: 'Monthly staff salary NEFT disbursement batch for May 2026',
+    debitAccountId: salaryPayable,
+    creditAccountId: salaryBank,
+    user: 'Bursar',
+  });
+
+  assert.equal(res.success, true);
+
+  const payableAfter = getMasterAccountById(salaryPayable)?.currentBalance || 0;
+  assert.equal(
+    payableAfter,
+    payableBefore - salaryDisbursement,
+    'Salary payable liability must be debited/cleared on payment'
+  );
+});
+
+test('7. Reverse transaction -> Original history remains intact with offset entry', async () => {
+  // First post a sample transaction
+  const postRes = await recordUnifiedTransaction({
+    branchId: 'Main Campus',
+    transactionDate: '2026-06-01',
+    amount: 7500,
+    sourceModule: 'bill_payment',
+    narration: 'Stationery purchase erroneous double voucher',
+    debitAccountId: 'acc-4060',
+    creditAccountId: 'acc-1010',
+    user: 'Accountant',
+  });
+
+  assert.equal(postRes.success, true);
+  const originalTxId = postRes.transaction.transactionId;
+
+  // Execute reversal
+  const revRes = await reverseUnifiedTransaction(
+    originalTxId,
+    'Erroneous duplicate entry identified during internal CA audit',
+    'Auditor General'
+  );
+
+  assert.equal(revRes.success, true, 'Reversal must succeed');
+  assert.ok(revRes.reversalTransaction?.transactionId, 'Reversal transaction must be generated');
+
+  // Verify original transaction is still in store and marked isReversed
+  const allTxns = getStoredUnifiedTransactions();
+  const original = allTxns.find((t) => t.transactionId === originalTxId);
+  assert.ok(original, 'Original transaction must NEVER be deleted');
+  assert.equal(original.isReversed, true, 'Original transaction must be marked as reversed');
+  assert.equal(original.auditReason, 'Erroneous duplicate entry identified during internal CA audit');
+  assert.ok(
+    original.auditHistory.some((h) => h.action === 'REVERSED'),
+    'Audit history must log the reversal action'
+  );
+});
+
+test('8. Financial Controls: ₹5,000 threshold workflow integrity preserved', async () => {
+  const { validateAccountingSourceEvent } = loadTypeScriptModule('src/lib/accounting-integration.ts');
+
+  // Under ₹5,000 does not mandate Secretary Education
+  const underThresholdEvent = {
+    sourceModule: 'bill_payment',
+    sourceRecordId: 'bill-sub-5000',
+    branchId: 'Main Campus',
+    accountingDate: '2026-06-05',
+    status: 'ready_to_post',
+    amount: 4500,
+    requiredApprovals: ['principal', 'admin'],
+    completedApprovals: ['principal', 'admin'],
+    lines: [
+      { accountId: 'acc-4030', debit: 4500, credit: 0 },
+      { accountId: 'acc-1010', debit: 0, credit: 4500 },
+    ],
+  };
+
+  const validationUnder = validateAccountingSourceEvent(underThresholdEvent);
+  assert.equal(validationUnder.ok, true, 'Bill below ₹5,000 should validate with standard approval chain');
+
+  // Over ₹5,000 requires full approval chain
+  const overThresholdEvent = {
+    sourceModule: 'bill_payment',
+    sourceRecordId: 'bill-over-5000',
+    branchId: 'Main Campus',
+    accountingDate: '2026-06-05',
+    status: 'ready_to_post',
+    amount: 6500,
+    requiredApprovals: ['principal', 'admin', 'secretary_education'],
+    completedApprovals: ['principal', 'admin', 'secretary_education'],
+    lines: [
+      { accountId: 'acc-4050', debit: 6500, credit: 0 },
+      { accountId: 'acc-1020', debit: 0, credit: 6500 },
+    ],
+  };
+
+  const validationOver = validateAccountingSourceEvent(overThresholdEvent);
+  assert.equal(validationOver.ok, true, 'Bill above ₹5,000 validates with complete approval chain');
+});

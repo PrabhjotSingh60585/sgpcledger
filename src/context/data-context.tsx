@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries, DailyClosingRecord } from '@/lib/types';
+import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, AccountHead, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries, DailyClosingRecord } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
@@ -26,6 +26,7 @@ import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions
 import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
 import { generateStudentAccessCode } from '@/lib/student-access-code';
 import { safeLocalStorageSet, pruneBloatedLocalStorageKeys } from '@/lib/storage-safety';
+import { getAllMasterAccounts, syncBankAccountToMaster, getMasterBankAccounts, getMasterCashAccounts, getMasterIncomeLedgers, getMasterExpenseLedgers, getMasterAdvanceControlLedgers, getMasterSalaryPayableLedgers } from '@/lib/financial-master-service';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -62,6 +63,15 @@ interface DataContextType {
   bills: Bill[];
   purchaseOrders: PurchaseOrder[];
   bankDetails: BankDetail[];
+  accounts: AccountHead[];
+  activeAccounts: AccountHead[];
+  masterBankAccounts: AccountHead[];
+  masterCashAccounts: AccountHead[];
+  masterIncomeLedgers: AccountHead[];
+  masterExpenseLedgers: AccountHead[];
+  masterAdvanceLedgers: AccountHead[];
+  masterSalaryPayableLedgers: AccountHead[];
+  refreshAccounts: () => void;
   salaries: Salary[];
   employees: Employee[];
   salaryStructures: SalaryStructure[];
@@ -666,6 +676,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
     return candidate;
   }, [isAdmin, isBranch, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile, user]);
+
+  const [masterAccountsState, setMasterAccountsState] = React.useState<AccountHead[]>(() => getAllMasterAccounts());
+  const refreshAccounts = React.useCallback(() => {
+    setMasterAccountsState(getAllMasterAccounts(branchRootId || undefined));
+  }, [branchRootId]);
+  React.useEffect(() => {
+    refreshAccounts();
+    const handleAccUpdate = () => refreshAccounts();
+    window.addEventListener('sgpc:accounts-updated', handleAccUpdate);
+    return () => window.removeEventListener('sgpc:accounts-updated', handleAccUpdate);
+  }, [refreshAccounts]);
 
   // Auto-heal active session if UID or branchId was erroneously set to an email address
   const lastSyncedProfileSignatureRef = React.useRef<string>('');
@@ -2057,8 +2078,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteExpense = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); }, [db, branchRootId]);
   const clearAllUtilizedAmounts = React.useCallback(async () => { if (db && branchRootId && parties) { const batch = writeBatch(db); parties.forEach(p => batch.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: 0 })); await batch.commit(); } }, [db, branchRootId, parties]);
 
-  const addBankDetail = React.useCallback(async (d: any): Promise<string> => { if (!user || !db || !branchRootId) throw new Error('Bank account could not be created: branch session unavailable.'); const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'bank_details', id), { ...d, id, userId: user.uid, branchId: branchRootId }); return id; }, [user, db, branchRootId]);
-  const updateBankDetail = React.useCallback(async (id: string, d: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'bank_details', id), d); }, [db, branchRootId]);
+  const addBankDetail = React.useCallback(async (d: any): Promise<string> => {
+    if (!user || !db || !branchRootId) throw new Error('Bank account could not be created: branch session unavailable.');
+    const id = uuidv4();
+    const bankPayload = { ...d, id, userId: user.uid, branchId: branchRootId };
+    await setDoc(doc(db, 'users', branchRootId, 'bank_details', id), bankPayload);
+    try {
+      syncBankAccountToMaster(bankPayload, user.displayName || 'Finance Officer');
+      refreshAccounts();
+    } catch (e) { console.warn('Bank master sync notice:', e); }
+    return id;
+  }, [user, db, branchRootId, refreshAccounts]);
+  const updateBankDetail = React.useCallback(async (id: string, d: any) => {
+    if (db && branchRootId) {
+      await updateDoc(doc(db, 'users', branchRootId, 'bank_details', id), d);
+      try {
+        syncBankAccountToMaster({ ...d, id, branchId: branchRootId }, user?.displayName || 'Finance Officer');
+        refreshAccounts();
+      } catch (e) { console.warn('Bank master sync notice:', e); }
+    }
+  }, [db, branchRootId, refreshAccounts, user]);
   const deleteBankDetail = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'bank_details', id)); }, [db, branchRootId]);
 
   const addEmployeesBatch = React.useCallback(async (es: any[]) => {
@@ -3114,7 +3153,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     vehicles: vehicles || [], fuelLogs: fuelLogs || [], vehicleMaintenances: vehicleMaintenances || [], transportRoutes: transportRoutes || [], addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance, addTransportRoute, updateTransportRoute, deleteTransportRoute, assignStudentTransport,
     fiscalBudgets: fiscalBudgets || [], addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
     workflowDefinitions: workflowDefinitions || [], approvalRequests: approvalRequests || [], addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction, deleteApprovalRequest,
-    parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 
+    parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [],
+    accounts: masterAccountsState,
+    activeAccounts: masterAccountsState.filter(a => a.status === 'Active' || a.isActive !== false),
+    masterBankAccounts: getMasterBankAccounts(branchRootId || undefined),
+    masterCashAccounts: getMasterCashAccounts(branchRootId || undefined),
+    masterIncomeLedgers: getMasterIncomeLedgers(branchRootId || undefined),
+    masterExpenseLedgers: getMasterExpenseLedgers(branchRootId || undefined),
+    masterAdvanceLedgers: getMasterAdvanceControlLedgers(branchRootId || undefined),
+    masterSalaryPayableLedgers: getMasterSalaryPayableLedgers(branchRootId || undefined),
+    refreshAccounts, 
     canApproveSalaryAdvances, 
     salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
     teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 
@@ -3148,7 +3196,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     vehicles, fuelLogs, vehicleMaintenances, transportRoutes, addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance, addTransportRoute, updateTransportRoute, deleteTransportRoute, assignStudentTransport,
     fiscalBudgets, addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
     workflowDefinitions, approvalRequests, addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction, deleteApprovalRequest,
-    parties, advances, expenses, bills, purchaseOrders, bankDetails,
+    parties, advances, expenses, bills, purchaseOrders, bankDetails, masterAccountsState, refreshAccounts,
     canApproveSalaryAdvances,
     salaries, employees, salaryStructures, employeeGroups, shifts,
     teamMembers, roles, contractTypes, stockItems, stockCategories, stockLedgerEntries, stores, storeItems, storeLedgerEntries,
@@ -3271,6 +3319,15 @@ const defaultFallbackContext: DataContextType = {
   bills: [],
   purchaseOrders: [],
   bankDetails: [],
+  accounts: [],
+  activeAccounts: [],
+  masterBankAccounts: [],
+  masterCashAccounts: [],
+  masterIncomeLedgers: [],
+  masterExpenseLedgers: [],
+  masterAdvanceLedgers: [],
+  masterSalaryPayableLedgers: [],
+  refreshAccounts: () => {},
   salaries: [],
   employees: [],
   salaryStructures: [],

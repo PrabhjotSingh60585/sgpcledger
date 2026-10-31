@@ -2448,6 +2448,19 @@ export type BiometricCommand = {
 
 export type AccountCategory = 'Asset' | 'Liability' | 'Income' | 'Expense' | 'Equity';
 
+export type AccountGroup =
+  | 'Bank Accounts'
+  | 'Accounting Ledgers'
+  | 'Cash & Financial Accounts'
+  | 'Income Ledgers'
+  | 'Expense Ledgers'
+  | 'Student Fee Ledgers'
+  | 'Advance Ledgers'
+  | 'Salary Payable'
+  | 'Supplier Payable'
+  | 'Assets & Liabilities'
+  | 'Capital & Fund Ledgers';
+
 export type AccountHead = {
   id: string;
   code: string;
@@ -2455,6 +2468,7 @@ export type AccountHead = {
   punjabiName?: string;
   category: AccountCategory;
   subCategory: string;
+  accountGroup?: AccountGroup | string;
   parentAccountId?: string | null;
   openingBalance: number;
   /** Normal side of the opening balance, preserved separately from the current balance side. */
@@ -2463,8 +2477,73 @@ export type AccountHead = {
   currentBalance: number;
   description?: string;
   isActive: boolean;
+  status?: 'Active' | 'Inactive' | 'Locked';
   branchId?: string;
   createdAt: string;
+  /** Master Identity & Tally Integration attributes */
+  tallyLedgerId?: string;
+  tallyLedgerName?: string;
+  bankDetailId?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  ifscCode?: string;
+  accountPurpose?: 'Management Account' | 'FDR' | 'Daily Expenses' | 'Other';
+  transactionPermissions?: {
+    allowDebit?: boolean;
+    allowCredit?: boolean;
+    restrictedRoles?: string[];
+  };
+  effectiveDate?: string;
+  auditHistory?: Array<{
+    action: string;
+    timestamp: string;
+    user: string;
+    details?: string;
+  }>;
+};
+
+export type UnifiedFinancialTransaction = {
+  transactionId: string;
+  branchId: string;
+  accountId: string;
+  ledgerId: string;
+  transactionDate: string; // YYYY-MM-DD
+  financialYear: string;
+  amount: number;
+  currency: string;
+  sourceModule:
+    | 'fee_collection'
+    | 'payroll_disbursement'
+    | 'advance_disbursement'
+    | 'advance_settlement'
+    | 'bill_payment'
+    | 'purchase_payment'
+    | 'bank_transfer'
+    | 'bank_adjustment'
+    | 'tally_import'
+    | 'manual_journal';
+  approvalStatus: 'Draft' | 'Pending' | 'Approved' | 'Rejected' | 'Not_Required';
+  paymentStatus: 'Unpaid' | 'Pending_Disbursement' | 'Paid' | 'Reconciled';
+  tallyVoucherReference?: string;
+  tallyImportBatchId?: string;
+  isTallyAuthoritative?: boolean;
+  narration?: string;
+  particulars?: string;
+  referenceNumber?: string;
+  debitAccountId?: string;
+  creditAccountId?: string;
+  debitAccountName?: string;
+  creditAccountName?: string;
+  debitAmount?: number;
+  creditAmount?: number;
+  reversalOfTransactionId?: string;
+  isReversed?: boolean;
+  reversedAt?: string;
+  reversedBy?: string;
+  auditReason?: string;
+  auditHistory: Array<{ action: string; timestamp: string; user: string; details?: string }>;
+  createdAt: string;
+  createdBy: string;
 };
 
 export type JournalVoucherEntry = {

@@ -1,0 +1,1149 @@
+
+'use client';
+
+import * as React from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  Building2,
+  PieChart,
+  TrendingUp,
+  Receipt,
+  Wallet,
+  ClipboardCheck,
+  HandCoins,
+  ShoppingCart,
+  Users,
+  Landmark,
+  Scale,
+  FileCheck2,
+  ShieldCheck,
+  BarChart3,
+  Search,
+  Filter,
+  Plus,
+  ArrowRight,
+  ExternalLink,
+  CheckCircle2,
+  AlertTriangle,
+  Lock,
+  Unlock,
+  RefreshCw,
+  FileText,
+  DollarSign,
+  Download,
+  Eye,
+  Layers,
+  ChevronRight,
+  Info,
+  Calendar,
+  Sparkles,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { useData } from '@/context/data-context';
+import { AccountHead, UnifiedFinancialTransaction, BankDetail } from '@/lib/types';
+import {
+  getAllMasterAccounts,
+  getMasterAccountById,
+  setAccountStatus,
+  syncBankAccountToMaster,
+  recordUnifiedTransaction,
+  reverseUnifiedTransaction,
+  getStoredUnifiedTransactions,
+  getMasterBankAccounts,
+  getMasterCashAccounts,
+  getMasterIncomeLedgers,
+  getMasterExpenseLedgers,
+  getMasterAdvanceControlLedgers,
+  getMasterSalaryPayableLedgers,
+  generateTallyDifferenceReport,
+  validateAccountTransactionEligibility,
+} from '@/lib/financial-master-service';
+import { getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
+import { getStoredTallyBatches } from '@/lib/tally-importer';
+
+export interface FinancialSlideDefinition {
+  id: string;
+  sequence: string;
+  title: string;
+  subtitle: string;
+  punjabi: string;
+  icon: any;
+  category: 'Masters' | 'Transactions' | 'Accounting' | 'Oversight';
+  color: string;
+  badge: string;
+  fullPageRoute: string;
+  description: string;
+  requiredAccountTypes: string;
+}
+
+export const FINANCIAL_SLIDES: FinancialSlideDefinition[] = [
+  {
+    id: '01',
+    sequence: '01',
+    title: 'Account Management',
+    subtitle: 'Central Master Accounts & Ledgers',
+    punjabi: 'ਖਾਤਾ ਪ੍ਰਬੰਧਨ (ਮਾਸਟਰ ਡਾਟਾਬੇਸ)',
+    icon: Building2,
+    category: 'Masters',
+    color: 'from-blue-600 via-indigo-600 to-slate-900',
+    badge: 'Master Source of Truth',
+    fullPageRoute: '/dashboard/accounts/chart-of-accounts',
+    description: 'Central financial master database. All other financial slides retrieve their accounts, ledgers, and permissions from this master.',
+    requiredAccountTypes: 'All Categories: Bank Accounts, Accounting Ledgers, Cash & Financial',
+  },
+  {
+    id: '02',
+    sequence: '02',
+    title: 'Budget Allocation',
+    subtitle: 'Financial Limits & Authorization',
+    punjabi: 'ਬਜਟ ਵੰਡ ਅਤੇ ਸੀਮਾਵਾਂ',
+    icon: PieChart,
+    category: 'Masters',
+    color: 'from-violet-600 via-purple-600 to-indigo-900',
+    badge: 'Limits & Ceilings',
+    fullPageRoute: '/dashboard/budgets',
+    description: 'Approved financial limits mapped to Expense Ledgers. Controls expenditures before procurement begins.',
+    requiredAccountTypes: 'Budget Head mapped to Expense Ledger',
+  },
+  {
+    id: '03',
+    sequence: '03',
+    title: 'Income Management',
+    subtitle: 'All Institutional Revenue Streams',
+    punjabi: 'ਆਮਦਨ ਪ੍ਰਬੰਧਨ',
+    icon: TrendingUp,
+    category: 'Transactions',
+    color: 'from-emerald-600 via-teal-600 to-slate-900',
+    badge: 'Revenue Inflow',
+    fullPageRoute: '/dashboard/accounts/income-expenditure',
+    description: 'Golak collections, donations, rent, grant receipts, and educational revenue streams.',
+    requiredAccountTypes: 'Receiving Bank / Cash + Income Ledgers',
+  },
+  {
+    id: '04',
+    sequence: '04',
+    title: 'Fee Collection',
+    subtitle: 'Student Fees & Counter Receipts',
+    punjabi: 'ਵਿਦਿਆਰਥੀ ਫੀਸ ਸੰਗ੍ਰਹਿ',
+    icon: Receipt,
+    category: 'Transactions',
+    color: 'from-rose-600 via-pink-600 to-rose-950',
+    badge: 'Direct Counter & UPI',
+    fullPageRoute: '/dashboard/fee-management',
+    description: 'Student fee receipts deposited strictly into authorized Management Bank Accounts with student ledger adjustments.',
+    requiredAccountTypes: 'Authorized Management Bank A/c + Fee Income Ledger',
+  },
+  {
+    id: '05',
+    sequence: '05',
+    title: 'Expense Management',
+    subtitle: 'Vouchers, Outflows & Petty Cash',
+    punjabi: 'ਖਰਚਾ ਪ੍ਰਬੰਧਨ',
+    icon: Wallet,
+    category: 'Transactions',
+    color: 'from-amber-600 via-orange-600 to-amber-950',
+    badge: 'Operational Outflow',
+    fullPageRoute: '/dashboard/accounts/day-book',
+    description: 'Day-to-day operational vouchers and expenditures posting against authorized expense accounts.',
+    requiredAccountTypes: 'Payment Account (Bank/Cash) + Expense Ledger',
+  },
+  {
+    id: '06',
+    sequence: '06',
+    title: 'Bill Management',
+    subtitle: 'Invoice Upload & Verification',
+    punjabi: 'ਬਿੱਲ ਤਸਦੀਕ ਅਤੇ ਅਦਾਇਗੀ',
+    icon: ClipboardCheck,
+    category: 'Transactions',
+    color: 'from-cyan-600 via-blue-700 to-slate-900',
+    badge: 'Vendor Payables',
+    fullPageRoute: '/dashboard/bill-management',
+    description: 'Upload, verify, and approve vendor bills before disbursement via authorized bank accounts.',
+    requiredAccountTypes: 'Expense Ledger + Supplier / Creditor Payable',
+  },
+  {
+    id: '07',
+    sequence: '07',
+    title: 'Advance Management',
+    subtitle: 'Sanction, Settlement & Recovery',
+    punjabi: 'ਪੇਸ਼ਗੀ ਰਕਮ ਪ੍ਰਬੰਧਨ (ਐਡਵਾਂਸ)',
+    icon: HandCoins,
+    category: 'Transactions',
+    color: 'from-teal-600 via-emerald-700 to-teal-950',
+    badge: 'Revolving Control',
+    fullPageRoute: '/dashboard/advances',
+    description: 'Sanction advances to staff, track outstanding balances, and execute settlement against verified bills.',
+    requiredAccountTypes: 'Advance Control Ledger + Issuing Bank Account',
+  },
+  {
+    id: '08',
+    sequence: '08',
+    title: 'Purchase Management',
+    subtitle: 'Requests & Purchase Orders (POs)',
+    punjabi: 'ਖ਼ਰੀਦ ਅਤੇ ਆਰਡਰ ਪ੍ਰਬੰਧਨ',
+    icon: ShoppingCart,
+    category: 'Transactions',
+    color: 'from-amber-500 via-yellow-600 to-slate-900',
+    badge: 'Procurement Workflow',
+    fullPageRoute: '/dashboard/bill-management?tab=po',
+    description: 'Departmental purchase requests, comparative quotes, and authorized Purchase Orders under budget ceilings.',
+    requiredAccountTypes: 'Purchase / Capital Ledger + Supplier Payable',
+  },
+  {
+    id: '09',
+    sequence: '09',
+    title: 'Salary Management',
+    subtitle: 'Payroll & Salary Liabilities',
+    punjabi: 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ ਅਤੇ ਅਦਾਇਗੀ',
+    icon: Users,
+    category: 'Transactions',
+    color: 'from-indigo-600 via-blue-700 to-slate-900',
+    badge: 'Statutory Payroll',
+    fullPageRoute: '/dashboard/salary',
+    description: 'Monthly payroll generation, statutory deductions (EPF/ESI), salary payable liability, and bank disbursements.',
+    requiredAccountTypes: 'Salary Payable Ledger + Salary Disbursement Bank',
+  },
+  {
+    id: '10',
+    sequence: '10',
+    title: 'Bank & Cash Management',
+    subtitle: 'Authorized Bank Accounts & Transfers',
+    punjabi: 'ਬੈਂਕ ਅਤੇ ਕੈਸ਼ ਪ੍ਰਬੰਧਨ',
+    icon: Landmark,
+    category: 'Masters',
+    color: 'from-sky-600 via-blue-800 to-slate-950',
+    badge: 'Liquidity & FDRs',
+    fullPageRoute: '/dashboard/banking?tab=accounts',
+    description: 'Authorized Management Accounts, Daily Expense Accounts, FDR fixed deposits, and inter-account transfers.',
+    requiredAccountTypes: 'Source Bank/Cash + Destination Bank/Cash',
+  },
+  {
+    id: '11',
+    sequence: '11',
+    title: 'Bank Reconciliation',
+    subtitle: 'Statement Matching & BRS',
+    punjabi: 'ਬੈਂਕ ਮਿਲਾਨ (BRS)',
+    icon: Scale,
+    category: 'Accounting',
+    color: 'from-emerald-700 via-teal-800 to-slate-950',
+    badge: 'BRS Matching',
+    fullPageRoute: '/dashboard/brs',
+    description: 'Import bank statements (CSV/XLSX), auto-match entries with Day Book records, and flag unreconciled items.',
+    requiredAccountTypes: 'Bank Master Account + Statement Records',
+  },
+  {
+    id: '12',
+    sequence: '12',
+    title: 'Journal & Ledger',
+    subtitle: 'Double-Entry Vouchers & Adjustments',
+    punjabi: 'ਜਰਨਲ ਵਾਊਚਰ ਅਤੇ ਖਾਤਾ ਬਹੀ',
+    icon: FileCheck2,
+    category: 'Accounting',
+    color: 'from-blue-700 via-indigo-800 to-slate-950',
+    badge: 'Strict Balanced Dr/Cr',
+    fullPageRoute: '/dashboard/accounts/journal-vouchers',
+    description: 'CA-grade balanced double-entry journal vouchers, depreciation entries, and account drill-down activity.',
+    requiredAccountTypes: 'Debit Master Ledger + Credit Master Ledger',
+  },
+  {
+    id: '13',
+    sequence: '13',
+    title: 'Financial Approval Centre',
+    subtitle: 'Multi-Tier Approvals & ₹5,000 Rule',
+    punjabi: 'ਵਿੱਤੀ ਮਨਜ਼ੂਰੀ ਕੇਂਦਰ',
+    icon: ShieldCheck,
+    category: 'Oversight',
+    color: 'from-red-600 via-rose-700 to-amber-950',
+    badge: '₹5,000 Threshold Workflow',
+    fullPageRoute: '/dashboard/bills-approval',
+    description: 'Centralized approval workflow. Below ₹5,000 completes at Admin; ₹5,000 and above enforces Secretary Education chain.',
+    requiredAccountTypes: 'All transaction types requiring multi-signature approval',
+  },
+  {
+    id: '14',
+    sequence: '14',
+    title: 'Financial Reports',
+    subtitle: 'Trial Balance, Balance Sheet & P&L',
+    punjabi: 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ ਅਤੇ ਵਿਸ਼ਲੇਸ਼ਣ',
+    icon: BarChart3,
+    category: 'Oversight',
+    color: 'from-purple-600 via-indigo-700 to-slate-950',
+    badge: 'Statutory Reports',
+    fullPageRoute: '/dashboard/accounts/reports',
+    description: 'Comprehensive financial reporting: Cash Flow, Trial Balance, Income & Expenditure, Balance Sheet, and Audit Statements.',
+    requiredAccountTypes: 'All Master Accounts & Historical Posted Journals',
+  },
+  {
+    id: '15',
+    sequence: '15',
+    title: 'Audit & Compliance',
+    subtitle: 'Audit Logs, Period Locks & Controls',
+    punjabi: 'ਆਡਿਟ ਅਤੇ ਨਿਯਮ ਪਾਲਣਾ',
+    icon: Lock,
+    category: 'Oversight',
+    color: 'from-amber-600 via-red-700 to-slate-950',
+    badge: 'Immutable Governance',
+    fullPageRoute: '/dashboard/auditor',
+    description: 'Closed period locking, transaction reversal tracking, Tally vs SGPC difference audit, and tamper-evident history.',
+    requiredAccountTypes: 'Audit Trail, Locked Periods, Difference Reports',
+  },
+];
+
+export function FinancialManagementCentre() {
+  const { toast } = useToast();
+  const { currentUserProfile, currentBranchId, branches = [] } = useData();
+
+  // Active slide selection
+  const [selectedSlideId, setSelectedSlideId] = useState<string>('01');
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Local live state
+  const [masterAccounts, setMasterAccounts] = useState<AccountHead[]>([]);
+  const [unifiedTransactions, setUnifiedTransactions] = useState<UnifiedFinancialTransaction[]>([]);
+  const [dayBookEntries, setDayBookEntries] = useState<any[]>([]);
+  const [journalVouchers, setJournalVouchers] = useState<any[]>([]);
+  const [tallyBatches, setTallyBatches] = useState<any[]>([]);
+  const [tallyDiffReport, setTallyDiffReport] = useState<any>(null);
+
+  // New Transaction Form State
+  const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
+  const [newTxDebitId, setNewTxDebitId] = useState('');
+  const [newTxCreditId, setNewTxCreditId] = useState('');
+  const [newTxAmount, setNewTxAmount] = useState('');
+  const [newTxNarration, setNewTxNarration] = useState('');
+  const [newTxModule, setNewTxModule] = useState<any>('fee_collection');
+  const [isSubmittingTx, setIsSubmittingTx] = useState(false);
+
+  // Status Dialog State
+  const [statusDialogAccount, setStatusDialogAccount] = useState<AccountHead | null>(null);
+  const [statusDialogNewStatus, setStatusDialogNewStatus] = useState<'Active' | 'Inactive' | 'Locked'>('Active');
+  const [statusDialogReason, setStatusDialogReason] = useState('');
+
+  // Reversal Dialog State
+  const [reversalTargetTx, setReversalTargetTx] = useState<UnifiedFinancialTransaction | null>(null);
+  const [reversalReason, setReversalReason] = useState('');
+  const [isReversing, setIsReversing] = useState(false);
+
+  // Reload all records
+  const refreshAllRecords = () => {
+    const accs = getAllMasterAccounts(currentBranchId || undefined);
+    setMasterAccounts(accs);
+    setUnifiedTransactions(getStoredUnifiedTransactions());
+    setDayBookEntries(getStoredDayBook());
+    setJournalVouchers(getStoredJournalVouchers());
+    setTallyBatches(getStoredTallyBatches());
+    setTallyDiffReport(generateTallyDifferenceReport(currentBranchId || undefined));
+  };
+
+  useEffect(() => {
+    refreshAllRecords();
+    const handleUpdate = () => refreshAllRecords();
+    window.addEventListener('sgpc:accounts-updated', handleUpdate);
+    window.addEventListener('sgpc:transactions-updated', handleUpdate);
+    window.addEventListener('sgpc:daybook-updated', handleUpdate);
+    return () => {
+      window.removeEventListener('sgpc:accounts-updated', handleUpdate);
+      window.removeEventListener('sgpc:transactions-updated', handleUpdate);
+      window.removeEventListener('sgpc:daybook-updated', handleUpdate);
+    };
+  }, [currentBranchId]);
+
+  // Selected slide details
+  const activeSlide = useMemo(() => {
+    return FINANCIAL_SLIDES.find((s) => s.id === selectedSlideId) || FINANCIAL_SLIDES[0];
+  }, [selectedSlideId]);
+
+  // Slide filtering
+  const visibleSlides = useMemo(() => {
+    return FINANCIAL_SLIDES.filter((s) => {
+      if (activeCategoryFilter !== 'ALL' && s.category !== activeCategoryFilter) return false;
+      if (searchQuery.trim()) {
+        const needle = searchQuery.toLowerCase();
+        return (
+          s.title.toLowerCase().includes(needle) ||
+          s.subtitle.toLowerCase().includes(needle) ||
+          s.punjabi.includes(needle) ||
+          s.sequence.includes(needle)
+        );
+      }
+      return true;
+    });
+  }, [activeCategoryFilter, searchQuery]);
+
+  // Relevant accounts for active slide
+  const slideAccounts = useMemo(() => {
+    switch (activeSlide.id) {
+      case '01': // Account Management
+        return masterAccounts;
+      case '02': // Budget Allocation
+        return getMasterExpenseLedgers(currentBranchId || undefined);
+      case '03': // Income Management
+        return getMasterIncomeLedgers(currentBranchId || undefined);
+      case '04': // Fee Collection
+        return [
+          ...getMasterBankAccounts(currentBranchId || undefined, 'Management Account'),
+          ...getMasterIncomeLedgers(currentBranchId || undefined),
+        ];
+      case '05': // Expense Management
+        return [
+          ...getMasterExpenseLedgers(currentBranchId || undefined),
+          ...getMasterBankAccounts(currentBranchId || undefined),
+          ...getMasterCashAccounts(currentBranchId || undefined),
+        ];
+      case '06': // Bill Management
+        return getMasterExpenseLedgers(currentBranchId || undefined);
+      case '07': // Advance Management
+        return [
+          ...getMasterAdvanceControlLedgers(currentBranchId || undefined),
+          ...getMasterBankAccounts(currentBranchId || undefined),
+        ];
+      case '08': // Purchase Management
+        return getMasterExpenseLedgers(currentBranchId || undefined);
+      case '09': // Salary Management
+        return [
+          ...getMasterSalaryPayableLedgers(currentBranchId || undefined),
+          ...getMasterBankAccounts(currentBranchId || undefined),
+        ];
+      case '10': // Bank & Cash Management
+        return [
+          ...getMasterBankAccounts(currentBranchId || undefined),
+          ...getMasterCashAccounts(currentBranchId || undefined),
+        ];
+      default:
+        return masterAccounts.slice(0, 10);
+    }
+  }, [activeSlide.id, masterAccounts, currentBranchId]);
+
+  // Relevant transactions for active slide
+  const slideTransactions = useMemo(() => {
+    return unifiedTransactions.filter((tx) => {
+      if (activeSlide.id === '03' && tx.sourceModule !== 'fee_collection') return true;
+      if (activeSlide.id === '04' && tx.sourceModule === 'fee_collection') return true;
+      if (activeSlide.id === '05' && tx.sourceModule === 'bill_payment') return true;
+      if (activeSlide.id === '07' && tx.sourceModule.includes('advance')) return true;
+      if (activeSlide.id === '09' && tx.sourceModule.includes('payroll')) return true;
+      if (activeSlide.id === '10' && tx.sourceModule.includes('bank')) return true;
+      if (activeSlide.id === '12' && tx.sourceModule === 'manual_journal') return true;
+      return true; // Default show all
+    });
+  }, [activeSlide.id, unifiedTransactions]);
+
+  // Handle Account Status Change
+  const handleConfirmStatusChange = () => {
+    if (!statusDialogAccount) return;
+    const res = setAccountStatus(
+      statusDialogAccount.id,
+      statusDialogNewStatus,
+      currentUserProfile?.name || 'Admin',
+      statusDialogReason || 'Status updated via Financial Control Centre'
+    );
+    if (res.success) {
+      toast({
+        title: 'Account Status Updated',
+        description: res.message,
+      });
+      refreshAllRecords();
+      setStatusDialogAccount(null);
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: res.message,
+      });
+    }
+  };
+
+  // Handle Recording New Unified Transaction
+  const handleRecordTransaction = async () => {
+    const amt = parseFloat(newTxAmount);
+    if (!amt || amt <= 0) {
+      toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Please enter a positive amount.' });
+      return;
+    }
+    if (!newTxDebitId || !newTxCreditId) {
+      toast({ variant: 'destructive', title: 'Missing Accounts', description: 'Please select both Debit and Credit accounts.' });
+      return;
+    }
+
+    setIsSubmittingTx(true);
+    try {
+      const res = await recordUnifiedTransaction({
+        branchId: currentBranchId || 'Main Campus',
+        transactionDate: new Date().toISOString().slice(0, 10),
+        amount: amt,
+        sourceModule: newTxModule,
+        narration: newTxNarration || `Financial entry via ${activeSlide.title}`,
+        debitAccountId: newTxDebitId,
+        creditAccountId: newTxCreditId,
+        user: currentUserProfile?.name || 'Accountant',
+      });
+
+      if (res.success) {
+        toast({
+          title: 'Transaction Posted 🟢',
+          description: res.message,
+        });
+        setIsRecordModalOpen(false);
+        setNewTxAmount('');
+        setNewTxNarration('');
+        refreshAllRecords();
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Transaction Blocked 🛑',
+          description: res.message,
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Posting Error',
+        description: err.message || 'Failed to post transaction.',
+      });
+    } finally {
+      setIsSubmittingTx(false);
+    }
+  };
+
+  // Handle Reversal
+  const handleExecuteReversal = async () => {
+    if (!reversalTargetTx) return;
+    setIsReversing(true);
+    try {
+      const res = await reverseUnifiedTransaction(
+        reversalTargetTx.transactionId,
+        reversalReason || 'Administrative audit correction',
+        currentUserProfile?.name || 'Auditor'
+      );
+      if (res.success) {
+        toast({
+          title: 'Transaction Reversed 🔄',
+          description: res.message,
+        });
+        setReversalTargetTx(null);
+        setReversalReason('');
+        refreshAllRecords();
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Reversal Denied',
+          description: res.message,
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Reversal Error',
+        description: err.message || 'Failed to reverse transaction.',
+      });
+    } finally {
+      setIsReversing(false);
+    }
+  };
+
+  const inr = (n: number) =>
+    `Rs. ${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  return (
+    <div className="space-y-6">
+      {/* 1. SLIDE NAVIGATION SEQUENCE CAROUSEL / GRID */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-600 text-white font-mono text-xs font-black">
+                15
+              </span>
+              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
+                Financial Management Slide Sequence (01 to 15)
+              </h2>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Click any slide to open its focused workspace. All slides share Account Management as the master source.
+            </p>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {['ALL', 'Masters', 'Transactions', 'Accounting', 'Oversight'].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setActiveCategoryFilter(cat)}
+                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${activeCategoryFilter === cat
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 15 Slides Ribbon Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+          {visibleSlides.map((slide) => {
+            const isSelected = slide.id === selectedSlideId;
+            const SlideIcon = slide.icon;
+            return (
+              <button
+                key={slide.id}
+                onClick={() => setSelectedSlideId(slide.id)}
+                className={`flex flex-col text-left p-3 rounded-2xl border transition-all text-xs relative overflow-hidden group ${isSelected
+                    ? 'border-orange-500 bg-orange-50/50 shadow-md ring-2 ring-orange-400/40'
+                    : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+              >
+                <div className="flex items-center justify-between w-full mb-1.5">
+                  <span className="font-mono font-black text-[11px] text-slate-400 group-hover:text-orange-600">
+                    {slide.sequence}
+                  </span>
+                  <div
+                    className={`h-6 w-6 rounded-lg flex items-center justify-center text-white bg-gradient-to-br ${slide.color} shadow-sm`}
+                  >
+                    <SlideIcon className="h-3.5 w-3.5" />
+                  </div>
+                </div>
+
+                <div className="font-black text-slate-900 truncate w-full text-xs" title={slide.title}>
+                  {slide.title}
+                </div>
+                <div className="text-[10px] text-muted-foreground truncate w-full mt-0.5 font-medium">
+                  {slide.subtitle}
+                </div>
+
+                {isSelected && (
+                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-orange-600" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. ACTIVE SLIDE WORKBENCH CARD */}
+      <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+        {/* Slide Header Banner */}
+        <div className={`p-6 bg-gradient-to-r ${activeSlide.color} text-white space-y-3`}>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white shadow-lg shrink-0">
+                <activeSlide.icon className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge className="bg-white/20 text-white border-none font-mono text-xs">
+                    SLIDE {activeSlide.sequence}
+                  </Badge>
+                  <Badge className="bg-amber-400 text-slate-950 font-black text-xs">
+                    {activeSlide.badge}
+                  </Badge>
+                </div>
+                <h2 className="text-xl md:text-2xl font-black tracking-tight">{activeSlide.title}</h2>
+                <p className="text-xs text-white/80">{activeSlide.punjabi} • {activeSlide.subtitle}</p>
+              </div>
+            </div>
+
+            {/* Slide Action Controls */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                onClick={() => {
+                  setNewTxModule(
+                    activeSlide.id === '04'
+                      ? 'fee_collection'
+                      : activeSlide.id === '07'
+                        ? 'advance_disbursement'
+                        : activeSlide.id === '09'
+                          ? 'payroll_disbursement'
+                          : 'bill_payment'
+                  );
+                  setIsRecordModalOpen(true);
+                }}
+                className="h-10 rounded-xl font-black text-xs uppercase bg-white text-slate-900 hover:bg-slate-100 shadow-md"
+              >
+                <Plus className="h-4 w-4 mr-1.5 text-orange-600" /> Record Entry
+              </Button>
+
+              <Link href={activeSlide.fullPageRoute}>
+                <Button
+                  variant="outline"
+                  className="h-10 rounded-xl font-black text-xs uppercase border-white/30 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open Full Slide
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-black/20 border border-white/10 text-xs text-white/90 flex items-center justify-between flex-wrap gap-2">
+            <span>
+              <strong>Slide Mandate:</strong> {activeSlide.description}
+            </span>
+            <span className="font-mono text-[11px] text-amber-300">
+              Required Account: {activeSlide.requiredAccountTypes}
+            </span>
+          </div>
+        </div>
+
+        {/* Slide Content Body */}
+        <CardContent className="p-6 space-y-6">
+          {/* A. CONTEXTUAL NAVIGATION PILLS */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+            <span className="font-black text-slate-400 uppercase text-[10px] shrink-0 mr-1">
+              Contextual Links:
+            </span>
+            <Link
+              href="/dashboard/banking?tab=accounts"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+            >
+              <Landmark className="h-3.5 w-3.5 text-blue-600" /> View Related Bank Entry
+            </Link>
+            <Link
+              href="/dashboard/accounts/reports"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+            >
+              <BarChart3 className="h-3.5 w-3.5 text-purple-600" /> View Master General Ledger
+            </Link>
+            <Link
+              href="/dashboard/bill-management"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+            >
+              <ClipboardCheck className="h-3.5 w-3.5 text-amber-600" /> View Originating Bill
+            </Link>
+            <Link
+              href="/dashboard/bills-approval"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-rose-600" /> View Approval History (₹5,000 Rule)
+            </Link>
+          </div>
+
+          {/* B. CONNECTED MASTER ACCOUNTS & LEDGERS SECTION */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black uppercase text-slate-900 tracking-tight flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-orange-600" />
+                  Connected Master Accounts & Ledger Identities ({slideAccounts.length})
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Retrieved directly from Account Management master database. No separate account lists allowed.
+                </p>
+              </div>
+              <Link href="/dashboard/accounts/chart-of-accounts">
+                <Button variant="ghost" size="sm" className="text-xs font-bold text-orange-600">
+                  Manage Chart of Accounts <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                </Button>
+              </Link>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+              <div className="max-h-[320px] overflow-y-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 text-slate-600 font-black uppercase text-[10px] border-b sticky top-0">
+                    <tr>
+                      <th className="p-3">Code / ID</th>
+                      <th className="p-3">Account Name & Master Group</th>
+                      <th className="p-3">Category</th>
+                      <th className="p-3">Tally Ledger Mapping</th>
+                      <th className="p-3 text-right">Current Balance</th>
+                      <th className="p-3 text-center">Status</th>
+                      <th className="p-3 text-right">Master Control</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {slideAccounts.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-6 text-center text-slate-400">
+                          No master accounts configured for this slide category.
+                        </td>
+                      </tr>
+                    ) : (
+                      slideAccounts.map((acc) => {
+                        const isInactive = acc.status === 'Inactive' || acc.isActive === false;
+                        const isLocked = acc.status === 'Locked';
+                        return (
+                          <tr key={acc.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="p-3 font-mono font-bold text-slate-800">
+                              {acc.code}
+                            </td>
+                            <td className="p-3">
+                              <p className="font-bold text-slate-900">{acc.name}</p>
+                              <p className="text-[10px] text-muted-foreground font-mono">
+                                {acc.accountGroup || acc.subCategory}
+                                {acc.bankAccountNumber ? ` • A/c ...${acc.bankAccountNumber.slice(-4)}` : ''}
+                              </p>
+                            </td>
+                            <td className="p-3">
+                              <Badge variant="outline" className="text-[10px] font-bold">
+                                {acc.category}
+                              </Badge>
+                            </td>
+                            <td className="p-3 font-mono text-[11px]">
+                              {acc.tallyLedgerName || acc.tallyLedgerId ? (
+                                <span className="text-emerald-700 font-bold">
+                                  ✓ {acc.tallyLedgerName || acc.tallyLedgerId}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 italic">Auto-Mappable</span>
+                              )}
+                            </td>
+                            <td className="p-3 text-right font-mono font-bold text-slate-900">
+                              {inr(acc.currentBalance)} ({acc.balanceType})
+                            </td>
+                            <td className="p-3 text-center">
+                              {isLocked ? (
+                                <Badge className="bg-amber-500 text-white font-mono text-[10px]">
+                                  🔒 Locked
+                                </Badge>
+                              ) : isInactive ? (
+                                <Badge variant="destructive" className="font-mono text-[10px]">
+                                  ⛔ Disabled
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-emerald-600 text-white font-mono text-[10px]">
+                                  Active
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="p-3 text-right">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setStatusDialogAccount(acc);
+                                  setStatusDialogNewStatus(isLocked ? 'Active' : isInactive ? 'Active' : 'Inactive');
+                                }}
+                                className="h-7 px-2.5 rounded-lg text-[10px] font-black uppercase"
+                              >
+                                {isInactive || isLocked ? <Unlock className="h-3 w-3 mr-1" /> : <Lock className="h-3 w-3 mr-1" />}
+                                Set Status
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* C. CONNECTED TRANSACTION REGISTER */}
+          <div className="space-y-3 pt-4 border-t">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black uppercase text-slate-900 tracking-tight flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-blue-600" />
+                  Unified Transaction Register & Audit History ({slideTransactions.length})
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  One Transaction, One Accounting Identity. Every entry carries permanent IDs and audit records.
+                </p>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={refreshAllRecords}
+                className="h-8 rounded-xl font-bold text-xs"
+              >
+                <RefreshCw className="h-3.5 w-3.5 mr-1 text-slate-600" /> Refresh
+              </Button>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+              <div className="max-h-[320px] overflow-y-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 text-slate-600 font-black uppercase text-[10px] border-b sticky top-0">
+                    <tr>
+                      <th className="p-3">Date / FY</th>
+                      <th className="p-3">Transaction ID</th>
+                      <th className="p-3">Source Module</th>
+                      <th className="p-3">Debit Account</th>
+                      <th className="p-3">Credit Account</th>
+                      <th className="p-3 text-right">Amount</th>
+                      <th className="p-3 text-center">Audit Status</th>
+                      <th className="p-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {slideTransactions.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="p-6 text-center text-slate-400">
+                          No transactions recorded yet in this slide module.
+                        </td>
+                      </tr>
+                    ) : (
+                      slideTransactions.map((tx) => (
+                        <tr
+                          key={tx.transactionId}
+                          className={`hover:bg-slate-50/80 transition-colors ${tx.isReversed ? 'bg-rose-50/40 text-slate-400 line-through' : ''
+                            }`}
+                        >
+                          <td className="p-3 whitespace-nowrap">
+                            <p className="font-bold text-slate-900">{tx.transactionDate}</p>
+                            <p className="text-[10px] text-muted-foreground">{tx.financialYear}</p>
+                          </td>
+                          <td className="p-3 font-mono font-bold text-slate-900">
+                            {tx.transactionId}
+                            {tx.reversalOfTransactionId && (
+                              <Badge className="ml-1 bg-purple-600 text-[9px]">Offset</Badge>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                              {tx.sourceModule}
+                            </Badge>
+                          </td>
+                          <td className="p-3 font-semibold text-slate-800">
+                            {tx.debitAccountName || tx.accountId}
+                          </td>
+                          <td className="p-3 font-semibold text-slate-800">
+                            {tx.creditAccountName || tx.ledgerId}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-900">
+                            {inr(tx.amount)}
+                          </td>
+                          <td className="p-3 text-center">
+                            {tx.isReversed ? (
+                              <Badge variant="destructive" className="text-[10px]">
+                                Reversed
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-emerald-600 text-white text-[10px]">
+                                {tx.approvalStatus}
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="p-3 text-right">
+                            {!tx.isReversed && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setReversalTargetTx(tx)}
+                                className="h-7 px-2 text-[10px] font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              >
+                                Reverse
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 3. RECORD TRANSACTION MODAL */}
+      <Dialog open={isRecordModalOpen} onOpenChange={setIsRecordModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black uppercase text-slate-900">
+              Record Financial Entry ({activeSlide.title})
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Every entry moves through the common double-entry accounting engine.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2 text-xs">
+            <div className="space-y-1.5">
+              <Label className="font-bold">Transaction Amount (INR)</Label>
+              <Input
+                type="number"
+                placeholder="e.g. 5000"
+                value={newTxAmount}
+                onChange={(e) => setNewTxAmount(e.target.value)}
+                className="h-10 rounded-xl font-bold"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="font-bold">Debit Master Account (Inflow / Expense / Asset)</Label>
+              <Select value={newTxDebitId} onValueChange={setNewTxDebitId}>
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                  <SelectValue placeholder="Select Debit Account" />
+                </SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {masterAccounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.code} - {a.name} ({a.category})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="font-bold">Credit Master Account (Outflow / Income / Liability)</Label>
+              <Select value={newTxCreditId} onValueChange={setNewTxCreditId}>
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                  <SelectValue placeholder="Select Credit Account" />
+                </SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {masterAccounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.code} - {a.name} ({a.category})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="font-bold">Narration & Particulars</Label>
+              <Input
+                placeholder="Purpose of transaction / Voucher narration"
+                value={newTxNarration}
+                onChange={(e) => setNewTxNarration(e.target.value)}
+                className="h-10 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="pt-4">
+            <Button
+              variant="outline"
+              onClick={() => setIsRecordModalOpen(false)}
+              className="rounded-xl font-bold text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleRecordTransaction}
+              disabled={isSubmittingTx}
+              className="rounded-xl font-bold text-xs bg-orange-600 hover:bg-orange-500 text-white"
+            >
+              Post to General Ledger
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 4. SET ACCOUNT STATUS DIALOG */}
+      <Dialog open={Boolean(statusDialogAccount)} onOpenChange={() => setStatusDialogAccount(null)}>
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black uppercase text-slate-900">
+              Master Account Control
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Modify account status for &quot;{statusDialogAccount?.name}&quot; ({statusDialogAccount?.code}).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2 text-xs">
+            <div className="space-y-1.5">
+              <Label className="font-bold">Account Status</Label>
+              <Select value={statusDialogNewStatus} onValueChange={(val: any) => setStatusDialogNewStatus(val)}>
+                <SelectTrigger className="h-10 rounded-xl font-bold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">🟢 Active (Permit Transactions)</SelectItem>
+                  <SelectItem value="Inactive">⛔ Disabled / Inactive (Block Transactions)</SelectItem>
+                  <SelectItem value="Locked">🔒 Locked (Audit Freeze)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="font-bold">Audit Justification / Reason</Label>
+              <Input
+                placeholder="Reason for status change"
+                value={statusDialogReason}
+                onChange={(e) => setStatusDialogReason(e.target.value)}
+                className="h-10 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="pt-4">
+            <Button variant="outline" onClick={() => setStatusDialogAccount(null)} className="rounded-xl font-bold text-xs">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmStatusChange}
+              className="rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white"
+            >
+              Update Status
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 5. TRANSACTION REVERSAL DIALOG */}
+      <Dialog open={Boolean(reversalTargetTx)} onOpenChange={() => setReversalTargetTx(null)}>
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black uppercase text-slate-900">
+              Execute Accounting Reversal
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Creates an immutable offset transaction. Original history for #{reversalTargetTx?.transactionId} is preserved.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2 text-xs">
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+              <p><strong>Amount:</strong> {inr(reversalTargetTx?.amount || 0)}</p>
+              <p><strong>Narration:</strong> {reversalTargetTx?.narration}</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="font-bold">Audit Reversal Justification (Required)</Label>
+              <Input
+                placeholder="Minimum 5 characters justification"
+                value={reversalReason}
+                onChange={(e) => setReversalReason(e.target.value)}
+                className="h-10 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="pt-4">
+            <Button variant="outline" onClick={() => setReversalTargetTx(null)} className="rounded-xl font-bold text-xs">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleExecuteReversal}
+              disabled={isReversing || reversalReason.trim().length < 5}
+              className="rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-500 text-white"
+            >
+              Confirm Reversal
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

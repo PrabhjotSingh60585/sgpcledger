@@ -52,6 +52,7 @@ import { useFirestore } from '@/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
 import { CoupiBankAccountsManager } from '@/components/fees/coupi-bank-accounts-manager';
+import { FinancialManagementCentre } from '@/components/finance-centre/financial-management-centre';
 
 export const dynamic = 'force-dynamic';
 
@@ -192,7 +193,7 @@ export default function AccountsHubPage() {
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const [selectedTag, setSelectedTag] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'account_overview' | 'overview' | 'audit' | 'tally_reconciliation' | 'modules'>('account_overview');
+  const [activeTab, setActiveTab] = useState<'financial_centre' | 'account_overview' | 'overview' | 'audit' | 'tally_reconciliation' | 'modules'>('financial_centre');
   const [journalStartDate, setJournalStartDate] = useState('');
   const [journalEndDate, setJournalEndDate] = useState('');
   const [journalSearch, setJournalSearch] = useState('');
@@ -618,7 +619,10 @@ export default function AccountsHubPage() {
       {/* 3. WORKSPACE TABS */}
       <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
-          <TabsList className="h-11 rounded-2xl bg-slate-100 p-1">
+          <TabsList className="h-11 rounded-2xl bg-slate-100 p-1 overflow-x-auto">
+            <TabsTrigger value="financial_centre" className="rounded-xl px-4 text-xs font-black data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm text-orange-700">
+              <Sparkles className="mr-1.5 h-3.5 w-3.5 text-orange-600" /> Financial Management Centre (15 Slides)
+            </TabsTrigger>
             <TabsTrigger value="account_overview" className="rounded-xl px-4 text-xs font-black data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm">
               <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Account Overview
             </TabsTrigger>
@@ -644,6 +648,11 @@ export default function AccountsHubPage() {
             </Badge>
           </div>
         </div>
+
+        {/* TAB 0: FINANCIAL MANAGEMENT CENTRE (15 INTEGRATED SLIDES) */}
+        <TabsContent value="financial_centre" className="space-y-6 focus:outline-none">
+          <FinancialManagementCentre />
+        </TabsContent>
 
         {/* TAB 1: ACCOUNT OVERVIEW */}
         <TabsContent value="account_overview" className="space-y-6 focus:outline-none">
