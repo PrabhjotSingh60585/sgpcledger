@@ -95,7 +95,7 @@ export async function GET(request: Request) {
         bankName: acc.bankName || 'Punjab & Sind Bank',
         accountNumber: acc.accountNumber || '',
         ifscCode: acc.ifscCode || '',
-        upiVpa: acc.upiVerificationStatus === 'verified' && acc.upiOwnershipStatus === 'name_matched' ? (acc.upiId || '') : '',
+        upiVpa: acc.upiVerificationStatus === 'verified' && acc.upiOwnershipStatus === 'name_matched' && acc.accountPurpose === 'Management Account' ? (acc.upiId || '') : '',
         isActive: acc.isActive !== false,
         testMode: false,
         autoGenerateReceipt: true,
