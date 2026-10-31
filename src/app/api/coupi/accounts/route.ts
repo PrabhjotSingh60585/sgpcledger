@@ -461,7 +461,7 @@ export async function POST(request: Request) {
       }
       if (cleanIfsc) accountUpdates.ifscCode = cleanIfsc;
       if (cleanBankName) accountUpdates.bankName = cleanBankName;
-      if (cleanPayeeName) accountUpdates.payeeName = cleanPayeeName;
+      if (cleanPayeeName) accountUpdates.accountHolderName = cleanPayeeName;
       if (accountData?.verifiedViaStatement) {
         accountUpdates.verifiedViaStatement = true;
         accountUpdates.verificationStatus = 'VERIFIED';
@@ -483,8 +483,24 @@ export async function POST(request: Request) {
 
       if (db) {
         const docRef = db.collection('coupi_receiving_accounts').doc(accountId);
+        const beforeSnap = await docRef.get();
+        const before = beforeSnap.exists ? beforeSnap.data() || {} : {};
+        const identityChanged = Boolean(
+          (cleanAcc && String(before.fullAccountNumber || before.accountNumber || '').replace(/\\s+/g, '') !== cleanAcc.replace(/\\s+/g, '')) ||
+          (cleanIfsc && String(before.ifscCode || '').toUpperCase() !== cleanIfsc) ||
+          (cleanPayeeName && String(before.accountHolderName || before.payeeName || '').trim().toLowerCase() !== cleanPayeeName.toLowerCase())
+        );
         const cleanUpdate: any = {
           ...accountUpdates,
+          ...(identityChanged ? {
+            upiId: null,
+            upiVerificationStatus: 'unverified',
+            upiOwnershipStatus: 'unverified',
+            upiVerificationReference: null,
+            upiVerifiedAt: null,
+            isActive: false,
+            isMerchantEnabled: false,
+          } : {}),
           updatedAt: new Date().toISOString(),
         };
         Object.keys(cleanUpdate).forEach(k => cleanUpdate[k] === undefined && delete cleanUpdate[k]);
