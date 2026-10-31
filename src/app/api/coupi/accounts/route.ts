@@ -220,6 +220,11 @@ export async function POST(request: Request) {
         }
       });
 
+      // Tally is authoritative for bank-ledger identity. Keep UPI and manually
+      // verified metadata on matching records, but retire stale Tally-sourced
+      // bank ledgers that no longer exist in the latest non-empty Tally master.
+      // Never touch manually-created bank accounts or another branch's records.
+      const incomingTallyIds = new Set<string>();
       const batch = db.batch();
       let syncedCount = 0;
       for (const ledger of tallyAccounts) {
@@ -228,6 +233,7 @@ export async function POST(request: Request) {
         const category = String(ledger?.category || '').trim().toLowerCase();
         const subCategory = String(ledger?.subCategory || '').trim().toLowerCase();
         if (!ledgerId || !ledgerName || category !== 'asset' || subCategory !== 'bank accounts') continue;
+        incomingTallyIds.add(ledgerId);
 
         const stableId = `tally_${createHash('sha256').update(`${branchIdentifier}:${ledgerId}`).digest('hex').slice(0, 32)}`;
         const prior = existingByTallyId.get(ledgerId);
@@ -260,8 +266,45 @@ export async function POST(request: Request) {
         }, { merge: true });
         syncedCount += 1;
       }
+
+      const staleTallyRefs = existingSnap.docs.filter((item) => {
+        const data = item.data();
+        return data.branchIdentifier === branchIdentifier &&
+          data.source === 'tally_chart_of_accounts' &&
+          Boolean(data.tallyAccountId) &&
+          !incomingTallyIds.has(String(data.tallyAccountId)) &&
+          data.isActive !== false;
+      }).map((item) => item.ref);
+
+      // Firestore batches are limited to 500 writes. Commit in safe chunks.
+      const writes = [
+        ...existingSnap.docs
+          .filter((item) => {
+            const data = item.data();
+            return data.tallyAccountId && data.branchIdentifier === branchIdentifier &&
+              incomingTallyIds.has(String(data.tallyAccountId));
+          })
+          .map((item) => item.ref),
+      ];
+      // Existing upserts above are already queued in the first batch. Commit it,
+      // then retire stale records in independent bounded batches.
       if (syncedCount) await batch.commit();
-      return NextResponse.json({ success: true, syncedCount });
+      for (let offset = 0; offset < staleTallyRefs.length; offset += 450) {
+        const staleBatch = db.batch();
+        staleTallyRefs.slice(offset, offset + 450).forEach((ref) => {
+          staleBatch.update(ref, {
+            isActive: false,
+            supersededByLatestTallySync: true,
+            tallySyncRetiredAt: new Date().toISOString(),
+          });
+        });
+        await staleBatch.commit();
+      }
+      return NextResponse.json({
+        success: true,
+        syncedCount,
+        retiredStaleTallyAccounts: staleTallyRefs.length,
+      });
     }
 
     // 1. CREATE ACCOUNT
