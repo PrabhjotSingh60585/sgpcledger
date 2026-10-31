@@ -21,6 +21,7 @@ import {
   ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, Trash2, History, ArrowRight
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
+import type { PosDevice } from '@/lib/pos-types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
 import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
 
@@ -89,6 +90,12 @@ export function OnlinePaymentPortal() {
   // Branch SGPC Gateway Setup State
   const [isBranchGatewaySetupOpen, setIsBranchGatewaySetupOpen] = useState(false);
   const [sgpcBranchConfig, setSgpcBranchConfig] = useState<any>(null);
+  const [posDevices, setPosDevices] = useState<PosDevice[]>([]);
+  const [posDeviceName, setPosDeviceName] = useState('');
+  const [posDeviceType, setPosDeviceType] = useState<PosDevice['type']>('billing-counter');
+  const [posApiKeyOnce, setPosApiKeyOnce] = useState('');
+  const [isLoadingPosDevices, setIsLoadingPosDevices] = useState(false);
+  const [isSavingPosDevice, setIsSavingPosDevice] = useState(false);
 
   // Selected student for payment link
   const [searchQuery, setSearchQuery] = useState('');
@@ -189,6 +196,68 @@ export function OnlinePaymentPortal() {
   useEffect(() => { 
     loadPayments(); 
   }, [loadPayments]);
+
+  const loadPosDevices = useCallback(async () => {
+    if (!branchId || !auth?.currentUser) return;
+    setIsLoadingPosDevices(true);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch(`/api/pos/management/devices?branchId=${encodeURIComponent(branchId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not load POS devices.');
+      setPosDevices(result.devices || []);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'POS setup unavailable', description: error.message || 'Could not load POS devices.' });
+    } finally {
+      setIsLoadingPosDevices(false);
+    }
+  }, [auth?.currentUser, branchId, toast]);
+
+  const savePosDevice = async () => {
+    if (!posDeviceName.trim() || !branchId || !auth?.currentUser) return;
+    setIsSavingPosDevice(true);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch('/api/pos/management/devices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name: posDeviceName.trim(), type: posDeviceType, branchId }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not register the POS device.');
+      setPosDeviceName('');
+      setPosApiKeyOnce(result.device.apiKey || '');
+      setPosDevices((current) => [
+        { ...result.device, apiKey: undefined },
+        ...current,
+      ]);
+      toast({ title: 'POS device registered', description: 'Copy and securely save its API key. It will only be shown now.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'POS setup failed', description: error.message || 'Could not register the device.' });
+    } finally {
+      setIsSavingPosDevice(false);
+    }
+  };
+
+  const updatePosDeviceStatus = async (device: PosDevice, status: PosDevice['status']) => {
+    if (!auth?.currentUser) return;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch('/api/pos/management/devices', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ deviceId: device.deviceId, status }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not update the device.');
+      setPosDevices((current) => current.map((item) => item.deviceId === device.deviceId ? { ...item, status } : item));
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Device update failed', description: error.message || 'Could not update the device.' });
+    }
+  };
 
   const saveRazorpayConfig = async () => {
     if (!razorpayKeyId.trim()) {
@@ -606,13 +675,14 @@ export function OnlinePaymentPortal() {
               </div>
             </CardHeader>
             <CardContent className="p-5">
-              <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} className="w-full">
-                <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
+              <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
+                <TabsList className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
                   <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
                     Branch Account
                   </TabsTrigger>
                   <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
+                  <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">POS Setup</TabsTrigger>
                 </TabsList>
 
                 {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
@@ -955,6 +1025,45 @@ export function OnlinePaymentPortal() {
                   >
                     {isSavingRazorpay ? 'Saving...' : '💾 Save Razorpay Keys'}
                   </Button>
+                </TabsContent>
+
+                <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white"><Smartphone className="h-4 w-4" /></div>
+                      <div>
+                        <p className="text-sm font-black text-slate-900">Point of Sale Devices</p>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">Register billing counters and kiosks for this branch. Each device API key is shown once; copy it to the POS terminal securely.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {posApiKeyOnce && (
+                    <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                      <p className="text-[10px] font-black uppercase text-amber-900">Copy this device API key now</p>
+                      <div className="flex gap-2">
+                        <Input readOnly value={posApiKeyOnce} className="h-9 min-w-0 rounded-lg bg-white font-mono text-[10px]" />
+                        <Button type="button" size="sm" variant="outline" className="h-9 shrink-0" onClick={async () => { await navigator.clipboard.writeText(posApiKeyOnce); toast({ title: 'API key copied' }); }}><Copy className="h-3.5 w-3.5" /></Button>
+                      </div>
+                      <Button type="button" variant="ghost" size="sm" className="h-7 px-1 text-[10px]" onClick={() => setPosApiKeyOnce('')}>I saved the key</Button>
+                    </div>
+                  )}
+
+                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3">
+                    <div className="space-y-1"><Label htmlFor="pos-device-name" className="text-[10px] font-black uppercase text-slate-500">Device name</Label><Input id="pos-device-name" value={posDeviceName} onChange={(event) => setPosDeviceName(event.target.value)} placeholder="Main Office Billing Counter" className="h-9 rounded-lg text-xs" /></div>
+                    <div className="space-y-1"><Label htmlFor="pos-device-type" className="text-[10px] font-black uppercase text-slate-500">Device type</Label><select id="pos-device-type" value={posDeviceType} onChange={(event) => setPosDeviceType(event.target.value as PosDevice['type'])} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="billing-counter">Billing counter</option><option value="kiosk">Self-service kiosk</option><option value="mobile">Mobile terminal</option></select></div>
+                    <Button type="button" onClick={savePosDevice} disabled={isSavingPosDevice || !posDeviceName.trim()} className="h-9 w-full rounded-lg bg-sky-700 text-xs font-black hover:bg-sky-600"><Smartphone className="mr-2 h-3.5 w-3.5" />{isSavingPosDevice ? 'Registering…' : 'Register POS Device'}</Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between"><p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Registered devices</p><Button type="button" variant="ghost" size="sm" onClick={loadPosDevices} disabled={isLoadingPosDevices} className="h-7 px-2 text-[10px]"><RefreshCw className={`mr-1 h-3 w-3 ${isLoadingPosDevices ? 'animate-spin' : ''}`} />Refresh</Button></div>
+                    {posDevices.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">{isLoadingPosDevices ? 'Loading devices…' : 'No POS devices registered for this branch.'}</p> : posDevices.map((device) => (
+                      <div key={device.deviceId} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                        <div className="min-w-0"><p className="truncate text-xs font-black text-slate-900">{device.name}</p><p className="mt-0.5 text-[10px] text-slate-500">{device.type.replace('-', ' ')} · {device.deviceId}</p></div>
+                        <Button type="button" size="sm" variant="outline" onClick={() => updatePosDeviceStatus(device, device.status === 'active' ? 'inactive' : 'active')} className={`h-7 shrink-0 rounded-lg px-2 text-[9px] font-black uppercase ${device.status === 'active' ? 'border-emerald-200 text-emerald-700' : 'border-slate-200 text-slate-500'}`}>{device.status === 'active' ? 'Active · Disable' : `${device.status} · Enable`}</Button>
+                      </div>
+                    ))}
+                  </div>
                 </TabsContent>
               </Tabs>
             </CardContent>

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { useUser } from '@/firebase/provider';
+import { useAuth, useUser } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
 import { ACCOUNTS_STORAGE_KEY, getPersistedAccounts, getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
@@ -19,7 +19,10 @@ interface CoupiBankAccountsManagerProps {
 
 export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerProps) {
   const { toast } = useToast();
-  const { user: authUser, isUserLoading: authLoading } = useUser();
+  const { user: providerUser, isUserLoading: authLoading } = useUser();
+  const auth = useAuth();
+  // The provider state can briefly lag Firebase Auth during session restoration.
+  const authUser = providerUser || auth.currentUser;
   const { currentUserProfile, currentUserRole, studentReceipts } = useData();
   const authReady = !authLoading;
   const effectiveBranchId = React.useMemo(() => {
@@ -30,6 +33,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       : branchId;
   }, [authUser?.uid, branchId, currentUserProfile?.branchCode, currentUserProfile?.branchId, currentUserProfile?.role, currentUserRole]);
   const [accounts, setAccounts] = React.useState<CoupiReceivingAccount[]>([]);
+  const [eligibleAccountIds, setEligibleAccountIds] = React.useState<Set<string>>(new Set());
   const [upiValues, setUpiValues] = React.useState<Record<string, string>>({});
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -51,11 +55,13 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   }, [authUser]);
 
   const loadData = React.useCallback(async () => {
+    if (!authReady) return;
     if (!authUser) {
       setLoadError('Please sign in to access bank accounts. Unauthorized: Authentication required.');
+      setIsLoading(false);
       return;
     }
-    if (!authReady || requestInFlightRef.current) return;
+    if (requestInFlightRef.current) return;
     requestInFlightRef.current = true;
     setIsLoading(true);
     setLoadError('');
@@ -94,7 +100,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not load Fee Hub accounts.');
 
-      const loadedAccounts: CoupiReceivingAccount[] = data.accounts || [];
+      const loadedAccounts: CoupiReceivingAccount[] = (data.accounts || []).filter((account: CoupiReceivingAccount & { source?: string }) =>
+        Boolean(account.tallyAccountId || account.source === 'tally_chart_of_accounts')
+      );
       // Resolve bank ledgers from accounting evidence, not only the optional
       // bankAccountId field on student_receipts. Tally-imported receipts commonly
       // exist as a two-sided bank-vs-fee ledger entry without that receipt link.
@@ -153,8 +161,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       const accountsWithFeeVouchers = loadedAccounts.filter((account) =>
         feeVoucherBankIds.has(account.id) || Boolean(account.tallyAccountId && feeVoucherBankIds.has(account.tallyAccountId))
       );
-      setAccounts(accountsWithFeeVouchers);
-      setUpiValues(Object.fromEntries(accountsWithFeeVouchers.map((account) => [account.id, account.upiId || ''])));
+      setAccounts(loadedAccounts);
+      setEligibleAccountIds(new Set(accountsWithFeeVouchers.map((account) => account.id)));
+      setUpiValues(Object.fromEntries(loadedAccounts.map((account) => [account.id, account.upiId || ''])));
     } catch (error: any) {
       setLoadError(error?.message || 'Unable to load Fee Hub bank accounts.');
       toast({ variant: 'destructive', title: 'Fee Hub account sync failed', description: error?.message || 'Unable to load accounts.' });
@@ -209,7 +218,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2 text-base"><Landmark className="h-4 w-4 text-emerald-600" /> Fee Collection Bank Accounts</CardTitle>
-            <CardDescription className="mt-1 text-xs">Bank ledgers sync from Tally. Fee-linked bank entries are identified from student receipts, Day Book and posted journal vouchers. Add or update only the UPI ID here.</CardDescription>
+            <CardDescription className="mt-1 text-xs">All active Tally bank ledgers are listed. Fee receipts, Day Book and posted journal vouchers are checked for fee activity; only matching banks can be set up for fee collection.</CardDescription>
           </div>
           <Button size="sm" variant="outline" onClick={() => void loadData()} disabled={isLoading} className="gap-2 rounded-xl">
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Sync Tally
@@ -222,28 +231,31 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><RefreshCw className="h-4 w-4 animate-spin" />Syncing Tally bank ledgers…</div>
         ) : accounts.length === 0 ? (
           <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            No matching fee-linked bank entries found. This list checks student receipt bank links and Tally/Day Book entries where a fee-named ledger is credited against a bank ledger.
+            No active Tally bank accounts found. Sync the Chart of Accounts from Tally, then refresh this list.
           </div>
         ) : accounts.map((account) => {
+          const isFeeEligible = eligibleAccountIds.has(account.id);
           const isDirty = (upiValues[account.id] || '') !== (account.upiId || '');
           return (
             <div key={account.id} className="grid gap-3 rounded-xl border p-3 md:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)_auto] md:items-center">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate text-sm font-bold">{account.payeeName}</p>
-                  {account.isActive && <Badge className="bg-emerald-600">Default fee account</Badge>}
+                  <Badge className={isFeeEligible ? 'bg-emerald-600' : 'bg-slate-500'}>{isFeeEligible ? (account.isActive ? 'Eligible · Default fee account' : 'Eligible for fee collection') : 'No fee entries found'}</Badge>
                   {account.tallyAccountCode && <Badge variant="outline">Tally {account.tallyAccountCode}</Badge>}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{account.bankName || 'Bank ledger'} · Tally balance: ₹{Number(account.ledgerBalance || 0).toLocaleString('en-IN')} {account.ledgerBalanceType || ''}</p>
               </div>
-              <label className="space-y-1 text-[11px] font-semibold text-muted-foreground">
-                UPI ID / VPA
-                <Input value={upiValues[account.id] || ''} onChange={(event) => setUpiValues((current) => ({ ...current, [account.id]: event.target.value }))} placeholder="school@bank" className="h-9 font-mono text-xs" />
-              </label>
-              <Button size="sm" onClick={() => void saveUpiId(account)} disabled={!isDirty || savingId === account.id} className="gap-2 rounded-xl">
-                {savingId === account.id ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                Save UPI ID
-              </Button>
+              {isFeeEligible ? <>
+                <label className="space-y-1 text-[11px] font-semibold text-muted-foreground">
+                  UPI ID / VPA
+                  <Input value={upiValues[account.id] || ''} onChange={(event) => setUpiValues((current) => ({ ...current, [account.id]: event.target.value }))} placeholder="school@bank" className="h-9 font-mono text-xs" />
+                </label>
+                <Button size="sm" onClick={() => void saveUpiId(account)} disabled={!isDirty || savingId === account.id} className="gap-2 rounded-xl">
+                  {savingId === account.id ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                  Save UPI ID
+                </Button>
+              </> : <p className="text-xs text-muted-foreground md:col-span-2">UPI setup unlocks when a fee collection entry is matched to this bank ledger.</p>}
             </div>
           );
         })}
