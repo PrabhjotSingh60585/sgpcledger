@@ -716,15 +716,6 @@ export function AppSidebar() {
           featureId: 'library',
         },
         {
-          href: '/dashboard/messaging',
-          label: isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਅਤੇ ਐੱਸ.ਐੱਮ.ਐੱਸ.' : 'SMS, Email & Messaging',
-          icon: Send,
-          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
-          roles: ['admin', 'branch'],
-          duty: 'canSendBroadcastMessages',
-          featureId: 'messaging',
-        },
-        {
           href: '/dashboard/dispatch',
           label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਡਾਕ' : 'Communication',
           icon: Send,
@@ -740,6 +731,15 @@ export function AppSidebar() {
           roles: ['admin', 'branch'],
         },
         { href: '/dashboard/feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' : 'Feedback & Grievance', icon: MessageSquare, color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-purple-800', featureId: 'feedback' },
+        {
+          href: '/dashboard/messaging',
+          label: isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਅਤੇ ਐੱਸ.ਐੱਮ.ਐੱਸ.' : 'SMS, Email & Messaging',
+          icon: Send,
+          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
+          roles: ['admin', 'branch'],
+          duty: 'canSendBroadcastMessages',
+          featureId: 'messaging',
+        },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
       ]
     },
