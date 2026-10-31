@@ -384,6 +384,20 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     });
   });
 
+  // A branch/FY with imported Tally Payment vouchers uses Tally as the
+  // authoritative expense source for that period. This prevents legacy SGPC
+  // expense forms from being added on top of the same real Tally expenditure.
+  // Branches/years without Tally coverage continue using their SGPC records.
+  const tallyPaymentCoverage = new Set<string>();
+  dayBookEntries.forEach(entry => {
+    if (!entry.id?.startsWith('tdb-')) return;
+    if (String(entry.voucherType || entry.type || '').toLowerCase() !== 'payment') return;
+    if (!entry.date || !(Number(entry.amount) > 0)) return;
+    if (branchId && entry.branchId && entry.branchId !== branchId) return;
+    const scope = entry.branchId || branchId || 'main';
+    tallyPaymentCoverage.add(`${scope}|${getFiscalYear(entry.date)}`);
+  });
+
   // =========================================================================
   // 1. INCOME: STUDENT FEE COLLECTIONS (StudentReceipt)
   // =========================================================================
@@ -593,6 +607,9 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     if (branchId && exp.branchId && exp.branchId !== branchId) return;
 
     const expDate = exp.date || new Date().toISOString().slice(0, 10);
+    const expenseScope = exp.branchId || branchId || 'main';
+    if (tallyPaymentCoverage.has(`${expenseScope}|${getFiscalYear(expDate)}`)) return;
+
     const amount = Number(exp.amount) || 0;
     if (amount <= 0) return;
 
