@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       const data = doc.data();
       const branchMatches = !branchId || data.branchIdentifier === branchId;
       const verified = data.upiVerificationStatus === 'verified' &&
-        data.upiOwnershipStatus === 'exact_account_match' &&
+        data.upiOwnershipStatus === 'name_matched' &&
         data.isMerchantEnabled === true &&
         data.isActive === true &&
         data.accountPurpose === 'Management Account' &&
