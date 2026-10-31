@@ -42,6 +42,15 @@ export interface FinancialTransaction {
   budgetHeadId?: string;
   budgetHeadName?: string;
   particulars: string;
+  /** Original narration imported from Tally; never overwrite or normalize this value. */
+  narration?: string;
+  /** Original Tally ledger names retained for bank and audit traceability. */
+  debitAccount?: string;
+  creditAccount?: string;
+  bankAccount?: string;
+  voucherType?: string;
+  voucherNumber?: string;
+  accountingSource?: 'TALLY' | 'SGPC_LEDGER';
   referenceNo: string;
   branchId: string;
   paymentMode: string;
@@ -742,8 +751,16 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     if (voucherType !== 'receipt' && voucherType !== 'payment') return;
 
     const isIncome = voucherType === 'receipt';
-    const particulars = entry.particulars || entry.voucherNumber || 'Tally voucher';
-    const accountHead = isIncome ? entry.creditAccount : entry.debitAccount;
+    // Preserve the source narration verbatim. Keep the bank ledger separately so
+    // reports can show both the human explanation and the exact account used.
+    const narration = String(entry.particulars || '').trim();
+    const debitAccount = String(entry.debitAccount || '').trim();
+    const creditAccount = String(entry.creditAccount || '').trim();
+    const bankAccount = [debitAccount, creditAccount].find(name =>
+      /bank|sbi|hdfc|pnb|icici|axis|canara|baroda|current|saving|treasury/i.test(name)
+    ) || '';
+    const particulars = narration || entry.voucherNumber || 'Tally voucher';
+    const accountHead = isIncome ? creditAccount : debitAccount;
     const matchedHead = matchTransactionToBudgetHead(
       undefined,
       accountHead || particulars,
@@ -762,7 +779,14 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       category: matchedHead.category,
       budgetHeadId: matchedHead.budgetHeadId,
       budgetHeadName: matchedHead.budgetHeadName,
-      particulars: `Tally ${entry.voucherType}: ${particulars}`,
+      particulars: bankAccount ? `${particulars} | Bank ledger: ${bankAccount}` : particulars,
+      narration,
+      debitAccount,
+      creditAccount,
+      bankAccount: bankAccount || undefined,
+      voucherType: entry.voucherType || entry.type || undefined,
+      voucherNumber: entry.voucherNumber || undefined,
+      accountingSource: 'TALLY',
       referenceNo: entry.voucherNumber || entry.chequeOrRefNo || entry.id,
       branchId: entry.branchId || branchId || 'main',
       paymentMode: entry.paymentMode || 'Bank',
