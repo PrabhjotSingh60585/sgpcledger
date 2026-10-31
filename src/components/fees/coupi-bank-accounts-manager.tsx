@@ -85,6 +85,11 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       : branchId;
   }, [authUser?.uid, branchId, currentUserProfile?.branchCode, currentUserProfile?.branchId, currentUserProfile?.role, currentUserRole]);
 
+  const canConfirmBankDetails = React.useMemo(() => {
+    const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    return ['admin', 'auditor', 'superadmin', 'super_admin', 'developer'].includes(role);
+  }, [currentUserProfile?.role, currentUserRole]);
+
   const [accounts, setAccounts] = React.useState<CoupiReceivingAccount[]>([]);
   const [feeActiveAccountIds, setFeeActiveAccountIds] = React.useState<Set<string>>(new Set());
   const [upiValues, setUpiValues] = React.useState<Record<string, string>>({});
@@ -610,16 +615,20 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                           Details Unconfirmed (A/C &amp; IFSC missing)
                         </span>
                       )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleOpenStatementDialog(account)}
-                        className="h-6 px-2 text-[11px] font-bold text-sky-700 hover:text-sky-800 hover:bg-sky-50 rounded-lg gap-1"
-                      >
-                        <Upload className="h-3 w-3" />
-                        {hasConfirmedDetails ? 'Re-confirm from Statement' : 'Upload Statement to Confirm'}
-                      </Button>
+                      {canConfirmBankDetails ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleOpenStatementDialog(account)}
+                          className="h-6 px-2 text-[11px] font-bold text-sky-700 hover:text-sky-800 hover:bg-sky-50 rounded-lg gap-1"
+                        >
+                          <Upload className="h-3 w-3" />
+                          {hasConfirmedDetails ? 'Re-confirm from Statement' : 'Upload Statement to Confirm'}
+                        </Button>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-amber-700">Bank identity locked · Auditor confirmation required</span>
+                      )}
                     </div>
                   </div>
 
