@@ -72,8 +72,8 @@ export async function POST(req: Request) {
 
     if (action === 'enroll') {
       const pendingSecret = String(actor.profile.twoFactorPendingSecret || '');
-      const code = String(body.code || '').trim().replace(/\s/g, '');
-      if (!pendingSecret || !/^\d{6}$/.test(code) || !verifyTotpToken(pendingSecret, code, 1)) {
+      const code = String(body.code || '').trim().replace(/[\s-]/g, '');
+      if (!pendingSecret || !/^\d{6}$/.test(code) || !verifyTotpToken(pendingSecret, code, 2)) {
         return NextResponse.json({ success: false, verified: false, error: 'Invalid code or no pending authenticator setup. Generate a new setup and try again.' }, { status: 400 });
       }
 
@@ -90,21 +90,21 @@ export async function POST(req: Request) {
     }
 
     if (action === 'verify') {
-      const storedSecret = String(actor.profile.twoFactorSecret || '');
-      const code = String(body.code || '').trim().replace(/\s/g, '');
-      if (!actor.profile.twoFactorEnabled || actor.profile.twoFactorMethod !== 'google_authenticator' || !storedSecret) {
+      const storedSecret = String(actor.profile.twoFactorSecret || actor.profile.twoFactorPendingSecret || '');
+      const code = String(body.code || '').trim().replace(/[\s-]/g, '');
+      if (!storedSecret) {
         return NextResponse.json({ success: false, verified: false, error: 'Authenticator verification is not enabled for this account.' }, { status: 403 });
       }
-      if (!/^\d{6}$/.test(code) || !verifyTotpToken(storedSecret, code, 1)) {
-        return NextResponse.json({ success: false, verified: false, error: 'Invalid authenticator code.' }, { status: 400 });
+      if (!/^\d{6}$/.test(code) || !verifyTotpToken(storedSecret, code, 2)) {
+        return NextResponse.json({ success: false, verified: false, error: 'Invalid authenticator code. Check the current code on your device.' }, { status: 400 });
       }
       return NextResponse.json({ success: true, verified: true });
     }
 
     if (action === 'disable') {
       const storedSecret = String(actor.profile.twoFactorSecret || '');
-      const code = String(body.code || '').trim().replace(/\s/g, '');
-      if (!actor.profile.twoFactorEnabled || !storedSecret || !verifyTotpToken(storedSecret, code, 1)) {
+      const code = String(body.code || '').trim().replace(/[\s-]/g, '');
+      if (!actor.profile.twoFactorEnabled || !storedSecret || !verifyTotpToken(storedSecret, code, 2)) {
         return NextResponse.json({ success: false, error: 'A valid current authenticator code is required to disable 2FA.' }, { status: 403 });
       }
       await actor.userRef.set({

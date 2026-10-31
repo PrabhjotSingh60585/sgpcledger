@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@/firebase';
 import { clearActiveOfflineSession, getActiveOfflineSession } from '@/lib/offline-auth';
+import { clearSession2FaVerified } from '@/lib/two-factor-session';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -17,8 +18,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Clock, ShieldAlert, LogOut, Sparkles } from 'lucide-react';
 
-const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes (900 seconds)
-const WARNING_THRESHOLD_SECONDS = 30; // Show warning when 30 seconds remaining
+// Extended to full working day (12 hours) so accountants/bursars are never kicked out mid-work
+const INACTIVITY_TIMEOUT_MS = 12 * 60 * 60 * 1000; // 12 hours (43,200,000 ms)
+const WARNING_THRESHOLD_SECONDS = 60; // Show warning when 60 seconds remain
 
 export function InactivityGuard() {
   const { user } = useUser();
@@ -26,7 +28,7 @@ export function InactivityGuard() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [remainingSeconds, setRemainingSeconds] = React.useState<number>(900);
+  const [remainingSeconds, setRemainingSeconds] = React.useState<number>(WARNING_THRESHOLD_SECONDS);
   const [showWarning, setShowWarning] = React.useState<boolean>(false);
   const lastActivityRef = React.useRef<number>(Date.now());
   const isLoggingOutRef = React.useRef<boolean>(false);
@@ -34,7 +36,7 @@ export function InactivityGuard() {
   // Reset the inactivity timer upon any user interaction
   const resetTimer = React.useCallback(() => {
     lastActivityRef.current = Date.now();
-    setRemainingSeconds(900);
+    setRemainingSeconds(WARNING_THRESHOLD_SECONDS);
     setShowWarning(false);
   }, []);
 
@@ -51,6 +53,7 @@ export function InactivityGuard() {
     } catch (_) {}
 
     clearActiveOfflineSession();
+    clearSession2FaVerified();
 
     if (typeof window !== 'undefined') {
       try {
@@ -60,8 +63,8 @@ export function InactivityGuard() {
 
     toast({
       variant: 'destructive',
-      title: 'Session Expired (Inactivity)',
-      description: 'You have been automatically logged out due to 15 minutes of inactivity.',
+      title: 'Session Expired',
+      description: 'You have been logged out after an extended period of inactivity.',
     });
 
     router.push('/login?reason=inactivity');
@@ -70,7 +73,7 @@ export function InactivityGuard() {
   const offlineSession = typeof window !== 'undefined' ? getActiveOfflineSession() : null;
   const isSessionActive = Boolean(user || offlineSession);
 
-  // Track global user interactions
+  // Track global user interactions & tab focus/visibility
   React.useEffect(() => {
     if (!isSessionActive) return;
 
@@ -93,14 +96,39 @@ export function InactivityGuard() {
       window.addEventListener(event, handleUserActivity, { passive: true });
     });
 
+    // Window focus and visibility changes keep session alive when user returns to tab
+    const handleFocus = () => {
+      lastActivityRef.current = Date.now();
+      if (showWarning) setShowWarning(false);
+    };
+
+    window.addEventListener('focus', handleFocus);
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        lastActivityRef.current = Date.now();
+        if (showWarning) setShowWarning(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Keep-alive heartbeat: periodically refresh lastActivity as long as browser tab remains open & visible
+    const heartbeat = setInterval(() => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        lastActivityRef.current = Date.now();
+      }
+    }, 60 * 1000);
+
     return () => {
       events.forEach((event) => {
         window.removeEventListener(event, handleUserActivity);
       });
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearInterval(heartbeat);
     };
   }, [isSessionActive, showWarning]);
 
-  // Second-by-second countdown check (15 minute timeout)
+  // Periodic inactivity check
   React.useEffect(() => {
     if (!isSessionActive) return;
 
@@ -142,12 +170,12 @@ export function InactivityGuard() {
                 Security Timeout
               </Badge>
               <DialogTitle className="text-lg font-black uppercase tracking-tight text-white mt-1">
-                Inactivity Warning
+                Extended Inactivity Warning
               </DialogTitle>
             </div>
           </div>
           <DialogDescription className="text-xs font-medium text-amber-100 mt-2">
-            No activity detected. To protect institutional ledger data, your session will expire shortly.
+            No active interaction detected for 12 hours. Click 'Stay Logged In' to continue your work without interruption.
           </DialogDescription>
         </div>
 
@@ -157,7 +185,7 @@ export function InactivityGuard() {
               {remainingSeconds}s
             </div>
             <p className="text-xs font-semibold text-muted-foreground mt-1">
-              seconds until automatic logout
+              seconds until automatic session expiration
             </p>
           </div>
 

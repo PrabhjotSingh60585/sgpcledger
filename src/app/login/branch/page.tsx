@@ -1,3 +1,4 @@
+import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -69,7 +70,17 @@ export default function BranchLoginPage() {
           if (snap.exists()) {
             const role = snap.data()?.role;
             if (role === 'branch') {
-              router.push('/dashboard');
+            if (snap.data()?.twoFactorEnabled && !isSession2FaVerified(user.uid, user.email || snap.data()?.email)) {
+              setTwoFactorConfig({
+                email: user.email || snap.data()?.email,
+                method: snap.data()?.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+                totpSecret: snap.data()?.twoFactorSecret,
+              });
+              setIsTwoFactorPending(true);
+              setIsTwoFactorOpen(true);
+              return;
+            }
+            router.push('/dashboard');
             } else {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This account is not a Branch account. Please use the correct login portal.' });

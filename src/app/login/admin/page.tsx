@@ -1,3 +1,4 @@
+import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -51,7 +52,17 @@ export default function AdminLoginPage() {
           if (snap.exists()) {
             const role = snap.data()?.role;
             if (role === 'admin') {
-              router.push('/dashboard/auditor');
+            if (snap.data()?.twoFactorEnabled && !isSession2FaVerified(user.uid, user.email || snap.data()?.email)) {
+              setTwoFactorConfig({
+                email: user.email || snap.data()?.email,
+                method: snap.data()?.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+                totpSecret: snap.data()?.twoFactorSecret,
+              });
+              setIsTwoFactorPending(true);
+              setIsTwoFactorOpen(true);
+              return;
+            }
+            router.push('/dashboard/auditor');
             } else {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This account is not an Admin account. Please use the correct login portal.' });
@@ -380,7 +391,7 @@ export default function AdminLoginPage() {
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog open={isTwoFactorOpen} onOpenChange={setIsTwoFactorOpen} config={twoFactorConfig}
-          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard/auditor'); }}
+          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setSession2FaVerified(user?.uid, twoFactorConfig?.email); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard/auditor'); }}
           onCancel={() => { setIsTwoFactorPending(false); setIsTwoFactorOpen(false); auth?.signOut(); }}
         />
       )}

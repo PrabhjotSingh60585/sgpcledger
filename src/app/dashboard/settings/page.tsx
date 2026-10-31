@@ -202,67 +202,6 @@ function BranchExecutiveOverrideCard() {
   const db = useFirestore();
   const auth = useAuth();
   const { toast } = useToast();
-  const [totpSetup, setTotpSetup] = React.useState<{ qrCodeUrl: string; formattedSecret: string } | null>(null);
-  const [totpCode, setTotpCode] = React.useState('');
-  const [totpBusy, setTotpBusy] = React.useState(false);
-  const is2FAEnabled = currentUserProfile?.twoFactorEnabled ?? false;
-
-  const callTotpApi = async (action: 'generate' | 'enroll' | 'disable', code?: string) => {
-    const currentUser = auth.currentUser;
-    if (!currentUser) throw new Error('Please sign in again before changing authenticator settings.');
-    const token = await currentUser.getIdToken(true);
-    const response = await fetch('/api/auth/2fa/totp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ action, email: currentUser.email, code }),
-    });
-    const result = await response.json();
-    if (!response.ok || !result.success) throw new Error(result.error || 'Authenticator request failed.');
-    return result;
-  };
-
-  const handleGenerateTotp = async () => {
-    setTotpBusy(true);
-    try {
-      const result = await callTotpApi('generate');
-      setTotpSetup({ qrCodeUrl: result.qrCodeUrl, formattedSecret: result.formattedSecret });
-      setTotpCode('');
-      toast({ title: 'Authenticator setup ready', description: 'Scan the QR code in your authenticator app, then enter its current six-digit code.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Setup failed', description: error.message || 'Could not create authenticator setup.' });
-    } finally {
-      setTotpBusy(false);
-    }
-  };
-
-  const handleEnrollTotp = async () => {
-    setTotpBusy(true);
-    try {
-      await callTotpApi('enroll', totpCode);
-      setTotpSetup(null);
-      setTotpCode('');
-      toast({ title: 'Authenticator enabled', description: 'Google Authenticator is now enabled for this account.' });
-      window.location.reload();
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Verification failed', description: error.message || 'Enter the current six-digit authenticator code.' });
-    } finally {
-      setTotpBusy(false);
-    }
-  };
-
-  const handleDisableTotp = async () => {
-    setTotpBusy(true);
-    try {
-      await callTotpApi('disable', totpCode);
-      setTotpCode('');
-      toast({ title: 'Authenticator disabled', description: 'Authenticator protection has been disabled after code verification.' });
-      window.location.reload();
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Could not disable authenticator', description: error.message || 'Enter a valid current code.' });
-    } finally {
-      setTotpBusy(false);
-    }
-  };
 
   const [allowBranchOverride, setAllowBranchOverride] = React.useState<boolean>(true);
   const [notifyHrOnOverride, setNotifyHrOnOverride] = React.useState<boolean>(true);
@@ -413,52 +352,6 @@ function BranchExecutiveOverrideCard() {
         </div>
       </CardHeader>
       <CardContent className="p-8 space-y-6">
-        <div className="rounded-2xl border border-primary/20 bg-white/70 dark:bg-slate-900/50 p-5 space-y-4">
-          <div>
-            <h3 className="font-black text-sm">Google Authenticator</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Enroll an authenticator app with a QR code. Enrollment is not complete until a valid six-digit code is verified by the server.</p>
-          </div>
-          {totpSetup && (
-            <div className="flex flex-col sm:flex-row gap-4 items-start">
-              <img src={totpSetup.qrCodeUrl} alt="Google Authenticator enrollment QR code" width={180} height={180} className="rounded-xl border bg-white p-2" />
-              <div className="space-y-2 min-w-0">
-                <p className="text-xs font-bold">If you cannot scan the QR code, enter this setup key manually:</p>
-                <p className="font-mono text-sm break-all select-all">{totpSetup.formattedSecret}</p>
-                <p className="text-[11px] text-muted-foreground">Keep this key private. Do not share it with anyone.</p>
-              </div>
-            </div>
-          )}
-          <div className="flex flex-col sm:flex-row gap-2">
-            {(totpSetup || (currentUserProfile?.twoFactorMethod === 'google_authenticator' && is2FAEnabled)) && (
-              <Input
-                value={totpCode}
-                onChange={(event) => setTotpCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
-                placeholder="Enter the current 6-digit app code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                className="sm:max-w-xs"
-                aria-label="Six-digit authenticator verification code"
-              />
-            )}
-            {totpSetup ? (
-              <Button type="button" onClick={handleEnrollTotp} disabled={totpBusy || totpCode.length !== 6}>
-                {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
-                Verify & Enable
-              </Button>
-            ) : currentUserProfile?.twoFactorMethod === 'google_authenticator' && is2FAEnabled ? (
-              <Button type="button" variant="destructive" onClick={handleDisableTotp} disabled={totpBusy || totpCode.length !== 6}>
-                {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
-                Verify & Disable
-              </Button>
-            ) : (
-              <Button type="button" onClick={handleGenerateTotp} disabled={totpBusy}>
-                {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Smartphone className="h-4 w-4 mr-2" />}
-                Set Up Authenticator
-              </Button>
-            )}
-          </div>
-        </div>
         {/* Policy Explainer */}
         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-2">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-300">
@@ -1006,42 +899,179 @@ export default function SettingsPage() {
 function TwoFactorSecurityCard() {
   const { currentUserProfile, updateUserProfile } = useData();
   const db = useFirestore();
+  const auth = useAuth();
   const { toast } = useToast();
-  
+
   const is2FAEnabled = currentUserProfile?.twoFactorEnabled ?? false;
+  const currentMethod = currentUserProfile?.twoFactorMethod || (currentUserProfile?.twoFactorSecret ? 'google_authenticator' : 'gmail_otp');
+
+  const [activeTab, setActiveTab] = React.useState<'authenticator' | 'gmail'>(
+    currentUserProfile?.twoFactorMethod === 'gmail_otp' ? 'gmail' : 'authenticator'
+  );
+
+  // Google Authenticator state
+  const [totpSetup, setTotpSetup] = React.useState<{ qrCodeUrl: string; formattedSecret: string } | null>(null);
+  const [totpCode, setTotpCode] = React.useState('');
+  const [totpBusy, setTotpBusy] = React.useState(false);
+  const [testTotpCode, setTestTotpCode] = React.useState('');
+  const [testTotpResult, setTestTotpResult] = React.useState<{ success: boolean; message: string } | null>(null);
+  const [disableTotpCode, setDisableTotpCode] = React.useState('');
+  const [copiedSecret, setCopiedSecret] = React.useState(false);
+
+  // Gmail OTP state
   const [isUpdating, setIsUpdating] = React.useState(false);
   const [isTestingOtp, setIsTestingOtp] = React.useState(false);
   const [testFeedback, setTestFeedback] = React.useState<{ success: boolean; message: string } | null>(null);
 
   const targetEmail = currentUserProfile?.email || 'babaajapalsingh@gmail.com';
 
+  const callTotpApi = async (action: 'generate' | 'enroll' | 'disable' | 'verify', code?: string) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error('Please sign in again before changing authenticator settings.');
+    const token = await currentUser.getIdToken(true);
+    const response = await fetch('/api/auth/2fa/totp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, email: currentUser.email, code }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'Authenticator request failed.');
+    return result;
+  };
+
+  const handleGenerateTotp = async () => {
+    setTotpBusy(true);
+    setTestTotpResult(null);
+    try {
+      const result = await callTotpApi('generate');
+      setTotpSetup({ qrCodeUrl: result.qrCodeUrl, formattedSecret: result.formattedSecret });
+      setTotpCode('');
+      toast({
+        title: 'Google Authenticator Setup Ready',
+        description: 'Scan the QR code in Google Authenticator or enter the manual secret key, then enter the current 6-digit code.',
+      });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Setup Failed', description: error.message || 'Could not generate authenticator setup.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleEnrollTotp = async () => {
+    setTotpBusy(true);
+    setTestTotpResult(null);
+    try {
+      await callTotpApi('enroll', totpCode);
+      setTotpSetup(null);
+      setTotpCode('');
+      toast({
+        title: 'Google Authenticator Activated ✅',
+        description: 'Google Authenticator is now active. You will be prompted for your 6-digit code on every login session.',
+      });
+      window.location.reload();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: error.message || 'Enter the current six-digit authenticator code.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleTestTotp = async () => {
+    setTotpBusy(true);
+    setTestTotpResult(null);
+    try {
+      await callTotpApi('verify', testTotpCode);
+      setTestTotpResult({
+        success: true,
+        message: 'Google Authenticator code verified successfully! Your clock is synchronized and verification will never fail on login.',
+      });
+      toast({ title: 'Verification Succeeded ✅', description: 'The 6-digit code matched perfectly.' });
+    } catch (error: any) {
+      setTestTotpResult({
+        success: false,
+        message: error.message || 'Code failed. Please check the current 6-digit code in your app.',
+      });
+      toast({ variant: 'destructive', title: 'Code Mismatch', description: error.message || 'Invalid code.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleDisableTotp = async () => {
+    setTotpBusy(true);
+    try {
+      await callTotpApi('disable', disableTotpCode);
+      setDisableTotpCode('');
+      toast({ title: 'Authenticator Disabled', description: 'Google Authenticator protection has been deactivated.' });
+      window.location.reload();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Could Not Disable', description: error.message || 'Enter a valid current 6-digit code.' });
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
   const handleToggle2FA = async (enabled: boolean) => {
     if (!enabled && currentUserProfile?.twoFactorMethod === 'google_authenticator') {
       toast({
         variant: 'destructive',
-        title: 'Authenticator verification required',
-        description: 'Enter a valid current authenticator code in the Google Authenticator section to disable this method.',
+        title: 'Authenticator Code Required',
+        description: 'Enter your 6-digit Google Authenticator code below to confirm deactivating 2-Step Verification.',
       });
+      return;
+    }
+
+    setIsUpdating(true);
+    try {
+      await updateUserProfile({
+        twoFactorEnabled: enabled,
+        twoFactorMethod: enabled ? (currentUserProfile?.twoFactorMethod || 'google_authenticator') : undefined,
+      });
+      toast({
+        title: enabled ? '2-Step Verification Activated 🟢' : '2-Step Verification Deactivated',
+        description: enabled
+          ? 'Logins will now strictly require a 2FA verification code on every session.'
+          : '2-Step Verification is turned off.',
+      });
+    } catch {
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update 2-Step Verification settings.' });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleSwitchToGmailOtp = async () => {
+    setIsUpdating(true);
+    try {
+      await updateUserProfile({
+        twoFactorEnabled: true,
+        twoFactorMethod: 'gmail_otp',
+      });
+      setActiveTab('gmail');
+      toast({ title: 'Switched to Institutional Gmail OTP', description: 'Logins will dispatch a 6-digit code to your registered Gmail address.' });
+    } catch {
+      toast({ variant: 'destructive', title: 'Method Switch Failed', description: 'Could not update 2FA method.' });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleSwitchToGoogleAuth = async () => {
+    if (!currentUserProfile?.twoFactorSecret) {
+      setActiveTab('authenticator');
+      handleGenerateTotp();
       return;
     }
     setIsUpdating(true);
     try {
       await updateUserProfile({
-        twoFactorEnabled: enabled,
-        twoFactorMethod: 'gmail_otp',
+        twoFactorEnabled: true,
+        twoFactorMethod: 'google_authenticator',
       });
-      toast({
-        title: enabled ? '2-Step Verification Activated 🟢' : '2-Step Verification Deactivated',
-        description: enabled
-          ? 'Logins will now require a 6-digit security code sent to your registered Gmail address.'
-          : '2-Step Verification has been disabled for your account. You can now log in directly with your password.',
-      });
+      setActiveTab('authenticator');
+      toast({ title: 'Switched to Google Authenticator', description: 'Logins will verify with Google Authenticator on your phone.' });
     } catch {
-      toast({
-        variant: 'destructive',
-        title: 'Update Failed',
-        description: 'Could not update 2-Step Verification settings.',
-      });
+      toast({ variant: 'destructive', title: 'Method Switch Failed', description: 'Could not update 2FA method.' });
     } finally {
       setIsUpdating(false);
     }
@@ -1052,18 +1082,16 @@ function TwoFactorSecurityCard() {
     setTestFeedback(null);
     try {
       let res: any = null;
-
       try {
         res = await fetch('/api/auth/otp_fallback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'send_2fa_otp', email: targetEmail, isTest: true }),
-        }).then(r => r.json());
+        }).then((r) => r.json());
       } catch (apiErr: any) {
         res = { success: false, error: apiErr?.message };
       }
 
-      // Sanitize internal Next.js Server Action error messages
       let errMessage = res?.error || 'Failed to dispatch via Google SMTP. Please verify your Google App Password.';
       if (errMessage.includes('Server Components render') || errMessage.includes('digest property')) {
         errMessage = 'Google SMTP connection timed out. Please verify your 16-character Google App Password in Settings.';
@@ -1091,58 +1119,56 @@ function TwoFactorSecurityCard() {
       }
     } catch (err: any) {
       let msg = err?.message || 'Error occurred while contacting Google SMTP gateway.';
-      if (msg.includes('Server Components render') || msg.includes('digest property')) {
-        msg = 'Google SMTP connection timed out. Please verify your 16-character Google App Password in Settings.';
-      }
-      setTestFeedback({
-        success: false,
-        message: msg,
-      });
-      toast({
-        variant: 'destructive',
-        title: 'Dispatch Error',
-        description: msg,
-      });
+      setTestFeedback({ success: false, message: msg });
+      toast({ variant: 'destructive', title: 'Dispatch Error', description: msg });
     } finally {
       setIsTestingOtp(false);
     }
   };
 
+  const handleCopySecret = (secret: string) => {
+    navigator.clipboard.writeText(secret.replace(/\s/g, ''));
+    setCopiedSecret(true);
+    toast({ title: 'Secret Key Copied', description: 'Setup key copied to clipboard.' });
+    setTimeout(() => setCopiedSecret(false), 2500);
+  };
+
+  const isGoogleAuthActive = is2FAEnabled && currentUserProfile?.twoFactorMethod === 'google_authenticator';
+  const isGmailOtpActive = is2FAEnabled && currentUserProfile?.twoFactorMethod === 'gmail_otp';
+
   return (
-    <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-      <CardHeader className="bg-primary/5 py-6 px-8 border-b flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md text-slate-900 dark:text-slate-100">
+      <CardHeader className="bg-gradient-to-r from-amber-500/10 via-primary/5 to-transparent py-6 px-8 border-b flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className={cn(
-            "h-10 w-10 rounded-2xl flex items-center justify-center shadow-sm transition-colors",
-            is2FAEnabled ? "bg-emerald-500/10 text-emerald-600" : "bg-slate-200 text-slate-500"
+            "h-11 w-11 rounded-2xl flex items-center justify-center shadow-sm transition-colors",
+            is2FAEnabled ? "bg-emerald-500/15 text-emerald-600 border border-emerald-500/30" : "bg-slate-200 text-slate-500"
           )}>
-            <ShieldCheck className="h-5 w-5" />
+            <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <CardTitle className="text-xl font-black">2-Step Verification (2FA)</CardTitle>
+              <CardTitle className="text-xl font-black">Two-Factor Authentication (2FA) Security Hub</CardTitle>
               {is2FAEnabled ? (
-                <Badge variant="default" className="text-[9px] font-black uppercase px-2 py-0.5 bg-emerald-500 text-white">
-                  Enabled
+                <Badge variant="default" className="text-[9px] font-black uppercase px-2.5 py-0.5 bg-emerald-600 text-white shadow-sm">
+                  {isGoogleAuthActive ? 'Google Authenticator Active' : 'Gmail OTP Active'}
                 </Badge>
               ) : (
-                <Badge variant="outline" className="text-[9px] font-black uppercase px-2 py-0.5 text-slate-500 border-slate-300">
-                  Disabled
+                <Badge variant="outline" className="text-[9px] font-black uppercase px-2.5 py-0.5 text-slate-500 border-slate-300">
+                  Protection Off
                 </Badge>
               )}
             </div>
-            <CardDescription className="text-xs font-medium text-muted-foreground">
-              {is2FAEnabled
-                ? 'Your account is protected. Every login requires a 6-digit OTP code sent to your registered Gmail.'
-                : '2-Step verification is currently turned off. You can log in directly with your password.'}
+            <CardDescription className="text-xs font-medium text-muted-foreground mt-0.5">
+              Unified configuration center for Google Authenticator and Institutional Gmail OTP.
             </CardDescription>
           </div>
         </div>
 
         {/* Master ON/OFF Switch */}
-        <div className="flex items-center gap-3 bg-white dark:bg-slate-800 py-2 px-4 rounded-2xl border shadow-sm shrink-0">
+        <div className="flex items-center gap-3 bg-white dark:bg-slate-800 py-2.5 px-4 rounded-2xl border shadow-sm shrink-0">
           <Label htmlFor="2fa-master-toggle" className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 cursor-pointer">
-            {is2FAEnabled ? '2FA Enabled' : '2FA Disabled'}
+            {is2FAEnabled ? '2FA Active' : '2FA Disabled'}
           </Label>
           <Switch
             id="2fa-master-toggle"
@@ -1152,94 +1178,305 @@ function TwoFactorSecurityCard() {
           />
         </div>
       </CardHeader>
+
       <CardContent className="p-8 space-y-6">
-        {/* Single Unified 2FA Method: Gmail OTP */}
-        <div className={cn(
-          "p-6 rounded-2xl border-2 transition-all flex flex-col gap-4",
-          is2FAEnabled
-            ? "border-primary/20 bg-primary/5 shadow-sm"
-            : "border-slate-200 bg-slate-50/60 dark:bg-slate-800/30 opacity-80"
-        )}>
-          <div className="flex items-start gap-4">
-            <div className={cn(
-              "h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm",
-              is2FAEnabled ? "bg-primary/10 text-primary" : "bg-slate-200 text-slate-500"
-            )}>
-              <Mail className="h-6 w-6" />
-            </div>
-            <div className="space-y-1.5 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="font-black text-sm uppercase tracking-wider text-slate-900 dark:text-white">
-                  Institutional Gmail Security OTP (Single Unified Method)
-                </p>
-                <Badge variant="outline" className="text-[9px] font-black uppercase px-2 py-0.5 border-primary/30 text-primary">
-                  Active Method
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Every login attempt generates a fresh 6-digit security authorization code dispatched immediately to your registered institutional Gmail address (<strong className="font-mono text-slate-900 dark:text-white">{targetEmail}</strong>) via the central Google SMTP gateway.
-              </p>
-              <div className="pt-2 flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                <span>Dispatched via configured Google App Password SMTP gateway across all terminals.</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Test Status Feedback Box */}
-          {testFeedback && (
-            <div className={cn(
-              "p-4 rounded-2xl border text-xs font-bold flex items-start gap-3 transition-all animate-in fade-in",
-              testFeedback.success
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
-                : "bg-destructive/10 border-destructive/30 text-destructive"
-            )}>
-              {testFeedback.success ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-              ) : (
-                <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
-              )}
-              <div className="space-y-1">
-                <p className="font-extrabold">{testFeedback.success ? 'SMTP Delivery Confirmed 🟢' : 'SMTP Delivery Issue Detected 🔴'}</p>
-                <p className="font-normal text-[11px] leading-relaxed">{testFeedback.message}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Interactive SMTP Action Row */}
-          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-primary/10">
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              onClick={handleTest2FAOtp}
-              disabled={isTestingOtp}
-              className="h-10 px-5 rounded-xl font-black uppercase text-[11px] tracking-wider bg-primary text-white shadow-md gap-2"
-            >
-              {isTestingOtp ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Testing Google SMTP...
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  Send Test 2FA OTP to {targetEmail}
-                </>
-              )}
-            </Button>
-
+        {/* Enforced Security Policy Advisory */}
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
+          <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="text-xs space-y-1">
+            <p className="font-black text-amber-900 dark:text-amber-200 uppercase tracking-wide">
+              Mandatory Session Verification Rule
+            </p>
+            <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed font-medium">
+              Even if <strong>Trusted Device</strong> or <strong>Remember Me</strong> is enabled, you MUST enter your 6-digit verification code to access financial slides. Trusted devices remember portal settings only and never bypass second-factor authentication.
+            </p>
           </div>
         </div>
 
-        {!is2FAEnabled && (
-          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span className="font-medium">
-              2-Step Verification is currently disabled. Toggle the switch above to enable Gmail OTP protection on every login.
-            </span>
-          </div>
-        )}
+        {/* Unified Method Tabs */}
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'authenticator' | 'gmail')} className="w-full">
+          <TabsList className="grid grid-cols-2 p-1.5 h-auto rounded-2xl bg-slate-100 dark:bg-slate-800 border">
+            <TabsTrigger
+              value="authenticator"
+              className="py-2.5 rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm"
+            >
+              <Smartphone className="h-4 w-4" />
+              <span>Google Authenticator (App)</span>
+              {isGoogleAuthActive && <Badge className="bg-emerald-600 text-[8px] h-4 px-1.5 uppercase">Active</Badge>}
+            </TabsTrigger>
+            <TabsTrigger
+              value="gmail"
+              className="py-2.5 rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm"
+            >
+              <Mail className="h-4 w-4" />
+              <span>Institutional Gmail OTP</span>
+              {isGmailOtpActive && <Badge className="bg-emerald-600 text-[8px] h-4 px-1.5 uppercase">Active</Badge>}
+            </TabsTrigger>
+          </TabsList>
+
+          {/* TAB 1: GOOGLE AUTHENTICATOR */}
+          <TabsContent value="authenticator" className="mt-5 space-y-5">
+            <div className="p-6 rounded-2xl border-2 border-primary/20 bg-primary/5 space-y-5">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-black">
+                    <Smartphone className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-sm uppercase tracking-wide">Google Authenticator (Time-based OTP)</h3>
+                    <p className="text-xs text-muted-foreground">Compatible with Google Authenticator, Microsoft Authenticator, and Authy.</p>
+                  </div>
+                </div>
+                {isGoogleAuthActive ? (
+                  <Badge variant="default" className="bg-emerald-600 text-white font-black text-[9px] uppercase px-3 py-1">
+                    ✓ Currently Enrolled & Active
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-300 font-black text-[9px] uppercase px-3 py-1">
+                    Not Enrolled
+                  </Badge>
+                )}
+              </div>
+
+              {/* Enrolled Status & Live Code Test */}
+              {isGoogleAuthActive && !totpSetup && (
+                <div className="p-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <span>Google Authenticator is actively protecting this account.</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Test your authenticator app below to verify that your phone's clock is synchronized with the server. A matching test confirms your login will never fail.
+                  </p>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5 max-w-md">
+                    <Input
+                      value={testTotpCode}
+                      onChange={(e) => setTestTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Enter 6-digit code to test"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="font-mono text-center tracking-widest text-base font-bold h-11 rounded-xl"
+                    />
+                    <Button
+                      type="button"
+                      onClick={handleTestTotp}
+                      disabled={totpBusy || testTotpCode.length !== 6}
+                      className="h-11 px-5 rounded-xl font-black uppercase text-xs tracking-wider shrink-0 bg-primary text-white shadow-sm"
+                    >
+                      {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                      Test Code
+                    </Button>
+                  </div>
+
+                  {testTotpResult && (
+                    <div className={cn(
+                      "p-3.5 rounded-xl border text-xs font-bold flex items-start gap-2.5 animate-in fade-in",
+                      testTotpResult.success ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300" : "bg-destructive/10 border-destructive/30 text-destructive"
+                    )}>
+                      {testTotpResult.success ? <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" /> : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />}
+                      <span>{testTotpResult.message}</span>
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleGenerateTotp}
+                      disabled={totpBusy}
+                      className="rounded-xl font-bold text-xs"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                      Reconfigure / Scan New QR
+                    </Button>
+
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={disableTotpCode}
+                        onChange={(e) => setDisableTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="Current code to disable"
+                        inputMode="numeric"
+                        maxLength={6}
+                        className="w-40 font-mono text-center text-xs h-9 rounded-xl"
+                      />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={handleDisableTotp}
+                        disabled={totpBusy || disableTotpCode.length !== 6}
+                        className="rounded-xl font-black text-xs uppercase tracking-wider"
+                      >
+                        Disable
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* QR Code Enrollment Box */}
+              {totpSetup && (
+                <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border space-y-5 animate-in fade-in">
+                  <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
+                    <div className="p-3 bg-white rounded-2xl border shadow-md shrink-0">
+                      <img src={totpSetup.qrCodeUrl} alt="Google Authenticator QR code" width={180} height={180} className="rounded-xl" />
+                    </div>
+                    <div className="space-y-3 min-w-0 flex-1">
+                      <div className="space-y-1">
+                        <Badge variant="outline" className="text-[9px] font-black uppercase text-primary border-primary/30">Step 1: Scan QR Code</Badge>
+                        <h4 className="font-black text-base">Scan with Google Authenticator</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          Open Google Authenticator on your phone, tap the <strong>+</strong> button, and choose <strong>Scan a QR code</strong>.
+                        </p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border space-y-1.5">
+                        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Manual Secret Key (if cannot scan):</p>
+                        <div className="flex items-center gap-2">
+                          <code className="font-mono text-sm font-black bg-white dark:bg-slate-900 px-3 py-1 rounded-lg border text-primary tracking-wider break-all select-all flex-1">
+                            {totpSetup.formattedSecret}
+                          </code>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleCopySecret(totpSetup.formattedSecret)}
+                            className="h-9 px-3 rounded-lg font-bold text-xs shrink-0"
+                          >
+                            {copiedSecret ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 2: Confirm code */}
+                  <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 space-y-3">
+                    <Badge variant="outline" className="text-[9px] font-black uppercase text-primary border-primary/30">Step 2: Confirm 6-Digit Code</Badge>
+                    <p className="text-xs text-muted-foreground">Enter the 6-digit code displayed in Google Authenticator to activate protection:</p>
+                    <div className="flex flex-col sm:flex-row gap-2 max-w-sm">
+                      <Input
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="• • • • • •"
+                        inputMode="numeric"
+                        maxLength={6}
+                        className="font-mono text-center tracking-[0.4em] text-xl font-black h-12 rounded-xl"
+                      />
+                      <Button
+                        type="button"
+                        onClick={handleEnrollTotp}
+                        disabled={totpBusy || totpCode.length !== 6}
+                        className="h-12 px-6 rounded-xl font-black uppercase text-xs tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 shadow-md"
+                      >
+                        {totpBusy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                        Verify & Activate
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Initial Setup Trigger if not enrolled and not setting up */}
+              {!isGoogleAuthActive && !totpSetup && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border">
+                  <div>
+                    <h4 className="font-black text-sm">Enroll Google Authenticator</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Generate a secure QR code and connect your mobile authenticator app.</p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={handleGenerateTotp}
+                    disabled={totpBusy}
+                    className="h-11 px-6 rounded-xl font-black uppercase text-xs tracking-wider bg-primary text-white shadow-md gap-2 shrink-0"
+                  >
+                    {totpBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />}
+                    Set Up Google Authenticator
+                  </Button>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* TAB 2: INSTITUTIONAL GMAIL OTP */}
+          <TabsContent value="gmail" className="mt-5 space-y-5">
+            <div className={cn(
+              "p-6 rounded-2xl border-2 transition-all space-y-4",
+              isGmailOtpActive ? "border-primary/20 bg-primary/5" : "border-slate-200 bg-slate-50/60 dark:bg-slate-800/30"
+            )}>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-black">
+                    <Mail className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-sm uppercase tracking-wide">Institutional Gmail Security OTP</h3>
+                    <p className="text-xs text-muted-foreground">Codes dispatched to registered email: <strong className="font-mono text-foreground">{targetEmail}</strong></p>
+                  </div>
+                </div>
+                {isGmailOtpActive ? (
+                  <Badge variant="default" className="bg-emerald-600 text-white font-black text-[9px] uppercase px-3 py-1">
+                    ✓ Currently Active
+                  </Badge>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSwitchToGmailOtp}
+                    disabled={isUpdating}
+                    className="rounded-xl font-black text-xs uppercase tracking-wider"
+                  >
+                    Set as Active Method
+                  </Button>
+                )}
+              </div>
+
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                On every login, a fresh 6-digit security code is dispatched instantly through the configured Google SMTP gateway to <strong className="font-mono text-foreground">{targetEmail}</strong>.
+              </p>
+
+              {/* Feedback box */}
+              {testFeedback && (
+                <div className={cn(
+                  "p-4 rounded-2xl border text-xs font-bold flex items-start gap-3 transition-all animate-in fade-in",
+                  testFeedback.success ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300" : "bg-destructive/10 border-destructive/30 text-destructive"
+                )}>
+                  {testFeedback.success ? <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" /> : <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />}
+                  <div className="space-y-1">
+                    <p className="font-extrabold">{testFeedback.success ? 'SMTP Delivery Confirmed 🟢' : 'SMTP Delivery Issue Detected 🔴'}</p>
+                    <p className="font-normal text-[11px] leading-relaxed">{testFeedback.message}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 border-t flex items-center gap-3">
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={handleTest2FAOtp}
+                  disabled={isTestingOtp}
+                  className="h-10 px-5 rounded-xl font-black uppercase text-[11px] tracking-wider bg-primary text-white shadow-md gap-2"
+                >
+                  {isTestingOtp ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Testing Google SMTP...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" />
+                      Send Test 2FA OTP to {targetEmail}
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </CardContent>
     </Card>
   );

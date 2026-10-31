@@ -5,7 +5,9 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/sidebar';
 import { DataProvider, useData } from '@/context/data-context';
-import { useUser } from '@/firebase';
+import { useUser, useAuth } from '@/firebase';
+import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
+import { TwoFactorLoginDialog } from '@/components/auth/two-factor-login-dialog';
 import { useFirestore } from '@/firebase/provider';
 import { useRouter } from 'next/navigation';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -47,6 +49,27 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const auth = useAuth();
+  const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
+
+  // Mandatory Session 2FA Verification:
+  // Even if device is trusted or remembered, user MUST enter the 2FA code to access the dashboard.
+  useEffect(() => {
+    if (isProfileLoading || !currentUserProfile) return;
+    if (currentUserProfile.twoFactorEnabled) {
+      const verified = isSession2FaVerified(
+        currentUserProfile.id || (currentUser as any)?.uid,
+        currentUserProfile.email || (currentUser as any)?.email
+      );
+      if (!verified) {
+        setSession2FaChallengeOpen(true);
+      } else {
+        setSession2FaChallengeOpen(false);
+      }
+    } else {
+      setSession2FaChallengeOpen(false);
+    }
+  }, [isProfileLoading, currentUserProfile, currentUser]);
 
   const portalRedirect = React.useMemo(() => {
     if (isProfileLoading || !currentUserProfile || !pathname) return null;
@@ -485,6 +508,30 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 </div>
             </main>
             <ClientOnly>
+              {currentUserProfile?.twoFactorEnabled && (
+                <TwoFactorLoginDialog
+                  open={session2FaChallengeOpen}
+                  onOpenChange={setSession2FaChallengeOpen}
+                  config={{
+                    email: currentUserProfile.email || (currentUser as any)?.email || '',
+                    method: currentUserProfile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+                    totpSecret: currentUserProfile.twoFactorSecret,
+                  }}
+                  onSuccess={() => {
+                    setSession2FaVerified(
+                      currentUserProfile.id || (currentUser as any)?.uid,
+                      currentUserProfile.email || (currentUser as any)?.email
+                    );
+                    setSession2FaChallengeOpen(false);
+                  }}
+                  onCancel={async () => {
+                    try {
+                      if (auth) await auth.signOut();
+                    } catch (_) {}
+                    router.push('/login');
+                  }}
+                />
+              )}
               <InactivityGuard />
               <ForcePasswordChangeDialog />
               <MobileNavDock />

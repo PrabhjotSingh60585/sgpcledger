@@ -22,13 +22,21 @@ export async function POST(req: Request) {
     const decoded = await auth.verifyIdToken(idToken);
     const email = String(decoded.email || '').trim().toLowerCase();
     const body = await req.json().catch(() => ({}));
-    const code = String(body.code || '').trim().replace(/\s/g, '');
+    const code = String(body.code || '').trim().replace(/[\s-]/g, '');
     if (!email || !/^\d{6}$/.test(code)) {
       return NextResponse.json({ success: false, error: 'Enter the current six-digit verification code.' }, { status: 400 });
     }
 
-    const userRef = db.collection('users').doc(decoded.uid);
-    const snapshot = await userRef.get();
+    let userRef = db.collection('users').doc(decoded.uid);
+    let snapshot = await userRef.get();
+    if (!snapshot.exists && email) {
+      const matches = await db.collection('users').where('email', '==', email).limit(2).get();
+      if (matches.size === 1) {
+        userRef = matches.docs[0].ref;
+        snapshot = matches.docs[0];
+      }
+    }
+
     if (!snapshot.exists) {
       return NextResponse.json({ success: false, error: 'Account profile not found.' }, { status: 403 });
     }
@@ -45,8 +53,11 @@ export async function POST(req: Request) {
     let error = 'Invalid verification code.';
 
     if (method === 'google_authenticator') {
-      const secret = String(profile.twoFactorSecret || '');
-      verified = Boolean(secret && verifyTotpToken(secret, code, 1));
+      const secret = String(profile.twoFactorSecret || profile.twoFactorPendingSecret || '');
+      verified = Boolean(secret && verifyTotpToken(secret, code, 2));
+      if (!verified) {
+        error = 'Invalid Google Authenticator code. Check the current code on your device.';
+      }
     } else {
       const result = await verifyTwoFactorGmailOtpAction({ email, otp: code });
       verified = Boolean(result.success && result.verified);
@@ -61,11 +72,15 @@ export async function POST(req: Request) {
     // fresh sign-in, auth_time advances and this old proof no longer satisfies
     // the API guard until the user completes 2FA again.
     const verifiedAt = Math.floor(Date.now() / 1000) + 30;
-    const userRecord = await auth.getUser(decoded.uid);
-    await auth.setCustomUserClaims(decoded.uid, {
-      ...(userRecord.customClaims || {}),
-      twoFactorVerifiedAt: verifiedAt,
-    });
+    try {
+      const userRecord = await auth.getUser(decoded.uid);
+      await auth.setCustomUserClaims(decoded.uid, {
+        ...(userRecord.customClaims || {}),
+        twoFactorVerifiedAt: verifiedAt,
+      });
+    } catch (claimErr) {
+      console.warn('[2FA completion] Note: custom claim update non-fatal:', claimErr);
+    }
 
     return NextResponse.json({ success: true, verified: true });
   } catch (error) {

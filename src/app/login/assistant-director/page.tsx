@@ -1,3 +1,4 @@
+import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -55,7 +56,17 @@ export default function AssistantDirectorLoginPage() {
           if (snap.exists()) {
             const role = snap.data()?.role;
             if (role === 'assistant_director') {
-              router.push('/dashboard/assistant-director');
+            if (snap.data()?.twoFactorEnabled && !isSession2FaVerified(user.uid, user.email || snap.data()?.email)) {
+              setTwoFactorConfig({
+                email: user.email || snap.data()?.email,
+                method: snap.data()?.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+                totpSecret: snap.data()?.twoFactorSecret,
+              });
+              setIsTwoFactorPending(true);
+              setIsTwoFactorOpen(true);
+              return;
+            }
+            router.push('/dashboard/assistant-director');
             } else {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({
@@ -460,7 +471,7 @@ export default function AssistantDirectorLoginPage() {
           onOpenChange={setIsTwoFactorOpen}
           config={twoFactorConfig}
           onSuccess={() => {
-            if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true');
+            if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setSession2FaVerified(user?.uid, twoFactorConfig?.email);
             setIsTwoFactorOpen(false);
             clearLoginLockout(twoFactorConfig.email);
             router.push('/dashboard/assistant-director');

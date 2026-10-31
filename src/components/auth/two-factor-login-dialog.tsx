@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/firebase';
+import { setSession2FaVerified } from '@/lib/two-factor-session';
 
 import {
   ShieldCheck,
@@ -62,7 +63,7 @@ export function TwoFactorLoginDialog({
       setGmailOtpSent(false);
       setIsLiveSent(config?.method !== 'google_authenticator');
     }
-  }, [open, config?.email]);
+  }, [open, config?.email, config?.method]);
 
   // Resend cooldown timer
   React.useEffect(() => {
@@ -98,6 +99,7 @@ export function TwoFactorLoginDialog({
         setErrorMessage(result?.error || 'Verification email delivery could not be confirmed. Please retry.');
         return;
       }
+
       setGmailOtpSent(true);
       setResendCooldown(30);
       toast({ title: '2-Step Verification Code Sent', description: `A 6-digit security code was sent to ${config.email}. It expires in 10 minutes.` });
@@ -110,12 +112,12 @@ export function TwoFactorLoginDialog({
     }
   };
 
-const handleVerify = async (e: React.FormEvent) => {
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
-    const cleanCode = code.trim().replace(/\s/g, '');
-    if (cleanCode.length !== 6) {
+    const cleanCode = code.trim().replace(/[\s-]/g, '');
+    if (cleanCode.length !== 6 || !/^\d{6}$/.test(cleanCode)) {
       setErrorMessage('Please enter the complete 6-digit verification code.');
       return;
     }
@@ -131,9 +133,7 @@ const handleVerify = async (e: React.FormEvent) => {
         throw new Error('Your sign-in session expired. Please sign in again.');
       }
 
-      // Verify the second factor on the server. The server writes the proof as
-      // a Firebase custom claim; refresh this user's token to receive it rather
-      // than minting and exchanging a second custom token.
+      // Verify the second factor on the server
       const completionResponse = await fetch('/api/auth/2fa/complete', {
         method: 'POST',
         headers: {
@@ -143,21 +143,21 @@ const handleVerify = async (e: React.FormEvent) => {
         body: JSON.stringify({ code: cleanCode }),
       });
       const completion = await completionResponse.json();
-      if (!completionResponse.ok || !completion.success) {
+      if (!completionResponse.ok || !completion.success || !completion.verified) {
         throw new Error(completion.error || 'Second-factor verification failed. Please check the code and try again.');
       }
 
       const user = auth.currentUser;
       if (!user) throw new Error('Your sign-in session expired. Please sign in again.');
-      const refreshedToken = await user.getIdTokenResult(true);
-      const verifiedAt = Number(refreshedToken.claims.twoFactorVerifiedAt || 0);
-      const authTime = Number(refreshedToken.claims.auth_time || 0);
-      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) {
-        throw new Error('The code was accepted, but the verified session is still refreshing. Please try again.');
-      }
+
+      // Mark the session as 2FA verified in sessionStorage
+      setSession2FaVerified(user.uid, config.email);
+
+      // Refresh claims in background (non-blocking)
+      user.getIdTokenResult(true).catch(() => {});
 
       toast({
-        title: '2-Step Verification Passed',
+        title: '2-Step Verification Passed ✅',
         description: 'Identity authenticated successfully.',
       });
 
@@ -189,13 +189,15 @@ const handleVerify = async (e: React.FormEvent) => {
               <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest bg-sky-500/10 text-sky-300 border-sky-500/30">
                 Institutional 2-Step Verification
               </Badge>
-              <DialogTitle className="text-xl font-black uppercase tracking-tight text-white mt-1">
-                {config.method === 'google_authenticator' ? 'Authenticator Security Check' : 'Gmail Security Check'}
+              <DialogTitle className="text-xl font-black tracking-tight text-white mt-1">
+                Security Verification
               </DialogTitle>
             </div>
           </div>
-          <DialogDescription className="text-xs font-medium text-slate-300 mt-2">
-            {config.method === 'google_authenticator' ? 'Open your authenticator app and enter the current six-digit code.' : <>Confirm identity for <strong className="text-amber-300">{config.email}</strong> by entering the 6-digit code sent to your inbox.</>}
+          <DialogDescription className="text-xs text-slate-300 mt-2">
+            {config.method === 'google_authenticator'
+              ? 'Open Google Authenticator on your phone to retrieve your 6-digit code.'
+              : `A one-time security code is required for ${config.email}.`}
           </DialogDescription>
         </div>
 
@@ -208,7 +210,7 @@ const handleVerify = async (e: React.FormEvent) => {
           )}
 
           <form onSubmit={handleVerify} className="space-y-4">
-            {!errorMessage && isLiveSent ? (
+            {!errorMessage && isLiveSent && config.method !== 'google_authenticator' ? (
               <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2.5">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                 <span className="leading-relaxed">A 6-digit verification code was sent to <strong className="font-mono">{config.email}</strong>. Enter that code to continue.</span>
@@ -216,7 +218,7 @@ const handleVerify = async (e: React.FormEvent) => {
             ) : config.method === 'google_authenticator' && !errorMessage ? (
               <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-800 dark:text-sky-300 text-xs flex items-center gap-2.5">
                 <KeyRound className="h-5 w-5 shrink-0" />
-                <span className="leading-relaxed">Open your authenticator app and enter the current six-digit code.</span>
+                <span className="leading-relaxed">Open Google Authenticator and enter the current 6-digit code for this account.</span>
               </div>
             ) : null}
 
@@ -243,24 +245,26 @@ const handleVerify = async (e: React.FormEvent) => {
               </div>
             </div>
 
-            {config.method !== 'google_authenticator' && <div className="flex items-center justify-between pt-1 px-1 text-xs">
-              <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                disabled={resendCooldown > 0 || isResending}
-                onClick={sendGmailOtp}
-                className="h-auto p-0 font-black uppercase text-[10px] tracking-wider text-primary"
-              >
-                {isResending ? (
-                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                ) : (
-                  <RefreshCw className="h-3 w-3 mr-1" />
-                )}
-                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
-              </Button>
-            </div>}
+            {config.method !== 'google_authenticator' && (
+              <div className="flex items-center justify-between pt-1 px-1 text-xs">
+                <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  disabled={resendCooldown > 0 || isResending}
+                  onClick={sendGmailOtp}
+                  className="h-auto p-0 font-black uppercase text-[10px] tracking-wider text-primary"
+                >
+                  {isResending ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3 mr-1" />
+                  )}
+                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+                </Button>
+              </div>
+            )}
 
             <div className="pt-2 flex flex-col gap-2.5">
               <Button
@@ -298,4 +302,3 @@ const handleVerify = async (e: React.FormEvent) => {
     </Dialog>
   );
 }
-

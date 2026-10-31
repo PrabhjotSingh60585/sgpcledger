@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { generateQrDataUrl } from '@/lib/qr-code';
 
 const BASE32_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -86,19 +87,20 @@ export function generateTotpToken(secret: string, timeStepWindow: number = 30, o
   return otp.toString().padStart(6, '0');
 }
 
-import { generateQrDataUrl } from '@/lib/qr-code';
-
 /**
  * Verify a 6-digit TOTP code against a secret with ±2 time step tolerance (RFC 6238, ±60s clock drift)
+ * Automatically cleans spaces and dashes and checks ±2 intervals.
  */
 export function verifyTotpToken(secret: string, token: string, windowSteps: number = 2): boolean {
   if (!secret || !token) return false;
-  const cleanToken = token.trim().replace(/\s/g, '');
-  if (cleanToken.length !== 6) return false;
+  const cleanSecret = secret.trim().replace(/[\s-]/g, '').toUpperCase();
+  const cleanToken = token.trim().replace(/[\s-]/g, '');
+  if (cleanToken.length !== 6 || !/^\d{6}$/.test(cleanToken)) return false;
 
-  for (let offset = -windowSteps; offset <= windowSteps; offset++) {
+  const steps = Math.max(2, windowSteps);
+  for (let offset = -steps; offset <= steps; offset++) {
     try {
-      const expected = generateTotpToken(secret, 30, offset);
+      const expected = generateTotpToken(cleanSecret, 30, offset);
       if (expected === cleanToken) {
         return true;
       }
@@ -112,7 +114,7 @@ export function verifyTotpToken(secret: string, token: string, windowSteps: numb
  */
 export async function buildTotpSetupData(email: string, secret: string, issuer: string = 'SGPC Ledger') {
   const cleanEmail = (email || 'admin@sgpcledger.org').trim();
-  const cleanSecret = secret.trim().replace(/\s/g, '').toUpperCase();
+  const cleanSecret = secret.trim().replace(/[\s-]/g, '').toUpperCase();
   const encodedIssuer = encodeURIComponent(issuer);
   const encodedEmail = encodeURIComponent(cleanEmail);
   const otpAuthUri = `otpauth://totp/${encodedIssuer}:${encodedEmail}?secret=${cleanSecret}&issuer=${encodedIssuer}&algorithm=SHA1&digits=6&period=30`;

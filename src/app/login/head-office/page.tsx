@@ -1,3 +1,4 @@
+import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -63,7 +64,17 @@ export default function HeadOfficeLoginPage() {
           if (snap.exists()) {
             const role = snap.data()?.role;
             if (role === 'head_office') {
-              router.push('/dashboard/head-office');
+            if (snap.data()?.twoFactorEnabled && !isSession2FaVerified(user.uid, user.email || snap.data()?.email)) {
+              setTwoFactorConfig({
+                email: user.email || snap.data()?.email,
+                method: snap.data()?.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+                totpSecret: snap.data()?.twoFactorSecret,
+              });
+              setIsTwoFactorPending(true);
+              setIsTwoFactorOpen(true);
+              return;
+            }
+            router.push('/dashboard/head-office');
             } else {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({
@@ -473,7 +484,7 @@ export default function HeadOfficeLoginPage() {
           onOpenChange={setIsTwoFactorOpen}
           config={twoFactorConfig}
           onSuccess={() => {
-            if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true');
+            if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setSession2FaVerified(user?.uid, twoFactorConfig?.email);
             setIsTwoFactorOpen(false);
             clearLoginLockout(twoFactorConfig.email);
             router.push('/dashboard/head-office');
