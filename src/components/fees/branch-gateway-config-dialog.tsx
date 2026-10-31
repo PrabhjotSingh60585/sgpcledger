@@ -62,7 +62,6 @@ export function BranchGatewayConfigDialog({
   const [bankName, setBankName] = React.useState('Punjab & Sind Bank');
   const [accountNumber, setAccountNumber] = React.useState('');
   const [ifscCode, setIfscCode] = React.useState('');
-  const [upiVpa, setUpiVpa] = React.useState('');
   const [isActive, setIsActive] = React.useState(true);
   const [testMode, setTestMode] = React.useState(false);
   const [autoGenerateReceipt, setAutoGenerateReceipt] = React.useState(true);
@@ -91,7 +90,6 @@ export function BranchGatewayConfigDialog({
         setBankName(c.bankName || 'Punjab & Sind Bank');
         setAccountNumber(c.accountNumber || '');
         setIfscCode(c.ifscCode || '');
-        setUpiVpa(c.upiVpa || '');
         setIsActive(c.isActive !== false);
         setTestMode(Boolean(c.testMode));
         setAutoGenerateReceipt(c.autoGenerateReceipt !== false);
@@ -191,7 +189,6 @@ export function BranchGatewayConfigDialog({
         bankName: bankName.trim(),
         accountNumber: accountNumber.trim(),
         ifscCode: ifscCode.trim().toUpperCase(),
-        upiVpa: upiVpa.trim(),
         isActive,
         testMode,
         autoGenerateReceipt,
@@ -399,17 +396,8 @@ export function BranchGatewayConfigDialog({
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">Official Branch UPI VPA (Optional)</Label>
-                  <div className="relative">
-                    <QrCode className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                    <Input
-                      placeholder="e.g. sgpcfees@psb"
-                      value={upiVpa}
-                      onChange={e => setUpiVpa(e.target.value.toLowerCase().replace(/\s+/g, ''))}
-                      className="pl-9 font-mono text-xs font-bold h-10 rounded-xl bg-slate-50 border-slate-200"
-                    />
-                  </div>
+                <div className="sm:col-span-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
+                  UPI IDs are managed separately in Bank Account Management and cannot be entered here. Branch Admins must complete automatic provider ownership verification before a UPI ID can be used for fee collection.
                 </div>
               </div>
             </div>
