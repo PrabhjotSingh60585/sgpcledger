@@ -412,7 +412,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     // UPI remarks contain student name, father's name, class and section only.
     // Never expose admission IDs or internal student IDs in payment remarks.
     const note = formatClassRemark(student).slice(0, 80);
-    const effectiveVpa = (upiVpa || receivingAccount?.upiId || 'babaajapalsingh@psb').trim();
+    const effectiveVpa = String(upiVpa || receivingAccount?.upiId || '').trim();
 
     if (effectiveVpa) {
       const link = generateUpiLink(effectiveVpa, instituteName || 'SGPC Institution', safeAmount, note);
