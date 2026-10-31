@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { useAuth, useFirestore } from '@/firebase/provider';
-import { doc, setDoc, getDoc, collection, query, where, getDocs, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs, updateDoc, deleteDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -48,6 +48,7 @@ export function OnlinePaymentPortal() {
   const isBranchUser = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(currentRole);
 
   // Razorpay config state
+  const [instituteName, setInstituteName] = useState('');
   const [razorpayKeyId, setRazorpayKeyId] = useState('');
   const [razorpayKeySecret, setRazorpayKeySecret] = useState('');
   const [razorpayEnabled, setRazorpayEnabled] = useState(true);
@@ -150,6 +151,12 @@ export function OnlinePaymentPortal() {
     }
   }, [branchId]);
 
+
+  useEffect(() => {
+    loadBranchGatewayConfig();
+    loadRazorpayConfig();
+    loadCoupiConfig();
+  }, [loadBranchGatewayConfig, loadRazorpayConfig, loadCoupiConfig]);
 
   const loadPayments = useCallback(async () => {
     if (!db || !branchId) return;
