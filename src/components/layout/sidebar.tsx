@@ -70,8 +70,6 @@ import {
   HelpCircle,
   FileDown,
   AlertCircle,
-  ChevronsDownUp,
-  ChevronsUpDown,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -84,7 +82,6 @@ import { checkGranularPermission, GRANULAR_SYSTEM_MODULES } from '@/lib/granular
 import { resolvePortalId } from '@/lib/portal-registry';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 function Icon3D({
   icon: Icon,
   colorGradient,
@@ -208,28 +205,10 @@ export function AppSidebar() {
     setExpandedKeys(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Group collapse state (all slides open/expanded by default)
+  // Individual navigation groups remain independently collapsible.
   const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
-  const isAllGroupsCollapsed = React.useMemo(() => {
-    return Object.keys(collapsedGroups).length > 0 && Object.values(collapsedGroups).every(Boolean);
-  }, [collapsedGroups]);
-
   const toggleGroupCollapse = (label: string) => {
     setCollapsedGroups(prev => ({ ...prev, [label]: !prev[label] }));
-  };
-
-  const handleToggleAllGroups = () => {
-    if (isAllGroupsCollapsed) {
-      // Expand all groups
-      setCollapsedGroups({});
-    } else {
-      // Collapse all groups
-      const allCollapsed: Record<string, boolean> = {};
-      organizedNavGroups.forEach(g => {
-        allCollapsed[g.label] = true;
-      });
-      setCollapsedGroups(allCollapsed);
-    }
   };
 
   // ---------------------------------------------------------------------------
@@ -343,24 +322,9 @@ export function AppSidebar() {
           </div>
         </SidebarContent>
 
-        <SidebarFooter className="p-4 md:p-6 mt-auto">
+        <SidebarFooter className="mt-auto shrink-0 p-4 md:p-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           <div className="flex flex-col gap-3">
-            <ClearCacheDialog
-              trigger={
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start h-11 px-3.5 rounded-2xl bg-white/5 hover:bg-amber-500/20 text-white/70 hover:text-amber-300 font-black text-[10px] uppercase tracking-wider border border-white/5 hover:border-amber-500/20 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center active:scale-95 transition-all shadow-sm"
-                  title="Purge App Cache & Boost Speed"
-                >
-                  <div className="flex items-center justify-center h-7 w-7 rounded-lg bg-amber-500/15 mr-2.5 shrink-0 text-amber-400">
-                    <Sparkles className="h-3.5 w-3.5 animate-pulse" />
-                  </div>
-                  <span className="group-data-[collapsible=icon]:hidden font-black truncate">
-                    {isPunjabi ? 'ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ' : 'Clear Cache & Boost'}
-                  </span>
-                </Button>
-              }
-            />
+            >
             <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
               <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
               <div className="space-y-1.5">
@@ -589,24 +553,9 @@ export function AppSidebar() {
           </div>
         </SidebarContent>
 
-        <SidebarFooter className="p-4 md:p-6 mt-auto">
+        <SidebarFooter className="mt-auto shrink-0 p-4 md:p-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
           <div className="flex flex-col gap-3">
-            <ClearCacheDialog
-              trigger={
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start h-11 px-3.5 rounded-2xl bg-white/5 hover:bg-emerald-500/20 text-white/70 hover:text-emerald-300 font-black text-[10px] uppercase tracking-wider border border-white/5 hover:border-emerald-500/20 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center active:scale-95 transition-all shadow-sm"
-                  title="Purge App Cache & Boost Speed"
-                >
-                  <div className="flex items-center justify-center h-7 w-7 rounded-lg bg-emerald-500/15 mr-2.5 shrink-0 text-emerald-400">
-                    <Sparkles className="h-3.5 w-3.5 animate-pulse" />
-                  </div>
-                  <span className="group-data-[collapsible=icon]:hidden font-black truncate">
-                    {isPunjabi ? 'ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ' : 'Clear Cache & Boost'}
-                  </span>
-                </Button>
-              }
-            />
+            >
             <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
               <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
               <div className="space-y-1.5">
@@ -820,12 +769,10 @@ export function AppSidebar() {
       ]),
     },
     {
-      label: isPunjabi ? 'ਰਿਸੈਪਸ਼ਨ ਅਤੇ ਲਾਇਬ੍ਰੇਰੀ' : 'RECEPTION & LIBRARY',
-      items: itemsFor(['/dashboard/reception', '/dashboard/library']),
-    },
-    {
-      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾਵਾਂ' : 'ACADEMICS & STUDENT SERVICES',
+      label: isPunjabi ? 'ਕੈਂਪਸ ਅਤੇ ਅਕਾਦਮਿਕ ਸੇਵਾਵਾਂ' : 'CAMPUS & ACADEMIC SERVICES',
       items: itemsFor([
+        '/dashboard/reception',
+        '/dashboard/library',
         '/dashboard/student-management',
         '/dashboard/udise-preparation',
         '/dashboard/student-ranking',
@@ -835,8 +782,11 @@ export function AppSidebar() {
       ]),
     },
     {
-      label: isPunjabi ? 'ਸੰਚਾਰ, ਮੈਸੇਜਿੰਗ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION, MESSAGING & GRIEVANCES',
-      items: itemsFor(['/dashboard/messaging', '/dashboard/dispatch', '/dashboard/feedback']),
+      label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਸੰਸਥਾਗਤ ਪ੍ਰਸ਼ਾਸਨ' : 'COMMUNICATION & INSTITUTIONAL ADMINISTRATION',
+      items: [
+        ...itemsFor(['/dashboard/messaging', '/dashboard/dispatch', '/dashboard/feedback']),
+        { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
+      ],
     },
     {
       label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
@@ -1110,30 +1060,6 @@ export function AppSidebar() {
       )}
 
       <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-3 md:space-y-4 pt-2 md:pt-3">
-        {/* Quick Collapse All / Expand All Action Button */}
-        <div className="px-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleToggleAllGroups}
-            className="w-full h-8 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white font-black text-[9px] uppercase tracking-wider flex items-center justify-between border border-white/5 transition-all"
-            title={isAllGroupsCollapsed ? "Expand all slide groups" : "Collapse all slide groups into one view"}
-          >
-            <span className="flex items-center gap-1.5">
-              {isAllGroupsCollapsed ? (
-                <ChevronsUpDown className="h-3.5 w-3.5 text-amber-400" />
-              ) : (
-                <ChevronsDownUp className="h-3.5 w-3.5 text-sky-400" />
-              )}
-              <span>{isAllGroupsCollapsed ? (isPunjabi ? 'ਸਾਰੇ ਗਰੁੱਪ ਖੋਲ੍ਹੋ' : 'Expand All Slides') : (isPunjabi ? 'ਸਾਰੇ ਗਰੁੱਪ ਸਮੇਟੋ' : 'Collapse All Slides')}</span>
-            </span>
-            <Badge variant="outline" className="text-[8px] font-bold border-white/10 bg-white/5 text-white/50 px-1.5 py-0 h-4">
-              {organizedNavGroups.length}
-            </Badge>
-          </Button>
-        </div>
-
         {organizedNavGroups.map((group) => {
           const visibleItems = group.items.map(renderItem).filter(Boolean);
           if (visibleItems.length === 0) return null;
@@ -1161,24 +1087,9 @@ export function AppSidebar() {
         })}
       </SidebarContent>
 
-      <SidebarFooter className="p-4 md:p-6 mt-auto">
+      <SidebarFooter className="mt-auto shrink-0 p-4 md:p-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="flex flex-col gap-3">
-          <ClearCacheDialog
-            trigger={
-              <Button
-                variant="ghost"
-                className="w-full justify-start h-11 px-3.5 rounded-2xl bg-white/5 hover:bg-amber-500/20 text-white/70 hover:text-amber-300 font-black text-[10px] uppercase tracking-wider border border-white/5 hover:border-amber-500/20 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center active:scale-95 transition-all shadow-sm"
-                title="Purge App Cache & Boost Speed"
-              >
-                <div className="flex items-center justify-center h-7 w-7 rounded-lg bg-amber-500/15 mr-2.5 shrink-0 text-amber-400">
-                  <Sparkles className="h-3.5 w-3.5 animate-pulse" />
-                </div>
-                <span className="group-data-[collapsible=icon]:hidden font-black truncate">
-                  {isPunjabi ? 'ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ' : 'Clear Cache & Boost'}
-                </span>
-              </Button>
-            }
-          />
+          >
           <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
             <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
             <div className="space-y-1.5">
