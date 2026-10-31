@@ -68,14 +68,14 @@ export async function POST(request: Request) {
     }, { merge: true });
 
     const result = validationId
-      ? await refreshVpaOwnershipValidation({ validationId, accountHolderName, accountNumber: expectedAccountNumber, ifscCode: expectedIfsc })
+      ? await refreshVpaOwnershipValidation({ validationId, vpa: String(account.upiId || '').trim(), accountHolderName, accountNumber: expectedAccountNumber, ifscCode: expectedIfsc })
       : await startVpaOwnershipValidation({
           vpa: upiId,
           accountHolderName,
           accountNumber: expectedAccountNumber,
           ifscCode: expectedIfsc,
           contactEmail: context.authEmail || context.profile?.email || undefined,
-          contactPhone: context.profile?.phone || context.profile?.mobile || undefined,
+          contactPhone: (context.profile as any)?.phone || (context.profile as any)?.mobile || undefined,
         });
 
     const update: Record<string, any> = {
