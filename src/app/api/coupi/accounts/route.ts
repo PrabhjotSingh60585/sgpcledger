@@ -339,6 +339,9 @@ export async function POST(request: Request) {
       }
 
       const cleanUpi = (upiId || '').trim();
+      if (cleanUpi) {
+        return NextResponse.json({ success: false, error: 'UPI IDs must be added through provider ownership verification after the Tally bank account is created.' }, { status: 400 });
+      }
       const cleanAcc = (accountNumber || '').trim();
       const cleanIfsc = (ifscCode || '').trim().toUpperCase();
 
@@ -440,8 +443,8 @@ export async function POST(request: Request) {
       }
 
       const cleanUpiId = String(accountData?.upiId || '').trim();
-      if (cleanUpiId && !/^[^\\s@]+@[^\\s@]+$/.test(cleanUpiId)) {
-        return NextResponse.json({ success: false, error: 'Enter a valid UPI ID.' }, { status: 400 });
+      if (cleanUpiId) {
+        return NextResponse.json({ success: false, error: 'UPI IDs cannot be saved or activated through account editing. Use the provider ownership verification workflow.' }, { status: 400 });
       }
 
       const cleanAcc = String(accountData?.accountNumber || '').trim();
@@ -452,7 +455,6 @@ export async function POST(request: Request) {
       const accountUpdates: Record<string, any> = {
         updatedAt: new Date().toISOString(),
       };
-      if (cleanUpiId) accountUpdates.upiId = cleanUpiId;
       if (cleanAcc) {
         accountUpdates.accountNumber = cleanAcc;
         accountUpdates.fullAccountNumber = cleanAcc;
@@ -491,7 +493,7 @@ export async function POST(request: Request) {
         const fresh = await docRef.get();
         updated = { id: accountId, ...(fresh.data() || {}) };
 
-        const shouldActivate = Boolean(accountData?.isActive) || Boolean(cleanUpiId);
+        const shouldActivate = Boolean(accountData?.isActive) && !cleanUpiId;
         if (isBranchFeeManager && shouldActivate) {
           const branchAccounts = await db.collection('coupi_receiving_accounts').get();
           const activationBatch = db.batch();
@@ -506,7 +508,6 @@ export async function POST(request: Request) {
           const branchGatewayRef = db.collection('branch_gateway_configs').doc(authenticatedBranchId);
           await branchGatewayRef.set({
             branchId: authenticatedBranchId,
-            ...(cleanUpiId ? { upiVpa: cleanUpiId } : {}),
             ...(cleanBankName ? { bankName: cleanBankName } : {}),
             ...(cleanAcc ? { accountNumber: cleanAcc } : {}),
             ...(cleanIfsc ? { ifscCode: cleanIfsc } : {}),
