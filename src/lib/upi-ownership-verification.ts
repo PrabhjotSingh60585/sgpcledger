@@ -135,7 +135,9 @@ function evaluateRazorpayResult(
     return { status: 'rejected', provider: 'razorpayx', validationId, reason: 'The UPI ID is inactive or invalid.' };
   }
   const registeredName = String(values.registered_name || '').trim();
-  if (!registeredName || normalizeName(registeredName) !== normalizeName(expected.accountHolderName)) {
+  const normalizedRegisteredName = normalizeName(registeredName);
+  const normalizedExpectedName = normalizeName(expected.accountHolderName);
+  if (!registeredName || !normalizedRegisteredName || !normalizedExpectedName || normalizedRegisteredName !== normalizedExpectedName) {
     return { status: 'rejected', provider: 'razorpayx', validationId, reason: 'The UPI beneficiary name does not exactly match the Tally bank account holder name.' };
   }
 
