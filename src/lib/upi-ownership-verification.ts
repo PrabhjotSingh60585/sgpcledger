@@ -15,6 +15,7 @@ type RazorpayValidation = {
     validated_account_type?: string | null;
     bank_account?: { account_number?: string; bank_routing_code?: string; bank_name?: string } | null;
   };
+  fund_account?: { vpa?: { address?: string } };
   error?: { description?: string };
 };
 
@@ -98,22 +99,23 @@ export async function startVpaOwnershipValidation(input: {
   });
 
   if (!result.id) throw new Error('The provider did not return a verification reference.');
-  return evaluateRazorpayResult(result, input);
+  return evaluateRazorpayResult(result, { ...input, vpa: cleanVpa });
 }
 
 export async function refreshVpaOwnershipValidation(input: {
   validationId: string;
+  vpa: string;
   accountHolderName: string;
   accountNumber: string;
   ifscCode: string;
 }): Promise<VpaOwnershipResult> {
   const result = await razorpayRequest(`/fund_accounts/validations/${encodeURIComponent(input.validationId)}`, 'GET');
-  return evaluateRazorpayResult(result, input);
+  return evaluateRazorpayResult(result, { ...input, vpa: input.vpa.trim().toLowerCase() });
 }
 
 function evaluateRazorpayResult(
   result: RazorpayValidation,
-  expected: { accountHolderName: string; accountNumber: string; ifscCode: string }
+  expected: { accountHolderName: string; accountNumber: string; ifscCode: string; vpa: string }
 ): VpaOwnershipResult {
   const validationId = String(result.id || '');
   if (result.status === 'created') {
@@ -121,6 +123,11 @@ function evaluateRazorpayResult(
   }
   if (result.status !== 'completed') {
     return { status: 'rejected', provider: 'razorpayx', validationId, reason: result.error?.description || 'Provider could not complete UPI verification.' };
+  }
+
+  const providerVpa = String(result.fund_account?.vpa?.address || '').trim().toLowerCase();
+  if (!providerVpa || providerVpa !== expected.vpa.trim().toLowerCase()) {
+    return { status: 'rejected', provider: 'razorpayx', validationId, reason: 'The provider validation reference does not belong to the UPI ID currently being submitted.' };
   }
 
   const values = result.validation_results || {};
