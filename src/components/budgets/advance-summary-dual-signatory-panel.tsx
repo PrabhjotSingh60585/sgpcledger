@@ -700,3 +700,4 @@ export function AdvanceSummaryDualSignatoryPanel({ branchId }: AdvanceSummaryDua
     </div>
   );
 }
+

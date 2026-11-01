@@ -179,13 +179,13 @@ export function Header() {
             <div className="flex-1" />
 
             {/* Right: Redesigned Action Suite & Upper Corner Controls */}
-            <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
+            <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
                 {/* 1. LIVE SYNC / NETWORK STATUS INDICATOR */}
                 <NetworkStatusIndicator />
 
                 {/* 2. ADMIN / EXECUTIVE BRANCH FILTER (Compact & Sleek) */}
                 {canFilterBranches && (
-                    <div className="hidden xl:flex items-center gap-1.5 bg-card px-2 py-1 rounded-2xl border border-primary/20 shadow-inner">
+                    <div className="hidden 2xl:flex items-center gap-1.5 bg-card px-2 py-1 rounded-2xl border border-primary/20 shadow-inner">
                         <Filter className="h-3.5 w-3.5 text-primary ml-1" />
                         <Select onValueChange={handleUserSelect} value={selectedUserIdForAdmin || 'all-users'}>
                             <SelectTrigger className="w-[150px] h-8 border-none bg-transparent font-bold text-[10px] uppercase tracking-tighter text-foreground p-1">
@@ -216,7 +216,7 @@ export function Header() {
                     title={isPunjabi ? 'Switch interface to English' : 'ਪੰਜਾਬੀ ਭਾਸ਼ਾ ਚੁਣੋ (Switch to Gurmukhi Punjabi)'}
                 >
                     <Languages className="h-4 w-4 text-primary" />
-                    <span className="font-bold tracking-tight">
+                    <span className="hidden sm:inline font-bold tracking-tight">
                         {isPunjabi ? 'ਪੰਜਾਬੀ' : 'English'}
                     </span>
                     <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 uppercase font-mono ml-0.5 bg-primary/10 text-primary border-none">
@@ -229,7 +229,7 @@ export function Header() {
                         variant="outline"
                         size="icon"
                         asChild
-                        className="h-10 w-10 rounded-2xl border border-primary/20 bg-card text-slate-700 hover:bg-primary/10 dark:text-slate-200"
+                        className="hidden md:inline-flex h-10 w-10 rounded-2xl border border-primary/20 bg-card text-slate-700 hover:bg-primary/10 dark:text-slate-200"
                         title="Settings"
                         aria-label="Settings"
                     >
@@ -244,7 +244,7 @@ export function Header() {
                     onClick={handleRefreshSlide}
                     disabled={isRefreshing}
                     className={cn(
-                        "h-10 w-10 rounded-2xl border transition-all",
+                        "hidden sm:inline-flex h-10 w-10 rounded-2xl border transition-all",
                         isRefreshing
                             ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-500"
                             : "border-primary/20 bg-card hover:bg-emerald-500/10 hover:border-emerald-400/40 text-slate-700 dark:text-slate-200"
@@ -259,7 +259,7 @@ export function Header() {
                     variant="outline"
                     size="icon"
                     onClick={toggleFullScreen}
-                    className="h-10 w-10 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10 transition-all text-slate-700 dark:text-slate-200"
+                    className="hidden lg:inline-flex h-10 w-10 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10 transition-all text-slate-700 dark:text-slate-200"
                     title={isFullscreen ? 'Exit Full Screen (Esc / F11)' : 'Enter Full Screen (F11)'}
                 >
                     {isFullscreen ? <Minimize className="h-4 w-4 text-primary" /> : <Maximize2 className="h-4 w-4" />}
@@ -272,7 +272,7 @@ export function Header() {
                     size="icon"
                     onClick={toggleImmersive}
                     className={cn(
-                        "h-10 w-10 rounded-2xl border transition-all",
+                        "hidden lg:inline-flex h-10 w-10 rounded-2xl border transition-all",
                         isImmersive
                             ? "border-primary bg-primary text-white hover:bg-primary/90 shadow-lg"
                             : "border-primary/20 bg-card hover:bg-primary/10 text-slate-700 dark:text-slate-200"
@@ -287,7 +287,7 @@ export function Header() {
                     variant="outline"
                     size="icon"
                     asChild
-                    className="h-10 w-10 rounded-2xl border border-sky-500/20 bg-card hover:bg-sky-500/10 hover:border-sky-500/40 transition-all text-slate-700 dark:text-slate-200"
+                    className="hidden xl:inline-flex h-10 w-10 rounded-2xl border border-sky-500/20 bg-card hover:bg-sky-500/10 hover:border-sky-500/40 transition-all text-slate-700 dark:text-slate-200"
                     title={isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਯੂਜ਼ਰ ਮੈਨੂਅਲ (Help Desk & User Manual)' : 'Help Desk & User Manual'}
                 >
                     <Link href="/dashboard/help" aria-label="Help Desk">
@@ -302,7 +302,7 @@ export function Header() {
                 <Button
                     variant="outline"
                     onClick={handleLogout}
-                    className="h-10 rounded-2xl border-red-500/25 bg-red-500/5 px-3 text-red-600 hover:bg-red-500/10 hover:border-red-500/40 gap-2"
+                    className="hidden md:inline-flex h-10 rounded-2xl border-red-500/25 bg-red-500/5 px-3 text-red-600 hover:bg-red-500/10 hover:border-red-500/40 gap-2"
                     title="Log out of SGPC Ledger"
                     aria-label="Log out"
                 >
@@ -465,6 +465,28 @@ export function Header() {
 
                         <DropdownMenuSeparator className="my-1.5" />
 
+                        
+                        {/* Mobile quick tools */}
+                        <DropdownMenuItem asChild className="md:hidden cursor-pointer rounded-xl h-10 px-3">
+                            <Link href="/dashboard/settings" className="flex items-center w-full">
+                                <Settings className="mr-3 h-4 w-4 text-primary" />
+                                <span className="font-black uppercase text-[10px] tracking-wider">Settings & Preferences</span>
+                            </Link>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem onClick={handleRefreshSlide} className="sm:hidden cursor-pointer rounded-xl h-10 px-3">
+                            <RefreshCw className={cn("mr-3 h-4 w-4 text-emerald-500", isRefreshing && "animate-spin")} />
+                            <span className="font-black uppercase text-[10px] tracking-wider">Refresh Slide (Re-sync)</span>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem asChild className="xl:hidden cursor-pointer rounded-xl h-10 px-3">
+                            <Link href="/dashboard/help" className="flex items-center w-full">
+                                <HelpCircle className="mr-3 h-4 w-4 text-sky-500" />
+                                <span className="font-black uppercase text-[10px] tracking-wider">Help Desk & User Manual</span>
+                            </Link>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuSeparator className="md:hidden my-1.5" />
                         <DropdownMenuSub>
                             <DropdownMenuSubTrigger className="rounded-xl h-10 px-3 focus:bg-primary focus:text-white">
                                 <Sun className="mr-3 h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />

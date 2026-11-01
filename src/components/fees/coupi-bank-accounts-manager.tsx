@@ -34,7 +34,8 @@ import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
 
 
-export { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
+import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
+export { isEligibleFeeBankAccount };
 
 interface CoupiBankAccountsManagerProps {
   branchId?: string;

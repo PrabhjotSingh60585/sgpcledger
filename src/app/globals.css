@@ -135,17 +135,24 @@
       overflow-x: hidden !important;
     }
 
-    /* Force all grids to 1-column mobile stacked cards */
-    .grid-cols-2, .grid-cols-3, .grid-cols-4, .grid-cols-5, .grid-cols-6 {
-      grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+    /* Smart auto-stacking on narrow viewports (< 480px) while preserving tailored 2-col designs */
+    @media (max-width: 479px) {
+      .grid-cols-3:not(.preserve-cols),
+      .grid-cols-4:not(.preserve-cols),
+      .grid-cols-5:not(.preserve-cols),
+      .grid-cols-6:not(.preserve-cols) {
+        grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+      }
     }
 
-    /* Force all dialogs/modals to fit mobile screen nicely */
+    /* Viewport-aware responsive dialogs */
     [role="dialog"] {
-      width: 95vw !important;
+      width: min(95vw, 680px) !important;
       max-width: 95vw !important;
-      margin: 0 auto !important;
-      border-radius: 1.5rem !important;
+      max-height: 90dvh !important;
+      overflow-y: auto !important;
+      margin: auto !important;
+      border-radius: 1.25rem !important;
     }
 
     .backdrop-blur-3xl, .backdrop-blur-2xl, .backdrop-blur-xl, .backdrop-blur-lg, .backdrop-blur-md, .backdrop-blur {

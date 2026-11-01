@@ -59,3 +59,4 @@ export const isEligibleFeeBankAccount = (acc: any): boolean => {
 
   return (cat === 'asset' || !cat) && (isBankGroup || hasBankName);
 };
+

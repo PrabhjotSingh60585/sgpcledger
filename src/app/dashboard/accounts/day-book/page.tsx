@@ -1267,7 +1267,7 @@ export default function DayBookPage() {
 
           {/* VOUCHER TABLE */}
           <div className="rounded-xl border border-slate-200 overflow-hidden">
-            <Table>
+            <Table className="min-w-[900px]">
               <TableHeader className="bg-slate-50">
                 <TableRow>
                   <TableHead className="w-[85px] text-[10px] font-black uppercase">Date / Time</TableHead>

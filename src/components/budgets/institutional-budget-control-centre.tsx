@@ -483,7 +483,7 @@ export function InstitutionalBudgetControlCentre({
 
             <CardContent className="p-6 pt-0">
               <div className="overflow-x-auto rounded-2xl border">
-                <Table>
+                <Table className="min-w-[850px]">
                   <TableHeader className="bg-slate-50 dark:bg-slate-800 text-xs font-bold">
                     <TableRow>
                       <TableHead>Code</TableHead>

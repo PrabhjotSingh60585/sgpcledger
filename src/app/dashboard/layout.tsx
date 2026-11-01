@@ -552,7 +552,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
               <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} position={position} />
               <FloatingChatbot isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
               <div 
-                className={cn("no-print fixed z-40 flex flex-col gap-4 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
+                className={cn("no-print fixed z-40 hidden md:flex flex-col gap-4 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
                 style={{ bottom: `${position.y}px`, right: `${position.x}px` }}
               >
                   <Button 
