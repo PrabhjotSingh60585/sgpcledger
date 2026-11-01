@@ -83,80 +83,29 @@ export function GrantMaterialVerificationTab() {
     return (parties || []).filter(p => p.type === 'Grant');
   }, [parties]);
 
-  // Load and seed initial material data combined with real expenses
+  // Load saved records without inserting fabricated demo purchases.
+  // Remove only the three hard-coded sample records; preserve any user-entered records.
   React.useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        setPurchases(JSON.parse(raw));
+      if (!raw) {
+        setPurchases([]);
         return;
       }
-    } catch (_) {}
-
-    // Seed default verified purchase records from operational data
-    const initial: GrantMaterialPurchase[] = [
-      {
-        id: 'GMP-001',
-        grantId: grantParties[0]?.id || 'g1',
-        grantName: grantParties[0]?.name || 'SGPC Heritage Restoration Grant',
-        billNumber: 'INV/2026/8941',
-        billDate: '2026-03-01',
-        vendorName: 'Amritsar Marbles & Stone Works',
-        materialName: 'High-Grade White Makrana Marble Slabs',
-        category: 'Heritage Renovation',
-        quantity: 1500,
-        unit: 'Sq Ft',
-        rate: 280,
-        totalAmount: 420000,
-        status: 'Verified',
-        verifiedBy: 'S. Harpreet Singh (Auditor)',
-        verifiedAt: '2026-03-03T11:30:00Z',
-        grnNumber: 'GRN-2026-104',
-        notes: 'Quality inspection passed. Matches architect specifications.',
-      },
-      {
-        id: 'GMP-002',
-        grantId: grantParties[0]?.id || 'g1',
-        grantName: grantParties[0]?.name || 'SGPC Solar Power Facility Grant',
-        billNumber: 'BLL-90812',
-        billDate: '2026-03-10',
-        vendorName: 'Punjab Solar Systems Ltd',
-        materialName: 'Monocrystalline Solar PV Panels (540W)',
-        category: 'Renewable Energy',
-        quantity: 60,
-        unit: 'Panels',
-        rate: 12500,
-        totalAmount: 750000,
-        status: 'Verified',
-        verifiedBy: 'S. Sukhdev Singh (Chief Engineer)',
-        verifiedAt: '2026-03-12T14:15:00Z',
-        grnNumber: 'GRN-2026-118',
-        notes: 'Inverters, panels and mounting structures verified on site.',
-      },
-      {
-        id: 'GMP-003',
-        grantId: grantParties[1]?.id || grantParties[0]?.id || 'g2',
-        grantName: grantParties[1]?.name || 'Educational Library Grant',
-        billNumber: 'VOUCH-7782',
-        billDate: '2026-03-15',
-        vendorName: 'National Book Depot & Stationers',
-        materialName: 'Historical Reference Texts & Wooden Shelving',
-        category: 'Educational Infrastructure',
-        quantity: 45,
-        unit: 'Sets',
-        rate: 3400,
-        totalAmount: 153000,
-        status: 'Pending Audit',
-        grnNumber: 'GRN-2026-125',
-        notes: 'Physical books catalogued, awaiting invoice discount reconciliation.',
-      },
-    ];
-
-    setPurchases(initial);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-    } catch (_) {}
-  }, [grantParties]);
+      const parsed = JSON.parse(raw);
+      const records = Array.isArray(parsed) ? parsed : [];
+      const demoIds = new Set(['GMP-001', 'GMP-002', 'GMP-003']);
+      const cleaned = records.filter((item: GrantMaterialPurchase) =>
+        item && !demoIds.has(item.id)
+      );
+      setPurchases(cleaned);
+      if (cleaned.length !== records.length) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+      }
+    } catch (_) {
+      setPurchases([]);
+    }
+  }, []);
 
   const savePurchases = (data: GrantMaterialPurchase[]) => {
     setPurchases(data);
