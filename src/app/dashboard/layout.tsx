@@ -183,6 +183,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/feedback': 'feedback',
       '/dashboard/timetable': 'timetable',
       '/dashboard/digital-diary': 'digital_diary',
+      '/dashboard/examinations': 'examinations',
       '/dashboard/academic-planner': 'academic_planner',
       '/dashboard/e-learning': 'e_learning',
       '/dashboard/batch-modules': 'batch_modules',
