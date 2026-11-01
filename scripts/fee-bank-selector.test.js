@@ -247,3 +247,40 @@ test('8. Strict Ineligibility: Nominal interest, charges, and FDR accounts are r
   assert.equal(isEligibleFeeBankAccount({ name: 'Bank Charges', category: 'Expense', balanceType: 'Dr' }), false);
   assert.equal(isEligibleFeeBankAccount({ name: 'Fixed Deposit (FDR)', category: 'Asset', subCategory: 'Investments', balanceType: 'Dr' }), false);
 });
+
+test('9. Student Fee Ledger: Only eligible bank accounts are surfaced in receiving bank selector', () => {
+  const { isEligibleFeeBankAccount } = require('../src/lib/fee-bank-eligibility.ts');
+
+  const accounts = [
+    { id: '1', name: 'AXIS BANK A/C', category: 'Asset', subCategory: 'Bank Accounts', isActive: true, balanceType: 'Dr' },
+    { id: '2', name: 'Saving Bank Interest PNB', category: 'Income', subCategory: 'Indirect Income', isActive: true, balanceType: 'Cr' },
+    { id: '3', name: 'SAVING BANK INTERST A/C', category: 'Asset', subCategory: 'Bank Accounts', isActive: true, balanceType: 'Cr' },
+    { id: '4', name: 'PUNJAB NATIONAL BANK A/C', category: 'Asset', subCategory: 'Bank Accounts', isActive: true, balanceType: 'Dr' },
+    { id: '5', name: 'Fixed Deposit FDR', category: 'Asset', subCategory: 'Bank Accounts', isActive: true, balanceType: 'Dr' },
+  ];
+
+  const eligibleFeeBanks = accounts.filter(acc => acc.isActive && isEligibleFeeBankAccount(acc));
+
+  assert.equal(eligibleFeeBanks.length, 2);
+  assert.deepEqual(eligibleFeeBanks.map(a => a.name), ['AXIS BANK A/C', 'PUNJAB NATIONAL BANK A/C']);
+});
+
+test('10. Voucher Governance: Day Book and Journal Vouchers enforce institutional branch name and PDF download', () => {
+  const jvFile = fs.readFileSync(path.resolve(__dirname, '../src/app/dashboard/accounts/journal-vouchers/page.tsx'), 'utf8');
+  const dayBookFile = fs.readFileSync(path.resolve(__dirname, '../src/app/dashboard/accounts/day-book/page.tsx'), 'utf8');
+
+  // Both must resolve institutional branch name
+  assert(jvFile.includes('resolvedBranchName'), 'Journal Vouchers must resolve institutional branch name');
+  assert(dayBookFile.includes('resolvedBranchName'), 'Day Book must resolve institutional branch name');
+
+  // Both must have handleDownloadVoucherPdf generating official styled PDF
+  assert(jvFile.includes('handleDownloadVoucherPdf'), 'Journal Vouchers must have handleDownloadVoucherPdf');
+  assert(dayBookFile.includes('handleDownloadVoucherPdf'), 'Day Book must have handleDownloadVoucherPdf');
+
+  // Day Book must provide 1-click Download Voucher PDF button in table row
+  assert(dayBookFile.includes('title="Download Voucher PDF"'), 'Day Book must provide direct 1-click Download PDF action button in table row');
+
+  // Journal Vouchers must provide 1-click Download Voucher PDF button in table row and in preview modal
+  assert(jvFile.includes('title="Download Voucher PDF"'), 'Journal Vouchers must provide direct 1-click Download PDF action button in table row');
+  assert(jvFile.includes('Download PDF'), 'Journal Vouchers modal must include Download PDF action button');
+});

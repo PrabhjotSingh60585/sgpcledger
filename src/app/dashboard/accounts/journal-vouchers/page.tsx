@@ -29,6 +29,8 @@ import {
   Building2,
   FileSpreadsheet
 } from 'lucide-react';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { JournalVoucher, JournalVoucherEntry } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
@@ -41,7 +43,169 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function JournalVouchersPage() {
   const { toast } = useToast();
-  const { currentUser, currentBranchId } = useData();
+  const { currentUser, currentUserProfile, currentBranchId } = useData();
+
+  const resolvedBranchName = useMemo(() => {
+    return (
+      currentUserProfile?.branchName ||
+      (currentUserProfile as any)?.branch || currentUserProfile?.branchId ||
+      currentBranchId ||
+      'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'
+    );
+  }, [currentUserProfile, currentBranchId]);
+
+  const handleDownloadVoucherPdf = (voucherItem: JournalVoucher) => {
+    try {
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      doc.setDrawColor(217, 119, 6);
+      doc.setLineWidth(1.2);
+      doc.rect(8, 8, 194, 281);
+      doc.setDrawColor(245, 158, 11);
+      doc.setLineWidth(0.3);
+      doc.rect(10, 10, 190, 277);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(15, 23, 42);
+      doc.text('SIKH GURDWARA PARBANDHAK COMMITTEE', 105, 22, { align: 'center' });
+
+      doc.setFontSize(11);
+      doc.setTextColor(217, 119, 6);
+      doc.text('DIRECTORATE OF EDUCATION', 105, 28, { align: 'center' });
+
+      doc.setFillColor(254, 243, 199);
+      doc.roundedRect(16, 32, 178, 13, 2, 2, 'F');
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(120, 53, 15);
+      doc.text(resolvedBranchName.toUpperCase(), 105, 40.5, { align: 'center' });
+
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.text('OFFICIAL DOUBLE-ENTRY JOURNAL VOUCHER (JV)', 105, 52, { align: 'center' });
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(16, 56, 178, 26, 2, 2, 'FD');
+
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(71, 85, 105);
+      doc.text('VOUCHER NUMBER:', 20, 63);
+      doc.text('VOUCHER DATE:', 115, 63);
+      doc.text('STATUS:', 20, 71);
+      doc.text('SANCTION / REF NO:', 115, 71);
+      doc.text('BRANCH / DEPT:', 20, 78);
+      doc.text('PREPARED BY:', 115, 78);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(String(voucherItem.voucherNumber || voucherItem.id), 56, 63);
+      doc.text(String(voucherItem.date), 155, 63);
+      doc.text(String(voucherItem.status || 'Posted'), 56, 71);
+      doc.text(String(voucherItem.referenceNumber || 'N/A'), 155, 71);
+      doc.text(String(voucherItem.branchId || resolvedBranchName).slice(0, 24), 56, 78);
+      doc.text(String(voucherItem.preparedBy || 'Accounting Service').slice(0, 20), 155, 78);
+
+      const tableStartY = 88;
+      const bodyRows = voucherItem.entries.map((entry, idx) => [
+        `Line ${idx + 1}: ${entry.accountCode ? `[${entry.accountCode}] ` : ''}${entry.accountName}\nParticulars: ${entry.particulars || voucherItem.narration}`,
+        entry.debit > 0 ? `Rs. ${Number(entry.debit).toLocaleString('en-IN')}` : '-',
+        entry.credit > 0 ? `Rs. ${Number(entry.credit).toLocaleString('en-IN')}` : '-'
+      ]);
+
+      bodyRows.push([
+        'TOTAL AMOUNT',
+        `Rs. ${Number(voucherItem.totalDebit).toLocaleString('en-IN')}`,
+        `Rs. ${Number(voucherItem.totalCredit).toLocaleString('en-IN')}`
+      ]);
+
+      (doc as any).autoTable({
+        startY: tableStartY,
+        margin: { left: 16, right: 16 },
+        head: [['Particulars & Account Head', 'Debit (Dr)', 'Credit (Cr)']],
+        body: bodyRows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [15, 23, 42],
+          textColor: [255, 255, 255],
+          fontSize: 8.5,
+          fontStyle: 'bold',
+        },
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.5,
+        },
+        columnStyles: {
+          0: { cellWidth: 108 },
+          1: { cellWidth: 35, halign: 'right', fontStyle: 'bold' },
+          2: { cellWidth: 35, halign: 'right', fontStyle: 'bold' },
+        }
+      });
+
+      const finalY = (doc as any).lastAutoTable?.finalY || 160;
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(16, finalY + 4, 178, 18, 2, 2, 'FD');
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(71, 85, 105);
+      doc.text('NARRATION (ਵਿਸਤਾਰ):', 20, finalY + 10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(15, 23, 42);
+      doc.text(String(voucherItem.narration).slice(0, 120), 20, finalY + 16);
+
+      const sigY = finalY + 38;
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+
+      doc.line(22, sigY, 68, sigY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('PREPARED BY', 45, sigY + 5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(String(voucherItem.preparedBy || 'Accounts Clerk'), 45, sigY + 9, { align: 'center' });
+
+      doc.line(82, sigY, 128, sigY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('CHECKED BY', 105, sigY + 5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Chief Accountant', 105, sigY + 9, { align: 'center' });
+
+      doc.line(142, sigY, 188, sigY);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('SANCTIONED BY', 165, sigY + 5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(String((voucherItem as any).approvedBy || 'Principal / Internal Auditor'), 165, sigY + 9, { align: 'center' });
+
+      const sanitizedBranch = resolvedBranchName.replace(/[^a-zA-Z0-9]/g, '_');
+      doc.save(`JV_${voucherItem.voucherNumber || voucherItem.id}_${sanitizedBranch}.pdf`);
+      toast({
+        title: 'Voucher PDF Downloaded',
+        description: `Official journal voucher ${voucherItem.voucherNumber} exported.`,
+      });
+    } catch (err: any) {
+      console.error('Error generating JV PDF:', err);
+      toast({
+        variant: 'destructive',
+        title: 'PDF Generation Failed',
+        description: err.message || 'Could not build voucher PDF.',
+      });
+    }
+  };
   const [localVouchers, setLocalVouchers] = useState<JournalVoucher[]>([]);
   const [serverVouchers, setServerVouchers] = useState<JournalVoucher[]>([]);
   const vouchers = useMemo(() => [...serverVouchers, ...localVouchers], [serverVouchers, localVouchers]);
@@ -644,6 +808,15 @@ export default function JournalVouchersPage() {
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 rounded-lg text-amber-600 hover:text-amber-800 hover:bg-amber-50"
+                            onClick={() => handleDownloadVoucherPdf(jv)}
+                            title="Download Voucher PDF"
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
 
                           <Button 
                             variant="ghost" 
@@ -676,7 +849,12 @@ export default function JournalVouchersPage() {
                 <h2 className="text-lg font-black uppercase text-slate-900">
                   SHIROMANI GURDWARA PARBANDHAK COMMITTEE
                 </h2>
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 mt-1">
+                  <p className="text-xs font-black uppercase text-amber-950 font-bold">
+                    🏛️ {resolvedBranchName}
+                  </p>
+                </div>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
                   OFFICIAL DOUBLE-ENTRY JOURNAL VOUCHER (ਜਰਨਲ ਵਾਊਚਰ)
                 </p>
               </div>
@@ -762,6 +940,12 @@ export default function JournalVouchersPage() {
               <div className="flex justify-end gap-2 pt-4 no-print border-t">
                 <Button variant="outline" onClick={() => setSelectedVoucherForPrint(null)} className="rounded-xl font-bold">
                   Close
+                </Button>
+                <Button 
+                  onClick={() => handleDownloadVoucherPdf(selectedVoucherForPrint)} 
+                  className="rounded-xl font-bold bg-amber-600 hover:bg-amber-500 text-white flex items-center gap-1.5"
+                >
+                  <Download className="h-4 w-4 mr-2" /> Download PDF
                 </Button>
                 <Button onClick={() => window.print()} className="rounded-xl font-bold bg-orange-600 hover:bg-orange-500 text-white">
                   <Printer className="h-4 w-4 mr-2" /> Print Official Voucher

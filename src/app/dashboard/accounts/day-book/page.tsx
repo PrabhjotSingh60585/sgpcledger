@@ -1335,30 +1335,27 @@ export default function DayBookPage() {
                         </TableCell>
 
                         <TableCell className="text-center">
-                          <Badge variant="secondary" className="text-[10px] font-bold">
-                            {entry.paymentMode}
-                          </Badge>
-                        </TableCell>
-
-                        <TableCell className={`text-right font-mono font-black text-sm ${
-                          isReceipt ? 'text-emerald-700' :
-                          isPayment ? 'text-rose-700' :
-                          'text-slate-900'
-                        }`}>
-                          {isReceipt ? '+' : isPayment ? '-' : ''} {currencyFormatter.format(entry.amount)}
-                        </TableCell>
-
-                        <TableCell className="text-center">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setSelectedVoucherForModal(entry)}
-                            className="h-8 px-2.5 rounded-lg text-xs font-bold border-amber-300 bg-amber-50/50 hover:bg-amber-100 text-amber-900 flex items-center gap-1 mx-auto"
-                            title="View Voucher & Download PDF"
-                          >
-                            <FileText className="h-3.5 w-3.5 text-amber-700" />
-                            <span>PDF</span>
-                          </Button>
+                          <div className="flex items-center justify-center gap-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedVoucherForModal(entry)}
+                              className="h-8 px-2 rounded-lg text-xs font-bold border-amber-300 bg-amber-50/50 hover:bg-amber-100 text-amber-900 flex items-center gap-1"
+                              title="View Official Voucher Receipt"
+                            >
+                              <FileText className="h-3.5 w-3.5 text-amber-700" />
+                              <span>View</span>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDownloadVoucherPdf(entry)}
+                              className="h-8 w-8 rounded-lg text-amber-700 hover:text-amber-900 hover:bg-amber-100"
+                              title="Download Voucher PDF"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

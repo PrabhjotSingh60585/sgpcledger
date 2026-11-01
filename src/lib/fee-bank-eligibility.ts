@@ -28,9 +28,10 @@ export const isEligibleFeeBankAccount = (acc: any): boolean => {
 
   // 1. Strictly exclude nominal, interest, charges, loan, overdraft, fixed deposit, expense, income:
   const ineligibleWords = /\b(interest|interst|intt|int\.|charges?|commission|tds|tax|loan|borrowing|overdraft|\bod\b|\bfd\b|fixed deposit|term deposit|recurring deposit|depreciation|audit fee|audit charges|salary|wages|bill|vendor|expense|expenses|income|incomes|revenue|surplus|deficit|provision|suspense)\b/i;
+  const ineligibleSubstrings = /(interest|interst|intt|charges|commission|tds|overdraft|depreciat)/i;
 
   for (const text of stringsToCheck) {
-    if (ineligibleWords.test(text)) {
+    if (ineligibleWords.test(text) || ineligibleSubstrings.test(text)) {
       return false;
     }
   }
@@ -59,4 +60,3 @@ export const isEligibleFeeBankAccount = (acc: any): boolean => {
 
   return (cat === 'asset' || !cat) && (isBankGroup || hasBankName);
 };
-

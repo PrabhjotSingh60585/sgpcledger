@@ -81,6 +81,11 @@ import { BudgetReportView } from './budget-report-view';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
 import { SgpcOfficialBudgetSchedule2026 } from './sgpc-official-budget-schedule-2026';
 import { InstitutionalBudgetControlCentre } from '@/components/budgets/institutional-budget-control-centre';
+import { FinanceDataIntegrationBanner } from '@/components/budgets/finance-data-integration-banner';
+import { OfficialBudgetProformaPreparation } from '@/components/budgets/official-budget-proforma-preparation';
+import { ApprovedBudgetRegisterView } from '@/components/budgets/approved-budget-register-view';
+import { BudgetWorkflowStepper } from '@/components/budgets/budget-workflow-stepper';
+import { fetchFinanceDataSnapshot, applyFinanceActualsToBudget, type FinanceDataSnapshot } from '@/lib/budget-finance-integration';
 import {
   SgpcBudgetHeadTemplate,
   SGPC_PREDEFINED_BUDGET_HEADS,
@@ -119,7 +124,7 @@ export function BudgetsClient() {
   const { toast } = useToast();
 
   // Navigation
-  const [activeTab, setActiveTab] = React.useState<string>('builder');
+  const [activeTab, setActiveTab] = React.useState<string>('01_report_export');
   const [twoFactorPassedForBudget, setTwoFactorPassedForBudget] = React.useState(false);
   const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
 
@@ -229,7 +234,7 @@ export function BudgetsClient() {
       fiscalBudgets,
       parties,
       dayBookEntries: tallyDayBookEntries,
-      branchId: currentBranchId,
+      branchId: currentBranchId || undefined,
     });
   }, [
     studentReceipts,
@@ -263,6 +268,112 @@ export function BudgetsClient() {
   // Handle active budget update in state
   const handleUpdateActiveBudget = (updated: BudgetDocument) => {
     setBudgets(prev => prev.map(b => (b.id === updated.id ? updated : b)));
+  };
+
+  // Finance Data Integration Snapshot & Handlers
+  const [financeRefreshing, setFinanceRefreshing] = React.useState<boolean>(false);
+  const [financeSnapshot, setFinanceSnapshot] = React.useState<FinanceDataSnapshot>(() =>
+    fetchFinanceDataSnapshot({
+      financialYear: activeBudgetRaw.financialYear,
+      institutionName: activeBudgetRaw.institutionName,
+      branchId: currentBranchId || undefined,
+      studentReceipts,
+      salaries,
+      employees,
+      bills,
+      expenses,
+      advances,
+      purchaseOrders,
+    })
+  );
+
+  const handleRefreshFinanceSnapshot = React.useCallback(() => {
+    setFinanceRefreshing(true);
+    try {
+      const snap = fetchFinanceDataSnapshot({
+        financialYear: activeBudget.financialYear,
+        institutionName: activeBudget.institutionName,
+        branchId: currentBranchId || undefined,
+        studentReceipts,
+        salaries,
+        employees,
+        bills,
+        expenses,
+        advances,
+        purchaseOrders,
+      });
+      setFinanceSnapshot(snap);
+      toast({
+        title: 'Finance Data Refreshed',
+        description: `Verified actuals updated as of ${new Date(snap.fetchDate).toLocaleTimeString('en-IN')}.`,
+      });
+    } finally {
+      setFinanceRefreshing(false);
+    }
+  }, [activeBudget.financialYear, activeBudget.institutionName, advances, bills, currentBranchId, employees, expenses, purchaseOrders, salaries, studentReceipts, toast]);
+
+  const handleApplyFinanceActuals = React.useCallback(() => {
+    const updated = applyFinanceActualsToBudget(activeBudget, financeSnapshot);
+    handleUpdateActiveBudget(updated);
+    toast({
+      title: 'Previous Year Actuals Applied',
+      description: `Baseline actual expenditure from FY ${financeSnapshot.sourceFinancialYear} mapped to budget heads.`,
+    });
+  }, [activeBudget, financeSnapshot, toast]);
+
+  // Workflow Handlers
+  const handleSubmitForApproval = async () => {
+    try {
+      setIsSaving(true);
+      const submitter = currentUserProfile?.name || currentUser?.displayName || 'Branch Accountant';
+      const allRowIds = activeBudget.heads.map(h => h.headId);
+      const updatedDoc: BudgetDocument = {
+        ...activeBudget,
+        status: 'SUBMITTED',
+        submittedAt: new Date().toISOString(),
+        submittedBy: submitter,
+        lockedRows: allRowIds,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveBudgetDocument(updatedDoc);
+      handleUpdateActiveBudget(updatedDoc);
+      toast({
+        title: 'Budget Proposal Submitted for Approval 🏛️',
+        description: 'Budget locked and forwarded through the multi-tier approval chain.',
+      });
+    } catch (e: any) {
+      toast({ title: 'Submission Failed', description: e.message, variant: 'destructive' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handlePrincipalEndorse = async () => {
+    const endorser = currentUserProfile?.name || currentUser?.displayName || 'Principal';
+    const updated = await updateBudgetStatus(activeBudget.id, 'UNDER REVIEW', endorser, 'Endorsed by Principal; forwarded to Internal Auditor.');
+    if (updated) {
+      handleUpdateActiveBudget(updated);
+      toast({
+        title: 'Principal Endorsement Recorded',
+        description: `${activeBudget.budgetName} forwarded to Internal Auditor.`,
+      });
+    }
+  };
+
+  const handleAuditorVerify = async () => {
+    const auditor = currentUserProfile?.name || currentUser?.displayName || 'Internal Auditor';
+    const updated = await updateBudgetStatus(activeBudget.id, 'UNDER REVIEW', auditor, 'Verified by Internal Audit Wing. Recommended for Secretary Education sanction.');
+    if (updated) {
+      handleUpdateActiveBudget(updated);
+      toast({
+        title: 'Audit Certification Complete',
+        description: 'Forwarded for final sanction to Secretary, Directorate of Education, SGPC.',
+      });
+    }
+  };
+
+  const handleSecretarySanction = () => {
+    setIsApproveOpen(true);
   };
 
   // Save changes to persistence
@@ -494,7 +605,7 @@ export function BudgetsClient() {
     if (revised) {
       setBudgets(prev => [revised, ...prev]);
       setSelectedBudgetId(revised.budgetId);
-      setActiveTab('builder');
+      setActiveTab('04_budget_builder');
       setRegistryEntries(getLocalRegistry());
     }
   };
@@ -727,48 +838,99 @@ export function BudgetsClient() {
         </div>
       </div>
 
-      {/* Main Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+      {/* 1. INTERACTIVE 6-STAGE BUDGET WORKFLOW STEPPER */}
+      <BudgetWorkflowStepper
+        budget={activeBudget}
+        currentUserRole={currentUserRole}
+        onRefreshFinanceData={handleRefreshFinanceSnapshot}
+        onSubmitForApproval={handleSubmitForApproval}
+        onPrincipalEndorse={handlePrincipalEndorse}
+        onAuditorVerify={handleAuditorVerify}
+        onSecretarySanction={handleSecretarySanction}
+        onCreateRevision={() => handleCreateRevision(activeBudget.budgetId, 'Annual operational review & mid-term re-allocation.')}
+        isSubmitting={isSaving}
+      />
+
+      {/* 2. REORGANIZED 6-SLIDE MAIN TABS NAVIGATION */}
+      <Tabs value={activeTab === 'builder' ? '04_budget_builder' : activeTab === 'report' ? '01_report_export' : activeTab === 'actuals' ? '02_budget_vs_actual' : activeTab === 'approved_budget' ? '06_approved_register' : activeTab === 'official_2026' ? '05_official_proforma' : activeTab === 'master_heads' ? '03_budget_customisation' : activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-            <TabsTrigger value="builder" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <Layers className="w-4 h-4 md:w-5 md:h-5 text-brand-600" />
-              <span>{isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ' : '1. Budget Builder'}</span>
+          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm min-w-max">
+            {/* Slide 01: Report & Export – Approved Budget */}
+            <TabsTrigger value="01_report_export" className="flex-1 min-w-[170px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+              <Printer className="w-4 h-4 text-purple-600" />
+              <span>{isPunjabi ? '੦੧. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '01. Report & Export'}</span>
             </TabsTrigger>
-            <TabsTrigger value="approved_budget" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <ShieldCheck className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
-              <span>{isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : 'Approved Budget'}</span>
+
+            {/* Slide 02: Budget vs Actual */}
+            <TabsTrigger value="02_budget_vs_actual" className="flex-1 min-w-[160px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+              <TrendingUp className="w-4 h-4 text-blue-600" />
+              <span>{isPunjabi ? '੦੨. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '02. Budget vs Actual'}</span>
             </TabsTrigger>
-            <TabsTrigger value="actuals" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
-              <span>{isPunjabi ? '੨. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '2. Actual vs Budget'}</span>
+
+            {/* Slide 03: Budget Customisation */}
+            <TabsTrigger value="03_budget_customisation" className="flex-1 min-w-[175px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+              <Sliders className="w-4 h-4 text-amber-600" />
+              <span>{isPunjabi ? '੦੩. ਬਜਟ ਕਸਟਮਾਈਜ਼ੇਸ਼ਨ' : '03. Budget Customisation'}</span>
             </TabsTrigger>
-            <TabsTrigger value="report" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <Printer className="w-4 h-4 md:w-5 md:h-5 text-purple-600" />
-              <span>{isPunjabi ? '੩. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '3. Report & Export'}</span>
+
+            {/* Slide 04: Budget Builder */}
+            <TabsTrigger value="04_budget_builder" className="flex-1 min-w-[155px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+              <Layers className="w-4 h-4 text-brand-600" />
+              <span>{isPunjabi ? '੦੪. ਬਜਟ ਬਿਲਡਰ' : '04. Budget Builder'}</span>
             </TabsTrigger>
-            <TabsTrigger value="official_2026" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <FileSpreadsheet className="w-4 h-4 md:w-5 md:h-5 text-teal-600" />
-              <span>{isPunjabi ? '੪. ਅਧਿਕਾਰਤ ਨਮੂਨਾ ੨੦੨੬-੨੭' : '4. Official Proforma 2026-27'}</span>
+
+            {/* Slide 05: Official Budget Proforma */}
+            <TabsTrigger value="05_official_proforma" className="flex-1 min-w-[185px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+              <FileSpreadsheet className="w-4 h-4 text-teal-600" />
+              <span>{isPunjabi ? '੦੫. ਅਧਿਕਾਰਤ ਪ੍ਰੋਫਾਰਮਾ' : '05. Official Budget Proforma'}</span>
             </TabsTrigger>
-                        <TabsTrigger value="tally_control" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <Landmark className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
-              <span>{isPunjabi ? 'ਟੈਲੀ ਕੰਟਰੋਲ ਕੇਂਦਰ' : 'Tally Control Centre'}</span>
+
+            {/* Slide 06: Approved Budget Register */}
+            <TabsTrigger value="06_approved_register" className="flex-1 min-w-[185px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span>{isPunjabi ? '੦੬. ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਰਜਿਸਟਰ' : '06. Approved Budget Register'}</span>
             </TabsTrigger>
-            <TabsTrigger value="master_heads" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-              <BookOpen className="w-4 h-4 md:w-5 md:h-5 text-amber-600" />
-              <span>{isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '5. Master Heads (77)'}</span>
+
+            {/* Auxiliary: Tally Control Centre */}
+            <TabsTrigger value="tally_control" className="flex-1 min-w-[150px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+              <Landmark className="w-4 h-4 text-emerald-600" />
+              <span>{isPunjabi ? 'ਟੈਲੀ ਕੰਟਰੋਲ' : 'Tally Control'}</span>
             </TabsTrigger>
           </TabsList>
         </div>
 
-        {/* Tab 1: Builder Grid */}
-        <TabsContent value="builder">
+        {/* SLIDE 01: REPORT & EXPORT – APPROVED BUDGET */}
+        <TabsContent value="01_report_export" className="space-y-4">
+          <BudgetReportView budget={activeBudget} />
+        </TabsContent>
+
+        {/* SLIDE 02: BUDGET VS ACTUAL */}
+        <TabsContent value="02_budget_vs_actual" className="space-y-4">
+          <BudgetActualsTracker budget={activeBudget} />
+        </TabsContent>
+
+        {/* SLIDE 03: BUDGET CUSTOMISATION */}
+        <TabsContent value="03_budget_customisation" className="space-y-4">
+          <BudgetMasterHeadDirectory />
+        </TabsContent>
+
+        {/* SLIDE 04: BUDGET BUILDER (WITH FINANCE DATA INTEGRATION) */}
+        <TabsContent value="04_budget_builder" className="space-y-4">
+          <FinanceDataIntegrationBanner
+            snapshot={financeSnapshot}
+            onRefresh={handleRefreshFinanceSnapshot}
+            onApplyActualsToBudget={handleApplyFinanceActuals}
+            isRefreshing={financeRefreshing}
+          />
           {!twoFactorPassedForBudget && currentUserProfile?.twoFactorEnabled && currentUserRole === 'admin' && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Budget row and column locking is disabled until this login has completed 2FA. Sign out and complete the configured OTP challenge, then reopen Budget Allocation.</div>
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-3">
+              Budget row and column locking is disabled until this login has completed 2FA. Sign out and complete the configured OTP challenge, then reopen Budget Allocation.
+            </div>
           )}
           {currentUserRole === 'admin' && !currentUserProfile?.twoFactorEnabled && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Enable 2FA for this account before using budget lock controls.</div>
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-3">
+              Enable 2FA for this account before using budget lock controls.
+            </div>
           )}
           <BudgetBuilderGrid
             budget={activeBudget}
@@ -780,74 +942,32 @@ export function BudgetsClient() {
           />
         </TabsContent>
 
-        <TabsContent value="approved_budget">
-          <Card className="border-emerald-200 dark:border-emerald-900">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-emerald-600" /> Approved Budget Register</CardTitle>
-              <CardDescription>Browse current and historical approved budget versions. Download the official PDF or Excel copy. To revise figures, create a revision or import an Excel workbook as a separate draft; approved records remain read-only.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {budgets.filter(b => ['APPROVED', 'REGISTERED', 'ACTIVE', 'SUPERSEDED', 'CLOSED'].includes(b.status)).length ? (
-                <div className="space-y-3">
-                  {budgets.filter(b => ['APPROVED', 'REGISTERED', 'ACTIVE', 'SUPERSEDED', 'CLOSED'].includes(b.status))
-                    .sort((a, b) => (b.approvedAt || b.updatedAt || '').localeCompare(a.approvedAt || a.updatedAt || ''))
-                    .map(budget => (
-                      <div key={budget.id} className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border p-4">
-                        <div className="min-w-0">
-                          <div className="font-bold">{budget.budgetName}</div>
-                          <div className="text-xs text-muted-foreground">{budget.institutionName} · FY {budget.financialYear} · {budget.budgetId} · v{budget.version}</div>
-                          <div className="mt-1 flex flex-wrap gap-2">
-                            <Badge variant="outline">{budget.status}</Badge>
-                            <Badge variant="secondary">Approved total: ₹{Number(budget.approvedTotal || 0).toLocaleString('en-IN')}</Badge>
-                            {budget.approvedAt && <span className="text-xs text-muted-foreground">Approved {new Date(budget.approvedAt).toLocaleDateString('en-IN')}</span>}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2 shrink-0">
-                          <Button size="sm" variant="outline" onClick={() => {
-                            const bytes = exportBudgetToExcelFile(budget);
-                            const blob = new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                            const url = URL.createObjectURL(blob);
-                            const anchor = document.createElement('a');
-                            anchor.href = url;
-                            anchor.download = `${budget.budgetId}-approved-budget.xlsx`;
-                            anchor.click();
-                            URL.revokeObjectURL(url);
-                          }}><FileSpreadsheet className="mr-1.5 h-4 w-4" /> Excel</Button>
-                          <Button size="sm" onClick={() => generateBudgetSummaryPdf(budget).save(`${budget.budgetId}-approved-budget.pdf`)}><FileDown className="mr-1.5 h-4 w-4" /> PDF</Button>
-                          <Button size="sm" variant="outline" onClick={() => { setSelectedBudgetId(budget.budgetId); setActiveTab('report'); }}><Printer className="mr-1.5 h-4 w-4" /> View report</Button>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              ) : (
-                <div className="py-12 text-center text-muted-foreground">No approved budget versions found yet.</div>
-              )}
-            </CardContent>
-          </Card>
+        {/* SLIDE 05: OFFICIAL BUDGET PROFORMA */}
+        <TabsContent value="05_official_proforma" className="space-y-4">
+          <OfficialBudgetProformaPreparation
+            budget={activeBudget}
+            snapshot={financeSnapshot}
+            onUpdateBudget={handleUpdateActiveBudget}
+            onSave={handleSaveBudget}
+            isSaving={isSaving}
+          />
         </TabsContent>
 
-        {/* Tab 3: Actuals Real-time Tracking */}
-        <TabsContent value="actuals">
-          <BudgetActualsTracker budget={activeBudget} />
+        {/* SLIDE 06: APPROVED BUDGET REGISTER */}
+        <TabsContent value="06_approved_register" className="space-y-4">
+          <ApprovedBudgetRegisterView
+            budgets={budgets}
+            registryEntries={registryEntries}
+            selectedBudgetId={selectedBudgetId}
+            onSelectBudget={setSelectedBudgetId}
+            onNavigateToReport={() => setActiveTab('01_report_export')}
+            onNavigateToActuals={() => setActiveTab('02_budget_vs_actual')}
+          />
         </TabsContent>
 
-        {/* Tab 4: Official SGPC Report View */}
-        <TabsContent value="report">
-          <BudgetReportView budget={activeBudget} />
-        </TabsContent>
-
-        {/* Tab 5: Official SGPC 2026-27 Multi-Schedule Reference Proformas */}
-        <TabsContent value="official_2026">
-          <SgpcOfficialBudgetSchedule2026 />
-        </TabsContent>
-
-        <TabsContent value="tally_control">
+        {/* AUXILIARY: TALLY CONTROL CENTRE */}
+        <TabsContent value="tally_control" className="space-y-4">
           <InstitutionalBudgetControlCentre budget={activeBudget} />
-        </TabsContent>
-
-        {/* Tab 6: Account Head Master */}
-        <TabsContent value="master_heads">
-          <BudgetMasterHeadDirectory />
         </TabsContent>
       </Tabs>
 

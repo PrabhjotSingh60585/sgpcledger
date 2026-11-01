@@ -49,6 +49,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { EditReceiptDialog } from './edit-receipt-dialog';
 import { PrintReceiptDialog } from './print-receipt-dialog';
 import { getStoredAccounts } from '@/lib/accounts-store';
+import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 import { OverrideStudentDetailsDialog } from './override-student-details-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -136,16 +137,11 @@ export function StudentFeeLedger({
     const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|punjab & sind|punjab and sind|cooperative)\b/i;
     const branchScope = currentStudent?.branchId || '';
     
-    return masterAccs.filter((acc) => {
+        return masterAccs.filter((acc) => {
       if (!acc.isActive) return false;
-      const cat = String(acc.category || '').toLowerCase();
-      const sub = String(acc.subCategory || '').toLowerCase();
-      const grp = String((acc as any).accountGroup || '').toLowerCase();
-      const name = String(acc.name || '').toLowerCase();
-      const isAsset = cat === 'asset' || !cat;
-      const isBank = sub.includes('bank') || grp.includes('bank') || bankKeywords.test(name);
+      if (!isEligibleFeeBankAccount(acc)) return false;
       const matchesBranch = !branchScope || !acc.branchId || acc.branchId.toLowerCase() === branchScope.toLowerCase();
-      return isAsset && isBank && matchesBranch;
+      return matchesBranch;
     });
   }, [currentStudent?.branchId]);
 

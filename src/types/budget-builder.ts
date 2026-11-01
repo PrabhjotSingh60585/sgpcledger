@@ -111,6 +111,8 @@ export interface BudgetDocument {
 
   // Totals Cache
   proposedTotal: number;
+  financeDataFetchedAt?: string;
+  financeSourceFY?: string;
   approvedTotal: number;
 
   createdAt: string;

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 'use client';
 
 import * as React from 'react';
@@ -12,7 +13,7 @@ import {
   Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, 
   Loader2, RefreshCw, CheckCircle2, Building2, MailOpen, QrCode, ShieldCheck,
   Upload, Paperclip, Clock, AlertTriangle, RotateCcw, FileCheck2, UserCheck, 
-  History, Sparkles, ExternalLink, ShieldAlert
+  History, Sparkles, ExternalLink, ShieldAlert, MessageSquare
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { LetterEditor } from './letter-editor';
