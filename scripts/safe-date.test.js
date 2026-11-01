@@ -65,3 +65,4 @@ test('3. safeParseDate returns valid Date or null', () => {
   assert.equal(safeParseDate(''), null);
   assert.notEqual(safeParseDate({ seconds: 1761993600 }), null);
 });
+

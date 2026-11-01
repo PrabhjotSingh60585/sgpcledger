@@ -1,5 +1,6 @@
-import Link from 'next/link';
 'use client';
+
+import Link from 'next/link';
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';

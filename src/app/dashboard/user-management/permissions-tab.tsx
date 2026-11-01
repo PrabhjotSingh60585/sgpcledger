@@ -85,6 +85,8 @@ import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { UserProfile, GranularPermissionMap, ReadWriteEditPermissions } from '@/lib/types';
+import { CENTRAL_SLIDE_REGISTRY } from '@/lib/central-permission-registry';
+import { PermissionResolver } from '@/lib/permission-resolver';
 import {
   PREDEFINED_PERMISSION_PRESETS,
   DUTY_CATEGORIES,
@@ -428,6 +430,8 @@ export function UserPermissionsSheet({
   const [isSaving, setIsSaving] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = React.useState(false);
+  const [slideSearchQuery, setSlideSearchQuery] = React.useState('');
+  const [slideCategoryFilter, setSlideCategoryFilter] = React.useState('ALL');
 
   // Determine branch boundary ceiling for this user's branch
   const branchBoundary = React.useMemo(() => {
@@ -1086,53 +1090,185 @@ export function UserPermissionsSheet({
             <div className="space-y-5">
               <Card className="rounded-2xl border-violet-200 bg-violet-50/60 shadow-sm">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-black text-violet-950">Staff Slide Access & Branch Actions</CardTitle>
-                  <CardDescription className="text-xs text-violet-900/80">Enable each workspace slide independently. Submit to Branch and Print / Export are separate controls. Existing branch boundaries and server-side authorization remain in force.</CardDescription>
+                  <CardTitle className="text-sm font-black text-violet-950">Staff Slide Access & 6-Action Permission Matrix</CardTitle>
+                  <CardDescription className="text-xs text-violet-900/80">
+                    Control Read, Write, Edit, Submit to Branch, and Print/Export independently for every genuine sidebar slide. Head Office Admin boundaries remain enforced as the non-bypassable ceiling.
+                  </CardDescription>
                 </CardHeader>
+                <CardContent className="pt-0 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[200px]">
+                      <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        placeholder="Search slides or sub-features..."
+                        value={slideSearchQuery}
+                        onChange={(e) => setSlideSearchQuery(e.target.value)}
+                        className="pl-9 h-9 text-xs rounded-xl bg-white"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1 text-[11px]">
+                      {['ALL', 'FINANCE', 'HR', 'CAMPUS', 'COMMUNICATION', 'ACADEMICS', 'REPORTS'].map((cat) => (
+                        <Button
+                          key={cat}
+                          type="button"
+                          variant={slideCategoryFilter === cat ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setSlideCategoryFilter(cat)}
+                          className="h-8 text-[10px] font-bold rounded-lg px-2.5"
+                        >
+                          {cat}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
               </Card>
-                            {!isStudentPortal && (
-                <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-black">Staff Slide Permissions</CardTitle>
-                    <CardDescription className="text-xs">Control slide access, branch submission and print/export separately. Submit permission is intended for the staff member's own branch workflow.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {STAFF_SLIDE_FEATURES.map((feature) => {
-                      const derived = deriveSlideBatchFromDuties(localDuties);
-                      const checked = Object.prototype.hasOwnProperty.call(localSlideOverrides, feature.id)
-                        ? localSlideOverrides[feature.id] === true
-                        : derived[feature.id] === true;
-                      const actionKey = (action: 'print' | 'submit') => `${feature.id}__${action}`;
-                      return (
-                        <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl border p-2.5">
-                          <div className="min-w-0 flex-1"><p className="text-xs font-bold">{feature.label}</p><p className="text-[10px] text-muted-foreground">{feature.id}</p></div>
-                          <div className="flex flex-wrap items-center justify-end gap-3">
-                            <label className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600">
-                              <Switch checked={checked} disabled={isSaving} onCheckedChange={(enabled) => {
-                                setLocalSlideOverrides((prev) => ({ ...prev, [feature.id]: enabled }));
-                              }} />
-                              Slide
+
+              {!isStudentPortal && (
+                <div className="space-y-3">
+                  {CENTRAL_SLIDE_REGISTRY.filter((slide) => {
+                    if (slideCategoryFilter !== 'ALL' && slide.category !== slideCategoryFilter) return false;
+                    if (!slideSearchQuery.trim()) return true;
+                    const q = slideSearchQuery.toLowerCase();
+                    return (
+                      slide.label.toLowerCase().includes(q) ||
+                      slide.id.toLowerCase().includes(q) ||
+                      slide.features.some((f) => f.label.toLowerCase().includes(q) || f.id.toLowerCase().includes(q))
+                    );
+                  }).map((slide) => {
+                    const derived = deriveSlideBatchFromDuties(localDuties);
+                    const isSlideEnabled = Object.prototype.hasOwnProperty.call(localSlideOverrides, slide.id)
+                      ? localSlideOverrides[slide.id] === true
+                      : derived[slide.id] === true;
+
+                    return (
+                      <Card key={slide.id} className="rounded-2xl border-slate-200 shadow-sm overflow-hidden bg-white">
+                        <div className="p-3.5 bg-slate-50/80 border-b flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="text-[9px] font-black uppercase tracking-wider bg-slate-100">{slide.category}</Badge>
+                              <p className="text-xs font-black text-slate-900">{slide.label}</p>
+                              <span className="text-[10px] font-mono text-muted-foreground">({slide.id})</span>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">{slide.description}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border">
+                              <Switch
+                                checked={isSlideEnabled}
+                                disabled={isSaving}
+                                onCheckedChange={(enabled) => {
+                                  setLocalSlideOverrides((prev) => ({ ...prev, [slide.id]: enabled }));
+                                }}
+                              />
+                              <span>Slide Master Read</span>
                             </label>
-                            {(['submit', 'print'] as const).map((action) => (
-                              <label key={action} className={`flex items-center gap-1.5 text-[10px] font-bold ${action === 'submit' ? 'text-violet-700' : 'text-cyan-700'}`}>
-                                <Switch
-                                  checked={localSlideOverrides[actionKey(action)] === true}
-                                  disabled={isSaving || !checked}
-                                  onCheckedChange={(enabled) => setLocalSlideOverrides((prev) => ({ ...prev, [actionKey(action)]: enabled }))}
-                                />
-                                {action === 'submit' ? 'Submit to Branch' : 'Print / Export'}
-                              </label>
-                            ))}
                           </div>
                         </div>
-                      );
-                    })}
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides((prev) => ({ ...prev, ...Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, true])) }))} disabled={isSaving}>Enable All Slide Access</Button>
-                      <Button type="button" size="sm" variant="outline" className="text-xs font-bold" onClick={() => setLocalSlideOverrides((prev) => ({ ...prev, ...Object.fromEntries(STAFF_SLIDE_FEATURES.map((feature) => [feature.id, false])), ...Object.fromEntries(STAFF_SLIDE_FEATURES.flatMap((feature) => [`${feature.id}__submit`, `${feature.id}__print`].map((key) => [key, false]))) }))} disabled={isSaving}>Disable All Slide Access</Button>
-                    </div>
-                  </CardContent>
-                </Card>
+
+                        <div className="p-3 space-y-2 bg-white">
+                          <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Features & Capabilities</p>
+                          <div className="space-y-1.5">
+                            {slide.features.map((feat) => {
+                              const submitKey = `${slide.id}_${feat.id}__submit`;
+                              const printKey = `${slide.id}_${feat.id}__print`;
+
+                              const hasSubmit = Object.prototype.hasOwnProperty.call(localSlideOverrides, submitKey)
+                                ? localSlideOverrides[submitKey] === true
+                                : localSlideOverrides[`${slide.id}__submit`] === true;
+
+                              const hasPrint = Object.prototype.hasOwnProperty.call(localSlideOverrides, printKey)
+                                ? localSlideOverrides[printKey] === true
+                                : localSlideOverrides[`${slide.id}__print`] === true;
+
+                              return (
+                                <div key={feat.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 p-2 bg-slate-50/40 hover:bg-slate-50">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-bold text-slate-800">{feat.label}</p>
+                                    <p className="text-[10px] text-muted-foreground line-clamp-1">{feat.description}</p>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {feat.supportsSubmit && (
+                                      <label className="flex items-center gap-1 text-[10px] font-bold text-violet-700 bg-violet-50/80 px-2 py-0.5 rounded-md border border-violet-200/60">
+                                        <Switch
+                                          checked={hasSubmit}
+                                          disabled={isSaving || !isSlideEnabled}
+                                          onCheckedChange={(enabled) => {
+                                            setLocalSlideOverrides((prev) => ({
+                                              ...prev,
+                                              [submitKey]: enabled,
+                                              [`${slide.id}__submit`]: enabled || prev[`${slide.id}__submit`],
+                                            }));
+                                          }}
+                                        />
+                                        Submit to Branch
+                                      </label>
+                                    )}
+                                    {feat.supportsPrint && (
+                                      <label className="flex items-center gap-1 text-[10px] font-bold text-cyan-700 bg-cyan-50/80 px-2 py-0.5 rounded-md border border-cyan-200/60">
+                                        <Switch
+                                          checked={hasPrint}
+                                          disabled={isSaving || !isSlideEnabled}
+                                          onCheckedChange={(enabled) => {
+                                            setLocalSlideOverrides((prev) => ({
+                                              ...prev,
+                                              [printKey]: enabled,
+                                              [`${slide.id}__print`]: enabled || prev[`${slide.id}__print`],
+                                            }));
+                                          }}
+                                        />
+                                        Print / Export
+                                      </label>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="text-xs font-bold"
+                      onClick={() => {
+                        const allOn = {};
+                        CENTRAL_SLIDE_REGISTRY.forEach((s) => {
+                          allOn[s.id] = true;
+                          allOn[`${s.id}__submit`] = true;
+                          allOn[`${s.id}__print`] = true;
+                        });
+                        setLocalSlideOverrides((prev) => ({ ...prev, ...allOn }));
+                      }}
+                      disabled={isSaving}
+                    >
+                      Enable All Slides & Actions
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="text-xs font-bold"
+                      onClick={() => {
+                        const allOff = {};
+                        CENTRAL_SLIDE_REGISTRY.forEach((s) => {
+                          allOff[s.id] = false;
+                          allOff[`${s.id}__submit`] = false;
+                          allOff[`${s.id}__print`] = false;
+                        });
+                        setLocalSlideOverrides((prev) => ({ ...prev, ...allOff }));
+                      }}
+                      disabled={isSaving}
+                    >
+                      Disable All Slides & Actions
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
           ) : (
