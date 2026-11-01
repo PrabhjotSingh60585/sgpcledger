@@ -35,6 +35,8 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
 import { CoupiBankAccountsManager, isEligibleFeeBankAccount } from '@/components/fees/coupi-bank-accounts-manager';
 import { FinancialManagementCentre } from '@/components/finance-centre/financial-management-centre';
+import { BRSClient } from '@/app/dashboard/brs/brs-client';
+import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -179,7 +181,7 @@ export default function AccountsHubPage() {
   const [searchQuery, setSearchQuery] = useState('');
   
   // Tabs: financial_centre | bank_accounts | day_book_quick | modules | account_overview | tally_reconciliation | audit
-  const [activeTab, setActiveTab] = useState<'financial_centre' | 'bank_accounts' | 'day_book_quick' | 'modules' | 'account_overview' | 'tally_reconciliation' | 'audit'>('financial_centre');
+  const [activeTab, setActiveTab] = useState<'financial_centre' | 'bank_accounts' | 'day_book_quick' | 'modules' | 'account_overview' | 'tally_reconciliation' | 'audit' | 'brs' | 'cheques'>('financial_centre');
 
   const inr = (value: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -310,7 +312,9 @@ export default function AccountsHubPage() {
   const topNavTabs = [
     { id: 'financial_centre', label: 'Financial Centre', icon: Landmark, count: '12 Slides' },
     { id: 'account_overview', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
-    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Building2, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
+    { id: 'bank_accounts', label: 'Bank Accounts', icon: Building2, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
+    { id: 'brs', label: 'Bank Reconciliation', icon: Scale, count: null },
+    { id: 'cheques', label: 'Cheque Register', icon: FileCheck2, count: null },
     { id: 'tally_reconciliation', label: 'Tally Gateway', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
     { id: 'modules', label: 'Accounting Modules', icon: Layers, count: null },
     { id: 'day_book_quick', label: 'Day Book Register', icon: Calendar, count: dayBook.length > 0 ? `${dayBook.length}` : null },
@@ -603,6 +607,10 @@ export default function AccountsHubPage() {
           <CoupiBankAccountsManager branchId={currentBranchId || currentUserProfile?.branchId} />
         </div>
       )}
+
+      {/* Banking workflows are consolidated inside Accounts. */}
+      {activeTab === 'brs' && <div className="space-y-4 animate-in fade-in zoom-in-95 duration-300"><Card className="rounded-3xl border-slate-200 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2"><Scale className="h-5 w-5 text-cyan-600" /> Bank Reconciliation (BRS)</CardTitle><CardDescription>Reconcile imported bank statements against Tally ledger transactions. Statement imports do not overwrite Tally balances.</CardDescription></CardHeader><CardContent><BRSClient /></CardContent></Card></div>}
+      {activeTab === 'cheques' && <div className="space-y-4 animate-in fade-in zoom-in-95 duration-300"><Card className="rounded-3xl border-slate-200 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2"><FileCheck2 className="h-5 w-5 text-rose-600" /> Cheque Register</CardTitle><CardDescription>Manage cheque issue, receipt and clearance records within Accounts.</CardDescription></CardHeader><CardContent><ChequeRegisterClient /></CardContent></Card></div>}
 
       {/* TAB 3: DAY BOOK & CASH REGISTER QUICK SUMMARY */}
       {activeTab === 'day_book_quick' && (
