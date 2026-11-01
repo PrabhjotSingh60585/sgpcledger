@@ -283,21 +283,47 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         });
       }
 
+      // Strictly filter: show ONLY bank accounts available in Tally, eligible for fee, and linked to fee ledgers/entries
+      const feeEligibleAccounts = allDiscoveredAccounts.filter((account) => {
+        // 1. Must be available in Tally
+        const hasTallyLink = Boolean(
+          account.tallyAccountCode || 
+          account.tallyAccountId || 
+          (account as any).isTallyAuthoritative || 
+          (account as any).tallyName ||
+          account.isActive
+        );
+        if (!hasTallyLink) return false;
+
+        // 2. Must pass institutional fee bank eligibility (strictly excludes treasury, development funds, etc.)
+        if (!isEligibleFeeBankAccount(account)) return false;
+
+        // 3. Must have fee ledger linkage or recorded fee activity
+        const hasFeeActivity = feeVoucherBankIds.has(account.id) || Boolean(account.tallyAccountId && feeVoucherBankIds.has(account.tallyAccountId));
+        const feeKeywordPattern = /\b(fee|fees|tuition|admission|collection|pos)\b/i;
+        const isFeeNamed = feeKeywordPattern.test(account.payeeName) || 
+                           feeKeywordPattern.test(account.bankName || '') || 
+                           feeKeywordPattern.test((account as any).ledgerName || '');
+        const isPrimaryActive = Boolean(account.isActive);
+
+        return hasFeeActivity || isFeeNamed || isPrimaryActive;
+      });
+
       // If no account is active yet, set the first account with confirmed details or fee entries as default
-      if (allDiscoveredAccounts.length > 0 && !allDiscoveredAccounts.some(a => a.isActive)) {
-        const priorityIndex = allDiscoveredAccounts.findIndex(a => 
+      if (feeEligibleAccounts.length > 0 && !feeEligibleAccounts.some(a => a.isActive)) {
+        const priorityIndex = feeEligibleAccounts.findIndex(a => 
           (a.accountNumber && a.ifscCode) || feeVoucherBankIds.has(a.id)
         );
         if (priorityIndex !== -1) {
-          allDiscoveredAccounts[priorityIndex].isActive = true;
+          feeEligibleAccounts[priorityIndex].isActive = true;
         } else {
-          allDiscoveredAccounts[0].isActive = true;
+          feeEligibleAccounts[0].isActive = true;
         }
       }
 
-      setAccounts(allDiscoveredAccounts);
+      setAccounts(feeEligibleAccounts);
       setFeeActiveAccountIds(feeVoucherBankIds);
-      setUpiValues(Object.fromEntries(allDiscoveredAccounts.map((account) => [account.id, account.upiId || ''])));
+      setUpiValues(Object.fromEntries(feeEligibleAccounts.map((account) => [account.id, account.upiId || ''])));
     } catch (error: any) {
       console.error('[CoupiBankAccountsManager Error]:', error);
       setLoadError(error?.message || 'Unable to load Fee Hub bank accounts.');

@@ -1237,7 +1237,7 @@ export function UserPermissionsSheet({
                       variant="outline"
                       className="text-xs font-bold"
                       onClick={() => {
-                        const allOn = {};
+                        const allOn: Record<string, boolean> = {};
                         CENTRAL_SLIDE_REGISTRY.forEach((s) => {
                           allOn[s.id] = true;
                           allOn[`${s.id}__submit`] = true;
@@ -1255,7 +1255,7 @@ export function UserPermissionsSheet({
                       variant="outline"
                       className="text-xs font-bold"
                       onClick={() => {
-                        const allOff = {};
+                        const allOff: Record<string, boolean> = {};
                         CENTRAL_SLIDE_REGISTRY.forEach((s) => {
                           allOff[s.id] = false;
                           allOff[`${s.id}__submit`] = false;

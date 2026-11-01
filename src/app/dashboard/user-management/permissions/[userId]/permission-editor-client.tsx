@@ -967,6 +967,8 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
             const readCount = mod.subModules.filter((sub) => modPerms[sub.id]?.read).length;
             const writeCount = mod.subModules.filter((sub) => modPerms[sub.id]?.write).length;
             const editCount = mod.subModules.filter((sub) => modPerms[sub.id]?.edit).length;
+            const submitCount = mod.subModules.filter((sub) => modPerms[sub.id]?.submit).length;
+            const printCount = mod.subModules.filter((sub) => modPerms[sub.id]?.print).length;
 
             return (
               <Card

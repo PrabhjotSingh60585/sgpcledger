@@ -181,7 +181,7 @@ export default function AccountsHubPage() {
   const [searchQuery, setSearchQuery] = useState('');
   
   // Tabs: financial_centre | bank_accounts | day_book_quick | modules | account_overview | tally_reconciliation | audit
-  const [activeTab, setActiveTab] = useState<'financial_centre' | 'bank_accounts' | 'day_book_quick' | 'modules' | 'account_overview' | 'tally_reconciliation' | 'audit' | 'brs' | 'cheques'>('financial_centre');
+  const [activeTab, setActiveTab] = useState<'financial_centre' | 'bank_accounts' | 'day_book_quick' | 'modules' | 'account_overview' | 'tally_reconciliation' | 'audit' | 'brs' | 'cheques'>('bank_accounts');
 
   const inr = (value: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -310,9 +310,9 @@ export default function AccountsHubPage() {
 
   // Top Tabs Config (Modern Fee Hub Pill Navigation)
   const topNavTabs = [
+    { id: 'bank_accounts', label: 'Bank Accounts', icon: Building2, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
     { id: 'financial_centre', label: 'Financial Centre', icon: Landmark, count: '12 Slides' },
     { id: 'account_overview', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
-    { id: 'bank_accounts', label: 'Bank Accounts', icon: Building2, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
     { id: 'brs', label: 'Bank Reconciliation', icon: Scale, count: null },
     { id: 'cheques', label: 'Cheque Register', icon: FileCheck2, count: null },
     { id: 'tally_reconciliation', label: 'Tally Gateway', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },

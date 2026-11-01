@@ -26,9 +26,9 @@ export const isEligibleFeeBankAccount = (acc: any): boolean => {
     acc.category,
   ].filter(Boolean).map((s) => String(s).trim());
 
-  // 1. Strictly exclude nominal, interest, charges, loan, overdraft, fixed deposit, expense, income:
-  const ineligibleWords = /\b(interest|interst|intt|int\.|charges?|commission|tds|tax|loan|borrowing|overdraft|\bod\b|\bfd\b|fixed deposit|term deposit|recurring deposit|depreciation|audit fee|audit charges|salary|wages|bill|vendor|expense|expenses|income|incomes|revenue|surplus|deficit|provision|suspense)\b/i;
-  const ineligibleSubstrings = /(interest|interst|intt|charges|commission|tds|overdraft|depreciat)/i;
+  // 1. Strictly exclude nominal, interest, charges, loan, overdraft, fixed deposit, expense, income, and non-fee dedicated funds (treasury, development fund, provident fund, etc.):
+  const ineligibleWords = /\b(interest|interst|intt|int\.|charges?|commission|tds|tax|loan|borrowing|overdraft|\bod\b|\bfd\b|fixed deposit|term deposit|recurring deposit|depreciation|audit fee|audit charges|salary|wages|bill|vendor|expense|expenses|income|incomes|revenue|surplus|deficit|provision|suspense|treasury|development fund|provident fund|gratuity|scholarship|endowment|building fund|corpus fund|earmarked fund|reserve fund)\b/i;
+  const ineligibleSubstrings = /(interest|interst|intt|charges|commission|tds|overdraft|depreciat|treasury|development fund|provident fund)/i;
 
   for (const text of stringsToCheck) {
     if (ineligibleWords.test(text) || ineligibleSubstrings.test(text)) {

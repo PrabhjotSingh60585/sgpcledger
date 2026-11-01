@@ -103,9 +103,9 @@ export class PermissionResolver {
       const branchId = user.branchId || '';
       const bBoundary = branchBoundaries[branchId];
       if (bBoundary && bBoundary[slideId]) {
-        const slideBoundary = bBoundary[slideId];
-        if (featureId && slideBoundary[featureId]) {
-          const cap = slideBoundary[featureId][action];
+        const slideBoundary = bBoundary[slideId] as Record<string, any>;
+        if (featureId && slideBoundary && slideBoundary[featureId]) {
+          const cap = slideBoundary[featureId]?.[action];
           if (cap === false) {
             return {
               allowed: false,
