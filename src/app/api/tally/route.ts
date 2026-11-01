@@ -103,6 +103,40 @@ async function executeWithFallback(
   throw lastError || new Error(`Failed to connect to Tally on port ${port}`);
 }
 
+function isAllowedTallyHost(host: string): boolean {
+  const clean = host.toLowerCase().trim();
+  if (clean === 'localhost' || clean === '127.0.0.1') return true;
+
+  // Explicitly block link-local metadata, loopback aliases, multicast, and broadcast
+  if (clean.startsWith('169.254.') || clean.startsWith('224.') || clean.startsWith('0.') || clean.startsWith('127.')) {
+    return clean === '127.0.0.1';
+  }
+
+  // Allow standard RFC1918 private subnets for branch LAN Tally machines
+  const ipMatch = clean.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipMatch) {
+    const [, a, b, c, d] = ipMatch.map(Number);
+    if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+    if (a === 10) return true; // 10.0.0.0/8
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  }
+
+  return false;
+}
+
+function validateTallyXmlPayload(payload: string): { valid: boolean; reason?: string } {
+  if (!payload) return { valid: true };
+  if (payload.length > 10 * 1024 * 1024) {
+    return { valid: false, reason: 'XML payload exceeds 10MB limit.' };
+  }
+  // XXE (XML External Entity Injection) protection
+  if (/<!ENTITY/i.test(payload) || /<!DOCTYPE[^>]*SYSTEM/i.test(payload) || /<!DOCTYPE[^>]*PUBLIC/i.test(payload)) {
+    return { valid: false, reason: 'XML external entities (XXE) and external DTDs are not permitted.' };
+  }
+  return { valid: true };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -115,6 +149,28 @@ export async function POST(req: NextRequest) {
 
     const parsedPort = Number(port) || 9000;
     const cleanHost = String(host).trim() || '127.0.0.1';
+
+    // Phase 1 SSRF & Host Whitelist Protection
+    if (!isAllowedTallyHost(cleanHost)) {
+      return NextResponse.json({
+        success: false,
+        error: `SSRF Security Policy: Host '${cleanHost}' is not an authorized local loopback or private LAN address.`,
+      }, { status: 403 });
+    }
+
+    if (parsedPort < 1024 || parsedPort > 65535) {
+      return NextResponse.json({
+        success: false,
+        error: `Port ${parsedPort} is outside the allowable service range.`,
+      }, { status: 400 });
+    }
+
+    if (xmlPayload) {
+      const xmlCheck = validateTallyXmlPayload(xmlPayload);
+      if (!xmlCheck.valid) {
+        return NextResponse.json({ success: false, error: xmlCheck.reason }, { status: 400 });
+      }
+    }
 
     if (action === 'ping') {
       // Trial Balance request is supported across all TallyPrime & Tally.ERP9 versions

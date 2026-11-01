@@ -281,22 +281,29 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // --- OTPs and Multi-PC Email Gateway Fallback ---
+    // --- OTPs and Two-Factor Codes (Server-Side Only) ---
     match /otps/{otpId} {
-      allow read, write: if true;
+      allow read, write: if false;
 
       match /{allSubcollections=**} {
-        allow read, write: if true;
+        allow read, write: if false;
       }
     }
 
-    // --- Biometric API Keys ---
-    match /api_keys/{keyId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+    match /two_factor_otps/{otpId} {
+      allow read, write: if false;
 
       match /{allSubcollections=**} {
-        allow read, write: if isSignedIn();
+        allow read, write: if false;
+      }
+    }
+
+    // --- Biometric Hardware API Keys ---
+    match /api_keys/{keyId} {
+      allow read, write: if isSuperAdmin();
+
+      match /{allSubcollections=**} {
+        allow read, write: if isSuperAdmin();
       }
     }
 
@@ -870,16 +877,19 @@ service cloud.firestore {
     // --- Hardware & Utility Hubs ---
 
     match /biometricData/{docId} {
-      allow read, write: if isSignedIn();
+      allow read: if isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId);
+      allow write: if isSuperAdmin();
     }
 
     match /holidays/{docId} {
-      allow read, write: if isSignedIn();
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin() || isAdmin();
     }
 
     // --- Biometric Attendance Logs (Hardware & Cloud Webhook) ---
     match /attendance_logs/{logId} {
-      allow read, write: if isSignedIn();
+      allow read: if isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId);
+      allow write: if isSuperAdmin();
     }
 
     // --- Subcollection Visibility (Collection Groups) ---
