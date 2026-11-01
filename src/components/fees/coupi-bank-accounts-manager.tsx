@@ -290,8 +290,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           account.tallyAccountCode || 
           account.tallyAccountId || 
           (account as any).isTallyAuthoritative || 
-          (account as any).tallyName ||
-          account.isActive
+          (account as any).tallyName
         );
         if (!hasTallyLink) return false;
 

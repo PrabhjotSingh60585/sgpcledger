@@ -380,7 +380,11 @@ export function AddStudentDialog({
             <Tabs defaultValue="identity_academic" className="flex-1 flex flex-col overflow-hidden">
               <div className="px-10 bg-orange-500/5 shrink-0">
                 <TabsList className="bg-transparent h-auto p-0 gap-2 overflow-x-auto no-scrollbar justify-start border-b border-orange-500/10">
-                  {[{ id: 'basic', label: 'Identity', icon: Info }, { id: 'academic', label: 'Academia', icon: BookOpen }, { id: 'udise', label: 'UDISE+', icon: FileText }, { id: 'parents', label: 'Guardians', icon: Users }, { id: 'transport', label: 'Logistics', icon: BusFront }, { id: 'medical', label: 'Medical', icon: HeartPulse }, { id: 'docs', label: 'Archive', icon: FileText }, { id: 'account', label: 'Bank', icon: Landmark }, { id: 'portal', label: 'User ID / Login', icon: Lock }].map(tab => (
+                  {[
+                    { id: 'identity_academic', label: '1. Identity & Academia', icon: BookOpen },
+                    { id: 'family_logistics', label: '2. Guardians & Logistics', icon: BusFront },
+                    { id: 'compliance_bank', label: '3. UDISE+, Medical & Bank', icon: Landmark }
+                  ].map(tab => (
                     <TabsTrigger key={tab.id} value={tab.id} className="rounded-t-2xl rounded-b-none border-none data-[state=active]:bg-orange-500 data-[state=active]:text-white bg-white/50 text-orange-900/60 font-black uppercase text-[10px] tracking-widest px-8 py-5">
                       <tab.icon className="mr-2 h-4 w-4" /> {tab.label}
                     </TabsTrigger>

@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   Users, 
+  User, 
   UserPlus, 
   Upload, 
   Search, 
@@ -54,6 +55,7 @@ import { StudentFeeLedger } from '@/components/fees/student-fee-ledger';
 import { StudentPaymentQrDialog } from '@/components/fees/student-payment-qr-dialog';
 import { BulkOperationsDialog } from '@/components/fees/bulk-operations-dialog';
 import { StudentHouseManagementHub } from '@/components/students/student-house-management-hub';
+import { Student360Modal } from '@/components/students/student-360-modal';
 import type { Student } from '@/lib/types';
 
 type StudentPortalCredential = {
@@ -98,6 +100,7 @@ export function StudentManagementHub() {
 
   const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission' | 'access-codes' | 'houses'>('matrix');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
+  const [student360Target, setStudent360Target] = React.useState<Student | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
   const [selectedSection, setSelectedSection] = React.useState<string>('all');
@@ -401,6 +404,12 @@ export function StudentManagementHub() {
         hideTrigger
         open={openAction === 'admission'}
         onOpenChange={isOpen => setOpenAction(isOpen ? 'admission' : null)}
+      />
+      <Student360Modal
+        student={student360Target}
+        open={Boolean(student360Target)}
+        onOpenChange={(open) => !open && setStudent360Target(null)}
+        onOpenFeeLedger={(s) => setSelectedStudentId(s.id)}
       />
 
       {/* Header Banner */}
@@ -749,7 +758,7 @@ export function StudentManagementHub() {
                         <TableRow 
                           key={student.id} 
                           className={`border-b border-slate-100 hover:bg-sky-50/30 transition-colors cursor-pointer group text-slate-900 ${isInactive ? 'bg-slate-50/50 opacity-80' : ''}`}
-                          onClick={() => setSelectedStudentId(student.id)}
+                          onClick={() => setStudent360Target(student)}
                         >
                           <TableCell className="pl-6 py-4 font-mono text-xs font-black text-sky-600">
                             {student.admissionNo}
@@ -817,7 +826,21 @@ export function StudentManagementHub() {
                               <StudentPaymentQrDialog student={student} />
                               <Button
                                 size="sm"
-                                onClick={() => setSelectedStudentId(student.id)}
+                                variant="outline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setStudent360Target(student);
+                                }}
+                                className="h-8 rounded-xl border-sky-200 text-sky-700 hover:bg-sky-50 font-black text-[10px] uppercase tracking-wider px-2.5 gap-1"
+                              >
+                                <User className="h-3 w-3" /> 360°
+                              </Button>
+                              <Button
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedStudentId(student.id);
+                                }}
                                 className="h-8 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[10px] uppercase tracking-wider px-3 gap-1"
                               >
                                 <Calculator className="h-3 w-3" /> Ledger
