@@ -721,23 +721,6 @@ export function AppSidebar() {
           duty: 'canManageDispatch',
           featureId: 'communication',
         },
-        {
-          href: '/dashboard/surveys',
-          label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਫਾਰਮ' : 'Surveys & Forms',
-          icon: ClipboardList,
-          color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700',
-          roles: ['admin', 'branch'],
-        },
-        { href: '/dashboard/feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' : 'Feedback & Grievance', icon: MessageSquare, color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-purple-800', featureId: 'feedback' },
-        {
-          href: '/dashboard/messaging',
-          label: isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਅਤੇ ਐੱਸ.ਐੱਮ.ਐੱਸ.' : 'SMS, Email & Messaging',
-          icon: Send,
-          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
-          roles: ['admin', 'branch'],
-          duty: 'canSendBroadcastMessages',
-          featureId: 'messaging',
-        },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
       ]
     },
@@ -790,7 +773,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਭਾਗੀਦਾਰੀ' : 'COMMUNICATION & ENGAGEMENT',
       items: [
-        ...itemsFor(['/dashboard/dispatch', '/dashboard/surveys', '/dashboard/feedback', '/dashboard/messaging']),
+        ...itemsFor(['/dashboard/dispatch']),
         { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
       ],
     },
