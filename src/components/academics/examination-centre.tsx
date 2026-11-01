@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { addDoc, collection, onSnapshot, query, serverTimestamp, updateDoc, doc, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
@@ -21,6 +22,7 @@ const NAV = [
 ] as const;
 
 export function ExaminationCentre() {
+  const searchParams = useSearchParams();
   const db = useFirestore();
   const data = useData() as any;
   const students = (data.students || []) as any[];
@@ -35,6 +37,7 @@ export function ExaminationCentre() {
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
   const [tab, setTab] = React.useState('overview');
+  React.useEffect(() => { const requested = searchParams.get('tab'); if (requested && NAV.some(([value]) => value === requested)) setTab(requested); }, [searchParams]);
   const [selectedExam, setSelectedExam] = React.useState('');
   const [search, setSearch] = React.useState('');
   const [form, setForm] = React.useState({ name: '', type: 'Unit Test', academicYear: '2026-27', className: '', subject: '', examDate: '', maxMarks: '100', passMarks: '33' });
