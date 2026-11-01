@@ -945,6 +945,8 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-500" /> Read = Branch Data</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Write = Create</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> Edit = Modify</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-violet-500" /> Submit = Send to Branch</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-cyan-500" /> Print = Export / PDF</span>
           </div>
         </div>
 
@@ -997,7 +999,7 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
                           variant="outline"
                           className="text-[9px] font-bold border-slate-300 dark:border-slate-700"
                         >
-                          {readCount}/{subCount} Read · {writeCount} Write · {editCount} Edit
+                          {readCount}/{subCount} Read · {writeCount} Write · {editCount} Edit · {submitCount} Submit · {printCount} Print
                         </Badge>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">{mod.description}</p>
@@ -1138,6 +1140,62 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
                               <span className="block text-[11px]">Edit Access</span>
                               <span className="block text-[9px] font-normal text-muted-foreground">
                                 {cur.edit ? 'Modify Records' : 'No Modification'}
+                              </span>
+                            </Label>
+                          </div>
+
+                          {/* 4. Submit Access (Send to Branch) */}
+                          <div
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
+                              cur.submit
+                                ? 'bg-violet-50 dark:bg-violet-950/30 border-violet-200 dark:border-violet-900 text-violet-900 dark:text-violet-200'
+                                : 'bg-muted/40 border-slate-200 dark:border-slate-800 text-muted-foreground'
+                            } ${(!bound.submit || !cur.read || !cur.write) ? 'opacity-40' : ''}`}
+                          >
+                            <Switch
+                              id={`submit-${mod.id}-${sub.id}`}
+                              checked={Boolean(cur.submit)}
+                              disabled={!bound.submit || !cur.read || !cur.write || !isModuleSlideActive || isSaving}
+                              onCheckedChange={(checked) =>
+                                handleToggleSubmit(mod.id, sub.id, checked)
+                              }
+                              className="data-[state=checked]:bg-violet-600 scale-90"
+                            />
+                            <Label
+                              htmlFor={`submit-${mod.id}-${sub.id}`}
+                              className="text-xs font-bold cursor-pointer select-none"
+                            >
+                              <span className="block text-[11px]">Submit Access</span>
+                              <span className="block text-[9px] font-normal text-muted-foreground">
+                                {cur.submit ? 'Branch Review' : 'No Submit'}
+                              </span>
+                            </Label>
+                          </div>
+
+                          {/* 5. Print & Export Access */}
+                          <div
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
+                              cur.print
+                                ? 'bg-cyan-50 dark:bg-cyan-950/30 border-cyan-200 dark:border-cyan-900 text-cyan-900 dark:text-cyan-200'
+                                : 'bg-muted/40 border-slate-200 dark:border-slate-800 text-muted-foreground'
+                            } ${(!bound.print || !cur.read) ? 'opacity-40' : ''}`}
+                          >
+                            <Switch
+                              id={`print-${mod.id}-${sub.id}`}
+                              checked={Boolean(cur.print)}
+                              disabled={!bound.print || !cur.read || !isModuleSlideActive || isSaving}
+                              onCheckedChange={(checked) =>
+                                handleTogglePrint(mod.id, sub.id, checked)
+                              }
+                              className="data-[state=checked]:bg-cyan-600 scale-90"
+                            />
+                            <Label
+                              htmlFor={`print-${mod.id}-${sub.id}`}
+                              className="text-xs font-bold cursor-pointer select-none"
+                            >
+                              <span className="block text-[11px]">Print Access</span>
+                              <span className="block text-[9px] font-normal text-muted-foreground">
+                                {cur.print ? 'Export / PDF' : 'No Export'}
                               </span>
                             </Label>
                           </div>
