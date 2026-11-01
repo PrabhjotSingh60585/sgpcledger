@@ -247,3 +247,4 @@ test('Attendance: Monthly attendance calculation accurately tracks Present, Abse
   assert.equal(metric.attendanceRate, 79.2);
   assert.equal(metric.eligibleForExam, true);
 });
+

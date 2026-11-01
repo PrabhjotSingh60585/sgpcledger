@@ -49,6 +49,7 @@ import {
 import { getMasterExpenseLedgers } from '@/lib/financial-master-service';
 import { AccountHead } from '@/lib/types';
 import { format } from 'date-fns';
+import { validateGrantAdvanceCeiling } from '@/lib/grant-financial-engine';
 
 interface RecordAdvanceDisbursementDialogProps {
   onDisbursementComplete?: () => void;
@@ -61,7 +62,7 @@ export function RecordAdvanceDisbursementDialog({
   triggerButton,
   trigger,
 }: RecordAdvanceDisbursementDialogProps) {
-  const { currentUser, currentUserProfile, currentBranchId, safeNonAdminUsers, parties } = useData();
+  const { currentUser, currentUserProfile, currentBranchId, safeNonAdminUsers, parties, advances } = useData();
   const { toast } = useToast();
 
   const [open, setOpen] = React.useState(false);
@@ -146,6 +147,26 @@ export function RecordAdvanceDisbursementDialog({
   const numAmount = parseFloat(amount) || 0;
   const isInsufficientBankBalance = activeBank ? numAmount > activeBank.reconciledAvailableBalance : false;
 
+  // Check if selected recipient is a Grant
+  const selectedGrantRecipient = React.useMemo(() => {
+    return (parties || []).find((p) => p.id === selectedRecipientId && p.type === 'Grant');
+  }, [parties, selectedRecipientId]);
+
+  const grantCeilingInfo = React.useMemo(() => {
+    if (!selectedGrantRecipient) return null;
+    const sanctioned = Number(selectedGrantRecipient.sanctionedAmount ?? selectedGrantRecipient.preapprovedAmount ?? 0);
+    const grantAdvances = (advances || []).filter(a =>
+      !['Draft', 'Rejected'].includes(a.status) &&
+      ((a as any).grantId === selectedGrantRecipient.id || a.budgetHeadId === selectedGrantRecipient.id || a.partyId === selectedGrantRecipient.id)
+    );
+    const received = grantAdvances.reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0), 0);
+    const headroom = Math.max(0, sanctioned - received);
+    return { sanctioned, received, headroom };
+  }, [selectedGrantRecipient, advances]);
+
+  const isOverGrantHeadroom = grantCeilingInfo ? numAmount > grantCeilingInfo.headroom : false;
+
+
   const handleRecipientSelect = (id: string) => {
     setSelectedRecipientId(id);
     const found = recipientOptions.find((r) => r.id === id);
@@ -163,6 +184,19 @@ export function RecordAdvanceDisbursementDialog({
         description: 'Please select a management bank, advance ledger, recipient, and valid disbursement amount.',
       });
       return;
+    }
+
+    
+    if (selectedGrantRecipient) {
+      const ceilingCheck = validateGrantAdvanceCeiling(selectedGrantRecipient, advances || [], numAmount);
+      if (!ceilingCheck.valid) {
+        toast({
+          variant: 'destructive',
+          title: 'Grant Ceiling Violation',
+          description: ceilingCheck.error || 'Advance cannot exceed actual sanctioned grant amount.',
+        });
+        return;
+      }
     }
 
     if (isInsufficientBankBalance) {
@@ -400,6 +434,29 @@ export function RecordAdvanceDisbursementDialog({
                 className="h-10 rounded-xl font-bold text-xs bg-slate-50 border-slate-300"
               />
             </div>
+
+          {selectedGrantRecipient && grantCeilingInfo && (
+            <div className="rounded-2xl border p-3.5 bg-blue-50/80 border-blue-200 text-xs space-y-1.5">
+              <div className="flex items-center justify-between font-black text-blue-900">
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-blue-600" />
+                  Grant Ceiling Safeguard: {selectedGrantRecipient.name}
+                </span>
+                <Badge variant={grantCeilingInfo.headroom > 0 ? 'secondary' : 'destructive'} className="font-mono text-[10px]">
+                  Headroom: ₹{grantCeilingInfo.headroom.toLocaleString('en-IN')}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-blue-800">
+                Sanctioned Ceiling: ₹{grantCeilingInfo.sanctioned.toLocaleString('en-IN')} • Advances to date: ₹{grantCeilingInfo.received.toLocaleString('en-IN')}
+              </p>
+              {isOverGrantHeadroom && (
+                <div className="flex items-center gap-1.5 text-rose-700 font-bold text-[11px] pt-1">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span>Cannot disburse ₹{numAmount.toLocaleString('en-IN')}: exceeds remaining grant headroom of ₹{grantCeilingInfo.headroom.toLocaleString('en-IN')}.</span>
+                </div>
+              )}
+            </div>
+          )}
           </div>
 
           {/* 4. FINANCIAL DETAILS: AMOUNT, DATE, PURPOSE */}

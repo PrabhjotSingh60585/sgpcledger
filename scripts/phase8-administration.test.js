@@ -175,3 +175,4 @@ test('Administration: Dispatch & Receipt registry generates sequential reference
   const ref2 = generateDispatchReference('NABHA', 'RECEIPT', 5, '2026-27');
   assert.equal(ref2, 'SGPC/NABHA/RCT/2026-27/0005');
 });
+

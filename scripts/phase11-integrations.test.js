@@ -125,3 +125,4 @@ test('Integrations: Sync engine retry backoff scales exponentially with jitter c
   assert.equal(calculateBackoffMs(5), 30000); // max cap at 30s
   assert.equal(calculateBackoffMs(10), 30000); // max cap maintained
 });
+

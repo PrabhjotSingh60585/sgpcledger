@@ -1,6 +1,6 @@
 'use client';
 
-import { Party, PurchasePermission, PurchaseOrder, Expense, Bill, GrantAllocation, GrantBalanceBreakdown, ApprovalRequest } from './types';
+import { Party, PurchasePermission, PurchaseOrder, Expense, Bill, GrantAllocation, GrantBalanceBreakdown, ApprovalRequest, Advance } from './types';
 
 /**
  * SGPC Institutional Exact Monetary Calculator for Grants
@@ -149,6 +149,250 @@ export function calculatePortfolioGrantSummary(
       totalUnverifiedAmount: 0,
       totalPaymentsAwaitingAuth: 0,
       breakdowns,
+    }
+  );
+}
+
+/**
+ * Result of validating whether a new advance disbursement respects the sanctioned grant ceiling.
+ */
+export interface GrantAdvanceCeilingValidation {
+  valid: boolean;
+  sanctionedAmount: number;
+  existingAdvancesTotal: number;
+  availableHeadroom: number;
+  requestedAmount: number;
+  error?: string;
+}
+
+/**
+ * Validates that an advance received or disbursed does not exceed the actual sanctioned grant.
+ * Invariant: totalAdvancesReceived <= sanctionedAmount
+ */
+export function validateGrantAdvanceCeiling(
+  grant: Party,
+  existingAdvances: Advance[] = [],
+  newAdvanceAmount: number
+): GrantAdvanceCeilingValidation {
+  const sanctionedAmount = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
+
+  // Filter valid, non-rejected advances linked to this grant
+  const grantAdvances = existingAdvances.filter(a =>
+    !['Draft', 'Rejected'].includes(a.status) &&
+    ((a as any).grantId === grant.id ||
+      a.budgetHeadId === grant.id ||
+      a.partyId === grant.id ||
+      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))))
+  );
+
+  const existingAdvancesTotal = grantAdvances.reduce(
+    (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
+    0
+  );
+
+  const availableHeadroom = Math.max(0, sanctionedAmount - existingAdvancesTotal);
+
+  if (sanctionedAmount <= 0) {
+    return {
+      valid: false,
+      sanctionedAmount: 0,
+      existingAdvancesTotal,
+      availableHeadroom: 0,
+      requestedAmount: newAdvanceAmount,
+      error: `Grant "${grant.name}" has no approved sanctioned amount. Advances cannot be received without an official sanctioned grant ceiling.`,
+    };
+  }
+
+  if (newAdvanceAmount <= 0) {
+    return {
+      valid: false,
+      sanctionedAmount,
+      existingAdvancesTotal,
+      availableHeadroom,
+      requestedAmount: newAdvanceAmount,
+      error: 'Advance amount must be strictly greater than zero.',
+    };
+  }
+
+  if (existingAdvancesTotal + newAdvanceAmount > sanctionedAmount) {
+    const excess = (existingAdvancesTotal + newAdvanceAmount) - sanctionedAmount;
+    return {
+      valid: false,
+      sanctionedAmount,
+      existingAdvancesTotal,
+      availableHeadroom,
+      requestedAmount: newAdvanceAmount,
+      error: `Advance received cannot exceed the actual sanctioned grant ceiling! Sanctioned Limit: ₹${sanctionedAmount.toLocaleString('en-IN')}, Advances to date: ₹${existingAdvancesTotal.toLocaleString('en-IN')}, Remaining headroom: ₹${availableHeadroom.toLocaleString('en-IN')}. Requested advance of ₹${newAdvanceAmount.toLocaleString('en-IN')} exceeds limit by ₹${excess.toLocaleString('en-IN')}.`,
+    };
+  }
+
+  return {
+    valid: true,
+    sanctionedAmount,
+    existingAdvancesTotal,
+    availableHeadroom,
+    requestedAmount: newAdvanceAmount,
+  };
+}
+
+/**
+ * Detailed advance position and bill utilization for a grant.
+ * Connects bills, expenses and vouchers entered in the system to calculate exact advance balances.
+ */
+export interface GrantAdvancePosition {
+  grantId: string;
+  grantName: string;
+  sanctionedAmount: number;
+  totalAdvancesReceived: number;
+  availableHeadroom: number;
+  percentReceived: number;
+  billsUtilized: number;
+  unutilizedAdvanceBalance: number;
+  isFullyUtilized: boolean;
+  isOverCeiling: boolean;
+  totalBillsEntered: number;
+  passedBillsCount: number;
+  pendingBillsCount: number;
+  linkedAdvances: Advance[];
+  linkedExpenses: Expense[];
+  linkedBills: Bill[];
+}
+
+/**
+ * Computes exact advance position and bill reconciliation for a grant.
+ * Invariant: Balance of Advance Received = Total Advances Received - Bills Utilized
+ * When new advance is received -> totalAdvancesReceived & unutilizedAdvanceBalance increase.
+ * When bills are entered and passed in system -> billsUtilized increases & unutilizedAdvanceBalance decreases.
+ */
+export function calculateGrantAdvancePosition(
+  grant: Party,
+  advances: Advance[] = [],
+  expenses: Expense[] = [],
+  bills: Bill[] = []
+): GrantAdvancePosition {
+  const grantId = grant.id;
+  const sanctionedAmount = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
+
+  // 1. Linked Advances (approved, in-summary, closed, or active)
+  const linkedAdvances = advances.filter(a =>
+    !['Draft', 'Rejected'].includes(a.status) &&
+    ((a as any).grantId === grantId ||
+      a.budgetHeadId === grantId ||
+      a.partyId === grantId ||
+      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))))
+  );
+
+  const totalAdvancesReceived = linkedAdvances.reduce(
+    (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
+    0
+  );
+
+  const availableHeadroom = Math.max(0, sanctionedAmount - totalAdvancesReceived);
+  const percentReceived = sanctionedAmount > 0
+    ? Math.min(100, Math.round((totalAdvancesReceived / sanctionedAmount) * 100))
+    : 0;
+
+  // 2. Linked Expenses & Bills (Direct match to grant OR matched via advance adjustments)
+  const linkedExpenses = expenses.filter(e => {
+    if (['Draft', 'Rejected'].includes(e.status)) return false;
+    const matchesGrant = e.partyId === grantId || e.grantId === grantId || (e as any).budgetHeadId === grantId;
+    const hasAdvanceAdjustment = (e.adjustments || []).some(adj => linkedAdvances.some(a => a.id === adj.advanceId));
+    return matchesGrant || hasAdvanceAdjustment;
+  });
+
+  const linkedExpenseIds = new Set(linkedExpenses.map(e => e.id));
+  const linkedBillIds = new Set(linkedExpenses.flatMap(e => e.billIds || []));
+
+  const linkedBills = bills.filter(b => {
+    if (b.status === 'Rejected') return false;
+    return (b.expenseId && linkedExpenseIds.has(b.expenseId)) ||
+      linkedBillIds.has(b.id) ||
+      (b as any).grantId === grantId ||
+      (b as any).partyId === grantId;
+  });
+
+  // 3. Bill Utilization Calculation (Voucher & Finance Linkage)
+  // - Direct expense adjustments against these advances
+  const directAdjustmentTotal = linkedExpenses.reduce((sum, e) => {
+    const adjSum = (e.adjustments || [])
+      .filter(adj => linkedAdvances.some(a => a.id === adj.advanceId))
+      .reduce((s, adj) => s + (Number(adj.amount) || 0), 0);
+    return sum + adjSum;
+  }, 0);
+
+  // - Passed / verified grant bills and expenses entered into the system
+  const passedExpenses = linkedExpenses.filter(e =>
+    e.billStatus === 'Passed Bill' || (e as any).status === 'Passed' || (e as any).status === 'Approved'
+  );
+  const passedExpensesTotal = passedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+  const passedBills = linkedBills.filter(b => b.status === 'Passed' || b.status === 'Approved');
+  const passedBillsTotal = passedBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0);
+
+  // Total bills entered in the system for this grant
+  const totalBillsEntered = Math.max(
+    linkedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0),
+    linkedBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0)
+  );
+
+  // Reconciled bill utilization: max of explicit advance adjustments or passed vouchers
+  const billsTotalInSystem = Math.max(passedExpensesTotal, passedBillsTotal, directAdjustmentTotal);
+  const billsUtilized = Math.min(totalAdvancesReceived, billsTotalInSystem);
+  const unutilizedAdvanceBalance = Math.max(0, totalAdvancesReceived - billsUtilized);
+
+  return {
+    grantId,
+    grantName: grant.name,
+    sanctionedAmount,
+    totalAdvancesReceived,
+    availableHeadroom,
+    percentReceived,
+    billsUtilized,
+    unutilizedAdvanceBalance,
+    isFullyUtilized: totalAdvancesReceived > 0 && unutilizedAdvanceBalance === 0,
+    isOverCeiling: totalAdvancesReceived > sanctionedAmount,
+    totalBillsEntered,
+    passedBillsCount: passedBills.length + passedExpenses.length,
+    pendingBillsCount: Math.max(0, (linkedBills.length - passedBills.length) + (linkedExpenses.length - passedExpenses.length)),
+    linkedAdvances,
+    linkedExpenses,
+    linkedBills,
+  };
+}
+
+/**
+ * Aggregates advance positions across all grants
+ */
+export function calculatePortfolioGrantAdvanceSummary(
+  grants: Party[],
+  advances: Advance[] = [],
+  expenses: Expense[] = [],
+  bills: Bill[] = []
+) {
+  const positions = grants.map(g => calculateGrantAdvancePosition(g, advances, expenses, bills));
+
+  return positions.reduce(
+    (acc, p) => {
+      acc.totalSanctioned += p.sanctionedAmount;
+      acc.totalAdvancesReceived += p.totalAdvancesReceived;
+      acc.totalAvailableHeadroom += p.availableHeadroom;
+      acc.totalBillsUtilized += p.billsUtilized;
+      acc.totalUnutilizedAdvance += p.unutilizedAdvanceBalance;
+      acc.totalBillsEntered += p.totalBillsEntered;
+      acc.totalPassedBills += p.passedBillsCount;
+      acc.totalPendingBills += p.pendingBillsCount;
+      return acc;
+    },
+    {
+      totalSanctioned: 0,
+      totalAdvancesReceived: 0,
+      totalAvailableHeadroom: 0,
+      totalBillsUtilized: 0,
+      totalUnutilizedAdvance: 0,
+      totalBillsEntered: 0,
+      totalPassedBills: 0,
+      totalPendingBills: 0,
+      positions,
     }
   );
 }
