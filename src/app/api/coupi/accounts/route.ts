@@ -236,7 +236,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'You can only manage accounts for your own branch.' }, { status: 403 });
     }
     const canManageAllAccounts = authContext.isSuperAdmin || authContext.isAdmin;
-    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update', 'activate'].includes(action);
+    const canBranchSyncOrSetUpi = isBranchFeeManager && ['syncTallyAccounts', 'update', 'activate', 'confirmBankDetails', 'updateAccountType', 'deleteAllPaymentHistory'].includes(action);
     if (!canManageAllAccounts && !canBranchSyncOrSetUpi) {
       return NextResponse.json({ success: false, error: 'Only account confirmation and UPI ID updates are available to branch accounts.' }, { status: 403 });
     }
@@ -512,6 +512,12 @@ export async function POST(request: Request) {
       if (typeof accountData?.isActive === 'boolean') {
         accountUpdates.isActive = accountData.isActive;
       }
+      if (accountData?.accountPurpose) {
+        accountUpdates.accountPurpose = String(accountData.accountPurpose);
+      }
+      if (accountData?.bankAccountType) {
+        accountUpdates.bankAccountType = String(accountData.bankAccountType);
+      }
 
       let updated: any = null;
       try {
@@ -710,6 +716,61 @@ export async function POST(request: Request) {
         success: true,
         message: result?.message || 'Institutional account verified successfully.',
         lastVerifiedAt: now,
+      });
+    }
+
+    // 5b. UPDATE ACCOUNT TYPE
+    if (action === 'updateAccountType') {
+      if (!accountId) {
+        return NextResponse.json({ success: false, error: 'Account ID is required.' }, { status: 400 });
+      }
+      const newType = String(accountData?.accountPurpose || accountData?.bankAccountType || 'Management Account').trim();
+      if (db) {
+        const docRef = db.collection('coupi_receiving_accounts').doc(accountId);
+        await docRef.set({
+          accountPurpose: newType,
+          bankAccountType: newType,
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      }
+      return NextResponse.json({
+        success: true,
+        accountPurpose: newType,
+        bankAccountType: newType,
+        message: `Account classified as ${newType}.`,
+      });
+    }
+
+    // 5c. DELETE ALL PAYMENT HISTORY
+    if (action === 'deleteAllPaymentHistory') {
+      if (!db) return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+
+      let queryRef: any = db.collection('online_fee_payments');
+      if (targetBranchId && targetBranchId !== 'GLOBAL') {
+        queryRef = queryRef.where('branchId', '==', targetBranchId);
+      }
+      const snap = await queryRef.get();
+      const batch = db.batch();
+      snap.docs.forEach((docSnap: any) => {
+        batch.delete(docSnap.ref);
+      });
+      await batch.commit();
+
+      if (snap.size > 0) {
+        await db.collection('audit_logs').add({
+          action: 'PAYMENT_OPTION_ALL_HISTORY_DELETED',
+          branchId: targetBranchId || 'GLOBAL',
+          deletedCount: snap.size,
+          actorUid: authContext.uid,
+          actorEmail: authContext.authEmail || authContext.profile.email,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        deletedCount: snap.size,
+        message: `Successfully deleted ${snap.size} payment history record(s).`,
       });
     }
 

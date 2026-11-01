@@ -115,3 +115,4 @@ export function getGurmukhiFontName(doc: jsPDF): string {
   } catch {}
   return 'Raavi';
 }
+

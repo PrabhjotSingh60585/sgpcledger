@@ -216,6 +216,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           verificationStatus: resolvedAccNumber && resolvedIfsc ? 'VERIFIED' : (existing?.verificationStatus || 'PENDING'),
           branchIdentifier: effectiveBranchId || 'GLOBAL',
           accountType: 'TRUST',
+          accountPurpose: (head as any).accountPurpose || (head as any).bankAccountType || existing?.accountPurpose || existing?.bankAccountType || 'Management Account',
+          bankAccountType: (head as any).bankAccountType || (head as any).accountPurpose || existing?.bankAccountType || existing?.accountPurpose || 'Management Account',
           merchantId: existing?.merchantId || 'sgpc_sovereign_merchant',
           isMerchantEnabled: true,
           createdAt: existing?.createdAt || new Date().toISOString(),
@@ -283,29 +285,9 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         });
       }
 
-      // Strictly filter: show ONLY bank accounts available in Tally, eligible for fee, and linked to fee ledgers/entries
+      // Show institutional bank accounts passing eligibility so users can assign types & set up fee collection
       const feeEligibleAccounts = allDiscoveredAccounts.filter((account) => {
-        // 1. Must be available in Tally
-        const hasTallyLink = Boolean(
-          account.tallyAccountCode || 
-          account.tallyAccountId || 
-          (account as any).isTallyAuthoritative || 
-          (account as any).tallyName
-        );
-        if (!hasTallyLink) return false;
-
-        // 2. Must pass institutional fee bank eligibility (strictly excludes treasury, development funds, etc.)
-        if (!isEligibleFeeBankAccount(account)) return false;
-
-        // 3. Must have fee ledger linkage or recorded fee activity
-        const hasFeeActivity = feeVoucherBankIds.has(account.id) || Boolean(account.tallyAccountId && feeVoucherBankIds.has(account.tallyAccountId));
-        const feeKeywordPattern = /\b(fee|fees|tuition|admission|collection|pos)\b/i;
-        const isFeeNamed = feeKeywordPattern.test(account.payeeName) || 
-                           feeKeywordPattern.test(account.bankName || '') || 
-                           feeKeywordPattern.test((account as any).ledgerName || '');
-        const isPrimaryActive = Boolean(account.isActive);
-
-        return hasFeeActivity || isFeeNamed || isPrimaryActive;
+        return isEligibleFeeBankAccount(account);
       });
 
       // If no account is active yet, set the first account with confirmed details or fee entries as default
@@ -470,8 +452,68 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     }
   };
 
+  // Classify and update Bank Account Type (Management Account, Fee Collection, Operational, Salary, etc.)
+  const handleUpdateAccountType = async (account: CoupiReceivingAccount, newType: string) => {
+    try {
+      // 1. Update local state
+      setAccounts(prev => prev.map(a => a.id === account.id ? { ...a, accountPurpose: newType as any, bankAccountType: newType as any } : a));
+
+      // 2. Update Master Accounts store
+      const allMaster = getStoredAccounts();
+      const updatedMaster = allMaster.map((acc) => {
+        if (acc.id === account.tallyAccountId || acc.id === account.id) {
+          return {
+            ...acc,
+            accountPurpose: newType,
+            bankAccountType: newType,
+          };
+        }
+        return acc;
+      });
+      saveStoredAccounts(updatedMaster);
+
+      // 3. Update server API if online token available
+      const token = await getAuthToken();
+      if (token && token !== 'offline-token') {
+        await fetch('/api/coupi/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            action: 'updateAccountType',
+            accountId: account.id,
+            branchId: effectiveBranchId,
+            accountData: { accountPurpose: newType, bankAccountType: newType },
+          }),
+        }).catch(err => console.warn('Server type update note:', err));
+      }
+
+      toast({
+        title: '✅ Bank Account Type Updated',
+        description: `${account.payeeName} is now classified as "${newType}".`,
+      });
+    } catch (err: any) {
+      console.error('Update account type error:', err);
+      toast({ variant: 'destructive', title: 'Could not update type', description: err?.message || 'Update failed.' });
+    }
+  };
+
   // Confirm and activate Fee Collection Bank with statement-confirmed details & UPI ID
   const saveUpiId = async (account: CoupiReceivingAccount) => {
+    // Only Management Accounts can be setup for fee collection
+    const isManagement = 
+      account.accountPurpose === 'Management Account' || 
+      (account as any).bankAccountType === 'Management Account' || 
+      account.accountPurpose === 'Fee Collection' ||
+      (account as any).bankAccountType === 'Fee Collection';
+
+    if (!isManagement) {
+      toast({
+        variant: 'destructive',
+        title: 'Management Account Required',
+        description: 'Only Management Accounts can be setup for fee collection. Set the account type to "Management Account" first.',
+      });
+      return;
+    }
     // If account number and IFSC are missing, prompt user to upload statement first
     if (!account.accountNumber || !account.ifscCode) {
       toast({
@@ -522,6 +564,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
             accountData: {
               upiId,
               isActive: true,
+              accountPurpose: 'Management Account',
+              bankAccountType: 'Management Account',
             },
           }),
         }).catch(() => {});
@@ -617,6 +661,12 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
               const hasFeeActivity = feeActiveAccountIds.has(account.id) || Boolean(account.tallyAccountId && feeActiveAccountIds.has(account.tallyAccountId));
               const currentUpi = upiValues[account.id] ?? (account.upiId || '');
               const isDirty = currentUpi !== (account.upiId || '');
+              const currentPurpose = account.accountPurpose || (account as any).bankAccountType || 'Management Account';
+              const isManagementAccount = 
+                currentPurpose === 'Management Account' || 
+                currentPurpose === 'Fee Collection' ||
+                /\b(management|managing|fee)\b/i.test(account.payeeName) ||
+                /\b(management|managing|fee)\b/i.test(account.bankName || '');
 
               return (
                 <div 
@@ -655,6 +705,45 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                       <span className="font-semibold text-slate-700">{account.bankName || 'Bank Ledger'}</span>
                       <span>•</span>
                       <span>Balance: ₹{Number(account.ledgerBalance || 0).toLocaleString('en-IN')} {account.ledgerBalanceType || 'Dr'}</span>
+                    </div>
+
+                    {/* Bank Account Type Selector */}
+                    <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Account Type:</span>
+                      <select
+                        aria-label="Bank account type"
+                        value={currentPurpose}
+                        onChange={(e) => handleUpdateAccountType(account, e.target.value)}
+                        className={`text-xs font-bold px-2 py-1 rounded-lg border transition-all ${
+                          isManagementAccount
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 shadow-xs'
+                            : 'bg-slate-100 text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        <option value="Management Account">🏛️ Management Account (Fee Eligible)</option>
+                        <option value="Fee Collection">💳 Fee Collection Account</option>
+                        <option value="Daily Expenses">🏫 School Operational / Expenses</option>
+                        <option value="Salary Account">👥 Salary &amp; Staff Account</option>
+                        <option value="FDR">📦 FDR / Reserve Fund</option>
+                        <option value="Other">📁 Other Institutional Account</option>
+                      </select>
+
+                      {isManagementAccount ? (
+                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-bold">
+                          🏛️ Management Account (Fee Setup Ready)
+                        </Badge>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleUpdateAccountType(account, 'Management Account')}
+                          className="h-6 px-2 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md"
+                          title="Set as Management Account so it can be setup for fee collection"
+                        >
+                          ⚡ Set as Management Account
+                        </Button>
+                      )}
                     </div>
 
                     {/* Account confirmation status pill */}
@@ -716,25 +805,42 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
 
                   {/* Actions */}
                   <div className="flex flex-col gap-1.5 justify-center">
-                    <Button
-                      size="sm"
-                      onClick={() => void saveUpiId(account)}
-                      disabled={savingId === account.id || (account.isActive && !isDirty)}
-                      className={`gap-1.5 rounded-xl font-bold h-9 text-xs transition-all min-w-[170px] ${
-                        account.isActive && !isDirty
-                          ? 'bg-slate-100 text-slate-600 border border-slate-200 cursor-default'
-                          : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
-                      }`}
-                    >
-                      {savingId === account.id ? (
-                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      ) : account.isActive && !isDirty ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5" />
-                      )}
-                      {account.isActive && !isDirty ? 'Confirmed & Active' : 'Confirm Fee Collection'}
-                    </Button>
+                    {isManagementAccount ? (
+                      <Button
+                        size="sm"
+                        onClick={() => void saveUpiId(account)}
+                        disabled={savingId === account.id || (account.isActive && !isDirty)}
+                        className={`gap-1.5 rounded-xl font-bold h-9 text-xs transition-all min-w-[170px] ${
+                          account.isActive && !isDirty
+                            ? 'bg-slate-100 text-slate-600 border border-slate-200 cursor-default'
+                            : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
+                        }`}
+                      >
+                        {savingId === account.id ? (
+                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        ) : account.isActive && !isDirty ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" />
+                        )}
+                        {account.isActive && !isDirty ? 'Confirmed & Active' : 'Confirm Fee Collection'}
+                      </Button>
+                    ) : (
+                      <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-center space-y-1 min-w-[170px]">
+                        <p className="text-[10px] font-bold text-amber-800 flex items-center justify-center gap-1">
+                          <AlertCircle className="h-3 w-3 text-amber-600" /> Non-Management
+                        </p>
+                        <p className="text-[9px] text-amber-700">Only Management Accounts can be setup for fee collection.</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleUpdateAccountType(account, 'Management Account')}
+                          className="w-full h-6 text-[10px] font-black uppercase bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs"
+                        >
+                          Set as Management
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

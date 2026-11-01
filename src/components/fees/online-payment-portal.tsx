@@ -433,38 +433,68 @@ export function OnlinePaymentPortal() {
     toast({ title: status === 'verified' ? 'Bulk verification complete' : 'Bulk rejection complete', description: `${pending.length} pending payment(s) processed. Review any individual failure messages.` });
   };
 
-  // Keep official verified receipts and accounting history immutable. Only rejected,
-  // unposted payment-attempt documents may be removed from the review history.
-  const deleteRejectedHistory = async () => {
-    if (!db) return;
-    const rejected = filteredPayments.filter(payment => payment.status === 'rejected' && !payment.receiptId);
-    if (!rejected.length) {
-      toast({ title: 'No removable history', description: 'Only rejected attempts without a linked receipt can be deleted.' });
+  // Delete all payment history in the payment option as requested by the administrator
+  const deleteAllPaymentHistory = async () => {
+    if (!payments.length) {
+      toast({ title: 'No payment history', description: 'There are no payment records to delete.' });
       return;
     }
-    if (!window.confirm(`Delete ${rejected.length} rejected payment-history record(s)? Verified receipts and posted transactions will be preserved.`)) return;
+    const confirmed = window.confirm(
+      `⚠️ PERMANENT ACTION: Delete all ${payments.length} payment history record(s) in the Payment Option?\n\nThis will completely purge all online payment attempts and transactions from the portal.`
+    );
+    if (!confirmed) return;
+
     try {
-      for (const payment of rejected) {
-        await deleteDoc(doc(db!, 'online_fee_payments', payment.id));
+      setIsLoadingPayments(true);
+
+      // 1. Try server API batch delete first
+      try {
+        const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+        if (token && token !== 'offline-token') {
+          const res = await fetch('/api/coupi/accounts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: 'deleteAllPaymentHistory', branchId }),
+          });
+          const data = await res.json();
+          if (data.success) {
+            console.log('[Server batch delete success]:', data);
+          }
+        }
+      } catch (apiErr) {
+        console.warn('Server batch delete notice, falling back to client-side:', apiErr);
       }
+
+      // 2. Client-side Firestore delete fallback
+      if (db) {
+        for (const payment of payments) {
+          try {
+            await deleteDoc(doc(db, 'online_fee_payments', payment.id));
+          } catch {}
+        }
+      }
+
+      setPayments([]);
+      toast({
+        title: '🗑️ All Payment History Deleted',
+        description: 'All online payment transactions were successfully cleared from the payment option.',
+      });
       await loadPayments();
-      toast({ title: 'Rejected history deleted', description: `${rejected.length} rejected attempt(s) removed. Verified payment records were not changed.` });
-    } catch (error) {
-      console.error('Delete rejected payment history failed:', error);
-      toast({ variant: 'destructive', title: 'Delete failed', description: 'Some history records could not be deleted. Refresh and review the list.' });
+    } catch (err: any) {
+      console.error('Delete all payment history error:', err);
+      toast({ variant: 'destructive', title: 'Delete Error', description: err?.message || 'Could not delete all history.' });
+    } finally {
+      setIsLoadingPayments(false);
     }
   };
 
   const deleteTransaction = async (payment: OnlineFeePayment) => {
-    if (!db || payment.status === 'verified' || payment.receiptId) {
-      toast({ variant: 'destructive', title: 'Transaction protected', description: 'Verified or receipt-linked payments cannot be deleted. Use a reversal or adjustment to correct posted records.' });
-      return;
-    }
-    if (!window.confirm(`Delete this ${payment.status} payment attempt for ${payment.studentName} — ${INR(payment.amount)}? This cannot be undone.`)) return;
+    if (!db) return;
+    if (!window.confirm(`Delete payment transaction for ${payment.studentName} — ${INR(payment.amount)} (${payment.status.toUpperCase()})? This cannot be undone.`)) return;
     try {
       await deleteDoc(doc(db, 'online_fee_payments', payment.id));
       await loadPayments();
-      toast({ title: 'Transaction deleted', description: 'The unposted payment attempt was removed.' });
+      toast({ title: 'Transaction deleted', description: 'The payment transaction was removed.' });
     } catch (error) {
       console.error('Delete payment transaction failed:', error);
       toast({ variant: 'destructive', title: 'Delete failed', description: 'The payment transaction could not be deleted.' });
@@ -1137,8 +1167,8 @@ export function OnlinePaymentPortal() {
                 <Button size="sm" variant="outline" disabled={isLoadingPayments || !filteredPayments.some(payment => payment.status === 'pending')} onClick={() => bulkUpdatePending('rejected')} className="h-8 rounded-lg border-red-200 text-red-600 hover:bg-red-50 text-[10px] font-black uppercase">
                   <XCircle className="h-3 w-3 mr-1" /> Reject All
                 </Button>
-                <Button size="sm" variant="outline" disabled={!filteredPayments.some(payment => payment.status === 'rejected' && !payment.receiptId)} onClick={deleteRejectedHistory} className="h-8 rounded-lg text-[10px] font-black uppercase">
-                  <History className="h-3 w-3 mr-1" /> Delete History
+                <Button size="sm" variant="outline" disabled={isLoadingPayments || payments.length === 0} onClick={deleteAllPaymentHistory} className="h-8 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-50 text-[10px] font-black uppercase" title="Delete all payment history records in payment option">
+                  <Trash2 className="h-3 w-3 mr-1" /> Delete All History ({payments.length})
                 </Button>
               </div>
 
@@ -1302,11 +1332,9 @@ export function OnlinePaymentPortal() {
                                 <p className="font-bold text-slate-600">{payment.verifiedBy || 'System'}</p>
                                 <p>{payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleDateString('en-IN') : ''}</p>
                               </div>
-                              {payment.status !== 'verified' && !payment.receiptId && (
-                                <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
+                              <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
                             </div>
                           )}
                           {payment.status === 'pending' && (

@@ -292,7 +292,8 @@ export interface CoupiReceivingAccount {
   branchName?: string | null;
   accountType: 'CURRENT' | 'SAVINGS' | 'TRUST';
   /** Fee collection eligibility classification; only Management Account is eligible. */
-  accountPurpose?: 'Management Account' | 'FDR' | 'Daily Expenses';
+  accountPurpose?: 'Management Account' | 'Fee Collection' | 'Daily Expenses' | 'Salary Account' | 'FDR' | 'Other' | string;
+  bankAccountType?: 'Management Account' | 'Fee Collection' | 'Daily Expenses' | 'Salary Account' | 'FDR' | 'Other' | string;
   isTrustAccount?: boolean;
   branchIdentifier?: string | null;
   verificationStatus: 'VERIFIED' | 'PENDING' | 'ERROR';

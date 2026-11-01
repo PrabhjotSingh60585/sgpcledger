@@ -2487,7 +2487,8 @@ export type AccountHead = {
   bankName?: string;
   bankAccountNumber?: string;
   ifscCode?: string;
-  accountPurpose?: 'Management Account' | 'FDR' | 'Daily Expenses' | 'Other';
+  accountPurpose?: 'Management Account' | 'Fee Collection' | 'Daily Expenses' | 'Salary Account' | 'FDR' | 'Other' | string;
+  bankAccountType?: 'Management Account' | 'Fee Collection' | 'Daily Expenses' | 'Salary Account' | 'FDR' | 'Other' | string;
   transactionPermissions?: {
     allowDebit?: boolean;
     allowCredit?: boolean;

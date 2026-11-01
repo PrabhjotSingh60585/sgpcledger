@@ -10,6 +10,11 @@
 
 export const isEligibleFeeBankAccount = (acc: any): boolean => {
   if (!acc) return false;
+  // Explicitly allow Management Accounts and Fee Collection Accounts
+  const purpose = String(acc.accountPurpose || acc.bankAccountType || '').trim();
+  if (purpose === 'Management Account' || purpose === 'Fee Collection') {
+    return true;
+  }
 
   const stringsToCheck = [
     acc.name,
