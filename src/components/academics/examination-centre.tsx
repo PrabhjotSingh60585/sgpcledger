@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CalendarDays, ClipboardCheck, FileText, GraduationCap, Plus, Search, ShieldCheck, Users, ChartNoAxesCombined, BookOpen, Printer, LockKeyhole, AlertCircle } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, FileText, GraduationCap, Plus, Search, ShieldCheck, Users, BookOpen, LockKeyhole, AlertCircle } from 'lucide-react';
 
 type Exam = { id: string; name: string; type: string; academicYear: string; className: string; subject: string; examDate: string; maxMarks: number; passMarks: number; status: string; branchId: string; createdAt?: any };
 type Mark = { id: string; examId: string; studentId: string; studentName: string; className: string; section?: string; subject: string; marks: number | null; attendanceStatus: 'Present' | 'Absent' | 'Exempt'; teacherId?: string; status: string; branchId: string };
@@ -60,9 +60,11 @@ export function ExaminationCentre() {
 
   const activeExam = exams.find(e => e.id === selectedExam) || exams[0];
   const classStudents = students.filter(s => {
-    const cls = String(s.className || s.class || s.currentClass || '');
-    const sec = String(s.section || '');
-    return activeExam && cls === activeExam.className && (!activeExam.className.includes('-') || activeExam.className.endsWith('-' + sec));
+    const normalize = (value: unknown) => String(value || '').toLowerCase().replace(/^class\\s*/, '').replace(/[\\s-]/g, '');
+    const target = normalize(activeExam?.className);
+    const cls = normalize(s.className || s.class || s.currentClass || '');
+    const sec = normalize(s.section || '');
+    return Boolean(activeExam && (cls === target || cls + sec === target));
   });
   const examMarks = marks.filter(m => activeExam && m.examId === activeExam.id);
   const pendingMarks = exams.filter(e => !marks.some(m => m.examId === e.id && m.status === 'submitted')).length;
