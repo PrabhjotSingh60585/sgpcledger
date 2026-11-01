@@ -25,6 +25,7 @@ import { SGPC_OFFICIAL_ACCOUNT_HEADS, generateDefaultBudgetHeadRows } from '@/ap
 import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from '@/app/dashboard/budgets/seed-sgpc-budget';
 import { BudgetOfflineManager } from '@/lib/offline/pilot/budget-offline-manager';
 import { generateQrDataUrl } from '@/lib/qr-code';
+import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 
 export const budgetOfflineManager = new BudgetOfflineManager();
 
@@ -741,39 +742,7 @@ export interface GenerateBudgetPdfOptions {
 let cachedRaaviBase64: string | null = null;
 
 async function ensureRaaviFont(doc: jsPDF): Promise<boolean> {
-  try {
-    if (!cachedRaaviBase64) {
-      if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
-        const res = await fetch('/fonts/raavi.ttf');
-        if (res.ok) {
-          const buf = await res.arrayBuffer();
-          let binary = '';
-          const bytes = new Uint8Array(buf);
-          for (let i = 0; i < bytes.byteLength; i++) {
-            binary += String.fromCharCode(bytes[i]);
-          }
-          cachedRaaviBase64 = window.btoa(binary);
-        }
-      } else if (typeof require !== 'undefined') {
-        try {
-          const fs = require('fs');
-          const path = require('path');
-          const fontPath = path.resolve(process.cwd(), 'public/fonts/raavi.ttf');
-          if (fs.existsSync(fontPath)) {
-            cachedRaaviBase64 = fs.readFileSync(fontPath).toString('base64');
-          }
-        } catch {}
-      }
-    }
-    if (cachedRaaviBase64) {
-      doc.addFileToVFS('Raavi.ttf', cachedRaaviBase64);
-      doc.addFont('Raavi.ttf', 'Raavi', 'normal');
-      return true;
-    }
-  } catch (e) {
-    console.warn('Raavi font load skipped:', e);
-  }
-  return false;
+  return await ensureGurmukhiPdfFonts(doc);
 }
 
 export async function generateBudgetSummaryPdf(

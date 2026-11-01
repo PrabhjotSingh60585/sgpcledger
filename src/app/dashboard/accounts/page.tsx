@@ -1,3 +1,5 @@
+
+
 'use client';
 
 import * as React from 'react';
@@ -7,15 +9,15 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { 
-  Building2, 
-  ExternalLink, 
-  BookOpen, 
-  Calendar, 
-  History, 
-  FileCheck2, 
-  BarChart3, 
-  Layers, 
+import {
+  Building2,
+  ExternalLink,
+  BookOpen,
+  Calendar,
+  History,
+  FileCheck2,
+  BarChart3,
+  Layers,
   ArrowRight,
   ShieldCheck,
   TrendingUp,
@@ -64,7 +66,7 @@ interface ServerJournal {
   lines: Array<{ accountId: string; debit: number; credit: number; narration?: string }>;
 }
 
-export type AccountsActiveTab = 
+export type AccountsActiveTab =
   | 'dashboard'
   | 'bank_accounts'
   | 'day_book'
@@ -84,14 +86,14 @@ export default function AccountsHubPage() {
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [, setPostingExceptions] = useState<any[]>([]);
-  
+
   // Active Tab state - defaults to Executive Financial Dashboard
   const [activeTab, setActiveTab] = useState<AccountsActiveTab>('dashboard');
-  
+
   // Dashboard transaction search & filter
   const [transactionSearch, setTransactionSearch] = useState('');
   const [transactionModeFilter, setTransactionModeFilter] = useState<'ALL' | 'Cash' | 'Bank Transfer' | 'Cheque' | 'UPI'>('ALL');
-  
+
   // Tally & BRS Subtab state
   const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques'>('tally');
 
@@ -220,7 +222,7 @@ export default function AccountsHubPage() {
     return dayBook.filter((entry) => {
       const matchesMode = transactionModeFilter === 'ALL' || entry.paymentMode === transactionModeFilter;
       const q = transactionSearch.toLowerCase().trim();
-      const matchesSearch = !q || 
+      const matchesSearch = !q ||
         entry.voucherNumber.toLowerCase().includes(q) ||
         entry.particulars.toLowerCase().includes(q) ||
         String(entry.amount).includes(q) ||
@@ -234,7 +236,7 @@ export default function AccountsHubPage() {
     return accounts.filter((a) => {
       const matchesCategory = accountCategoryFilter === 'ALL' || a.category === accountCategoryFilter;
       const q = accountSearchQuery.toLowerCase().trim();
-      const matchesSearch = !q || 
+      const matchesSearch = !q ||
         a.name.toLowerCase().includes(q) ||
         a.code.toLowerCase().includes(q) ||
         (a.subCategory && a.subCategory.toLowerCase().includes(q));
@@ -320,15 +322,15 @@ export default function AccountsHubPage() {
     count: string | null;
     isHighlight?: boolean;
   }[] = [
-    { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutGrid, count: null },
-    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
-    { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
-    { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
-    { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
-    { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
-    { id: 'financial_centre', label: 'Financial Centre', icon: Layers, count: '12 Slides' },
-    { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️' },
-  ];
+      { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutGrid, count: null },
+      { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
+      { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
+      { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
+      { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
+      { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
+      { id: 'financial_centre', label: 'Financial Centre', icon: Layers, count: '12 Slides' },
+      { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️' },
+    ];
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
@@ -379,7 +381,7 @@ export default function AccountsHubPage() {
               </Badge>
             </Button>
 
-            <Button 
+            <Button
               onClick={() => setActiveTab('day_book')}
               className="h-10 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.02] transition-all flex items-center gap-1.5"
             >
@@ -418,25 +420,23 @@ export default function AccountsHubPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 ${
-                  isActive
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 ${isActive
                     ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25'
                     : tab.isHighlight
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
                 {tab.count && (
                   <span
-                    className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                      isActive
+                    className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${isActive
                         ? 'bg-white/20 text-white'
                         : tab.isHighlight
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 text-slate-800'
-                    }`}
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-800'
+                      }`}
                   >
                     {tab.count}
                   </span>
@@ -455,7 +455,7 @@ export default function AccountsHubPage() {
           {/* A. 5 KEY FINANCIAL METRIC CARDS */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {/* 1. Operational Banks */}
-            <Card 
+            <Card
               onClick={() => setActiveTab('bank_accounts')}
               className="rounded-3xl border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
             >
@@ -499,7 +499,7 @@ export default function AccountsHubPage() {
             </Card>
 
             {/* 3. Day Book Turnover */}
-            <Card 
+            <Card
               onClick={() => setActiveTab('day_book')}
               className="rounded-3xl border-blue-200/80 bg-gradient-to-br from-blue-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
             >
@@ -522,7 +522,7 @@ export default function AccountsHubPage() {
             </Card>
 
             {/* 4. Double-Entry Equilibrium */}
-            <Card 
+            <Card
               onClick={() => setActiveTab('reports_audit')}
               className="rounded-3xl border-purple-200/80 bg-gradient-to-br from-purple-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
             >
@@ -545,7 +545,7 @@ export default function AccountsHubPage() {
             </Card>
 
             {/* 5. Master Accounts Heads */}
-            <Card 
+            <Card
               onClick={() => setActiveTab('chart_of_accounts')}
               className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-slate-50 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group col-span-2 lg:col-span-1"
             >
@@ -602,14 +602,13 @@ export default function AccountsHubPage() {
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <div className={`h-11 w-11 rounded-2xl flex items-center justify-center font-black shadow-xs transition-transform group-hover:scale-105 ${
-                            item.accent === 'emerald' ? 'bg-emerald-100 text-emerald-800' :
-                            item.accent === 'amber' ? 'bg-amber-100 text-amber-800' :
-                            item.accent === 'blue' ? 'bg-blue-100 text-blue-800' :
-                            item.accent === 'orange' ? 'bg-orange-100 text-orange-800' :
-                            item.accent === 'cyan' ? 'bg-cyan-100 text-cyan-800' :
-                            'bg-purple-100 text-purple-800'
-                          }`}>
+                          <div className={`h-11 w-11 rounded-2xl flex items-center justify-center font-black shadow-xs transition-transform group-hover:scale-105 ${item.accent === 'emerald' ? 'bg-emerald-100 text-emerald-800' :
+                              item.accent === 'amber' ? 'bg-amber-100 text-amber-800' :
+                                item.accent === 'blue' ? 'bg-blue-100 text-blue-800' :
+                                  item.accent === 'orange' ? 'bg-orange-100 text-orange-800' :
+                                    item.accent === 'cyan' ? 'bg-cyan-100 text-cyan-800' :
+                                      'bg-purple-100 text-purple-800'
+                            }`}>
                             <Icon className="h-5 w-5" />
                           </div>
                           <Badge variant="outline" className="text-[10px] font-bold border-slate-200 bg-slate-50">
@@ -703,11 +702,10 @@ export default function AccountsHubPage() {
                       key={mode}
                       type="button"
                       onClick={() => setTransactionModeFilter(mode)}
-                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shrink-0 ${
-                        transactionModeFilter === mode
+                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shrink-0 ${transactionModeFilter === mode
                           ? 'bg-slate-900 text-white shadow-xs'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
+                        }`}
                     >
                       {mode}
                     </button>
@@ -734,13 +732,12 @@ export default function AccountsHubPage() {
                         <td className="p-3 font-mono text-slate-600">{entry.date}</td>
                         <td className="p-3 font-mono font-bold text-slate-900">{entry.voucherNumber}</td>
                         <td className="p-3">
-                          <Badge 
-                            variant="outline" 
-                            className={`text-[10px] font-bold ${
-                              entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                              entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
-                              'bg-blue-50 text-blue-800 border-blue-200'
-                            }`}
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-bold ${entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                                entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
+                                  'bg-blue-50 text-blue-800 border-blue-200'
+                              }`}
                           >
                             {entry.voucherType}
                           </Badge>
@@ -796,9 +793,9 @@ export default function AccountsHubPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     setActiveTab('tally_reconciliation');
                     setReconciliationSubtab('brs');
@@ -808,8 +805,8 @@ export default function AccountsHubPage() {
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                   <span>Open BRS</span>
                 </Button>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   onClick={() => setActiveTab('day_book')}
                   className="h-9 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs flex items-center gap-1.5"
                 >
@@ -876,13 +873,12 @@ export default function AccountsHubPage() {
                         <td className="p-3 font-mono text-slate-600">{entry.date}</td>
                         <td className="p-3 font-mono font-bold text-slate-900">{entry.voucherNumber}</td>
                         <td className="p-3">
-                          <Badge 
-                            variant="outline" 
-                            className={`text-[10px] font-bold ${
-                              entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                              entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
-                              'bg-blue-50 text-blue-800 border-blue-200'
-                            }`}
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-bold ${entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                                entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
+                                  'bg-blue-50 text-blue-800 border-blue-200'
+                              }`}
                           >
                             {entry.voucherType}
                           </Badge>
@@ -1051,11 +1047,10 @@ export default function AccountsHubPage() {
                       key={cat}
                       type="button"
                       onClick={() => setAccountCategoryFilter(cat)}
-                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
-                        accountCategoryFilter === cat
+                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${accountCategoryFilter === cat
                           ? 'bg-slate-900 text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
+                        }`}
                     >
                       {cat}
                     </button>
@@ -1080,14 +1075,13 @@ export default function AccountsHubPage() {
                         <td className="p-3 font-mono font-bold text-slate-700">{a.code}</td>
                         <td className="p-3 font-bold text-slate-900">{a.name}</td>
                         <td className="p-3">
-                          <Badge 
-                            variant="outline" 
-                            className={`text-[10px] ${
-                              a.category === 'Asset' ? 'bg-blue-50 text-blue-800' :
-                              a.category === 'Liability' ? 'bg-amber-50 text-amber-800' :
-                              a.category === 'Income' ? 'bg-emerald-50 text-emerald-800' :
-                              'bg-rose-50 text-rose-800'
-                            }`}
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] ${a.category === 'Asset' ? 'bg-blue-50 text-blue-800' :
+                                a.category === 'Liability' ? 'bg-amber-50 text-amber-800' :
+                                  a.category === 'Income' ? 'bg-emerald-50 text-emerald-800' :
+                                    'bg-rose-50 text-rose-800'
+                              }`}
                           >
                             {a.category}
                           </Badge>
@@ -1114,33 +1108,30 @@ export default function AccountsHubPage() {
             <button
               type="button"
               onClick={() => setReconciliationSubtab('tally')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-                reconciliationSubtab === 'tally'
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'tally'
                   ? 'bg-orange-500 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               TallyPrime Gateway
             </button>
             <button
               type="button"
               onClick={() => setReconciliationSubtab('brs')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-                reconciliationSubtab === 'brs'
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'brs'
                   ? 'bg-orange-500 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               Bank Reconciliation (BRS)
             </button>
             <button
               type="button"
               onClick={() => setReconciliationSubtab('cheques')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-                reconciliationSubtab === 'cheques'
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'cheques'
                   ? 'bg-orange-500 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               Cheque Register
             </button>

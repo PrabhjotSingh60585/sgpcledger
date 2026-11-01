@@ -3,6 +3,7 @@ import 'jspdf-autotable';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 import { generateQrDataUrl } from '@/lib/qr-code';
+import { ensureGurmukhiPdfFonts } from '@/lib/pdf-gurmukhi-fonts';
 import {
   UniversalReportPayload,
   ReportColumn,
@@ -21,12 +22,22 @@ import {
  * Strip unsupported glyphs before drawing so headings show clean English text rather
  * than replacement characters or random-looking symbols.
  */
-function safePdfText(value: unknown): string {
-  return String(value ?? '')
+function safePdfText(value: unknown, allowGurmukhi: boolean = true): string {
+  const str = String(value ?? '')
     .replace(/₹/g, 'Rs. ')
     .replace(/[`'’]/g, '')
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (allowGurmukhi) {
+    return str
+      .replace(/[^\x20-\x7E\u0A00-\u0A7F]/g, ' ')
+      .replace(/[\t\r\n]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  return str
     .replace(/[^\x20-\x7E]/g, ' ')
     .replace(/[\t\r\n]+/g, ' ')
     .replace(/\s{2,}/g, ' ')
@@ -80,6 +91,9 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     format: formatSize,
   });
 
+  const hasGurmukhi = await ensureGurmukhiPdfFonts(doc);
+  const baseFont = hasGurmukhi ? 'Raavi' : 'helvetica';
+
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginLeft = Math.max(0, Number(custom?.marginLeft ?? 40));
@@ -116,7 +130,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     // AUTHENTIC TALLY ACCOUNTING REPORT HEADER
     // ----------------------------------------------------
     // Company / Institution Name (Centered, Bold Uppercase)
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(baseFont, 'bold');
     doc.setFontSize(13);
     doc.setTextColor(15, 23, 42);
     doc.text(institutionName.toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
@@ -129,7 +143,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       metadata.branchAddress,
     ].filter(Boolean).join(', ');
     if (branchLine) {
-      doc.setFont('helvetica', 'normal');
+      doc.setFont(baseFont, 'normal');
       doc.setFontSize(8.5);
       doc.setTextColor(71, 85, 105);
       doc.text(safePdfText(branchLine), pageWidth / 2, currentY, { align: 'center' });
@@ -137,7 +151,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     }
 
     // Report Title (Centered, Bold Uppercase)
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(baseFont, 'bold');
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
     doc.text(safePdfText(metadata.title).toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
@@ -145,7 +159,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
     // Period / Date Range (Centered, Italic/Normal)
     const periodText = metadata.sessionOrPeriod || metadata.dateRange || dateStr;
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(baseFont, 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(51, 65, 85);
     doc.text(safePdfText(`For ${periodText}`), pageWidth / 2, currentY, { align: 'center' });
@@ -183,11 +197,11 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
     doc.setTextColor(...hexToRgb(custom?.headerTextColor || '#ffffff', REPORT_THEME.colors.headerText));
     doc.setFontSize(custom?.headerFontSize || 8.5);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(baseFont, 'bold');
     if (custom?.showHeader !== false) doc.text(institutionName, marginLeft, 20);
 
     doc.setTextColor(...REPORT_THEME.colors.goldText);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(baseFont, 'bold');
     let schoolNameFontSize = 14;
     doc.setFontSize(schoolNameFontSize);
     while (doc.getTextWidth(branchName) > pageWidth - 170 && schoolNameFontSize > 8) {
@@ -198,7 +212,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
     doc.setFontSize(8.5);
     doc.setTextColor(...REPORT_THEME.colors.headerSubtitle);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(baseFont, 'normal');
     const subtext = [
       safePdfText(metadata.title).toUpperCase(),
       custom?.showReportingPeriod === false ? null : metadata.sessionOrPeriod ? `PERIOD: ${safePdfText(metadata.sessionOrPeriod)}` : null,
@@ -225,12 +239,12 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
     doc.setTextColor(...REPORT_THEME.colors.textPrimary);
     doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(baseFont, 'bold');
     doc.text(safePdfText(metadata.title).toUpperCase(), 40, currentY);
 
     if (metadata.subtitle) {
       doc.setFontSize(8);
-      doc.setFont('helvetica', 'normal');
+      doc.setFont(baseFont, 'normal');
       doc.setTextColor(...REPORT_THEME.colors.textMuted);
       doc.text(safePdfText(metadata.subtitle), 40, currentY + 12);
       currentY += 14;
@@ -251,7 +265,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
         doc.roundedRect(cardX, currentY, cardWidth, cardHeight, 3, 3, 'FD');
 
         doc.setFontSize(6.5);
-        doc.setFont('helvetica', 'bold');
+        doc.setFont(baseFont, 'bold');
         doc.setTextColor(100, 116, 139);
         doc.text(safePdfText(kpi.label).toUpperCase(), cardX + 6, currentY + 13);
 
@@ -370,7 +384,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       textColor: [15, 23, 42],
       lineColor: isTallyLayout ? [203, 213, 225] : hexToRgb(custom?.tableBorderColor || '#cbd5e1', REPORT_THEME.colors.rowBorder),
       lineWidth: isTallyLayout ? 0.35 : Math.max(0.1, Number(custom?.tableBorderWidth) || 0.35),
-      font: 'helvetica',
+      font: baseFont,
     },
     headStyles: isTallyLayout ? {
       fillColor: [248, 250, 252],
@@ -433,7 +447,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       if (watermark) {
         doc.saveGraphicsState();
         doc.setFontSize(32);
-        doc.setFont('helvetica', 'bold');
+        doc.setFont(baseFont, 'bold');
         doc.setTextColor(240, 240, 246);
         try {
           doc.text(safePdfText(watermark), pageWidth / 2, pageHeight / 2, {
@@ -453,7 +467,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
         doc.line(marginLeft, pageHeight - 25, pageWidth - marginRight, pageHeight - 25);
 
         doc.setFontSize(7);
-        doc.setFont('helvetica', 'normal');
+        doc.setFont(baseFont, 'normal');
         doc.setTextColor(100, 116, 139);
         doc.text(`Generated: ${dateStr}  |  SGPC Directorate of Education (TallyPrime Compatible Format)`, marginLeft, pageHeight - 15);
 
@@ -463,7 +477,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
         }
       } else {
         doc.setFontSize(7.5);
-        doc.setFont('helvetica', 'normal');
+        doc.setFont(baseFont, 'normal');
         if (custom?.showFooter !== false) {
           doc.setTextColor(...hexToRgb(custom?.tableBorderColor || '#94a3b8', [148, 163, 184]));
           const footerText = [custom?.customFooterText, custom?.confidentialityNotice].filter(Boolean).join(' | ');
@@ -493,13 +507,13 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       doc.line(sigX + 10, finalY + 16, sigX + sigColWidth - 10, finalY + 16);
 
       doc.setFontSize(7.5);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont(baseFont, 'bold');
       doc.setTextColor(71, 85, 105);
       doc.text(safePdfText(sig.title), sigX + sigColWidth / 2, finalY + 28, { align: 'center' });
 
       if (sig.name) {
         doc.setFontSize(7);
-        doc.setFont('helvetica', 'normal');
+        doc.setFont(baseFont, 'normal');
         doc.setTextColor(100, 116, 139);
         doc.text(safePdfText(sig.name), sigX + sigColWidth / 2, finalY + 38, { align: 'center' });
       }
