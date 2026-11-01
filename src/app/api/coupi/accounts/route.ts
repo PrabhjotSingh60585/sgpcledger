@@ -13,6 +13,7 @@ import {
 } from '@/lib/coupi-server';
 import { getAdminRequestContext, type AdminRequestContext } from '@/lib/api-auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -184,7 +185,7 @@ export async function GET(request: Request) {
     // Filter by branch if applicable
     const filteredAccounts = (branchId
       ? accounts.filter(a => !a.branchIdentifier || a.branchIdentifier === 'GLOBAL' || a.branchIdentifier === 'all' || a.branchIdentifier === branchId)
-      : accounts).filter(isEligibleFeeAccount);
+      : accounts).filter(isEligibleFeeBankAccount);
 
     // Mask sensitive full account numbers for browser safety
     const safeAccounts = filteredAccounts.map(acc => {

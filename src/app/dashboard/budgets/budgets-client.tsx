@@ -80,6 +80,7 @@ import { BudgetActualsTracker } from './budget-actuals-tracker';
 import { BudgetReportView } from './budget-report-view';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
 import { SgpcOfficialBudgetSchedule2026 } from './sgpc-official-budget-schedule-2026';
+import { InstitutionalBudgetControlCentre } from '@/components/budgets/institutional-budget-control-centre';
 import {
   SgpcBudgetHeadTemplate,
   SGPC_PREDEFINED_BUDGET_HEADS,
@@ -750,6 +751,10 @@ export function BudgetsClient() {
               <FileSpreadsheet className="w-4 h-4 md:w-5 md:h-5 text-teal-600" />
               <span>{isPunjabi ? '੪. ਅਧਿਕਾਰਤ ਨਮੂਨਾ ੨੦੨੬-੨੭' : '4. Official Proforma 2026-27'}</span>
             </TabsTrigger>
+                        <TabsTrigger value="tally_control" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <Landmark className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
+              <span>{isPunjabi ? 'ਟੈਲੀ ਕੰਟਰੋਲ ਕੇਂਦਰ' : 'Tally Control Centre'}</span>
+            </TabsTrigger>
             <TabsTrigger value="master_heads" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <BookOpen className="w-4 h-4 md:w-5 md:h-5 text-amber-600" />
               <span>{isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '5. Master Heads (77)'}</span>
@@ -834,6 +839,10 @@ export function BudgetsClient() {
         {/* Tab 5: Official SGPC 2026-27 Multi-Schedule Reference Proformas */}
         <TabsContent value="official_2026">
           <SgpcOfficialBudgetSchedule2026 />
+        </TabsContent>
+
+        <TabsContent value="tally_control">
+          <InstitutionalBudgetControlCentre budget={activeBudget} />
         </TabsContent>
 
         {/* Tab 6: Account Head Master */}

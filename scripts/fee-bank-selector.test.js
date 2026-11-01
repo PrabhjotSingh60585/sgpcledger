@@ -229,3 +229,21 @@ test('7. Permissions: Branch accountant, cashier, bursar, and staff have fee acc
   assert.equal(checkBranchAccess({ role: 'user', branchId: 'nabha_campus' }), true);
 });
 
+
+test('8. Strict Ineligibility: Nominal interest, charges, and FDR accounts are rejected from Fee Bank Collection', () => {
+  const { isEligibleFeeBankAccount } = require('../src/lib/fee-bank-eligibility.ts');
+
+  // Authentic operational bank accounts
+  assert.equal(isEligibleFeeBankAccount({ name: 'AXIS BANK A/C', category: 'Asset', subCategory: 'Bank Accounts', balanceType: 'Dr' }), true);
+  assert.equal(isEligibleFeeBankAccount({ name: 'Axis Bank Internet A/C', category: 'Asset', subCategory: 'Bank Accounts', balanceType: 'Dr' }), true);
+  assert.equal(isEligibleFeeBankAccount({ name: 'HDFC A/C', category: 'Asset', subCategory: 'Bank Accounts', balanceType: 'Dr' }), true);
+  assert.equal(isEligibleFeeBankAccount({ name: 'PUNJAB NATIONAL BANK A/C', category: 'Asset', subCategory: 'Bank Accounts', balanceType: 'Dr' }), true);
+
+  // Nominal interest accounts shown in uploaded screenshot must be strictly rejected
+  assert.equal(isEligibleFeeBankAccount({ name: 'Saving Bank Interest PNB', category: 'Income', balanceType: 'Cr' }), false);
+  assert.equal(isEligibleFeeBankAccount({ name: 'Saving Bank Interest PNB', category: 'Asset', balanceType: 'Cr' }), false);
+  assert.equal(isEligibleFeeBankAccount({ name: 'SAVING BANK INTERST A/C', category: 'Asset', balanceType: 'Cr' }), false);
+  assert.equal(isEligibleFeeBankAccount({ name: 'SAVING BANK INTERST A/C', category: 'Income', balanceType: 'Cr' }), false);
+  assert.equal(isEligibleFeeBankAccount({ name: 'Bank Charges', category: 'Expense', balanceType: 'Dr' }), false);
+  assert.equal(isEligibleFeeBankAccount({ name: 'Fixed Deposit (FDR)', category: 'Asset', subCategory: 'Investments', balanceType: 'Dr' }), false);
+});

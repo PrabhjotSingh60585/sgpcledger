@@ -34,57 +34,7 @@ import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
 
 
-export const isEligibleFeeBankAccount = (acc: any): boolean => {
-  if (!acc) return false;
-
-  const stringsToCheck = [
-    acc.name,
-    acc.payeeName,
-    acc.bankName,
-    acc.accountHead,
-    acc.ledgerName,
-    acc.description,
-    acc.subCategory,
-    acc.accountGroup,
-    acc.parent,
-    acc.parentGroup,
-    acc.groupName,
-    acc.category,
-  ].filter(Boolean).map((s) => String(s).trim());
-
-  // 1. Strictly exclude nominal, interest, charges, loan, overdraft, fixed deposit, expense, income:
-  const ineligibleWords = /\b(interest|interst|intt|int\.|charges?|commission|tds|tax|loan|borrowing|overdraft|\bod\b|\bfd\b|fixed deposit|term deposit|recurring deposit|depreciation|audit fee|audit charges|salary|wages|bill|vendor|expense|expenses|income|incomes|revenue|surplus|deficit|provision|suspense)\b/i;
-
-  for (const text of stringsToCheck) {
-    if (ineligibleWords.test(text)) {
-      return false;
-    }
-  }
-
-  // 2. Must not be categorized as income, expense, liability, or equity
-  const cat = String(acc.category || '').trim().toLowerCase();
-  if (cat.includes('income') || cat.includes('expense') || cat.includes('liability') || cat.includes('equity')) {
-    return false;
-  }
-
-  // 3. Reject Cr balance if text indicates nominal interest/income/charges
-  const balType = String(acc.balanceType || acc.ledgerBalanceType || '').trim().toUpperCase();
-  if (balType === 'CR') {
-    const combined = stringsToCheck.join(' ').toLowerCase();
-    if (/interest|interst|charges|income|tds/i.test(combined)) {
-      return false;
-    }
-  }
-
-  // 4. Must be under a bank group OR contain an authentic bank name:
-  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|current account|savings? a\/c|savings? account)\b/i;
-  const sub = String(acc.subCategory || '').trim().toLowerCase();
-  const grp = String(acc.accountGroup || '').trim().toLowerCase();
-  const isBankGroup = sub.includes('bank') || grp.includes('bank');
-  const hasBankName = stringsToCheck.some((s) => bankKeywords.test(s));
-
-  return (cat === 'asset' || !cat) && (isBankGroup || hasBankName);
-};
+export { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 
 interface CoupiBankAccountsManagerProps {
   branchId?: string;

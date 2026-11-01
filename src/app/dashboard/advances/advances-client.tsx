@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { useUser } from '@/firebase';
 import { AdvancesTable } from '@/components/advances/advances-table';
+import { AdvanceSummaryDualSignatoryPanel } from '@/components/budgets/advance-summary-dual-signatory-panel';
 import { userAdvanceLedgerColumns, adminLedgerColumns, adminAdvanceRequestColumns } from './columns';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Advance, UserProfile } from '@/lib/types';
@@ -444,6 +445,9 @@ export function AdvancesClient() {
                                 Individual Requests
                                 <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none text-[10px] font-black">{pendingAdminAdvances.length}</Badge>
                             </TabsTrigger>
+                                                        <TabsTrigger value="dual-signatory" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink text-emerald-700">
+                                Dual-Signatory Advance Funding
+                            </TabsTrigger>
                             <TabsTrigger value="ledger" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
                                 Audit Ledger
                             </TabsTrigger>
@@ -520,6 +524,10 @@ export function AdvancesClient() {
                                 />
                             </CardContent>
                         </Card>
+                    </TabsContent>
+
+                    <TabsContent value="dual-signatory" className="m-0 focus-visible:ring-0 space-y-6">
+                        <AdvanceSummaryDualSignatoryPanel />
                     </TabsContent>
 
                     <TabsContent value="ledger" className="m-0 focus-visible:ring-0 space-y-6">
