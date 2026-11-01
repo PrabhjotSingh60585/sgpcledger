@@ -16,7 +16,7 @@ type Exam = { id: string; name: string; type: string; academicYear: string; clas
 type ResultSnapshot = { id: string; examId: string; examName: string; className: string; subject: string; academicYear: string; branchId: string; rows: { studentId: string; studentName: string; marks: number | null; attendanceStatus: 'Present' | 'Absent' | 'Exempt'; gradeStatus: string }[]; publishedAt?: any };
 type Mark = { id: string; examId: string; studentId: string; studentName: string; className: string; section?: string; subject: string; marks: number | null; attendanceStatus: 'Present' | 'Absent' | 'Exempt'; teacherId?: string; status: string; branchId: string };
 
-const normalizeClassLabel = (value: unknown) => String(value || '').toLowerCase().replace(/^class\\s*/, '').replace(/[\\s-]/g, '');
+const normalizeClassLabel = (value: unknown) => String(value || '').toLowerCase().replace(/^class\s*/, '').replace(/[\s-]/g, '');
 const EXAM_TYPES = ['Unit Test', 'Monthly Test', 'Half-Yearly', 'Annual Examination', 'Pre-Board', 'Practical', 'Internal Assessment', 'Surprise Test', 'Project Assessment', 'Re-Examination'];
 const NAV = [
   ['overview', 'Dashboard'], ['planning', 'Exam Planning'], ['marks', 'Marks Entry'], ['results', 'Result Processing'],
