@@ -1558,9 +1558,10 @@ export async function commitTallyImportBatch({
   const inferCategory = (parent: string, name: string): AccountHead['category'] => {
     const text = (parent + ' ' + name).toLowerCase();
     if (/capital|equity|reserve|retained earnings/.test(text)) return 'Equity';
-    if (/income|revenue|sales|grant|donation|offering|fee collection/.test(text)) return 'Income';
-    if (/expense|purchase|cost|salary|wages|rent|repair|utility/.test(text)) return 'Expense';
-    if (/liabilit|creditor|payable|loan|deposit|duties/.test(text)) return 'Liability';
+    if (/interest paid|borrowing cost|bank charges|finance charges/.test(text)) return 'Expense';
+    if (/income|revenue|sales|grant|donation|offering|fee collection|interest|interst|intt|dividend|gain|discount received/.test(text)) return 'Income';
+    if (/expense|purchase|cost|salary|wages|rent|repair|utility|charges|fee paid|loss|discount allowed/.test(text)) return 'Expense';
+    if (/liabilit|creditor|payable|loan|deposit|duties|overdraft|\bod\b/.test(text)) return 'Liability';
     return 'Asset';
   };
 

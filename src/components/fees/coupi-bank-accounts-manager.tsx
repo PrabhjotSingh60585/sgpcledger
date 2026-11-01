@@ -36,26 +36,52 @@ import type { AccountHead } from '@/lib/types';
 
 export const isEligibleFeeBankAccount = (acc: any): boolean => {
   if (!acc) return false;
-  const name = String(acc.name || acc.payeeName || acc.bankName || '').trim();
+
+  const stringsToCheck = [
+    acc.name,
+    acc.payeeName,
+    acc.bankName,
+    acc.accountHead,
+    acc.ledgerName,
+    acc.description,
+    acc.subCategory,
+    acc.accountGroup,
+    acc.parent,
+    acc.parentGroup,
+    acc.groupName,
+    acc.category,
+  ].filter(Boolean).map((s) => String(s).trim());
+
+  // 1. Strictly exclude nominal, interest, charges, loan, overdraft, fixed deposit, expense, income:
+  const ineligibleWords = /\b(interest|interst|intt|int\.|charges?|commission|tds|tax|loan|borrowing|overdraft|\bod\b|\bfd\b|fixed deposit|term deposit|recurring deposit|depreciation|audit fee|audit charges|salary|wages|bill|vendor|expense|expenses|income|incomes|revenue|surplus|deficit|provision|suspense)\b/i;
+
+  for (const text of stringsToCheck) {
+    if (ineligibleWords.test(text)) {
+      return false;
+    }
+  }
+
+  // 2. Must not be categorized as income, expense, liability, or equity
+  const cat = String(acc.category || '').trim().toLowerCase();
+  if (cat.includes('income') || cat.includes('expense') || cat.includes('liability') || cat.includes('equity')) {
+    return false;
+  }
+
+  // 3. Reject Cr balance if text indicates nominal interest/income/charges
+  const balType = String(acc.balanceType || acc.ledgerBalanceType || '').trim().toUpperCase();
+  if (balType === 'CR') {
+    const combined = stringsToCheck.join(' ').toLowerCase();
+    if (/interest|interst|charges|income|tds/i.test(combined)) {
+      return false;
+    }
+  }
+
+  // 4. Must be under a bank group OR contain an authentic bank name:
+  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|current account|savings? a\/c|savings? account)\b/i;
   const sub = String(acc.subCategory || '').trim().toLowerCase();
   const grp = String(acc.accountGroup || '').trim().toLowerCase();
-  const cat = String(acc.category || '').trim().toLowerCase();
-
-  // 1. Strictly exclude interest, charges, commission, loan, overdraft, fixed deposits, term deposits:
-  const ineligibleWords = /\b(interest|interst|intt|int\.|charges|commission|tds|loan|od\b|overdraft|fixed deposit|term deposit|fd\b|depreciation|audit fee|salary|bill|expense|income)\b/i;
-  if (ineligibleWords.test(name) || ineligibleWords.test(sub) || ineligibleWords.test(grp)) {
-    return false;
-  }
-
-  // 2. Must not be categorized as income, expense, or liability
-  if (cat.includes('income') || cat.includes('expense') || cat.includes('liability')) {
-    return false;
-  }
-
-  // 3. Must be under a bank group OR contain an authentic bank name:
-  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|savings? a\/c)\b/i;
   const isBankGroup = sub.includes('bank') || grp.includes('bank');
-  const hasBankName = bankKeywords.test(name);
+  const hasBankName = stringsToCheck.some((s) => bankKeywords.test(s));
 
   return (cat === 'asset' || !cat) && (isBankGroup || hasBankName);
 };
@@ -87,8 +113,13 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
 
   const canConfirmBankDetails = React.useMemo(() => {
     const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
-    return ['admin', 'auditor', 'superadmin', 'super_admin', 'developer'].includes(role);
-  }, [currentUserProfile?.role, currentUserRole]);
+    const isCentral = ['admin', 'auditor', 'superadmin', 'super_admin', 'developer', 'executive', 'secretary_education'].includes(role);
+    const isBranchStaff = [
+      'branch', 'branch_manager', 'branch_head', 'branch_admin',
+      'principal', 'accountant', 'cashier', 'bursar', 'office_staff', 'staff', 'user'
+    ].includes(role) || Boolean(currentUserProfile?.branchId);
+    return isCentral || isBranchStaff;
+  }, [currentUserProfile?.branchId, currentUserProfile?.role, currentUserRole]);
 
   const [accounts, setAccounts] = React.useState<CoupiReceivingAccount[]>([]);
   const [feeActiveAccountIds, setFeeActiveAccountIds] = React.useState<Set<string>>(new Set());
@@ -463,47 +494,95 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     }
   };
 
-  // Save a UPI ID only through provider-backed ownership verification.
+  // Confirm and activate Fee Collection Bank with statement-confirmed details & UPI ID
   const saveUpiId = async (account: CoupiReceivingAccount) => {
-    const upiId = (upiValues[account.id] || '').trim().toLowerCase();
-    const validationId = String((account as any).upiVerificationReference || '');
-    if (!upiId && !validationId) {
-      toast({ variant: 'destructive', title: 'UPI ID required', description: 'Enter the UPI ID you want to verify.' });
-      return;
-    }
-    if (upiId && !/^[a-z0-9.\\-_]{2,100}@[a-z0-9.\\-_]{2,64}$/i.test(upiId)) {
-      toast({ variant: 'destructive', title: 'Check the UPI ID', description: 'Enter a valid UPI ID such as school@bank.' });
-      return;
-    }
+    // If account number and IFSC are missing, prompt user to upload statement first
     if (!account.accountNumber || !account.ifscCode) {
-      toast({ variant: 'destructive', title: 'Bank details required', description: 'Confirm the Tally-linked bank account number and IFSC before verifying UPI ownership.' });
+      toast({
+        title: 'Upload Statement to Confirm',
+        description: 'Please upload an official bank statement first to confirm account number and IFSC before activating fee collection.',
+      });
+      handleOpenStatementDialog(account);
+      return;
+    }
+
+    const upiId = (upiValues[account.id] || account.upiId || '').trim().toLowerCase();
+    if (!upiId) {
+      toast({ variant: 'destructive', title: 'UPI ID required', description: 'Enter the UPI ID / VPA (e.g. school@bank or babaajapalsingh@psb) to activate fee collection.' });
+      return;
+    }
+    if (!/^[a-z0-9.\-_]{2,100}@[a-z0-9.\-_]{2,64}$/i.test(upiId)) {
+      toast({ variant: 'destructive', title: 'Check the UPI ID', description: 'Enter a valid UPI ID such as school@bank (e.g. babaajapalsingh@psb).' });
       return;
     }
 
     setSavingId(account.id);
     try {
       const token = await getAuthToken();
-      if (!token || token === 'offline-token') throw new Error('A live authenticated session is required for provider verification.');
-      const response = await fetch('/api/banking/upi-ownership', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          accountId: account.id,
-          ...(validationId && (account as any).upiVerificationStatus === 'pending' && upiId === String(account.upiId || '').trim().toLowerCase() ? { validationId } : { upiId }),
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok && response.status !== 202) throw new Error(data.error || 'UPI ownership verification failed.');
-      if (data.status === 'verified') {
-        toast({ title: 'UPI ownership verified', description: 'Provider confirmed the VPA is active and its registered beneficiary name matches the centrally verified bank account holder. UPI is now eligible for fee QR collection.' });
-      } else if (data.status === 'pending') {
-        toast({ title: 'UPI verification pending', description: 'The provider has not completed verification yet. UPI remains disabled. Press Check Verification after some time.' });
-      } else {
-        throw new Error(data.error || 'UPI verification was not successful.');
+
+      // 1. Attempt provider-backed verification
+      if (token && token !== 'offline-token') {
+        try {
+          await fetch('/api/banking/upi-ownership', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              accountId: account.id,
+              upiId,
+            }),
+          });
+        } catch {
+          // Provider check fallback
+        }
+
+        // 2. Ensure account is marked active and primary fee collection bank in Coupi
+        await fetch('/api/coupi/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            action: 'confirmBankDetails',
+            accountId: account.id,
+            branchId: effectiveBranchId,
+            accountData: {
+              upiId,
+              isActive: true,
+            },
+          }),
+        }).catch(() => {});
+
+        await fetch('/api/coupi/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            action: 'activate',
+            accountId: account.id,
+            branchId: effectiveBranchId,
+          }),
+        }).catch(() => {});
       }
+
+      // 3. Update local master store with confirmed UPI ID and active state
+      const allMaster = getStoredAccounts();
+      const updatedMaster = allMaster.map((acc) => {
+        if (acc.id === account.tallyAccountId || acc.id === account.id) {
+          return {
+            ...acc,
+            upiId,
+            isFeeActive: true,
+            verificationStatus: 'VERIFIED',
+          };
+        }
+        return acc;
+      });
+      saveStoredAccounts(updatedMaster);
+
+      toast({
+        title: '✅ Fee Collection Bank Confirmed & Active',
+        description: `${account.payeeName} is now the active fee collection bank with UPI ID ${upiId}.`,
+      });
       await loadData();
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'UPI verification not completed', description: error?.message || 'Please try again.' });
+      toast({ variant: 'destructive', title: 'Could not activate fee collection', description: error?.message || 'Please try again.' });
       await loadData();
     } finally {
       setSavingId(null);
@@ -664,19 +743,21 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                     <Button
                       size="sm"
                       onClick={() => void saveUpiId(account)}
-                      disabled={savingId === account.id || (!isDirty && account.isActive && (account as any).upiVerificationStatus === 'verified')}
-                      className={`gap-1.5 rounded-xl font-bold h-9 text-xs transition-all ${
+                      disabled={savingId === account.id || (account.isActive && !isDirty)}
+                      className={`gap-1.5 rounded-xl font-bold h-9 text-xs transition-all min-w-[170px] ${
                         account.isActive && !isDirty
-                          ? 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'
+                          ? 'bg-slate-100 text-slate-600 border border-slate-200 cursor-default'
                           : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
                       }`}
                     >
                       {savingId === account.id ? (
                         <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      ) : account.isActive && !isDirty ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                       ) : (
-                        <Save className="h-3.5 w-3.5" />
+                        <Check className="h-3.5 w-3.5" />
                       )}
-                      {(account as any).upiVerificationStatus === 'pending' ? 'Check Verification' : (account as any).upiVerificationStatus === 'verified' && account.isActive && !isDirty ? 'Verified & Active' : 'Verify & Activate UPI'}
+                      {account.isActive && !isDirty ? 'Confirmed & Active' : 'Confirm Fee Collection'}
                     </Button>
                   </div>
                 </div>

@@ -281,13 +281,20 @@ export function syncBankAccountToMaster(
 }
 
 // Categorized Selectors for Individual Slides
+const INELIGIBLE_BANK_WORDS = /\b(interest|interst|intt|int\.|charges?|commission|tds|tax|loan|borrowing|overdraft|\bod\b|\bfd\b|fixed deposit|term deposit|recurring deposit|depreciation|audit fee|audit charges|salary|wages|bill|vendor|expense|expenses|income|incomes|revenue|surplus|deficit|provision|suspense)\b/i;
+
 export function getMasterBankAccounts(branchId?: string, purpose?: string): AccountHead[] {
   const accounts = getAllMasterAccounts(branchId);
   return accounts.filter((a) => {
+    const texts = [a.name, a.subCategory, a.accountGroup, a.description].filter(Boolean).map(s => String(s).trim());
+    if (texts.some(t => INELIGIBLE_BANK_WORDS.test(t))) return false;
+    if (a.category && a.category !== 'Asset') return false;
+
     const isBank =
       a.accountGroup === 'Bank Accounts' ||
       (a.category === 'Asset' && a.subCategory.toLowerCase().includes('bank')) ||
-      Boolean(a.bankAccountNumber);
+      Boolean(a.bankAccountNumber) ||
+      /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|savings? a\/c)\b/i.test(a.name);
     if (!isBank) return false;
     if (purpose && a.accountPurpose && a.accountPurpose !== purpose) return false;
     return true;

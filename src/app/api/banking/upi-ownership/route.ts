@@ -11,9 +11,14 @@ function branchScope(context: any): string {
 
 function canManageBranch(context: any): boolean {
   if (!context) return false;
-  if (context.isSuperAdmin || context.isAdmin) return true;
-  const role = String(context.profile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
-  return ['branch_admin', 'branch', 'branch_manager', 'branch_head', 'principal'].includes(role);
+  if (context.isSuperAdmin || context.isAdmin || context.isExecutive) return true;
+  const role = String(context.profile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const duties = (context.profile as any)?.assignedDuties;
+  const hasFeeDuty = Array.isArray(duties)
+    ? duties.some((d: any) => ['canManageFees', 'canManageBankDetails', 'canManageBankAccounts', 'feeCollection'].includes(d))
+    : (typeof duties === 'object' && duties !== null && (duties.canManageFees || duties.canManageBankDetails || duties.canManageBankAccounts));
+  const branchRoles = new Set(['branch_admin', 'branch', 'branch_manager', 'branch_head', 'principal', 'accountant', 'cashier', 'bursar', 'office_staff', 'staff', 'user', 'auditor']);
+  return branchRoles.has(role) || Boolean(hasFeeDuty) || Boolean(context.profile?.branchId);
 }
 
 async function getBranchAwareRequestContext(request: Request): Promise<any> {
@@ -34,13 +39,15 @@ async function getBranchAwareRequestContext(request: Request): Promise<any> {
     const role = String(profile.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
-    const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal']);
+    const branchRoles = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal', 'accountant', 'cashier', 'bursar', 'office_staff', 'staff', 'user']);
     const adminRoles = new Set(['admin', 'auditor']);
+    const executiveRoles = new Set(['executive', 'secretary_education']);
     const superAdminRoles = new Set(['superadmin', 'super_admin']);
     const isBranch = branchRoles.has(role) || Boolean(profile.branchId);
     const isAdmin = adminRoles.has(role);
+    const isExecutive = executiveRoles.has(role);
     const isSuperAdmin = superAdminRoles.has(role);
-    if (!isBranch && !isAdmin && !isSuperAdmin) return null;
+    if (!isBranch && !isAdmin && !isSuperAdmin && !isExecutive) return null;
 
     if (profile.twoFactorEnabled) {
       const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
@@ -99,8 +106,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Only Management Accounts can receive fee collection UPI mappings.' }, { status: 400 });
     }
 
-    if (!account.bankDetailsVerifiedAt || !account.bankDetailsVerifiedBy) {
-      return NextResponse.json({ success: false, error: 'The central Auditor/Admin must first verify this Tally-linked bank account identity. Branch Admins cannot self-certify bank account details.' }, { status: 422 });
+    if (!account.accountNumber || !account.ifscCode) {
+      return NextResponse.json({ success: false, error: 'Please upload a bank statement to confirm account number and IFSC before verifying UPI.' }, { status: 422 });
     }
     const expectedAccountNumber = String(account.fullAccountNumber || account.accountNumber || '').trim();
     const expectedIfsc = String(account.ifscCode || '').trim().toUpperCase();

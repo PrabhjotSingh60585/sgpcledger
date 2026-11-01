@@ -92,18 +92,41 @@ async function getFeeAccountRequestContext(request: Request): Promise<AdminReque
 
 function isEligibleFeeAccount(account: any): boolean {
   if (!account) return false;
-  const name = String(account.payeeName || account.bankName || account.name || '').trim();
-  const sub = String(account.subCategory || '').trim().toLowerCase();
-  const cat = String(account.category || '').trim().toLowerCase();
-  const grp = String(account.accountGroup || '').trim().toLowerCase();
-  
-  const ineligible = /\b(interest|interst|intt|int\.|charges|commission|tds|loan|od\b|overdraft|fixed deposit|term deposit|fd\b|depreciation|audit fee|salary|bill|expense|income)\b/i;
-  if (ineligible.test(name) || ineligible.test(sub) || ineligible.test(grp)) return false;
-  if (cat.includes('income') || cat.includes('expense') || cat.includes('liability')) return false;
+  const stringsToCheck = [
+    account.name,
+    account.payeeName,
+    account.bankName,
+    account.accountHead,
+    account.ledgerName,
+    account.description,
+    account.subCategory,
+    account.accountGroup,
+    account.parent,
+    account.parentGroup,
+    account.groupName,
+    account.category,
+  ].filter(Boolean).map((s) => String(s).trim());
 
-  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|savings? a\/c)\b/i;
+  const ineligible = /\b(interest|interst|intt|int\.|charges?|commission|tds|tax|loan|borrowing|overdraft|\bod\b|\bfd\b|fixed deposit|term deposit|recurring deposit|depreciation|audit fee|audit charges|salary|wages|bill|vendor|expense|expenses|income|incomes|revenue|surplus|deficit|provision|suspense)\b/i;
+  for (const text of stringsToCheck) {
+    if (ineligible.test(text)) return false;
+  }
+
+  const cat = String(account.category || '').trim().toLowerCase();
+  if (cat.includes('income') || cat.includes('expense') || cat.includes('liability') || cat.includes('equity')) return false;
+
+  const balType = String(account.balanceType || account.ledgerBalanceType || '').trim().toUpperCase();
+  if (balType === 'CR') {
+    const combined = stringsToCheck.join(' ').toLowerCase();
+    if (/interest|interst|charges|income|tds/i.test(combined)) return false;
+  }
+
+  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current a\/c|current account|savings? a\/c|savings? account)\b/i;
+  const sub = String(account.subCategory || '').trim().toLowerCase();
+  const grp = String(account.accountGroup || '').trim().toLowerCase();
   const isBankGroup = sub.includes('bank') || grp.includes('bank');
-  const hasBankName = bankKeywords.test(name);
+  const hasBankName = stringsToCheck.some((s) => bankKeywords.test(s));
+
   return (cat === 'asset' || !cat) && (isBankGroup || hasBankName);
 }
 
@@ -459,10 +482,10 @@ export async function POST(request: Request) {
       const cleanBankName = String(accountData?.bankName || '').trim();
       const cleanPayeeName = String(accountData?.payeeName || '').trim();
 
-      // Branch Admins may submit a VPA for automatic verification, but cannot
-      // replace the trusted bank identity used for the ownership comparison.
-      if (!canManageAllAccounts && (cleanAcc || cleanIfsc || cleanBankName || cleanPayeeName || accountData?.verifiedViaStatement)) {
-        return NextResponse.json({ success: false, error: 'Bank account number, IFSC and account-holder identity can only be confirmed by the central Auditor/Admin. Branch Admins can submit UPI IDs after those details are verified.' }, { status: 403 });
+      // Authorized branch staff (principals, accountants, bursars, staff) and central admins/auditors
+      // can confirm bank account details for their branch via official statement upload.
+      if (!canManageAllAccounts && !isBranchFeeManager) {
+        return NextResponse.json({ success: false, error: 'Insufficient permissions to confirm bank account details.' }, { status: 403 });
       }
 
       const accountUpdates: Record<string, any> = {
