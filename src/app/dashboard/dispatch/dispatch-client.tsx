@@ -35,6 +35,7 @@ import { hasPermission } from '@/lib/permission-presets';
 import { LetterheadManager } from './letterhead-manager';
 import { WorkflowQueue } from './workflow-queue';
 import { SurveysClient } from '../surveys/surveys-client';
+import { FeedbackGrievanceClient } from '../feedback/feedback-grievance-client';
 import { CreateOutwardDispatchDialog } from '@/components/communication/create-outward-dispatch-dialog';
 import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-dialog';
 import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
@@ -75,7 +76,9 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       canManageDispatch && { id: 'register', label: 'Outward Dispatch', icon: Send },
       isAdmin && { id: 'approvals', label: 'Executive Approvals', icon: CheckCircle2 },
       { id: 'my-requests', label: 'Permissions & Duties', icon: ClipboardCheck },
-      { id: 'surveys', label: 'Surveys & Forms', icon: ClipboardList },
+      { id: 'surveys', label: 'Surveys', icon: ClipboardList },
+      { id: 'feedback', label: 'Feedback & Grievances', icon: MessageSquare },
+      { id: 'sms', label: 'SMS & Messaging', icon: Send },
       { id: 'letterheads', label: 'Branch Letterhead', icon: Building2 },
       { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: FileText },
       canManageDispatch && { id: 'editor', label: 'Letter Wizard', icon: PlusCircle },
@@ -1297,9 +1300,23 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
           <WorkflowQueue mode="my_requests" onRefreshKpis={fetchWorkflowSummary} />
         </TabsContent>
 
-        {/* Surveys & Forms System Unified Embedded */}
+        {/* Surveys, feedback, grievances and messaging are grouped in Communication Centre. */}
         <TabsContent value="surveys" className="m-0 focus-visible:ring-0">
           <SurveysClient />
+        </TabsContent>
+        <TabsContent value="feedback" className="m-0 focus-visible:ring-0">
+          <FeedbackGrievanceClient />
+        </TabsContent>
+        <TabsContent value="sms" className="m-0 focus-visible:ring-0">
+          <Card className="rounded-3xl border shadow-sm">
+            <CardHeader>
+              <CardTitle>SMS & Messaging</CardTitle>
+              <CardDescription>Open the existing messaging workspace. Your SMS templates, recipients, broadcast permissions and delivery history remain in the existing module.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild className="rounded-xl"><Link href="/dashboard/messaging">Open SMS & Messaging</Link></Button>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Branch Letterhead Management */}
