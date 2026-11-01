@@ -656,6 +656,25 @@ export function AppSidebar() {
           ]
         },
         {
+          href: '/dashboard/examinations',
+          label: isPunjabi ? 'ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ' : 'Examination Centre',
+          icon: ClipboardCheck,
+          color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
+          roles: ['admin', 'branch', 'staff'],
+          featureId: 'examinations',
+          subItems: [
+            { href: '/dashboard/examinations?tab=overview', label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Examination Dashboard', icon: LayoutDashboard },
+            { href: '/dashboard/examinations?tab=planning', label: isPunjabi ? 'ਪ੍ਰੀਖਿਆ ਯੋਜਨਾ' : 'Exam Planning', icon: CalendarDays },
+            { href: '/dashboard/examinations?tab=marks', label: isPunjabi ? 'ਅੰਕ ਦਰਜ' : 'Marks Entry', icon: ClipboardCheck },
+            { href: '/dashboard/examinations?tab=results', label: isPunjabi ? 'ਨਤੀਜਾ ਪ੍ਰਕਿਰਿਆ' : 'Result Processing', icon: FileCheck2 },
+            { href: '/dashboard/examinations?tab=cards', label: isPunjabi ? 'ਰਿਪੋਰਟ ਕਾਰਡ' : 'Report Cards', icon: FileText },
+            { href: '/dashboard/examinations?tab=analytics', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਵਿਸ਼ਲੇਸ਼ਣ' : 'Performance Analytics', icon: Target },
+            { href: '/dashboard/examinations?tab=duty', label: isPunjabi ? 'ਪ੍ਰੀਖਿਆ ਡਿਊਟੀ ਅਤੇ ਕਮਰੇ' : 'Invigilation & Rooms', icon: Users },
+            { href: '/dashboard/examinations?tab=papers', label: isPunjabi ? 'ਪ੍ਰਸ਼ਨ ਪੱਤਰ' : 'Question Papers', icon: BookOpen },
+            { href: '/dashboard/examinations?tab=archive', label: isPunjabi ? 'ਆਰਕਾਈਵ ਅਤੇ ਆਡਿਟ' : 'Archive & Audit', icon: ScrollText },
+          ],
+        },
+        {
           href: '/dashboard/academic-planner',
           label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਲਰਨਿੰਗ ਹੱਬ' : 'Academic Learning Hub',
           icon: Target,
