@@ -1,6 +1,5 @@
 'use client';
 
-import { RecordAdvanceDisbursementDialog } from '@/components/advances/record-advance-disbursement-dialog';
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
@@ -1489,7 +1488,6 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                                 }}
                                 onResetOverrides={handleResetAllOverrides}
                              />
-                             <RecordAdvanceDisbursementDialog trigger={<Button className="rounded-xl font-bold h-10 px-4 bg-emerald-700 hover:bg-emerald-600 text-white shadow-sm gap-2"><Wallet className="h-4 w-4" /> Disburse Advance</Button>} />
                              <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-primary/20 text-primary hover:bg-primary/5" onClick={() => setRefreshKey(k => k + 1)}><RotateCw className="mr-2 h-4 w-4" /> Recalculate</Button>
                              <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={handleExportExcel}><FileSpreadsheet className="mr-2 h-4 w-4" /> Export XLSX</Button>
                              <Button className="rounded-xl font-black h-10 px-5 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleDownloadPdf}><FileText className="mr-2 h-4 w-4" /> Generate Ledger PDF</Button>
