@@ -609,9 +609,6 @@ export function AppSidebar() {
             { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ' : 'Day Book', icon: CalendarDays },
             { href: '/dashboard/accounts/journal-vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal Vouchers', icon: FileCheck2 },
             { href: '/dashboard/accounts/tally-integration', label: isPunjabi ? 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਸਿੰਕ' : 'TallyPrime Sync', icon: FileSpreadsheet },
-            { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark, featureId: 'bank_accounts' },
-            { href: '/dashboard/banking?tab=cheques', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheque Register', icon: FileCheck2, featureId: 'cheque' },
-            { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'Bank Reconciliation (BRS)', icon: Scale, featureId: 'brs' },
           ]
         },
         { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management', icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
