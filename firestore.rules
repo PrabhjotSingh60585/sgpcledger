@@ -1002,6 +1002,66 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
+    // --- Examination Centre: branch-scoped assessment and result workflow ---
+    function isExamAuthority() {
+      return isSignedIn() && currentProfile().data.get('role', '') in
+        ['admin', 'branch', 'branch_manager', 'principal', 'executive', 'assistant_director'];
+    }
+    function canManageExamBranch(branchId) {
+      return isExamAuthority() && canAccessBranch(branchId);
+    }
+    match /examination_assessments/{examId} {
+      allow read: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if isSignedIn() && canManageExamBranch(request.resource.data.branchId) &&
+        request.resource.data.status == 'draft';
+      allow update: if isSignedIn() &&
+        resource.data.branchId == request.resource.data.branchId &&
+        canManageExamBranch(resource.data.branchId) &&
+        (
+          (resource.data.status == 'draft' &&
+            request.resource.data.status in ['draft', 'marks_submitted']) ||
+          (resource.data.status == 'marks_submitted' &&
+            request.resource.data.status in ['marks_submitted', 'approved']) ||
+          (resource.data.status == 'approved' &&
+            request.resource.data.status in ['approved', 'published'])
+        );
+      allow delete: if isSignedIn() && canManageExamBranch(resource.data.branchId) &&
+        resource.data.status == 'draft';
+    }
+    match /examination_marks/{markId} {
+      allow read: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if isSignedIn() && canAccessBranch(request.resource.data.branchId) &&
+        request.resource.data.status == 'draft' &&
+        (canManageExamBranch(request.resource.data.branchId) ||
+          (isActiveUser() && request.resource.data.teacherId == request.auth.uid));
+      allow update: if isSignedIn() &&
+        resource.data.branchId == request.resource.data.branchId &&
+        canAccessBranch(resource.data.branchId) &&
+        (
+          (resource.data.status == 'draft' &&
+            request.resource.data.status in ['draft', 'submitted'] &&
+            (canManageExamBranch(resource.data.branchId) ||
+              (isActiveUser() && resource.data.teacherId == request.auth.uid &&
+                request.resource.data.teacherId == request.auth.uid &&
+                request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['marks', 'attendanceStatus', 'updatedAt', 'updatedBy', 'status', 'submittedAt', 'submittedBy'])))) ||
+          (resource.data.status == 'submitted' && canManageExamBranch(resource.data.branchId) &&
+            request.resource.data.status == 'submitted')
+        );
+      allow delete: if isSignedIn() && canManageExamBranch(resource.data.branchId) &&
+        resource.data.status == 'draft';
+    }
+    match /examination_result_snapshots/{snapshotId} {
+      allow read: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if isSignedIn() &&
+        canManageExamBranch(request.resource.data.branchId) &&
+        request.resource.data.examId is string &&
+        exists(/databases/$(database)/documents/examination_assessments/$(request.resource.data.examId)) &&
+        get(/databases/$(database)/documents/examination_assessments/$(request.resource.data.examId)).data.branchId == request.resource.data.branchId &&
+        get(/databases/$(database)/documents/examination_assessments/$(request.resource.data.examId)).data.status == 'approved';
+      allow update, delete: if false;
+    }
+
     // --- Authoritative Shared Accounting Ledger & Posting Registry ---
     match /accounting_journal_entries/{id} {
       // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads institution-wide.
