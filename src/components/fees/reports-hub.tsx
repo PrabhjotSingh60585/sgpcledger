@@ -607,6 +607,20 @@ export function ReportsHub() {
                 </div>
             </div>
 
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 dark:border-indigo-900 dark:bg-indigo-950/30">
+                <div>
+                    <p className="text-sm font-black text-slate-900 dark:text-white">Live Fee Datasheet</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">Open the current branch and session records with live filters and totals.</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => document.getElementById('fee-live-datasheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-black text-white shadow-sm transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                >
+                    <FileSpreadsheet className="h-4 w-4" /> View Live Datasheet
+                </button>
+            </div>
+
             {/* Data Source Selector & Academic Session Controls */}
             <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
                 {/* Data Source Tabs */}
@@ -719,78 +733,8 @@ export function ReportsHub() {
                 </Card>
             </div>
 
-            {/* Simple report card catalogue with a direct PDF action on every report */}
-            <section className="space-y-4" aria-labelledby="fee-report-catalog-title">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        <h3 id="fee-report-catalog-title" className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Choose a Fee Report</h3>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Each report has its own card. Open it to view records, or download a QR-enabled PDF directly.</p>
-                    </div>
-                    <Badge variant="outline" className="w-fit border-slate-300 text-xs">{FEE_REPORT_DEFINITIONS.length} reports available</Badge>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {FEE_REPORT_DEFINITIONS.map((def) => {
-                        const isSelected = selectedReportId === def.id && dataSource !== 'uploaded';
-                        const isOfficialSgpc = def.id.startsWith('sgpc-');
-                        const isDownloading = downloadingPdfReportId === def.id;
-                        return (
-                            <Card key={def.id} className={cn(
-                                "group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900",
-                                isSelected ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-slate-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800"
-                            )}>
-                                <CardHeader className="pb-3">
-                                    <div className="mb-2 flex items-center justify-between gap-2">
-                                        <Badge variant="outline" className={cn("max-w-[75%] truncate text-[10px]", def.accentColor)}>{def.badge}</Badge>
-                                        {isSelected && <Badge className="bg-indigo-600 text-white">Selected</Badge>}
-                                    </div>
-                                    <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
-                                    <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-3 pt-0">
-                                    <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                        <FileText className="h-4 w-4 shrink-0" />
-                                        <span className="min-w-0 flex-1 truncate">{def.sourceFile}</span>
-                                        <span className={cn("shrink-0 font-semibold", isOfficialSgpc ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500")}>{isOfficialSgpc ? "Official" : "Report"}</span>
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <Button
-                                            type="button"
-                                            variant={isSelected ? "default" : "outline"}
-                                            className="h-10 min-w-0 gap-1.5 text-xs"
-                                            onClick={() => {
-                                                setSelectedReportId(def.id);
-                                                if (def.id === 'sgpc-comparative-2025-26') setSelectedSession('2025-2026');
-                                                else if (def.id === 'sgpc-session-2024-25') setSelectedSession('2024-2025');
-                                                if (dataSource === 'uploaded') setDataSource('live');
-                                            }}
-                                        >
-                                            <LayoutGrid className="h-4 w-4 shrink-0" />
-                                            {isSelected ? "View selected" : "Open report"}
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            disabled={isDownloading}
-                                            className="h-10 min-w-0 gap-1.5 bg-amber-500 text-xs font-bold text-slate-950 hover:bg-amber-400"
-                                            onClick={() => handleQuickPdfDownload(def.id)}
-                                        >
-                                            {isDownloading ? <RefreshCw className="h-4 w-4 shrink-0 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
-                                            <span className="truncate">{isDownloading ? "Preparing…" : "PDF + QR"}</span>
-                                        </Button>
-                                    </div>
-                                    <p className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-                                        <QrCode className="h-3.5 w-3.5" />
-                                        PDF includes verification QR and applicable school report formatting.
-                                    </p>
-                                </CardContent>
-                            </Card>
-                        );
-                    })}
-                </div>
-            </section>
-
-            {/* Interactive Data Table Card */}
-            <Card className="rounded-xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-md overflow-hidden">
+            {/* Interactive Live Fee Datasheet — prioritized above the report catalogue */}
+            <Card id="fee-live-datasheet" className="scroll-mt-24 rounded-xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-md overflow-hidden">
                 <CardHeader className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-2">
@@ -1111,6 +1055,76 @@ export function ReportsHub() {
                     </div>
                 </CardFooter>
             </Card>
+
+            {/* Simple report card catalogue with a direct PDF action on every report */}
+            <section className="space-y-4" aria-labelledby="fee-report-catalog-title">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h3 id="fee-report-catalog-title" className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Choose a Fee Report</h3>
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Each report has its own card. Open it to view records, or download a QR-enabled PDF directly.</p>
+                    </div>
+                    <Badge variant="outline" className="w-fit border-slate-300 text-xs">{FEE_REPORT_DEFINITIONS.length} reports available</Badge>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {FEE_REPORT_DEFINITIONS.map((def) => {
+                        const isSelected = selectedReportId === def.id && dataSource !== 'uploaded';
+                        const isOfficialSgpc = def.id.startsWith('sgpc-');
+                        const isDownloading = downloadingPdfReportId === def.id;
+                        return (
+                            <Card key={def.id} className={cn(
+                                "group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900",
+                                isSelected ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-slate-200 hover:border-indigo-300 hover:shadow-md dark:border-slate-800"
+                            )}>
+                                <CardHeader className="pb-3">
+                                    <div className="mb-2 flex items-center justify-between gap-2">
+                                        <Badge variant="outline" className={cn("max-w-[75%] truncate text-[10px]", def.accentColor)}>{def.badge}</Badge>
+                                        {isSelected && <Badge className="bg-indigo-600 text-white">Selected</Badge>}
+                                    </div>
+                                    <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
+                                    <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3 pt-0">
+                                    <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                        <FileText className="h-4 w-4 shrink-0" />
+                                        <span className="min-w-0 flex-1 truncate">{def.sourceFile}</span>
+                                        <span className={cn("shrink-0 font-semibold", isOfficialSgpc ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500")}>{isOfficialSgpc ? "Official" : "Report"}</span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Button
+                                            type="button"
+                                            variant={isSelected ? "default" : "outline"}
+                                            className="h-10 min-w-0 gap-1.5 text-xs"
+                                            onClick={() => {
+                                                setSelectedReportId(def.id);
+                                                if (def.id === 'sgpc-comparative-2025-26') setSelectedSession('2025-2026');
+                                                else if (def.id === 'sgpc-session-2024-25') setSelectedSession('2024-2025');
+                                                if (dataSource === 'uploaded') setDataSource('live');
+                                            }}
+                                        >
+                                            <LayoutGrid className="h-4 w-4 shrink-0" />
+                                            {isSelected ? "View selected" : "Open report"}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            disabled={isDownloading}
+                                            className="h-10 min-w-0 gap-1.5 bg-amber-500 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                                            onClick={() => handleQuickPdfDownload(def.id)}
+                                        >
+                                            {isDownloading ? <RefreshCw className="h-4 w-4 shrink-0 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
+                                            <span className="truncate">{isDownloading ? "Preparing…" : "PDF + QR"}</span>
+                                        </Button>
+                                    </div>
+                                    <p className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                        <QrCode className="h-3.5 w-3.5" />
+                                        PDF includes verification QR and applicable school report formatting.
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        );
+                    })}
+                </div>
+            </section>
 
             {/* Institutional Sign-off Block for Print & Verification */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 text-center">
