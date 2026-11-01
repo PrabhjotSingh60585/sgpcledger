@@ -24,6 +24,7 @@ import {
 import { SGPC_OFFICIAL_ACCOUNT_HEADS, generateDefaultBudgetHeadRows } from '@/app/dashboard/budgets/budget-master-heads';
 import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from '@/app/dashboard/budgets/seed-sgpc-budget';
 import { BudgetOfflineManager } from '@/lib/offline/pilot/budget-offline-manager';
+import { generateQrDataUrl } from '@/lib/qr-code';
 
 export const budgetOfflineManager = new BudgetOfflineManager();
 
@@ -729,70 +730,172 @@ export function parseBudgetFromExcelFile(
 }
 
 // -------------------------------------------------------------
-// DYNAMIC PDF REPORT (Matches 2-Page Official SGPC Summary Format)
+// DYNAMIC PDF REPORT (Matches Official SGPC Comparative Matrix & Excel Export)
 // -------------------------------------------------------------
 
-export function generateBudgetSummaryPdf(budget: BudgetDocument): jsPDF {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
+export interface GenerateBudgetPdfOptions {
+  langMode?: 'pa' | 'bilingual' | 'en';
+  useGurmukhiDigits?: boolean;
+}
+
+let cachedRaaviBase64: string | null = null;
+
+async function ensureRaaviFont(doc: jsPDF): Promise<boolean> {
+  try {
+    if (!cachedRaaviBase64) {
+      if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+        const res = await fetch('/fonts/raavi.ttf');
+        if (res.ok) {
+          const buf = await res.arrayBuffer();
+          let binary = '';
+          const bytes = new Uint8Array(buf);
+          for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          cachedRaaviBase64 = window.btoa(binary);
+        }
+      } else if (typeof require !== 'undefined') {
+        try {
+          const fs = require('fs');
+          const path = require('path');
+          const fontPath = path.resolve(process.cwd(), 'public/fonts/raavi.ttf');
+          if (fs.existsSync(fontPath)) {
+            cachedRaaviBase64 = fs.readFileSync(fontPath).toString('base64');
+          }
+        } catch {}
+      }
+    }
+    if (cachedRaaviBase64) {
+      doc.addFileToVFS('Raavi.ttf', cachedRaaviBase64);
+      doc.addFont('Raavi.ttf', 'Raavi', 'normal');
+      return true;
+    }
+  } catch (e) {
+    console.warn('Raavi font load skipped:', e);
+  }
+  return false;
+}
+
+export async function generateBudgetSummaryPdf(
+  budget: BudgetDocument,
+  options?: GenerateBudgetPdfOptions
+): Promise<jsPDF> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  const langMode = options?.langMode || 'bilingual';
+  const useGurmukhiDigits = Boolean(options?.useGurmukhiDigits);
+
+  const hasRaavi = await ensureRaaviFont(doc);
+  const fontMain = hasRaavi ? 'Raavi' : 'helvetica';
 
   const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
     ? budget.historicalYearHeaders
     : ['2022-23', '2023-24', '2024-25'];
 
-  // Top Gurmukhi Header
-  doc.setFontSize(14);
-  doc.setTextColor(30, 41, 59);
-  doc.text('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥', pageWidth / 2, 30, { align: 'center' });
+  const toGDigits = (val: string | number) => {
+    const gurmukhiDigits = ['੦', '੧', '੨', '੩', '੪', '੫', '੬', '੭', '੮', '੯'];
+    return String(val).replace(/[0-9]/g, (d) => gurmukhiDigits[Number(d)]);
+  };
 
-  // Institution & Budget Metadata
-  doc.setFontSize(16);
-  doc.setFont('helvetica', 'bold');
-  doc.text(budget.institutionName || budget.budgetHead, pageWidth / 2, 50, { align: 'center' });
+  const fmt = (num: number) => {
+    if (!num) return '-';
+    const standard = num.toLocaleString('en-IN');
+    return useGurmukhiDigits ? toGDigits(standard) : standard;
+  };
 
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'normal');
+  const fmtSort = (n: number) => {
+    return useGurmukhiDigits ? toGDigits(n) : String(n);
+  };
+
+  // 1. QR Code
+  try {
+    const qrPayload = `https://www.sgpcledger.org/verify?type=BUDGET_AUDIT&id=${budget.budgetId}&fy=${budget.financialYear}&inst=${encodeURIComponent(budget.institutionName || budget.budgetHead || '')}`;
+    const qrDataUrl = await generateQrDataUrl(qrPayload, 160);
+    doc.addImage(qrDataUrl, 'PNG', pageWidth - 24 - 44, 16, 44, 44);
+  } catch {}
+
+  // 2. Official Header
+  doc.setFont(fontMain, 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    hasRaavi ? 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥' : 'IK ONKAR WAHEGURU JI KI FATEH',
+    pageWidth / 2,
+    26,
+    { align: 'center' }
+  );
+
+  doc.setFont(fontMain, 'normal');
+  doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
   doc.text(
-    `BUDGET NAME: ${budget.budgetName.toUpperCase()}  •  BUDGET HEAD: ${budget.budgetHead.toUpperCase()}  •  FINANCIAL YEAR: ${budget.financialYear}`,
+    langMode === 'pa'
+      ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
+      : 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)',
     pageWidth / 2,
-    68,
+    38,
     { align: 'center' }
   );
 
-  doc.setFontSize(9);
-  doc.setTextColor(100, 116, 139);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(120, 53, 15);
+  const instName = (budget.institutionName || budget.budgetHead || 'SGPC Institutional Unit').toUpperCase();
+  doc.text(instName, pageWidth / 2, 51, { align: 'center' });
+
+  doc.setFont(fontMain, 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(30, 41, 59);
   doc.text(
-    `BUDGET ID: ${budget.budgetId}  |  VERSION: ${budget.version}  |  STATUS: ${budget.status}  |  DATE: ${budget.preparationDate || new Date().toISOString().split('T')[0]}`,
+    langMode === 'pa'
+      ? `ਬਜਟ ਦਾ ਨਾਮ: ${budget.budgetName.toUpperCase()}  •  ਬਜਟ ਮੱਦ: ${budget.budgetHead.toUpperCase()}`
+      : `BUDGET NAME: ${budget.budgetName.toUpperCase()}  •  BUDGET HEAD: ${budget.budgetHead.toUpperCase()}`,
     pageWidth / 2,
-    82,
+    63,
     { align: 'center' }
   );
 
-  // Table Columns
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(100, 116, 139);
+  const fyFormatted = useGurmukhiDigits ? toGDigits(budget.financialYear) : budget.financialYear;
+  doc.text(
+    `FINANCIAL YEAR: ${fyFormatted}  •  BUDGET ID: ${budget.budgetId}  •  VERSION: ${budget.version}  •  STATUS: ${budget.status.toUpperCase()}`,
+    pageWidth / 2,
+    73,
+    { align: 'center' }
+  );
+
+  // 3. Table Column Headers matching Screen & Excel (13 Columns)
   const tableHeaders = [
-    'S.No',
-    'Account Head (ਨਾਮ ਖਾਤਾ)',
-    historicalHeaders[0],
-    historicalHeaders[1],
-    historicalHeaders[2],
-    'Q1',
-    'Q2',
-    'Q3',
-    'Q1+Q2+Q3',
-    'Q4',
-    `${budget.financialYear} Total`,
-    'Approved Budget',
-    'Proposed Demand'
+    langMode === 'pa' ? 'ਲੜੀ' : langMode === 'en' ? 'S.No' : 'ਲੜੀ\nS.No',
+    langMode === 'pa' ? 'ਨਾਮ ਖਾਤਾ' : langMode === 'en' ? 'Account Head' : 'ਨਾਮ ਖਾਤਾ\nAccount Head',
+    `${historicalHeaders[0]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
+    `${historicalHeaders[1]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
+    `${historicalHeaders[2]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : langMode === 'en' ? 'Q1' : 'ਤਿਮਾਹੀ ੧\nQ1 (Apr-Jun)',
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : langMode === 'en' ? 'Q2' : 'ਤਿਮਾਹੀ ੨\nQ2 (Jul-Sep)',
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : langMode === 'en' ? 'Q3' : 'ਤਿਮਾਹੀ ੩\nQ3 (Oct-Dec)',
+    langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : langMode === 'en' ? 'Q1+Q2+Q3' : '੯ ਮਹੀਨੇ ਜੋੜ\nQ1-Q3 Total',
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : langMode === 'en' ? 'Q4' : 'ਤਿਮਾਹੀ ੪\nQ4 (Jan-Mar)',
+    langMode === 'pa' ? 'ਸਾਲਾਨਾ ਕੁੱਲ' : langMode === 'en' ? `${budget.financialYear} Total` : `ਸਾਲਾਨਾ ਕੁੱਲ\n${budget.financialYear} Total`,
+    langMode === 'pa' ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : langMode === 'en' ? 'Approved Budget' : 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ\nApproved',
+    langMode === 'pa' ? 'ਅਗਲੇ ਸਾਲ ਮੰਗ' : langMode === 'en' ? 'Demand Next FY' : 'ਅਗਲੇ ਸਾਲ ਮੰਗ\nDemand Next FY',
   ];
 
-  const incomeHeads = budget.heads.filter(h => h.category === 'income').sort((a, b) => a.sortOrder - b.sortOrder);
-  const plHeads = budget.heads.filter(h => h.category === 'pl_support').sort((a, b) => a.sortOrder - b.sortOrder);
-  const expenseHeads = budget.heads.filter(h => h.category === 'expense').sort((a, b) => a.sortOrder - b.sortOrder);
+  const renderHeadTitle = (h: BudgetHeadRow) => {
+    if (langMode === 'pa') {
+      return h.punjabiName || h.englishName;
+    }
+    if (langMode === 'en') {
+      return h.englishName + (h.punjabiName ? ` (${h.punjabiName})` : '');
+    }
+    return `${h.punjabiName || h.englishName} (${h.englishName})`;
+  };
 
-  const formatNum = (num: number) => (num ? num.toLocaleString('en-IN') : '-');
-
-  const buildHeadRow = (h: BudgetHeadRow) => {
+  const computeHead = (h: BudgetHeadRow) => {
     const y1 = h.historicalYears[historicalHeaders[0]] || 0;
     const y2 = h.historicalYears[historicalHeaders[1]] || 0;
     const y3 = h.historicalYears[historicalHeaders[2]] || 0;
@@ -804,191 +907,325 @@ export function generateBudgetSummaryPdf(budget: BudgetDocument): jsPDF {
     const fyTotal = q1q2q3 + q4;
     const approved = Number(h.approvedAmount) || 0;
     const demand = Number(h.demandNextYear) || Number(h.proposedAmount) || 0;
+    return { y1, y2, y3, q1, q2, q3, q1q2q3, q4, fyTotal, approved, demand };
+  };
 
-    return [
-      String(h.sortOrder),
-      `${h.punjabiName} (${h.englishName})`,
-      formatNum(y1),
-      formatNum(y2),
-      formatNum(y3),
-      formatNum(q1),
-      formatNum(q2),
-      formatNum(q3),
-      formatNum(q1q2q3),
-      formatNum(q4),
-      formatNum(fyTotal),
-      formatNum(approved),
-      formatNum(demand)
-    ];
+  const incomeHeads = budget.heads.filter(h => h.category === 'income').sort((a, b) => a.sortOrder - b.sortOrder);
+  const plHeads = budget.heads.filter(h => h.category === 'pl_support').sort((a, b) => a.sortOrder - b.sortOrder);
+  const expenseHeads = budget.heads.filter(h => h.category === 'expense').sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const sumCategory = (heads: BudgetHeadRow[]) => {
+    return heads.reduce((acc, h) => {
+      const c = computeHead(h);
+      return {
+        y1: acc.y1 + c.y1,
+        y2: acc.y2 + c.y2,
+        y3: acc.y3 + c.y3,
+        q1: acc.q1 + c.q1,
+        q2: acc.q2 + c.q2,
+        q3: acc.q3 + c.q3,
+        q1q2q3: acc.q1q2q3 + c.q1q2q3,
+        q4: acc.q4 + c.q4,
+        fyTotal: acc.fyTotal + c.fyTotal,
+        approved: acc.approved + c.approved,
+        demand: acc.demand + c.demand,
+      };
+    }, { y1: 0, y2: 0, y3: 0, q1: 0, q2: 0, q3: 0, q1q2q3: 0, q4: 0, fyTotal: 0, approved: 0, demand: 0 });
+  };
+
+  const incomeSum = sumCategory(incomeHeads);
+  const plSum = sumCategory(plHeads);
+  const expenseSum = sumCategory(expenseHeads);
+
+  const totalIncomeAndPl = {
+    y1: incomeSum.y1 + plSum.y1,
+    y2: incomeSum.y2 + plSum.y2,
+    y3: incomeSum.y3 + plSum.y3,
+    q1: incomeSum.q1 + plSum.q1,
+    q2: incomeSum.q2 + plSum.q2,
+    q3: incomeSum.q3 + plSum.q3,
+    q1q2q3: incomeSum.q1q2q3 + plSum.q1q2q3,
+    q4: incomeSum.q4 + plSum.q4,
+    fyTotal: incomeSum.fyTotal + plSum.fyTotal,
+    approved: incomeSum.approved + plSum.approved,
+    demand: incomeSum.demand + plSum.demand,
+  };
+
+  const surplus = {
+    y1: totalIncomeAndPl.y1 - expenseSum.y1,
+    y2: totalIncomeAndPl.y2 - expenseSum.y2,
+    y3: totalIncomeAndPl.y3 - expenseSum.y3,
+    q1: totalIncomeAndPl.q1 - expenseSum.q1,
+    q2: totalIncomeAndPl.q2 - expenseSum.q2,
+    q3: totalIncomeAndPl.q3 - expenseSum.q3,
+    q1q2q3: totalIncomeAndPl.q1q2q3 - expenseSum.q1q2q3,
+    q4: totalIncomeAndPl.q4 - expenseSum.q4,
+    fyTotal: totalIncomeAndPl.fyTotal - expenseSum.fyTotal,
+    approved: totalIncomeAndPl.approved - expenseSum.approved,
+    demand: totalIncomeAndPl.demand - expenseSum.demand,
   };
 
   const bodyData: any[][] = [];
 
-  // 1. Income Section
-  bodyData.push([{ content: 'SECTION 1: REVENUE & INCOME HEADS (ਆਮਦਨ)', colSpan: 13, styles: { fontStyle: 'bold', fillColor: [238, 242, 255], textColor: [30, 58, 138] } }]);
-  incomeHeads.forEach(h => bodyData.push(buildHeadRow(h)));
+  // Section 1: Income
+  bodyData.push([
+    {
+      content: langMode === 'pa' ? '੧. ਆਮਦਨ (INCOME HEADS)' : '1. REVENUE & INCOME HEADS (੧. ਆਮਦਨ)',
+      colSpan: 13,
+      styles: { fontStyle: 'bold', fillColor: [219, 234, 254], textColor: [30, 58, 138], fontSize: 7.5 }
+    }
+  ]);
 
-  const incomeSumValues = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   incomeHeads.forEach(h => {
-    const y1 = h.historicalYears[historicalHeaders[0]] || 0;
-    const y2 = h.historicalYears[historicalHeaders[1]] || 0;
-    const y3 = h.historicalYears[historicalHeaders[2]] || 0;
-    const q1 = Number(h.q1) || 0;
-    const q2 = Number(h.q2) || 0;
-    const q3 = Number(h.q3) || 0;
-    const q4 = Number(h.q4) || 0;
-    const approved = Number(h.approvedAmount) || 0;
-    const demand = Number(h.demandNextYear) || Number(h.proposedAmount) || 0;
-
-    incomeSumValues[0] += y1;
-    incomeSumValues[1] += y2;
-    incomeSumValues[2] += y3;
-    incomeSumValues[3] += q1;
-    incomeSumValues[4] += q2;
-    incomeSumValues[5] += q3;
-    incomeSumValues[6] += (q1 + q2 + q3);
-    incomeSumValues[7] += q4;
-    incomeSumValues[8] += (q1 + q2 + q3 + q4);
-    incomeSumValues[9] += approved;
-    incomeSumValues[10] += demand;
+    const c = computeHead(h);
+    bodyData.push([
+      fmtSort(h.sortOrder),
+      renderHeadTitle(h),
+      fmt(c.y1), fmt(c.y2), fmt(c.y3), fmt(c.q1), fmt(c.q2), fmt(c.q3),
+      fmt(c.q1q2q3), fmt(c.q4), fmt(c.fyTotal), fmt(c.approved), fmt(c.demand)
+    ]);
   });
 
+  // Income Subtotal
   bodyData.push([
-    '',
-    'ਆਮਦਨ ਜੋੜ (TOTAL REVENUE INCOME)',
-    ...incomeSumValues.map(v => formatNum(v))
+    { content: '', styles: { halign: 'center' } },
+    { content: langMode === 'pa' ? 'ਆਮਦਨ ਜੋੜ' : 'ਆਮਦਨ ਜੋੜ (TOTAL REVENUE & INCOME)', styles: { fontStyle: 'bold' } },
+    fmt(incomeSum.y1), fmt(incomeSum.y2), fmt(incomeSum.y3), fmt(incomeSum.q1), fmt(incomeSum.q2), fmt(incomeSum.q3),
+    fmt(incomeSum.q1q2q3), fmt(incomeSum.q4), fmt(incomeSum.fyTotal), fmt(incomeSum.approved), fmt(incomeSum.demand)
   ]);
 
-  // 2. P/L Support Section
-  bodyData.push([{ content: 'SECTION 2: P/L & SGPC CENTRAL FINANCIAL ASSISTANCE (ਵਿੱਤੀ ਸਹਾਇਤਾ)', colSpan: 13, styles: { fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14] } }]);
-  plHeads.forEach(h => bodyData.push(buildHeadRow(h)));
+  // Section 2: P/L Support
+  bodyData.push([
+    {
+      content: langMode === 'pa' ? '੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (P/L)' : '2. CENTRAL FINANCIAL ASSISTANCE FROM SGPC FUNDS (੨. ਵਿੱਤੀ ਸਹਾਇਤਾ)',
+      colSpan: 13,
+      styles: { fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14], fontSize: 7.5 }
+    }
+  ]);
 
-  const plSumValues = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   plHeads.forEach(h => {
-    const y1 = h.historicalYears[historicalHeaders[0]] || 0;
-    const y2 = h.historicalYears[historicalHeaders[1]] || 0;
-    const y3 = h.historicalYears[historicalHeaders[2]] || 0;
-    const q1 = Number(h.q1) || 0;
-    const q2 = Number(h.q2) || 0;
-    const q3 = Number(h.q3) || 0;
-    const q4 = Number(h.q4) || 0;
-    const approved = Number(h.approvedAmount) || 0;
-    const demand = Number(h.demandNextYear) || Number(h.proposedAmount) || 0;
-
-    plSumValues[0] += y1;
-    plSumValues[1] += y2;
-    plSumValues[2] += y3;
-    plSumValues[3] += q1;
-    plSumValues[4] += q2;
-    plSumValues[5] += q3;
-    plSumValues[6] += (q1 + q2 + q3);
-    plSumValues[7] += q4;
-    plSumValues[8] += (q1 + q2 + q3 + q4);
-    plSumValues[9] += approved;
-    plSumValues[10] += demand;
+    const c = computeHead(h);
+    bodyData.push([
+      fmtSort(h.sortOrder),
+      renderHeadTitle(h),
+      fmt(c.y1), fmt(c.y2), fmt(c.y3), fmt(c.q1), fmt(c.q2), fmt(c.q3),
+      fmt(c.q1q2q3), fmt(c.q4), fmt(c.fyTotal), fmt(c.approved), fmt(c.demand)
+    ]);
   });
 
+  // P/L Subtotal
   bodyData.push([
-    '',
-    'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ (TOTAL SGPC SUPPORT)',
-    ...plSumValues.map(v => formatNum(v))
+    { content: '', styles: { halign: 'center' } },
+    { content: langMode === 'pa' ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ (TOTAL P/L SUPPORT)', styles: { fontStyle: 'bold' } },
+    fmt(plSum.y1), fmt(plSum.y2), fmt(plSum.y3), fmt(plSum.q1), fmt(plSum.q2), fmt(plSum.q3),
+    fmt(plSum.q1q2q3), fmt(plSum.q4), fmt(plSum.fyTotal), fmt(plSum.approved), fmt(plSum.demand)
   ]);
 
-  // Combined Available Funds Row
-  const totalFunds = incomeSumValues.map((v, i) => v + plSumValues[i]);
+  // Combined Inflow
   bodyData.push([
-    '',
-    'ਕੁੱਲ ਆਮਦਨ + ਸਹਾਇਤਾ ਜੋੜ (AVAILABLE FUNDS)',
-    ...totalFunds.map(v => formatNum(v))
+    { content: '', styles: { halign: 'center' } },
+    { content: langMode === 'pa' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)' : 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL (INCOME + SUPPORT)', styles: { fontStyle: 'bold', textColor: [6, 95, 70] } },
+    fmt(totalIncomeAndPl.y1), fmt(totalIncomeAndPl.y2), fmt(totalIncomeAndPl.y3), fmt(totalIncomeAndPl.q1), fmt(totalIncomeAndPl.q2), fmt(totalIncomeAndPl.q3),
+    fmt(totalIncomeAndPl.q1q2q3), fmt(totalIncomeAndPl.q4), fmt(totalIncomeAndPl.fyTotal), fmt(totalIncomeAndPl.approved), fmt(totalIncomeAndPl.demand)
   ]);
 
-  // 3. Expense Section
-  bodyData.push([{ content: 'SECTION 3: INSTITUTIONAL OPERATING EXPENDITURE (ਖਰਚੇ)', colSpan: 13, styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [153, 27, 27] } }]);
-  expenseHeads.forEach(h => bodyData.push(buildHeadRow(h)));
+  // Section 3: Operating Expenditure
+  bodyData.push([
+    {
+      content: langMode === 'pa' ? '੩. ਖ਼ਰਚੇ (EXPENDITURE — ੬੧ ਮੱਦਾਂ)' : '3. INSTITUTIONAL OPERATING EXPENDITURE (੩. ਖ਼ਰਚੇ — 61 HEADS)',
+      colSpan: 13,
+      styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [153, 27, 27], fontSize: 7.5 }
+    }
+  ]);
 
-  const expenseSumValues = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   expenseHeads.forEach(h => {
-    const y1 = h.historicalYears[historicalHeaders[0]] || 0;
-    const y2 = h.historicalYears[historicalHeaders[1]] || 0;
-    const y3 = h.historicalYears[historicalHeaders[2]] || 0;
-    const q1 = Number(h.q1) || 0;
-    const q2 = Number(h.q2) || 0;
-    const q3 = Number(h.q3) || 0;
-    const q4 = Number(h.q4) || 0;
-    const approved = Number(h.approvedAmount) || 0;
-    const demand = Number(h.demandNextYear) || Number(h.proposedAmount) || 0;
-
-    expenseSumValues[0] += y1;
-    expenseSumValues[1] += y2;
-    expenseSumValues[2] += y3;
-    expenseSumValues[3] += q1;
-    expenseSumValues[4] += q2;
-    expenseSumValues[5] += q3;
-    expenseSumValues[6] += (q1 + q2 + q3);
-    expenseSumValues[7] += q4;
-    expenseSumValues[8] += (q1 + q2 + q3 + q4);
-    expenseSumValues[9] += approved;
-    expenseSumValues[10] += demand;
+    const c = computeHead(h);
+    bodyData.push([
+      fmtSort(h.sortOrder),
+      renderHeadTitle(h),
+      fmt(c.y1), fmt(c.y2), fmt(c.y3), fmt(c.q1), fmt(c.q2), fmt(c.q3),
+      fmt(c.q1q2q3), fmt(c.q4), fmt(c.fyTotal), fmt(c.approved), fmt(c.demand)
+    ]);
   });
 
+  // Expense Subtotal
   bodyData.push([
-    '',
-    'ਕੁੱਲ ਖਰਚ ਜੋੜ (TOTAL OPERATING EXPENDITURE)',
-    ...expenseSumValues.map(v => formatNum(v))
+    { content: '', styles: { halign: 'center' } },
+    { content: langMode === 'pa' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ' : 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)', styles: { fontStyle: 'bold', textColor: [153, 27, 27] } },
+    fmt(expenseSum.y1), fmt(expenseSum.y2), fmt(expenseSum.y3), fmt(expenseSum.q1), fmt(expenseSum.q2), fmt(expenseSum.q3),
+    fmt(expenseSum.q1q2q3), fmt(expenseSum.q4), fmt(expenseSum.fyTotal), fmt(expenseSum.approved), fmt(expenseSum.demand)
   ]);
 
   // Surplus / Deficit
-  const surplusDeficit = totalFunds.map((avail, i) => avail - expenseSumValues[i]);
   bodyData.push([
-    '',
-    'ਬੱਚਤ / (ਘਾਟਾ) NET SURPLUS / (DEFICIT)',
-    ...surplusDeficit.map(v => formatNum(v))
+    { content: '', styles: { halign: 'center' } },
+    { content: langMode === 'pa' ? 'ਬੱਚਤ (ਕੁੱਲ ਬੱਚਤ)' : 'ਬੱਚਤ (SURPLUS) / ਘਾਟਾ (DEFICIT)', styles: { fontStyle: 'bold', textColor: [146, 64, 14] } },
+    fmt(surplus.y1), fmt(surplus.y2), fmt(surplus.y3), fmt(surplus.q1), fmt(surplus.q2), fmt(surplus.q3),
+    fmt(surplus.q1q2q3), fmt(surplus.q4), fmt(surplus.fyTotal), fmt(surplus.approved), fmt(surplus.demand)
   ]);
 
+  // Grand Total Balanced
+  bodyData.push([
+    { content: '', styles: { halign: 'center' } },
+    { content: langMode === 'pa' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ' : 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ (GRAND TOTAL BALANCED)', styles: { fontStyle: 'bold', textColor: [15, 23, 42] } },
+    fmt(totalIncomeAndPl.y1), fmt(totalIncomeAndPl.y2), fmt(totalIncomeAndPl.y3), fmt(totalIncomeAndPl.q1), fmt(totalIncomeAndPl.q2), fmt(totalIncomeAndPl.q3),
+    fmt(totalIncomeAndPl.q1q2q3), fmt(totalIncomeAndPl.q4), fmt(totalIncomeAndPl.fyTotal), fmt(totalIncomeAndPl.approved), fmt(totalIncomeAndPl.demand)
+  ]);
+
+  const grandTotalRowIndex = bodyData.length - 1;
+
   (doc as any).autoTable({
-    startY: 95,
+    startY: 82,
     head: [tableHeaders],
     body: bodyData,
     theme: 'grid',
+    margin: { top: 24, left: 24, right: 24, bottom: 28 },
+    tableWidth: 792,
     styles: {
-      fontSize: 7.5,
-      cellPadding: 3,
+      font: fontMain,
+      fontSize: 6.5,
+      cellPadding: 2,
       valign: 'middle',
-      font: 'helvetica'
+      overflow: 'linebreak',
+      textColor: [15, 23, 42],
+      lineColor: [203, 213, 225],
+      lineWidth: 0.35,
     },
     headStyles: {
+      font: fontMain,
       fillColor: [30, 41, 59],
       textColor: 255,
       fontStyle: 'bold',
-      fontSize: 8,
-      halign: 'center'
+      fontSize: 7,
+      halign: 'center',
     },
     columnStyles: {
-      0: { cellWidth: 28, halign: 'center' },
-      1: { cellWidth: 160 },
-      2: { halign: 'right' },
-      3: { halign: 'right' },
-      4: { halign: 'right' },
-      5: { halign: 'right' },
-      6: { halign: 'right' },
-      7: { halign: 'right' },
-      8: { halign: 'right', fontStyle: 'bold' },
-      9: { halign: 'right' },
-      10: { halign: 'right', fontStyle: 'bold' },
-      11: { halign: 'right', fontStyle: 'bold' },
-      12: { halign: 'right' }
+      0: { cellWidth: 26, halign: 'center' },
+      1: { cellWidth: 154, halign: 'left' },
+      2: { cellWidth: 50, halign: 'right' },
+      3: { cellWidth: 50, halign: 'right' },
+      4: { cellWidth: 50, halign: 'right' },
+      5: { cellWidth: 46, halign: 'right' },
+      6: { cellWidth: 46, halign: 'right' },
+      7: { cellWidth: 46, halign: 'right' },
+      8: { cellWidth: 56, halign: 'right', fontStyle: 'bold' },
+      9: { cellWidth: 46, halign: 'right' },
+      10: { cellWidth: 62, halign: 'right', fontStyle: 'bold' },
+      11: { cellWidth: 65, halign: 'right', fontStyle: 'bold' },
+      12: { cellWidth: 65, halign: 'right', fontStyle: 'bold' },
+    },
+    didDrawCell: (data: any) => {
+      // Highlight summary rows with appropriate fills
+      if (data.section === 'body') {
+        const rowContent = data.row.raw?.[1]?.content || data.row.raw?.[1];
+        if (typeof rowContent === 'string') {
+          if (rowContent.includes('ਆਮਦਨ ਜੋੜ')) {
+            data.cell.styles.fillColor = [241, 245, 249];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (rowContent.includes('ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ')) {
+            data.cell.styles.fillColor = [254, 243, 199];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (rowContent.includes('ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)')) {
+            data.cell.styles.fillColor = [209, 250, 229];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (rowContent.includes('ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ')) {
+            data.cell.styles.fillColor = [254, 226, 226];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (rowContent.includes('ਬੱਚਤ (SURPLUS)')) {
+            data.cell.styles.fillColor = [254, 249, 195];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (rowContent.includes('ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ')) {
+            data.cell.styles.fillColor = [226, 232, 240];
+            data.cell.styles.fontStyle = 'bold';
+          }
+        }
+
+        // Tally signature double underline on Grand Total Balanced row
+        if (data.row.index === grandTotalRowIndex) {
+          doc.saveGraphicsState();
+          doc.setDrawColor(15, 23, 42);
+          doc.setLineWidth(0.75);
+          doc.line(data.cell.x, data.cell.y, data.cell.x + data.cell.width, data.cell.y);
+          doc.line(data.cell.x, data.cell.y + data.cell.height - 1.5, data.cell.x + data.cell.width, data.cell.y + data.cell.height - 1.5);
+          doc.setLineWidth(0.4);
+          doc.line(data.cell.x, data.cell.y + data.cell.height + 0.8, data.cell.x + data.cell.width, data.cell.y + data.cell.height + 0.8);
+          doc.restoreGraphicsState();
+        }
+      }
     },
     didDrawPage: (data: any) => {
-      // Signature lines on final page
+      // Watermark if status is Draft
+      if (budget.status?.toUpperCase() !== 'ACTIVE' && budget.status?.toUpperCase() !== 'APPROVED') {
+        doc.saveGraphicsState();
+        doc.setFontSize(28);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(240, 240, 246);
+        try {
+          doc.text('DRAFT - PRELIMINARY ESTIMATE', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
+        } catch {
+          doc.text('DRAFT - PRELIMINARY ESTIMATE', pageWidth / 2, pageHeight / 2, { align: 'center' });
+        }
+        doc.restoreGraphicsState();
+      }
+
+      // Page footer
+      doc.setFont(fontMain, 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
+        24,
+        pageHeight - 14
+      );
+      doc.text(
+        `Page ${data.pageNumber} of ${doc.internal.pages.length - 1}`,
+        pageWidth - 24,
+        pageHeight - 14,
+        { align: 'right' }
+      );
+
+      // Signature Certification Block on final page
       const pageCount = doc.internal.pages.length - 1;
       if (data.pageNumber === pageCount) {
-        const bottomY = doc.internal.pageSize.getHeight() - 40;
-        doc.setFontSize(8);
-        doc.setTextColor(100, 116, 139);
-        doc.text('Prepared By: ___________________', 40, bottomY);
-        doc.text('Verified By: ___________________', pageWidth / 3, bottomY);
-        doc.text('Audited By: ___________________', (pageWidth / 3) * 2, bottomY);
-        doc.text('Approved By (SGPC): ___________________', pageWidth - 190, bottomY);
+        let sigY = Math.max((data.cursor?.y || 0) + 24, pageHeight - 65);
+        if (sigY > pageHeight - 55) {
+          doc.addPage();
+          sigY = 55;
+        }
+
+        const colW = (pageWidth - 48) / 4;
+        const sigs = [
+          {
+            name: budget.preparedBy || 'Accounts Officer',
+            title: langMode === 'pa' ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)' : 'Prepared By (Accountant)'
+          },
+          {
+            name: 'Principal / Incharge / Manager',
+            title: langMode === 'pa' ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)' : 'Verified By (Principal / Manager)'
+          },
+          {
+            name: 'SGPC Internal Audit Wing',
+            title: langMode === 'pa' ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)' : 'Audited By (Internal Audit Wing)'
+          },
+          {
+            name: budget.approvedBy || 'Director / Secretary, SGPC',
+            title: langMode === 'pa' ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)' : 'Approved By (SGPC Directorate)'
+          },
+        ];
+
+        sigs.forEach((sig, idx) => {
+          const x = 24 + idx * colW + colW / 2;
+          doc.setFontSize(7.5);
+          doc.setFont(fontMain, 'normal');
+          doc.setTextColor(51, 65, 85);
+          doc.text(sig.name, x, sigY, { align: 'center' });
+          doc.setDrawColor(148, 163, 184);
+          doc.setLineWidth(0.5);
+          doc.line(x - colW * 0.38, sigY + 3, x + colW * 0.38, sigY + 3);
+          doc.setFont(fontMain, 'bold');
+          doc.setTextColor(30, 41, 59);
+          doc.text(sig.title, x, sigY + 13, { align: 'center' });
+        });
       }
     }
   });

@@ -198,7 +198,10 @@ export function ApprovedBudgetRegisterView({
 
                     <Button
                       size="sm"
-                      onClick={() => generateBudgetSummaryPdf(budget).save(`${budget.budgetId}-approved-budget.pdf`)}
+                      onClick={async () => {
+                        const doc = await generateBudgetSummaryPdf(budget);
+                        doc.save(`${budget.budgetId}-approved-budget.pdf`);
+                      }}
                       className="h-8 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white gap-1 shadow-xs"
                     >
                       <FileDown className="h-3.5 w-3.5 text-rose-400" />

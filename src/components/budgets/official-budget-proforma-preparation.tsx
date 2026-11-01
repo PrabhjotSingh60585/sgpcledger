@@ -168,8 +168,8 @@ export function OfficialBudgetProformaPreparation({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => {
-                const doc = generateBudgetSummaryPdf(budget);
+              onClick={async () => {
+                const doc = await generateBudgetSummaryPdf(budget);
                 doc.save(`SGPC-Official-Budget-Proforma-${financialYear}.pdf`);
               }}
               className="h-8 text-xs font-bold border-slate-300 gap-1.5"
