@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { safeFormatDate, safeParseDate } from '@/lib/safe-date';
 import { format, parseISO, isValid, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { 
     CalendarDays, 
@@ -228,7 +229,11 @@ export function LeaveHubClient() {
             });
         }
 
-        return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return list.sort((a, b) => {
+            const timeA = safeParseDate(a.createdAt)?.getTime() || 0;
+            const timeB = safeParseDate(b.createdAt)?.getTime() || 0;
+            return timeB - timeA;
+        });
     }, [leaveRequests, employees, currentBranchId, isBranch, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee, isStaffSelfService, currentUser, myEmployee, currentUserProfile]);
 
     // Stage 1: Pending HR Verification
@@ -293,13 +298,14 @@ export function LeaveHubClient() {
 
             empLeaves.forEach(r => {
                 try {
-                    const start = parseISO(r.startDate);
-                    const end = parseISO(r.endDate);
+                    const start = safeParseDate(r.startDate);
+                    const end = safeParseDate(r.endDate);
+                    const span = (start && end) ? Math.max(1, differenceInCalendarDays(end, start) + 1) : 1;
                     const days = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
                         ? Number(r.leaveCount)
                         : (r.daysCount !== undefined && Number(r.daysCount) > 0)
                         ? Number(r.daysCount)
-                        : Math.max(1, differenceInCalendarDays(end, start) + 1);
+                        : span;
 
                     if (r.type === 'CL') clDays += days;
                     else if (r.type === 'ML') mlDays += days;
@@ -410,8 +416,8 @@ export function LeaveHubClient() {
                         employeeName: emp.name,
                         recipientEmail: targetEmail,
                         leaveType: leave.type || 'Leave',
-                        startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
-                        endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
+                        startDate: safeFormatDate(leave.startDate, 'dd MMM yyyy'),
+                        endDate: safeFormatDate(leave.endDate, 'dd MMM yyyy'),
                         totalDays: leave.daysCount || leave.leaveCount || 1,
                         status: leave.type === 'LWP' ? 'Warning' : 'Approved',
                         remarks: branchRemarks || leave.reason || 'Authorized by branch administration.',
@@ -468,8 +474,8 @@ export function LeaveHubClient() {
                                 employeeName: emp.name,
                                 recipientEmail: targetEmail,
                                 leaveType: leave.type || 'Leave',
-                                startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
-                                endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
+                                startDate: safeFormatDate(leave.startDate, 'dd MMM yyyy'),
+                                endDate: safeFormatDate(leave.endDate, 'dd MMM yyyy'),
                                 totalDays: leave.daysCount || leave.leaveCount || 1,
                                 status: 'Approved',
                                 remarks: `[Branch Executive Override] ${overrideReason || 'Authorized directly by Branch Administration.'}`,
@@ -529,8 +535,8 @@ export function LeaveHubClient() {
                         employeeName: emp.name,
                         recipientEmail: targetEmail,
                         leaveType: leave.type || 'Leave',
-                        startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
-                        endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
+                        startDate: safeFormatDate(leave.startDate, 'dd MMM yyyy'),
+                        endDate: safeFormatDate(leave.endDate, 'dd MMM yyyy'),
                         totalDays: leave.daysCount || leave.leaveCount || 1,
                         status: 'Rejected',
                         remarks: rejectionReason || 'Requisition was declined during administrative audit.',
@@ -600,13 +606,14 @@ export function LeaveHubClient() {
                 if (!empLeavesMap[r.employeeId]) {
                     empLeavesMap[r.employeeId] = { cl: 0, ml: 0, lwp: 0 };
                 }
-                const start = parseISO(r.startDate);
-                const end = parseISO(r.endDate);
+                const start = safeParseDate(r.startDate);
+                const end = safeParseDate(r.endDate);
+                const span = (start && end) ? Math.max(1, differenceInCalendarDays(end, start) + 1) : 1;
                 const days = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
                     ? Number(r.leaveCount)
                     : (r.daysCount !== undefined && Number(r.daysCount) > 0)
                     ? Number(r.daysCount)
-                    : Math.max(1, differenceInCalendarDays(end, start) + 1);
+                    : span;
 
                 if (r.type === 'CL') empLeavesMap[r.employeeId].cl += days;
                 else if (r.type === 'ML') empLeavesMap[r.employeeId].ml += days;
@@ -641,15 +648,15 @@ export function LeaveHubClient() {
                 'Staff Member': emp?.name || 'Unknown',
                 'Staff ID / Biometric ID': emp?.biometricId || emp?.id || '',
                 'Designation': emp?.designation || '',
-                'From Date': r.startDate ? format(new Date(r.startDate), 'yyyy-MM-dd') : '',
-                'To Date': r.endDate ? format(new Date(r.endDate), 'yyyy-MM-dd') : '',
+                'From Date': safeFormatDate(r.startDate, 'yyyy-MM-dd', ''),
+                'To Date': safeFormatDate(r.endDate, 'yyyy-MM-dd', ''),
                 'Leave Classification': r.type,
                 'Status': r.status,
                 'Workflow Stage': r.stage || 'N/A',
                 'HR Remarks': r.hrRemarks || '',
                 'Reason / Justification': r.reason,
                 'Requested By': getUserName(r.requestedBy),
-                'Logged Date': r.createdAt ? format(new Date(r.createdAt), 'yyyy-MM-dd HH:mm') : ''
+                'Logged Date': safeFormatDate(r.createdAt, 'yyyy-MM-dd HH:mm', '')
             };
         });
 
@@ -672,7 +679,7 @@ export function LeaveHubClient() {
         const tableHead = [['SR', 'STAFF MEMBER', 'DESIGNATION', 'PERIOD', 'TYPE', 'STATUS', 'STAGE', 'REASON', 'APPLIED BY']];
         const tableBody = filteredRequests.map((r, idx) => {
             const emp = getEmployee(r.employeeId);
-            const periodStr = `${format(new Date(r.startDate), 'dd MMM')} - ${format(new Date(r.endDate), 'dd MMM yy')}`;
+            const periodStr = `${safeFormatDate(r.startDate, 'dd MMM')} - ${safeFormatDate(r.endDate, 'dd MMM yy')}`;
             return [
                 idx + 1,
                 emp?.name || 'Unknown',
@@ -1746,9 +1753,9 @@ function MultiTierLeaveTable({
                     let daysCount = 1;
                     let periodSpanDays = 1;
                     try {
-                        const start = parseISO(r.startDate);
-                        const end = parseISO(r.endDate);
-                        periodSpanDays = Math.max(1, differenceInCalendarDays(end, start) + 1);
+                        const start = safeParseDate(r.startDate);
+                        const end = safeParseDate(r.endDate);
+                        periodSpanDays = (start && end) ? Math.max(1, differenceInCalendarDays(end, start) + 1) : 1;
                         daysCount = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
                             ? Number(r.leaveCount)
                             : (r.daysCount !== undefined && Number(r.daysCount) > 0)
@@ -1789,8 +1796,9 @@ function MultiTierLeaveTable({
                                 {r.salarySnapshot && (
                                     <div className="mt-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-left">
                                         <p className="text-[9px] font-black uppercase text-emerald-800">
-                                            Approved salary • {new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' })
-                                                .format(new Date(r.salarySnapshot.year, r.salarySnapshot.month - 1, 1))}
+                                            Approved salary • {Number(r.salarySnapshot.year) && Number(r.salarySnapshot.month)
+                                                ? safeFormatDate(new Date(Number(r.salarySnapshot.year), Number(r.salarySnapshot.month) - 1, 1), 'MMM yyyy')
+                                                : 'Current Session'}
                                         </p>
                                         <p className="mt-1 text-[9px] font-medium text-slate-700">
                                             {r.salarySnapshot.payableDays !== undefined && r.salarySnapshot.totalDays !== undefined &&
@@ -1836,9 +1844,9 @@ function MultiTierLeaveTable({
                             </TableCell>
                             <TableCell className="font-bold text-xs">
                                 <div className="flex items-center gap-1 text-slate-900">
-                                    <span>{format(new Date(r.startDate), 'dd MMM')}</span>
+                                    <span>{safeFormatDate(r.startDate, 'dd MMM')}</span>
                                     <ChevronRight className="h-3 w-3 opacity-30" />
-                                    <span>{format(new Date(r.endDate), 'dd MMM, yy')}</span>
+                                    <span>{safeFormatDate(r.endDate, 'dd MMM, yy')}</span>
                                 </div>
                                 <div className="flex items-center gap-1.5 mt-0.5">
                                     <span className="text-[9px] font-black uppercase text-primary tracking-tight">({daysCount} {daysCount === 1 ? 'Day' : 'Days'})</span>

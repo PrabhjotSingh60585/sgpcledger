@@ -1,5 +1,7 @@
 'use client';
 
+import { safeFormatDate } from '@/lib/safe-date';
+
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
@@ -381,8 +383,9 @@ export function RequestLeaveDialog({ triggerButton }: { triggerButton?: React.Re
                     {latestApprovedSalary ? (
                       <div className="space-y-1 border-t border-primary/10 pt-2">
                         <p className="text-[10px] font-black uppercase text-emerald-700">
-                          Latest approved salary: {new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' })
-                            .format(new Date(latestApprovedSalary.year, latestApprovedSalary.month - 1, 1))}
+                          Latest approved salary: {Number(latestApprovedSalary.year) && Number(latestApprovedSalary.month)
+                            ? safeFormatDate(new Date(Number(latestApprovedSalary.year), Number(latestApprovedSalary.month) - 1, 1), 'MMMM yyyy')
+                            : 'Current Session'}
                         </p>
                         <p className="text-[10px] text-slate-700">
                           Basic ₹{Number(latestApprovedSalary.basicSalary || latestApprovedSalary.baseAmount || 0).toLocaleString('en-IN')}
