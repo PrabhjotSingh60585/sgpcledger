@@ -309,11 +309,11 @@ export default function AccountsHubPage() {
   // Top Tabs Config (Modern Fee Hub Pill Navigation)
   const topNavTabs = [
     { id: 'financial_centre', label: 'Financial Centre', icon: Landmark, count: '12 Slides' },
-    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Building2, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
-    { id: 'day_book_quick', label: 'Day Book Register', icon: Calendar, count: dayBook.length > 0 ? `${dayBook.length}` : null },
-    { id: 'modules', label: 'Accounting Modules', icon: Layers, count: null },
     { id: 'account_overview', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
+    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Building2, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
     { id: 'tally_reconciliation', label: 'Tally Gateway', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
+    { id: 'modules', label: 'Accounting Modules', icon: Layers, count: null },
+    { id: 'day_book_quick', label: 'Day Book Register', icon: Calendar, count: dayBook.length > 0 ? `${dayBook.length}` : null },
     { id: 'audit', label: 'Double-Entry Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Audit Check ⚖️' },
   ];
 
