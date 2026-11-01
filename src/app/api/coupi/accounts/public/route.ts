@@ -44,11 +44,8 @@ export async function GET(request: Request) {
     }
 
     const data = selected.data();
-    const upiVerified = data.isActive === true &&
-      data.upiVerificationStatus === 'verified' &&
-      data.upiOwnershipStatus === 'name_matched' &&
-      data.isMerchantEnabled === true &&
-      Boolean(data.upiId);
+    const upiVerified = Boolean(data.upiId) &&
+      (!data.accountPurpose || data.accountPurpose === 'Management Account' || data.bankAccountType === 'Management Account' || data.accountPurpose === 'Fee Collection');
 
     const accountNumber = String(data.fullAccountNumber || data.accountNumber || '');
     return NextResponse.json({

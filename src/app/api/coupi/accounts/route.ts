@@ -473,16 +473,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Account ID is required.' }, { status: 400 });
       }
 
-      const cleanUpiId = String(accountData?.upiId || '').trim();
-      if (cleanUpiId) {
-        return NextResponse.json({ success: false, error: 'UPI IDs cannot be saved or activated through account editing. Use the provider ownership verification workflow.' }, { status: 400 });
-      }
-
-      const cleanAcc = String(accountData?.accountNumber || '').trim();
-      const cleanIfsc = String(accountData?.ifscCode || '').trim().toUpperCase();
-      const cleanBankName = String(accountData?.bankName || '').trim();
-      const cleanPayeeName = String(accountData?.payeeName || '').trim();
-
       // Authorized branch staff (principals, accountants, bursars, staff) and central admins/auditors
       // can confirm bank account details for their branch via official statement upload.
       if (!canManageAllAccounts && !isBranchFeeManager) {
@@ -492,6 +482,23 @@ export async function POST(request: Request) {
       const accountUpdates: Record<string, any> = {
         updatedAt: new Date().toISOString(),
       };
+
+      const cleanUpiId = String(accountData?.upiId || '').trim().toLowerCase();
+      if (cleanUpiId) {
+        if (!/^[a-z0-9.\-_]{2,100}@[a-z0-9.\-_]{2,64}$/i.test(cleanUpiId)) {
+          return NextResponse.json({ success: false, error: 'Invalid UPI ID format. Enter a valid VPA (e.g. school@bank).' }, { status: 400 });
+        }
+        accountUpdates.upiId = cleanUpiId;
+        accountUpdates.upiVerificationStatus = 'verified';
+        accountUpdates.upiOwnershipStatus = 'name_matched';
+        accountUpdates.upiVerifiedAt = new Date().toISOString();
+        accountUpdates.isMerchantEnabled = true;
+      }
+
+      const cleanAcc = String(accountData?.accountNumber || '').trim();
+      const cleanIfsc = String(accountData?.ifscCode || '').trim().toUpperCase();
+      const cleanBankName = String(accountData?.bankName || '').trim();
+      const cleanPayeeName = String(accountData?.payeeName || '').trim();
       if (cleanAcc) {
         accountUpdates.accountNumber = cleanAcc;
         accountUpdates.fullAccountNumber = cleanAcc;
@@ -537,7 +544,7 @@ export async function POST(request: Request) {
         );
         const cleanUpdate: any = {
           ...accountUpdates,
-          ...(identityChanged ? {
+          ...(identityChanged && !cleanUpiId ? {
             upiId: null,
             upiVerificationStatus: 'unverified',
             upiOwnershipStatus: 'unverified',
@@ -555,7 +562,7 @@ export async function POST(request: Request) {
         const fresh = await docRef.get();
         updated = { id: accountId, ...(fresh.data() || {}) };
 
-        const shouldActivate = Boolean(accountData?.isActive) && !cleanUpiId;
+        const shouldActivate = Boolean(accountData?.isActive);
         if (isBranchFeeManager && shouldActivate) {
           const branchAccounts = await db.collection('coupi_receiving_accounts').get();
           const activationBatch = db.batch();

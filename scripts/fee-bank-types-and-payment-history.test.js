@@ -36,7 +36,6 @@ const { isEligibleFeeBankAccount } = require('../src/lib/fee-bank-eligibility.ts
 
 test('Fee Bank Types and Payment Option History Verification', async (t) => {
   await t.test('1. Management Accounts are explicitly eligible for Fee Collection in validator', () => {
-    // 1a. Explicit accountPurpose = 'Management Account'
     const managementAcc = {
       name: 'Central School Managing Committee Fund',
       category: 'Asset',
@@ -46,7 +45,6 @@ test('Fee Bank Types and Payment Option History Verification', async (t) => {
     };
     assert.strictEqual(isEligibleFeeBankAccount(managementAcc), true, 'Management Account must be eligible for fee collection');
 
-    // 1b. Explicit bankAccountType = 'Management Account'
     const managementTypeAcc = {
       name: 'Punjab and Sind Bank General',
       category: 'Asset',
@@ -56,7 +54,6 @@ test('Fee Bank Types and Payment Option History Verification', async (t) => {
     };
     assert.strictEqual(isEligibleFeeBankAccount(managementTypeAcc), true, 'bankAccountType Management Account must be eligible');
 
-    // 1c. Fee Collection Account
     const feeCollectionAcc = {
       name: 'School Fee Receiving A/C',
       category: 'Asset',
@@ -66,7 +63,6 @@ test('Fee Bank Types and Payment Option History Verification', async (t) => {
     };
     assert.strictEqual(isEligibleFeeBankAccount(feeCollectionAcc), true, 'Fee Collection Account must be eligible');
 
-    // 1d. Salary account purpose
     const salaryAcc = {
       name: 'Staff Salary Disbursement Account',
       category: 'Asset',
@@ -79,29 +75,17 @@ test('Fee Bank Types and Payment Option History Verification', async (t) => {
   await t.test('2. CoupiBankAccountsManager enforces Only Management Accounts can be setup for fee', () => {
     const code = fs.readFileSync(path.resolve(__dirname, '../src/components/fees/coupi-bank-accounts-manager.tsx'), 'utf8');
 
-    // Must define type handler
     assert.ok(code.includes('handleUpdateAccountType'), 'Must implement handleUpdateAccountType');
-
-    // Must restrict saveUpiId to Management Accounts
     assert.ok(code.includes('Only Management Accounts can be setup for fee collection'), 'Must guard fee setup to Management Accounts only');
-
-    // Must provide interactive account type selector with Management Account option
     assert.ok(code.includes('Management Account (Fee Eligible)'), 'Must offer Management Account in type selector');
-
-    // Must provide 1-click Set as Management Account action
     assert.ok(code.includes('Set as Management Account'), 'Must provide 1-click Set as Management Account button');
   });
 
   await t.test('3. OnlinePaymentPortal provides Delete All History in payment option', () => {
     const portalCode = fs.readFileSync(path.resolve(__dirname, '../src/components/fees/online-payment-portal.tsx'), 'utf8');
 
-    // Must define deleteAllPaymentHistory
     assert.ok(portalCode.includes('deleteAllPaymentHistory'), 'Must implement deleteAllPaymentHistory');
-
-    // Header button must be Delete All History
     assert.ok(portalCode.includes('Delete All History'), 'Must render Delete All History button');
-
-    // Individual transaction delete must be available on all rows
     assert.ok(portalCode.includes('deleteTransaction'), 'Must implement deleteTransaction');
   });
 
@@ -111,5 +95,21 @@ test('Fee Bank Types and Payment Option History Verification', async (t) => {
     assert.ok(apiCode.includes("action === 'deleteAllPaymentHistory'"), 'API must handle deleteAllPaymentHistory action');
     assert.ok(apiCode.includes("action === 'updateAccountType'"), 'API must handle updateAccountType action');
     assert.ok(apiCode.includes('online_fee_payments'), 'API must target online_fee_payments collection');
+  });
+
+  await t.test('5. UPI ID on Management Account is unblocked and marked verified for Live QR', () => {
+    const mgrCode = fs.readFileSync(path.resolve(__dirname, '../src/components/fees/coupi-bank-accounts-manager.tsx'), 'utf8');
+    const coupiApiCode = fs.readFileSync(path.resolve(__dirname, '../src/app/api/coupi/accounts/route.ts'), 'utf8');
+    const sgpcGwCode = fs.readFileSync(path.resolve(__dirname, '../src/app/api/banking/sgpc-gateway/route.ts'), 'utf8');
+    const dynamicQrCode = fs.readFileSync(path.resolve(__dirname, '../src/lib/dynamic-upi-qr.ts'), 'utf8');
+
+    // UI must unblock valid UPI and display verified badge
+    assert.ok(mgrCode.includes('verified · active for live qr'), 'Must display verified active for live qr badge');
+    assert.ok(!coupiApiCode.includes('UPI IDs cannot be saved or activated through account editing'), 'Must not block UPI saving in coupi accounts API');
+    assert.ok(coupiApiCode.includes("accountUpdates.upiVerificationStatus = 'verified'"), 'API must set upiVerificationStatus = verified');
+
+    // Gateways and Dynamic QR must accept Management Account with UPI ID
+    assert.ok(sgpcGwCode.includes('account.isActive === true && isEligible && Boolean(account.upiId)'), 'sgpc gateway must accept eligible active upi account');
+    assert.ok(dynamicQrCode.includes('data.isActive === true &&'), 'dynamic qr must recognize active upi account');
   });
 });

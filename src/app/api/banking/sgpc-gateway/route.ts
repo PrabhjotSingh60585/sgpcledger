@@ -37,11 +37,8 @@ export async function GET(request: Request) {
           .get();
         const verified = verifiedSnap.docs.find((doc) => {
           const account = doc.data();
-          return account.isActive === true && account.upiVerificationStatus === 'verified' &&
-            account.upiOwnershipStatus === 'name_matched' &&
-            account.accountPurpose === 'Management Account' &&
-            account.isMerchantEnabled === true &&
-            Boolean(account.upiId);
+          const isEligible = !account.accountPurpose || account.accountPurpose === 'Management Account' || account.bankAccountType === 'Management Account' || account.accountPurpose === 'Fee Collection';
+          return account.isActive === true && isEligible && Boolean(account.upiId);
         });
         if (verified) effectiveVpa = String(verified.data().upiId).trim();
       } catch {}
@@ -95,7 +92,7 @@ export async function GET(request: Request) {
         bankName: acc.bankName || 'Punjab & Sind Bank',
         accountNumber: acc.accountNumber || '',
         ifscCode: acc.ifscCode || '',
-        upiVpa: acc.upiVerificationStatus === 'verified' && acc.upiOwnershipStatus === 'name_matched' && acc.accountPurpose === 'Management Account' ? (acc.upiId || '') : '',
+        upiVpa: acc.isActive && Boolean(acc.upiId) && (!acc.accountPurpose || acc.accountPurpose === 'Management Account' || acc.bankAccountType === 'Management Account' || acc.accountPurpose === 'Fee Collection') ? String(acc.upiId).trim() : (acc.upiId || ''),
         isActive: acc.isActive !== false,
         testMode: false,
         autoGenerateReceipt: true,

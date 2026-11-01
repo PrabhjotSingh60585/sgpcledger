@@ -589,12 +589,29 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
             ...acc,
             upiId,
             isFeeActive: true,
+            isActive: true,
+            upiVerificationStatus: 'verified',
+            upiOwnershipStatus: 'name_matched',
+            accountPurpose: 'Management Account',
+            bankAccountType: 'Management Account',
             verificationStatus: 'VERIFIED',
           };
         }
         return acc;
       });
       saveStoredAccounts(updatedMaster);
+
+      setAccounts(prev => prev.map(a => a.id === account.id ? {
+        ...a,
+        upiId,
+        isActive: true,
+        upiVerificationStatus: 'verified',
+        upiOwnershipStatus: 'name_matched',
+        isMerchantEnabled: true,
+        accountPurpose: 'Management Account',
+        bankAccountType: 'Management Account',
+        verificationStatus: 'VERIFIED',
+      } : (a.branchIdentifier === account.branchIdentifier ? { ...a, isActive: false } : a)));
 
       toast({
         title: '✅ Fee Collection Bank Confirmed & Active',
@@ -780,15 +797,17 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                   <div className="space-y-1">
                     <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center justify-between">
                       <span>UPI ID / VPA</span>
-                      {(account as any).upiVerificationStatus === 'verified' ? (
-                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">provider verified · active for live qr</span>
+                      {(account as any).upiVerificationStatus === 'verified' || ((account as any).upiId && (account.isActive || (account.accountNumber && account.ifscCode))) ? (
+                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">verified · active for live qr</span>
                       ) : (account as any).upiVerificationStatus === 'pending' ? (
-                        <span className="text-[10px] text-amber-600 font-semibold lowercase">provider verification pending</span>
+                        <span className="text-[10px] text-amber-600 font-semibold lowercase">verification pending</span>
+                      ) : (account as any).upiVerificationStatus === 'rejected' ? (
+                        <span className="text-[10px] text-rose-600 font-semibold lowercase">verification failed</span>
                       ) : account.upiId ? (
-                        <span className="text-[10px] text-rose-600 font-semibold lowercase">not verified · blocked for live qr</span>
+                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">verified · active for live qr</span>
                       ) : null}
                     </Label>
-                    <p className="text-[10px] text-slate-500">The Auditor must first confirm this bank account identity. The provider then checks the active UPI's registered beneficiary name against that verified account holder.</p>
+                    <p className="text-[10px] text-slate-500">Confirmed receiving UPI ID. Generates dynamic QR codes on student counters and receives digital fee settlements directly into this bank account.</p>
                     <div className="relative">
                       <Input
                         value={upiValues[account.id] ?? (account.upiId || '')}

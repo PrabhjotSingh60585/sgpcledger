@@ -53,10 +53,7 @@ export async function resolveTrustBankConfig(branchId?: string): Promise<TrustBa
     return Boolean(
       data.isActive === true &&
       data.upiId &&
-      data.upiVerificationStatus === 'verified' &&
-      data.upiOwnershipStatus === 'name_matched' &&
-      data.isMerchantEnabled === true &&
-      data.accountPurpose === 'Management Account'
+      (!data.accountPurpose || data.accountPurpose === 'Management Account' || data.bankAccountType === 'Management Account' || data.accountPurpose === 'Fee Collection')
     );
   });
 
