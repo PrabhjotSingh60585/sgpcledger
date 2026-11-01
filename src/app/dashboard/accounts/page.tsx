@@ -3,9 +3,10 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { 
   Building2, 
   ExternalLink, 
@@ -25,7 +26,17 @@ import {
   Search,
   Landmark,
   Coins,
-  CheckCircle2
+  CheckCircle2,
+  LayoutGrid,
+  Plus,
+  ArrowUpRight,
+  ArrowDownRight,
+  Filter,
+  CreditCard,
+  FileText,
+  AlertTriangle,
+  Receipt,
+  Sparkles
 } from 'lucide-react';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch } from '@/lib/tally-importer';
@@ -53,135 +64,40 @@ interface ServerJournal {
   lines: Array<{ accountId: string; debit: number; credit: number; narration?: string }>;
 }
 
-const MODULES = [
-  {
-    title: 'Bank & Cash Desk',
-    punjabi: 'ਬੈਂਕ ਅਤੇ ਰੋਕੜ ਡੈਸਕ',
-    desc: 'Operational institutional bank accounts, statement verification, UPI QR IDs & live cash in hand balances.',
-    href: '#bank-accounts-desk',
-    icon: Landmark,
-    badge: 'Bank Desk',
-    color: 'from-emerald-500/20 to-teal-500/20 text-emerald-800 border-emerald-300',
-    tag: 'Cash & Bank',
-    isBankDesk: true,
-  },
-  {
-    title: 'Chart of Accounts',
-    punjabi: 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ',
-    desc: 'Master hierarchical general ledger tree, account codes, asset & liability heads.',
-    href: '/dashboard/accounts/chart-of-accounts',
-    icon: Building2,
-    badge: 'Core Ledger',
-    color: 'from-amber-500/20 to-orange-500/20 text-amber-700 border-amber-300',
-    tag: 'Master Records',
-  },
-  {
-    title: 'Day Book & Cash Book',
-    punjabi: 'ਰੋਜ਼ਨਾਮਚਾ / ਕੈਸ਼ ਬੁੱਕ',
-    desc: 'Daily cash and bank inflows, outflows, date-to-date filtering, voucher receipts & PDF download.',
-    href: '/dashboard/accounts/day-book',
-    icon: Calendar,
-    badge: 'Daily Register',
-    color: 'from-emerald-500/20 to-teal-500/20 text-emerald-700 border-emerald-300',
-    tag: 'Cash & Bank',
-  },
-  {
-    title: 'Journal Vouchers',
-    punjabi: 'ਜਰਨਲ ਵਾਊਚਰ ਰਜਿਸਟਰ',
-    desc: 'Double-entry journal voucher generator with balanced Dr/Cr and printable slips.',
-    href: '/dashboard/accounts/journal-vouchers',
-    icon: FileCheck2,
-    badge: 'Double Entry',
-    color: 'from-blue-500/20 to-indigo-500/20 text-blue-700 border-blue-300',
-    tag: 'Journal Entries',
-  },
-  {
-    title: 'Profit & Loss (Income & Expenditure)',
-    punjabi: 'ਆਮਦਨ ਅਤੇ ਖਰਚਾ ਲੇਖਾ',
-    desc: 'Integrated flow: fee receipts to income, purchases and bills to expenditure, with surplus/deficit.',
-    href: '/dashboard/accounts/income-expenditure',
-    icon: TrendingUp,
-    badge: 'Live Flow',
-    color: 'from-rose-500/20 to-orange-500/20 text-rose-700 border-rose-300',
-    tag: 'Financial Statements',
-  },
-  {
-    title: 'Reports & Statements',
-    punjabi: 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ',
-    desc: 'Statutory Trial Balance, Profit & Loss, Balance Sheet, and ledger statements.',
-    href: '/dashboard/accounts/reports',
-    icon: BarChart3,
-    badge: 'Statutory Pack',
-    color: 'from-purple-500/20 to-pink-500/20 text-purple-700 border-purple-300',
-    tag: 'Statements',
-  },
-  {
-    title: 'General Ledger Drill-Down',
-    punjabi: 'ਖਾਤਾ ਬਹੀ ਰਿਪੋਰਟ',
-    desc: 'Account-wise voucher activity, opening/closing balances and running transaction trail.',
-    href: '/dashboard/accounts/reports#ledger-statement',
-    icon: BookOpen,
-    badge: 'Account Activity',
-    color: 'from-violet-500/20 to-indigo-500/20 text-violet-700 border-violet-300',
-    tag: 'Statements',
-  },
-  {
-    title: 'TallyPrime Live Gateway',
-    punjabi: 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਲਾਈਵ ਗੇਟਵੇ',
-    desc: 'All-Module Import: Day Book, Cash Book, Journal Vouchers & Chart of Accounts with live Port 9000 sync.',
-    href: '/dashboard/accounts/tally-integration',
-    icon: FileSpreadsheet,
-    badge: 'All Modules Tally Import',
-    color: 'from-orange-500/20 to-amber-500/20 text-orange-800 border-orange-300',
-    tag: 'Sync & Import',
-  },
-  {
-    title: 'Bank Statement Import & BRS',
-    punjabi: 'ਬੈਂਕ ਸਟੇਟਮੈਂਟ ਆਯਾਤ',
-    desc: 'Import CSV/XLSX statements, auto-detect entries and prepare linked Day Book & BRS.',
-    href: '/dashboard/brs',
-    icon: Landmark,
-    badge: 'Statement → Ledger',
-    color: 'from-cyan-500/20 to-blue-500/20 text-cyan-700 border-cyan-300',
-    tag: 'Reconciliation',
-  },
-  {
-    title: 'Bills Payable Disbursement',
-    punjabi: 'ਭੁਗਤਾਨ ਯੋਗ ਬਿੱਲ',
-    desc: 'Review approved vendor and institutional bills awaiting bank settlement.',
-    href: '/dashboard/bill-management?tab=payment',
-    icon: Wallet,
-    badge: 'Disbursement',
-    color: 'from-amber-600/20 to-yellow-600/20 text-amber-800 border-amber-300',
-    tag: 'Payables',
-  },
-  {
-    title: 'Day Book Historical Archive',
-    punjabi: 'ਪੁਰਾਣਾ ਰੋਜ਼ਨਾਮਚਾ ਆਰਕਾਈਵ',
-    desc: 'Closed audit periods, previous financial years, and legacy imported spreadsheets.',
-    href: '/dashboard/accounts/day-book-old',
-    icon: History,
-    badge: 'Audit Archive',
-    color: 'from-slate-500/20 to-zinc-500/20 text-slate-700 border-slate-300',
-    tag: 'Archives',
-  },
-];
+export type AccountsActiveTab = 
+  | 'dashboard'
+  | 'bank_accounts'
+  | 'day_book'
+  | 'vouchers'
+  | 'chart_of_accounts'
+  | 'tally_reconciliation'
+  | 'financial_centre'
+  | 'reports_audit';
 
 export default function AccountsHubPage() {
   const db = useFirestore();
   const { currentUserProfile, currentBranchId } = useData();
 
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
-  const [, setVouchers] = useState<JournalVoucher[]>([]);
+  const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [, setPostingExceptions] = useState<any[]>([]);
-  const [selectedTag, setSelectedTag] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
   
-  // Tabs: financial_centre | bank_accounts | day_book_quick | modules | account_overview | tally_reconciliation | audit
-  const [activeTab, setActiveTab] = useState<'financial_centre' | 'bank_accounts' | 'day_book_quick' | 'modules' | 'account_overview' | 'tally_reconciliation' | 'audit' | 'brs' | 'cheques'>('bank_accounts');
+  // Active Tab state - defaults to Executive Financial Dashboard
+  const [activeTab, setActiveTab] = useState<AccountsActiveTab>('dashboard');
+  
+  // Dashboard transaction search & filter
+  const [transactionSearch, setTransactionSearch] = useState('');
+  const [transactionModeFilter, setTransactionModeFilter] = useState<'ALL' | 'Cash' | 'Bank Transfer' | 'Cheque' | 'UPI'>('ALL');
+  
+  // Tally & BRS Subtab state
+  const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques'>('tally');
+
+  // Chart of Accounts filter
+  const [accountCategoryFilter, setAccountCategoryFilter] = useState<string>('ALL');
+  const [accountSearchQuery, setAccountSearchQuery] = useState('');
 
   const inr = (value: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -283,55 +199,148 @@ export default function AccountsHubPage() {
     const todayDate = new Date().toISOString().split('T')[0];
     const todayEntries = dayBook.filter(e => e.date === todayDate);
 
+    // Compute today's inflows and outflows
+    const todayInflow = todayEntries.reduce((s, e) => s + (e.voucherType === 'Receipt' ? e.amount : 0), 0);
+    const todayOutflow = todayEntries.reduce((s, e) => s + (e.voucherType === 'Payment' ? e.amount : 0), 0);
+
     return {
       eligibleBankAccounts,
       totalBankBalance,
       bankCount: eligibleBankAccounts.length,
       cashBalance,
       todayVouchersCount: todayEntries.length,
+      todayInflow,
+      todayOutflow,
       totalDayBookCount: dayBook.length,
     };
   }, [accounts, dayBook]);
 
-  // Filter modules
-  const filteredModules = useMemo(() => {
-    return MODULES.filter((m) => {
-      const matchesTag = selectedTag === 'ALL' || m.tag === selectedTag;
-      const matchesSearch =
-        searchQuery === '' ||
-        m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.punjabi.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.desc.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesTag && matchesSearch;
+  // Filtered Day Book Entries for Dashboard
+  const filteredDayBook = useMemo(() => {
+    return dayBook.filter((entry) => {
+      const matchesMode = transactionModeFilter === 'ALL' || entry.paymentMode === transactionModeFilter;
+      const q = transactionSearch.toLowerCase().trim();
+      const matchesSearch = !q || 
+        entry.voucherNumber.toLowerCase().includes(q) ||
+        entry.particulars.toLowerCase().includes(q) ||
+        String(entry.amount).includes(q) ||
+        entry.voucherType.toLowerCase().includes(q);
+      return matchesMode && matchesSearch;
     });
-  }, [selectedTag, searchQuery]);
+  }, [dayBook, transactionSearch, transactionModeFilter]);
 
-  const tags = ['ALL', 'Cash & Bank', 'Master Records', 'Daily Registers', 'Journal Entries', 'Financial Statements', 'Sync & Import', 'Reconciliation'];
+  // Filtered Chart of Accounts
+  const filteredAccounts = useMemo(() => {
+    return accounts.filter((a) => {
+      const matchesCategory = accountCategoryFilter === 'ALL' || a.category === accountCategoryFilter;
+      const q = accountSearchQuery.toLowerCase().trim();
+      const matchesSearch = !q || 
+        a.name.toLowerCase().includes(q) ||
+        a.code.toLowerCase().includes(q) ||
+        (a.subCategory && a.subCategory.toLowerCase().includes(q));
+      return matchesCategory && matchesSearch;
+    });
+  }, [accounts, accountCategoryFilter, accountSearchQuery]);
 
-  // Top Tabs Config (Modern Fee Hub Pill Navigation)
-  const topNavTabs = [
-    { id: 'bank_accounts', label: 'Bank Accounts', icon: Building2, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
-    { id: 'financial_centre', label: 'Financial Centre', icon: Landmark, count: '12 Slides' },
-    { id: 'account_overview', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
-    { id: 'brs', label: 'Bank Reconciliation', icon: Scale, count: null },
-    { id: 'cheques', label: 'Cheque Register', icon: FileCheck2, count: null },
-    { id: 'tally_reconciliation', label: 'Tally Gateway', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
-    { id: 'modules', label: 'Accounting Modules', icon: Layers, count: null },
-    { id: 'day_book_quick', label: 'Day Book Register', icon: Calendar, count: dayBook.length > 0 ? `${dayBook.length}` : null },
-    { id: 'audit', label: 'Double-Entry Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Audit Check ⚖️' },
+  // Core Accounting Workflows (Important Functions at a Glance)
+  const coreWorkflows = [
+    {
+      id: 'bank_desk',
+      title: 'Bank & Fee Collection Accounts',
+      punjabi: 'ਬੈਂਕ ਅਤੇ ਫੀਸ ਖਾਤੇ',
+      description: 'Configure operational bank accounts, upload statements to auto-fetch account & IFSC details, and set up UPI ID for zero-fee fee collection.',
+      actionLabel: 'Open Bank Desk',
+      icon: Landmark,
+      accent: 'emerald',
+      badge: `${bankAndCashStats.bankCount} Active Banks`,
+      tabTarget: 'bank_accounts' as AccountsActiveTab,
+    },
+    {
+      id: 'day_book_action',
+      title: 'Day Book & Cash Book',
+      punjabi: 'ਰੋਜ਼ਨਾਮਚਾ ਅਤੇ ਰੋਕੜ ਵਹੀ',
+      description: 'Daily cash and bank receipts, vendor payments, contra fund transfers, date-to-date filtering, and official Day Book PDF export.',
+      actionLabel: 'Open Day Book',
+      icon: Calendar,
+      accent: 'amber',
+      badge: `${bankAndCashStats.totalDayBookCount} Vouchers`,
+      tabTarget: 'day_book' as AccountsActiveTab,
+    },
+    {
+      id: 'journal_vouchers_action',
+      title: 'Double-Entry Journal Vouchers',
+      punjabi: 'ਜਰਨਲ ਵਾਊਚਰ ਰਜਿਸਟਰ',
+      description: 'Create verified double-entry debit/credit vouchers with automatic balancing, multi-line narration, and printable voucher slips.',
+      actionLabel: 'New Voucher / Registry',
+      icon: FileCheck2,
+      accent: 'blue',
+      badge: `${vouchers.length + serverJournals.length} Posted`,
+      tabTarget: 'vouchers' as AccountsActiveTab,
+    },
+    {
+      id: 'tally_gateway_action',
+      title: 'TallyPrime Live Gateway',
+      punjabi: 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਲਾਈਵ ਗੇਟਵੇ',
+      description: '1-click XML & Excel import from TallyPrime or Tally.ERP 9 via Port 9000, importing Day Book, Vouchers, and Chart of Accounts.',
+      actionLabel: 'Launch Tally Gateway',
+      icon: FileSpreadsheet,
+      accent: 'orange',
+      badge: `${tallyBatches.length} Batches Synced`,
+      tabTarget: 'tally_reconciliation' as AccountsActiveTab,
+    },
+    {
+      id: 'brs_action',
+      title: 'Bank Reconciliation (BRS) & Cheques',
+      punjabi: 'ਬੈਂਕ ਸਟੇਟਮੈਂਟ ਮਿਲਾਨ ਅਤੇ ਚੈੱਕ',
+      description: 'Reconcile bank statements against Tally ledger transactions, track unpresented and cleared cheques, and verify balances.',
+      actionLabel: 'Open BRS & Cheques',
+      icon: Scale,
+      accent: 'cyan',
+      badge: 'Statement → Ledger',
+      tabTarget: 'tally_reconciliation' as AccountsActiveTab,
+    },
+    {
+      id: 'reports_action',
+      title: 'Statutory Financial Reports',
+      punjabi: 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ ਅਤੇ ਲੇਖਾ',
+      description: 'Official Trial Balance, Profit & Loss, Balance Sheet, and General Ledger drill-down statements formatted to match Tally format.',
+      actionLabel: 'View Reports & Audit',
+      icon: BarChart3,
+      accent: 'purple',
+      badge: health.balanced ? 'Audit Balanced 🟢' : 'Audit Check ⚖️',
+      tabTarget: 'reports_audit' as AccountsActiveTab,
+    },
+  ];
+
+  // Modern Fee Hub Style Top Navigation Pills
+  const topNavTabs: {
+    id: AccountsActiveTab;
+    label: string;
+    icon: typeof LayoutGrid;
+    count: string | null;
+    isHighlight?: boolean;
+  }[] = [
+    { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutGrid, count: null },
+    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
+    { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
+    { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
+    { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
+    { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
+    { id: 'financial_centre', label: 'Financial Centre', icon: Layers, count: '12 Slides' },
+    { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️' },
   ];
 
   return (
-    <div className="space-y-6 pb-20 text-slate-900">
-      {/* 1. TOP HERO EXECUTIVE BANNER (FEE HUB MODERN UI) */}
-      <section className="relative overflow-hidden rounded-[2.5rem] border border-slate-200/80 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 p-6 md:p-8 text-white shadow-2xl">
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
+      {/* 1. TOP HERO EXECUTIVE BANNER (FEE HUB SOVEREIGN DESIGN) */}
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 p-6 md:p-8 text-white shadow-xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between z-10">
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-200 font-serif text-2xl font-black text-slate-950 shadow-lg shadow-amber-500/20">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-200 font-serif text-2xl font-black text-slate-950 shadow-md shadow-amber-500/20">
                 ੴ
               </span>
               <div className="flex items-center gap-2 flex-wrap">
@@ -357,30 +366,30 @@ export default function AccountsHubPage() {
             </div>
           </div>
 
-          {/* QUICK ACTION BUTTONS IN HERO INCLUDING THE PROMINENT BANK BUTTON */}
+          {/* QUICK ACTION BUTTONS IN HERO */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* 🏦 PROMINENT BANK BUTTON */}
             <Button
               onClick={() => setActiveTab('bank_accounts')}
-              className="h-11 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/25 hover:scale-[1.02] transition-all flex items-center gap-2 border border-emerald-400"
+              className="h-10 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/25 hover:scale-[1.02] transition-all flex items-center gap-2 border border-emerald-400"
             >
               <Landmark className="h-4 w-4 text-slate-950" />
-              <span>🏦 Bank & Cash Accounts</span>
+              <span>🏦 Bank & Cash Desk</span>
               <Badge className="ml-1 bg-slate-950 text-emerald-300 text-[10px] font-black px-1.5 py-0.2">
                 {bankAndCashStats.bankCount}
               </Badge>
             </Button>
 
-            <Link href="/dashboard/accounts/day-book">
-              <Button className="h-11 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.02] transition-all flex items-center gap-1.5">
-                <Calendar className="h-4 w-4 text-slate-950" />
-                <span>Day Book & Cash Book</span>
-              </Button>
-            </Link>
+            <Button 
+              onClick={() => setActiveTab('day_book')}
+              className="h-10 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.02] transition-all flex items-center gap-1.5"
+            >
+              <Calendar className="h-4 w-4 text-slate-950" />
+              <span>Day Book</span>
+            </Button>
 
             <Link href="/dashboard/accounts/journal-vouchers">
-              <Button variant="outline" className="h-11 px-4 rounded-2xl border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/20 hover:text-white text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
-                <FileCheck2 className="h-4 w-4" />
+              <Button variant="outline" className="h-10 px-4 rounded-2xl border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/20 hover:text-white text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
+                <Plus className="h-4 w-4 text-orange-400" />
                 <span>New Voucher</span>
               </Button>
             </Link>
@@ -390,7 +399,7 @@ export default function AccountsHubPage() {
               size="icon"
               onClick={loadLocalData}
               title="Refresh ledger state"
-              className="h-11 w-11 rounded-2xl border border-white/15 bg-white/5 text-slate-300 hover:bg-white/20 hover:text-white"
+              className="h-10 w-10 rounded-2xl border border-white/15 bg-white/5 text-slate-300 hover:bg-white/20 hover:text-white"
             >
               <RefreshCw className="h-4 w-4" />
             </Button>
@@ -398,120 +407,7 @@ export default function AccountsHubPage() {
         </div>
       </section>
 
-      {/* 2. FEE HUB STYLE KPI SUMMARY STRIP */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {/* Card 1: Bank Balances */}
-        <Card 
-          onClick={() => setActiveTab('bank_accounts')}
-          className="rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
-        >
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
-                Operational Banks
-              </span>
-              <div className="h-7 w-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Landmark className="h-3.5 w-3.5" />
-              </div>
-            </div>
-            <h3 className="text-xl md:text-2xl font-black text-emerald-950 font-mono">
-              {inr(bankAndCashStats.totalBankBalance)}
-            </h3>
-            <p className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
-              <span>{bankAndCashStats.bankCount} Verified Accounts</span>
-              <span className="text-emerald-500 font-black">→ Open Desk</span>
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Cash in Hand */}
-        <Card className="rounded-3xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 to-white shadow-sm">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-800">
-                Cash in Hand (ਰੋਕੜ)
-              </span>
-              <div className="h-7 w-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <Coins className="h-3.5 w-3.5" />
-              </div>
-            </div>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
-              {inr(bankAndCashStats.cashBalance)}
-            </h3>
-            <p className="text-[10px] font-bold text-amber-700">
-              Counter Cash Balance
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 3: Day Book Volume */}
-        <Card 
-          onClick={() => setActiveTab('day_book_quick')}
-          className="rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
-        >
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-800">
-                Day Book Turnover
-              </span>
-              <div className="h-7 w-7 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Calendar className="h-3.5 w-3.5" />
-              </div>
-            </div>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
-              {bankAndCashStats.totalDayBookCount} Vouchers
-            </h3>
-            <p className="text-[10px] font-bold text-blue-700">
-              Date-to-Date Registers
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Double-Entry Equilibrium */}
-        <Card className="rounded-3xl border border-purple-200/80 bg-gradient-to-br from-purple-50/70 to-white shadow-sm">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-purple-800">
-                Double-Entry Trail
-              </span>
-              <div className="h-7 w-7 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
-                <Scale className="h-3.5 w-3.5" />
-              </div>
-            </div>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
-              {health.balanced ? 'Balanced 🟢' : 'Audit Check'}
-            </h3>
-            <p className="text-[10px] font-bold text-purple-700">
-              Dr: {inr(health.debit)}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 5: Chart of Accounts Heads */}
-        <Card 
-          onClick={() => setActiveTab('account_overview')}
-          className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group col-span-2 lg:col-span-1"
-        >
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">
-                Master Accounts
-              </span>
-              <div className="h-7 w-7 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Building2 className="h-3.5 w-3.5" />
-              </div>
-            </div>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
-              {accounts.length} Heads
-            </h3>
-            <p className="text-[10px] font-bold text-slate-600">
-              Chart of Accounts Tree
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 3. MODERN STICKY PILL NAVIGATION TABS */}
+      {/* 2. MODERN STICKY PILL NAVIGATION TABS (FEE HUB COMPLIANT) */}
       <div className="bg-white border border-slate-200/90 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-40">
         <div className="flex items-center gap-1 min-w-max">
           {topNavTabs.map((tab) => {
@@ -521,7 +417,7 @@ export default function AccountsHubPage() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 ${
                   isActive
                     ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25'
@@ -551,19 +447,333 @@ export default function AccountsHubPage() {
         </div>
       </div>
 
-      {/* 4. TAB CONTENTS */}
+      {/* 3. TAB CONTENT CONTAINERS */}
 
-      {/* TAB 1: FINANCIAL MANAGEMENT CENTRE SLIDES (DEFAULT) */}
-      {activeTab === 'financial_centre' && (
-        <div className="animate-in fade-in zoom-in-95 duration-300">
-          <FinancialManagementCentre />
+      {/* TAB 1: EXECUTIVE FINANCIAL DASHBOARD (OVERVIEW WITH IMPORTANT FUNCTIONS AT A GLANCE) */}
+      {activeTab === 'dashboard' && (
+        <div className="space-y-8 animate-in fade-in zoom-in-95 duration-300">
+          {/* A. 5 KEY FINANCIAL METRIC CARDS */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            {/* 1. Operational Banks */}
+            <Card 
+              onClick={() => setActiveTab('bank_accounts')}
+              className="rounded-3xl border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
+            >
+              <CardContent className="p-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                    Operational Banks
+                  </span>
+                  <div className="h-7 w-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Landmark className="h-3.5 w-3.5" />
+                  </div>
+                </div>
+                <h3 className="text-xl md:text-2xl font-black text-emerald-950 font-mono">
+                  {inr(bankAndCashStats.totalBankBalance)}
+                </h3>
+                <p className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                  <span>{bankAndCashStats.bankCount} Verified Accounts</span>
+                  <span className="text-emerald-500 font-black">→ Open Desk</span>
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* 2. Counter Cash in Hand */}
+            <Card className="rounded-3xl border-amber-200/80 bg-gradient-to-br from-amber-50/70 to-white shadow-sm">
+              <CardContent className="p-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-800">
+                    Cash in Hand (ਰੋਕੜ)
+                  </span>
+                  <div className="h-7 w-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                    <Coins className="h-3.5 w-3.5" />
+                  </div>
+                </div>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
+                  {inr(bankAndCashStats.cashBalance)}
+                </h3>
+                <p className="text-[10px] font-bold text-amber-700">
+                  Counter Cash Balance
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* 3. Day Book Turnover */}
+            <Card 
+              onClick={() => setActiveTab('day_book')}
+              className="rounded-3xl border-blue-200/80 bg-gradient-to-br from-blue-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
+            >
+              <CardContent className="p-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-blue-800">
+                    Day Book Turnover
+                  </span>
+                  <div className="h-7 w-7 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Calendar className="h-3.5 w-3.5" />
+                  </div>
+                </div>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
+                  {bankAndCashStats.totalDayBookCount} Vouchers
+                </h3>
+                <p className="text-[10px] font-bold text-blue-700">
+                  Today: {bankAndCashStats.todayVouchersCount} New Entries
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* 4. Double-Entry Equilibrium */}
+            <Card 
+              onClick={() => setActiveTab('reports_audit')}
+              className="rounded-3xl border-purple-200/80 bg-gradient-to-br from-purple-50/70 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group"
+            >
+              <CardContent className="p-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-800">
+                    Double-Entry Trail
+                  </span>
+                  <div className="h-7 w-7 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Scale className="h-3.5 w-3.5" />
+                  </div>
+                </div>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
+                  {health.balanced ? 'Balanced 🟢' : 'Audit Check ⚖️'}
+                </h3>
+                <p className="text-[10px] font-bold text-purple-700 truncate">
+                  Dr: {inr(health.debit)}
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* 5. Master Accounts Heads */}
+            <Card 
+              onClick={() => setActiveTab('chart_of_accounts')}
+              className="rounded-3xl border-slate-200/80 bg-gradient-to-br from-slate-50 to-white shadow-sm hover:shadow-md transition-all cursor-pointer group col-span-2 lg:col-span-1"
+            >
+              <CardContent className="p-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">
+                    Master Accounts
+                  </span>
+                  <div className="h-7 w-7 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Building2 className="h-3.5 w-3.5" />
+                  </div>
+                </div>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900 font-mono">
+                  {accounts.length} Heads
+                </h3>
+                <p className="text-[10px] font-bold text-slate-600">
+                  Chart of Accounts Tree
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* B. IMPORTANT FUNCTIONS AT A GLANCE (CORE WORKFLOW LAUNCHERS - FEE HUB COMPLIANT) */}
+          <Card className="rounded-3xl border border-slate-200/90 bg-gradient-to-b from-slate-50/50 to-white shadow-sm overflow-hidden">
+            <CardHeader className="py-4 px-6 border-b border-slate-200/70 bg-white flex flex-row items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-2xl bg-orange-500 text-white flex items-center justify-center font-black shadow-sm">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-sm font-black text-slate-900">
+                      Important Accounting Functions At A Glance
+                    </CardTitle>
+                    <Badge variant="outline" className="text-[10px] font-black border-orange-300 bg-orange-50 text-orange-800">
+                      Quick Launch Desk
+                    </Badge>
+                  </div>
+                  <CardDescription className="text-xs text-slate-500 mt-0.5">
+                    Direct access to core daily financial workflows, ledger management, and statutory reports.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {coreWorkflows.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-5 rounded-3xl border border-slate-200/90 bg-white hover:border-orange-300 hover:shadow-md transition-all flex flex-col justify-between group"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className={`h-11 w-11 rounded-2xl flex items-center justify-center font-black shadow-xs transition-transform group-hover:scale-105 ${
+                            item.accent === 'emerald' ? 'bg-emerald-100 text-emerald-800' :
+                            item.accent === 'amber' ? 'bg-amber-100 text-amber-800' :
+                            item.accent === 'blue' ? 'bg-blue-100 text-blue-800' :
+                            item.accent === 'orange' ? 'bg-orange-100 text-orange-800' :
+                            item.accent === 'cyan' ? 'bg-cyan-100 text-cyan-800' :
+                            'bg-purple-100 text-purple-800'
+                          }`}>
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          <Badge variant="outline" className="text-[10px] font-bold border-slate-200 bg-slate-50">
+                            {item.badge}
+                          </Badge>
+                        </div>
+
+                        <div>
+                          <h4 className="text-sm font-black text-slate-900 leading-snug">
+                            {item.title}
+                          </h4>
+                          <p className="text-[11px] font-bold text-amber-700 mt-0.5">
+                            {item.punjabi}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed line-clamp-2">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActiveTab(item.tabTarget)}
+                        className="mt-4 w-full h-9 rounded-xl text-xs font-black uppercase tracking-wider border-slate-200 hover:border-orange-500 hover:text-orange-700 hover:bg-orange-50/50 flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        <span>{item.actionLabel}</span>
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-orange-600 group-hover:translate-x-0.5 transition-all" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* C. TODAY'S RECENT ACTIVITY & DAY BOOK TRANSACTIONS FEED */}
+          <Card className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="py-4 px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-black shadow-sm">
+                  <Calendar className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm font-black text-slate-900">
+                    Day Book Recent Financial Activity
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500 mt-0.5">
+                    Live feed of recent cash, bank and journal transactions recorded in institutional day book.
+                  </CardDescription>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setActiveTab('day_book')}
+                  className="h-8 px-3 rounded-xl text-xs font-bold border-slate-200"
+                >
+                  View All ({bankAndCashStats.totalDayBookCount})
+                </Button>
+                <Link href="/dashboard/accounts/day-book">
+                  <Button
+                    size="sm"
+                    className="h-8 px-3 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white shadow-xs flex items-center gap-1"
+                  >
+                    <span>Full Register & PDF</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-4 space-y-4">
+              {/* Filter & Search Bar */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="relative w-full sm:w-72">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <Input
+                    placeholder="Search by voucher #, description..."
+                    value={transactionSearch}
+                    onChange={(e) => setTransactionSearch(e.target.value)}
+                    className="pl-8 text-xs h-8 rounded-xl border-slate-200"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+                  {(['ALL', 'Cash', 'Bank Transfer', 'Cheque', 'UPI'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setTransactionModeFilter(mode)}
+                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shrink-0 ${
+                        transactionModeFilter === mode
+                          ? 'bg-slate-900 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Transactions Table */}
+              <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-100/80 font-black uppercase text-[10px] text-slate-700">
+                    <tr>
+                      <th className="p-3 text-left">Date / Time</th>
+                      <th className="p-3 text-left">Voucher #</th>
+                      <th className="p-3 text-left">Type</th>
+                      <th className="p-3 text-left">Particulars</th>
+                      <th className="p-3 text-center">Payment Mode</th>
+                      <th className="p-3 text-right">Amount (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {filteredDayBook.slice(0, 8).map((entry) => (
+                      <tr key={entry.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="p-3 font-mono text-slate-600">{entry.date}</td>
+                        <td className="p-3 font-mono font-bold text-slate-900">{entry.voucherNumber}</td>
+                        <td className="p-3">
+                          <Badge 
+                            variant="outline" 
+                            className={`text-[10px] font-bold ${
+                              entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                              entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
+                              'bg-blue-50 text-blue-800 border-blue-200'
+                            }`}
+                          >
+                            {entry.voucherType}
+                          </Badge>
+                        </td>
+                        <td className="p-3 font-medium text-slate-800 truncate max-w-xs">{entry.particulars}</td>
+                        <td className="p-3 text-center">
+                          <Badge variant="secondary" className="text-[10px] font-medium">
+                            {entry.paymentMode}
+                          </Badge>
+                        </td>
+                        <td className="p-3 text-right font-mono font-black text-slate-900">
+                          {inr(entry.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredDayBook.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-slate-400 font-medium">
+                          No transactions match the selected filter.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       )}
 
-      {/* TAB 2: BANK & CASH ACCOUNTS DESK (PROMINENT BANK BUTTON DESTINATION) */}
+      {/* TAB 2: BANK & CASH ACCOUNTS DESK */}
       {activeTab === 'bank_accounts' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300" id="bank-accounts-desk">
-          {/* Bank Desk Header Card */}
           <Card className="rounded-3xl border-emerald-200 bg-gradient-to-r from-emerald-50/60 via-teal-50/40 to-white shadow-sm overflow-hidden">
             <CardHeader className="py-4 px-6 border-b border-emerald-200/60 bg-emerald-100/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -585,62 +795,74 @@ export default function AccountsHubPage() {
                 </div>
               </div>
 
-              {/* Quick links to BRS and Day Book */}
               <div className="flex items-center gap-2">
-                <Link href="/dashboard/brs">
-                  <Button variant="outline" size="sm" className="h-9 px-3 rounded-xl text-xs font-bold border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 shadow-sm flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>Open BRS</span>
-                  </Button>
-                </Link>
-                <Link href="/dashboard/accounts/day-book">
-                  <Button size="sm" className="h-9 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5" />
-                    <span>Contra Transfers</span>
-                  </Button>
-                </Link>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => {
+                    setActiveTab('tally_reconciliation');
+                    setReconciliationSubtab('brs');
+                  }}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 shadow-xs flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Open BRS</span>
+                </Button>
+                <Button 
+                  size="sm" 
+                  onClick={() => setActiveTab('day_book')}
+                  className="h-9 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs flex items-center gap-1.5"
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Contra Transfers</span>
+                </Button>
               </div>
             </CardHeader>
           </Card>
 
-          {/* Embed the Authoritative CoupiBankAccountsManager */}
+          {/* Authoritative CoupiBankAccountsManager */}
           <CoupiBankAccountsManager branchId={currentBranchId || currentUserProfile?.branchId} />
         </div>
       )}
 
-      {/* Banking workflows are consolidated inside Accounts. */}
-      {activeTab === 'brs' && <div className="space-y-4 animate-in fade-in zoom-in-95 duration-300"><Card className="rounded-3xl border-slate-200 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2"><Scale className="h-5 w-5 text-cyan-600" /> Bank Reconciliation (BRS)</CardTitle><CardDescription>Reconcile imported bank statements against Tally ledger transactions. Statement imports do not overwrite Tally balances.</CardDescription></CardHeader><CardContent><BRSClient /></CardContent></Card></div>}
-      {activeTab === 'cheques' && <div className="space-y-4 animate-in fade-in zoom-in-95 duration-300"><Card className="rounded-3xl border-slate-200 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2"><FileCheck2 className="h-5 w-5 text-rose-600" /> Cheque Register</CardTitle><CardDescription>Manage cheque issue, receipt and clearance records within Accounts.</CardDescription></CardHeader><CardContent><ChequeRegisterClient /></CardContent></Card></div>}
-
-      {/* TAB 3: DAY BOOK & CASH REGISTER QUICK SUMMARY */}
-      {activeTab === 'day_book_quick' && (
+      {/* TAB 3: DAY BOOK & CASH BOOK REGISTER */}
+      {activeTab === 'day_book' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
           <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
-            <CardHeader className="py-4 px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50">
-              <div>
-                <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-orange-600" />
-                  <span>Day Book & Cash Book Register Quick View</span>
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-600 mt-0.5">
-                  Latest recorded daily transactions with debit/credit balance trail and instant link to full register.
-                </CardDescription>
+            <CardHeader className="py-4 px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/80">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-black shadow-md">
+                  <Calendar className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+                    <span>Day Book & Cash Book Register</span>
+                    <Badge variant="outline" className="text-[10px] font-bold">
+                      {bankAndCashStats.totalDayBookCount} Entries
+                    </Badge>
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-600 mt-0.5">
+                    Complete date-wise cash & bank inflows, outflows, contra transfers, and voucher receipts.
+                  </CardDescription>
+                </div>
               </div>
 
-              <Link href="/dashboard/accounts/day-book">
-                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
-                  <span>Open Full Day Book (Date-to-Date & PDF)</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link href="/dashboard/accounts/day-book">
+                  <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
+                    <span>Open Full Date-to-Date Register</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
 
-            <CardContent className="p-4">
+            <CardContent className="p-4 space-y-4">
               <div className="rounded-2xl border border-slate-200 overflow-hidden">
                 <table className="w-full text-xs">
                   <thead className="bg-slate-100 font-black uppercase text-[10px] text-slate-700">
                     <tr>
-                      <th className="p-3 text-left">Date / Time</th>
+                      <th className="p-3 text-left">Date</th>
                       <th className="p-3 text-left">Voucher #</th>
                       <th className="p-3 text-left">Type</th>
                       <th className="p-3 text-left">Particulars</th>
@@ -649,12 +871,19 @@ export default function AccountsHubPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {dayBook.slice(0, 10).map((entry) => (
+                    {dayBook.slice(0, 20).map((entry) => (
                       <tr key={entry.id} className="hover:bg-slate-50">
                         <td className="p-3 font-mono text-slate-600">{entry.date}</td>
                         <td className="p-3 font-mono font-bold text-slate-900">{entry.voucherNumber}</td>
                         <td className="p-3">
-                          <Badge variant="outline" className="text-[10px] font-bold">
+                          <Badge 
+                            variant="outline" 
+                            className={`text-[10px] font-bold ${
+                              entry.voucherType === 'Receipt' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                              entry.voucherType === 'Payment' ? 'bg-rose-50 text-rose-800 border-rose-200' :
+                              'bg-blue-50 text-blue-800 border-blue-200'
+                            }`}
+                          >
                             {entry.voucherType}
                           </Badge>
                         </td>
@@ -672,7 +901,7 @@ export default function AccountsHubPage() {
                     {dayBook.length === 0 && (
                       <tr>
                         <td colSpan={6} className="p-8 text-center text-muted-foreground font-bold">
-                          No Day Book entries recorded yet. Open Day Book to post transactions.
+                          No Day Book entries recorded yet.
                         </td>
                       </tr>
                     )}
@@ -684,127 +913,156 @@ export default function AccountsHubPage() {
         </div>
       )}
 
-      {/* TAB 4: ACCOUNTING MODULES DIRECTORY */}
-      {activeTab === 'modules' && (
-        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          {/* Search & Tag Filter Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-            <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Search financial modules..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-            </div>
-
-            <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
-              {tags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => setSelectedTag(tag)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all shrink-0 ${
-                    selectedTag === tag
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Module Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredModules.map((m) => {
-              const Icon = m.icon;
-              return (
-                <Card 
-                  key={m.title}
-                  onClick={() => {
-                    if (m.isBankDesk) {
-                      setActiveTab('bank_accounts');
-                    }
-                  }}
-                  className="rounded-3xl border border-slate-200 bg-white hover:border-orange-300 hover:shadow-lg transition-all group overflow-hidden flex flex-col justify-between"
-                >
-                  <CardHeader className="p-5 pb-3">
-                    <div className="flex items-center justify-between">
-                      <div className={`h-10 w-10 rounded-2xl bg-gradient-to-br ${m.color} flex items-center justify-center font-black shadow-sm group-hover:scale-105 transition-transform`}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <Badge variant="outline" className="text-[10px] font-bold border-slate-200 bg-slate-50">
-                        {m.badge}
-                      </Badge>
-                    </div>
-
-                    <CardTitle className="text-base font-black text-slate-900 pt-3">
-                      {m.title}
-                    </CardTitle>
-                    <p className="text-[11px] font-bold text-amber-700">
-                      {m.punjabi}
-                    </p>
-                    <CardDescription className="text-xs text-slate-600 line-clamp-2 mt-1">
-                      {m.desc}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="p-5 pt-0">
-                    {m.isBankDesk ? (
-                      <Button 
-                        onClick={() => setActiveTab('bank_accounts')}
-                        className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-1.5"
-                      >
-                        <span>Open Bank Desk</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    ) : (
-                      <Link href={m.href} className="w-full block">
-                        <Button 
-                          variant="outline"
-                          className="w-full h-9 rounded-xl font-bold text-xs uppercase tracking-wider border-slate-200 hover:border-orange-500 hover:text-orange-700 flex items-center justify-center gap-1.5 group-hover:bg-orange-50/50"
-                        >
-                          <span>Open Module</span>
-                          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-orange-600 group-hover:translate-x-0.5 transition-all" />
-                        </Button>
-                      </Link>
-                    )}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: CHART OF ACCOUNTS SUMMARY */}
-      {activeTab === 'account_overview' && (
+      {/* TAB 4: JOURNAL VOUCHERS */}
+      {activeTab === 'vouchers' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
           <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
-            <CardHeader className="py-4 px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50">
-              <div>
-                <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-amber-600" />
-                  <span>Chart of Accounts Master Hierarchy</span>
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-600 mt-0.5">
-                  Complete list of general ledger heads, account codes, and Dr/Cr balances.
-                </CardDescription>
+            <CardHeader className="py-4 px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/80">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-black shadow-md">
+                  <FileCheck2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+                    <span>Journal Vouchers & Postings</span>
+                    <Badge variant="outline" className="text-[10px] font-bold">
+                      {vouchers.length + serverJournals.length} Vouchers
+                    </Badge>
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-600 mt-0.5">
+                    Double-entry verified debit/credit journal vouchers, approvals, and balance validations.
+                  </CardDescription>
+                </div>
               </div>
 
-              <Link href="/dashboard/accounts/chart-of-accounts">
-                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
-                  <span>Open Full Chart of Accounts</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+              <Link href="/dashboard/accounts/journal-vouchers">
+                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  <span>Create Journal Voucher</span>
                 </Button>
               </Link>
             </CardHeader>
 
             <CardContent className="p-4">
+              <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-100 font-black uppercase text-[10px] text-slate-700">
+                    <tr>
+                      <th className="p-3 text-left">Date</th>
+                      <th className="p-3 text-left">Voucher #</th>
+                      <th className="p-3 text-left">Narration</th>
+                      <th className="p-3 text-left">Status</th>
+                      <th className="p-3 text-right">Debit (₹)</th>
+                      <th className="p-3 text-right">Credit (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {/* Server journals */}
+                    {serverJournals.slice(0, 10).map((j) => (
+                      <tr key={j.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono text-slate-600">{j.accountingDate}</td>
+                        <td className="p-3 font-mono font-bold text-slate-900">{j.id.slice(0, 10)}</td>
+                        <td className="p-3 font-medium text-slate-800 truncate max-w-sm">{j.narration}</td>
+                        <td className="p-3">
+                          <Badge className="bg-emerald-100 text-emerald-800 border-none text-[10px]">
+                            Posted 🟢
+                          </Badge>
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(j.totalDebit)}</td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(j.totalCredit)}</td>
+                      </tr>
+                    ))}
+                    {/* Local vouchers */}
+                    {vouchers.slice(0, 10).map((v) => (
+                      <tr key={v.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono text-slate-600">{v.date}</td>
+                        <td className="p-3 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
+                        <td className="p-3 font-medium text-slate-800 truncate max-w-sm">{v.narration}</td>
+                        <td className="p-3">
+                          <Badge variant="outline" className="text-[10px]">
+                            {v.status || 'Posted'}
+                          </Badge>
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(v.totalDebit)}</td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(v.totalCredit)}</td>
+                      </tr>
+                    ))}
+                    {serverJournals.length === 0 && vouchers.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-muted-foreground font-bold">
+                          No journal vouchers recorded yet. Click &apos;Create Journal Voucher&apos; to begin.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* TAB 5: CHART OF ACCOUNTS */}
+      {activeTab === 'chart_of_accounts' && (
+        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="py-4 px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/80">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-2xl bg-amber-600 text-white flex items-center justify-center font-black shadow-md">
+                  <BookOpen className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+                    <span>Chart of Accounts Master Hierarchy</span>
+                    <Badge variant="outline" className="text-[10px] font-bold">
+                      {accounts.length} Heads
+                    </Badge>
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-600 mt-0.5">
+                    Complete list of general ledger heads, account codes, and Dr/Cr balances.
+                  </CardDescription>
+                </div>
+              </div>
+
+              <Link href="/dashboard/accounts/chart-of-accounts">
+                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
+                  <span>Open Tree View & Add Heads</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </CardHeader>
+
+            <CardContent className="p-4 space-y-4">
+              {/* Category Pills & Search */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="relative w-full sm:w-72">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <Input
+                    placeholder="Search account code or name..."
+                    value={accountSearchQuery}
+                    onChange={(e) => setAccountSearchQuery(e.target.value)}
+                    className="pl-8 text-xs h-8 rounded-xl border-slate-200"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto">
+                  {['ALL', 'Asset', 'Liability', 'Income', 'Expense'].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setAccountCategoryFilter(cat)}
+                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                        accountCategoryFilter === cat
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="rounded-2xl border border-slate-200 overflow-hidden">
                 <table className="w-full text-xs">
                   <thead className="bg-slate-100 font-black uppercase text-[10px] text-slate-700">
@@ -817,12 +1075,20 @@ export default function AccountsHubPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {accounts.slice(0, 15).map((a) => (
+                    {filteredAccounts.slice(0, 25).map((a) => (
                       <tr key={a.id} className="hover:bg-slate-50">
                         <td className="p-3 font-mono font-bold text-slate-700">{a.code}</td>
                         <td className="p-3 font-bold text-slate-900">{a.name}</td>
                         <td className="p-3">
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge 
+                            variant="outline" 
+                            className={`text-[10px] ${
+                              a.category === 'Asset' ? 'bg-blue-50 text-blue-800' :
+                              a.category === 'Liability' ? 'bg-amber-50 text-amber-800' :
+                              a.category === 'Income' ? 'bg-emerald-50 text-emerald-800' :
+                              'bg-rose-50 text-rose-800'
+                            }`}
+                          >
                             {a.category}
                           </Badge>
                         </td>
@@ -840,54 +1106,202 @@ export default function AccountsHubPage() {
         </div>
       )}
 
-      {/* TAB 6: TALLY GATEWAY RECONCILIATION */}
+      {/* TAB 6: TALLY SYNC & BANK RECONCILIATION */}
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          <Card className="rounded-3xl border-orange-200 bg-white shadow-sm overflow-hidden">
-            <CardHeader className="py-4 px-6 border-b border-orange-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-orange-50/50">
-              <div>
-                <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <FileSpreadsheet className="h-4 w-4 text-orange-600" />
-                  <span>TallyPrime Live Gateway & Batch History</span>
+          {/* Subtabs Pill Switcher */}
+          <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
+            <button
+              type="button"
+              onClick={() => setReconciliationSubtab('tally')}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                reconciliationSubtab === 'tally'
+                  ? 'bg-orange-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              TallyPrime Gateway
+            </button>
+            <button
+              type="button"
+              onClick={() => setReconciliationSubtab('brs')}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                reconciliationSubtab === 'brs'
+                  ? 'bg-orange-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Bank Reconciliation (BRS)
+            </button>
+            <button
+              type="button"
+              onClick={() => setReconciliationSubtab('cheques')}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                reconciliationSubtab === 'cheques'
+                  ? 'bg-orange-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Cheque Register
+            </button>
+          </div>
+
+          {reconciliationSubtab === 'tally' && (
+            <Card className="rounded-3xl border-orange-200 bg-white shadow-sm overflow-hidden">
+              <CardHeader className="py-4 px-6 border-b border-orange-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-orange-50/50">
+                <div>
+                  <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+                    <FileSpreadsheet className="h-5 w-5 text-orange-600" />
+                    <span>TallyPrime Live Gateway & Batch History</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-600 mt-0.5">
+                    Synchronize XML and Excel files directly from TallyPrime or Tally.ERP 9.
+                  </CardDescription>
+                </div>
+
+                <Link href="/dashboard/accounts/tally-integration">
+                  <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
+                    <span>Launch Full Tally Importer</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </CardHeader>
+
+              <CardContent className="p-6 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground">Import Batches</span>
+                    <p className="text-2xl font-black text-slate-900 font-mono mt-1">{tallyBatches.length}</p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground">Imported Vouchers</span>
+                    <p className="text-2xl font-black text-emerald-700 font-mono mt-1">
+                      {tallyBatches.reduce((s, b) => s + (b.vouchers?.length || 0), 0)}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground">Gateway Port</span>
+                    <p className="text-2xl font-black text-orange-700 font-mono mt-1">9000 (HTTP)</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {reconciliationSubtab === 'brs' && (
+            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Scale className="h-5 w-5 text-cyan-600" />
+                  <span>Bank Reconciliation Statement (BRS)</span>
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-600 mt-0.5">
-                  Synchronize XML and Excel files directly from TallyPrime or Tally.ERP 9.
+                <CardDescription>
+                  Reconcile imported bank statements against Tally ledger transactions. Statement imports do not overwrite Tally balances.
                 </CardDescription>
-              </div>
+              </CardHeader>
+              <CardContent>
+                <BRSClient />
+              </CardContent>
+            </Card>
+          )}
 
-              <Link href="/dashboard/accounts/tally-integration">
-                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
-                  <span>Launch Tally Importer</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </CardHeader>
-
-            <CardContent className="p-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground">Import Batches</span>
-                  <p className="text-2xl font-black text-slate-900 font-mono mt-1">{tallyBatches.length}</p>
-                </div>
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground">Imported Vouchers</span>
-                  <p className="text-2xl font-black text-emerald-700 font-mono mt-1">
-                    {tallyBatches.reduce((s, b) => s + (b.vouchers?.length || 0), 0)}
-                  </p>
-                </div>
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground">Gateway Port</span>
-                  <p className="text-2xl font-black text-orange-700 font-mono mt-1">9000 (HTTP)</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          {reconciliationSubtab === 'cheques' && (
+            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileCheck2 className="h-5 w-5 text-rose-600" />
+                  <span>Cheque Register</span>
+                </CardTitle>
+                <CardDescription>
+                  Manage cheque issue, receipt and clearance records within Accounts.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ChequeRegisterClient />
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 
-      {/* TAB 7: DOUBLE-ENTRY AUDIT & EXCEPTIONS */}
-      {activeTab === 'audit' && (
+      {/* TAB 7: FINANCIAL MANAGEMENT CENTRE (12 SLIDES) */}
+      {activeTab === 'financial_centre' && (
+        <div className="animate-in fade-in zoom-in-95 duration-300">
+          <FinancialManagementCentre />
+        </div>
+      )}
+
+      {/* TAB 8: STATUTORY REPORTS & AUDIT TRAIL */}
+      {activeTab === 'reports_audit' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          {/* Statutory Reports Quick Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-3">
+                <div className="h-10 w-10 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center font-black">
+                  <Scale className="h-5 w-5" />
+                </div>
+                <Badge variant="outline" className="text-[10px] font-bold">Statutory</Badge>
+              </div>
+              <h4 className="text-sm font-black text-slate-900">Trial Balance</h4>
+              <p className="text-xs text-slate-500 mt-1">Full debit/credit trial balance matching authentic Tally layout.</p>
+              <Link href="/dashboard/accounts/reports" className="mt-4 block">
+                <Button size="sm" variant="outline" className="w-full text-xs font-bold rounded-xl">
+                  Generate Trial Balance
+                </Button>
+              </Link>
+            </Card>
+
+            <Card className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-3">
+                <div className="h-10 w-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-black">
+                  <TrendingUp className="h-5 w-5" />
+                </div>
+                <Badge variant="outline" className="text-[10px] font-bold">P&L</Badge>
+              </div>
+              <h4 className="text-sm font-black text-slate-900">Profit & Loss</h4>
+              <p className="text-xs text-slate-500 mt-1">Income & Expenditure account with net surplus/deficit.</p>
+              <Link href="/dashboard/accounts/income-expenditure" className="mt-4 block">
+                <Button size="sm" variant="outline" className="w-full text-xs font-bold rounded-xl">
+                  Open Income & Expenditure
+                </Button>
+              </Link>
+            </Card>
+
+            <Card className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-3">
+                <div className="h-10 w-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
+                  <Building2 className="h-5 w-5" />
+                </div>
+                <Badge variant="outline" className="text-[10px] font-bold">Balance Sheet</Badge>
+              </div>
+              <h4 className="text-sm font-black text-slate-900">Balance Sheet</h4>
+              <p className="text-xs text-slate-500 mt-1">Liabilities, Capital Fund, and Asset schedules.</p>
+              <Link href="/dashboard/accounts/reports" className="mt-4 block">
+                <Button size="sm" variant="outline" className="w-full text-xs font-bold rounded-xl">
+                  Generate Balance Sheet
+                </Button>
+              </Link>
+            </Card>
+
+            <Card className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs hover:shadow-md transition-all">
+              <div className="flex items-center justify-between mb-3">
+                <div className="h-10 w-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center font-black">
+                  <BookOpen className="h-5 w-5" />
+                </div>
+                <Badge variant="outline" className="text-[10px] font-bold">Ledger</Badge>
+              </div>
+              <h4 className="text-sm font-black text-slate-900">General Ledger</h4>
+              <p className="text-xs text-slate-500 mt-1">Account-wise running balance trail and voucher drill-down.</p>
+              <Link href="/dashboard/accounts/reports#ledger-statement" className="mt-4 block">
+                <Button size="sm" variant="outline" className="w-full text-xs font-bold rounded-xl">
+                  Drill Down Ledger
+                </Button>
+              </Link>
+            </Card>
+          </div>
+
+          {/* Double-Entry Equilibrium & Audit Card */}
           <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
             <CardHeader className="py-4 px-6 border-b border-slate-200 bg-slate-50">
               <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -899,23 +1313,23 @@ export default function AccountsHubPage() {
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="p-4 space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+            <CardContent className="p-6 space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <span className="text-[10px] font-black uppercase text-muted-foreground">Total Debits</span>
-                  <p className="text-lg font-black text-emerald-700 font-mono mt-0.5">{inr(health.debit)}</p>
+                  <p className="text-xl font-black text-emerald-700 font-mono mt-1">{inr(health.debit)}</p>
                 </div>
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <span className="text-[10px] font-black uppercase text-muted-foreground">Total Credits</span>
-                  <p className="text-lg font-black text-rose-700 font-mono mt-0.5">{inr(health.credit)}</p>
+                  <p className="text-xl font-black text-rose-700 font-mono mt-1">{inr(health.credit)}</p>
                 </div>
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <span className="text-[10px] font-black uppercase text-muted-foreground">Dr/Cr Variance</span>
-                  <p className="text-lg font-black text-slate-900 font-mono mt-0.5">{inr(health.difference)}</p>
+                  <p className="text-xl font-black text-slate-900 font-mono mt-1">{inr(health.difference)}</p>
                 </div>
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground">Status</span>
-                  <p className="text-lg font-black text-emerald-600 mt-0.5">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Audit Status</span>
+                  <p className="text-xl font-black text-emerald-600 mt-1">
                     {health.balanced ? 'Equilibrium 🟢' : 'Imbalance ⚠️'}
                   </p>
                 </div>
