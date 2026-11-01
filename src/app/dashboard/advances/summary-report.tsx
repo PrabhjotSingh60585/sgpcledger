@@ -75,6 +75,10 @@ import {
 import { doc, writeBatch, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FetchTallyDataDialog } from '@/components/budgets/fetch-tally-data-dialog';
+import { BudgetTallyMappingManagerDialog } from '@/components/advances/budget-tally-mapping-manager-dialog';
+import { getRealTallyAdvanceData } from '@/lib/tally-advance-disbursement-bridge';
+import { EVENT_BUDGET_SYNC_COMPLETED, EVENT_MAPPINGS_UPDATED } from '@/lib/tally-budget-control-service';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -776,6 +780,20 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
     });
     const [selectedPriorAdvanceIds, setSelectedPriorAdvanceIds] = React.useState<Set<string>>(new Set());
 
+    React.useEffect(() => {
+        const handleSyncUpdate = () => setRefreshKey(k => k + 1);
+        if (typeof window !== 'undefined') {
+            window.addEventListener(EVENT_BUDGET_SYNC_COMPLETED, handleSyncUpdate);
+            window.addEventListener(EVENT_MAPPINGS_UPDATED, handleSyncUpdate);
+            window.addEventListener('sgpc:daybook-updated', handleSyncUpdate);
+            return () => {
+                window.removeEventListener(EVENT_BUDGET_SYNC_COMPLETED, handleSyncUpdate);
+                window.removeEventListener(EVENT_MAPPINGS_UPDATED, handleSyncUpdate);
+                window.removeEventListener('sgpc:daybook-updated', handleSyncUpdate);
+            };
+        }
+    }, []);
+
     const setSummaryDatePreset = (preset: 'thisMonth' | 'prevMonth' | 'quarter' | 'fiscal') => {
         const now = new Date();
         if (preset === 'thisMonth') {
@@ -847,6 +865,17 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             .reduce((sum, a) => sum + (Number(a.approvedAmount) || Number(a.amount) || 0), 0);
 
         const allRelevantParties = allBranchParties;
+
+        // Fetch real Tally disbursements, period expense movements, and budget-year utilization
+        const tallyData = getRealTallyAdvanceData({
+            startDate,
+            endDate,
+            fiscalStartDate: FISCAL_2026_START,
+            isStrictFiscal,
+            branchId: reportOwnerId,
+            budgetHeadList: allRelevantParties.map(p => ({ id: p.id, name: p.name })),
+        });
+
         const rows: ReportRow[] = [];
         const draftsInPeriod: Advance[] = [];
         let srNoCounter = 1;
@@ -898,25 +927,51 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 }
             }
 
-            const totalExpenseForPeriod = headExpensesInPeriod.reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
+            // Check if real Tally transactions exist for this budget head
+            const tallyHeadAgg = tallyData.headAggregates.get(head.name);
+
+            // Combine or prioritize real Tally transactions for Disbursement Audit column
+            const appTransactions: ReportTransaction[] = headExpensesInPeriod.map(exp => ({
+                id: exp.id,
+                expenseDetails: exp.description || 'App Expense',
+                advanceAmount: '',
+                bankPaymentDate: exp.paymentMode === 'Bank' ? format(new Date(exp.date), 'dd-MM-yy') : '',
+                bankPaymentAmount: exp.paymentMode === 'Bank' ? currencyFormatter.format(exp.amount) : '',
+            }));
+
+            const tallyTransactions: ReportTransaction[] = (tallyHeadAgg?.disbursementTransactions || []).map(t => ({
+                id: t.id,
+                expenseDetails: t.expenseDetails ? `[Tally: ${t.tallyLedgerName}] ${t.expenseDetails}` : `[Tally: ${t.tallyLedgerName}]`,
+                advanceAmount: '',
+                bankPaymentDate: format(new Date(t.date), 'dd-MM-yy'),
+                bankPaymentAmount: currencyFormatter.format(t.amount),
+            }));
+
+            // If real Tally vouchers exist, combine or prioritize them
+            const transactions: ReportTransaction[] = tallyTransactions.length > 0 
+                ? [...tallyTransactions, ...appTransactions.filter(at => !tallyTransactions.some(tt => tt.bankPaymentDate === at.bankPaymentDate && tt.bankPaymentAmount === at.bankPaymentAmount))]
+                : appTransactions;
+
+            // Calculate Expense Movement: Real Tally Data + App Direct Expenses
+            const appPeriodExpense = headExpensesInPeriod.reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
+            const totalExpenseForPeriod = (tallyHeadAgg && tallyHeadAgg.tallyExpenseForPeriod > 0)
+                ? tallyHeadAgg.tallyExpenseForPeriod
+                : appPeriodExpense;
+
+            // Calculate Utilized Column: Real Tally Fiscal Spend + App Fiscal Spend
+            const appFiscalUtilized = totalUtilizedInBudgetYear;
+            const effectiveTotalUtilized = (tallyHeadAgg && tallyHeadAgg.tallyUtilizedForFiscalYear > 0)
+                ? tallyHeadAgg.tallyUtilizedForFiscalYear
+                : appFiscalUtilized;
+
             const preApprovedForPeriod = openingBalanceForHead + receivedInPeriodForHead;
             const advMinusExpForPeriod = preApprovedForPeriod - totalExpenseForPeriod;
-            
-            const transactions: ReportTransaction[] = headExpensesInPeriod.map(exp => {
-                return { 
-                    id: exp.id,
-                    expenseDetails: exp.description,
-                    advanceAmount: '',
-                    bankPaymentDate: exp.paymentMode === 'Bank' ? format(new Date(exp.date), 'dd-MM-yy') : '',
-                    bankPaymentAmount: exp.paymentMode === 'Bank' ? currencyFormatter.format(exp.amount) : '',
-                };
-            });
 
             rows.push({
                 isHeader: true, srNo: srNoCounter++, budgetHead: head.name, 
                 approvedAmount: head.preapprovedAmount || 0,
-                totalUtilized: totalUtilizedInBudgetYear, 
-                balance: (Number(head.preapprovedAmount) || 0) - totalUtilizedInBudgetYear,
+                totalUtilized: effectiveTotalUtilized, 
+                balance: (Number(head.preapprovedAmount) || 0) - effectiveTotalUtilized,
                 totalExpenseForPeriod,
                 openingForPeriod: openingBalanceForHead,
                 receivedInPeriod: receivedInPeriodForHead,
@@ -1487,6 +1542,30 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                                     toast({ title: "Overrides Applied", description: "Report tables, metrics, PDF, and Excel export updated with your custom values." });
                                 }}
                                 onResetOverrides={handleResetAllOverrides}
+                             />
+                             <FetchTallyDataDialog 
+                                branchId={reportOwnerId} 
+                                onSyncComplete={() => {
+                                    setRefreshKey(k => k + 1);
+                                    toast({ title: 'Tally Data Fetched', description: 'Advance summary updated with live bank disbursements and movement.' });
+                                }}
+                                trigger={
+                                    <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100/70 shadow-sm gap-2">
+                                        <RotateCw className="h-4 w-4 text-indigo-600" />
+                                        <span>Fetch Tally Data</span>
+                                    </Button>
+                                }
+                             />
+                             <BudgetTallyMappingManagerDialog
+                                budgetHeads={allBranchParties.map(p => ({ id: p.id, name: p.name }))}
+                                branchId={reportOwnerId}
+                                onMappingsChanged={() => setRefreshKey(k => k + 1)}
+                                trigger={
+                                    <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-indigo-200 text-indigo-700 hover:bg-indigo-50 shadow-sm gap-2">
+                                        <Link2 className="h-4 w-4 text-indigo-600" />
+                                        <span>Map Budget Names</span>
+                                    </Button>
+                                }
                              />
                              <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-primary/20 text-primary hover:bg-primary/5" onClick={() => setRefreshKey(k => k + 1)}><RotateCw className="mr-2 h-4 w-4" /> Recalculate</Button>
                              <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={handleExportExcel}><FileSpreadsheet className="mr-2 h-4 w-4" /> Export XLSX</Button>
