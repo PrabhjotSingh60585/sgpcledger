@@ -45,6 +45,23 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   const { metadata, tableData, orientation: explicitOrientation } = payload;
   const custom = metadata.pdfCustomization;
 
+  const isTallyLayout = Boolean(
+    metadata.isTallyLayout ||
+    custom?.isTallyLayout ||
+    custom?.useTallyFormat ||
+    metadata.reportTemplateId?.startsWith('accounting_') ||
+    metadata.category?.toLowerCase().includes('accounting') ||
+    metadata.category?.toLowerCase().includes('ledger') ||
+    metadata.category?.toLowerCase().includes('financial') ||
+    metadata.title?.toLowerCase().includes('trial balance') ||
+    metadata.title?.toLowerCase().includes('balance sheet') ||
+    metadata.title?.toLowerCase().includes('general ledger') ||
+    metadata.title?.toLowerCase().includes('day book') ||
+    metadata.title?.toLowerCase().includes('cash book') ||
+    metadata.title?.toLowerCase().includes('profit & loss') ||
+    metadata.title?.toLowerCase().includes('income and expenditure')
+  );
+
   // Auto-detect orientation: landscape if more than 7 columns or wide headers
   const isWide =
     explicitOrientation === 'landscape' ||
@@ -91,106 +108,161 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     }
   }
 
-  // 2. Draw Institutional Header Banner
-  const headerHeight = custom?.showHeader === false ? 0 : 72;
-  if (custom?.showHeader !== false) {
-    doc.setFillColor(...hexToRgb(custom?.headerBgColor || '#1e3a8a', REPORT_THEME.colors.headerBg));
-    doc.rect(0, 0, pageWidth, headerHeight, 'F');
-    doc.setFillColor(...hexToRgb(custom?.headerAccentColor || '#f59e0b', REPORT_THEME.colors.goldAccent));
-    doc.rect(0, headerHeight, pageWidth, 3.5, 'F');
-  }
+  // 2. Draw Header (Tally Layout or Modern Institutional Banner)
+  let currentY = Math.max(16, Number(custom?.marginTop) || 20);
 
-  // Institution & Header typography
-  doc.setTextColor(...hexToRgb(custom?.headerTextColor || '#ffffff', REPORT_THEME.colors.headerText));
-  doc.setFontSize(custom?.headerFontSize || 8.5);
-  doc.setFont('helvetica', 'bold');
-  if (custom?.showHeader !== false) doc.text(institutionName, marginLeft, 20);
+  if (isTallyLayout) {
+    // ----------------------------------------------------
+    // AUTHENTIC TALLY ACCOUNTING REPORT HEADER
+    // ----------------------------------------------------
+    // Company / Institution Name (Centered, Bold Uppercase)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text(institutionName.toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
+    currentY += 13;
 
-  doc.setTextColor(...REPORT_THEME.colors.goldText);
-  doc.setFont('helvetica', 'bold');
-  // Fit the full school name without colliding with the QR/document metadata.
-  let schoolNameFontSize = 14;
-  doc.setFontSize(schoolNameFontSize);
-  while (doc.getTextWidth(branchName) > pageWidth - 170 && schoolNameFontSize > 8) {
-    schoolNameFontSize -= 0.5;
-    doc.setFontSize(schoolNameFontSize);
-  }
-  if (custom?.showHeader !== false) doc.text(branchName, marginLeft, 40);
+    // Sub-title / Branch Location (Centered)
+    const branchLine = [
+      branchName && branchName !== institutionName ? branchName : null,
+      custom?.address,
+      metadata.branchAddress,
+    ].filter(Boolean).join(', ');
+    if (branchLine) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text(safePdfText(branchLine), pageWidth / 2, currentY, { align: 'center' });
+      currentY += 11;
+    }
 
-  doc.setFontSize(8.5);
-  doc.setTextColor(...REPORT_THEME.colors.headerSubtitle);
-  doc.setFont('helvetica', 'normal');
-  const subtext = [
-    safePdfText(metadata.title).toUpperCase(),
-    custom?.showReportingPeriod === false ? null : metadata.sessionOrPeriod ? `PERIOD: ${safePdfText(metadata.sessionOrPeriod)}` : null,
-    metadata.status ? `STATUS: [${safePdfText(metadata.status).toUpperCase()}]` : null,
-  ]
-    .filter(Boolean)
-    .join('  |  ');
-  if (custom?.showHeader !== false) {
-    const headerLine = safePdfText([custom?.customHeaderText, custom?.address, custom?.phone, custom?.email].filter(Boolean).join(' | '));
-    doc.text(subtext, marginLeft, 56);
-    if (headerLine) { doc.setFontSize(7.5); doc.text(doc.splitTextToSize(headerLine, printableWidth).slice(0, 2), marginLeft, 67); }
-  }
+    // Report Title (Centered, Bold Uppercase)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(safePdfText(metadata.title).toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
+    currentY += 12;
 
-  // Top-right Document Reference & QR Code
-  if (qrDataUrl) {
-    try {
-      doc.addImage(qrDataUrl, 'PNG', pageWidth - 70, 7, 56, 56);
-    } catch {}
-  }
-
-  doc.setFontSize(6.5);
-  doc.setTextColor(203, 213, 225);
-  doc.text(`DOC ID: ${docId.substring(0, 18).toUpperCase()}...`, pageWidth - (qrDataUrl ? 80 : 40), 20, {
-    align: 'right',
-  });
-  if (custom?.showGeneratedDate !== false) doc.text(`DATE: ${dateStr}`, pageWidth - (qrDataUrl ? 80 : 40), 32, { align: 'right' });
-
-  // 3. Subheader Title & KPI Cards
-  let currentY = Math.max(0, Number(custom?.marginTop) || 0) + headerHeight + 20;
-
-  doc.setTextColor(...REPORT_THEME.colors.textPrimary);
-  doc.setFontSize(12);
-  doc.setFont('helvetica', 'bold');
-  doc.text(safePdfText(metadata.title).toUpperCase(), 40, currentY);
-
-  if (metadata.subtitle) {
-    doc.setFontSize(8);
+    // Period / Date Range (Centered, Italic/Normal)
+    const periodText = metadata.sessionOrPeriod || metadata.dateRange || dateStr;
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...REPORT_THEME.colors.textMuted);
-    doc.text(safePdfText(metadata.subtitle), 40, currentY + 12);
-    currentY += 14;
-  }
-  currentY += 12;
+    doc.setFontSize(8.5);
+    doc.setTextColor(51, 65, 85);
+    doc.text(safePdfText(`For ${periodText}`), pageWidth / 2, currentY, { align: 'center' });
+    currentY += 10;
 
-  // Render KPI highlight blocks if provided
-  if (metadata.kpis && metadata.kpis.length > 0) {
-    const kpiCount = Math.min(metadata.kpis.length, 5);
-    const totalGap = (kpiCount - 1) * 8;
-    const availableWidth = pageWidth - 80;
-    const cardWidth = (availableWidth - totalGap) / kpiCount;
-    const cardHeight = 36;
+    // Top-right compact QR Code & Document Reference
+    if (qrDataUrl) {
+      try {
+        doc.addImage(qrDataUrl, 'PNG', pageWidth - marginRight - 36, 14, 36, 36);
+      } catch {}
+    }
+    doc.setFontSize(6);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`DOC: ${docId.substring(0, 14).toUpperCase()}`, pageWidth - marginRight - (qrDataUrl ? 40 : 0), 22, { align: 'right' });
+    doc.text(`DATE: ${dateStr.slice(0, 11)}`, pageWidth - marginRight - (qrDataUrl ? 40 : 0), 30, { align: 'right' });
 
-    metadata.kpis.slice(0, kpiCount).forEach((kpi, idx) => {
-      const cardX = 40 + idx * (cardWidth + 8);
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(cardX, currentY, cardWidth, cardHeight, 3, 3, 'FD');
+    // Signature Tally Double Horizontal Line across width
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(1.0);
+    doc.line(marginLeft, currentY, pageWidth - marginRight, currentY);
+    doc.setLineWidth(0.4);
+    doc.line(marginLeft, currentY + 2.5, pageWidth - marginRight, currentY + 2.5);
+    currentY += 8;
+  } else {
+    // ----------------------------------------------------
+    // MODERN INSTITUTIONAL BANNER HEADER
+    // ----------------------------------------------------
+    const headerHeight = custom?.showHeader === false ? 0 : 72;
+    if (custom?.showHeader !== false) {
+      doc.setFillColor(...hexToRgb(custom?.headerBgColor || '#1e3a8a', REPORT_THEME.colors.headerBg));
+      doc.rect(0, 0, pageWidth, headerHeight, 'F');
+      doc.setFillColor(...hexToRgb(custom?.headerAccentColor || '#f59e0b', REPORT_THEME.colors.goldAccent));
+      doc.rect(0, headerHeight, pageWidth, 3.5, 'F');
+    }
 
-      doc.setFontSize(6.5);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(100, 116, 139);
-      doc.text(safePdfText(kpi.label).toUpperCase(), cardX + 6, currentY + 13);
+    doc.setTextColor(...hexToRgb(custom?.headerTextColor || '#ffffff', REPORT_THEME.colors.headerText));
+    doc.setFontSize(custom?.headerFontSize || 8.5);
+    doc.setFont('helvetica', 'bold');
+    if (custom?.showHeader !== false) doc.text(institutionName, marginLeft, 20);
 
-      doc.setFontSize(10.5);
-      const colorTuple =
-        REPORT_THEME.kpiColors[kpi.color || 'blue'] || REPORT_THEME.kpiColors.blue;
-      doc.setTextColor(colorTuple[0], colorTuple[1], colorTuple[2]);
-      doc.text(safePdfText(String(kpi.value).replace(/₹/g, 'Rs.')), cardX + 6, currentY + 28);
-    });
+    doc.setTextColor(...REPORT_THEME.colors.goldText);
+    doc.setFont('helvetica', 'bold');
+    let schoolNameFontSize = 14;
+    doc.setFontSize(schoolNameFontSize);
+    while (doc.getTextWidth(branchName) > pageWidth - 170 && schoolNameFontSize > 8) {
+      schoolNameFontSize -= 0.5;
+      doc.setFontSize(schoolNameFontSize);
+    }
+    if (custom?.showHeader !== false) doc.text(branchName, marginLeft, 40);
 
-    currentY += cardHeight + 16;
+    doc.setFontSize(8.5);
+    doc.setTextColor(...REPORT_THEME.colors.headerSubtitle);
+    doc.setFont('helvetica', 'normal');
+    const subtext = [
+      safePdfText(metadata.title).toUpperCase(),
+      custom?.showReportingPeriod === false ? null : metadata.sessionOrPeriod ? `PERIOD: ${safePdfText(metadata.sessionOrPeriod)}` : null,
+      metadata.status ? `STATUS: [${safePdfText(metadata.status).toUpperCase()}]` : null,
+    ].filter(Boolean).join('  |  ');
+    if (custom?.showHeader !== false) {
+      const headerLine = safePdfText([custom?.customHeaderText, custom?.address, custom?.phone, custom?.email].filter(Boolean).join(' | '));
+      doc.text(subtext, marginLeft, 56);
+      if (headerLine) { doc.setFontSize(7.5); doc.text(doc.splitTextToSize(headerLine, printableWidth).slice(0, 2), marginLeft, 67); }
+    }
+
+    if (qrDataUrl) {
+      try {
+        doc.addImage(qrDataUrl, 'PNG', pageWidth - 70, 7, 56, 56);
+      } catch {}
+    }
+
+    doc.setFontSize(6.5);
+    doc.setTextColor(203, 213, 225);
+    doc.text(`DOC ID: ${docId.substring(0, 18).toUpperCase()}...`, pageWidth - (qrDataUrl ? 80 : 40), 20, { align: 'right' });
+    if (custom?.showGeneratedDate !== false) doc.text(`DATE: ${dateStr}`, pageWidth - (qrDataUrl ? 80 : 40), 32, { align: 'right' });
+
+    currentY = Math.max(0, Number(custom?.marginTop) || 0) + headerHeight + 20;
+
+    doc.setTextColor(...REPORT_THEME.colors.textPrimary);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text(safePdfText(metadata.title).toUpperCase(), 40, currentY);
+
+    if (metadata.subtitle) {
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...REPORT_THEME.colors.textMuted);
+      doc.text(safePdfText(metadata.subtitle), 40, currentY + 12);
+      currentY += 14;
+    }
+    currentY += 12;
+
+    if (metadata.kpis && metadata.kpis.length > 0) {
+      const kpiCount = Math.min(metadata.kpis.length, 5);
+      const totalGap = (kpiCount - 1) * 8;
+      const availableWidth = pageWidth - 80;
+      const cardWidth = (availableWidth - totalGap) / kpiCount;
+      const cardHeight = 36;
+
+      metadata.kpis.slice(0, kpiCount).forEach((kpi, idx) => {
+        const cardX = 40 + idx * (cardWidth + 8);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(cardX, currentY, cardWidth, cardHeight, 3, 3, 'FD');
+
+        doc.setFontSize(6.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(100, 116, 139);
+        doc.text(safePdfText(kpi.label).toUpperCase(), cardX + 6, currentY + 13);
+
+        doc.setFontSize(10.5);
+        const colorTuple = REPORT_THEME.kpiColors[kpi.color || 'blue'] || REPORT_THEME.kpiColors.blue;
+        doc.setTextColor(colorTuple[0], colorTuple[1], colorTuple[2]);
+        doc.text(safePdfText(String(kpi.value).replace(/₹/g, 'Rs.')), cardX + 6, currentY + 28);
+      });
+
+      currentY += cardHeight + 16;
+    }
   }
 
   // 4. Prepare Table Structure
@@ -283,24 +355,32 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   const tableFontSize = custom?.fontSize || (colCount >= 8 && orientation === 'portrait' ? 7 : (colCount > 12 ? 6 : 8));
   const cellPadding = colCount >= 8 && orientation === 'portrait' ? 2.5 : 3.5;
 
-  // 5. Render autoTable
+  // 5. Render autoTable (Tally Grid or Standard Theme)
   (doc as any).autoTable({
     head: [headHeaders],
     body: bodyRows,
     startY: currentY,
-    theme: 'grid',
+    theme: isTallyLayout ? 'plain' : 'grid',
     styles: {
       fontSize: tableFontSize,
-      cellPadding,
-      minCellHeight: Math.max(8, Number(custom?.rowHeight) || 14),
+      cellPadding: isTallyLayout ? 3.5 : cellPadding,
+      minCellHeight: isTallyLayout ? 13 : Math.max(8, Number(custom?.rowHeight) || 14),
       overflow: 'linebreak',
       valign: 'middle',
-      textColor: REPORT_THEME.colors.textPrimary,
-      lineColor: hexToRgb(custom?.tableBorderColor || '#cbd5e1', REPORT_THEME.colors.rowBorder),
-      lineWidth: Math.max(0.1, Number(custom?.tableBorderWidth) || 0.35),
+      textColor: [15, 23, 42],
+      lineColor: isTallyLayout ? [203, 213, 225] : hexToRgb(custom?.tableBorderColor || '#cbd5e1', REPORT_THEME.colors.rowBorder),
+      lineWidth: isTallyLayout ? 0.35 : Math.max(0.1, Number(custom?.tableBorderWidth) || 0.35),
       font: 'helvetica',
     },
-    headStyles: {
+    headStyles: isTallyLayout ? {
+      fillColor: [248, 250, 252],
+      textColor: [15, 23, 42],
+      fontStyle: 'bold',
+      fontSize: tableFontSize,
+      halign: 'center',
+      lineColor: [15, 23, 42],
+      lineWidth: 0.75,
+    } : {
       fillColor: hexToRgb(custom?.tableHeaderBgColor || '#1e3a8a', REPORT_THEME.colors.headerBg),
       textColor: hexToRgb(custom?.tableHeaderTextColor || '#ffffff', [255, 255, 255]),
       fontStyle: 'bold',
@@ -308,8 +388,38 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       halign: 'center',
     },
     columnStyles,
-    ...(custom?.zebraStriping === false ? {} : { alternateRowStyles: { fillColor: hexToRgb(custom?.zebraColor || '#f8fafc', REPORT_THEME.colors.rowAlternate) } }),
+    alternateRowStyles: isTallyLayout
+      ? { fillColor: [255, 255, 255] }
+      : (custom?.zebraStriping === false ? {} : { fillColor: hexToRgb(custom?.zebraColor || '#f8fafc', REPORT_THEME.colors.rowAlternate) }),
     margin: { left: marginLeft, right: marginRight, bottom: marginBottom },
+    didDrawCell: (data: any) => {
+      if (isTallyLayout) {
+        // Tally header top and bottom lines
+        if (data.section === 'head') {
+          doc.saveGraphicsState();
+          doc.setDrawColor(15, 23, 42);
+          doc.setLineWidth(0.75);
+          doc.line(data.cell.x, data.cell.y, data.cell.x + data.cell.width, data.cell.y);
+          doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+          doc.restoreGraphicsState();
+        }
+
+        // Tally signature double underline on the Grand Totals row
+        if (data.section === 'body' && data.row.index === bodyRows.length - 1 && tableData.totalsRow) {
+          doc.saveGraphicsState();
+          doc.setDrawColor(15, 23, 42);
+          // Single line above totals
+          doc.setLineWidth(0.75);
+          doc.line(data.cell.x, data.cell.y, data.cell.x + data.cell.width, data.cell.y);
+          // Double underline below totals
+          doc.setLineWidth(0.75);
+          doc.line(data.cell.x, data.cell.y + data.cell.height - 1.5, data.cell.x + data.cell.width, data.cell.y + data.cell.height - 1.5);
+          doc.setLineWidth(0.4);
+          doc.line(data.cell.x, data.cell.y + data.cell.height + 0.8, data.cell.x + data.cell.width, data.cell.y + data.cell.height + 0.8);
+          doc.restoreGraphicsState();
+        }
+      }
+    },
     didDrawPage: (data: any) => {
       // Watermark if status is Draft or Unverified
       const watermark =
@@ -337,15 +447,31 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       }
 
       // Footer: Page Number & Verification Stamp
-      doc.setFontSize(7.5);
-      doc.setFont('helvetica', 'normal');
-      if (custom?.showFooter !== false) {
-        doc.setTextColor(...hexToRgb(custom?.tableBorderColor || '#94a3b8', [148, 163, 184]));
-        const footerText = [custom?.customFooterText, custom?.confidentialityNotice].filter(Boolean).join(' | ');
-        if (footerText) doc.text(doc.splitTextToSize(safePdfText(footerText), printableWidth).slice(0, 1), marginLeft, pageHeight - 20);
+      if (isTallyLayout) {
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.5);
+        doc.line(marginLeft, pageHeight - 25, pageWidth - marginRight, pageHeight - 25);
+
+        doc.setFontSize(7);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(100, 116, 139);
+        doc.text(`Generated: ${dateStr}  |  SGPC Directorate of Education (TallyPrime Compatible Format)`, marginLeft, pageHeight - 15);
+
         if (custom?.showPageNumber !== false) {
-          const pageLabel = custom?.pageNumberFormat === 'X / Y' ? `${data.pageNumber} / ${doc.getNumberOfPages()}` : custom?.pageNumberFormat === 'Page X' ? `Page ${data.pageNumber}` : `Page ${data.pageNumber} of ${doc.getNumberOfPages()}`;
-          doc.text(pageLabel, pageWidth - marginRight, pageHeight - 20, { align: 'right' });
+          const pageLabel = `Page ${data.pageNumber} of ${doc.getNumberOfPages()}`;
+          doc.text(pageLabel, pageWidth - marginRight, pageHeight - 15, { align: 'right' });
+        }
+      } else {
+        doc.setFontSize(7.5);
+        doc.setFont('helvetica', 'normal');
+        if (custom?.showFooter !== false) {
+          doc.setTextColor(...hexToRgb(custom?.tableBorderColor || '#94a3b8', [148, 163, 184]));
+          const footerText = [custom?.customFooterText, custom?.confidentialityNotice].filter(Boolean).join(' | ');
+          if (footerText) doc.text(doc.splitTextToSize(safePdfText(footerText), printableWidth).slice(0, 1), marginLeft, pageHeight - 20);
+          if (custom?.showPageNumber !== false) {
+            const pageLabel = custom?.pageNumberFormat === 'X / Y' ? `${data.pageNumber} / ${doc.getNumberOfPages()}` : custom?.pageNumberFormat === 'Page X' ? `Page ${data.pageNumber}` : `Page ${data.pageNumber} of ${doc.getNumberOfPages()}`;
+            doc.text(pageLabel, pageWidth - marginRight, pageHeight - 20, { align: 'right' });
+          }
         }
       }
     },

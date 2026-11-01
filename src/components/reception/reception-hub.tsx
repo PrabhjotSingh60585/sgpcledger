@@ -42,7 +42,7 @@ import type { AdmissionEnquiry, VisitorLog, GatePass, CallLog, PostalRecord, Fro
 
 export function ReceptionHub() {
   const db = useFirestore();
-  const { currentBranchId, currentUserProfile, currentUserRole, selectedUserIdForAdmin, addStudent, classFees } = useData();
+  const { currentBranchId, currentUserProfile, currentUserRole, selectedUserIdForAdmin, addStudent, classFees, students = [], employees = [] } = useData();
   const { toast } = useToast();
 
   const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'main_branch';
@@ -84,6 +84,20 @@ export function ReceptionHub() {
   const [visitorPurpose, setVisitorPurpose] = React.useState('');
   const [whomToMeet, setWhomToMeet] = React.useState('');
   const [whomToMeetType, setWhomToMeetType] = React.useState<'Staff' | 'Principal' | 'Student' | 'Office'>('Staff');
+
+  // Quick Database Selectors
+  const [gatePassClassFilter, setGatePassClassFilter] = React.useState('ALL');
+  const [visitorWhomMeetType, setVisitorWhomMeetType] = React.useState<'Staff' | 'Student'>('Staff');
+  const [visitorClassFilter, setVisitorClassFilter] = React.useState('ALL');
+  const [complaintClassFilter, setComplaintClassFilter] = React.useState('ALL');
+  const [callClassFilter, setCallClassFilter] = React.useState('ALL');
+
+  const availableClasses = React.useMemo(() => {
+    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
+    const fromStudents = (students || []).map(s => s.className || s.currentClass || '').filter(Boolean);
+    const combined = Array.from(new Set([...list, ...fromStudents]));
+    return combined.sort();
+  }, [classFees, students]);
 
   // Form states - Gate Pass
   const [passPersonName, setPassPersonName] = React.useState('');
@@ -819,9 +833,64 @@ export function ReceptionHub() {
               <Label className="text-[10px] font-black uppercase">Phone Number</Label>
               <Input value={visitorPhone} onChange={e => setVisitorPhone(e.target.value)} placeholder="Mobile number" className="rounded-xl h-10 mt-1" />
             </div>
-            <div>
-              <Label className="text-[10px] font-black uppercase">Person / Department to Meet *</Label>
-              <Input value={whomToMeet} onChange={e => setWhomToMeet(e.target.value)} placeholder="Principal / Staff Name" className="rounded-xl h-10 mt-1" />
+            <div className="space-y-2 p-3 bg-teal-50/50 border border-teal-200/60 rounded-2xl">
+              <div className="flex items-center justify-between">
+                <Label className="text-[10px] font-black uppercase text-teal-900">Whom to Meet (Quick Select from DB)</Label>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setVisitorWhomMeetType('Staff')}
+                    className={`px-2 py-0.5 rounded-lg text-[9px] font-bold ${visitorWhomMeetType === 'Staff' ? 'bg-teal-700 text-white' : 'bg-white text-slate-600 border'}`}
+                  >
+                    Faculty / Staff
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVisitorWhomMeetType('Student')}
+                    className={`px-2 py-0.5 rounded-lg text-[9px] font-bold ${visitorWhomMeetType === 'Student' ? 'bg-teal-700 text-white' : 'bg-white text-slate-600 border'}`}
+                  >
+                    Student
+                  </button>
+                </div>
+              </div>
+              {visitorWhomMeetType === 'Staff' ? (
+                <Select onValueChange={(empId) => {
+                  const emp = employees.find(e => e.id === empId);
+                  if (emp) setWhomToMeet(`${emp.name || emp.firstName || ''} (${emp.designation || 'Staff'})`.trim());
+                }}>
+                  <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="Choose Staff / Faculty..." /></SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-48">
+                    {(employees || []).map(emp => (
+                      <SelectItem key={emp.id} value={emp.id}>{emp.name || emp.firstName} · {emp.designation || 'Staff'}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={visitorClassFilter} onValueChange={setVisitorClassFilter}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="All Classes" /></SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-48">
+                      <SelectItem value="ALL">All Classes</SelectItem>
+                      {availableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Select onValueChange={(stId) => {
+                    const st = students.find(s => s.id === stId);
+                    if (st) setWhomToMeet(`${st.name} (Class ${st.className || st.currentClass} - ${st.section || 'A'})`);
+                  }}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="Choose Student..." /></SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-48">
+                      {(students || [])
+                        .filter(st => visitorClassFilter === 'ALL' || (st.className || st.currentClass || '') === visitorClassFilter)
+                        .slice(0, 100)
+                        .map(st => (
+                          <SelectItem key={st.id} value={st.id}>{st.name} ({st.admissionNo})</SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <Input value={whomToMeet} onChange={e => setWhomToMeet(e.target.value)} placeholder="Or type custom Person / Department..." className="rounded-xl h-9 mt-1 bg-white" />
             </div>
             <div>
               <Label className="text-[10px] font-black uppercase">Purpose of Visit</Label>
@@ -854,14 +923,70 @@ export function ReceptionHub() {
                 </SelectContent>
               </Select>
             </div>
+            {passType === 'Student' && (
+              <div className="space-y-2 p-3 bg-teal-50/50 border border-teal-200/60 rounded-2xl">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-teal-900">Auto-Fill Enrolled Student</Label>
+                  <Badge variant="outline" className="text-[9px] bg-white text-teal-700 border-teal-200">Zero Manual Typing</Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={gatePassClassFilter} onValueChange={setGatePassClassFilter}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="All Classes" /></SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-48">
+                      <SelectItem value="ALL">All Classes</SelectItem>
+                      {availableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Select onValueChange={(studentId) => {
+                    const s = students.find(st => st.id === studentId);
+                    if (s) {
+                      setPassPersonName(s.name);
+                      setPassClassName(`${s.className || s.currentClass || ''} - ${s.section || 'A'}`.trim());
+                    }
+                  }}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="Select Student..." /></SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-56">
+                      {(students || [])
+                        .filter(st => gatePassClassFilter === 'ALL' || (st.className || st.currentClass || '') === gatePassClassFilter)
+                        .slice(0, 100)
+                        .map(st => (
+                          <SelectItem key={st.id} value={st.id}>
+                            {st.name} ({st.admissionNo}) - {st.className || st.currentClass} {st.section}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+
+            {passType === 'Staff' && (
+              <div className="space-y-1 p-3 bg-indigo-50/50 border border-indigo-200/60 rounded-2xl">
+                <Label className="text-[10px] font-black uppercase text-indigo-900">Auto-Fill Faculty / Staff Member</Label>
+                <Select onValueChange={(empId) => {
+                  const emp = employees.find(e => e.id === empId);
+                  if (emp) setPassPersonName(emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim());
+                }}>
+                  <SelectTrigger className="h-9 rounded-xl text-xs bg-white mt-1"><SelectValue placeholder="Select Staff Member..." /></SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-48">
+                    {(employees || []).map(emp => (
+                      <SelectItem key={emp.id} value={emp.id}>
+                        {emp.name || emp.firstName} ({emp.designation || 'Staff'})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div>
               <Label className="text-[10px] font-black uppercase">Person Name *</Label>
-              <Input value={passPersonName} onChange={e => setPassPersonName(e.target.value)} placeholder="Full name" className="rounded-xl h-10 mt-1" />
+              <Input value={passPersonName} onChange={e => setPassPersonName(e.target.value)} placeholder="Full name (auto-filled or manual)" className="rounded-xl h-10 mt-1" />
             </div>
             {passType === 'Student' && (
               <div>
                 <Label className="text-[10px] font-black uppercase">Class &amp; Section</Label>
-                <Input value={passClassName} onChange={e => setPassClassName(e.target.value)} placeholder="e.g. 10th - A" className="rounded-xl h-10 mt-1" />
+                <Input value={passClassName} onChange={e => setPassClassName(e.target.value)} placeholder="e.g. 10th - A (auto-filled)" className="rounded-xl h-10 mt-1" />
               </div>
             )}
             <div>
@@ -884,10 +1009,40 @@ export function ReceptionHub() {
             <DialogDescription className="text-xs">Record incoming enquiry or outgoing institutional call.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs">
+            <div className="space-y-1 p-3 bg-teal-50/50 border border-teal-200/60 rounded-2xl">
+              <Label className="text-[10px] font-black uppercase text-teal-900">Auto-Select Student / Guardian Contact</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Select value={callClassFilter} onValueChange={setCallClassFilter}>
+                  <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="All Classes" /></SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-48">
+                    <SelectItem value="ALL">All Classes</SelectItem>
+                    {availableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select onValueChange={(stId) => {
+                  const s = students.find(st => st.id === stId);
+                  if (s) {
+                    setCallerName(`${s.fatherName || s.name} (P/O ${s.name}, ${s.className || s.currentClass}-${s.section})`);
+                    setCallPhone(s.phoneNumber || s.fatherPhone || '');
+                  }
+                }}>
+                  <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="Select Student / Parent..." /></SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-48">
+                    {(students || [])
+                      .filter(st => callClassFilter === 'ALL' || (st.className || st.currentClass || '') === callClassFilter)
+                      .slice(0, 100)
+                      .map(st => (
+                        <SelectItem key={st.id} value={st.id}>{st.name} ({st.admissionNo})</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-[10px] font-black uppercase">Caller / Contact Name *</Label>
-                <Input value={callerName} onChange={e => setCallerName(e.target.value)} placeholder="Name" className="rounded-xl h-10 mt-1" />
+                <Input value={callerName} onChange={e => setCallerName(e.target.value)} placeholder="Name (auto-filled or manual)" className="rounded-xl h-10 mt-1" />
               </div>
               <div>
                 <Label className="text-[10px] font-black uppercase">Call Type</Label>
@@ -928,9 +1083,39 @@ export function ReceptionHub() {
             <DialogDescription className="text-xs">Log visitor or parent issue for institutional follow-up.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs">
+            <div className="space-y-1 p-3 bg-teal-50/50 border border-teal-200/60 rounded-2xl">
+              <Label className="text-[10px] font-black uppercase text-teal-900">Auto-Select Student / Guardian</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Select value={complaintClassFilter} onValueChange={setComplaintClassFilter}>
+                  <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="All Classes" /></SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-48">
+                    <SelectItem value="ALL">All Classes</SelectItem>
+                    {availableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select onValueChange={(stId) => {
+                  const s = students.find(st => st.id === stId);
+                  if (s) {
+                    setCompName(`${s.fatherName || s.name} (Parent of ${s.name}, ${s.className || s.currentClass} - ${s.section})`);
+                    setCompPhone(s.phoneNumber || s.fatherPhone || '');
+                  }
+                }}>
+                  <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="Select Student / Parent..." /></SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-48">
+                    {(students || [])
+                      .filter(st => complaintClassFilter === 'ALL' || (st.className || st.currentClass || '') === complaintClassFilter)
+                      .slice(0, 100)
+                      .map(st => (
+                        <SelectItem key={st.id} value={st.id}>{st.name} ({st.admissionNo})</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <div>
               <Label className="text-[10px] font-black uppercase">Complainant Name *</Label>
-              <Input value={compName} onChange={e => setCompName(e.target.value)} placeholder="Name" className="rounded-xl h-10 mt-1" />
+              <Input value={compName} onChange={e => setCompName(e.target.value)} placeholder="Name (auto-filled or manual)" className="rounded-xl h-10 mt-1" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

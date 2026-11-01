@@ -528,8 +528,9 @@ export default function AccountsReportsPage() {
 
         const payload: UniversalReportPayload = {
           metadata: {
-            title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
+            title: 'TRIAL BALANCE',
             reportTemplateId: 'accounting_trial_balance',
+            isTallyLayout: true,
             subtitle: `Institutional General Ledger Balance Summary | ${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -588,8 +589,9 @@ export default function AccountsReportsPage() {
 
         const payload: UniversalReportPayload = {
           metadata: {
-            title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
+            title: 'BALANCE SHEET',
             reportTemplateId: 'accounting_balance_sheet',
+            isTallyLayout: true,
             subtitle: `Statement of Financial Position | As of ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -637,8 +639,9 @@ export default function AccountsReportsPage() {
 
         const payload: UniversalReportPayload = {
           metadata: {
-            title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            title: `LEDGER: ${selectedAccount.name.toUpperCase()}`,
             reportTemplateId: 'accounting_general_ledger',
+            isTallyLayout: true,
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,
@@ -688,12 +691,11 @@ export default function AccountsReportsPage() {
     try {
       if (activeTab === 'trial-balance') {
         const columns: ReportColumn[] = [
-          { id: 'code', header: 'Code', align: 'center', width: 14 },
-          { id: 'name', header: 'Account Head Name', align: 'left', width: 45 },
-          { id: 'category', header: 'Category', align: 'left', width: 20 },
-          { id: 'subCategory', header: 'Sub-Category / Group', align: 'left', width: 28 },
-          { id: 'debit', header: 'Debit Balance (INR)', align: 'right', type: 'currency', width: 25 },
-          { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency', width: 25 },
+          { id: 'code', header: 'Code', align: 'center', width: 12 },
+          { id: 'name', header: 'Particulars', align: 'left', width: 45 },
+          { id: 'subCategory', header: 'Group Head', align: 'left', width: 26 },
+          { id: 'debit', header: 'Debit (Rs.)', align: 'right', type: 'currency', width: 25 },
+          { id: 'credit', header: 'Credit (Rs.)', align: 'right', type: 'currency', width: 25 },
         ];
 
         const rows = filteredTrialBalanceRows.map(r => ({
@@ -709,8 +711,9 @@ export default function AccountsReportsPage() {
 
         const payload: UniversalReportPayload = {
           metadata: {
-            title: 'TRIAL BALANCE (ਕੱਚਾ ਚਿੱਠਾ)',
+            title: 'TRIAL BALANCE',
             reportTemplateId: 'accounting_trial_balance',
+            isTallyLayout: true,
             subtitle: `Institutional General Ledger Balance Summary | ${reportPeriod.startDate} to ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -769,8 +772,9 @@ export default function AccountsReportsPage() {
 
         const payload: UniversalReportPayload = {
           metadata: {
-            title: 'BALANCE SHEET (ਬੈਲੇਂਸ ਸ਼ੀਟ)',
+            title: 'BALANCE SHEET',
             reportTemplateId: 'accounting_balance_sheet',
+            isTallyLayout: true,
             subtitle: `Statement of Financial Position | As of ${reportPeriod.endDate}`,
             category: 'Financial Accounting & Audit',
             branchName: resolvedBranchName,
@@ -818,8 +822,9 @@ export default function AccountsReportsPage() {
 
         const payload: UniversalReportPayload = {
           metadata: {
-            title: `GENERAL LEDGER: ${selectedAccount.name.toUpperCase()}`,
+            title: `LEDGER: ${selectedAccount.name.toUpperCase()}`,
             reportTemplateId: 'accounting_general_ledger',
+            isTallyLayout: true,
             subtitle: `Account Code: ${selectedAccount.code} | Category: ${selectedAccount.category} / ${selectedAccount.subCategory || 'General'}`,
             category: 'Account Ledger Statement',
             branchName: resolvedBranchName,

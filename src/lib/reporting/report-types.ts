@@ -46,9 +46,12 @@ export interface ReportMetadata {
   kpis?: ReportKpi[];
   signatories?: ReportSignatory[];
   watermarkText?: string;
+  isTallyLayout?: boolean;
   /** Branch-scoped School Customization settings applied by the shared export pipeline. */
   pdfCustomization?: {
     paperSize?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal';
+    isTallyLayout?: boolean;
+    useTallyFormat?: boolean;
     marginTop?: number; marginBottom?: number; marginLeft?: number; marginRight?: number;
     showHeader?: boolean; showFooter?: boolean; showPageNumber?: boolean;
     pageNumberFormat?: 'Page X of Y' | 'X / Y' | 'Page X';

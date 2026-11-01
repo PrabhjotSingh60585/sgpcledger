@@ -56,7 +56,7 @@ import { GeneratedIdCard } from '@/lib/types';
 import { AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
 
 export function IdCardsHub() {
-  const { currentUser, currentUserProfile, branches, students, employees } = useData();
+  const { currentUser, currentUserProfile, branches, students = [], employees = [], classFees = [] } = useData();
   const { toast } = useToast();
   const auth = useAuth();
 

@@ -38,7 +38,7 @@ import type { LibraryBook, BookCategory, BookIssueRecord } from '@/lib/types';
 
 export function LibraryHub() {
   const db = useFirestore();
-  const { currentBranchId, currentUserProfile, currentUserRole, selectedUserIdForAdmin, students, employees } = useData();
+  const { currentBranchId, currentUserProfile, currentUserRole, selectedUserIdForAdmin, students = [], employees = [], classFees = [] } = useData();
   const { toast } = useToast();
 
   const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'main_branch';
@@ -54,6 +54,16 @@ export function LibraryHub() {
   // Search & Filters
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedCatFilter, setSelectedCatFilter] = React.useState('all');
+
+  // Borrower Selection States & Class Integration
+  const [borrowerClassFilter, setBorrowerClassFilter] = React.useState('ALL');
+  const [borrowerSearchQuery, setBorrowerSearchQuery] = React.useState('');
+
+  const libraryAvailableClasses = React.useMemo(() => {
+    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
+    const fromStudents = (students || []).map(s => s.className || s.currentClass || '').filter(Boolean);
+    return Array.from(new Set([...list, ...fromStudents])).sort();
+  }, [classFees, students]);
 
   // Dialog States
   const [isAddBookOpen, setIsAddBookOpen] = React.useState(false);
@@ -685,22 +695,77 @@ export function LibraryHub() {
                 <Input type="number" min={1} value={dueDateDays} onChange={e => setDueDateDays(Number(e.target.value))} className="rounded-xl h-10 mt-1" />
               </div>
             </div>
-            <div>
-              <Label className="text-[10px] font-black uppercase">Select {borrowerType} *</Label>
+            <div className="space-y-2 p-3 bg-amber-50/50 border border-amber-200/60 rounded-2xl">
+              <div className="flex items-center justify-between">
+                <Label className="text-[10px] font-black uppercase text-amber-900">
+                  {borrowerType === 'Student' ? 'Student & Class Registry Auto-Fill' : 'Staff Database Selection'}
+                </Label>
+                <Badge variant="outline" className="text-[9px] bg-white text-amber-800 border-amber-300">
+                  {borrowerType === 'Student' ? `${students.length} Enrolled` : `${employees.length} Staff`}
+                </Badge>
+              </div>
+
+              {borrowerType === 'Student' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={borrowerClassFilter} onValueChange={setBorrowerClassFilter}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="All Classes" /></SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-48">
+                      <SelectItem value="ALL">All Classes & Sections</SelectItem>
+                      {libraryAvailableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    placeholder="Filter by name / adm..."
+                    value={borrowerSearchQuery}
+                    onChange={e => setBorrowerSearchQuery(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white"
+                  />
+                </div>
+              )}
+
               <Select value={borrowerId} onValueChange={setBorrowerId}>
-                <SelectTrigger className="rounded-xl h-10 mt-1"><SelectValue placeholder={`Select ${borrowerType}`} /></SelectTrigger>
+                <SelectTrigger className="rounded-xl h-10 bg-white"><SelectValue placeholder={`Choose ${borrowerType}...`} /></SelectTrigger>
                 <SelectContent className="rounded-xl max-h-56">
                   {borrowerType === 'Student' ? (
-                    (students || []).slice(0, 100).map(s => (
-                      <SelectItem key={s.id} value={s.id}>{s.name} · Adm: {s.admissionNo}</SelectItem>
-                    ))
+                    (students || [])
+                      .filter(s => borrowerClassFilter === 'ALL' || (s.className || s.currentClass || '') === borrowerClassFilter)
+                      .filter(s => {
+                        if (!borrowerSearchQuery.trim()) return true;
+                        const q = borrowerSearchQuery.toLowerCase();
+                        return (s.name || '').toLowerCase().includes(q) || (s.admissionNo || '').toLowerCase().includes(q);
+                      })
+                      .slice(0, 150)
+                      .map(s => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name} (Adm: {s.admissionNo}) · Class: {s.className || s.currentClass || 'N/A'} - {s.section || 'A'}
+                        </SelectItem>
+                      ))
                   ) : (
-                    (employees || []).slice(0, 100).map(e => (
-                      <SelectItem key={e.id} value={e.id}>{e.name} · {e.designation}</SelectItem>
-                    ))
+                    (employees || [])
+                      .slice(0, 150)
+                      .map(e => (
+                        <SelectItem key={e.id} value={e.id}>{e.name || e.firstName} · {e.designation || 'Staff'}</SelectItem>
+                      ))
                   )}
                 </SelectContent>
               </Select>
+
+              {borrowerId && borrowerType === 'Student' && (() => {
+                const sel = (students || []).find(s => s.id === borrowerId);
+                if (!sel) return null;
+                return (
+                  <div className="mt-2 p-2.5 rounded-xl bg-white border border-amber-200/80 text-[11px] space-y-1">
+                    <div className="flex justify-between font-bold text-slate-800">
+                      <span>{sel.name}</span>
+                      <span className="font-mono text-amber-700">Adm #{sel.admissionNo}</span>
+                    </div>
+                    <div className="text-slate-500 flex justify-between text-[10px]">
+                      <span>Class: <strong>{sel.className || sel.currentClass} - {sel.section}</strong></span>
+                      <span>Phone: <strong>{sel.phoneNumber || 'Not Listed'}</strong></span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
           <DialogFooter>
