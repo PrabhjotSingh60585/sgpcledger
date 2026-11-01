@@ -78,7 +78,7 @@ export function StaffDocumentsClient() {
   const [rosterFilter, setRosterFilter] = React.useState<'all' | 'needs-documents' | 'has-pending' | 'verified'>('all');
 
   const isAdmin = currentUserRole === 'admin';
-  const isBranch = currentUserRole === 'branch';
+  const isBranch = currentUserRole === 'branch' || (currentUserRole as string) === 'principal' || String(currentUserProfile?.role || '').toLowerCase() === 'branch';
   const canVerify =
     isAdmin ||
     isBranch ||
@@ -388,13 +388,15 @@ export function StaffDocumentsClient() {
               </TabsTrigger>
             )}
 
-            <TabsTrigger
-              value="my-dossier"
-              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
-            >
-              <User className="h-3.5 w-3.5 text-emerald-500" />
-              <span>My Submissions ({myDocs.length})</span>
-            </TabsTrigger>
+            {!isBranch && (
+              <TabsTrigger
+                value="my-dossier"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
+              >
+                <User className="h-3.5 w-3.5 text-emerald-500" />
+                <span>My Submissions ({myDocs.length})</span>
+              </TabsTrigger>
+            )}
 
             {canVerify && (
               <TabsTrigger

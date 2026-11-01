@@ -377,7 +377,7 @@ export function AddStudentDialog({
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden text-slate-900">
-            <Tabs defaultValue="basic" className="flex-1 flex flex-col overflow-hidden">
+            <Tabs defaultValue="identity_academic" className="flex-1 flex flex-col overflow-hidden">
               <div className="px-10 bg-orange-500/5 shrink-0">
                 <TabsList className="bg-transparent h-auto p-0 gap-2 overflow-x-auto no-scrollbar justify-start border-b border-orange-500/10">
                   {[{ id: 'basic', label: 'Identity', icon: Info }, { id: 'academic', label: 'Academia', icon: BookOpen }, { id: 'udise', label: 'UDISE+', icon: FileText }, { id: 'parents', label: 'Guardians', icon: Users }, { id: 'transport', label: 'Logistics', icon: BusFront }, { id: 'medical', label: 'Medical', icon: HeartPulse }, { id: 'docs', label: 'Archive', icon: FileText }, { id: 'account', label: 'Bank', icon: Landmark }, { id: 'portal', label: 'User ID / Login', icon: Lock }].map(tab => (
@@ -391,8 +391,13 @@ export function AddStudentDialog({
               <div className="flex-1 overflow-hidden relative">
                 <ScrollArea className="h-full">
                   <div className="p-10 pt-8">
-                    <TabsContent value="basic" className="m-0 space-y-8 animate-in fade-in duration-300">
-                      <div className="flex flex-col lg:flex-row gap-12">
+                    {/* UNIFIED TAB 1: STUDENT IDENTITY & ACADEMIC REGISTRATION */}
+                    <TabsContent value="identity_academic" className="m-0 space-y-8 animate-in fade-in duration-300">
+                      <div className="space-y-3 pb-2">
+                        <div className="flex items-center gap-2 text-orange-600 font-black uppercase tracking-wider text-xs">
+                          <Info className="h-4 w-4" /> Student Personal Identity & Residential Address
+                        </div>
+                        <div className="flex flex-col lg:flex-row gap-12">
                         <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-6">
                           <FormField control={form.control} name="name" render={({ field }) => (
                             <FormItem className="md:col-span-2">
@@ -490,10 +495,13 @@ export function AddStudentDialog({
                           </Button>
                         </div>
                       </div>
-                    </TabsContent>
+                      </div>
 
-                    <TabsContent value="academic" className="m-0 space-y-8 animate-in fade-in duration-300">
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                      <div className="pt-8 border-t border-slate-200/80 space-y-4">
+                        <div className="flex items-center gap-2 text-orange-600 font-black uppercase tracking-wider text-xs">
+                          <BookOpen className="h-4 w-4" /> Academic Registration & Class Scope
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
                           <FormField control={form.control} name="academicYear" render={({ field }) => (
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fiscal Session*</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
@@ -519,57 +527,15 @@ export function AddStudentDialog({
                                 </RadioGroup></FormControl><FormMessage /></FormItem>
                           )} />
                       </div>
+                      </div>
                     </TabsContent>
 
-<TabsContent value="udise" className="m-0 space-y-6 animate-in fade-in duration-300">
-                      <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
-                        <strong>UDISE+ Student Information</strong>
-                        <p className="mt-1">Enter details from verified school records and the applicable UDISE+ data capture format. Conditional fields are only relevant when the related answer applies. Do not guess or fabricate values. Aadhaar-related details should be handled only by authorised staff.</p>
-                      </div>
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <label key="udiseStudentNationalCode" className="flex flex-col gap-2 text-sm font-medium"><span>UDISE+/PEN student national code</span><Input {...form.register('udiseStudentNationalCode')} className="h-11" /></label>
-                        <label key="udiseNameAsPerAadhaar" className="flex flex-col gap-2 text-sm font-medium"><span>Student name as per Aadhaar</span><Input {...form.register('udiseNameAsPerAadhaar')} className="h-11" /></label>
-                        <label key="guardianName" className="flex flex-col gap-2 text-sm font-medium"><span>Guardian name</span><Input {...form.register('guardianName')} className="h-11" /></label>
-                        <label key="alternateMobile" className="flex flex-col gap-2 text-sm font-medium"><span>Alternate parent/guardian mobile</span><Input {...form.register('alternateMobile')} className="h-11" /></label>
-                        <label key="udiseSocialCategory" className="flex flex-col gap-2 text-sm font-medium"><span>Social category (General / SC / ST / OBC)</span><Input {...form.register('udiseSocialCategory')} className="h-11" /></label>
-                        <label key="udiseMinorityGroup" className="flex flex-col gap-2 text-sm font-medium"><span>Minority group (Muslim / Christian / Sikh / Buddhist / Parsi / Jain / Not applicable)</span><Input {...form.register('udiseMinorityGroup')} className="h-11" /></label>
-                        <label key="bplBeneficiary" className="flex flex-col gap-2 text-sm font-medium"><span>BPL beneficiary (Yes / No)</span><Input {...form.register('bplBeneficiary')} className="h-11" /></label>
-                        <label key="aayBeneficiary" className="flex flex-col gap-2 text-sm font-medium"><span>Antyodaya Anna Yojana (AAY) beneficiary (Yes / No)</span><Input {...form.register('aayBeneficiary')} className="h-11" /></label>
-                        <label key="ewsDisadvantagedGroup" className="flex flex-col gap-2 text-sm font-medium"><span>EWS / disadvantaged group (Yes / No)</span><Input {...form.register('ewsDisadvantagedGroup')} className="h-11" /></label>
-                        <label key="cwsn" className="flex flex-col gap-2 text-sm font-medium"><span>Child with special needs (CWSN) (Yes / No)</span><Input {...form.register('cwsn')} className="h-11" /></label>
-                        <label key="cwsnImpairmentType" className="flex flex-col gap-2 text-sm font-medium"><span>CWSN impairment type/code</span><Input {...form.register('cwsnImpairmentType')} className="h-11" /></label>
-                        <label key="disabilityCertificate" className="flex flex-col gap-2 text-sm font-medium"><span>Disability certificate available (Yes / No)</span><Input {...form.register('disabilityCertificate')} className="h-11" /></label>
-                        <label key="disabilityPercentage" className="flex flex-col gap-2 text-sm font-medium"><span>Disability percentage</span><Input {...form.register('disabilityPercentage')} className="h-11" /></label>
-                        <label key="indianNational" className="flex flex-col gap-2 text-sm font-medium"><span>Indian national (Yes / No)</span><Input {...form.register('indianNational')} className="h-11" /></label>
-                        <label key="outOfSchoolChild" className="flex flex-col gap-2 text-sm font-medium"><span>Identified as out-of-school child (Yes / No)</span><Input {...form.register('outOfSchoolChild')} className="h-11" /></label>
-                        <label key="mainstreamingYear" className="flex flex-col gap-2 text-sm font-medium"><span>Mainstreamed (current academic year / earlier year)</span><Input {...form.register('mainstreamingYear')} className="h-11" /></label>
-                        <label key="udiseBloodGroup" className="flex flex-col gap-2 text-sm font-medium"><span>Blood group for UDISE+</span><Input {...form.register('udiseBloodGroup')} className="h-11" /></label>
-                        <label key="previousClassResult" className="flex flex-col gap-2 text-sm font-medium"><span>Previous class result/status</span><Input {...form.register('previousClassResult')} className="h-11" /></label>
-                        <label key="previousClassName" className="flex flex-col gap-2 text-sm font-medium"><span>Previous academic year class</span><Input {...form.register('previousClassName')} className="h-11" /></label>
-                        <label key="previousClassMarksPercentage" className="flex flex-col gap-2 text-sm font-medium"><span>Previous class marks percentage</span><Input {...form.register('previousClassMarksPercentage')} className="h-11" /></label>
-                        <label key="previousYearAttendanceDays" className="flex flex-col gap-2 text-sm font-medium"><span>Days attended in previous academic year</span><Input {...form.register('previousYearAttendanceDays')} className="h-11" /></label>
-                        <label key="rteAdmission" className="flex flex-col gap-2 text-sm font-medium"><span>Admitted under RTE Section 12(1)(c) (Yes / No)</span><Input {...form.register('rteAdmission')} className="h-11" /></label>
-                        <label key="rteReimbursementAmount" className="flex flex-col gap-2 text-sm font-medium"><span>RTE reimbursement amount (if applicable)</span><Input {...form.register('rteReimbursementAmount')} className="h-11" /></label>
-                        <label key="scholarshipReceived" className="flex flex-col gap-2 text-sm font-medium"><span>Scholarship received (Yes / No / Not applicable)</span><Input {...form.register('scholarshipReceived')} className="h-11" /></label>
-                        <label key="freeTextbook" className="flex flex-col gap-2 text-sm font-medium"><span>Free textbook provided (Yes / No / Not applicable)</span><Input {...form.register('freeTextbook')} className="h-11" /></label>
-                        <label key="freeUniform" className="flex flex-col gap-2 text-sm font-medium"><span>Free uniform provided (Yes / No / Not applicable)</span><Input {...form.register('freeUniform')} className="h-11" /></label>
-                        <label key="freeTransport" className="flex flex-col gap-2 text-sm font-medium"><span>Free transport provided (Yes / No / Not applicable)</span><Input {...form.register('freeTransport')} className="h-11" /></label>
-                        <label key="freeBicycle" className="flex flex-col gap-2 text-sm font-medium"><span>Free bicycle provided (Yes / No / Not applicable)</span><Input {...form.register('freeBicycle')} className="h-11" /></label>
-                        <label key="freeHostel" className="flex flex-col gap-2 text-sm font-medium"><span>Free hostel provided (Yes / No / Not applicable)</span><Input {...form.register('freeHostel')} className="h-11" /></label>
-                        <label key="freeEscort" className="flex flex-col gap-2 text-sm font-medium"><span>Escort facility provided (Yes / No / Not applicable)</span><Input {...form.register('freeEscort')} className="h-11" /></label>
-                        <label key="freeDevice" className="flex flex-col gap-2 text-sm font-medium"><span>Mobile / tablet / computer provided (Yes / No / Not applicable)</span><Input {...form.register('freeDevice')} className="h-11" /></label>
-                        <label key="cwsnFacilities" className="flex flex-col gap-2 text-sm font-medium"><span>CWSN support facilities provided (if applicable)</span><Input {...form.register('cwsnFacilities')} className="h-11" /></label>
-                        <label key="screenedSpecificLearningDisability" className="flex flex-col gap-2 text-sm font-medium"><span>Screened for specific learning disability (Yes / No)</span><Input {...form.register('screenedSpecificLearningDisability')} className="h-11" /></label>
-                        <label key="specificLearningDisabilityType" className="flex flex-col gap-2 text-sm font-medium"><span>Specific learning disability type (if applicable)</span><Input {...form.register('specificLearningDisabilityType')} className="h-11" /></label>
-                        <label key="screenedAutismSpectrumDisorder" className="flex flex-col gap-2 text-sm font-medium"><span>Screened for autism spectrum disorder (Yes / No)</span><Input {...form.register('screenedAutismSpectrumDisorder')} className="h-11" /></label>
-                        <label key="vocationalSubject" className="flex flex-col gap-2 text-sm font-medium"><span>Vocational subject (where applicable)</span><Input {...form.register('vocationalSubject')} className="h-11" /></label>
-                        <label key="udiseMediumOfInstruction" className="flex flex-col gap-2 text-sm font-medium"><span>Medium of instruction</span><Input {...form.register('udiseMediumOfInstruction')} className="h-11" /></label>
-                        <label key="udiseAdmissionDateCurrentClass" className="flex flex-col gap-2 text-sm font-medium"><span>Admission date in present class</span><Input {...form.register('udiseAdmissionDateCurrentClass')} className="h-11" /></label>
-                        <label key="udisePreviousSchoolName" className="flex flex-col gap-2 text-sm font-medium"><span>Previous school name</span><Input {...form.register('udisePreviousSchoolName')} className="h-11" /></label>
-                        <label key="udisePreviousSchoolCode" className="flex flex-col gap-2 text-sm font-medium"><span>Previous school UDISE code (if known)</span><Input {...form.register('udisePreviousSchoolCode')} className="h-11" /></label>
-                      </div>
-                    </TabsContent>
-                                        <TabsContent value="parents" className="m-0 space-y-8 animate-in fade-in duration-300">
+                    {/* UNIFIED TAB 2: GUARDIANS & TRANSPORT LOGISTICS */}
+                    <TabsContent value="family_logistics" className="m-0 space-y-8 animate-in fade-in duration-300">
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2 text-orange-600 font-black uppercase tracking-wider text-xs">
+                          <Users className="h-4 w-4" /> Parents & Legal Guardians Information
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <FormField control={form.control} name="fatherName" render={({ field }) => (
                                 <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Father's Name*</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
@@ -578,9 +544,12 @@ export function AddStudentDialog({
                                 <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Mother's Name</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                             )} />
                         </div>
-                    </TabsContent>
+                      </div>
 
-                    <TabsContent value="transport" className="m-0 space-y-6 animate-in fade-in duration-300">
+                      <div className="pt-8 border-t border-slate-200/80 space-y-4">
+                        <div className="flex items-center gap-2 text-blue-600 font-black uppercase tracking-wider text-xs">
+                          <BusFront className="h-4 w-4" /> Daily Fleet Transportation & Private Van Staff (VSM)
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField control={form.control} name="transportRoute" render={({ field }) => (
                                 <FormItem>
@@ -673,9 +642,67 @@ export function AddStudentDialog({
                                 <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Driver Phone / Contact</FormLabel><FormControl><Input {...field} placeholder="Driver mobile" className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                             )} />
                         </div>
+                      </div>
                     </TabsContent>
 
-                    <TabsContent value="medical" className="m-0 space-y-8 animate-in fade-in duration-300">
+                    {/* UNIFIED TAB 3: UDISE+, MEDICAL, ARCHIVE, BANK & PORTAL ACCESS */}
+                    <TabsContent value="compliance_bank" className="m-0 space-y-8 animate-in fade-in duration-300">
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2 text-sky-700 font-black uppercase tracking-wider text-xs">
+                          <FileText className="h-4 w-4" /> UDISE+ National Student Data Capture & Verification
+                        </div>
+                        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+                        <strong>UDISE+ Student Information</strong>
+                        <p className="mt-1">Enter details from verified school records and the applicable UDISE+ data capture format. Conditional fields are only relevant when the related answer applies. Do not guess or fabricate values. Aadhaar-related details should be handled only by authorised staff.</p>
+                      </div>
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <label key="udiseStudentNationalCode" className="flex flex-col gap-2 text-sm font-medium"><span>UDISE+/PEN student national code</span><Input {...form.register('udiseStudentNationalCode')} className="h-11" /></label>
+                        <label key="udiseNameAsPerAadhaar" className="flex flex-col gap-2 text-sm font-medium"><span>Student name as per Aadhaar</span><Input {...form.register('udiseNameAsPerAadhaar')} className="h-11" /></label>
+                        <label key="guardianName" className="flex flex-col gap-2 text-sm font-medium"><span>Guardian name</span><Input {...form.register('guardianName')} className="h-11" /></label>
+                        <label key="alternateMobile" className="flex flex-col gap-2 text-sm font-medium"><span>Alternate parent/guardian mobile</span><Input {...form.register('alternateMobile')} className="h-11" /></label>
+                        <label key="udiseSocialCategory" className="flex flex-col gap-2 text-sm font-medium"><span>Social category (General / SC / ST / OBC)</span><Input {...form.register('udiseSocialCategory')} className="h-11" /></label>
+                        <label key="udiseMinorityGroup" className="flex flex-col gap-2 text-sm font-medium"><span>Minority group (Muslim / Christian / Sikh / Buddhist / Parsi / Jain / Not applicable)</span><Input {...form.register('udiseMinorityGroup')} className="h-11" /></label>
+                        <label key="bplBeneficiary" className="flex flex-col gap-2 text-sm font-medium"><span>BPL beneficiary (Yes / No)</span><Input {...form.register('bplBeneficiary')} className="h-11" /></label>
+                        <label key="aayBeneficiary" className="flex flex-col gap-2 text-sm font-medium"><span>Antyodaya Anna Yojana (AAY) beneficiary (Yes / No)</span><Input {...form.register('aayBeneficiary')} className="h-11" /></label>
+                        <label key="ewsDisadvantagedGroup" className="flex flex-col gap-2 text-sm font-medium"><span>EWS / disadvantaged group (Yes / No)</span><Input {...form.register('ewsDisadvantagedGroup')} className="h-11" /></label>
+                        <label key="cwsn" className="flex flex-col gap-2 text-sm font-medium"><span>Child with special needs (CWSN) (Yes / No)</span><Input {...form.register('cwsn')} className="h-11" /></label>
+                        <label key="cwsnImpairmentType" className="flex flex-col gap-2 text-sm font-medium"><span>CWSN impairment type/code</span><Input {...form.register('cwsnImpairmentType')} className="h-11" /></label>
+                        <label key="disabilityCertificate" className="flex flex-col gap-2 text-sm font-medium"><span>Disability certificate available (Yes / No)</span><Input {...form.register('disabilityCertificate')} className="h-11" /></label>
+                        <label key="disabilityPercentage" className="flex flex-col gap-2 text-sm font-medium"><span>Disability percentage</span><Input {...form.register('disabilityPercentage')} className="h-11" /></label>
+                        <label key="indianNational" className="flex flex-col gap-2 text-sm font-medium"><span>Indian national (Yes / No)</span><Input {...form.register('indianNational')} className="h-11" /></label>
+                        <label key="outOfSchoolChild" className="flex flex-col gap-2 text-sm font-medium"><span>Identified as out-of-school child (Yes / No)</span><Input {...form.register('outOfSchoolChild')} className="h-11" /></label>
+                        <label key="mainstreamingYear" className="flex flex-col gap-2 text-sm font-medium"><span>Mainstreamed (current academic year / earlier year)</span><Input {...form.register('mainstreamingYear')} className="h-11" /></label>
+                        <label key="udiseBloodGroup" className="flex flex-col gap-2 text-sm font-medium"><span>Blood group for UDISE+</span><Input {...form.register('udiseBloodGroup')} className="h-11" /></label>
+                        <label key="previousClassResult" className="flex flex-col gap-2 text-sm font-medium"><span>Previous class result/status</span><Input {...form.register('previousClassResult')} className="h-11" /></label>
+                        <label key="previousClassName" className="flex flex-col gap-2 text-sm font-medium"><span>Previous academic year class</span><Input {...form.register('previousClassName')} className="h-11" /></label>
+                        <label key="previousClassMarksPercentage" className="flex flex-col gap-2 text-sm font-medium"><span>Previous class marks percentage</span><Input {...form.register('previousClassMarksPercentage')} className="h-11" /></label>
+                        <label key="previousYearAttendanceDays" className="flex flex-col gap-2 text-sm font-medium"><span>Days attended in previous academic year</span><Input {...form.register('previousYearAttendanceDays')} className="h-11" /></label>
+                        <label key="rteAdmission" className="flex flex-col gap-2 text-sm font-medium"><span>Admitted under RTE Section 12(1)(c) (Yes / No)</span><Input {...form.register('rteAdmission')} className="h-11" /></label>
+                        <label key="rteReimbursementAmount" className="flex flex-col gap-2 text-sm font-medium"><span>RTE reimbursement amount (if applicable)</span><Input {...form.register('rteReimbursementAmount')} className="h-11" /></label>
+                        <label key="scholarshipReceived" className="flex flex-col gap-2 text-sm font-medium"><span>Scholarship received (Yes / No / Not applicable)</span><Input {...form.register('scholarshipReceived')} className="h-11" /></label>
+                        <label key="freeTextbook" className="flex flex-col gap-2 text-sm font-medium"><span>Free textbook provided (Yes / No / Not applicable)</span><Input {...form.register('freeTextbook')} className="h-11" /></label>
+                        <label key="freeUniform" className="flex flex-col gap-2 text-sm font-medium"><span>Free uniform provided (Yes / No / Not applicable)</span><Input {...form.register('freeUniform')} className="h-11" /></label>
+                        <label key="freeTransport" className="flex flex-col gap-2 text-sm font-medium"><span>Free transport provided (Yes / No / Not applicable)</span><Input {...form.register('freeTransport')} className="h-11" /></label>
+                        <label key="freeBicycle" className="flex flex-col gap-2 text-sm font-medium"><span>Free bicycle provided (Yes / No / Not applicable)</span><Input {...form.register('freeBicycle')} className="h-11" /></label>
+                        <label key="freeHostel" className="flex flex-col gap-2 text-sm font-medium"><span>Free hostel provided (Yes / No / Not applicable)</span><Input {...form.register('freeHostel')} className="h-11" /></label>
+                        <label key="freeEscort" className="flex flex-col gap-2 text-sm font-medium"><span>Escort facility provided (Yes / No / Not applicable)</span><Input {...form.register('freeEscort')} className="h-11" /></label>
+                        <label key="freeDevice" className="flex flex-col gap-2 text-sm font-medium"><span>Mobile / tablet / computer provided (Yes / No / Not applicable)</span><Input {...form.register('freeDevice')} className="h-11" /></label>
+                        <label key="cwsnFacilities" className="flex flex-col gap-2 text-sm font-medium"><span>CWSN support facilities provided (if applicable)</span><Input {...form.register('cwsnFacilities')} className="h-11" /></label>
+                        <label key="screenedSpecificLearningDisability" className="flex flex-col gap-2 text-sm font-medium"><span>Screened for specific learning disability (Yes / No)</span><Input {...form.register('screenedSpecificLearningDisability')} className="h-11" /></label>
+                        <label key="specificLearningDisabilityType" className="flex flex-col gap-2 text-sm font-medium"><span>Specific learning disability type (if applicable)</span><Input {...form.register('specificLearningDisabilityType')} className="h-11" /></label>
+                        <label key="screenedAutismSpectrumDisorder" className="flex flex-col gap-2 text-sm font-medium"><span>Screened for autism spectrum disorder (Yes / No)</span><Input {...form.register('screenedAutismSpectrumDisorder')} className="h-11" /></label>
+                        <label key="vocationalSubject" className="flex flex-col gap-2 text-sm font-medium"><span>Vocational subject (where applicable)</span><Input {...form.register('vocationalSubject')} className="h-11" /></label>
+                        <label key="udiseMediumOfInstruction" className="flex flex-col gap-2 text-sm font-medium"><span>Medium of instruction</span><Input {...form.register('udiseMediumOfInstruction')} className="h-11" /></label>
+                        <label key="udiseAdmissionDateCurrentClass" className="flex flex-col gap-2 text-sm font-medium"><span>Admission date in present class</span><Input {...form.register('udiseAdmissionDateCurrentClass')} className="h-11" /></label>
+                        <label key="udisePreviousSchoolName" className="flex flex-col gap-2 text-sm font-medium"><span>Previous school name</span><Input {...form.register('udisePreviousSchoolName')} className="h-11" /></label>
+                        <label key="udisePreviousSchoolCode" className="flex flex-col gap-2 text-sm font-medium"><span>Previous school UDISE code (if known)</span><Input {...form.register('udisePreviousSchoolCode')} className="h-11" /></label>
+                      </div>
+                      </div>
+
+                      <div className="pt-8 border-t border-slate-200/80 space-y-4">
+                        <div className="flex items-center gap-2 text-rose-600 font-black uppercase tracking-wider text-xs">
+                          <HeartPulse className="h-4 w-4" /> Health, Blood Group & Medical History
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                             <FormField control={form.control} name="bloodGroup" render={({ field }) => (
                                 <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Blood Group</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
@@ -687,10 +714,13 @@ export function AddStudentDialog({
                                 <FormItem className="md:col-span-3"><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Significant Medical History</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                             )} />
                         </div>
-                    </TabsContent>
+                      </div>
 
-                    <TabsContent value="docs" className="m-0 space-y-8 animate-in fade-in duration-300">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div className="pt-8 border-t border-slate-200/80 space-y-4">
+                        <div className="flex items-center gap-2 text-indigo-600 font-black uppercase tracking-wider text-xs">
+                          <FileText className="h-4 w-4" /> National Identity Credentials (Aadhaar & Passport)
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                           <FormField control={form.control} name="aadharNumber" render={({ field }) => (
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">National ID (Aadhar)*</FormLabel><FormControl><Input {...field} placeholder="12-digit number" className="h-12 rounded-2xl bg-muted/50 border-none font-black tracking-[0.3em] shadow-inner" /></FormControl></FormItem>
                           )} />
@@ -698,10 +728,13 @@ export function AddStudentDialog({
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Passport No.</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-black tracking-widest shadow-inner" /></FormControl></FormItem>
                           )} />
                       </div>
-                    </TabsContent>
+                      </div>
 
-                    <TabsContent value="account" className="m-0 space-y-8 animate-in fade-in duration-300">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                      <div className="pt-8 border-t border-slate-200/80 space-y-4">
+                        <div className="flex items-center gap-2 text-emerald-700 font-black uppercase tracking-wider text-xs">
+                          <Landmark className="h-4 w-4" /> Institutional Bank Account for Fee Remittance
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                           <FormField control={form.control} name="bankName" render={({ field }) => (
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Financial Institution</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                           )} />
@@ -712,10 +745,10 @@ export function AddStudentDialog({
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">IFSC Code</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-black uppercase shadow-inner" /></FormControl></FormItem>
                           )} />
                       </div>
-                    </TabsContent>
+                      </div>
 
-                    <TabsContent value="portal" className="m-0 space-y-8 animate-in fade-in duration-300">
-                      <div className="p-6 rounded-3xl bg-orange-500/10 border border-orange-500/20 space-y-6">
+                      <div className="pt-8 border-t border-slate-200/80 space-y-4">
+                        <div className="p-6 rounded-3xl bg-orange-500/10 border border-orange-500/20 space-y-6">
                         <div className="flex items-center justify-between">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
@@ -823,8 +856,9 @@ export function AddStudentDialog({
                           </div>
                         )}
                       </div>
+                      </div>
                     </TabsContent>
-                  </div>
+</div>
                 </ScrollArea>
               </div>
             </Tabs>

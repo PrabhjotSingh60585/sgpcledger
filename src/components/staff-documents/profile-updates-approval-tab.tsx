@@ -233,10 +233,12 @@ export function ProfileUpdatesApprovalTab() {
                 )}
               </TabsTrigger>
             )}
-            <TabsTrigger value="my-submissions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
-              <Clock className="h-4 w-4" />
-              My Update Requests ({mySubmissions.length})
-            </TabsTrigger>
+            {!isBranch && (
+              <TabsTrigger value="my-submissions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                <Clock className="h-4 w-4" />
+                My Update Requests ({mySubmissions.length})
+              </TabsTrigger>
+            )}
             <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
               <History className="h-4 w-4" />
               Audit Trail ({historyReqs.length})

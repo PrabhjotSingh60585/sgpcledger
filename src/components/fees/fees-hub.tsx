@@ -51,6 +51,7 @@ import {
     ChevronDown,
     ChevronUp,
     AlertTriangle,
+    Coins,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -74,6 +75,8 @@ import { BulkOperationsDialog } from './bulk-operations-dialog';
 import { ImportFeeCollectionDialog } from './import-fee-collection-dialog';
 import { AIReportGenerator } from './ai-report-generator';
 import FineConfigurationTab from './fine-configuration-tab';
+import { DefaultersDemandNoticesTab } from './defaulters-demand-notices-tab';
+import { DailyCounterSettlementTab } from './daily-counter-settlement-tab';
 
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -407,6 +410,8 @@ export function FeesHub() {
         { id: 'setup', label: 'Setup', icon: Settings2, count: null },
         { id: 'collect', label: 'Collect Fee', icon: IndianRupee, count: null },
         { id: 'verification', label: 'Payment Verification', icon: CheckCircle2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
+        { id: 'defaulters', label: 'Defaulters & Demand Notices', icon: AlertTriangle, count: null },
+        { id: 'settlement', label: 'Counter Settlement', icon: Coins, count: null },
         { id: 'adjustments', label: 'Adjustments', icon: TicketPercent, count: null },
         { id: 'allocation', label: 'Fee Allocation', icon: Layers, count: null },
         { id: 'reports', label: 'Reports', icon: ShieldCheck, count: null },
@@ -1105,6 +1110,38 @@ export function FeesHub() {
                         </div>
                     </div>
                     <OnlinePaymentPortal />
+                </TabsContent>
+
+                {/* STAGE: DEFAULTERS & DEMAND NOTICES */}
+                <TabsContent value="defaulters" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-4">
+                        <div>
+                            <div className="flex items-center gap-2 text-rose-600 font-black uppercase tracking-wider text-[11px] mb-1">
+                                <AlertTriangle className="h-4 w-4" /> Recovery Bureau: Defaulters & Statutory Notices
+                            </div>
+                            <h2 className="text-2xl font-black tracking-tight text-slate-900">Overdue Fee Recovery & Demand Notice Desk</h2>
+                            <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+                                Track student dues aging, export recovery registers, and print official SGPC demand notices with QR payment gateways.
+                            </p>
+                        </div>
+                    </div>
+                    <DefaultersDemandNoticesTab />
+                </TabsContent>
+
+                {/* STAGE: DAILY COUNTER SETTLEMENT */}
+                <TabsContent value="settlement" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-4">
+                        <div>
+                            <div className="flex items-center gap-2 text-emerald-600 font-black uppercase tracking-wider text-[11px] mb-1">
+                                <Coins className="h-4 w-4" /> Cashier Audit: Day-End Closing & Handover
+                            </div>
+                            <h2 className="text-2xl font-black tracking-tight text-slate-900">Daily Cash Counter & Digital Settlement Reconciliation</h2>
+                            <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+                                Reconcile physical drawer currency denominations against system cash, UPI, and bank receipts with variance analysis.
+                            </p>
+                        </div>
+                    </div>
+                    <DailyCounterSettlementTab />
                 </TabsContent>
 
                 {/* STAGE 6: WAIVERS, ADJUSTMENTS & CONCESSIONS */}

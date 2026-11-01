@@ -927,8 +927,10 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 }
             }
 
-            // Check if real Tally transactions exist for this budget head
-            const tallyHeadAgg = tallyData.headAggregates.get(head.name);
+            // Check if real Tally transactions exist for this budget head (name, id, or normalized name)
+            const tallyHeadAgg = tallyData.headAggregates.get(head.name) ||
+                                 tallyData.headAggregates.get(head.name.trim().toLowerCase()) ||
+                                 (head.id ? tallyData.headAggregates.get(head.id) : undefined);
 
             // Combine or prioritize real Tally transactions for Disbursement Audit column
             const appTransactions: ReportTransaction[] = headExpensesInPeriod.map(exp => ({
@@ -954,8 +956,9 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
 
             // Calculate Expense Movement: Real Tally Data + App Direct Expenses
             const appPeriodExpense = headExpensesInPeriod.reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
-            const totalExpenseForPeriod = (tallyHeadAgg && tallyHeadAgg.tallyExpenseForPeriod > 0)
-                ? tallyHeadAgg.tallyExpenseForPeriod
+            const tallyPeriodExpense = tallyHeadAgg ? Number(tallyHeadAgg.tallyExpenseForPeriod || 0) : 0;
+            const totalExpenseForPeriod = tallyPeriodExpense > 0 
+                ? (appPeriodExpense > 0 && Math.abs(appPeriodExpense - tallyPeriodExpense) > 5 ? tallyPeriodExpense + appPeriodExpense : tallyPeriodExpense)
                 : appPeriodExpense;
 
             // Calculate Utilized Column: Real Tally Fiscal Spend + App Fiscal Spend

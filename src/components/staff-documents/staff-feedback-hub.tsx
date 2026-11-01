@@ -56,7 +56,8 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
   const [feedbacks, setFeedbacks] = React.useState<StaffFeedback[]>([]);
   const [notices, setNotices] = React.useState<StaffNotice[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
-  const [activeTab, setActiveTab] = React.useState('submit');
+  const isBranch = currentUserRole === 'branch' || (currentUserRole as string) === 'principal' || String(currentUserProfile?.role || '').toLowerCase() === 'branch';
+  const [activeTab, setActiveTab] = React.useState(isBranch ? 'inbox' : 'submit');
   const [submitDialogOpen, setSubmitDialogOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -409,10 +410,12 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
       <CardContent className="p-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
           <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl flex flex-wrap gap-1">
-            <TabsTrigger value="submit" className="rounded-xl text-xs font-bold gap-1.5 px-3.5 py-1.5">
-              <Send className="h-3.5 w-3.5" />
-              <span>My Submissions ({mySubmissions.length})</span>
-            </TabsTrigger>
+            {!isBranch && (
+              <TabsTrigger value="submit" className="rounded-xl text-xs font-bold gap-1.5 px-3.5 py-1.5">
+                <Send className="h-3.5 w-3.5" />
+                <span>My Submissions ({mySubmissions.length})</span>
+              </TabsTrigger>
+            )}
 
             <TabsTrigger value="inbox" className="rounded-xl text-xs font-bold gap-1.5 px-3.5 py-1.5">
               <Inbox className="h-3.5 w-3.5 text-rose-500" />

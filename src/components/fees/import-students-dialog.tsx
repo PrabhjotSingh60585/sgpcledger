@@ -47,6 +47,7 @@ export function ImportStudentsDialog({
 
   const handleDownloadSample = () => {
     const headers = [
+      // 1. Identity & Academia
       'Admission No*',
       'Student Name*',
       'Class Name*',
@@ -58,23 +59,42 @@ export function ImportStudentsDialog({
       'Academic Year*',
       'Admission Category*',
       'Student Type* (New/Old)',
-      'Father Name*',
+      'Stream',
+      'Roll No',
       'Address*',
       'City*',
       'State*',
       'Pincode*',
-      'Stream',
-      'Roll No',
+      // 2. Guardians & Transport Logistics
+      'Father Name*',
       'Father Phone',
       'Father Email',
+      'Father Occupation',
       'Mother Name',
-      'Aadhar Number'
+      'Mother Phone',
+      'Mother Occupation',
+      'Transport Route',
+      'Private Van Mobile',
+      'Vehicle No',
+      'Pick Up Point',
+      // 3. UDISE+, Medical, Bank & National Identity
+      'Aadhar Number',
+      'UDISE National Code',
+      'Social Category',
+      'Minority Group',
+      'Blood Group',
+      'Medical History',
+      'Bank Name',
+      'Account Number',
+      'IFSC Code'
     ];
 
     const sampleData = [
       headers,
       [
-        'BAKS2025001', 'Amrit Singh', '10th', 'A', 'Male', '9876543210', '2010-05-15', '2024-04-01', '2025-2026', 'Regular', 'New', 'Jaswant Singh', 'Main Street', 'Nabha', 'Punjab', '147201', 'General', '10', '9876543211', 'parent@example.com', 'Gurpreet Kaur', '123412341234'
+        'BAKS2025001', 'Amrit Singh', '10th', 'A', 'Male', '9876543210', '2010-05-15', '2025-04-01', '2025-2026', 'Regular', 'New', 'Non-Medical', '10', 'Main Street, Near Gurdwara', 'Nabha', 'Punjab', '147201',
+        'Jaswant Singh', '9876543211', 'parent@example.com', 'Agriculturist', 'Gurpreet Kaur', '9876543212', 'Teacher', 'Nabha Main Route', '9812345678', 'PB-11-AB-1234', 'Main Chowk',
+        '123412341234', 'PEN20250001', 'General', 'Sikh', 'B+', 'None', 'HDFC Bank', '50100234567890', 'HDFC0000350'
       ]
     ];
 
@@ -149,8 +169,23 @@ export function ImportStudentsDialog({
               rollNo: mappedRow.rollno ? String(mappedRow.rollno) : '',
               fatherPhone: mappedRow.fatherphone ? String(mappedRow.fatherphone) : '',
               fatherEmail: mappedRow.fatheremail ? String(mappedRow.fatheremail) : '',
+              fatherOccupation: mappedRow.fatheroccupation ? String(mappedRow.fatheroccupation) : '',
               motherName: mappedRow.mothername ? String(mappedRow.mothername) : '',
+              motherPhone: mappedRow.motherphone ? String(mappedRow.motherphone) : '',
+              motherOccupation: mappedRow.motheroccupation ? String(mappedRow.motheroccupation) : '',
+              transportRoute: mappedRow.transportroute ? String(mappedRow.transportroute) : '',
+              privateVanMobile: mappedRow.privatevanmobile ? String(mappedRow.privatevanmobile) : '',
+              vehicleNo: mappedRow.vehicleno ? String(mappedRow.vehicleno) : '',
+              pickUpPoint: mappedRow.pickuppoint ? String(mappedRow.pickuppoint) : '',
               aadharNumber: mappedRow.aadharnumber ? String(mappedRow.aadharnumber) : '',
+              udiseStudentNationalCode: mappedRow.udisenationalcode || mappedRow.udisestudentnationalcode || '',
+              udiseSocialCategory: mappedRow.socialcategory || mappedRow.udisesocialcategory || '',
+              udiseMinorityGroup: mappedRow.minoritygroup || mappedRow.udiseminoritygroup || '',
+              bloodGroup: mappedRow.bloodgroup || '',
+              medicalHistory: mappedRow.medicalhistory || '',
+              bankName: mappedRow.bankname || '',
+              accountNumber: mappedRow.accountnumber ? String(mappedRow.accountnumber) : '',
+              ifscCode: mappedRow.ifsccode ? String(mappedRow.ifsccode) : '',
               status: 'Active',
             });
           }
