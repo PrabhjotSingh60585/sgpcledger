@@ -26,10 +26,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap, BookOpen, Database } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { resolvePortalId } from '@/lib/portal-registry';
+import { useLanguage } from '@/context/language-context';
 
 export default function DashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isPunjabi } = useLanguage();
   const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
 
@@ -44,19 +46,23 @@ export default function DashboardPage() {
   const isExecutive  = portalId === 'secretary_education' || portalId === 'assistant_director';
   const isPrincipal  = portalId === 'principal';
   const isBranch     = portalId === 'branch';
-  const canScopeBranch = isAdmin || isExecutive;
+  const isCentralOversight = isSuperAdmin || isActualSuperAdmin || isAdmin || isExecutive || portalId === 'developer' || portalId === 'head_office' || String(currentUserRole || '').toLowerCase().includes('admin') || cleanEmail === 'iadesgpc@gmail.com';
+  const canAccessApprovals = isCentralOversight || isPrincipal || isBranch;
+  const canScopeBranch = isCentralOversight;
   const roleType = (isActualSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
   const [activeTab, setActiveTab] = React.useState('overview');
 
   React.useEffect(() => {
     const requestedTab = searchParams.get('tab');
-    const allowedTabs = isAdmin
+    const allowedTabs = isCentralOversight
       ? ['overview', 'approvals', 'data-access', 'description', 'budgets', 'fees']
+      : (isBranch || isPrincipal)
+      ? ['overview', 'approvals', 'description', 'budgets', 'fees']
       : ['overview', 'description', 'budgets', 'fees'];
     if (requestedTab && allowedTabs.includes(requestedTab)) setActiveTab(requestedTab);
     else if (!requestedTab) setActiveTab('overview');
     else setActiveTab('overview');
-  }, [searchParams, isAdmin]);
+  }, [searchParams, isCentralOversight, isBranch, isPrincipal]);
 
   const changeDashboardTab = (tab: string) => {
     setActiveTab(tab);
@@ -64,7 +70,7 @@ export default function DashboardPage() {
   };
 
   const canSeeSlide = (featureId: string) => {
-      if (isSuperAdmin) return true;
+      if (isSuperAdmin || isActualSuperAdmin || isCentralOversight) return true;
       if (roleType === 'admin') return rolePermissions?.admin?.[featureId] !== false;
       if (roleType === 'branch') return rolePermissions?.branch?.[featureId] !== false;
       return false;
@@ -212,7 +218,7 @@ export default function DashboardPage() {
   }
 
   // 2. Staff / User: Dedicated Employee Self-Service Dashboard
-  if (portalId === 'staff' || (roleType === 'user' && !isAdmin && !isBranch)) {
+  if (portalId === 'staff' || (roleType === 'user' && !isAdmin && !isBranch && !isCentralOversight)) {
     return <StaffSelfServiceDashboard />;
   }
 
@@ -224,8 +230,24 @@ export default function DashboardPage() {
             <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <LayoutGrid className="h-4 w-4" /> Overview
             </TabsTrigger>
-            {isAdmin && <TabsTrigger value="approvals" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs"><ShieldCheck className="h-4 w-4" /> Branch Approvals</TabsTrigger>}
-            {isAdmin && <TabsTrigger value="data-access" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs"><Database className="h-4 w-4" /> Branch Records (Read Only)</TabsTrigger>}
+            {isCentralOversight && (
+              <TabsTrigger value="approvals" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                {isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਡੈਸਕ (੫ ਡਾਟਾ ਕਿਸਮਾਂ)' : 'Multi-Branch Approvals'}
+              </TabsTrigger>
+            )}
+            {!isCentralOversight && (isBranch || isPrincipal) && (
+              <TabsTrigger value="approvals" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                {isPunjabi ? 'ਸ਼ਾਖਾ ਮਨਜ਼ੂਰੀਆਂ' : 'Branch Approvals'}
+              </TabsTrigger>
+            )}
+            {isCentralOversight && (
+              <TabsTrigger value="data-access" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                <Database className="h-4 w-4" />
+                {isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ (ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ)' : 'Branch Records (Read Only)'}
+              </TabsTrigger>
+            )}
             <TabsTrigger value="description" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <BookOpen className="h-4 w-4" /> Description &amp; Guide
             </TabsTrigger>
@@ -250,7 +272,7 @@ export default function DashboardPage() {
                 Institutional Command Center
             </div>
             <h1 className="text-3xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
-                {isAdmin ? 'Consolidated Hub' : 'Branch Overview'}
+                {isCentralOversight ? (isPunjabi ? 'ਸੰਸਥਾਗਤ ਕਮਾਂਡ ਹੱਬ' : 'Consolidated Hub') : (isPunjabi ? 'ਸ਼ਾਖਾ ਸੰਖੇਪ ਜਾਣਕਾਰੀ' : 'Branch Overview')}
             </h1>
             <p className="text-muted-foreground font-medium text-base md:text-lg max-w-2xl">
                 Real-time financial performance and audit tracking for Fiscal 2026-27.
@@ -353,9 +375,25 @@ export default function DashboardPage() {
       </section>
       </TabsContent>
 
-      {isAdmin && <TabsContent value="approvals" className="mt-0"><AdminMultiBranchApprovalsHub /></TabsContent>}
+      {isCentralOversight && (
+        <TabsContent value="approvals" className="mt-0">
+          <AdminMultiBranchApprovalsHub />
+        </TabsContent>
+      )}
 
-      {isAdmin && <TabsContent value="data-access" className="mt-0"><AdminInstitutionalReadDesk /></TabsContent>}
+      {!isCentralOversight && (isBranch || isPrincipal) && (
+        <TabsContent value="approvals" className="mt-0">
+          <div className="space-y-6">
+            <BranchApprovalDispatch />
+          </div>
+        </TabsContent>
+      )}
+
+      {isCentralOversight && (
+        <TabsContent value="data-access" className="mt-0">
+          <AdminInstitutionalReadDesk />
+        </TabsContent>
+      )}
 
       <TabsContent value="description" className="mt-0">
           <SystemDescriptionHub />

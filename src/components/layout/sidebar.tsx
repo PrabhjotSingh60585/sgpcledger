@@ -149,12 +149,15 @@ export function AppSidebar() {
 
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+  const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
+  const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
   const isAdmin = portalId === 'auditor';
   const isPrincipal = portalId === 'principal';
   const isBranch = portalId === 'branch';
   const isExecutive = portalId === 'secretary_education' || portalId === 'assistant_director';
   const isAssistantDirector = portalId === 'assistant_director';
   const isHeadOffice = portalId === 'head_office';
+  const canAccessApprovals = isAdmin || isSuperAdmin || isActualSuperAdmin || isExecutive || portalId === 'developer' || portalId === 'head_office' || String(effectiveRole).toLowerCase().includes('admin') || cleanEmail === 'iadesgpc@gmail.com';
   const executivePortalPath = isAssistantDirector ? '/dashboard/assistant-director' : '/dashboard/executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
@@ -217,12 +220,10 @@ export function AppSidebar() {
   // SUPER ADMIN: isolated governance-only sidebar
   // Developer does NOT operate any ERP module directly. All controls live
   // exclusively on /dashboard/super-admin (Command Centre).
-  const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const isAuditorAdmin = isAdmin && (
     String(currentUserProfile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
     String(currentUserProfile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR')
   );
-  const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
 
   if (isActualSuperAdmin) {
     let currentGovernanceTab = 'workflow_management';
@@ -237,7 +238,10 @@ export function AppSidebar() {
         items: [
           { tab: 'smtp_super_control', href: '/dashboard/super-admin?tab=smtp_super_control', label: isPunjabi ? 'ਈਮੇਲ ਗੇਟਵੇ' : 'Email Gateway', icon: Mail, color: 'bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700' },
           { tab: 'workflow_smtp_control', href: '/dashboard/super-admin?tab=workflow_smtp_control', label: isPunjabi ? 'ਕਾਰਜ ਸੂਚਨਾਵਾਂ' : 'Workflow Alerts', icon: MessageSquare, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800' },
-          { tab: 'workflow_management', href: '/dashboard/super-admin?tab=workflow_management', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ' : 'Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800' },
+          { tab: 'workflow_management', href: '/dashboard/super-admin?tab=workflow_management', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ ਨੀਤੀਆਂ' : 'Approval Policies', icon: ShieldCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800' },
+          { tab: 'multi_branch_approvals', href: '/dashboard?tab=approvals', label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ (੫ ਡਾਟਾ ਕਿਸਮਾਂ)' : 'Approvals Desk (5 Data Types)', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
+          { tab: 'bills_approval', href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval Desk', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700' },
+          { tab: 'workflows', href: '/dashboard/workflows', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਇੰਜਣ' : 'Workflows Engine', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800' },
           { tab: 'root_engine', href: '/dashboard/super-admin?tab=root_engine', label: isPunjabi ? 'ਰੂਟ ਇੰਜਣ' : 'Root Engine', icon: Cpu, color: 'bg-gradient-to-br from-fuchsia-500 via-purple-600 to-pink-700' },
           { tab: 'branches', href: '/dashboard/super-admin?tab=branches', label: isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ' : 'Branches', icon: Building2, color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-green-800' },
           { tab: 'role_matrix', href: '/dashboard/super-admin?tab=role_matrix', label: isPunjabi ? 'ਅਧਿਕਾਰ' : 'Permissions', icon: Users, color: 'bg-gradient-to-br from-orange-400 via-rose-500 to-red-700' },
@@ -587,8 +591,8 @@ export function AppSidebar() {
   // ADMIN / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
   const navGroups = [
-    ...(isAdmin ? [{
-      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ' : 'BRANCH OVERSIGHT',
+    ...(canAccessApprovals ? [{
+      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'BRANCH OVERSIGHT & APPROVALS',
       items: [
         { href: '/dashboard/auditor', label: isPunjabi ? 'ਆਡੀਟਰ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Auditor Control Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800' },
         { href: '/dashboard?tab=approvals', label: isPunjabi ? 'ਸ਼ਾਖਾ ਮਨਜ਼ੂਰੀਆਂ' : 'Branch Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800', notificationCount: pendingApprovalsCount },
@@ -628,7 +632,7 @@ export function AppSidebar() {
         { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟ ਪ੍ਰਬੰਧਨ' : 'Grant Management', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਪ੍ਰਬੰਧਨ' : 'Advance Management', icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        ...(isAdmin ? [{ href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700', roles: ['admin'], featureId: 'procurement' }] : []),
+        ...(canAccessApprovals ? [{ href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval Desk', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'procurement' }] : []),
         { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
         { href: '/dashboard/fleet', label: isPunjabi ? 'ਟ੍ਰਾਂਸਪੋਰਟ ਪ੍ਰਬੰਧਨ' : 'Transport Management', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' }
 
@@ -764,7 +768,7 @@ export function AppSidebar() {
             { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
           ]
         },
-        { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
+        { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (canAccessApprovals ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'workflows' },
       ]
     },
   ];
@@ -775,9 +779,9 @@ export function AppSidebar() {
   const itemsFor = (paths: string[]) =>
     allOperationalItems.filter(item => paths.includes(item.href));
   const organizedNavGroups = [
-    ...(isAdmin ? [{
-      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ' : 'BRANCH OVERSIGHT',
-      items: itemsFor(['/dashboard?tab=approvals', '/dashboard?tab=data-access']),
+    ...(canAccessApprovals ? [{
+      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'BRANCH OVERSIGHT & APPROVALS',
+      items: itemsFor(['/dashboard/auditor', '/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard/workflows', '/dashboard?tab=data-access']),
     }] : []),
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
@@ -822,7 +826,7 @@ export function AppSidebar() {
     },
     {
       label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
-      items: itemsFor(['/dashboard/workflows']),
+      items: itemsFor(['/dashboard/workflows', '/dashboard/bills-approval', '/dashboard?tab=approvals']),
     },
     {
       label: isPunjabi ? 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ ਤੇ ਗਾਈਡ' : 'USER MANUAL & GUIDES',
@@ -847,11 +851,25 @@ export function AppSidebar() {
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
     if (isBranch && href === '/dashboard/workflows') return null;
-    // Regular Admin needs access to audit and approval slides (Salary Audit,
-    // Advance Audit, Bills Approval, and workflows). Restrict operational slides
-    // only for an explicitly identified Internal Auditor account.
-    if (isAuditorAdmin && featureId && featureId !== 'user_permissions') return null;
-    if (isAuditorAdmin && ['/dashboard/bills-approval', '/dashboard/reports/salary-audit'].includes(href)) return null;
+    // Regular Admin & Auditor must ALWAYS retain access to audit, approval, and governance slides:
+    const isApprovalOrAuditSlide = [
+      '/dashboard/bills-approval',
+      '/dashboard/workflows',
+      '/dashboard/reports/salary-audit',
+      '/dashboard/auditor',
+      '/dashboard?tab=approvals',
+      '/dashboard?tab=data-access',
+      '/dashboard/user-management',
+      '/dashboard/reports',
+      '/dashboard/advances',
+      '/dashboard/bill-management',
+      '/dashboard/salary',
+      '/dashboard/leaves',
+    ].some(allowed => href.startsWith(allowed));
+
+    if (isAuditorAdmin && !isApprovalOrAuditSlide && featureId && !['user_permissions', 'workflows', 'procurement', 'advance', 'salary', 'leave', 'report'].includes(featureId)) {
+      return null;
+    }
     if (!isBranch && cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;

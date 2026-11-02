@@ -11,11 +11,11 @@ import { getBillApprovalColumns } from './columns';
 import { Landmark, ArrowLeft, ShieldCheck, AlertCircle } from 'lucide-react';
 
 export default function BillsApprovalPage() {
-  const { expenses = [], currentUserRole, currentUserProfile } = useData();
+  const { expenses = [], currentUserRole, currentUserProfile, isSuperAdmin } = useData();
   const [filter, setFilter] = React.useState<'pending' | 'all'>('pending');
 
   const role = String(currentUserRole || currentUserProfile?.role || '').toLowerCase();
-  const isAuthorized = ['admin', 'auditor', 'accountant', 'executive', 'branch', 'superadmin'].includes(role);
+  const isAuthorized = isSuperAdmin || ['admin', 'auditor', 'internal_auditor', 'accountant', 'executive', 'branch', 'branch_manager', 'superadmin', 'super-admin', 'super_admin', 'developer', 'head_office', 'principal'].includes(role);
 
   const columns = React.useMemo(() => getBillApprovalColumns(), []);
 
