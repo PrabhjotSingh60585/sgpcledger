@@ -327,7 +327,7 @@ export default function HomePage() {
                 </Link>
                 <Link href="/dashboard/dispatch?dutyStatus=HO_PENDING">
                   <Button variant="outline" className="h-11 px-6 rounded-xl border-white/20 text-white hover:bg-white/5 text-xs font-bold gap-2">
-                    Head Office Duty Desk <FileCheck2 className="w-4 h-4" />
+                    Education Office Desk <FileCheck2 className="w-4 h-4" />
                   </Button>
                 </Link>
               </div>
@@ -685,6 +685,57 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* SCHOOL OPERATIONS & STUDENT JOURNEY */}
+      <section id="school-operations" className="relative z-10 py-20 bg-[#061c27] border-y border-emerald-500/15">
+        <div className="w-full max-w-[2560px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
+          <div className="max-w-4xl mx-auto text-center space-y-4 mb-14">
+            <Badge className="bg-emerald-500/15 border-emerald-400/30 text-emerald-300 uppercase tracking-widest text-[10px] py-1 px-3">
+              Connected School Operations
+            </Badge>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
+              One Student Journey. <span className="text-emerald-300">One School Record.</span>
+            </h2>
+            <p className="text-sm sm:text-base leading-relaxed text-slate-300">
+              Connect the complete student lifecycle with school office, teaching, assessment and family-facing services. Reduce duplicate data entry and give each authorized role a consistent, traceable view of the student's school journey.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+            {[
+              { step: '01', title: 'Admissions', desc: 'Enquiry, applications, admission numbers and student onboarding.' },
+              { step: '02', title: 'Student Records', desc: 'Profiles, documents, class, section, guardian and contact details.' },
+              { step: '03', title: 'Attendance', desc: 'Student and staff attendance with biometric and daily registers.' },
+              { step: '04', title: 'Teaching', desc: 'Timetables, lesson plans, homework and learning resources.' },
+              { step: '05', title: 'Assessment', desc: 'Exams, marks, grading, report cards and progress reviews.' },
+              { step: '06', title: 'Fee Services', desc: 'Fee plans, concessions, receipts, dues and payment history.' },
+              { step: '07', title: 'Progression', desc: 'Promotion, transfer records and year-end student history.' },
+            ].map((item) => (
+              <div key={item.step} className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 min-h-[170px]">
+                <div className="text-xs font-black tracking-widest text-emerald-300">{item.step}</div>
+                <h3 className="mt-3 text-sm font-black uppercase text-white">{item.title}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-400">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-sky-400/20 bg-sky-500/5 p-5">
+              <div className="flex items-center gap-2 text-sky-300 font-black text-xs uppercase tracking-wider"><Users className="h-4 w-4" /> Parent & Student Connect</div>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">Share attendance, homework, circulars, fee statements, examination results and school updates through controlled student and parent access.</p>
+            </div>
+            <div className="rounded-2xl border border-amber-400/20 bg-amber-500/5 p-5">
+              <div className="flex items-center gap-2 text-amber-300 font-black text-xs uppercase tracking-wider"><ShieldCheck className="h-4 w-4" /> Approval & Accountability</div>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">Route school requests through staff, principal and authorized audit or education leadership roles, with recorded decisions and change history.</p>
+            </div>
+            <div className="rounded-2xl border border-violet-400/20 bg-violet-500/5 p-5">
+              <div className="flex items-center gap-2 text-violet-300 font-black text-xs uppercase tracking-wider"><Activity className="h-4 w-4" /> School Performance View</div>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">Bring enrolment, attendance, fee collection, budget utilization, staff strength and academic progress into role-appropriate dashboards.</p>
+            </div>
+          </div>
+          <p className="mt-6 text-center text-xs text-slate-500">Feature availability and integrations depend on configuration, permissions and rollout status. This public page describes the independently developed school ERP project, not an institutional adoption announcement.</p>
+        </div>
+      </section>
+
       {/* PORTALS & CLEARANCE ACCESS SECTION */}
       <section id="portals" className="relative z-10 py-20 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
@@ -699,7 +750,7 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           
           {/* Auditor Portal Card (formerly Admin) */}
           <div className="p-8 rounded-3xl bg-gradient-to-b from-indigo-950/40 to-slate-900 border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between shadow-xl">
@@ -731,14 +782,14 @@ export default function HomePage() {
               <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px]">
                 SCHOOL OPERATIONS
               </Badge>
-              <h3 className="text-2xl font-black text-white">School Branch Portal</h3>
+              <h3 className="text-2xl font-black text-white">School Portal</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
                 School office teams: manage fee receipts, staff records, purchase requests, attendance, student services and school correspondence.
               </p>
             </div>
             <Link href="/login/branch" className="mt-8">
               <Button className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Access Branch Portal <ArrowRight className="w-4 h-4" />
+                Access School Portal <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
