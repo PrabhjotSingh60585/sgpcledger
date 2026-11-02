@@ -1,5 +1,6 @@
 import { getStoredDayBook, getStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
 import { getStoredTallyBatches } from '@/lib/tally-importer';
+import { getStoredUnifiedTransactions } from '@/lib/financial-master-service';
 import { 
   getBudgetHeadMappings, 
   getLastTallySyncInfo,
@@ -141,8 +142,9 @@ export function getRealTallyAdvanceData(options: {
 
   const dayBook = getStoredDayBook();
   const allAccounts = getStoredAccounts();
-  const batches = getStoredTallyBatches().filter(b => b.status === 'Active');
+  const batches = getStoredTallyBatches().filter(b => !b.status || b.status === 'Active' || b.status !== 'Rolled Back');
   const journalVouchers = getStoredJournalVouchers().filter(jv => jv.status !== 'Voided');
+  const unifiedTxns = getStoredUnifiedTransactions().filter(tx => !tx.isReversed);
   const mappings = getBudgetHeadMappings(branchId);
   const lastSync = getLastTallySyncInfo(branchId);
 
@@ -152,28 +154,66 @@ export function getRealTallyAdvanceData(options: {
     dayBook.map(e => `${e.date}_${e.voucherNumber || e.voucherNo}_${e.amount}`)
   );
 
-  // Ingest batch vouchers if available
+  // Ingest batch vouchers if available (unpacking ParsedTallyVoucher entries)
   batches.forEach(b => {
     const batchVouchers = Array.isArray(b.vouchers) ? b.vouchers : [];
-    batchVouchers.forEach(bv => {
-      const key = `${bv.date}_${bv.voucherNo || bv.voucherNumber}_${bv.amount}`;
-      if (!seenVoucherKeys.has(key)) {
-        seenVoucherKeys.add(key);
-        combinedEntries.push({
-          id: bv.id || `batch-${key}`,
-          date: bv.date || b.importedAt?.slice(0, 10) || new Date().toISOString().slice(0, 10),
-          voucherNumber: bv.voucherNo || bv.voucherNumber || 'TALLY-IMP',
-          voucherNo: bv.voucherNo || bv.voucherNumber,
-          voucherType: (bv.voucherType as any) || 'Payment',
-          debitAccount: bv.debitAccount || bv.particulars || '',
-          creditAccount: bv.creditAccount || bv.bankAccount || '',
-          accountHead: bv.accountHead || bv.debitAccount,
-          particulars: bv.particulars || bv.narration || '',
-          paymentMode: bv.paymentMode || 'Bank',
-          amount: Number(bv.amount) || 0,
-          sourceType: 'voucher',
-          branchId: b.branchId || branchId,
+    batchVouchers.forEach((bv: any) => {
+      const rawEntries = Array.isArray(bv.entries) ? bv.entries : [];
+      const actualDrLines = rawEntries.filter((e: any) => e.isDebit);
+      const actualCrLines = rawEntries.filter((e: any) => !e.isDebit);
+
+      const debitLines = actualDrLines.length > 0 ? actualDrLines : (bv.debitAccount ? [{ ledgerName: bv.debitAccount, amount: bv.amount || bv.totalDebit, isDebit: true }] : []);
+      const creditLines = actualCrLines.length > 0 ? actualCrLines : (bv.creditAccount ? [{ ledgerName: bv.creditAccount, amount: bv.amount || bv.totalCredit, isDebit: false }] : []);
+      const creditAccountName = creditLines.map((c: any) => c.mappedAccountName || c.ledgerName).filter(Boolean).join(', ') || bv.creditAccount || bv.bankAccount || 'Bank Account';
+
+      if (debitLines.length > 0) {
+        debitLines.forEach((de: any, idx: number) => {
+          const deAmount = Number(de.amount || bv.amount || bv.totalDebit || 0);
+          if (deAmount <= 0) return;
+          const deName = de.mappedAccountName || de.ledgerName || bv.debitAccount || '';
+          const key = `${bv.date}_${bv.voucherNo || bv.voucherNumber}_${deName}_${deAmount}`;
+          if (!seenVoucherKeys.has(key)) {
+            seenVoucherKeys.add(key);
+            combinedEntries.push({
+              id: bv.id ? `${bv.id}-${idx}` : `batch-${key}`,
+              date: bv.date || b.importedAt?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+              voucherNumber: bv.voucherNo || bv.voucherNumber || 'TALLY-IMP',
+              voucherNo: bv.voucherNo || bv.voucherNumber,
+              voucherType: (bv.voucherType as any) || 'Payment',
+              debitAccount: deName,
+              creditAccount: creditAccountName,
+              accountHead: deName,
+              particulars: bv.narration || deName,
+              paymentMode: 'Bank',
+              amount: deAmount,
+              sourceType: 'voucher',
+              branchId: b.branchId || branchId,
+            });
+          }
         });
+      } else {
+        const fallbackAmount = Number(bv.amount || bv.totalDebit || bv.totalCredit || 0);
+        if (fallbackAmount > 0) {
+          const key = `${bv.date}_${bv.voucherNo || bv.voucherNumber}_${fallbackAmount}`;
+          if (!seenVoucherKeys.has(key)) {
+            seenVoucherKeys.add(key);
+            combinedEntries.push({
+              id: bv.id || `batch-${key}`,
+              date: bv.date || b.importedAt?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+              voucherNumber: bv.voucherNo || bv.voucherNumber || 'TALLY-IMP',
+              voucherNo: bv.voucherNo || bv.voucherNumber,
+              voucherType: (bv.voucherType as any) || 'Payment',
+              debitAccount: bv.debitAccount || bv.particulars || 'Operational Expense',
+              creditAccount: bv.creditAccount || bv.bankAccount || 'Bank Account',
+              accountHead: bv.accountHead || bv.debitAccount,
+              particulars: bv.particulars || bv.narration || '',
+              paymentMode: 'Bank',
+              amount: fallbackAmount,
+              sourceType: 'voucher',
+              branchId: b.branchId || branchId,
+            });
+          }
+        }
       }
     });
   });
@@ -181,20 +221,21 @@ export function getRealTallyAdvanceData(options: {
   // Also ingest bank payments from Journal Vouchers
   journalVouchers.forEach(jv => {
     const entries = Array.isArray(jv.entries) ? jv.entries : [];
-    const bankCredit = entries.find(e => Number(e.credit || 0) > 0);
+    const bankCredits = entries.filter(e => Number(e.credit || 0) > 0);
     const expenseDebits = entries.filter(e => Number(e.debit || 0) > 0);
-    if (bankCredit && expenseDebits.length > 0) {
-      expenseDebits.forEach(ed => {
-        const key = `${jv.date}_${jv.voucherNumber}_${ed.debit}`;
+    if (bankCredits.length > 0 && expenseDebits.length > 0) {
+      const bankNames = bankCredits.map(b => b.accountName).join(', ');
+      expenseDebits.forEach((ed, idx) => {
+        const key = `${jv.date}_${jv.voucherNumber}_${ed.accountName}_${ed.debit}`;
         if (!seenVoucherKeys.has(key)) {
           seenVoucherKeys.add(key);
           combinedEntries.push({
-            id: `jv-${jv.id}-${ed.id || key}`,
+            id: `jv-${jv.id}-${ed.id || idx}`,
             date: jv.date,
             voucherNumber: jv.voucherNumber,
             voucherType: 'Payment',
             debitAccount: ed.accountName || '',
-            creditAccount: bankCredit.accountName || '',
+            creditAccount: bankNames || 'Bank Account',
             accountHead: ed.accountName,
             particulars: ed.particulars || jv.narration || '',
             paymentMode: 'Bank',
@@ -203,6 +244,28 @@ export function getRealTallyAdvanceData(options: {
             branchId: jv.branchId || branchId,
           });
         }
+      });
+    }
+  });
+
+  // Also ingest unified financial transactions
+  unifiedTxns.forEach(tx => {
+    const key = `${tx.transactionDate}_${tx.transactionId}_${tx.amount}`;
+    if (!seenVoucherKeys.has(key)) {
+      seenVoucherKeys.add(key);
+      combinedEntries.push({
+        id: `utx-${tx.transactionId}`,
+        date: tx.transactionDate,
+        voucherNumber: tx.referenceNumber || tx.transactionId,
+        voucherType: 'Payment',
+        debitAccount: tx.debitAccountName || '',
+        creditAccount: tx.creditAccountName || '',
+        accountHead: tx.debitAccountName || '',
+        particulars: tx.narration || '',
+        paymentMode: 'Bank',
+        amount: Number(tx.amount) || 0,
+        sourceType: 'voucher',
+        branchId: tx.branchId || branchId,
       });
     }
   });
@@ -216,8 +279,8 @@ export function getRealTallyAdvanceData(options: {
   }
   
   // If no bank accounts selected yet, default to all operational bank & cash accounts
+  const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|cash)\b/i;
   if (bankAccounts.length === 0) {
-    const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|cash)\b/i;
     bankAccounts = allAccounts.filter(acc => {
       if (!acc.isActive) return false;
       const sub = String(acc.subCategory || '').toLowerCase();
@@ -241,7 +304,9 @@ export function getRealTallyAdvanceData(options: {
   combinedEntries.forEach(entry => {
     // Check if this entry involves a selected bank account (credit side for payments/disbursements)
     const normCredit = normalizeName(entry.creditAccount || '');
-    const isBankDisbursement = bankNamesNorm.some(b => normCredit.includes(b) || b.includes(normCredit));
+    const isKnownBank = bankNamesNorm.some(b => normCredit.includes(b) || b.includes(normCredit));
+    const isBankKeyword = bankKeywords.test(entry.creditAccount || '') || bankKeywords.test(entry.accountHead || '');
+    const isBankDisbursement = isKnownBank || isBankKeyword;
     const isDirectExpense = entry.voucherType === 'Payment' || 
                             entry.paymentMode === 'Bank' || 
                             entry.paymentMode === 'Cheque' || 

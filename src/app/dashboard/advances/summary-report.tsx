@@ -77,7 +77,8 @@ import { useFirestore } from '@/firebase';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FetchTallyDataDialog } from '@/components/budgets/fetch-tally-data-dialog';
 import { BudgetTallyMappingManagerDialog } from '@/components/advances/budget-tally-mapping-manager-dialog';
-import { getRealTallyAdvanceData } from '@/lib/tally-advance-disbursement-bridge';
+import { getRealTallyAdvanceData, normalizeName } from '@/lib/tally-advance-disbursement-bridge';
+import { getStoredAccounts } from '@/lib/accounts-store';
 import { EVENT_BUDGET_SYNC_COMPLETED, EVENT_MAPPINGS_UPDATED } from '@/lib/tally-budget-control-service';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -864,7 +865,24 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             .filter(a => a.status === 'Approved' && a.budget !== 'Opening Balance' && startOfDay(parseISO(a.date)) < start)
             .reduce((sum, a) => sum + (Number(a.approvedAmount) || Number(a.amount) || 0), 0);
 
-        const allRelevantParties = allBranchParties;
+        const masterExpenses = getStoredAccounts().filter(a => a.category === 'Expense');
+        const existingPartyNames = new Set(allBranchParties.map(p => p.name.trim().toLowerCase()));
+        const extraMasterParties: any[] = [];
+        masterExpenses.forEach(me => {
+            const k = me.name.trim().toLowerCase();
+            if (!existingPartyNames.has(k)) {
+                existingPartyNames.add(k);
+                extraMasterParties.push({
+                    id: me.id,
+                    name: me.name,
+                    userId: reportOwnerId,
+                    branchId: reportOwnerId,
+                    preapprovedAmount: 0,
+                    category: 'Budget Head',
+                });
+            }
+        });
+        const allRelevantParties = [...allBranchParties, ...extraMasterParties];
 
         // Fetch real Tally disbursements, period expense movements, and budget-year utilization
         const tallyData = getRealTallyAdvanceData({
@@ -941,13 +959,16 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 bankPaymentAmount: exp.paymentMode === 'Bank' ? currencyFormatter.format(exp.amount) : '',
             }));
 
-            const tallyTransactions: ReportTransaction[] = (tallyHeadAgg?.disbursementTransactions || []).map(t => ({
-                id: t.id,
-                expenseDetails: t.expenseDetails ? `[Tally: ${t.tallyLedgerName}] ${t.expenseDetails}` : `[Tally: ${t.tallyLedgerName}]`,
-                advanceAmount: '',
-                bankPaymentDate: format(new Date(t.date), 'dd-MM-yy'),
-                bankPaymentAmount: currencyFormatter.format(t.amount),
-            }));
+            const tallyTransactions: ReportTransaction[] = (tallyHeadAgg?.disbursementTransactions || []).map(t => {
+                const bankLabel = t.bankAccountName ? `[${t.bankAccountName}] ` : '';
+                return {
+                    id: t.id,
+                    expenseDetails: t.expenseDetails ? `${bankLabel}[Tally: ${t.tallyLedgerName}] ${t.expenseDetails}` : `${bankLabel}[Tally: ${t.tallyLedgerName}]`,
+                    advanceAmount: '',
+                    bankPaymentDate: t.date ? format(new Date(t.date), 'dd-MM-yy') : '',
+                    bankPaymentAmount: currencyFormatter.format(t.amount),
+                };
+            });
 
             // If real Tally vouchers exist, combine or prioritize them
             const transactions: ReportTransaction[] = tallyTransactions.length > 0 
@@ -963,8 +984,9 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
 
             // Calculate Utilized Column: Real Tally Fiscal Spend + App Fiscal Spend
             const appFiscalUtilized = totalUtilizedInBudgetYear;
-            const effectiveTotalUtilized = (tallyHeadAgg && tallyHeadAgg.tallyUtilizedForFiscalYear > 0)
-                ? tallyHeadAgg.tallyUtilizedForFiscalYear
+            const tallyFiscalUtilized = tallyHeadAgg ? Number(tallyHeadAgg.tallyUtilizedForFiscalYear || 0) : 0;
+            const effectiveTotalUtilized = tallyFiscalUtilized > 0
+                ? (appFiscalUtilized > 0 && Math.abs(appFiscalUtilized - tallyFiscalUtilized) > 5 ? Math.max(tallyFiscalUtilized, appFiscalUtilized) : tallyFiscalUtilized)
                 : appFiscalUtilized;
 
             const preApprovedForPeriod = openingBalanceForHead + receivedInPeriodForHead;

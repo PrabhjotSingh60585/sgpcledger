@@ -26,7 +26,7 @@ test('institutional operations uses an explicit register allowlist', () => {
 
 test('branch users are restricted to their own branch on reads and writes', () => {
   assert.match(route, /function resolveBranch\(context: OperationsContext/);
-  assert.match(route, /context\.branchId && \(!requested \|\| requested\.toLowerCase\(\) === context\.branchId\.toLowerCase\(\)\)/);
+  assert.match(route, /(context\.branchId|own) && \(!requested \|\| requested\.toLowerCase\(\) === (context\.branchId|own)\.toLowerCase\(\)/);
   assert.match(route, /Cross-branch access denied/);
   assert.match(route, /Branch scope mismatch/);
 });

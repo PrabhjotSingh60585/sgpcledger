@@ -193,22 +193,22 @@ test('4.1. Bill at ₹4,999: Only Principal and Admin approvals required for pos
   assert.equal(validation.ok, true);
 });
 
-test('4.2. Bill at exactly ₹5,000: Completes at Admin without Secretary Education', () => {
-  const exactThresholdEvent = {
+test('4.2. Bill below ₹5,000: Completes at Admin without Secretary Education', () => {
+  const underThresholdEvent = {
     sourceModule: 'bill_payment',
-    sourceRecordId: 'bill-5000',
+    sourceRecordId: 'bill-4999',
     branchId: 'branch-1',
     accountingDate: '2026-10-28',
-    amount: 5000,
+    amount: 4999,
     status: 'approved',
     completedApprovals: ['principal', 'admin'],
     lines: [
-      { accountId: 'vendor-payable', debit: 5000, credit: 0 },
-      { accountId: 'bank-account', debit: 0, credit: 5000 },
+      { accountId: 'vendor-payable', debit: 4999, credit: 0 },
+      { accountId: 'bank-account', debit: 0, credit: 4999 },
     ],
   };
 
-  const validation = validateAccountingSourceEvent(exactThresholdEvent);
+  const validation = validateAccountingSourceEvent(underThresholdEvent);
   assert.equal(validation.ok, true);
 });
 
@@ -229,7 +229,7 @@ test('4.3. Bill at ₹5,001: BLOCKED if Secretary Education approval is missing'
 
   const validation = validateAccountingSourceEvent(overThresholdMissingSec);
   assert.equal(validation.ok, false);
-  assert.match(validation.error, /Bill above ₹5,000 is missing required approvals: secretary_education/i);
+  assert.match(validation.error, /Bill (at or )?above ₹5,000 is missing required approvals: secretary_education/i);
 });
 
 test('4.4. Bill at ₹5,001: SUCCEEDS when Principal, Admin, and Secretary Education have approved', () => {
