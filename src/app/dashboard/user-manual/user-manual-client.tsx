@@ -796,3 +796,4 @@ export function UserManualClient() {
     </div>
   );
 }
+

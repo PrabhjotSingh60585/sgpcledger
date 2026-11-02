@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useLanguage } from '@/context/language-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -63,6 +64,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
     setSelectedUserIdForAdmin,
     currentUser,
   } = useData();
+  const { isPunjabi } = useLanguage();
 
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'super-admin' || currentUserRole === 'superadmin';
   const isBranch = currentUserRole === 'branch';
@@ -72,17 +74,17 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const canManageDispatch = can('canManageDispatch');
   const canManageReceipt = can('canManageReceipt');
 
-  const availableTabs = React.useMemo(() => {
+    const availableTabs = React.useMemo(() => {
     return [
-      { id: 'inbox', label: 'Inward Dak (ਆਮਦ ਡਾਕ)', icon: Inbox },
-      canManageDispatch && { id: 'register', label: 'Outward Dispatch (ਜਾਵਕ ਡਾਕ)', icon: Send },
-      { id: 'diary_register', label: 'Dak Diary Register (ਸੰਯੁਕਤ ਡਾਇਰੀ)', icon: BookCheck },
-      canManageDispatch && { id: 'editor', label: 'Letter Wizard (ਪੱਤਰ ਨਿਰਮਾਤਾ)', icon: PlusCircle },
-      { id: 'letterheads', label: 'Branch Letterhead (ਲੈਟਰਹੈੱਡ)', icon: Building2 },
-      { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: FileText },
-      isAdmin && { id: 'approvals', label: 'Executive Approvals (ਪ੍ਰਵਾਨਗੀ)', icon: CheckCircle2 },
+      { id: 'inbox', label: isPunjabi ? 'ਆਮਦ ਡਾਕ (Inward)' : 'Inward Dak', icon: Inbox },
+      canManageDispatch && { id: 'register', label: isPunjabi ? 'ਜਾਵਕ ਡਾਕ (Outward)' : 'Outward Dispatch', icon: Send },
+      { id: 'diary_register', label: isPunjabi ? 'ਡਾਇਰੀ ਰਜਿਸਟਰ (Diary)' : 'Dak Diary Register', icon: BookCheck },
+      canManageDispatch && { id: 'editor', label: isPunjabi ? 'ਪੱਤਰ ਨਿਰਮਾਤਾ (Wizard)' : 'Letter Wizard', icon: PlusCircle },
+      { id: 'letterheads', label: isPunjabi ? 'ਲੈਟਰਹੈੱਡ (Letterhead)' : 'Branch Letterhead', icon: Building2 },
+      { id: 'resolutions', label: isPunjabi ? 'ਸਰਕੂਲਰ / ਮਤੇ' : 'Circulars & Memos', icon: FileText },
+      isAdmin && { id: 'approvals', label: isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Executive Approvals', icon: CheckCircle2 },
     ].filter(Boolean) as { id: string; label: string; icon: any }[];
-  }, [canManageDispatch, isAdmin]);
+  }, [canManageDispatch, isAdmin, isPunjabi]);
 
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab') || defaultInitialTab;
@@ -590,143 +592,231 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   };
 
   return (
-    <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto">
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-8">
-        <div className="space-y-1">
-            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
-                <Send className="h-3 w-3" />
-                SGPC Institutional Communication & Official DAK Registry
-            </div>
-            <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
-                Communication Hub
-            </h1>
-            <p className="text-muted-foreground font-medium text-lg">
-                Official Correspondence, Outgoing Dispatch (DAK Out), Inward DAK Register, Executive Circulars & Speed Post Records.
-            </p>
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto pb-12">
+      {/* Official Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 pb-2 border-b border-border/60">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="border-primary/30 text-primary text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 bg-primary/5">
+              <Send className="mr-1.5 h-3 w-3" />
+              {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਦਫ਼ਤਰੀ ਡਾਕ ਰਜਿਸਟਰੀ' : 'SGPC CENTRAL EDUCATION & AUDIT DIRECTORATE'}
+            </Badge>
+            <Badge variant="secondary" className="text-[10px] font-bold">
+              {isPunjabi ? 'ਅਧਿਕਾਰਤ ਸੰਚਾਲਨ' : 'Official Portal'}
+            </Badge>
+          </div>
+          <h1 className="text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-foreground">
+            {isPunjabi ? 'ਦਫ਼ਤਰੀ ਆਮਦ ਅਤੇ ਜਾਵਕ ਡਾਕ ਰਜਿਸਟਰ' : 'Official Dak & Dispatch Registry'}
+          </h1>
+          <p className="text-sm text-muted-foreground font-medium max-w-3xl leading-relaxed">
+            {isPunjabi
+              ? 'ਆਮਦ ਡਾਕ ਰਸੀਦ, ਜਾਵਕ ਡਾਕ ਰਜਿਸਟਰੀ (ਸਪੀਡ ਪੋਸਟ / ਰਜਿਸਟਰੀ ਟਰੈਕਿੰਗ), ਸੰਯੁਕਤ ਕਾਲ-ਕ੍ਰਮਿਕ ਡਾਇਰੀ ਰਜਿਸਟਰ ਅਤੇ ਅਧਿਕਾਰਤ ਲੈਟਰਹੈੱਡ ਸਟੂਡੀਓ।'
+              : 'Statutory Inward Mail Intake, Outward Postal/Speed Post Tracking, Combined Chronological Dak Diary Register & Official Letterhead Studio.'}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl">
-            {isAdmin && (
-                <div className="grid gap-1.5 px-2">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Branch Context</Label>
-                    <Select value={selectedUserIdForAdmin || 'all-users'} onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}>
-                        <SelectTrigger className="w-[200px] border-none bg-muted/50 rounded-2xl font-bold h-10"><SelectValue placeholder="All Branches" /></SelectTrigger>
-                        <SelectContent className="rounded-2xl shadow-2xl">
-                            <SelectItem value="all-users" className="font-bold text-primary">Global Consolidated</SelectItem>
-                            {safeNonAdminUsers.map(user => <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                </div>
-            )}
-            <div className="grid gap-1.5 px-2 border-l">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Search Matrix</Label>
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input placeholder="Ref No. or Recipient..." className="pl-10 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold w-64 shadow-inner" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-                </div>
+        {/* Action Controls & Search Toolbar */}
+        <div className="flex flex-wrap items-center gap-2.5 bg-card border border-border p-2 rounded-2xl shadow-xs">
+          {isAdmin && (
+            <div className="flex items-center gap-1.5 pl-1 pr-2 border-r border-border">
+              <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+              <Select value={selectedUserIdForAdmin || 'all-users'} onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}>
+                <SelectTrigger className="w-[170px] border-none bg-muted/40 font-bold h-9 text-xs">
+                  <SelectValue placeholder="All Branches" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="all-users" className="font-bold text-primary">Global Consolidated</SelectItem>
+                  {safeNonAdminUsers.map(user => (
+                    <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="pl-2 border-l flex items-center gap-2.5">
-                <UploadReceiptDialog />
-                <Button
-                    variant="outline"
-                    size="lg"
-                    className="h-14 px-6 rounded-3xl font-black text-xs gap-2 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 shadow-md active:scale-95 transition-all"
-                    onClick={() => {
-                        const first = (dispatchLetters || [])[0];
-                        if (first) {
-                            setSelectedPrintDispatch(first);
-                            setPrintSlipOpen(true);
-                        } else {
-                            toast({ title: 'No dispatches recorded yet' });
-                        }
-                    }}
-                >
-                    <Printer className="h-4 w-4 text-indigo-600" />
-                    Print Dispatch Slip
-                </Button>
-                <Button size="lg" className="h-14 px-8 rounded-3xl font-black text-base shadow-xl active:scale-95 transition-all" onClick={handleCreateNew}>
-                    <PlusCircle className="mr-2 h-5 w-5" /> New Letter
-                </Button>
-            </div>
+          )}
+
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder={isPunjabi ? 'ਨੰਬਰ ਜਾਂ ਪ੍ਰਾਪਤਕਰਤਾ ਖੋਜੋ...' : 'Search Ref No. or Recipient...'}
+              className="pl-8 h-9 text-xs font-medium w-48 lg:w-56 bg-background border-border"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 pl-1 border-l border-border">
+            <UploadReceiptDialog />
+            
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 px-3 rounded-xl font-bold text-xs gap-1.5"
+              onClick={() => {
+                const first = (dispatchLetters || [])[0];
+                if (first) {
+                  setSelectedPrintDispatch(first);
+                  setPrintSlipOpen(true);
+                } else {
+                  toast({ title: 'No dispatches recorded yet' });
+                }
+              }}
+            >
+              <Printer className="h-3.5 w-3.5 text-indigo-600" />
+              <span className="hidden sm:inline">{isPunjabi ? 'ਰਸੀਦ ਸਲਿੱਪ' : 'Print Slip'}</span>
+            </Button>
+
+            <Button
+              size="sm"
+              className="h-9 px-3.5 rounded-xl font-bold text-xs gap-1.5 bg-primary text-primary-foreground shadow-xs"
+              onClick={handleCreateNew}
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span>{isPunjabi ? 'ਨਵਾਂ ਪੱਤਰ' : 'New Letter'}</span>
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* Real-time Institutional Indicators */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <Card className="rounded-3xl border-none shadow-lg bg-primary text-white overflow-hidden relative">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/70">Dispatched</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black">{totalDispatches}</div>
-              <p className="text-[9px] font-bold text-white/50 uppercase">Outward Registry</p>
-            </CardContent>
-        </Card>
-        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-600 flex items-center gap-1"><Clock className="h-3 w-3 text-amber-600" /> Pending HO Duties</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-amber-600">{pendingHoDuties}</div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Action Required</p>
-            </CardContent>
-        </Card>
-        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600 flex items-center gap-1"><RotateCcw className="h-3 w-3 text-blue-600" /> In Progress</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-blue-600">{inProgressDuties}</div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">File In Motion</p>
-            </CardContent>
-        </Card>
-        <Card className={`rounded-3xl border shadow-md overflow-hidden ${overdueDuties > 0 ? 'bg-rose-500/10 border-rose-300 dark:border-rose-800' : 'bg-white dark:bg-slate-900'}`}>
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-rose-600 flex items-center gap-1"><AlertTriangle className="h-3 w-3 text-rose-600" /> Overdue</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-rose-600">{overdueDuties}</div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Target Passed</p>
-            </CardContent>
-        </Card>
-        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-600" /> Completed</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-emerald-600">{completedDuties}</div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Signed Off</p>
-            </CardContent>
-        </Card>
-        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
-            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-indigo-600 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-indigo-600" /> Approvals</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="text-2xl font-black text-indigo-600">
-                {workflowRequests.filter(r => r.status === 'Pending Approval').length}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {/* Card 1: Dispatched */}
+        <Card className="rounded-2xl border border-indigo-200/60 dark:border-indigo-900/40 bg-gradient-to-br from-indigo-50/70 to-blue-50/40 dark:from-indigo-950/20 dark:to-blue-950/10 shadow-xs hover:shadow-sm transition-all">
+          <CardContent className="p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                {isPunjabi ? 'ਜਾਵਕ ਡਾਕ' : 'Dispatched'}
+              </span>
+              <div className="h-6 w-6 rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300 flex items-center justify-center">
+                <Send className="h-3.5 w-3.5" />
               </div>
-              <p className="text-[9px] font-bold text-muted-foreground uppercase">Executive Queue</p>
-            </CardContent>
+            </div>
+            <div className="text-2xl font-black text-indigo-950 dark:text-indigo-100">{totalDispatches}</div>
+            <p className="text-[10px] text-muted-foreground font-medium">{isPunjabi ? 'ਜਾਵਕ ਰਜਿਸਟਰੀ' : 'Outward Registry'}</p>
+          </CardContent>
+        </Card>
+
+        {/* Card 2: Pending HO Duties */}
+        <Card className="rounded-2xl border border-amber-200/60 dark:border-amber-900/40 bg-gradient-to-br from-amber-50/70 to-yellow-50/40 dark:from-amber-950/20 dark:to-yellow-950/10 shadow-xs hover:shadow-sm transition-all">
+          <CardContent className="p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                {isPunjabi ? 'ਮੁੱਖ ਦਫ਼ਤਰ ਡਿਊਟੀਆਂ' : 'Pending Duties'}
+              </span>
+              <div className="h-6 w-6 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300 flex items-center justify-center">
+                <Clock className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-amber-950 dark:text-amber-100">{pendingHoDuties}</div>
+            <p className="text-[10px] text-muted-foreground font-medium">{isPunjabi ? 'ਲੋੜੀਂਦੀ ਕਾਰਵਾਈ' : 'Action Required'}</p>
+          </CardContent>
+        </Card>
+
+        {/* Card 3: In Progress */}
+        <Card className="rounded-2xl border border-sky-200/60 dark:border-sky-900/40 bg-gradient-to-br from-sky-50/70 to-cyan-50/40 dark:from-sky-950/20 dark:to-cyan-950/10 shadow-xs hover:shadow-sm transition-all">
+          <CardContent className="p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                {isPunjabi ? 'ਪ੍ਰਕਿਰਿਆ ਅਧੀਨ' : 'In Progress'}
+              </span>
+              <div className="h-6 w-6 rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-900/60 dark:text-sky-300 flex items-center justify-center">
+                <RotateCcw className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-sky-950 dark:text-sky-100">{inProgressDuties}</div>
+            <p className="text-[10px] text-muted-foreground font-medium">{isPunjabi ? 'ਫਾਈਲ ਅਧੀਨ' : 'File In Motion'}</p>
+          </CardContent>
+        </Card>
+
+        {/* Card 4: Overdue */}
+        <Card className={cn(
+          "rounded-2xl border shadow-xs hover:shadow-sm transition-all",
+          overdueDuties > 0
+            ? "border-rose-300 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/30"
+            : "border-slate-200/80 dark:border-slate-800 bg-card"
+        )}>
+          <CardContent className="p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                {isPunjabi ? 'ਮਿਆਦ ਪੁੱਗੀ' : 'Overdue'}
+              </span>
+              <div className="h-6 w-6 rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300 flex items-center justify-center">
+                <AlertTriangle className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-rose-700 dark:text-rose-200">{overdueDuties}</div>
+            <p className="text-[10px] text-muted-foreground font-medium">{isPunjabi ? 'ਟੀਚਾ ਪੂਰਾ ਨਹੀਂ' : 'Target Passed'}</p>
+          </CardContent>
+        </Card>
+
+        {/* Card 5: Completed */}
+        <Card className="rounded-2xl border border-emerald-200/60 dark:border-emerald-900/40 bg-gradient-to-br from-emerald-50/70 to-teal-50/40 dark:from-emerald-950/20 dark:to-teal-950/10 shadow-xs hover:shadow-sm transition-all">
+          <CardContent className="p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                {isPunjabi ? 'ਮੁਕੰਮਲ' : 'Completed'}
+              </span>
+              <div className="h-6 w-6 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300 flex items-center justify-center">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-emerald-950 dark:text-emerald-100">{completedDuties}</div>
+            <p className="text-[10px] text-muted-foreground font-medium">{isPunjabi ? 'ਦਸਤਖਤ ਸ਼ੁਦਾ' : 'Signed Off'}</p>
+          </CardContent>
+        </Card>
+
+        {/* Card 6: Approvals */}
+        <Card className="rounded-2xl border border-purple-200/60 dark:border-purple-900/40 bg-gradient-to-br from-purple-50/70 to-violet-50/40 dark:from-purple-950/20 dark:to-violet-950/10 shadow-xs hover:shadow-sm transition-all">
+          <CardContent className="p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                {isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ' : 'Approvals'}
+              </span>
+              <div className="h-6 w-6 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-300 flex items-center justify-center">
+                <ShieldCheck className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-purple-950 dark:text-purple-100">
+              {workflowRequests.filter(r => r.status === 'Pending Approval').length}
+            </div>
+            <p className="text-[10px] text-muted-foreground font-medium">{isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਕਤਾਰ' : 'Executive Queue'}</p>
+          </CardContent>
         </Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-10">
-        <div className="relative">
-            <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
-            <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-center gap-6 p-0">
-                {availableTabs.map(tab => {
-                    const TabIcon = tab.icon;
-                    return (
-                        <TabsTrigger 
-                            key={tab.id}
-                            value={tab.id} 
-                            className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1"
-                        >
-                            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === tab.id ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
-                                <div className="relative">
-                                    <TabIcon className="h-5 w-5" />
-                                    {tab.id === 'inbox' && inboxLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-destructive rounded-full flex items-center justify-center text-[8px] font-bold text-white">{inboxLetters.length}</span>}
-                                    {tab.id === 'register' && pendingHoDuties > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-amber-600 rounded-full flex items-center justify-center text-[8px] font-bold text-white">{pendingHoDuties}</span>}
-                                </div>
-                            </div>
-                            <span className="text-[10px] font-black uppercase tracking-widest">{tab.label}</span>
-                        </TabsTrigger>
-                    );
-                })}
-            </TabsList>
+      {/* Tabs Navigation */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+        <div className="bg-card border border-border p-1.5 rounded-2xl shadow-xs overflow-x-auto sticky top-2 z-30">
+          <TabsList className="bg-transparent h-auto min-w-full w-max flex justify-start gap-1 p-0">
+            {availableTabs.map((tab) => {
+              const TabIcon = tab.icon;
+              const count =
+                tab.id === 'inbox' && inboxLetters.length > 0
+                  ? inboxLetters.length
+                  : tab.id === 'register' && pendingHoDuties > 0
+                  ? pendingHoDuties
+                  : null;
+
+              return (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-muted-foreground transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm hover:text-foreground shrink-0"
+                >
+                  <TabIcon className="h-4 w-4 shrink-0" />
+                  <span className="font-extrabold">{tab.label}</span>
+                  {count !== null && (
+                    <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
+                      {count}
+                    </span>
+                  )}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
         </div>
 
         <TabsContent value="inbox" className="m-0 focus-visible:ring-0 space-y-4">
-            <Card className="rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
+            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
                 <CardHeader className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 py-5 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -834,7 +924,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
         </TabsContent>
 
         <TabsContent value="register" className="m-0 focus-visible:ring-0 space-y-4">
-            <Card className="rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900">
+            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900">
                 <CardHeader className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 py-6 px-8 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
                     <div>
                         <div className="flex flex-wrap items-center gap-2.5">
@@ -1378,7 +1468,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
 
         {/* Combined Chronological Dak Diary Register */}
         <TabsContent value="diary_register" className="m-0 focus-visible:ring-0 space-y-4">
-          <Card className="rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
+          <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
             <CardHeader className="p-6 md:p-8 bg-slate-50 dark:bg-slate-800/50 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">

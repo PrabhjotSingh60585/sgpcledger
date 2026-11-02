@@ -853,3 +853,4 @@ Suite of 22+ live audit and management reports:
 fs.writeFileSync(OUTPUT_MD_PATH, mdContent);
 console.log(`Saved Markdown manual: ${OUTPUT_MD_PATH}`);
 console.log('\nMaster Enterprise User Manual Generation Complete!');
+
