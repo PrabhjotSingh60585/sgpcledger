@@ -4,27 +4,64 @@ Api_Realtime.com/
 android/
 sgpcledger_flutter/
 coupi-pg/
+Attendance.in/
+fee reports/
+patches/
+security/
 
-# Development tooling and repository documentation (not runtime assets)
+# Desktop packaging and installers (hundreds of MBs not needed by Vercel web app)
+assets/
+build/
+dist/
+
+# Development tooling, IDE and agent skills
 .github/
 .agents/
 .idea/
 .idx/
 .vscode/
+.firebase/
 docs/
 extracted_budget_2026_27/
 
-# Desktop packaging assets; not needed by the Vercel Next.js deployment
-build/
+# Non-runtime binary, archives, excel, zip and temporary media files
+*.zip
+*.xls
+*.xlsx
+*.exe
+*.tsbuildinfo
+*.log
+*.tmp
+_inspect*
+patch-fee.js
+sim-genkit.mjs
 
-# Local source/reference material, generated page images and personal records.
-# Keep the public copies used by the website under public/.
+# Keep public website PDFs/Excel documents under public/
+!public/*.pdf
+!public/*.xlsx
+
+# Local source/reference material, generated page images and personal records
 Budget files 2026-27_.zip
 Budget_Report_2025.xlsx
 Pending Salary 30092026.pdf
+Pending Salary 30092026.xlsx
+Fee Collection Report*.xls*
+FEE DETAIL*.xlsx
+Internal Audit Report*.xlsx
+MnPerformance_1.xlsx
 budget.pdf
 budget_page_*.jpg
+010000.zip
+coupi-pg-main.zip
 
-# Generated update manifest is consumed from GitHub by desktop OTA clients.
-# Keep it in the repository, but don't include it in the Vercel upload.
+# Generated update manifest is consumed from GitHub by desktop OTA clients
 files-manifest.json
+
+# Test suites and native desktop setup scripts not needed by Vercel Next.js build
+scripts/*.test.js
+scripts/setup-portable-mysql.js
+scripts/build-desktop-app.js
+scripts/build-ota-patch.js
+scripts/sign-executables.ps1
+scripts/sign-setup.bat
+scripts/start-mysql.bat

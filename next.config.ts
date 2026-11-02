@@ -9,6 +9,27 @@ const nextConfig: NextConfig = {
     : (process.env.CAPACITOR_STATIC_EXPORT === 'true' || process.env.CAPACITOR_STATIC_EXPORT === '1' ? 'export' : 'standalone'),
   compress: true,
   poweredByHeader: false,
+  productionBrowserSourceMaps: false,
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
+  },
+  outputFileTracingExcludes: {
+    '*': [
+      'node_modules/@capacitor/**',
+      'node_modules/electron/**',
+      'node_modules/electron-builder/**',
+      'node_modules/electron-winstaller/**',
+      'node_modules/@types/**',
+      'assets/**',
+      'scripts/**',
+      'docs/**',
+      'extracted_budget_2026_27/**',
+      'coupi-pg/**',
+      'Api_Realtime.com/**',
+      'android/**',
+      'sgpcledger_flutter/**',
+    ],
+  },
   serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],
   experimental: {
     serverActions: {
@@ -54,6 +75,15 @@ const nextConfig: NextConfig = {
       '@radix-ui/react-separator',
       '@radix-ui/react-switch',
       '@radix-ui/react-label',
+      '@radix-ui/react-radio-group',
+      '@radix-ui/react-slider',
+      '@radix-ui/react-toast',
+      '@radix-ui/react-menubar',
+      '@radix-ui/react-collapsible',
+      '@radix-ui/react-progress',
+      'class-variance-authority',
+      'clsx',
+      'tailwind-merge',
     ],
   },
   /* config options here */

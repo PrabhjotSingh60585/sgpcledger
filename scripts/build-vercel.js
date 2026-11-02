@@ -22,6 +22,46 @@ function parseEnv(filePath) {
   return res;
 }
 
+// -------------------------------------------------------------
+// STEP 1: Pre-build cleanup of temporary, stale & duplicate files
+// -------------------------------------------------------------
+console.log('[Vercel Build] 🧹 Cleaning temporary and duplicate files before compilation...');
+let deletedTempCount = 0;
+
+const tempFileTargets = [
+  'tsconfig.tsbuildinfo',
+  'patch-fee.js',
+  'sim-genkit.mjs',
+];
+
+for (const target of tempFileTargets) {
+  const p = path.resolve(process.cwd(), target);
+  if (fs.existsSync(p)) {
+    try {
+      fs.unlinkSync(p);
+      deletedTempCount++;
+    } catch (_) {}
+  }
+}
+
+// Clean any root .tmp, .log, or stray debug dump files
+try {
+  const rootFiles = fs.readdirSync(process.cwd());
+  for (const f of rootFiles) {
+    if (f.endsWith('.tmp') || f.endsWith('.tsbuildinfo') || (f.endsWith('.log') && f !== 'npm-debug.log') || f.startsWith('_inspect')) {
+      try {
+        fs.unlinkSync(path.join(process.cwd(), f));
+        deletedTempCount++;
+      } catch (_) {}
+    }
+  }
+} catch (_) {}
+
+console.log(`[Vercel Build] ✓ Cleaned ${deletedTempCount} temporary/stale file(s).`);
+
+// -------------------------------------------------------------
+// STEP 2: Configure Environment
+// -------------------------------------------------------------
 const envFromLocal = parseEnv(path.resolve(process.cwd(), '.env.local'));
 const envFromDot = parseEnv(path.resolve(process.cwd(), '.env'));
 
@@ -58,12 +98,20 @@ try {
   }
 } catch (_) {}
 
+const currentOldSpace = (process.env.NODE_OPTIONS || '').includes('--max-old-space-size');
+const nodeOptions = currentOldSpace
+  ? process.env.NODE_OPTIONS
+  : `${process.env.NODE_OPTIONS || ''} --max-old-space-size=4096`.trim();
+
 const env = {
   ...saFallback,
   ...smtpFallback,
   ...envFromDot,
   ...envFromLocal,
   ...process.env,
+  NODE_ENV: 'production',
+  NEXT_TELEMETRY_DISABLED: '1',
+  NODE_OPTIONS: nodeOptions,
   VERCEL: '1'
 };
 
@@ -76,7 +124,13 @@ console.log(' - GMAIL_APP_PASSWORD:', env.GMAIL_APP_PASSWORD ? '✓ present' : '
 console.log(' - FIREBASE_PROJECT_ID:', env.FIREBASE_PROJECT_ID ? '✓ present' : '✗ missing');
 console.log(' - FIREBASE_CLIENT_EMAIL:', env.FIREBASE_CLIENT_EMAIL ? '✓ present' : '✗ missing');
 console.log(' - FIREBASE_PRIVATE_KEY:', env.FIREBASE_PRIVATE_KEY ? '✓ present' : '✗ missing');
+console.log(' - NEXT_TELEMETRY_DISABLED:', env.NEXT_TELEMETRY_DISABLED);
+console.log(' - NODE_OPTIONS:', env.NODE_OPTIONS);
 
+// -------------------------------------------------------------
+// STEP 3: Execute Next.js Optimized Build
+// -------------------------------------------------------------
+const startTime = Date.now();
 const result = spawnSync(
   process.execPath,
   [require.resolve('next/dist/bin/next'), 'build'],
@@ -91,5 +145,20 @@ if (result.status === null) {
   throw new Error(`Next.js build terminated${result.signal ? ` by ${result.signal}` : ''}.`);
 }
 
-process.exitCode = result.status;
+// -------------------------------------------------------------
+// STEP 4: Post-build cleanup of intermediate trace & cache artifacts
+// -------------------------------------------------------------
+if (result.status === 0) {
+  const durationSec = Math.round((Date.now() - startTime) / 1000);
+  console.log(`[Vercel Build] 🚀 Build completed successfully in ${durationSec}s!`);
+  
+  // Clean up transient trace files if created to reduce serverless package size
+  try {
+    const traceDir = path.resolve(process.cwd(), '.next/trace');
+    if (fs.existsSync(traceDir)) {
+      fs.rmSync(traceDir, { recursive: true, force: true });
+    }
+  } catch (_) {}
+}
 
+process.exitCode = result.status;
