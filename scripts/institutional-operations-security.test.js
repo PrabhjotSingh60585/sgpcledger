@@ -36,6 +36,9 @@ test('create and status changes generate server-side audit records', () => {
   assert.match(route, /tx\.create\(auditRef/);
   assert.match(route, /runTransaction/);
   assert.match(route, /reason of at least 8 characters/);
+  assert.match(route, /open: \['in_review', 'in_progress', 'awaiting_evidence', 'rejected'\]/);
+  assert.match(route, /parsed\.toISOString\(\)\.slice\(0, 10\) === value/);
+  assert.match(route, /reopening a completed record requires central authorization/i);
 });
 
 test('operations UI uses authenticated API requests and exposes all three registers', () => {
