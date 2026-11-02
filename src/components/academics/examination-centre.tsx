@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
-import { addDoc, collection, onSnapshot, query, serverTimestamp, updateDoc, doc, where } from 'firebase/firestore';
+import { addDoc, collection, onSnapshot, query, serverTimestamp, updateDoc, doc, where, writeBatch } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
 import { Button } from '@/components/ui/button';
@@ -312,14 +312,17 @@ export function ExaminationCentre() {
     if (!db || !canApproveResults || batch.status !== 'pending_approval') return;
     const candidates = students.filter(s => (batch.studentIds || []).includes(String(s.id)));
     if (candidates.length !== Number(batch.studentCount)) { setError('Promotion stopped: the current student roster differs from the proposal. Recreate and review the batch.'); return; }
+    if (candidates.length > 249) { setError('This promotion batch exceeds the safe atomic limit. Split it into smaller class groups before approval.'); return; }
     setBusy(true);
     try {
+      const promotionWrite = writeBatch(db);
       for (const student of candidates) {
         const studentId = String(student.id);
-        await updateDoc(doc(db, 'students', studentId), { className: batch.toClass, currentClass: batch.toClass, academicYear: batch.academicYear, promotedAt: serverTimestamp(), promotedBy: uid });
-        await addDoc(collection(db, 'student_academic_history'), { studentId, studentName: student.name || student.studentName || 'Student', fromClass: batch.fromClass, toClass: batch.toClass, academicYear: batch.academicYear, eventType: 'promotion', branchId, batchId: batch.id, approvedBy: uid, createdAt: serverTimestamp() });
+        promotionWrite.update(doc(db, 'students', studentId), { className: batch.toClass, currentClass: batch.toClass, academicYear: batch.academicYear, promotedAt: serverTimestamp(), promotedBy: uid });
+        promotionWrite.set(doc(collection(db, 'student_academic_history')), { studentId, studentName: student.name || student.studentName || 'Student', fromClass: batch.fromClass, toClass: batch.toClass, academicYear: batch.academicYear, eventType: 'promotion', branchId, batchId: batch.id, approvedBy: uid, createdAt: serverTimestamp() });
       }
-      await updateDoc(doc(db, 'student_promotion_batches', batch.id), { status: 'approved', approvedBy: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      promotionWrite.update(doc(db, 'student_promotion_batches', batch.id), { status: 'approved', approvedBy: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      await promotionWrite.commit();
       setNotice(`Promotion approved for ${candidates.length} students.`);
     } catch (e: any) { setError(e?.message || 'Promotion could not be completed. Check student write permissions.'); } finally { setBusy(false); }
   };
