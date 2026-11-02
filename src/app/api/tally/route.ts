@@ -147,7 +147,7 @@ export async function POST(req: NextRequest) {
     if (!principal) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     if (String(principal.profile.status || 'active').toLowerCase() !== 'active') return NextResponse.json({ success: false, error: 'Your account is not active.' }, { status: 403 });
     if (principal.profile.twoFactorEnabled) {
-      const token = req.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') || '';
+      const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
       const auth = getAdminAuth();
       if (!token || !auth) return NextResponse.json({ success: false, error: 'Two-factor verification is required.' }, { status: 403 });
       const claims = await auth.verifyIdToken(token);
