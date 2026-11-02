@@ -158,6 +158,14 @@ test('period locking blocks normal postings to closed accounting periods', () =>
   assert.match(result.error, /locked/i);
 });
 
+test('manual journals do not bypass a locked period unless explicitly marked as an adjustment', () => {
+  const lockedPeriod = { id: '2026-09', branchId: 'branch-1', name: 'September 2026', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: true };
+  const manualJournal = balancedEvent({ sourceModule: 'manual_journal', accountingDate: '2026-09-15', auditReason: 'Routine journal entry' });
+  const result = validateAccountingSourceEvent(manualJournal, { lockedPeriods: [lockedPeriod] });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /locked/i);
+});
+
 test('period locking permits adjustment voucher with explicit audit reason', () => {
   const lockedPeriod = {
     id: '2026-09',
