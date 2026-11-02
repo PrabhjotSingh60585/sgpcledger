@@ -39,6 +39,13 @@ import {
 import type { Student } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
+import { firestore } from '@/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import {
+  calculateStudentAttendanceMetrics,
+  getStudentAcademicExamHistory,
+  StudentExamPerformanceRecord,
+} from '@/lib/academic-slides-bridge';
 
 interface Student360ModalProps {
   student: Student | null;
@@ -75,9 +82,96 @@ export function Student360Modal({
   const totalPaid = studentReceiptRecords.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
   const pendingDues = Math.max(0, totalAnnualFee - totalPaid);
 
-  // Simulated Attendance & Early Intervention Standing
-  const attendanceRate = 92; // default high standing
-  const isEarlyIntervention = attendanceRate < 75;
+  // Real Academic & Attendance Cross-Slide Integration
+  const [attendanceRecords, setAttendanceRecords] = React.useState<any[]>([]);
+  const [examRecords, setExamRecords] = React.useState<StudentExamPerformanceRecord[]>([]);
+  const [loadingAcademics, setLoadingAcademics] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!student || !open) return;
+    let isMounted = true;
+
+    async function loadStudentAcademicData() {
+      if (!firestore || !student) return;
+      setLoadingAcademics(true);
+      try {
+        const studentIdentifiers = Array.from(new Set([
+          student.id,
+          student.admissionNo,
+          student.rollNo,
+        ].filter(Boolean))) as string[];
+
+        // 1. Fetch Student Attendance Records
+        const attDocs: any[] = [];
+        try {
+          const attQuery = query(
+            collection(firestore, 'student_attendance'),
+            where('studentId', 'in', studentIdentifiers.slice(0, 10))
+          );
+          const attSnap = await getDocs(attQuery);
+          attSnap.forEach((d) => attDocs.push({ id: d.id, ...d.data() }));
+        } catch {
+          // fallback if indexed query fails
+        }
+
+        // 2. Fetch Exams, Marks & Result Snapshots
+        const examsList: any[] = [];
+        const marksList: any[] = [];
+        const snapsList: any[] = [];
+
+        try {
+          const marksQuery = query(
+            collection(firestore, 'exam_marks'),
+            where('studentId', 'in', studentIdentifiers.slice(0, 10))
+          );
+          const marksSnap = await getDocs(marksQuery);
+          marksSnap.forEach((d) => marksList.push({ id: d.id, ...d.data() }));
+
+          const examsSnap = await getDocs(collection(firestore, 'academic_exams'));
+          examsSnap.forEach((d) => examsList.push({ id: d.id, ...d.data() }));
+
+          const snapsSnap = await getDocs(collection(firestore, 'result_snapshots'));
+          snapsSnap.forEach((d) => snapsList.push({ id: d.id, ...d.data() }));
+        } catch {
+          // fallback gracefully
+        }
+
+        if (isMounted) {
+          setAttendanceRecords(attDocs);
+          const computedExams = getStudentAcademicExamHistory(
+            student.id,
+            examsList,
+            marksList,
+            snapsList
+          );
+          setExamRecords(computedExams);
+        }
+      } catch (err) {
+        console.warn('Academic records sync warning:', err);
+      } finally {
+        if (isMounted) setLoadingAcademics(false);
+      }
+    }
+
+    loadStudentAcademicData();
+    return () => {
+      isMounted = false;
+    };
+  }, [student?.id, student?.admissionNo, open]);
+
+  // Live Attendance Metrics from Academic Bridge
+  const attendanceMetrics = React.useMemo(() => {
+    return calculateStudentAttendanceMetrics(student?.id || '', attendanceRecords);
+  }, [student?.id, attendanceRecords]);
+
+  const attendanceRate = attendanceMetrics.attendancePercentage;
+  const isEarlyIntervention = !attendanceMetrics.isAdmitCardEligible;
+  const isTransferred = (student?.status as string) === 'Transferred' || (student?.status as string) === 'Withdrawn';
+
+  const scoredExams = examRecords.filter((e) => e.marksObtained !== null && e.percentage !== null);
+  const overallGpaPercentage = scoredExams.length > 0
+    ? Math.round(scoredExams.reduce((sum, e) => sum + (e.percentage || 0), 0) / scoredExams.length)
+    : null;
 
   const handlePrintDossier = () => {
     window.print();
@@ -104,8 +198,8 @@ export function Student360Modal({
                   <Badge variant="outline" className="border-sky-400/40 bg-sky-400/10 text-sky-300 text-[10px] font-black tracking-widest uppercase">
                     Institutional Student 360°
                   </Badge>
-                  <Badge className={student.status === 'Active' ? 'bg-emerald-500 text-white text-[10px]' : 'bg-rose-500 text-white text-[10px]'}>
-                    {student.status || 'Active'}
+                  <Badge className={isTransferred ? 'bg-amber-600 text-white text-[10px]' : student.status === 'Active' ? 'bg-emerald-500 text-white text-[10px]' : 'bg-rose-500 text-white text-[10px]'}>
+                    {isTransferred ? 'Transferred / TC Issued' : student.status || 'Active'}
                   </Badge>
                   {isEarlyIntervention && (
                     <Badge variant="destructive" className="animate-pulse text-[10px] gap-1">
@@ -339,6 +433,66 @@ export function Student360Modal({
 
             {/* TAB 3: ACADEMIC & GROWTH */}
             <TabsContent value="academic" className="m-0 space-y-6">
+              {isTransferred && (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                    <span>
+                      <strong>Notice:</strong> Student has been issued a Transfer Certificate (TC). Academic candidature is archived, and active attendance rosters are closed.
+                    </span>
+                  </div>
+                  <Badge className="bg-amber-600 text-white font-mono text-[10px]">TC Issued</Badge>
+                </div>
+              )}
+
+              {/* Attendance & Academic Summary Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm space-y-1">
+                  <span className="text-[10px] font-black uppercase text-slate-400 block">Attendance Rate</span>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl font-black font-mono text-slate-900">{attendanceMetrics.attendancePercentage}%</span>
+                    <Badge className={attendanceMetrics.isAdmitCardEligible ? 'bg-emerald-600 text-white text-[10px]' : 'bg-rose-600 text-white text-[10px]'}>
+                      {attendanceMetrics.standing}
+                    </Badge>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    {attendanceMetrics.totalMarkedDays > 0
+                      ? `${attendanceMetrics.presentDays} Present / ${attendanceMetrics.absentDays} Absent (${attendanceMetrics.totalMarkedDays} Days Marked)`
+                      : 'Initial Admission Baseline'}
+                  </p>
+                </Card>
+
+                <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm space-y-1">
+                  <span className="text-[10px] font-black uppercase text-slate-400 block">Academic Performance (GPA)</span>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl font-black font-mono text-slate-900">
+                      {overallGpaPercentage !== null ? `${overallGpaPercentage}%` : 'N/A'}
+                    </span>
+                    {overallGpaPercentage !== null && (
+                      <Badge className="bg-sky-600 text-white text-[10px]">
+                        Grade {overallGpaPercentage >= 85 ? 'A1' : overallGpaPercentage >= 70 ? 'B1' : 'Pass'}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    {scoredExams.length > 0 ? `${scoredExams.length} Evaluated Assessments` : 'Awaiting published exam results'}
+                  </p>
+                </Card>
+
+                <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-sm space-y-1">
+                  <span className="text-[10px] font-black uppercase text-slate-400 block">Admit Card Eligibility</span>
+                  <div className="flex items-baseline gap-2">
+                    <span className={`text-base font-black ${attendanceMetrics.isAdmitCardEligible ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {attendanceMetrics.isAdmitCardEligible ? 'Eligible 🟢' : 'Under Review 🛑'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    {attendanceMetrics.clearanceNote}
+                  </p>
+                </Card>
+              </div>
+
+              {/* Classroom & Syllabus Allocation */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Card className="rounded-2xl border-slate-200 bg-white shadow-sm p-5 space-y-3 md:col-span-2">
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-2">
@@ -360,7 +514,7 @@ export function Student360Modal({
                   </div>
                   <Separator className="my-2" />
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Student is enrolled in standard SGPC curriculum. Progress tracking, chapter mastery, and teacher lesson evaluations synchronize with the Central Academic Planner.
+                    Student is enrolled in standard SGPC curriculum. Attendance, examination roll, and teacher lesson evaluations synchronize with the Central Academic Planner.
                   </p>
                 </Card>
 
@@ -379,6 +533,73 @@ export function Student360Modal({
                     </div>
                   </div>
                 </Card>
+              </div>
+
+              {/* Examination Records Table */}
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+                <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-sky-600" /> Examination Centre Marks & Report Card
+                    </h4>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      Direct integration with Examination Centre. Published results and term grades.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] font-mono font-bold">
+                    {examRecords.length} Exam Record(s)
+                  </Badge>
+                </div>
+
+                <div className="max-h-60 overflow-y-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-100/60 text-slate-500 font-black uppercase text-[10px] border-b">
+                      <tr>
+                        <th className="p-3">Exam Name & Session</th>
+                        <th className="p-3">Subject</th>
+                        <th className="p-3 text-right">Marks Obtained</th>
+                        <th className="p-3 text-right">Max Marks</th>
+                        <th className="p-3 text-center">Grade</th>
+                        <th className="p-3 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {examRecords.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="p-6 text-center text-slate-400">
+                            {loadingAcademics
+                              ? 'Loading academic assessment records...'
+                              : 'No examination marks recorded yet for this student.'}
+                          </td>
+                        </tr>
+                      ) : (
+                        examRecords.map((ex, idx) => (
+                          <tr key={`${ex.examId}-${idx}`} className="hover:bg-slate-50 transition-colors">
+                            <td className="p-3">
+                              <span className="font-bold text-slate-900">{ex.examName}</span>
+                              <span className="text-[10px] text-muted-foreground block">{ex.academicYear} • {ex.term}</span>
+                            </td>
+                            <td className="p-3 font-semibold text-slate-800">{ex.subject}</td>
+                            <td className="p-3 text-right font-mono font-bold text-slate-900">
+                              {ex.marksObtained !== null ? ex.marksObtained : 'AB'}
+                            </td>
+                            <td className="p-3 text-right font-mono text-slate-500">{ex.maxMarks}</td>
+                            <td className="p-3 text-center font-mono font-bold">
+                              <Badge variant="outline" className="text-[10px] font-mono">
+                                {ex.grade}
+                              </Badge>
+                            </td>
+                            <td className="p-3 text-right">
+                              <Badge className={ex.status === 'Passed' ? 'bg-emerald-600 text-white text-[10px]' : ex.status === 'Absent' ? 'bg-amber-600 text-white text-[10px]' : 'bg-rose-600 text-white text-[10px]'}>
+                                {ex.status}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </TabsContent>
 

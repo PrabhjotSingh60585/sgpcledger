@@ -118,6 +118,7 @@ export function ExaminationCentre() {
 
   const activeExam = exams.find(e => e.id === selectedExam) || exams[0];
   const classStudents = students.filter(s => {
+    if (s.status === 'Transferred' || s.status === 'Withdrawn') return false;
     const target = normalizeClassLabel(activeExam?.className);
     const cls = normalizeClassLabel(s.className || s.class || s.currentClass || '');
     const sec = normalizeClassLabel(s.section || '');

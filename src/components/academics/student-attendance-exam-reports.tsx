@@ -67,6 +67,7 @@ export function StudentAttendanceExamReports() {
   const visibleStudents = React.useMemo(() => {
     const needle = studentSearch.trim().toLocaleLowerCase();
     return (students || [])
+      .filter((s: any) => s.status !== 'Transferred' && s.status !== 'Withdrawn')
       .filter((s: any) => classId === 'all' || s.classId === classId)
       .filter((s: any) => !needle || [s.name, s.admissionNo, s.section, s.fatherName]
         .some(value => String(value || '').toLocaleLowerCase().includes(needle)))

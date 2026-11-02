@@ -82,6 +82,15 @@ import {
 } from '@/lib/financial-master-service';
 import { getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
 import { getStoredTallyBatches } from '@/lib/tally-importer';
+import {
+  checkBudgetAvailability,
+  settleAdvanceAgainstBill,
+  getUnreconciledChequesForBRS,
+  disbursePayrollViaBank,
+  resolveApprovalTier,
+  BudgetCheckResult,
+  ChequeBRSSyncItem,
+} from '@/lib/financial-slides-bridge';
 
 export interface FinancialSlideDefinition {
   id: string;
@@ -347,6 +356,34 @@ export function FinancialManagementCentre() {
   const [reversalReason, setReversalReason] = useState('');
   const [isReversing, setIsReversing] = useState(false);
 
+  // Cross-Slide Operational State (Automated Interoperability)
+  const [budgetCheckAmount, setBudgetCheckAmount] = useState('25000');
+  const [budgetCheckHeadId, setBudgetCheckHeadId] = useState('');
+  const [budgetCheckResult, setBudgetCheckResult] = useState<BudgetCheckResult | null>(null);
+
+  // Advance Settlement Cross-Slide State
+  const [settleAdvanceId, setSettleAdvanceId] = useState('ADV-1042');
+  const [settleBillId, setSettleBillId] = useState('BILL-8891');
+  const [settleStaffName, setSettleStaffName] = useState('Bhai Harpreet Singh');
+  const [settleAmount, setSettleAmount] = useState('15000');
+  const [settleReturnedAmount, setSettleReturnedAmount] = useState('0');
+  const [isSettlingAdvance, setIsSettlingAdvance] = useState(false);
+
+  // Cheque BRS Cross-Slide State
+  const [brsChequesData, setBrsChequesData] = useState<{
+    unpresentedCheques: ChequeBRSSyncItem[];
+    uncreditedCheques: ChequeBRSSyncItem[];
+    totalUnpresentedAmount: number;
+    totalUncreditedAmount: number;
+  }>({ unpresentedCheques: [], uncreditedCheques: [], totalUnpresentedAmount: 0, totalUncreditedAmount: 0 });
+
+  // Salary Payroll Cross-Slide State
+  const [salaryGross, setSalaryGross] = useState('85000');
+  const [salaryEpf, setSalaryEpf] = useState('10200');
+  const [salaryTds, setSalaryTds] = useState('4500');
+  const [salaryBankId, setSalaryBankId] = useState('');
+  const [isDisbursingPayroll, setIsDisbursingPayroll] = useState(false);
+
   // Reload all records
   const refreshAllRecords = () => {
     const accs = getAllMasterAccounts(currentBranchId || undefined);
@@ -356,6 +393,7 @@ export function FinancialManagementCentre() {
     setJournalVouchers(getStoredJournalVouchers());
     setTallyBatches(getStoredTallyBatches());
     setTallyDiffReport(generateTallyDifferenceReport(currentBranchId || undefined));
+    setBrsChequesData(getUnreconciledChequesForBRS(undefined, currentBranchId || undefined));
   };
 
   useEffect(() => {
@@ -364,10 +402,16 @@ export function FinancialManagementCentre() {
     window.addEventListener('sgpc:accounts-updated', handleUpdate);
     window.addEventListener('sgpc:transactions-updated', handleUpdate);
     window.addEventListener('sgpc:daybook-updated', handleUpdate);
+    window.addEventListener('sgpc:advances-updated', handleUpdate);
+    window.addEventListener('sgpc:bills-updated', handleUpdate);
+    window.addEventListener('sgpc:salary-updated', handleUpdate);
     return () => {
       window.removeEventListener('sgpc:accounts-updated', handleUpdate);
       window.removeEventListener('sgpc:transactions-updated', handleUpdate);
       window.removeEventListener('sgpc:daybook-updated', handleUpdate);
+      window.removeEventListener('sgpc:advances-updated', handleUpdate);
+      window.removeEventListener('sgpc:bills-updated', handleUpdate);
+      window.removeEventListener('sgpc:salary-updated', handleUpdate);
     };
   }, [currentBranchId]);
 
@@ -564,6 +608,90 @@ export function FinancialManagementCentre() {
     }
   };
 
+  // Handle Budget Ceiling Check (Slide 02 <-> 06/08)
+  const handleCheckBudget = () => {
+    const amt = parseFloat(budgetCheckAmount);
+    if (!amt || amt <= 0) {
+      toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Enter a positive check amount.' });
+      return;
+    }
+    const headId = budgetCheckHeadId || slideAccounts.find(a => a.category === 'Expense')?.id || 'acc-exp-general';
+    const result = checkBudgetAvailability({
+      budgetHeadId: headId,
+      amount: amt,
+      branchId: currentBranchId || undefined,
+    });
+    setBudgetCheckResult(result);
+  };
+
+  // Handle Advance Settlement (Slide 07 <-> 06/12)
+  const handleExecuteAdvanceSettlement = async () => {
+    const amt = parseFloat(settleAmount);
+    if (!amt || amt <= 0) {
+      toast({ variant: 'destructive', title: 'Invalid Settlement Amount', description: 'Enter a valid amount.' });
+      return;
+    }
+    setIsSettlingAdvance(true);
+    try {
+      const res = settleAdvanceAgainstBill({
+        advanceId: settleAdvanceId,
+        billId: settleBillId,
+        staffName: settleStaffName,
+        settlementAmount: amt,
+        returnedAmount: parseFloat(settleReturnedAmount) || 0,
+        expenseHeadName: 'Institutional General Operations Expense',
+        user: currentUserProfile?.name || 'Accounts Officer',
+        branchId: currentBranchId || 'main_branch',
+      });
+      if (res.success) {
+        toast({ title: 'Advance Settled & Balanced JV Posted 🟢', description: res.message });
+        refreshAllRecords();
+      } else {
+        toast({ variant: 'destructive', title: 'Settlement Failed', description: res.message });
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Error', description: err.message });
+    } finally {
+      setIsSettlingAdvance(false);
+    }
+  };
+
+  // Handle Salary Disbursement (Slide 09 <-> 10/12)
+  const handleDisbursePayroll = async () => {
+    const gross = parseFloat(salaryGross);
+    const epf = parseFloat(salaryEpf) || 0;
+    const tds = parseFloat(salaryTds) || 0;
+    const net = gross - epf - tds;
+    if (net <= 0) {
+      toast({ variant: 'destructive', title: 'Invalid Net Salary', description: 'Net salary must be positive.' });
+      return;
+    }
+    const bankAcc = salaryBankId || masterAccounts.find(a => a.subCategory === 'Bank Accounts' && a.isActive)?.id || 'acc-bank-sal';
+    setIsDisbursingPayroll(true);
+    try {
+      const res = disbursePayrollViaBank({
+        payrollBatchId: `BATCH-${Date.now().toString().slice(-4)}`,
+        totalGross: gross,
+        totalEpf: epf,
+        totalTds: tds,
+        netDisbursement: net,
+        bankAccountId: bankAcc,
+        user: currentUserProfile?.name || 'Payroll Officer',
+        branchId: currentBranchId || 'main_branch',
+      });
+      if (res.success) {
+        toast({ title: 'Payroll Disbursed 🟢', description: res.message });
+        refreshAllRecords();
+      } else {
+        toast({ variant: 'destructive', title: 'Disbursement Blocked', description: res.message });
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Payroll Error', description: err.message });
+    } finally {
+      setIsDisbursingPayroll(false);
+    }
+  };
+
   const inr = (n: number) =>
     `Rs. ${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -740,6 +868,296 @@ export function FinancialManagementCentre() {
               <ShieldCheck className="h-3.5 w-3.5 text-rose-600" /> View Approval History (₹5,000 Rule)
             </Link>
           </div>
+
+          {/* A1. SLIDE CROSS-INTEGRATION WORKSPACE (AUTOMATED INTEROPERABILITY) */}
+          {(activeSlide.id === '02' || activeSlide.id === '06' || activeSlide.id === '08') && (
+            <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-slate-50 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-2">
+                    <PieChart className="h-4 w-4 text-indigo-600" />
+                    Budget Ceiling & Overrun Control Bridge (Slide 02 ↔ 06 ↔ 08)
+                  </h4>
+                  <p className="text-[11px] text-indigo-800/80 mt-0.5">
+                    Real-time verification of Expense Ledger budget ceilings before committing Purchase Orders or approving Bills.
+                  </p>
+                </div>
+                <Badge className="bg-indigo-600 text-white font-mono text-[10px] w-fit">
+                  Live Ceiling Protection
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Target Expense Ledger / Budget Head</Label>
+                  <Select value={budgetCheckHeadId} onValueChange={setBudgetCheckHeadId}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white">
+                      <SelectValue placeholder="Select Expense Ledger" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-56">
+                      {masterAccounts
+                        .filter((a) => a.category === 'Expense')
+                        .map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            {a.name}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Planned Expenditure / Bill Amount (₹)</Label>
+                  <Input
+                    type="number"
+                    value={budgetCheckAmount}
+                    onChange={(e) => setBudgetCheckAmount(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
+                    placeholder="e.g. 25000"
+                  />
+                </div>
+
+                <div className="flex items-end">
+                  <Button
+                    onClick={handleCheckBudget}
+                    className="h-9 w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
+                    Validate Budget Availability
+                  </Button>
+                </div>
+              </div>
+
+              {budgetCheckResult && (
+                <div className={`p-4 rounded-xl border text-xs space-y-2 ${
+                  budgetCheckResult.isAllowed ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : 'bg-rose-50/80 border-rose-200 text-rose-950'
+                }`}>
+                  <div className="flex items-center justify-between font-bold flex-wrap gap-2">
+                    <span className="flex items-center gap-1.5">
+                      {budgetCheckResult.isAllowed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-rose-600" />}
+                      Status: {budgetCheckResult.isAllowed ? 'Ceiling Available 🟢' : 'Ceiling Exceeded 🛑'}
+                    </span>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      Required Tier: {budgetCheckResult.approvalTier}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1">
+                    <div>Allocated Limit: <strong className="font-mono">₹{budgetCheckResult.allocatedAmount.toLocaleString('en-IN')}</strong></div>
+                    <div>Previously Spent: <strong className="font-mono">₹{budgetCheckResult.spentAmount.toLocaleString('en-IN')}</strong></div>
+                    <div>Remaining Available: <strong className="font-mono">₹{budgetCheckResult.availableAmount.toLocaleString('en-IN')}</strong></div>
+                    <div>Utilization: <strong className="font-mono">{budgetCheckResult.utilizationPercent}%</strong></div>
+                  </div>
+                  {budgetCheckResult.warning && (
+                    <p className="text-[11px] font-semibold text-rose-700 pt-1 border-t border-rose-200">
+                      {budgetCheckResult.warning}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeSlide.id === '07' && (
+            <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50/70 to-slate-50 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-black uppercase text-teal-950 flex items-center gap-2">
+                    <HandCoins className="h-4 w-4 text-teal-600" />
+                    1-Click Advance Settlement Against Vendor Bill (Slide 07 ↔ 06 ↔ 12)
+                  </h4>
+                  <p className="text-[11px] text-teal-800/80 mt-0.5">
+                    Settles outstanding employee advance against actual bills. Auto-creates balanced double-entry JV and credits Advance Control ledger.
+                  </p>
+                </div>
+                <Badge className="bg-teal-600 text-white font-mono text-[10px] w-fit">
+                  Balanced JV Automation
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Advance Voucher #</Label>
+                  <Input
+                    value={settleAdvanceId}
+                    onChange={(e) => setSettleAdvanceId(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white font-mono"
+                    placeholder="ADV-1042"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Bill Reference #</Label>
+                  <Input
+                    value={settleBillId}
+                    onChange={(e) => setSettleBillId(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white font-mono"
+                    placeholder="BILL-8891"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Staff Member</Label>
+                  <Input
+                    value={settleStaffName}
+                    onChange={(e) => setSettleStaffName(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white"
+                    placeholder="Staff Name"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Settled Amount (₹)</Label>
+                  <Input
+                    type="number"
+                    value={settleAmount}
+                    onChange={(e) => setSettleAmount(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <Button
+                    onClick={handleExecuteAdvanceSettlement}
+                    disabled={isSettlingAdvance}
+                    className="h-9 w-full rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
+                  >
+                    Execute Settlement JV
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(activeSlide.id === '10' || activeSlide.id === '11') && (
+            <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50/70 to-slate-50 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-black uppercase text-sky-950 flex items-center gap-2">
+                    <Scale className="h-4 w-4 text-sky-600" />
+                    Cheque Register & BRS Bank Reconciliation Bridge (Slide 10 ↔ 11)
+                  </h4>
+                  <p className="text-[11px] text-sky-800/80 mt-0.5">
+                    Live synchronization between issued/received cheques and Bank Reconciliation Statement (BRS).
+                  </p>
+                </div>
+                <Badge className="bg-sky-600 text-white font-mono text-[10px] w-fit">
+                  Cheque ↔ BRS Synced
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                  <span className="text-[10px] font-black uppercase text-amber-600 block">
+                    Unpresented Cheques (Outbound Disbursed)
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <strong className="text-lg font-mono text-slate-900">
+                      ₹{brsChequesData.totalUnpresentedAmount.toLocaleString('en-IN')}
+                    </strong>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {brsChequesData.unpresentedCheques.length} Cheque(s)
+                    </Badge>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Cheques handed to suppliers/staff not yet debited by the bank.
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                  <span className="text-[10px] font-black uppercase text-emerald-600 block">
+                    Uncredited Cheques (Inbound Receipts)
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <strong className="text-lg font-mono text-slate-900">
+                      ₹{brsChequesData.totalUncreditedAmount.toLocaleString('en-IN')}
+                    </strong>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {brsChequesData.uncreditedCheques.length} Cheque(s)
+                    </Badge>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Fee / donation cheques deposited but pending bank realization.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSlide.id === '09' && (
+            <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-slate-50 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-2">
+                    <Users className="h-4 w-4 text-indigo-600" />
+                    Salary Payroll to Accounts General Ledger Bridge (Slide 09 ↔ 10 ↔ 12)
+                  </h4>
+                  <p className="text-[11px] text-indigo-800/80 mt-0.5">
+                    Disburses payroll: automatically computes Net Bank transfer, credits EPF/TDS deduction liabilities, and posts balanced JV.
+                  </p>
+                </div>
+                <Badge className="bg-indigo-600 text-white font-mono text-[10px] w-fit">
+                  CA-Grade Payroll JV
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Gross Salary (₹)</Label>
+                  <Input
+                    type="number"
+                    value={salaryGross}
+                    onChange={(e) => setSalaryGross(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">EPF Deduction (₹)</Label>
+                  <Input
+                    type="number"
+                    value={salaryEpf}
+                    onChange={(e) => setSalaryEpf(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">TDS Deduction (₹)</Label>
+                  <Input
+                    type="number"
+                    value={salaryTds}
+                    onChange={(e) => setSalaryTds(e.target.value)}
+                    className="h-9 rounded-xl text-xs bg-white font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold">Net Bank Transfer</Label>
+                  <div className="h-9 rounded-xl px-3 flex items-center bg-white border font-mono font-black text-xs text-emerald-700">
+                    ₹{(Math.max(0, (parseFloat(salaryGross) || 0) - (parseFloat(salaryEpf) || 0) - (parseFloat(salaryTds) || 0))).toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="flex items-end">
+                  <Button
+                    onClick={handleDisbursePayroll}
+                    disabled={isDisbursingPayroll}
+                    className="h-9 w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
+                    Post Payroll JV
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSlide.id === '13' && (
+            <div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50/70 to-slate-50 p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-black uppercase text-rose-950 flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-rose-600" />
+                  Statutory ₹5,000 Threshold Dual-Approval Workflow (Slide 13)
+                </h4>
+                <Badge className="bg-rose-600 text-white font-mono text-[10px]">
+                  Institutional Rule
+                </Badge>
+              </div>
+              <p className="text-[11px] text-rose-900/80 leading-relaxed">
+                All financial disbursements follow SGPC financial regulations: expenses and advances below <strong>₹5,000</strong> are authorized at the Branch Admin / Principal level. Any financial commitment of <strong>₹5,000 and above</strong> strictly mandates multi-signature authorization from the <strong>Secretary Education / Head Office Directorate</strong> before release.
+              </p>
+            </div>
+          )}
 
           {/* B. CONNECTED MASTER ACCOUNTS & LEDGERS SECTION */}
           <div className="space-y-3">
