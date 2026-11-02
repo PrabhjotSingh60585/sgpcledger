@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import http from 'http';
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { getAdminAuth } from '@/lib/firebase-admin';
 import { getRequestPrincipal } from '@/lib/api-auth';
 
 /**
@@ -144,6 +145,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const principal = await getRequestPrincipal(req);
     if (!principal) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    if (String(principal.profile.status || 'active').toLowerCase() !== 'active') return NextResponse.json({ success: false, error: 'Your account is not active.' }, { status: 403 });
+    if (principal.profile.twoFactorEnabled) {
+      const token = req.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') || '';
+      const auth = getAdminAuth();
+      if (!token || !auth) return NextResponse.json({ success: false, error: 'Two-factor verification is required.' }, { status: 403 });
+      const claims = await auth.verifyIdToken(token);
+      const verifiedAt = Number((claims as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((claims as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return NextResponse.json({ success: false, error: 'Complete two-factor verification before using the Tally gateway.' }, { status: 403 });
+    }
     const role = String(principal.role || '').toLowerCase();
     const allowedRoles = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'branch', 'branch_manager', 'principal'];
     if (!allowedRoles.includes(role)) return NextResponse.json({ success: false, error: 'You are not authorized to access the Tally gateway.' }, { status: 403 });
