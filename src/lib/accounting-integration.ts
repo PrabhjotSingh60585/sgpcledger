@@ -98,7 +98,7 @@ export function validateAccountingSourceEvent(
   if (options?.lockedPeriods?.length && event.accountingDate) {
     const { isLocked, lockedPeriod } = isAccountingDateLocked(event.accountingDate, options.lockedPeriods);
     if (isLocked) {
-      const isAdjustment = event.isAdjustment || event.sourceModule === 'manual_journal';
+      const isAdjustment = event.isAdjustment === true;
       if (!isAdjustment && !event.reversalOfVoucherId) {
         return {
           ok: false,
@@ -146,10 +146,10 @@ export function validateAccountingSourceEvent(
   if (event.sourceModule === 'bill_payment') {
     const completed = new Set((event.completedApprovals || []).map((role) => String(role).toLowerCase()));
     const required = ['principal', 'admin'];
-    if (Number(event.amount || 0) > 5000) required.push('secretary_education');
+    if (Number(event.amount || 0) >= 5000) required.push('secretary_education');
     const missing = required.filter((role) => !completed.has(role));
     if (missing.length) {
-      const thresholdText = Number(event.amount || 0) > 5000 ? 'Bill above ₹5,000' : 'Bill at or below ₹5,000';
+      const thresholdText = Number(event.amount || 0) >= 5000 ? 'Bill at or above ₹5,000' : 'Bill below ₹5,000';
       return { ok: false, error: `${thresholdText} is missing required approvals: ${missing.join(', ')}.` };
     }
   }
