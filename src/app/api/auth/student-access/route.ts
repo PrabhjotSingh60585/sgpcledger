@@ -93,7 +93,7 @@ export async function POST(request: Request) {
 
     // Staff-only QR admit-card verification and single-use check-in.
     if (body.action === 'verify-admit-token') {
-      const bearer = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+      const bearer = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
       if (!bearer) return NextResponse.json({ error: 'Staff authentication required.' }, { status: 401 });
       const decoded = await adminAuth.verifyIdToken(bearer);
       const profileSnap = await db.collection('users').doc(decoded.uid).get();
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
 
     // Authenticated student/parent academic history. Only the signed-in student or a verified sibling may be requested.
     if (body.action === 'student-academic-history') {
-      const bearer = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+      const bearer = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
       if (!bearer) return NextResponse.json({ error: 'Student portal authentication required.' }, { status: 401 });
       const decoded = await adminAuth.verifyIdToken(bearer);
       const profileSnap = await db.collection('users').doc(decoded.uid).get();
