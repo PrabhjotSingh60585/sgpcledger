@@ -171,7 +171,7 @@ export const SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES = {
     headers: ['ਖਾਤਾ/ਮੱਦ (Account Head)', '2023-24 (Actual)', '2024-25 (Actual)', '2025-26 (9 Months to 31-12)', '2025-26 (3 Months Est.)', '2025-26 (Full Year)', '2026-27 (Proposed)'],
     incomeRows: [
       { namePa: 'ਟਿਊਸ਼ਨ ਫੀਸ ਅਤੇ ਹੋਰ ਫੀਸਾਂ (Tuition & Class Fees)', y23: 6916180, y24: 8353574, m9: 5728780, m3: 2657808, fy25: 8927199, demand26: 10450000 },
-      { namePa: 'ਦਾਖਲਾ ਫੀਸਾਂ (Admission Fees)', y23: 0, y24: 0, m9: 624500, m3: 729500, fy25: 729500, demand26: 800000 },
+      { namePa: 'ਦਾਖ਼ਲਾ ਫ਼ੀਸਾਂ (Admission Fees)', y23: 0, y24: 0, m9: 624500, m3: 729500, fy25: 729500, demand26: 800000 },
       { namePa: 'ਬੱਸ ਕਿਰਾਇਆ / ਟ੍ਰਾਂਸਪੋਰਟ ਫੀਸ (Transport Fee)', y23: 369786, y24: 152250, m9: 1900341, m3: 2813830, fy25: 2813830, demand26: 3100000 },
       { namePa: 'ਕੋਈ ਹੋਰ ਆਮਦਨ (Other Funds/Misc)', y23: 0, y24: 0, m9: 0, m3: 913489, fy25: 92966, demand26: 120000 },
       { namePa: 'ਕੁੱਲ ਆਮਦਨ (TOTAL REVENUE)', y23: 7285966, y24: 8505824, m9: 8887198, m3: 3676297, fy25: 12563495, demand26: 14470000 },

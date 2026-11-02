@@ -118,7 +118,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
   
   // --- FINANCIAL ASSISTANCE (P/L - INCOME SIDE) ---
   {
-    accountName: 'ਤਨਖਾਹਾਂ ਲਈ ਵਿਤੀ ਸਹਾਇਤਾ (Salary Grant – SGPC)',
+    accountName: 'ਤਨਖ਼ਾਹਾਂ ਲਈ ਵਿੱਤੀ ਸਹਾਇਤਾ (Salary Grant – SGPC)',
     description: 'Financial aid for salaries from SGPC funds.',
     section: 'PL',
     isGroup: false,
@@ -126,7 +126,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਨਵੀਨੀਕਰਨ / ਇੰਫਰਾਸਟ੍ਰੱਕਚਰ ਸਹਾਇਤਾ',
+    accountName: 'ਨਵੀਨੀਕਰਨ ਅਤੇ ਬੁਨਿਆਦੀ ਢਾਂਚੇ ਲਈ ਸਹਾਇਤਾ',
     description: 'Aid for renovation and infrastructure.',
     section: 'PL',
     isGroup: false,
@@ -344,7 +344,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਧਾਰਮਿਕ / ਸਲਾਨਾ ਸਮਾਗਮ',
+    accountName: 'ਧਾਰਮਿਕ ਅਤੇ ਸਾਲਾਨਾ ਸਮਾਗਮ',
     description: 'Religious / annual events',
     section: 'Expense',
     isGroup: false,

@@ -579,7 +579,7 @@ export function BudgetBuilderGrid({
               <TableRow className="bg-slate-100/90 dark:bg-slate-900/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-800">
                 <TableCell className="text-center"></TableCell>
                 <TableCell className="font-black text-slate-900 dark:text-slate-100">
-                  {category === 'income' ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)' : category === 'pl_support' ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ (TOTAL SUPPORT)' : 'ਕੁੱਲ ਖਰਚ ਜੋੜ (TOTAL EXPENSE)'}
+                  {category === 'income' ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)' : category === 'pl_support' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ (TOTAL SUPPORT)' : 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENSE)'}
                 </TableCell>
                 <TableCell className="text-right font-mono font-semibold">{totals.y1 ? totals.y1.toLocaleString('en-IN') : '-'}</TableCell>
                 <TableCell className="text-right font-mono font-semibold">{totals.y2 ? totals.y2.toLocaleString('en-IN') : '-'}</TableCell>

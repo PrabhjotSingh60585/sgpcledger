@@ -233,7 +233,7 @@ export function BudgetActualsTracker({ budget }: BudgetActualsTrackerProps) {
               <TableRow className="bg-slate-100/90 dark:bg-slate-900/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-800">
                 <TableCell></TableCell>
                 <TableCell className="font-black text-slate-900 dark:text-slate-100">
-                  {category === 'income' ? 'ਕੁੱਲ ਆਮਦਨ ਜੋੜ' : category === 'pl_support' ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ' : 'ਕੁੱਲ ਖਰਚ ਜੋੜ'}
+                  {category === 'income' ? 'ਕੁੱਲ ਆਮਦਨ ਜੋੜ' : category === 'pl_support' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ' : 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'}
                 </TableCell>
                 <TableCell className="text-right font-mono font-black text-sky-900 dark:text-sky-300 bg-sky-100/40">
                   ₹{summary.approved.toLocaleString('en-IN')}

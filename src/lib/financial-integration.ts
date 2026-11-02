@@ -254,17 +254,17 @@ export function matchTransactionToBudgetHead(
 
   // 3. Heuristic matching by keyword for Income Heads
   if (type === 'income') {
-    if (normTitle.includes('tuition') || normTitle.includes('ਟਿਉਸ਼ਨ') || normTitle.includes('quarterly fee')) {
-      return { budgetHeadId: 'SGPC-INC-01', budgetHeadName: 'ਟਿਉਸ਼ਨ ਫੀਸ (Student Tuition Fee Collections)', category: 'Academic Fee Revenue' };
+    if (normTitle.includes('tuition') || (normTitle.includes('ਟਿਉਸ਼ਨ') || normTitle.includes('ਟਿਊਸ਼ਨ')) || normTitle.includes('quarterly fee')) {
+      return { budgetHeadId: 'SGPC-INC-01', budgetHeadName: 'ਟਿਊਸ਼ਨ ਫ਼ੀਸ (Student Tuition Fee Collections)', category: 'Academic Fee Revenue' };
     }
-    if (normTitle.includes('annual') || normTitle.includes('ਸਲਾਨਾ') || normTitle.includes('development') || normTitle.includes('exam')) {
-      return { budgetHeadId: 'SGPC-INC-02', budgetHeadName: 'ਸਲਾਨਾ ਫੀਸ ਤੇ ਵਿਦਿਅਕ ਫੰਡ (Annual Composite Fee)', category: 'Academic Fee Revenue' };
+    if (normTitle.includes('annual') || (normTitle.includes('ਸਲਾਨਾ') || normTitle.includes('ਸਾਲਾਨਾ')) || normTitle.includes('development') || normTitle.includes('exam')) {
+      return { budgetHeadId: 'SGPC-INC-02', budgetHeadName: 'ਸਾਲਾਨਾ ਫ਼ੀਸ ਅਤੇ ਵਿਦਿਅਕ ਫ਼ੰਡ (Annual Composite Fee)', category: 'Academic Fee Revenue' };
     }
-    if (normTitle.includes('admission') || normTitle.includes('ਦਾਖਲਾ') || normTitle.includes('registration') || normTitle.includes('new student')) {
-      return { budgetHeadId: 'SGPC-INC-03', budgetHeadName: 'ਦਾਖਲਾ ਫੀਸ (New Student Admission Fee)', category: 'Admissions Revenue' };
+    if (normTitle.includes('admission') || (normTitle.includes('ਦਾਖਲਾ') || normTitle.includes('ਦਾਖ਼ਲਾ')) || normTitle.includes('registration') || normTitle.includes('new student')) {
+      return { budgetHeadId: 'SGPC-INC-03', budgetHeadName: 'ਦਾਖ਼ਲਾ ਫ਼ੀਸ (New Student Admission Fee)', category: 'Admissions Revenue' };
     }
     if (normTitle.includes('bus') || normTitle.includes('transport') || normTitle.includes('ਟਰਾਂਸਪੋਰਟ') || normTitle.includes('ਕਿਰਾਇਆ') || normTitle.includes('fleet')) {
-      return { budgetHeadId: 'SGPC-INC-04', budgetHeadName: 'ਪ੍ਰਾਇਵੇਟ ਬੱਸ ਕਿਰਾਇਆ ਫੀਸ (Student Fleet Transportation)', category: 'Transport Revenue' };
+      return { budgetHeadId: 'SGPC-INC-04', budgetHeadName: 'ਪ੍ਰਾਈਵੇਟ ਬੱਸ ਕਿਰਾਇਆ ਫ਼ੀਸ (Student Fleet Transportation)', category: 'Transport Revenue' };
     }
     if (normTitle.includes('interest') || normTitle.includes('ਵਿਆਜ਼') || normTitle.includes('fdr') || normTitle.includes('bank dividend')) {
       return { budgetHeadId: 'SGPC-INC-05', budgetHeadName: 'ਸੇਵਿੰਗ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ਼ (Bank Interest & FDR Yields)', category: 'Treasury Interest' };
@@ -277,7 +277,7 @@ export function matchTransactionToBudgetHead(
 
   // 4. Heuristic matching by keyword for Expense Heads
   if (normTitle.includes('salary') || normTitle.includes('ਤਨਖਾਹ') || normTitle.includes('payroll') || normTitle.includes('teaching') || normTitle.includes('faculty')) {
-    return { budgetHeadId: 'SGPC-SCH-01', budgetHeadName: 'ਤਨਖਾਹ ਟੀਚਿੰਗ ਸਟਾਫ (Teaching Faculty Salaries)', category: 'School Payroll & Academics' };
+    return { budgetHeadId: 'SGPC-SCH-01', budgetHeadName: 'ਤਨਖ਼ਾਹ ਟੀਚਿੰਗ ਸਟਾਫ਼ (Teaching Faculty Salaries)', category: 'School Payroll & Academics' };
   }
   if (normTitle.includes('clerical') || normTitle.includes('non-teaching') || normTitle.includes('staff')) {
     return { budgetHeadId: 'SGPC-SCH-02', budgetHeadName: 'ਤਨਖਾਹ ਨਾਨ-ਟੀਚਿੰਗ ਸਟਾਫ (Non-Teaching Salaries)', category: 'School Payroll & Admin' };

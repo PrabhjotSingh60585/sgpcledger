@@ -45,7 +45,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-BUD-03',
-    punjabiName: 'ਸਟਾਫ਼ ਤਨਖਾਹਾਂ, ਭੱਤੇ ਤੇ ਈ.ਪੀ.ਐਫ.',
+    punjabiName: 'ਸਟਾਫ਼ ਤਨਖ਼ਾਹਾਂ, ਭੱਤੇ ਅਤੇ ਈ.ਪੀ.ਐਫ਼.',
     englishName: 'Staff Salaries, Allowances, Gratuity & EPF Welfare',
     category: 'Establishment & Payroll',
     standardAllocation: 4000000,
@@ -207,7 +207,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   // ==========================================
   {
     code: 'SGPC-SCH-01',
-    punjabiName: 'ਤਨਖਾਹ ਟੀਚਿੰਗ ਸਟਾਫ (ਅਨਕਵਰਡ ਸਟਾਫ)',
+    punjabiName: 'ਤਨਖ਼ਾਹ ਟੀਚਿੰਗ ਸਟਾਫ਼ (ਅਨਕਵਰਡ ਸਟਾਫ਼)',
     englishName: 'Teaching Faculty & Academic Staff Salaries (Uncovered)',
     category: 'School Payroll & Academics',
     standardAllocation: 4550000,
@@ -220,7 +220,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-02',
-    punjabiName: 'ਤਨਖਾਹ ਨਾਨ-ਟੀਚਿੰਗ ਸਟਾਫ',
+    punjabiName: 'ਤਨਖ਼ਾਹ ਨਾਨ-ਟੀਚਿੰਗ ਸਟਾਫ਼',
     englishName: 'Non-Teaching, Clerical & Lab Support Staff Salaries',
     category: 'School Payroll & Admin',
     standardAllocation: 1750000,
@@ -233,7 +233,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-03',
-    punjabiName: 'ਪ੍ਰਾਇਵੇਟ ਬੱਸਾਂ ਦਾ ਖਰਚਾ / ਠੇਕਾ',
+    punjabiName: 'ਪ੍ਰਾਈਵੇਟ ਬੱਸਾਂ ਦਾ ਖ਼ਰਚਾ / ਠੇਕਾ',
     englishName: 'Private Bus Fleet Hiring, Route Subcontracts & Drivers',
     category: 'Student Fleet & Transport',
     standardAllocation: 3500000,
@@ -246,7 +246,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-04',
-    punjabiName: 'ਸਕੂਲ ਬੱਸਾਂ ਦਾ ਡੀਜ਼ਲ ਖਰਚ',
+    punjabiName: 'ਸਕੂਲ ਬੱਸਾਂ ਦਾ ਡੀਜ਼ਲ ਖ਼ਰਚਾ',
     englishName: 'Institutional Bus Diesel & Fleet Fuel Outlay',
     category: 'Student Fleet & Transport',
     standardAllocation: 200000,
@@ -272,7 +272,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-06',
-    punjabiName: 'ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ, ਰੈਨੋਵੇਸ਼ਨ ਤੇ ਹੋਸਟਲ',
+    punjabiName: 'ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ, ਨਵੀਨੀਕਰਨ ਤੇ ਹੋਸਟਲ',
     englishName: 'Building Construction, Campus Renovation & Student Hostel',
     category: 'Campus Infrastructure',
     standardAllocation: 100000,
@@ -298,7 +298,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-08',
-    punjabiName: 'ਫਰਨੀਚਰ ਤੇ ਫਿਕਸਚਰ / ਪਲੇਅ ਸਟੇਸ਼ਨ / ਰਿਪੇਅਰ',
+    punjabiName: 'ਫ਼ਰਨੀਚਰ ਤੇ ਫ਼ਿਕਸਚਰ / ਪਲੇਅ ਸਟੇਸ਼ਨ / ਰਿਪੇਅਰ',
     englishName: 'Classroom Desks, Benches, Play Station & Furniture Repairs',
     category: 'Furniture & Fixtures',
     standardAllocation: 300000,
@@ -324,7 +324,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-10',
-    punjabiName: 'ਕੰਪਿਉਟਰ, ਪ੍ਰਿੰਟਰ ਤੇ ਆਈ.ਟੀ. ਹਾਰਡਵੇਅਰ / ਸਾਫਟਵੇਅਰ',
+    punjabiName: 'ਕੰਪਿਊਟਰ, ਪ੍ਰਿੰਟਰ ਅਤੇ ਆਈ.ਟੀ. ਹਾਰਡਵੇਅਰ / ਸਾਫ਼ਟਵੇਅਰ',
     englishName: 'Computer Systems, Lab Hardware & Educational Software',
     category: 'Digital Education & IT',
     standardAllocation: 160000,
@@ -337,7 +337,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-11',
-    punjabiName: 'ਬਿਲ ਬਿਜਲੀ ਤੇ ਇੰਟਰਨੈੱਟ / ਟੈਲੀਫੋਨ',
+    punjabiName: 'ਬਿਜਲੀ ਦਾ ਬਿੱਲ ਅਤੇ ਇੰਟਰਨੈੱਟ / ਟੈਲੀਫ਼ੋਨ',
     englishName: 'Campus Electricity Bills, High-Speed Internet & Telecommunications',
     category: 'Utilities & Energy',
     standardAllocation: 220000,
@@ -363,7 +363,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-13',
-    punjabiName: 'ਸਕੂਲ / ਕਾਲਜ ਪ੍ਰਾਈਵੇਟ ਸਕਿਉੁਰਟੀ',
+    punjabiName: 'ਸਕੂਲ / ਕਾਲਜ ਪ੍ਰਾਈਵੇਟ ਸਕਿਓਰਿਟੀ (ਸੁਰੱਖਿਆ ਗਾਰਡ)',
     englishName: 'Campus Security Guards & CCTV Surveillance',
     category: 'Security & Safety',
     standardAllocation: 312000,
@@ -389,7 +389,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-15',
-    punjabiName: 'ਬੋਰਡ / ਯੂਨੀਵਰਸਿਟੀ ਐਫੀਲੇਸਨ ਤੇ ਐਨ.ਓ.ਸੀ. ਫੀਸ',
+    punjabiName: 'ਬੋਰਡ / ਯੂਨੀਵਰਸਿਟੀ ਮਾਨਤਾ (ਐਫੀਲੀਏਸ਼ਨ) ਅਤੇ ਐਨ.ਓ.ਸੀ. ਫ਼ੀਸ',
     englishName: 'CBSE / School Board Affiliation, Inspection & Statutory NOC Fees',
     category: 'Regulatory & Affiliation',
     standardAllocation: 155000,
@@ -402,7 +402,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-16',
-    punjabiName: 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ ਐਜੂਕੇਸ਼ਨ ਫੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)',
+    punjabiName: 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ ਫ਼ੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)',
     englishName: 'SGPC Central Directorate of Education Cess / Institutional Quota',
     category: 'SGPC Central Directorate',
     standardAllocation: 100000,
@@ -415,7 +415,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-17',
-    punjabiName: 'ਗ੍ਰੈਚੁਇਟੀ ਫੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਨਿਯਮਾਵਲੀ)',
+    punjabiName: 'ਗ੍ਰੈਚੂਇਟੀ ਫ਼ੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਨਿਯਮਾਵਲੀ)',
     englishName: 'Staff Terminal Gratuity Statutory Sinking Fund',
     category: 'Employee Statutory Benefits',
     standardAllocation: 100000,
@@ -428,7 +428,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-18',
-    punjabiName: 'ਰਿਜ਼ਰਵ ਫੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਸੁਰੱਖਿਆ ਫੰਡ)',
+    punjabiName: 'ਰਿਜ਼ਰਵ ਫ਼ੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਸੁਰੱਖਿਆ ਫ਼ੰਡ)',
     englishName: 'SGPC Institutional Reserve Capital Fund / Emergency Corpus',
     category: 'Capital Reserves',
     standardAllocation: 1250000,
@@ -441,7 +441,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-19',
-    punjabiName: 'ਵਿਸ਼ੇ ਵਾਰ ਕਿਤਾਬਾਂ ਤੇ ਲਾਇਬ੍ਰੇਰੀ ਖਰਚ',
+    punjabiName: 'ਵਿਸ਼ੇ-ਵਾਰ ਕਿਤਾਬਾਂ ਅਤੇ ਲਾਇਬ੍ਰੇਰੀ ਖ਼ਰਚਾ',
     englishName: 'Curriculum Books, Periodicals & Library Reading Resources',
     category: 'Library & Academics',
     standardAllocation: 25000,
@@ -454,7 +454,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-20',
-    punjabiName: 'ਖੇਡ ਸਮਾਗਮ, ਖੇਡਾਂ ਦਾ ਸਾਮਾਨ ਤੇ ਸਲਾਨਾ ਧਾਰਮਿਕ ਪ੍ਰੋਗਰਾਮ',
+    punjabiName: 'ਖੇਡ ਸਮਾਗਮ, ਖੇਡਾਂ ਦਾ ਸਾਮਾਨ ਅਤੇ ਸਾਲਾਨਾ ਧਾਰਮਿਕ ਪ੍ਰੋਗਰਾਮ',
     englishName: 'Athletics Meet, Sports Goods, Religious Seminars & Functions',
     category: 'Sports & Culture',
     standardAllocation: 80000,
@@ -480,7 +480,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-22',
-    punjabiName: 'ਇਸ਼ਤਿਹਾਰਬਾਜ਼ੀ ਤੇ ਦਾਖਲਾ ਪ੍ਰਚਾਰ',
+    punjabiName: 'ਇਸ਼ਤਿਹਾਰਬਾਜ਼ੀ ਅਤੇ ਦਾਖ਼ਲਾ ਪ੍ਰਚਾਰ',
     englishName: 'Admissions Outreach, Newspaper Ads & Banners',
     category: 'Publicity & Admissions',
     standardAllocation: 50000,
@@ -506,7 +506,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-24',
-    punjabiName: 'ਬਾਗਬਾਨੀ, ਕਲੀਨਿੰਗ, ਡਾਕ ਤੇ ਪ੍ਰੋਹਣਾਚਾਰੀ',
+    punjabiName: 'ਬਾਗ਼ਬਾਨੀ, ਸਫ਼ਾਈ, ਡਾਕ ਅਤੇ ਪ੍ਰਾਹੁਣਾਚਾਰੀ',
     englishName: 'Campus Gardening, Sanitation Supplies, Postage & Hospitality',
     category: 'Campus Operations',
     standardAllocation: 57000,
@@ -519,7 +519,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-25',
-    punjabiName: 'ਬਿਲਡਿੰਗ ਤੇ ਫਾਇਰ ਸੇਫਟੀ ਸਰਟੀਫਿਕੇਸ਼ਨ',
+    punjabiName: 'ਇਮਾਰਤ ਸੁਰੱਖਿਆ ਅਤੇ ਅੱਗ ਬੁਝਾਊ (ਫ਼ਾਇਰ ਸੇਫ਼ਟੀ) ਸਰਟੀਫ਼ਿਕੇਸ਼ਨ',
     englishName: 'Building Safety NOC & Fire Extinguisher Extant Compliance',
     category: 'Safety & Compliance',
     standardAllocation: 35000,
@@ -532,7 +532,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-SCH-26',
-    punjabiName: 'ਮੁਢਲੀ ਡਾਕਟਰੀ ਸਹਾਇਤਾ ਤੇ ਦਵਾਈਆਂ',
+    punjabiName: 'ਮੁੱਢਲੀ ਡਾਕਟਰੀ ਸਹਾਇਤਾ ਅਤੇ ਦਵਾਈਆਂ',
     englishName: 'School Infirmary, First Aid & Student Healthcare Dispensary',
     category: 'Healthcare & First Aid',
     standardAllocation: 20000,
@@ -551,7 +551,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   // ==========================================
   {
     code: 'SGPC-INC-01',
-    punjabiName: 'ਟਿਉਸ਼ਨ ਫੀਸ (ਵਿਦਿਆਰਥੀ ਤਿਮਾਹੀ ਫੀਸ)',
+    punjabiName: 'ਟਿਊਸ਼ਨ ਫ਼ੀਸ (ਵਿਦਿਆਰਥੀ ਤਿਮਾਹੀ ਫ਼ੀਸ)',
     englishName: 'Student Tuition Fee Collections (Quarterly Phased)',
     category: 'Academic Fee Revenue',
     standardAllocation: 7936800,
@@ -564,7 +564,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-INC-02',
-    punjabiName: 'ਸਲਾਨਾ ਫੀਸ ਤੇ ਵਿਦਿਅਕ ਫੰਡ',
+    punjabiName: 'ਸਾਲਾਨਾ ਫ਼ੀਸ ਅਤੇ ਵਿਦਿਅਕ ਫ਼ੰਡ',
     englishName: 'Annual Composite Institutional & Development Fee',
     category: 'Academic Fee Revenue',
     standardAllocation: 1995000,
@@ -577,7 +577,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-INC-03',
-    punjabiName: 'ਦਾਖਲਾ ਫੀਸ (ਨਵੇਂ ਵਿਦਿਆਰਥੀ ਦਾਖਲੇ)',
+    punjabiName: 'ਦਾਖ਼ਲਾ ਫ਼ੀਸ (ਨਵੇਂ ਵਿਦਿਆਰਥੀ ਦਾਖ਼ਲੇ)',
     englishName: 'New Student Admission & Registration Fee',
     category: 'Admissions Revenue',
     standardAllocation: 560000,
@@ -590,7 +590,7 @@ export const SGPC_PREDEFINED_BUDGET_HEADS: SgpcBudgetHeadTemplate[] = [
   },
   {
     code: 'SGPC-INC-04',
-    punjabiName: 'ਪ੍ਰਾਇਵੇਟ ਬੱਸ ਕਿਰਾਇਆ ਫੀਸ',
+    punjabiName: 'ਪ੍ਰਾਈਵੇਟ ਬੱਸ ਕਿਰਾਇਆ ਫ਼ੀਸ',
     englishName: 'Student Fleet Transportation & Bus Service Fee',
     category: 'Transport Revenue',
     standardAllocation: 3097200,

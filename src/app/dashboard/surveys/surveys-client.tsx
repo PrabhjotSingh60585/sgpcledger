@@ -1570,7 +1570,7 @@ export function SurveysClient() {
                       {isPunjabi ? 'ਪੰਜਾਬੀ ਸਿਰਲੇਖ (Gurmukhi Title)' : 'Punjabi Title (Optional)'}
                     </Label>
                     <Input
-                      placeholder="ਜਿਵੇਂ ਸਲਾਨਾ ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਰਿਪੋਰਟ ੨੦੨੬"
+                      placeholder="ਜਿਵੇਂ ਸਾਲਾਨਾ ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਰਿਪੋਰਟ ੨੦੨੬"
                       value={builderPunjabiTitle}
                       onChange={(e) => setBuilderPunjabiTitle(e.target.value)}
                       className="font-bold text-sm rounded-xl"

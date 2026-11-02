@@ -45,7 +45,7 @@ export const PREBUILT_SURVEY_TEMPLATES: Omit<SurveyForm, 'id' | 'createdAt' | 'u
   },
   {
     title: 'Annual Infrastructure Report 2026',
-    punjabiTitle: 'ਸਲਾਨਾ ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਰਿਪੋਰਟ ੨੦੨੬',
+    punjabiTitle: 'ਸਾਲਾਨਾ ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਰਿਪੋਰਟ ੨੦੨੬',
     description: 'Comprehensive audit of institutional infrastructure, student strength, classrooms, and digital lab facilities across all SGPC branches.',
     instructions: 'Please enter verified figures as of the current academic term. Attach valid certificates where requested.',
     category: 'Infrastructure',

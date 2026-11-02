@@ -38,6 +38,68 @@ const STORAGE_KEYS = {
 // -------------------------------------------------------------
 // LOCAL REPOSITORY (Works offline, desktop standalone & web)
 // -------------------------------------------------------------
+
+const PUNJABI_AUTO_HEAL_MAP: [RegExp | string, string][] = [
+  [/ਸਲਾਨਾ/g, 'ਸਾਲਾਨਾ'],
+  [/ਦਾਖਲਾ/g, 'ਦਾਖ਼ਲਾ'],
+  [/ਟਿਉ[ਸ਼ਸ]ਨ/g, 'ਟਿਊਸ਼ਨ'],
+  [/ਪਹਿਲੇ ਸਾਲ ਦੀ ਬਕਾਇਆ/g, 'ਪਿਛਲੇ ਸਾਲ ਦੀ ਬਕਾਇਆ'],
+  [/ਕਰਾਇਆ/g, 'ਕਿਰਾਇਆ'],
+  [/ਵਤੀ ਸਹਾਇਤਾ/g, 'ਵਿੱਤੀ ਸਹਾਇਤਾ'],
+  [/ਵਿਤੀ ਸਹਾਇਤਾ/g, 'ਵਿੱਤੀ ਸਹਾਇਤਾ'],
+  [/ਇੰਫਰਾਸਟਰ[ੱਕਕ]+ਚਰ/g, 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ'],
+  [/ਤਰੱਕੀ ਇਮਾਰਤਾਂ/g, 'ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ ਅਤੇ ਵਾਧੇ ਲਈ ਸਹਾਇਤਾ'],
+  [/ਅੇਲ\.ਈ\.ਡੀ\./g, 'ਐਲ.ਈ.ਡੀ.'],
+  [/ਖੇਡਿੰਗ ਖਰਚ/g, 'ਖੇਡਾਂ ਦਾ ਸਾਮਾਨ'],
+  [/ਸਕਿਉੁਰਟੀ/g, 'ਕੈਂਪਸ ਸੁਰੱਖਿਆ ਸੇਵਾਵਾਂ (ਸਕਿਓਰਿਟੀ ਗਾਰਡ)'],
+  [/ਰਪੇਅਰ/g, 'ਰਿਪੇਅਰ'],
+  [/ਰਪੋਰਟ/g, 'ਰਿਪੋਰਟ'],
+  [/ਪ੍ਰਵਾਨਤ ਬਜਟ/g, 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ'],
+  [/ਲੇਬਜ਼/g, 'ਲੈਬਾਂ'],
+  [/ਸੇਵਿੰਗ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ/g, 'ਬੱਚਤ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ'],
+  [/ਫੋਟੋ ਸਟੇਟ/g, 'ਫੋਟੋਸਟੇਟ'],
+];
+
+export function cleanPunjabiGurmukhiText(text: string): string {
+  if (!text) return text;
+  let res = text;
+  for (const [pattern, replacement] of PUNJABI_AUTO_HEAL_MAP) {
+    res = res.replace(pattern, replacement);
+  }
+  return res;
+}
+
+export function normalizeBudgetDocument(budget: BudgetDocument): BudgetDocument {
+  if (!budget || !Array.isArray(budget.heads)) return budget;
+
+  const masterByCode = new Map(SGPC_OFFICIAL_ACCOUNT_HEADS.map(m => [m.headCode, m]));
+  const masterById = new Map(SGPC_OFFICIAL_ACCOUNT_HEADS.map(m => [m.headId, m]));
+
+  const updatedHeads = budget.heads.map(head => {
+    const master = masterByCode.get(head.headCode) || masterById.get(head.headId);
+    let punjabiName = head.punjabiName;
+    let englishName = head.englishName;
+
+    if (master) {
+      punjabiName = master.punjabiName;
+      englishName = master.englishName;
+    } else {
+      punjabiName = cleanPunjabiGurmukhiText(punjabiName);
+    }
+
+    return {
+      ...head,
+      punjabiName,
+      englishName
+    };
+  });
+
+  return {
+    ...budget,
+    heads: updatedHeads
+  };
+}
+
 export function getLocalBudgets(): BudgetDocument[] {
   if (typeof window === 'undefined') return [SEED_SGPC_BUDGET];
   try {
@@ -469,7 +531,8 @@ export function calculateBudgetActualsFromLedger(
 // EXCEL EXPORT (Faithful replica of Budget_Report_2025.xlsx)
 // -------------------------------------------------------------
 
-export function exportBudgetToExcelFile(budget: BudgetDocument): Uint8Array {
+export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
+  const budget = normalizeBudgetDocument(rawBudget);
   const wb = XLSX.utils.book_new();
 
   const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
@@ -746,9 +809,10 @@ async function ensureRaaviFont(doc: jsPDF): Promise<boolean> {
 }
 
 export async function generateBudgetSummaryPdf(
-  budget: BudgetDocument,
+  rawBudget: BudgetDocument,
   options?: GenerateBudgetPdfOptions
 ): Promise<jsPDF> {
+  const budget = normalizeBudgetDocument(rawBudget);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -1165,20 +1229,36 @@ export async function generateBudgetSummaryPdf(
         const colW = (pageWidth - 48) / 4;
         const sigs = [
           {
-            name: budget.preparedBy || 'Accounts Officer',
-            title: langMode === 'pa' ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)' : 'Prepared By (Accountant)'
+            name: budget.preparedBy || (langMode === 'pa' ? 'ਪ੍ਰਿੰਸੀਪਲ ਅਤੇ ਲੇਖਾ ਸ਼ਾਖਾ' : 'Principal & Accounts Section'),
+            title: langMode === 'pa'
+              ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)'
+              : langMode === 'en'
+                ? 'Prepared By (Accountant)'
+                : 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)\nPrepared By (Accountant)'
           },
           {
-            name: 'Principal / Incharge / Manager',
-            title: langMode === 'pa' ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)' : 'Verified By (Principal / Manager)'
+            name: langMode === 'pa' ? 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ' : 'Principal / Incharge / Manager',
+            title: langMode === 'pa'
+              ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)'
+              : langMode === 'en'
+                ? 'Verified By (Principal / Manager)'
+                : 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)\nVerified By (Principal / Manager)'
           },
           {
-            name: 'SGPC Internal Audit Wing',
-            title: langMode === 'pa' ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)' : 'Audited By (Internal Audit Wing)'
+            name: langMode === 'pa' ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ' : 'SGPC Internal Audit Wing',
+            title: langMode === 'pa'
+              ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)'
+              : langMode === 'en'
+                ? 'Audited By (Internal Audit Wing)'
+                : 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)\nAudited By (Internal Audit Wing)'
           },
           {
-            name: budget.approvedBy || 'Director / Secretary, SGPC',
-            title: langMode === 'pa' ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)' : 'Approved By (SGPC Directorate)'
+            name: budget.approvedBy || (langMode === 'pa' ? 'ਸਕੱਤਰ ਵਿੱਦਿਆ, ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' : 'Secretary, Directorate of Education, SGPC'),
+            title: langMode === 'pa'
+              ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
+              : langMode === 'en'
+                ? 'Approved By (SGPC Directorate)'
+                : 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)\nApproved By (SGPC Directorate)'
           },
         ];
 

@@ -498,9 +498,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <td className="border-r border-slate-400 p-2 text-center"></td>
                   <td className="border-r border-slate-400 p-2 font-black">
                     {langMode === 'pa'
-                      ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ'
+                      ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ'
                       : langMode === 'bilingual'
-                      ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L)'
+                      ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L)'
                       : 'TOTAL FINANCIAL SUPPORT (P/L)'}
                   </td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y1)}</td>
