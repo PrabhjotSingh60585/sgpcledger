@@ -150,7 +150,7 @@ export default function HomePage() {
             <div className="flex flex-col gap-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
               <a href="#overview" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Overview</a>
               <a href="#communication-hub" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">DAK & Communication Hub</a>
-              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 Heads)</a>
+              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">School Budget Controls (46 Heads)</a>
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Modules</a>\n              <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite</a>
               <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals</a>
               <Link href="/verify" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center gap-1.5">
@@ -193,16 +193,16 @@ export default function HomePage() {
         <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xl backdrop-blur-md mb-8 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.2em]">
-            INDEPENDENTLY DEVELOPED INSTITUTIONAL ERP · FOR POTENTIAL SGPC EVALUATION
+            INDEPENDENTLY DEVELOPED SCHOOL ERP · FOR POTENTIAL SGPC EVALUATION
           </span>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
         </div>
 
         {/* Hero Title */}
         <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white max-w-5xl leading-[1.08] uppercase">
-          Centralized Institutional ERP &{' '}
+          Complete School ERP &{' '}
           <span className="bg-gradient-to-r from-amber-200 via-amber-400 to-orange-500 bg-clip-text text-transparent">
-            Communication Hub
+            School Management Platform
           </span>
         </h1>
 
@@ -218,7 +218,7 @@ export default function HomePage() {
 
         {/* Hero Subtitle */}
         <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl font-medium leading-relaxed">
-          The integrated institutional governance, school ERP and digital learning platform for SGPC offices, Gurdwaras, colleges and schools. Unify double-entry accounting, Tally-ready reports, bank reconciliation, fee collection and payment gateways, payroll and biometric attendance, 46-head budgets, procurement, inventory, multi-branch approvals, DAK correspondence, academic planning, AI-assisted e-learning, homework, examinations, report cards, timetables, digital learning resources and parent communication in one role-based system.
+          A connected school management platform bringing finance, administration, teachers, students and parents into one secure workflow. Manage double-entry accounts, Tally-ready reports, bank reconciliation, fee collection and UPI payments, payroll and biometric attendance, school budgets, procurement, inventory, academic planning, homework, examinations, report cards, timetables, digital learning and parent communication—with role-based access and multi-school oversight.
         </p>
 
         {/* Hero Action CTAs */}
@@ -248,13 +248,13 @@ export default function HomePage() {
         {/* Core Pillars Metrics Strip */}
         <div className="mt-16 w-full grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl">
           <div className="p-4 rounded-2xl bg-slate-900/50 border border-amber-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">46+ Heads</div>
+            <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">46+ Budget Heads</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">SGPC Standard Norms</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Educational & Gurdwara Tiers</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">School-wise budget allocation</div>
           </div>
           <div className="p-4 rounded-2xl bg-slate-900/50 border border-emerald-500/20 backdrop-blur-md text-left">
             <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">Multi-Branch</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Institutional Architecture</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Multi-School Architecture</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Role-based operations</div>
           </div>
           <div className="p-4 rounded-2xl bg-slate-900/50 border border-orange-500/20 backdrop-blur-md text-left">
@@ -278,13 +278,13 @@ export default function HomePage() {
             
             <div className="space-y-6 lg:max-w-xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 text-xs font-bold uppercase tracking-widest">
-                <Send className="w-3.5 h-3.5" /> Institutional Official Records
+                <Send className="w-3.5 h-3.5" /> School Administration Records
               </div>
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white uppercase leading-tight">
                 Official Communication & <span className="text-amber-400">DAK Registry Hub</span>
               </h2>
               <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-                Dispatch and receipt are not standalone logs. They represent the official institutional nervous system of SGPC. Our unified Communication Hub guarantees complete provenance for all official letters, executive resolutions, Speed Post consignments, and inter-branch DAK.
+                Manage school circulars, official letters, inward and outward correspondence, approval notes and inter-school communication through one traceable communication workspace.
               </p>
 
               <div className="space-y-3 pt-2">
@@ -304,7 +304,7 @@ export default function HomePage() {
                   </div>
                   <div>
                     <span className="font-bold text-white text-sm">Inward Diary Registry (ਆਮਦ ਡਾਕ):</span>{' '}
-                    <span className="text-xs text-slate-300">Instant registration of letters received from government departments, CBSE boards, and Sangat with urgency tagging.</span>
+                    <span className="text-xs text-slate-300">Register correspondence from education departments, CISCE/CBSE boards, district offices, parents and other school stakeholders with priority and due-date tracking.</span>
                   </div>
                 </div>
 
@@ -313,8 +313,8 @@ export default function HomePage() {
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="font-bold text-white text-sm">Official Letterhead & Raavi Font Editor:</span>{' '}
-                    <span className="text-xs text-slate-300">Draft certified bilingual institutional letters with golden SGPC emblem and tamper-proof verification QR codes.</span>
+                    <span className="font-bold text-white text-sm">School Circular & Letter Editor:</span>{' '}
+                    <span className="text-xs text-slate-300">Prepare school notices, circulars, bilingual letters and digitally verifiable documents using approved school templates.</span>
                   </div>
                 </div>
               </div>
@@ -407,10 +407,10 @@ export default function HomePage() {
             </Badge>
           </div>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
-            SGPC Standard <span className="text-amber-400">Budget Heads & Branch Auto-Sync</span>
+            School <span className="text-amber-400">Budget Heads & Multi-School Allocation</span>
           </h2>
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Eliminate expenditure leakages and unplanned deficits. Fully encoded with all 46 statutory SGPC chart of accounts from official Budget Summary PDF & Report, quarterly phasing distribution (Q1–Q4), automated hard-stop locks, custom head creation, and 1-click branch synchronization.
+            Plan school budgets across approved heads, allocate limits by term or quarter, create controlled custom heads, and compare approved budgets with actual expenditure. Multi-school synchronization and approval controls support consistent financial oversight.
           </p>
         </div>
 
@@ -467,15 +467,15 @@ export default function HomePage() {
             </CardContent>
           </Card>
 
-          {/* Card 3: Guru Ka Langar Provisions */}
+          {/* Card 3: School Operations & Learning Resources */}
           <Card className="rounded-3xl border-emerald-500/30 bg-slate-900/60 backdrop-blur-md hover:border-emerald-400/60 transition-all p-2">
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
                 <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 font-mono text-xs">SGPC-BUD-01</Badge>
-                <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Gurdwara & Shrine Tier</Badge>
+                <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">School Operations</Badge>
               </div>
-              <CardTitle className="text-lg font-bold text-white">ਗੁਰੂ ਕਾ ਲੰਗਰ ਰਸਦ ਅਤੇ ਦੁੱਧ</CardTitle>
-              <CardDescription className="text-xs text-slate-400">Flour, Rice, Dairy & Uninterrupted Langar Maryada</CardDescription>
+              <CardTitle className="text-lg font-bold text-white">ਸਕੂਲ ਸਰੋਤ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸਹਾਇਤਾ</CardTitle>
+              <CardDescription className="text-xs text-slate-400">Learning materials, student support and school operations</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
@@ -487,8 +487,8 @@ export default function HomePage() {
                 <span className="text-emerald-300">25% · 25% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-400">Reserve Corpus:</span>
-                <span className="text-emerald-400 font-bold">Uninterrupted Supply Outlay</span>
+                <span className="text-slate-400">Budget Control:</span>
+                <span className="text-emerald-400 font-bold">Approved allocation tracking</span>
               </div>
             </CardContent>
           </Card>
@@ -536,13 +536,13 @@ export default function HomePage() {
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
           <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
             <Badge className="bg-orange-500/15 border-orange-500/30 text-orange-300 uppercase tracking-widest text-[10px] py-1 px-3">
-              Complete Institutional Enterprise Stack
+              Complete School Management Ecosystem
             </Badge>
             <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
               Integrated <span className="text-amber-400">ERP Modules</span>
             </h2>
             <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-              One connected ecosystem for finance, school administration, teaching and learning, student services, staff workflows, procurement, institutional governance and verifiable records—with role-based portals and multi-branch oversight.
+              One connected school ecosystem for finance, administration, academics, teachers, students, parents, transport, procurement and audit—with role-based portals and multi-school oversight.
             </p>
           </div>
 
@@ -555,7 +555,7 @@ export default function HomePage() {
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Double-Entry Ledger</h3>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Institutional Daybook, Journal Vouchers, Multi-Fund General Ledgers, and exportable Tally XML bridge for audit readiness.
+                School daybook, journal vouchers, general ledger, trial balance and Tally-compatible exports for finance review.
               </p>
             </div>
 
@@ -621,7 +621,7 @@ export default function HomePage() {
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Stores & Procurement</h3>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Stock indenting, vendor quotation scrutiny, Purchase Order generation, and Langar inventory tracking.
+                School supply indents, vendor quotations, purchase orders, stock registers, issue records and classroom/laboratory inventory.
               </p>
             </div>
 
@@ -632,7 +632,7 @@ export default function HomePage() {
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Fleet & Vehicles</h3>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Institutional vehicle logs, fuel consumption audit, scheduled maintenance, and driver journey rosters.
+                School bus routes, student transport assignments, vehicle documents, fuel logs, driver records and maintenance schedules.
               </p>
             </div>
 
@@ -692,10 +692,10 @@ export default function HomePage() {
             Role-Based Clearance Engine
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
-            Institutional <span className="text-amber-400">Login Portals</span>
+            School <span className="text-amber-400">Access Portals</span>
           </h2>
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Role-separated authentication gates ensure distinct, audit-segregated access for auditors, branch operators, and operational staff.
+            Separate access for education leadership, auditors, school principals, school office teams, teachers, staff and students—each limited to their assigned responsibilities.
           </p>
         </div>
 
@@ -729,11 +729,11 @@ export default function HomePage() {
                 <Building2 className="w-6 h-6" />
               </div>
               <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px]">
-                INSTITUTIONAL OPERATIONS
+                SCHOOL OPERATIONS
               </Badge>
-              <h3 className="text-2xl font-black text-white">Institution Portal</h3>
+              <h3 className="text-2xl font-black text-white">School Branch Portal</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Sub-offices, Gurdwaras, colleges: Submit salary bills, record fee receipts, request budget advances, and log local DAK.
+                School office teams: manage fee receipts, staff records, purchase requests, attendance, student services and school correspondence.
               </p>
             </div>
             <Link href="/login/branch" className="mt-8">
@@ -817,7 +817,7 @@ export default function HomePage() {
               </Badge>
               <h3 className="text-2xl font-black text-white">Secretary Portal</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Executive Secretariat oversight, consolidated institutional reporting, and high-level administrative approvals.
+                Education leadership oversight, consolidated school performance and finance reports, policy monitoring and high-level administrative approvals.
               </p>
             </div>
             <Link href="/login/executive" className="mt-8">
@@ -838,7 +838,7 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-400 text-xs leading-relaxed max-w-md mt-4">
-                SGPC Ledger brings institutional finance, administration and education together across Gurdwaras, schools, colleges and other organizational units. Its connected workflows cover accounting, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
+                SGPC Ledger is a school-focused ERP connecting finance, administration, payroll, student fees, academic planning, digital learning, examinations, parent communication, procurement and school-level reporting in one role-based platform.
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
