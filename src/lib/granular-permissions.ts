@@ -143,6 +143,18 @@ export const GRANULAR_SYSTEM_MODULES: GranularModuleDefinition[] = [
     ],
   },
   {
+    id: 'institutional_operations',
+    label: 'Institutional Operations',
+    iconName: 'Wrench',
+    featureId: 'institutional_operations',
+    description: 'Student welfare, campus facilities and institutional compliance',
+    subModules: [
+      { id: 'student_welfare', label: 'Student Welfare & Safeguarding', description: 'Restricted welfare, counselling and safeguarding cases', defaultRWE: { read: true, write: true, edit: true, submit: true, approve: true, print: false } },
+      { id: 'facilities', label: 'Facilities & Maintenance', description: 'Campus work orders, repairs and maintenance registers', defaultRWE: { read: true, write: true, edit: true, submit: true, approve: true, print: true } },
+      { id: 'compliance', label: 'Institutional Compliance', description: 'Requirements, evidence, due dates and accountable owners', defaultRWE: { read: true, write: true, edit: true, submit: true, approve: true, print: true } },
+    ],
+  },
+  {
     id: 'academics',
     label: 'Timetable, Diary & Academic Services',
     iconName: 'GraduationCap',
