@@ -170,7 +170,7 @@ export async function PATCH(request: Request) {
       if (!context.isBranch && branchId && branchId !== 'ALL' && String(existing.branchId).toLowerCase() !== branchId.toLowerCase()) return { error: 'Branch scope mismatch.', status: 403 };
       const previousStatus = String(existing.status || 'open');
       const transitions: Record<string, string[]> = {
-        open: ['in_review', 'in_progress', 'rejected'],
+        open: ['in_review', 'in_progress', 'awaiting_evidence', 'rejected'],
         in_review: ['in_progress', 'awaiting_evidence', 'resolved', 'rejected'],
         in_progress: ['in_review', 'awaiting_evidence', 'resolved', 'rejected'],
         awaiting_evidence: ['in_review', 'in_progress', 'resolved', 'rejected'],
