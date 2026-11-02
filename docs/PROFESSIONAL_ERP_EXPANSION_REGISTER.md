@@ -113,6 +113,22 @@ Status meanings: **Existing** = route/component is present; **Partial** = reposi
 
 **Exit criteria:** role-based UAT sign-off and documented rollout/rollback plan.
 
+## Implementation progress
+
+### 2026-11-02 — Institutional operations and admission data integrity
+
+- Added the Institutional Operations hub for confidential student welfare, campus maintenance work orders and compliance evidence registers. Implementation commit: `376041e4c5610c918a23e72471938c705fe231d6`.
+- Corrected Reception enquiry-to-student conversion so it no longer invents gender, date of birth, residential address, city, PIN code or an email address.
+- Admission conversion now requires a real class master match and the required student identity/profile fields. It uses an enquiry-derived stable admission number and checks the existing student roster before retrying a conversion, reducing duplicate admissions if the enquiry update fails.
+- Extended the admission enquiry model and form to capture mother name, gender, date of birth, address, city, state, PIN code and section.
+- Added admission lifecycle safety regression tests to the main test script. These tests are committed but have not yet been confirmed as passing in CI.
+- Latest implementation commit at this checkpoint: `f0f88bcc6ac359e05a0234c5da8a49dbdb4ccffc`.
+- Deployment status at this checkpoint: Vercel and Railway checks were both pending. No production deployment is claimed.
+
+### Still open after this checkpoint
+
+The finance and operational workstreams remain incomplete: server-enforced BRS locking, complete Tally import mapping/validation, payroll journal posting, end-to-end procurement/payables, approved budget revision/commitment/actual reconciliation, student enquiry editing/document verification, and the remaining academic/HR/campus/governance/mobile workstreams. Each must be implemented against its existing source records and authorization model; no placeholder ledger accounts or simulated data may be introduced.
+
 ## Definition of Done for every feature
 
 - Correct role, branch and record scope enforced on the server.
