@@ -45,7 +45,7 @@ const ACTIVE_STATUSES = new Set(['open', 'in_review', 'in_progress', 'awaiting_e
 const clean = (value: unknown, max = 500) => String(value ?? '').trim().slice(0, max);
 const validDate = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')));
 
-function resolveBranch(context: NonNullable<Awaited<ReturnType<typeof getAdminRequestContext>>>, requested: string) {
+function resolveBranch(context: OperationsContext, requested: string) {
   const own = clean(context.profile.branchId || context.profile.branchCode, 120);
   if (context.isBranch) return own && (!requested || requested.toLowerCase() === own.toLowerCase()) ? own : '';
   return requested;
