@@ -102,6 +102,16 @@ export function ExaminationCentre() {
     return () => unsubs.forEach(unsub => unsub());
   }, [db, branchId]);
 
+  React.useEffect(() => {
+    if (!admitCards.length) return;
+    let cancelled = false;
+    import('qrcode').then(async QRCode => {
+      const pairs = await Promise.all(admitCards.map(async card => [card.id, await QRCode.toDataURL(JSON.stringify({ issuer: 'SGPC Ledger', token: card.token, examId: card.examId, studentId: card.studentId, branchId: card.branchId }), { width: 220, margin: 1 })] as const));
+      if (!cancelled) setQrImages(old => ({ ...Object.fromEntries(pairs), ...old }));
+    }).catch(e => setError(e?.message || 'Unable to restore admit card QR codes.'));
+    return () => { cancelled = true; };
+  }, [admitCards]);
+
   const activeExam = exams.find(e => e.id === selectedExam) || exams[0];
   const classStudents = students.filter(s => {
     const target = normalizeClassLabel(activeExam?.className);
@@ -216,7 +226,8 @@ export function ExaminationCentre() {
 
   const createQuestionPaper = async () => {
     if (!db || !activeExam || !paperForm.title.trim() || !questionSelection.length) { setError('Select an examination, enter a paper title and choose questions.'); return; }
-    const selected = questions.filter(q => questionSelection.includes(q.id));
+    const selected = questions.filter(q => questionSelection.includes(q.id) && normalizeClassLabel(q.className) === normalizeClassLabel(activeExam.className) && String(q.subject || '').trim().toLowerCase() === activeExam.subject.trim().toLowerCase());
+    if (!selected.length) { setError('Selected questions must match the examination class and subject.'); return; }
     const totalMarks = selected.reduce((sum, q) => sum + Number(q.marks || 0), 0);
     setBusy(true);
     try {
@@ -275,6 +286,7 @@ export function ExaminationCentre() {
       const images: Record<string, string> = {};
       for (const student of classStudents) {
         const studentId = String(student.id || student.uid || student.admissionNumber || student.admissionNo);
+        if (admitCards.some(card => card.examId === activeExam.id && card.studentId === studentId)) continue;
         const token = `SGPC-${activeExam.id}-${studentId}-${crypto.randomUUID()}`;
         const qr = await QRCode.toDataURL(JSON.stringify({ issuer: 'SGPC Ledger', token, examId: activeExam.id, studentId, branchId }), { width: 220, margin: 1 });
         const ref = await addDoc(collection(db, 'examination_admit_cards'), { examId: activeExam.id, examName: activeExam.name, examDate: activeExam.examDate, className: activeExam.className, subject: activeExam.subject, studentId, studentName: student.name || student.studentName || 'Student', admissionNo: student.admissionNo || student.admissionNumber || '', rollNo: student.rollNo || student.rollNumber || '', fatherName: student.fatherName || '', token, branchId, createdBy: uid, createdAt: serverTimestamp(), status: 'issued', schemaVersion: 1 });
@@ -287,7 +299,7 @@ export function ExaminationCentre() {
   const createPromotionBatch = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!db || !promotionForm.fromClass.trim() || !promotionForm.toClass.trim() || promotionForm.fromClass === promotionForm.toClass) { setError('Choose different source and destination classes.'); return; }
-    const candidates = students.filter(s => normalizeClassLabel(s.className || s.class || s.currentClass || '') === normalizeClassLabel(promotionForm.fromClass));
+    const candidates = students.filter(s => { const cls = normalizeClassLabel(s.className || s.class || s.currentClass || ''); const section = normalizeClassLabel(s.section || ''); const target = normalizeClassLabel(promotionForm.fromClass); return cls === target || cls + section === target; });
     if (!candidates.length) { setError('No active students found in the selected source class.'); return; }
     setBusy(true);
     try {
@@ -435,7 +447,7 @@ export function ExaminationCentre() {
               <textarea className="min-h-16 rounded-lg border bg-background p-2 text-sm sm:col-span-2" placeholder="Answer key (staff-only)" value={questionForm.answer} onChange={e=>setQuestionForm({...questionForm,answer:e.target.value})}/>
               <Button disabled={busy} type="submit" className="sm:col-span-2">Save question</Button>
             </form>
-            <div className="max-h-72 space-y-2 overflow-y-auto">{questions.map(q=><label key={q.id} className="flex gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" checked={questionSelection.includes(q.id)} onChange={e=>setQuestionSelection(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className="min-w-0 flex-1"><b>{q.subject}</b> · {q.className} · {q.chapter || 'General'}<span className="block">{q.question}</span><span className="text-xs text-muted-foreground">{q.type} · {q.difficulty} · {q.marks} marks</span></span></label>)}{!questions.length&&<p className="text-xs text-muted-foreground">No questions in this branch bank.</p>}</div>
+            <div className="max-h-72 space-y-2 overflow-y-auto">{questions.filter(q=>!activeExam || (normalizeClassLabel(q.className)===normalizeClassLabel(activeExam.className) && String(q.subject||'').trim().toLowerCase()===activeExam.subject.trim().toLowerCase())).map(q=><label key={q.id} className="flex gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" checked={questionSelection.includes(q.id)} onChange={e=>setQuestionSelection(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className="min-w-0 flex-1"><b>{q.subject}</b> · {q.className} · {q.chapter || 'General'}<span className="block">{q.question}</span><span className="text-xs text-muted-foreground">{q.type} · {q.difficulty} · {q.marks} marks</span></span></label>)}{!questions.length&&<p className="text-xs text-muted-foreground">No questions in this branch bank.</p>}</div>
           </CardContent></Card>
           <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Question paper designer</CardTitle><CardDescription>Compose a paper from selected bank questions. Answer keys are stored separately in the restricted paper draft.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className} · {e.subject}</option>)}</select><Input placeholder="Paper title" value={paperForm.title} onChange={e=>setPaperForm({...paperForm,title:e.target.value})}/><Input placeholder="Duration in minutes" type="number" min="1" value={paperForm.duration} onChange={e=>setPaperForm({...paperForm,duration:e.target.value})}/><textarea className="min-h-16 w-full rounded-lg border bg-background p-2 text-sm" value={paperForm.instructions} onChange={e=>setPaperForm({...paperForm,instructions:e.target.value})}/><p className="text-xs text-muted-foreground">{questionSelection.length} questions selected · {questions.filter(q=>questionSelection.includes(q.id)).reduce((sum,q)=>sum+Number(q.marks||0),0)} total marks</p><Button disabled={busy || !activeExam || !questionSelection.length} onClick={createQuestionPaper}>Save paper draft</Button><div className="space-y-2 border-t pt-3">{paperDrafts.map(p=><div key={p.id} className="rounded-lg border p-3 text-sm"><b>{p.title}</b><span className="block text-xs text-muted-foreground">{p.className} · {p.subject} · {p.totalMarks} marks · {p.status}</span><Button size="sm" variant="outline" className="mt-2" onClick={()=>{const w=window.open('','_blank');if(w){w.document.write('<html><body style="font-family:Arial;padding:32px"><h2>'+String(p.title).replace(/</g,'&lt;')+'</h2><p>'+String(p.instructions||'').replace(/</g,'&lt;')+'</p>'+(p.questions||[]).map((q:any)=>'<p><b>'+q.number+'. ('+q.marks+' marks)</b> '+String(q.question).replace(/</g,'&lt;')+'</p>').join('')+'</body></html>');w.document.close();w.print();}}}>Print question paper</Button></div>)}</div></CardContent></Card>
         </div>
