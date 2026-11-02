@@ -90,6 +90,126 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Student access service is unavailable.' }, { status: 503 });
     }
 
+
+    // Staff-only QR admit-card verification and single-use check-in.
+    if (body.action === 'verify-admit-token') {
+      const bearer = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+      if (!bearer) return NextResponse.json({ error: 'Staff authentication required.' }, { status: 401 });
+      const decoded = await adminAuth.verifyIdToken(bearer);
+      const profileSnap = await db.collection('users').doc(decoded.uid).get();
+      const profile = profileSnap.exists ? profileSnap.data() || {} : {};
+      const allowedRoles = ['branch', 'branch_manager', 'principal', 'admin', 'assistant_director', 'executive'];
+      if (!allowedRoles.includes(String(profile.role || '').toLowerCase()) ||
+          ['deleted', 'suspended', 'inactive'].includes(String(profile.status || 'active').toLowerCase())) {
+        return NextResponse.json({ error: 'You are not authorized to verify examination admit cards.' }, { status: 403 });
+      }
+      let payload: any = body.qr;
+      if (typeof payload === 'string') {
+        try { payload = JSON.parse(payload); } catch { payload = { token: payload }; }
+      }
+      const token = String(payload?.token || body.token || '').trim();
+      if (!/^[A-Za-z0-9-]{24,256}$/.test(token)) {
+        return NextResponse.json({ error: 'QR code is invalid or unreadable.' }, { status: 400 });
+      }
+      const matches = await db.collection('examination_admit_cards').where('token', '==', token).limit(2).get();
+      if (matches.size !== 1) return NextResponse.json({ error: 'No unique issued admit card matches this QR token.' }, { status: 404 });
+      const cardRef = matches.docs[0].ref;
+      const scanRef = db.collection('examination_admit_card_scans').doc();
+      const branchKeys = new Set([profile.branchId, profile.branchCode, profile.branchUid, decoded.uid, profile.email]
+        .filter(Boolean).map((value: unknown) => String(value).trim().toLowerCase()));
+      const result = await db.runTransaction(async (tx: any) => {
+        const cardSnap = await tx.get(cardRef);
+        if (!cardSnap.exists) throw new Error('Admit card no longer exists.');
+        const card = cardSnap.data() || {};
+        const cardBranch = String(card.branchId || '').trim().toLowerCase();
+        if (!cardBranch || !branchKeys.has(cardBranch)) throw new Error('This admit card belongs to another branch.');
+        if ((payload?.examId && String(payload.examId) !== String(card.examId)) ||
+            (payload?.studentId && String(payload.studentId) !== String(card.studentId)) ||
+            (payload?.branchId && String(payload.branchId) !== String(card.branchId))) {
+          throw new Error('QR data does not match the issued admit-card record.');
+        }
+        const alreadyCheckedIn = card.status === 'checked_in';
+        if (card.status !== 'issued' && !alreadyCheckedIn) throw new Error('This admit card is cancelled or is not valid for entry.');
+        if (!alreadyCheckedIn) {
+          tx.update(cardRef, { status: 'checked_in', checkedInAt: new Date().toISOString(), checkedInBy: decoded.uid });
+        }
+        tx.create(scanRef, {
+          admitCardId: cardSnap.id, examId: card.examId, studentId: card.studentId,
+          branchId: card.branchId, scannedBy: decoded.uid,
+          result: alreadyCheckedIn ? 'duplicate_scan' : 'verified_check_in',
+          scannedAt: new Date().toISOString(),
+        });
+        return {
+          verified: true, alreadyCheckedIn,
+          studentName: String(card.studentName || 'Student'),
+          admissionNo: String(card.admissionNo || ''),
+          className: String(card.className || ''),
+          examName: String(card.examName || ''),
+          examDate: String(card.examDate || ''),
+          status: alreadyCheckedIn ? 'Already checked in' : 'Entry verified',
+        };
+      });
+      return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+    }
+
+    // Authenticated student/parent academic history. Only the signed-in student or a verified sibling may be requested.
+    if (body.action === 'student-academic-history') {
+      const bearer = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+      if (!bearer) return NextResponse.json({ error: 'Student portal authentication required.' }, { status: 401 });
+      const decoded = await adminAuth.verifyIdToken(bearer);
+      const profileSnap = await db.collection('users').doc(decoded.uid).get();
+      const profile = profileSnap.exists ? profileSnap.data() || {} : {};
+      if (String(profile.role || '').toLowerCase() !== 'student' || !profile.studentId ||
+          ['deleted', 'suspended', 'inactive'].includes(String(profile.status || 'active').toLowerCase())) {
+        return NextResponse.json({ error: 'A valid active student portal account is required.' }, { status: 403 });
+      }
+      const requestedStudentId = String(body.studentId || profile.studentId);
+      if (requestedStudentId !== String(profile.studentId)) {
+        const [baseSnap, targetSnap] = await Promise.all([
+          db.collection('students').doc(String(profile.studentId)).get(),
+          db.collection('students').doc(requestedStudentId).get(),
+        ]);
+        const base = baseSnap.exists ? baseSnap.data() || {} : {};
+        const target = targetSnap.exists ? targetSnap.data() || {} : {};
+        const verifiedSibling = base.siblingGroupVerified === true && target.siblingGroupVerified === true &&
+          String(base.siblingGroupId || '') !== '' && String(base.siblingGroupId || '') === String(target.siblingGroupId || '');
+        if (!verifiedSibling) return NextResponse.json({ error: 'You do not have access to this student academic record.' }, { status: 403 });
+      }
+      const studentSnap = await db.collection('students').doc(requestedStudentId).get();
+      if (!studentSnap.exists || String(studentSnap.data()?.branchId || '') !== String(profile.branchId || '')) {
+        return NextResponse.json({ error: 'Student record not found in your assigned branch.' }, { status: 404 });
+      }
+      const [snapshotsSnap, historySnap] = await Promise.all([
+        db.collection('examination_result_snapshots').where('branchId', '==', String(profile.branchId || '')).get(),
+        db.collection('student_academic_history').where('studentId', '==', requestedStudentId).get(),
+      ]);
+      const results = snapshotsSnap.docs.flatMap((snapshotDoc: any) => {
+        const data = snapshotDoc.data() || {};
+        const row = (Array.isArray(data.rows) ? data.rows : []).find((item: any) => String(item.studentId) === requestedStudentId);
+        if (!row) return [];
+        return [{
+          id: snapshotDoc.id, examName: String(data.examName || ''),
+          academicYear: String(data.academicYear || ''), className: String(data.className || ''),
+          subject: String(data.subject || ''), marks: row.marks ?? null,
+          attendanceStatus: String(row.attendanceStatus || ''),
+          gradeStatus: String(row.gradeStatus || ''),
+          publishedAt: data.publishedAt?.toDate ? data.publishedAt.toDate().toISOString() : String(data.publishedAt || ''),
+        }];
+      }).sort((a: any, b: any) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+      const progression = historySnap.docs.map((historyDoc: any) => {
+        const item = historyDoc.data() || {};
+        return {
+          id: historyDoc.id, fromClass: String(item.fromClass || ''),
+          toClass: String(item.toClass || ''), academicYear: String(item.academicYear || ''),
+          eventType: String(item.eventType || 'academic update'),
+          createdAt: item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : String(item.createdAt || ''),
+        };
+      }).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
+      return NextResponse.json({ success: true, studentId: requestedStudentId, results, progression }, {
+        headers: { 'Cache-Control': 'no-store, max-age=0' },
+      });
+    }
+
     // Public payment page: return only the fee structure assigned to this student and this student's receipt history.
     // Never expose branch-wide fee structures or other students' financial records.
     if (body.action === 'payment-fee-ledger') {
