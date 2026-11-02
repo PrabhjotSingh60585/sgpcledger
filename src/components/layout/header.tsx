@@ -32,6 +32,7 @@ import {
   MessageSquare,
   HelpCircle,
   FileDown,
+  BookOpen,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permission-presets';
 import { Button } from '../ui/button';
@@ -443,10 +444,19 @@ export function Header() {
                                   )}
 
                                   <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                      <Link href="/dashboard/user-manual" className="flex items-center w-full text-primary font-black">
+                                          <BookOpen className="mr-3 h-4 w-4 text-amber-500" />
+                                          <span className="font-black uppercase text-[10px] tracking-wider">
+                                            {isPunjabi ? 'ਸੰਚਾਲਨ ਯੂਜ਼ਰ ਮੈਨੂਅਲ (ਆਨਲਾਈਨ)' : 'Operations User Manual (Online)'}
+                                          </span>
+                                      </Link>
+                                  </DropdownMenuItem>
+
+                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
                                       <Link href="/dashboard/help" className="flex items-center w-full">
                                           <HelpCircle className="mr-3 h-4 w-4 text-sky-500" />
                                           <span className="font-black uppercase text-[10px] tracking-wider">
-                                            {isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & User Manual'}
+                                            {isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ' : 'Help Desk & Support'}
                                           </span>
                                       </Link>
                                   </DropdownMenuItem>

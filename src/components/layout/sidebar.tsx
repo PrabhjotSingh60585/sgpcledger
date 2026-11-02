@@ -263,6 +263,7 @@ export function AppSidebar() {
           { tab: 'fye_rollover', href: '/dashboard/super-admin?tab=fye_rollover', label: isPunjabi ? 'ਵਿੱਤੀ ਕਲੋਜ਼ਿੰਗ' : 'FYE Closing', icon: RefreshCw, color: 'bg-gradient-to-br from-yellow-400 via-amber-600 to-orange-800' },
           { tab: 'disaster_recovery', href: '/dashboard/super-admin?tab=disaster_recovery', label: isPunjabi ? 'ਡਾਟਾ ਬੈਕਅੱਪ' : 'Recovery', icon: AlertTriangle, color: 'bg-gradient-to-br from-orange-500 via-red-600 to-rose-800' },
           { tab: 'features', href: '/dashboard/super-admin?tab=features', label: isPunjabi ? 'ਮੌਡਿਊਲ' : 'Modules', icon: Sparkles, color: 'bg-gradient-to-br from-purple-400 via-violet-600 to-indigo-800' },
+          { tab: 'user_manual', href: '/dashboard/user-manual', label: isPunjabi ? 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ' : 'User Operations Manual', icon: BookOpen, color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-amber-800' },
           { tab: 'help', href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
         ],
       },
@@ -481,6 +482,13 @@ export function AppSidebar() {
       {
         label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'CONSOLIDATED REPORTS',
         items: [
+          {
+            tab: 'user_manual',
+            href: '/dashboard/user-manual',
+            label: isPunjabi ? 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ' : 'User Operations Manual',
+            icon: BookOpen,
+            color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-amber-800',
+          },
           {
             tab: 'help',
             href: '/dashboard/help',
@@ -815,6 +823,13 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
       items: itemsFor(['/dashboard/workflows']),
+    },
+    {
+      label: isPunjabi ? 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ ਤੇ ਗਾਈਡ' : 'USER MANUAL & GUIDES',
+      items: [
+        { href: '/dashboard/user-manual', label: isPunjabi ? 'ਸੰਚਾਲਨ ਯੂਜ਼ਰ ਮੈਨੂਅਲ' : 'User Operations Manual', icon: BookOpen, color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-amber-800' },
+        { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ' : 'Help Desk & Support', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
+      ],
     },
     {
       label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',

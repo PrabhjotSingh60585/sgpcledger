@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
@@ -185,15 +186,15 @@ export default function HelpPage() {
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <Button asChild size="lg" className="rounded-2xl h-14 px-6 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-amber-500/20 active:scale-95 transition-all">
-                        <a href="/api/user-manual" download="SGPC_Ledger_Enterprise_User_Manual.pdf">
-                            <FileDown className="mr-2.5 h-5 w-5 animate-bounce" />
-                            Download Official User Manual (PDF)
-                        </a>
+                        <Link href="/dashboard/user-manual">
+                            <BookOpen className="mr-2.5 h-5 w-5" />
+                            Interactive User Manual (Screenshots & Guides)
+                        </Link>
                     </Button>
                     <Button asChild variant="outline" size="lg" className="rounded-2xl h-14 px-6 border-primary/20 hover:bg-primary/5 text-primary font-black text-xs uppercase tracking-wider shadow-sm">
-                        <a href="/SGPC_Ledger_Enterprise_User_Manual.pdf" target="_blank" rel="noopener noreferrer">
-                            <BookOpen className="mr-2 h-4 w-4" />
-                            Open In Browser
+                        <a href="/api/user-manual" download="SGPC_Ledger_Enterprise_User_Manual.pdf">
+                            <FileDown className="mr-2 h-4 w-4" />
+                            Download PDF (5.3 MB)
                         </a>
                     </Button>
                 </div>
