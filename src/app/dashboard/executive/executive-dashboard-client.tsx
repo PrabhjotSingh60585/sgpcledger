@@ -35,6 +35,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { OfficeNotesPanel } from '@/components/office/office-notes-panel';
+import { DirectorateCommandDeck } from '@/components/executive/directorate-command-deck';
 import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import {
@@ -76,7 +77,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-export function ExecutiveDashboardClient() {
+export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secretary_education' | 'assistant_director' | 'head_office' } = {}) {
   const router = useRouter();
   const { toast } = useToast();
   const db = useFirestore();
@@ -86,6 +87,7 @@ export function ExecutiveDashboardClient() {
     currentUserProfile,
     isSuperAdmin,
     isExecutive,
+    isHeadOffice,
     branches = [],
     studentReceipts = [],
     donations = [],
@@ -107,12 +109,14 @@ export function ExecutiveDashboardClient() {
     safeNonAdminUsers = [],
   } = useData();
 
+  const portalRole = forcedRole || (currentUserProfile?.role === 'head_office' ? 'head_office' : currentUserProfile?.role === 'assistant_director' ? 'assistant_director' : 'secretary_education');
+
   // Route security check: ensure user has executive credentials or super admin privileges
   useEffect(() => {
-    if (currentUserProfile && !isExecutive && !isSuperAdmin) {
+    if (currentUserProfile && !isExecutive && !isSuperAdmin && !isHeadOffice && currentUserProfile?.role !== 'head_office') {
       toast({
         title: 'Access Restricted',
-        description: 'The Secretary Education portal is restricted to authorized Secretary Education and Assistant Director accounts.',
+        description: 'This portal is restricted to authorized Directorate and Head Office accounts.',
         variant: 'destructive',
       });
       router.push('/dashboard');
@@ -151,7 +155,7 @@ export function ExecutiveDashboardClient() {
     };
   }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
-  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals' | 'office-notes' | 'records' | 'notices' | 'compliance'>('financials');
+  const [activeMainTab, setActiveMainTab] = useState<'directorate' | 'financials' | 'academics' | 'approvals' | 'office-notes' | 'records' | 'notices' | 'compliance'>('directorate');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
 
   // Sync tabParam from URL query to corresponding mainTab and subTab
@@ -755,6 +759,9 @@ export function ExecutiveDashboardClient() {
       {/* PRIMARY EXECUTIVE NAVIGATION TABS */}
       <Tabs value={activeMainTab} onValueChange={(v) => setActiveMainTab(v as any)} className="space-y-6">
         <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-auto min-h-12 w-full max-w-4xl flex flex-wrap items-stretch justify-start gap-1 overflow-x-auto">
+          <TabsTrigger value="directorate" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-sm">
+            <ShieldCheck className="h-4 w-4 mr-2 text-indigo-600" /> Directorate Command &amp; Notices
+          </TabsTrigger>
           <TabsTrigger value="financials" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <Scale className="h-4 w-4 mr-2" /> Consolidated Financials
           </TabsTrigger>
@@ -786,6 +793,9 @@ export function ExecutiveDashboardClient() {
         {/* ========================================================================= */}
         {/* TAB A: CONSOLIDATED FINANCIAL REPORTS */}
         {/* ========================================================================= */}
+        <TabsContent value="directorate" className="space-y-6">
+          <DirectorateCommandDeck portalRole={portalRole} />
+        </TabsContent>
         <TabsContent value="financials" className="space-y-6">
           {/* Sub-tab Navigation */}
           <div className="flex items-center justify-between border-b pb-3 overflow-x-auto">

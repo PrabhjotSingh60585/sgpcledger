@@ -1363,6 +1363,56 @@ export type DispatchLetter = {
   auditTrail?: OutwardDispatchAuditLog[];
 };
 
+
+export interface DirectorateQuery {
+  id: string;
+  referenceNo: string;
+  branchId: string;
+  branchName: string;
+  category: 'Financial Discrepancy' | 'Audit Objection' | 'Budget Variance' | 'Academic Standard' | 'Fee Leakage' | 'Staff Attendance' | 'Unauthorized Procurement' | 'Other';
+  sourceRecordId?: string;
+  sourceRecordType?: string;
+  sourceRecordTitle?: string;
+  sourceAmount?: number;
+  observation: string;
+  issuedByUid: string;
+  issuedByName: string;
+  issuedByRole: 'secretary_education' | 'assistant_director' | 'head_office' | 'superadmin' | string;
+  issuedAt: string;
+  deadlineDate: string;
+  priority: 'Normal' | 'Urgent' | 'Critical Compliance';
+  status: 'Pending Reply' | 'Branch Replied' | 'Under Review' | 'Closed' | 'Escalated to Disciplinary Action';
+  branchReplyText?: string;
+  branchRepliedAt?: string;
+  branchRepliedBy?: string;
+  executiveActionRemarks?: string;
+  resolvedAt?: string;
+}
+
+export interface DirectorateNotice {
+  id: string;
+  noticeRefNo: string;
+  dispatchNo?: string;
+  branchId: string;
+  branchName: string;
+  noticeType: 'Show-Cause Notice' | 'Disbursement Freeze Directive' | 'Financial Audit Summons' | 'Academic Improvement Directive' | 'Executive Directive / Circular';
+  subject: string;
+  allegationDetails: string;
+  prescribedDirectives: string;
+  complianceDeadlineDays: number;
+  complianceDeadlineDate: string;
+  issuedByUid: string;
+  issuedByName: string;
+  issuedByRole: 'secretary_education' | 'assistant_director' | 'head_office' | 'superadmin' | string;
+  issuedAt: string;
+  status: 'Active' | 'Under Inquiry' | 'Compliance Received' | 'Penalty Applied' | 'Discharged';
+  acknowledgementStatus: 'Dispatched' | 'Delivered' | 'Acknowledged by Principal';
+  acknowledgedAt?: string;
+  penaltyRemarks?: string;
+  linkedQueryId?: string;
+  freezeAccountHeads?: string[];
+}
+
 export type OutwardDispatchDutyStatus = 
   | 'Pending'
   | 'In Progress'

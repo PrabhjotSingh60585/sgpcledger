@@ -4,9 +4,13 @@ import { ExecutiveDashboardClient } from '../executive/executive-dashboard-clien
 
 export const metadata: Metadata = {
   title: 'Assistant Director Portal | SGPC Ledger',
-  description: 'Assistant Director dashboard with the current Secretary Education approval and oversight permissions.',
+  description: 'Assistant Director dashboard with Directorate financial & academic intelligence, audit inquiries, and official notice serving.',
 };
 
 export default function AssistantDirectorDashboardPage() {
-  return <Suspense fallback={<div className="p-8 text-center text-sm font-semibold text-muted-foreground">Loading Assistant Director Portal...</div>}><ExecutiveDashboardClient /></Suspense>;
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm font-semibold text-muted-foreground">Loading Assistant Director Portal...</div>}>
+      <ExecutiveDashboardClient forcedRole="assistant_director" />
+    </Suspense>
+  );
 }

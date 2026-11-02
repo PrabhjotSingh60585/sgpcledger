@@ -36,6 +36,7 @@ interface DataContextType {
   currentUserRole: 'superadmin' | 'admin' | 'principal' | 'executive' | 'branch' | 'user';
   isSuperAdmin: boolean;
   isExecutive: boolean;
+  isHeadOffice: boolean;
   canApproveSalaryAdvances: boolean;
   enabledFeatures: Record<string, boolean>;
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
@@ -3149,7 +3150,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [user]);
 
   const contextValue: DataContextType = React.useMemo(() => ({
-    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches: branches || [], activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations: donations || [], golakCounts: golakCounts || [], addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms: rooms || [], guests: guests || [], bookings: bookings || [], addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
@@ -3192,7 +3193,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     setUserPermissionOverridesBatch,
     saveUserDutyPermissions,
   }), [
-    updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isExecutive, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches, activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations, golakCounts, addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms, guests, bookings, addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
@@ -3249,6 +3250,7 @@ const defaultFallbackContext: DataContextType = {
   currentUserRole: 'user',
   isSuperAdmin: false,
   isExecutive: false,
+  isHeadOffice: false,
   canApproveSalaryAdvances: false,
   enabledFeatures: {},
   rolePermissions: { admin: {}, branch: {} },
