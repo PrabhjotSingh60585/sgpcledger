@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import http from 'http';
 import { getRequestPrincipal } from '@/lib/api-auth';
+import { getRequestPrincipal } from '@/lib/api-auth';
 
 /**
  * Tally Prime ODBC / XML Direct Gateway API
@@ -146,6 +147,11 @@ export async function POST(req: NextRequest) {
     const role = String(principal.role || '').toLowerCase();
     const allowedRoles = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'branch', 'branch_manager', 'principal'];
     if (!allowedRoles.includes(role)) return NextResponse.json({ success: false, error: 'You are not authorized to access the Tally gateway.' }, { status: 403 });
+    const principal = await getRequestPrincipal(req);
+    if (!principal) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    const role = String(principal.role || '').toLowerCase();
+    const allowedRoles = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'branch', 'branch_manager', 'principal'];
+    if (!allowedRoles.includes(role)) return NextResponse.json({ success: false, error: 'You are not authorized to access the Tally gateway.' }, { status: 403 });
     const { 
       host = '127.0.0.1', 
       port = 9000, 
@@ -155,6 +161,14 @@ export async function POST(req: NextRequest) {
 
     const parsedPort = Number(port) || 9000;
     const cleanHost = String(host).trim() || '127.0.0.1';
+    const requestedBranchId = String(body.branchId || '').trim();
+    if (['branch', 'branch_manager', 'principal'].includes(role)) {
+      const ownBranchId = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '').trim();
+      if (!ownBranchId || (requestedBranchId && requestedBranchId.toLowerCase() !== ownBranchId.toLowerCase())) return NextResponse.json({ success: false, error: 'You can only access your own branch Tally connection.' }, { status: 403 });
+    } else if (!requestedBranchId) return NextResponse.json({ success: false, error: 'Select a branch before using the Tally gateway.' }, { status: 400 });
+    const permittedPort = Number(process.env.TALLY_PORT || 9000);
+    if (parsedPort !== permittedPort) return NextResponse.json({ success: false, error: 'The requested Tally port is not permitted.' }, { status: 403 });
+    if (!['ping', 'fetch_all', 'fetch_masters', 'fetch_vouchers', 'query'].includes(String(action))) return NextResponse.json({ success: false, error: 'Unsupported Tally gateway action.' }, { status: 400 });
     const requestedBranchId = String(body.branchId || '').trim();
     if (['branch', 'branch_manager', 'principal'].includes(role)) {
       const ownBranchId = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '').trim();
