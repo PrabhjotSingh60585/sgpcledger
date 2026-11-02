@@ -95,7 +95,7 @@ test('bill above ₹5,000 requires Principal, Admin and Secretary Education appr
   assert.match(result.error, /secretary_education/i);
 });
 
-test('bill at ₹5,000 still requires Principal and Admin but skips Secretary Education', () => {
+test('bill at ₹5,000 requires Principal, Admin and Secretary Education', () => {
   const missingLocalApprovals = validateAccountingSourceEvent(balancedEvent({
     sourceModule: 'bill_payment',
     amount: 5000,
@@ -108,7 +108,14 @@ test('bill at ₹5,000 still requires Principal and Admin but skips Secretary Ed
     amount: 5000,
     completedApprovals: ['principal', 'admin'],
   }));
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /secretary_education/i);
+  const fullyApproved = validateAccountingSourceEvent(balancedEvent({
+    sourceModule: 'bill_payment',
+    amount: 5000,
+    completedApprovals: ['principal', 'admin', 'secretary_education'],
+  }));
+  assert.equal(fullyApproved.ok, true);
 });
 
 test('branch-scoped roles cannot post to another branch and system Super Admin is not an operational approver', () => {
