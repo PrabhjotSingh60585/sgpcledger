@@ -1,3 +1,4 @@
+import { getStudentAcademicFeeClearance } from '@/lib/academic-accounts-bridge';
 'use client';
 
 import * as React from 'react';
@@ -292,7 +293,8 @@ export function ExaminationCentre() {
         if (admitCards.some(card => card.examId === activeExam.id && card.studentId === studentId)) continue;
         const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
         const qr = await QRCode.toDataURL(JSON.stringify({ issuer: 'SGPC Ledger', token, examId: activeExam.id, studentId, branchId }), { width: 220, margin: 1 });
-        const ref = await addDoc(collection(db, 'examination_admit_cards'), { examId: activeExam.id, examName: activeExam.name, examDate: activeExam.examDate, className: activeExam.className, subject: activeExam.subject, studentId, studentName: student.name || student.studentName || 'Student', admissionNo: student.admissionNo || student.admissionNumber || '', rollNo: student.rollNo || student.rollNumber || '', fatherName: student.fatherName || '', token, branchId, createdBy: uid, createdAt: serverTimestamp(), status: 'issued', schemaVersion: 1 });
+        const clearance = getStudentAcademicFeeClearance(student, (data as any)?.studentReceipts || [], (data as any)?.feeStructures || []);
+        const ref = await addDoc(collection(db, 'examination_admit_cards'), { examId: activeExam.id, examName: activeExam.name, examDate: activeExam.examDate, className: activeExam.className, subject: activeExam.subject, studentId, studentName: student.name || student.studentName || 'Student', admissionNo: student.admissionNo || student.admissionNumber || '', rollNo: student.rollNo || student.rollNumber || '', fatherName: student.fatherName || '', token, branchId, createdBy: uid, createdAt: serverTimestamp(), status: 'issued', feeClearanceStatus: clearance.isCleared ? 'Cleared' : 'Dues Pending', feeClearanceLabel: clearance.admitLabel, feePendingDues: clearance.pendingDues, schemaVersion: 1 });
         images[ref.id] = qr;
       }
       setQrImages(images); setNotice(`Issued ${classStudents.length} QR admit cards. Use Print cards to print the generated batch.`);

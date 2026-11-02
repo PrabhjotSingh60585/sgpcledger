@@ -26,6 +26,7 @@ import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions
 import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
 import { generateStudentAccessCode } from '@/lib/student-access-code';
 import { safeLocalStorageSet, pruneBloatedLocalStorageKeys } from '@/lib/storage-safety';
+import { postStudentFeeReceiptToAccounts } from '@/lib/academic-accounts-bridge';
 import { getAllMasterAccounts, syncBankAccountToMaster, getMasterBankAccounts, getMasterCashAccounts, getMasterIncomeLedgers, getMasterExpenseLedgers, getMasterAdvanceControlLedgers, getMasterSalaryPayableLedgers } from '@/lib/financial-master-service';
 
 interface DataContextType {
@@ -2833,6 +2834,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const id = uuidv4();
       const sanitized = sanitizeUpdate(d || {});
       await setDoc(doc(db, 'student_receipts', id), { ...sanitized, id, branchId: sanitized.branchId || branchRootId });
+      postStudentFeeReceiptToAccounts({ ...sanitized, id });
     }
   }, [db, branchRootId, sanitizeUpdate]);
   const addStudentReceiptsBatch = React.useCallback(async (receipts: any[]) => {
@@ -2850,6 +2852,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           receivedOn: sanitized.receivedOn || new Date().toISOString(),
           transactionDate: sanitized.transactionDate || new Date().toISOString(),
         });
+        postStudentFeeReceiptToAccounts({ ...sanitized, id });
       });
       await batch.commit();
     }
