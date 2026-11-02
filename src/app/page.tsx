@@ -193,9 +193,9 @@ export default function HomePage() {
         <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xl backdrop-blur-md mb-8 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.2em]">
-            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ ਸਾਹਿਬ
+            INDEPENDENTLY DEVELOPED INSTITUTIONAL ERP · FOR POTENTIAL SGPC EVALUATION
           </span>
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
         </div>
 
         {/* Hero Title */}
@@ -211,6 +211,10 @@ export default function HomePage() {
           <span className="text-amber-300">Accountable for Every Rupee,</span>{' '}
           <span className="text-white">Every Student’s Future.</span>
         </p>
+
+        <div className="mt-5 max-w-3xl rounded-2xl border border-sky-400/25 bg-sky-500/10 px-5 py-3 text-sm leading-relaxed text-sky-100">
+          <strong className="text-white">Development and authorship:</strong> SGPC Ledger is an independently developed software project by Prabhjot Singh, an SGPC employee. It is being prepared for institutional presentation and evaluation. Formal SGPC approval, adoption or deployment will be stated only after written institutional confirmation.
+        </div>
 
         {/* Hero Subtitle */}
         <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl font-medium leading-relaxed">
@@ -249,9 +253,9 @@ export default function HomePage() {
             <div className="text-[11px] text-slate-400 mt-0.5">Educational & Gurdwara Tiers</div>
           </div>
           <div className="p-4 rounded-2xl bg-slate-900/50 border border-emerald-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">₹1.37 Cr</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Institutional Outlay</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Multi-Branch Auto-Sync</div>
+            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">Multi-Branch</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Institutional Architecture</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Role-based operations</div>
           </div>
           <div className="p-4 rounded-2xl bg-slate-900/50 border border-orange-500/20 backdrop-blur-md text-left">
             <div className="text-2xl sm:text-3xl font-black text-orange-400 tracking-tight">DAK Hub</div>
@@ -838,7 +842,7 @@ export default function HomePage() {
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Teja Singh Samundri Hall, Sri Amritsar Sahib, Punjab, India - 143001</span>
+                <span>Independent software project · India</span>
               </div>
             </div>
 
@@ -868,12 +872,12 @@ export default function HomePage() {
 
           <div className="pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
             <div>
-              © {new Date().getFullYear()} Shiromani Gurdwara Parbandhak Committee (SGPC). All Rights Reserved.
+              © {new Date().getFullYear()} SGPC Ledger. Developed independently by Prabhjot Singh.
             </div>
             <div className="flex items-center gap-4">
               <span>Cryptographically Sealed</span>
               <span>•</span>
-              <span>SGPC Act 1925 Compliance</span>
+              <span>Institutional evaluation status: subject to confirmation</span>
               <span>•</span>
               <span className="text-amber-400/80">SGPC Ledger ERP v2.6</span>
             </div>
