@@ -136,6 +136,41 @@ export interface TallyImportBatch {
 
 
 export const TALLY_BATCHES_STORAGE_KEY = 'sgpc_tally_import_batches';
+export const TALLY_COMPANY_STORAGE_KEY = 'sgpc_tally_company_name';
+
+export function getStoredTallyCompanyName(fallback = 'Baba Ajapal Singh Khalsa Public School, Nabha'): string {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const direct = localStorage.getItem(TALLY_COMPANY_STORAGE_KEY);
+    if (direct && direct.trim() && !direct.startsWith('Protected Tally') && !direct.startsWith('Tally Imported')) {
+      return direct.trim();
+    }
+    const batches = getStoredTallyBatches();
+    const batch = batches.find(b => b.sourceCompany && !b.sourceCompany.startsWith('Protected Tally') && !b.sourceCompany.startsWith('Tally Imported'));
+    if (batch?.sourceCompany && batch.sourceCompany.trim()) {
+      return batch.sourceCompany.trim();
+    }
+    const generalCompany = localStorage.getItem('sgpc_company_name') || localStorage.getItem('sgpc_active_branch');
+    if (generalCompany && generalCompany.trim()) {
+      return generalCompany.trim();
+    }
+  } catch (e) {
+    // ignore
+  }
+  return fallback;
+}
+
+export function saveStoredTallyCompanyName(companyName: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = String(companyName || '').trim();
+    if (clean && !clean.startsWith('Protected Tally') && !clean.startsWith('Tally Imported')) {
+      localStorage.setItem(TALLY_COMPANY_STORAGE_KEY, clean);
+    }
+  } catch (e) {
+    // ignore
+  }
+}
 
 export function getStoredTallyBatches(): TallyImportBatch[] {
   if (typeof window === 'undefined') return [];
@@ -1940,6 +1975,7 @@ export async function commitTallyImportBatch({
     openingBalanceSnapshots,
   };
   saveStoredTallyBatches([newBatch, ...getStoredTallyBatches()]);
+  saveStoredTallyCompanyName(companyName);
 
   const successMessage = isMasterOnly
     ? ('Master data batch ' + batchId + ' committed successfully. Created ' + createdAccountIds.length + ' new Chart of Accounts heads and linked ' + ledgers.length + ' Tally ledgers.')

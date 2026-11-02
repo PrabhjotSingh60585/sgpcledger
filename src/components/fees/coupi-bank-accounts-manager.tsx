@@ -29,6 +29,7 @@ import {
   getStoredDayBook, 
   getStoredJournalVouchers 
 } from '@/lib/accounts-store';
+import { getStoredTallyCompanyName } from '@/lib/tally-importer';
 import { parseBankStatementFile, type ExtractedBankDetails } from '@/lib/bank-statement-parser';
 import type { CoupiReceivingAccount } from '@/lib/coupi-server';
 import type { AccountHead } from '@/lib/types';
@@ -48,6 +49,12 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
   const authUser = providerUser || auth.currentUser;
   const { currentUserProfile, currentUserRole, studentReceipts } = useData();
   const authReady = !authLoading;
+
+  const tallyCompanyName = React.useMemo(() => {
+    return getStoredTallyCompanyName(
+      currentUserProfile?.branchName || currentUserProfile?.schoolName || 'Baba Ajapal Singh Khalsa Public School, Nabha'
+    );
+  }, [currentUserProfile?.branchName, currentUserProfile?.schoolName]);
 
   // Broaden branch scoping so principals, accountants, cashiers, bursars and staff resolve effectiveBranchId
   const effectiveBranchId = React.useMemo(() => {
@@ -149,6 +156,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         balanceType: account.balanceType || 'Dr',
         accountNumber: (account as any).accountNumber || null,
         ifscCode: (account as any).ifscCode || null,
+        accountHolderName: (account as any).accountHolderName || tallyCompanyName,
       }));
 
       // Sync with server if online token available
@@ -157,7 +165,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           await fetch('/api/coupi/accounts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ action: 'syncTallyAccounts', branchId: effectiveBranchId, tallyAccounts }),
+            body: JSON.stringify({ action: 'syncTallyAccounts', branchId: effectiveBranchId, companyName: tallyCompanyName, tallyAccounts }),
           });
         } catch (syncErr) {
           console.warn('[Fee Hub Sync Notice]: Server sync skipped, falling back to local master storage.', syncErr);
@@ -195,13 +203,16 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         const resolvedAccNumber = (head as any).accountNumber || existing?.accountNumber || null;
         const resolvedIfsc = (head as any).ifscCode || existing?.ifscCode || null;
         const resolvedUpi = (head as any).upiId || existing?.upiId || null;
+        const existingOwner = (existing as any)?.accountHolderName || (head as any).accountHolderName;
+        const resolvedOwner = (existingOwner && existingOwner !== head.name) ? existingOwner : tallyCompanyName;
 
         const merged: CoupiReceivingAccount = {
           ...(existing || {}),
           id: existing?.id || head.id,
           tallyAccountId: head.id,
           tallyAccountCode: head.code,
-          payeeName: head.name,
+          payeeName: resolvedOwner,
+          accountHolderName: resolvedOwner,
           bankName: (head as any).bankName || head.name,
           accountNumber: resolvedAccNumber,
           fullAccountNumber: (head as any).fullAccountNumber || resolvedAccNumber,
@@ -337,7 +348,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     setFormBankName(account.bankName || 'Punjab & Sind Bank');
     setFormAccountNumber(account.fullAccountNumber || account.accountNumber || '');
     setFormIfscCode(account.ifscCode || '');
-    setFormPayeeName((account as any).accountHolderName || account.payeeName || '');
+    const currentOwner = (account as any).accountHolderName || account.payeeName;
+    setFormPayeeName(currentOwner && currentOwner !== account.bankName ? currentOwner : tallyCompanyName);
     setStatementDialogOpen(true);
   };
 
@@ -394,7 +406,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       const cleanAcc = formAccountNumber.trim().replace(/\s+/g, '');
       const cleanIfsc = formIfscCode.trim().toUpperCase().replace(/\s+/g, '');
       const cleanBankName = formBankName.trim() || 'Institutional Bank';
-      const cleanPayee = formPayeeName.trim() || selectedAccountForStatement.payeeName;
+      const cleanPayee = formPayeeName.trim() || selectedAccountForStatement.accountHolderName || selectedAccountForStatement.payeeName || tallyCompanyName;
 
       // 1. Update local Master Accounts store
       const allMaster = getStoredAccounts();
@@ -406,6 +418,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
             fullAccountNumber: cleanAcc,
             ifscCode: cleanIfsc,
             bankName: cleanBankName,
+            accountHolderName: cleanPayee,
+            payeeName: cleanPayee,
             verificationStatus: 'VERIFIED',
           };
         }
@@ -427,6 +441,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
               ifscCode: cleanIfsc,
               bankName: cleanBankName,
               payeeName: cleanPayee,
+              accountHolderName: cleanPayee,
               verifiedViaStatement: true,
               statementSourceFile: statementFile?.name || 'statement_uploaded',
             },
@@ -724,6 +739,16 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                       <span>Balance: ₹{Number(account.ledgerBalance || 0).toLocaleString('en-IN')} {account.ledgerBalanceType || 'Dr'}</span>
                     </div>
 
+                    {/* Account Owner / Tally Company Name */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Account Owner:</span>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 bg-amber-50/90 text-amber-950 px-2.5 py-0.5 rounded-lg border border-amber-300/60 shadow-2xs">
+                        <Landmark className="h-3 w-3 text-amber-700 shrink-0" />
+                        <span className="truncate max-w-[280px]">{(account as any).accountHolderName || account.payeeName || tallyCompanyName}</span>
+                        <span className="text-[9px] font-bold text-amber-800 uppercase bg-amber-200/70 px-1 py-0.2 rounded shrink-0">Tally Company</span>
+                      </span>
+                    </div>
+
                     {/* Bank Account Type Selector */}
                     <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
                       <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Account Type:</span>
@@ -970,7 +995,10 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[10px] font-bold text-slate-600 uppercase">Account Holder / School Name</Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-bold text-slate-600 uppercase">Account Owner / Company Name *</Label>
+                    <button type="button" onClick={() => setFormPayeeName(tallyCompanyName)} className="text-[10px] text-sky-700 hover:text-sky-800 font-bold underline cursor-pointer">Auto-fill Tally Company</button>
+                  </div>
                   <Input
                     value={formPayeeName}
                     onChange={(e) => setFormPayeeName(e.target.value)}

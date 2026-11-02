@@ -299,6 +299,8 @@ export async function POST(request: Request) {
         const ref = collectionRef.doc(prior?.id || stableId);
         const balance = Number(ledger.currentBalance);
         const now = new Date().toISOString();
+        const effectiveCompanyName = String(body.companyName || ledger.accountHolderName || 'Baba Ajapal Singh Khalsa Public School, Nabha').trim();
+        const resolvedAccountHolder = prior?.data.accountHolderName || ledger.accountHolderName || effectiveCompanyName;
         batch.set(ref, {
           id: ref.id,
           merchantId: prior?.data.merchantId || 'sgpc_sovereign_merchant',
@@ -306,7 +308,9 @@ export async function POST(request: Request) {
           tallyAccountCode: String(ledger.code || ''),
           ledgerBalance: Number.isFinite(balance) ? Math.abs(balance) : 0,
           ledgerBalanceType: String(ledger.balanceType).trim().toLowerCase() === 'cr' ? 'Cr' : 'Dr',
-          payeeName: ledgerName,
+          accountHolderName: resolvedAccountHolder,
+          payeeName: resolvedAccountHolder || ledgerName,
+          companyName: effectiveCompanyName,
           bankName: ledgerName,
           accountType: 'TRUST',
           accountPurpose: 'Management Account',
@@ -498,14 +502,17 @@ export async function POST(request: Request) {
       const cleanAcc = String(accountData?.accountNumber || '').trim();
       const cleanIfsc = String(accountData?.ifscCode || '').trim().toUpperCase();
       const cleanBankName = String(accountData?.bankName || '').trim();
-      const cleanPayeeName = String(accountData?.payeeName || '').trim();
+      const cleanPayeeName = String(accountData?.payeeName || accountData?.accountHolderName || '').trim();
       if (cleanAcc) {
         accountUpdates.accountNumber = cleanAcc;
         accountUpdates.fullAccountNumber = cleanAcc;
       }
       if (cleanIfsc) accountUpdates.ifscCode = cleanIfsc;
       if (cleanBankName) accountUpdates.bankName = cleanBankName;
-      if (cleanPayeeName) accountUpdates.accountHolderName = cleanPayeeName;
+      if (cleanPayeeName) {
+        accountUpdates.accountHolderName = cleanPayeeName;
+        accountUpdates.payeeName = cleanPayeeName;
+      }
       if (accountData?.verifiedViaStatement) {
         accountUpdates.verifiedViaStatement = true;
         accountUpdates.verificationStatus = 'VERIFIED';
