@@ -70,6 +70,7 @@ import {
   HelpCircle,
   FileDown,
   AlertCircle,
+  Wrench,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -728,6 +729,14 @@ export function AppSidebar() {
           roles: ['admin', 'branch'],
           duty: 'canManageLibraryCatalogue',
           featureId: 'library',
+        },
+        {
+          href: '/dashboard/institutional-operations',
+          label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਕਾਰਜ' : 'Institutional Operations',
+          icon: Wrench,
+          color: 'bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800',
+          roles: ['admin', 'branch'],
+          featureId: 'institutional_operations',
         },
         {
           href: '/dashboard/dispatch',
