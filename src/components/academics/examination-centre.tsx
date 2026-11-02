@@ -52,6 +52,9 @@ export function ExaminationCentre() {
   const [promotionForm, setPromotionForm] = React.useState({ fromClass: '', toClass: '', academicYear: '2027-28' });
   const [selectedHistoryStudent, setSelectedHistoryStudent] = React.useState('');
   const [qrImages, setQrImages] = React.useState<Record<string, string>>({});
+  const [scanToken, setScanToken] = React.useState('');
+  const [scanResult, setScanResult] = React.useState<any>(null);
+  const [scanBusy, setScanBusy] = React.useState(false);
 
   const [reportStudentId, setReportStudentId] = React.useState('');
   const [reportSearch, setReportSearch] = React.useState('');
@@ -287,7 +290,7 @@ export function ExaminationCentre() {
       for (const student of classStudents) {
         const studentId = String(student.id || student.uid || student.admissionNumber || student.admissionNo);
         if (admitCards.some(card => card.examId === activeExam.id && card.studentId === studentId)) continue;
-        const token = `SGPC-${activeExam.id}-${studentId}-${crypto.randomUUID()}`;
+        const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
         const qr = await QRCode.toDataURL(JSON.stringify({ issuer: 'SGPC Ledger', token, examId: activeExam.id, studentId, branchId }), { width: 220, margin: 1 });
         const ref = await addDoc(collection(db, 'examination_admit_cards'), { examId: activeExam.id, examName: activeExam.name, examDate: activeExam.examDate, className: activeExam.className, subject: activeExam.subject, studentId, studentName: student.name || student.studentName || 'Student', admissionNo: student.admissionNo || student.admissionNumber || '', rollNo: student.rollNo || student.rollNumber || '', fatherName: student.fatherName || '', token, branchId, createdBy: uid, createdAt: serverTimestamp(), status: 'issued', schemaVersion: 1 });
         images[ref.id] = qr;
@@ -296,6 +299,22 @@ export function ExaminationCentre() {
     } catch (e: any) { setError(e?.message || 'Unable to issue admit cards.'); } finally { setBusy(false); }
   };
 
+  const verifyAdmitToken = async () => {
+    if (!scanToken.trim() || !data.currentUser) { setError('Scan or paste an admit-card QR code first.'); return; }
+    setScanBusy(true); setScanResult(null); setError('');
+    try {
+      const token = await data.currentUser.getIdToken();
+      const response = await fetch('/api/auth/student-access', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'verify-admit-token', qr: scanToken.trim() }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Admit card verification failed.');
+      setScanResult(result); setScanToken('');
+      setNotice(result.alreadyCheckedIn ? 'This admit card was already checked in. Duplicate scan recorded.' : 'Admit card verified. Student entry checked in successfully.');
+    } catch (e: any) { setError(e?.message || 'Could not verify QR code.'); }
+    finally { setScanBusy(false); }
+  };
   const createPromotionBatch = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!db || !promotionForm.fromClass.trim() || !promotionForm.toClass.trim() || promotionForm.fromClass === promotionForm.toClass) { setError('Choose different source and destination classes.'); return; }
@@ -456,7 +475,13 @@ export function ExaminationCentre() {
         </div>
       </TabsContent>
       <TabsContent value="admit" className="space-y-4">
-        <Card className="rounded-2xl print:hidden"><CardHeader><CardTitle className="text-base">QR admit card issuance</CardTitle><CardDescription>Issue a unique verification token and QR code for every student in the selected exam roster.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className}</option>)}</select><div className="flex flex-wrap gap-2"><Button disabled={busy || !activeExam} onClick={issueAdmitCards}><QrCode className="mr-2 h-4 w-4"/>Issue QR admit cards</Button><Button variant="outline" disabled={!Object.keys(qrImages).length} onClick={()=>window.print()}><Printer className="mr-2 h-4 w-4"/>Print generated batch</Button></div><p className="text-xs text-muted-foreground">QR contains a signed-style random token and record identifiers; this screen does not claim offline authenticity verification. Server-side scan verification can be added through a secure endpoint.</p></CardContent></Card>
+        <Card className="rounded-2xl print:hidden"><CardHeader><CardTitle className="text-base">QR admit card issuance</CardTitle><CardDescription>Issue a unique verification token and QR code for every student in the selected exam roster.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className}</option>)}</select><div className="flex flex-wrap gap-2"><Button disabled={busy || !activeExam} onClick={issueAdmitCards}><QrCode className="mr-2 h-4 w-4"/>Issue QR admit cards</Button><Button variant="outline" disabled={!Object.keys(qrImages).length} onClick={()=>window.print()}><Printer className="mr-2 h-4 w-4"/>Print generated batch</Button></div><p className="text-xs text-muted-foreground">Each QR uses a cryptographically random token. Verification checks the server-issued record, branch authorization and one-time entry status.</p>
+<div className="rounded-xl border p-4 space-y-3">
+  <div><h3 className="font-bold text-sm">Staff QR scanner / token verifier</h3><p className="text-xs text-muted-foreground">Use a QR scanner keyboard, camera scanner app, or paste the decoded QR text here.</p></div>
+  <textarea className="min-h-20 w-full rounded-lg border bg-background p-2 text-sm" value={scanToken} onChange={e=>setScanToken(e.target.value)} placeholder="Paste QR payload or 64-character token…"/>
+  <Button disabled={scanBusy || !scanToken.trim()} onClick={verifyAdmitToken}>{scanBusy ? "Verifying…" : "Verify QR & Check In"}</Button>
+  {scanResult && <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100"><b>{scanResult.status}</b><p>{scanResult.studentName} · {scanResult.className}</p><p>{scanResult.examName} · {scanResult.examDate}</p><p className="text-xs">Admission: {scanResult.admissionNo || "—"}</p></div>}
+</div></CardContent></Card>
         <div id="admit-card-print" className="grid gap-3 sm:grid-cols-2 print:grid-cols-2">{admitCards.filter(c=>qrImages[c.id]).map(c=><div key={c.id} className="rounded-xl border-2 border-dashed p-4 text-center text-sm print:break-after-page"><h2 className="font-black">S.G.P.C. INSTITUTION</h2><b>EXAMINATION ADMIT CARD</b><p>{c.examName} · {c.examDate}</p><p className="mt-2 text-left">Student: {c.studentName}<br/>Admission: {c.admissionNo || '—'}<br/>Class: {c.className}<br/>Roll No.: {c.rollNo || '—'}<br/>Father: {c.fatherName || '—'}</p><img src={qrImages[c.id]} alt="Admit card QR code" className="mx-auto mt-3 h-36 w-36"/><p className="break-all text-[9px] text-muted-foreground">{c.token}</p></div>)}</div>
         {!admitCards.length&&<p className="text-sm text-muted-foreground">No admit cards issued yet for this branch.</p>}
       </TabsContent>
