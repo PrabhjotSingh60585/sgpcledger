@@ -37,7 +37,17 @@ function generateUpiLink(vpa: string, name: string, amount = 0, note = '') {
   return `upi://pay?${params.toString()}`;
 }
 
-export function OnlinePaymentPortal() {
+export interface OnlinePaymentPortalProps {
+  view?: 'all' | 'setup' | 'verification';
+  onNavigateToVerification?: () => void;
+  onNavigateToSetup?: () => void;
+}
+
+export function OnlinePaymentPortal({
+  view = 'all',
+  onNavigateToVerification,
+  onNavigateToSetup,
+}: OnlinePaymentPortalProps = {}) {
   const db = useFirestore();
   const auth = useAuth();
   const { currentUserProfile, students } = useData();
@@ -643,10 +653,30 @@ export function OnlinePaymentPortal() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Left Column: Configuration Panels & Link Generator */}
-        <div className="xl:col-span-1 space-y-6">
-          {/* Gateway Settings Accordion/Tabs */}
+            {/* VIEW === 'setup': Dedicated Branch Payment Gateway Setup & POS in Setup Fee */}
+      {view === 'setup' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-2xl bg-orange-50/60 border border-orange-200">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <Settings2 className="h-4 w-4 text-orange-600" />
+                Stage 1: Branch Digital Payment Gateway &amp; Channel Configuration
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Manage your branch's zero-fee SGPC Gateway (COUPI), Razorpay credentials, trust bank account, and POS machines.
+              </p>
+            </div>
+            {onNavigateToVerification && (
+              <Button onClick={onNavigateToVerification} variant="outline" size="sm" className="h-9 rounded-xl font-bold text-xs gap-1.5 border-orange-300 text-orange-700 bg-white hover:bg-orange-50 shrink-0">
+                <span>Go to Payment Verification</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 space-y-6">
+              {/* Gateway Settings Accordion/Tabs */}
           <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
@@ -788,7 +818,7 @@ export function OnlinePaymentPortal() {
                         <button
                           type="button"
                           onClick={() => {
-                            const cur = 'https://www.sgpcledger.org';
+                            const cur = typeof window !== 'undefined' ? window.location.origin : '';
                             setCoupiApiUrl(cur);
                             toast({ title: 'Set to Current Website', description: `Gateway API set to ${cur}` });
                           }}
@@ -1053,9 +1083,9 @@ export function OnlinePaymentPortal() {
               </Tabs>
             </CardContent>
           </Card>
-
-          {/* Payment Link Generator with Online Collection Prefill */}
-          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+            </div>
+            <div className="lg:col-span-5 space-y-6">
+              <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
                 <div className="h-8 w-8 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm">
@@ -1149,11 +1179,33 @@ export function OnlinePaymentPortal() {
               )}
             </CardContent>
           </Card>
+            </div>
+          </div>
         </div>
+      )}
 
-        {/* Right Column: Unified Transactions Table */}
-        <div className="xl:col-span-2">
-          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden h-full flex flex-col">
+      {/* VIEW === 'verification': Dedicated Payment Verification & Ledger in Stage 5 */}
+      {view === 'verification' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                Digital Gateway Transactions &amp; Verification Desk
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Verify incoming Razorpay, UPI QR, and COUPI payments. Match bank UTRs and auto-post credits to student fee accounts.
+              </p>
+            </div>
+            {onNavigateToSetup && (
+              <Button onClick={onNavigateToSetup} variant="outline" size="sm" className="h-9 rounded-xl font-bold text-xs gap-1.5 border-slate-300 text-slate-700 bg-white hover:bg-slate-100 shrink-0">
+                <Settings2 className="h-3.5 w-3.5 text-orange-600" />
+                <span>Branch Payment Gateway Setup</span>
+              </Button>
+            )}
+          </div>
+          <div className="w-full">
+            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden h-full flex flex-col">
             <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-base font-black text-slate-900">Incoming Online Collections</CardTitle>
@@ -1350,8 +1402,717 @@ export function OnlinePaymentPortal() {
               )}
             </CardContent>
           </Card>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* VIEW === 'all': Combined Full View */}
+      {view === 'all' && (
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="xl:col-span-1 space-y-6">
+            {/* Gateway Settings Accordion/Tabs */}
+          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-orange-500 flex items-center justify-center text-white shadow-sm">
+                  <Settings2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm font-black text-slate-900">{isBranchUser ? 'Branch Payment Gateway Setup' : 'Gateway Configuration'}</CardTitle>
+                  <CardDescription className="text-xs">{isBranchUser ? 'Configure this branch’s SGPC Gateway (COUPI) and Razorpay credentials.' : 'View branch payment gateway configuration'}</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5">
+              <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
+                <TabsList className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
+                  <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
+                    Branch Account
+                  </TabsTrigger>
+                  <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
+                  <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
+                  <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">POS Setup</TabsTrigger>
+                </TabsList>
+
+                {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
+                <TabsContent value="sgpc_branch" className="space-y-4 m-0 focus-visible:ring-0">
+                  {isBranchUser ? (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                          <Landmark className="h-5 w-5 animate-pulse" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-black text-slate-900">Bank and UPI setup moved to Accounts</p>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-600">Manage Tally bank balances and enter the fee collection UPI ID in the Account Management Centre.</p>
+                          <Link href="/dashboard/accounts" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-amber-800 hover:underline">
+                            Open Account Management Centre <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  ) : <>
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs">
+                    <span className="font-bold text-slate-700">Branch Gateway Status:</span>
+                    <Badge variant="outline" className={sgpcBranchConfig ? "border-amber-500 text-amber-800 bg-amber-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
+                      {sgpcBranchConfig ? `🟢 Linked (${sgpcBranchConfig.merchantId})` : '⚪ Not Setup'}
+                    </Badge>
+                  </div>
+
+                  {sgpcBranchConfig ? (
+                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">Merchant ID:</span>
+                        <span className="font-mono font-bold text-amber-900 bg-amber-100/60 px-1.5 py-0.5 rounded">{sgpcBranchConfig.merchantId}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">Payee Name:</span>
+                        <span className="font-bold text-slate-800 truncate max-w-[180px]">{sgpcBranchConfig.payeeName}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">Settlement A/C:</span>
+                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.accountNumber} ({sgpcBranchConfig.bankName})</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-[10px] font-bold">IFSC:</span>
+                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.ifscCode}</span>
+                      </div>
+                      {sgpcBranchConfig.upiVpa && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 text-[10px] font-bold">UPI VPA:</span>
+                          <span className="font-mono font-bold text-emerald-700">{sgpcBranchConfig.upiVpa}</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1">
+                      <p className="font-bold text-slate-800">No account linked for this branch</p>
+                      <p className="text-[11px] text-slate-500">
+                        Configure your branch merchant ID, payment portal URL, and official bank settlement account.
+                      </p>
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    onClick={() => setIsBranchGatewaySetupOpen(true)}
+                    className="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
+                  >
+                    <Building2 className="h-4 w-4" />
+                    {sgpcBranchConfig ? 'Edit Branch Gateway Account' : 'Setup Branch Gateway Account'}
+                  </Button>
+                  </>}
+                </TabsContent>
+
+                {/* SGPC GATEWAY CONFIGURATION */}
+                <TabsContent value="coupi" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs">
+                    <span className="font-bold text-slate-700">Provider Status:</span>
+                    <Badge variant="outline" className={coupiEnabled ? "border-emerald-500 text-emerald-700 bg-emerald-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
+                      {coupiEnabled ? (
+                        !coupiApiUrl.trim() 
+                          ? '🟢 Active (Built-in Trust Bank & UTR Engine)' 
+                          : (coupiTestMode ? '🟢 Enabled (Sandbox)' : '🟢 Active (Live 0% UPI)')
+                      ) : '⚪ Disabled'}
+                    </Badge>
+                  </div>
+
+                  {/* Enable Switch */}
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">Enable SGPC Gateway</p>
+                      <p className="text-[10px] text-slate-500">Allow students and parents to pay through the SGPC payment gateway</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={coupiEnabled}
+                      onChange={e => setCoupiEnabled(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Safe Sandbox Mode */}
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">Safe Sandbox / Test Mode</p>
+                      <p className="text-[10px] text-slate-500">Simulate payments safely without live bank debit</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={coupiTestMode}
+                      onChange={e => setCoupiTestMode(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Gateway API Base URL</Label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const cur = typeof window !== 'undefined' ? window.location.origin : '';
+                            setCoupiApiUrl(cur);
+                            toast({ title: 'Set to Current Website', description: `Gateway API set to ${cur}` });
+                          }}
+                          className="text-[10px] font-bold text-sky-600 hover:underline"
+                        >
+                          Use Current Website
+                        </button>
+                        <span className="text-slate-300">•</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoupiApiUrl('');
+                            toast({ title: 'Built-in Trust Mode', description: 'Using Built-in Trust Bank Engine (no external server required).' });
+                          }}
+                          className="text-[10px] font-bold text-emerald-600 hover:underline"
+                        >
+                          Built-in Mode (Clear)
+                        </button>
+                      </div>
+                    </div>
+                    <Input
+                      value={coupiApiUrl}
+                      onChange={e => setCoupiApiUrl(e.target.value)}
+                      placeholder="Leave blank for Built-in Trust Bank Engine, or enter https://pg.yourdomain.com"
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">
+                      Leave blank or set to current website for Built-in Institutional Trust Bank &amp; UTR Engine (Recommended for SGPC Schools).
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Hosted Checkout URL (Optional)</Label>
+                    <Input
+                      value={coupiCheckoutUrl}
+                      onChange={e => setCoupiCheckoutUrl(e.target.value)}
+                      placeholder="https://pay.yourdomain.com or http://localhost:7000"
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">Checkout portal portal URL (defaults to port 7000)</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Merchant Identifier / ID</Label>
+                    <Input
+                      value={coupiMerchantId}
+                      onChange={e => setCoupiMerchantId(e.target.value)}
+                      placeholder="e.g. m_sgpc_central or default"
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">Public merchant ID configured in COUPI Merchant Admin</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Webhook HMAC Secret</Label>
+                      {hasCoupiSecret && (
+                        <span className="text-[10px] font-bold text-emerald-600">✓ Secret Saved on Server</span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        type={showCoupiSecret ? 'text' : 'password'}
+                        value={coupiWebhookSecret}
+                        onChange={e => setCoupiWebhookSecret(e.target.value)}
+                        placeholder={hasCoupiSecret ? "•••••••••••••••••••• (Leave blank to keep existing)" : "whsec_..."}
+                        className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200 pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCoupiSecret(!showCoupiSecret)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showCoupiSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-400">Used for authoritative HMAC-SHA256 signature verification</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Payment Option Display Label</Label>
+                    <Input
+                      value={coupiLabel}
+                      onChange={e => setCoupiLabel(e.target.value)}
+                      placeholder="SGPC Gateway UPI"
+                      className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
+                    />
+                  </div>
+
+                  {/* Webhook Endpoint Info Boxes */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
+                      <div className="font-bold text-slate-700 text-[11px] flex items-center justify-between">
+                        <span>COUPI Server Webhook:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/coupi/webhook`;
+                            navigator.clipboard.writeText(url);
+                            toast({ title: 'COUPI Webhook URL Copied' });
+                          }}
+                          className="text-emerald-600 hover:underline text-[10px] font-mono"
+                        >
+                          Copy
+                        </button>
+                      </div>
+                      <code className="block bg-white p-1.5 rounded border border-slate-200 font-mono text-[10px] text-slate-600 break-all select-all">
+                        {typeof window !== 'undefined' ? `${window.location.origin}/api/coupi/webhook` : '/api/coupi/webhook'}
+                      </code>
+                      <p className="text-[10px] text-slate-400 leading-tight">
+                        Paste in COUPI Merchant Admin Webhook settings.
+                      </p>
+                    </div>
+
+                    <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 text-xs space-y-1">
+                      <div className="font-bold text-emerald-900 text-[11px] flex items-center justify-between">
+                        <span>Bank Email &amp; UTR Webhook:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/coupi/bank-webhook`;
+                            navigator.clipboard.writeText(url);
+                            toast({ title: 'Bank Email Webhook URL Copied' });
+                          }}
+                          className="text-emerald-700 hover:underline text-[10px] font-mono font-bold"
+                        >
+                          Copy
+                        </button>
+                      </div>
+                      <code className="block bg-white p-1.5 rounded border border-emerald-200 font-mono text-[10px] text-emerald-700 break-all select-all">
+                        {typeof window !== 'undefined' ? `${window.location.origin}/api/coupi/bank-webhook` : '/api/coupi/bank-webhook'}
+                      </code>
+                      <p className="text-[10px] text-emerald-600 leading-tight">
+                        For bank email/SMS forwarders to auto-match UTR and confirm payments.
+                      </p>
+                    </div>
+                  </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={testCoupiConnection}
+                        disabled={isTestingCoupi}
+                        className="flex-1 h-10 rounded-xl border-slate-200 text-xs font-black uppercase tracking-wider"
+                      >
+                        {isTestingCoupi ? <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                        Test Ping
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={saveCoupiConfig}
+                        disabled={isSavingCoupi}
+                        className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider"
+                      >
+                        {isSavingCoupi ? 'Saving...' : '💾 Save COUPI'}
+                      </Button>
+                    </div>
+
+                    {/* Integrated Receiving Bank & UPI Accounts Module */}
+                    <div className="pt-3 border-t border-slate-200 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Landmark className="h-4 w-4 text-emerald-600" />
+                        <div>
+                          <p className="text-xs font-black text-slate-900">Receiving Bank Accounts</p>
+                          <p className="text-[10px] text-muted-foreground">Manage accounts that receive online fee credits</p>
+                        </div>
+                      </div>
+                      <CoupiBankAccountsManager branchId={branchId} />
+                    </div>
+                  </TabsContent>
+
+                {/* RAZORPAY CONFIG */}
+                <TabsContent value="razorpay" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-orange-50/50 border border-orange-100 text-xs">
+                    <span className="font-bold text-slate-700">Gateway Status:</span>
+                    <Badge variant="outline" className={razorpayKeyId ? "border-emerald-500 text-emerald-700 bg-emerald-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
+                      {razorpayKeyId ? (isTestMode ? '🟢 Connected (Test Sandbox)' : '🟢 Connected (Live Production)') : '⚪ Not Configured'}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Razorpay Key ID *</Label>
+                    <Input
+                      value={razorpayKeyId}
+                      onChange={e => setRazorpayKeyId(e.target.value)}
+                      placeholder="rzp_test_... or rzp_live_..."
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">Available from Razorpay Dashboard → Settings → API Keys</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Razorpay Key Secret</Label>
+                    <div className="relative">
+                      <Input
+                        type={showSecret ? 'text' : 'password'}
+                        value={razorpayKeySecret}
+                        onChange={e => setRazorpayKeySecret(e.target.value)}
+                        placeholder="••••••••••••••••••••"
+                        className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200 pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecret(!showSecret)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-400">Required for automated signature verification</p>
+                  </div>
+
+                  <Button
+                    onClick={saveRazorpayConfig}
+                    disabled={isSavingRazorpay}
+                    className="w-full h-10 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider"
+                  >
+                    {isSavingRazorpay ? 'Saving...' : '💾 Save Razorpay Keys'}
+                  </Button>
+                </TabsContent>
+
+                <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white"><Smartphone className="h-4 w-4" /></div>
+                      <div>
+                        <p className="text-sm font-black text-slate-900">Point of Sale Devices</p>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">Register billing counters and kiosks for this branch. Each device API key is shown once; copy it to the POS terminal securely.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {posApiKeyOnce && (
+                    <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                      <p className="text-[10px] font-black uppercase text-amber-900">Copy this device API key now</p>
+                      <div className="flex gap-2">
+                        <Input readOnly value={posApiKeyOnce} className="h-9 min-w-0 rounded-lg bg-white font-mono text-[10px]" />
+                        <Button type="button" size="sm" variant="outline" className="h-9 shrink-0" onClick={async () => { await navigator.clipboard.writeText(posApiKeyOnce); toast({ title: 'API key copied' }); }}><Copy className="h-3.5 w-3.5" /></Button>
+                      </div>
+                      <Button type="button" variant="ghost" size="sm" className="h-7 px-1 text-[10px]" onClick={() => setPosApiKeyOnce('')}>I saved the key</Button>
+                    </div>
+                  )}
+
+                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3">
+                    <div className="space-y-1"><Label htmlFor="pos-device-name" className="text-[10px] font-black uppercase text-slate-500">Device name</Label><Input id="pos-device-name" value={posDeviceName} onChange={(event) => setPosDeviceName(event.target.value)} placeholder="Main Office Billing Counter" className="h-9 rounded-lg text-xs" /></div>
+                    <div className="space-y-1"><Label htmlFor="pos-device-type" className="text-[10px] font-black uppercase text-slate-500">Device type</Label><select id="pos-device-type" value={posDeviceType} onChange={(event) => setPosDeviceType(event.target.value as PosDevice['type'])} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="billing-counter">Billing counter</option><option value="kiosk">Self-service kiosk</option><option value="mobile">Mobile terminal</option></select></div>
+                    <Button type="button" onClick={savePosDevice} disabled={isSavingPosDevice || !posDeviceName.trim()} className="h-9 w-full rounded-lg bg-sky-700 text-xs font-black hover:bg-sky-600"><Smartphone className="mr-2 h-3.5 w-3.5" />{isSavingPosDevice ? 'Registering…' : 'Register POS Device'}</Button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between"><p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Registered devices</p><Button type="button" variant="ghost" size="sm" onClick={loadPosDevices} disabled={isLoadingPosDevices} className="h-7 px-2 text-[10px]"><RefreshCw className={`mr-1 h-3 w-3 ${isLoadingPosDevices ? 'animate-spin' : ''}`} />Refresh</Button></div>
+                    {posDevices.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">{isLoadingPosDevices ? 'Loading devices…' : 'No POS devices registered for this branch.'}</p> : posDevices.map((device) => (
+                      <div key={device.deviceId} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                        <div className="min-w-0"><p className="truncate text-xs font-black text-slate-900">{device.name}</p><p className="mt-0.5 text-[10px] text-slate-500">{device.type.replace('-', ' ')} · {device.deviceId}</p></div>
+                        <Button type="button" size="sm" variant="outline" onClick={() => updatePosDeviceStatus(device, device.status === 'active' ? 'inactive' : 'active')} className={`h-7 shrink-0 rounded-lg px-2 text-[9px] font-black uppercase ${device.status === 'active' ? 'border-emerald-200 text-emerald-700' : 'border-slate-200 text-slate-500'}`}>{device.status === 'active' ? 'Active · Disable' : `${device.status} · Enable`}</Button>
+                      </div>
+                    ))}
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm">
+                  <Share2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm font-black text-slate-900">Direct Payment Link</CardTitle>
+                  <CardDescription className="text-xs">Generate instant gateway link with prefilled fee amounts</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 space-y-3">
+              <Input
+                value={searchQuery}
+                onChange={e => { setSearchQuery(e.target.value); setSelectedStudent(null); }}
+                placeholder="Find student by name or admission no..."
+                className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
+              />
+
+              {filteredStudents.length > 0 && !selectedStudent && (
+                <div className="bg-slate-50 rounded-xl overflow-hidden divide-y border border-slate-100">
+                  {filteredStudents.map(s => (
+                    <button
+                      key={s.id}
+                      onClick={() => { setSelectedStudent(s); setSearchQuery(s.name); }}
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-orange-50/50 transition-colors text-left"
+                    >
+                      <div className="h-7 w-7 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
+                        <User className="h-3.5 w-3.5 text-orange-600" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-800 truncate">{s.name}</p>
+                        <p className="text-[10px] text-slate-400 font-mono">{s.admissionNo}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {selectedStudent && (
+                <div className="space-y-3 pt-1">
+                  <div className="bg-orange-50 border border-orange-100 rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">{selectedStudent.name}</p>
+                      <p className="text-[10px] text-slate-500 font-mono">Adm: {selectedStudent.admissionNo}</p>
+                    </div>
+                    <CheckCircle2 className="h-4 w-4 text-orange-600" />
+                  </div>
+
+                  {/* Online Collection Prefill Amount & Cycle */}
+                  <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <div className="space-y-1">
+                      <Label className="text-[9px] font-black uppercase tracking-wider text-slate-500">Prefill Amount (₹)</Label>
+                      <Input
+                        type="number"
+                        placeholder="e.g. 4500"
+                        value={linkAmount}
+                        onChange={e => setLinkAmount(e.target.value)}
+                        className="h-8 text-xs font-bold bg-white border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[9px] font-black uppercase tracking-wider text-slate-500">Fee Cycle / Period</Label>
+                      <Input
+                        placeholder="e.g. April 2026"
+                        value={linkPeriod}
+                        onChange={e => setLinkPeriod(e.target.value)}
+                        className="h-8 text-xs font-bold bg-white border-slate-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-100 rounded-xl p-2.5 font-mono text-[11px] text-slate-700 break-all select-all">
+                    {getPaymentLink(selectedStudent)}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => copyLink(getPaymentLink(selectedStudent), selectedStudent.id)}
+                      className="flex-1 h-9 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider"
+                    >
+                      {copied === selectedStudent.id ? <><Check className="h-3.5 w-3.5 mr-1.5" /> Copied!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Link</>}
+                    </Button>
+                    <a href={getPaymentLink(selectedStudent)} target="_blank" rel="noopener noreferrer">
+                      <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-slate-200">
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Button>
+                    </a>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          </div>
+          <div className="xl:col-span-2">
+            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden h-full flex flex-col">
+            <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-base font-black text-slate-900">Incoming Online Collections</CardTitle>
+                <CardDescription className="text-xs">Real-time ledger of SGPC Gateway (COUPI) and Razorpay transactions</CardDescription>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" disabled={isLoadingPayments || !filteredPayments.some(payment => payment.status === 'pending')} onClick={() => bulkUpdatePending('verified')} className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Verify All
+                </Button>
+                <Button size="sm" variant="outline" disabled={isLoadingPayments || !filteredPayments.some(payment => payment.status === 'pending')} onClick={() => bulkUpdatePending('rejected')} className="h-8 rounded-lg border-red-200 text-red-600 hover:bg-red-50 text-[10px] font-black uppercase">
+                  <XCircle className="h-3 w-3 mr-1" /> Reject All
+                </Button>
+                <Button size="sm" variant="outline" disabled={isLoadingPayments || payments.length === 0} onClick={deleteAllPaymentHistory} className="h-8 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-50 text-[10px] font-black uppercase" title="Delete all payment history records in payment option">
+                  <Trash2 className="h-3 w-3 mr-1" /> Delete All History ({payments.length})
+                </Button>
+              </div>
+
+              {/* Filters */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
+                  {(['all', 'coupi', 'razorpay'] as const).map(gw => (
+                    <button
+                      key={gw}
+                      onClick={() => setSelectedGateway(gw)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition-all ${
+                        selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'SGPC Gateway (0%)' : 'Razorpay'}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Input aria-label="Start date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-8 w-[132px] rounded-lg bg-white text-[10px]" />
+                  <span className="text-[10px] text-slate-500">to</span>
+                  <Input aria-label="End date" type="date" min={startDate || undefined} value={endDate} onChange={e => setEndDate(e.target.value)} className="h-8 w-[132px] rounded-lg bg-white text-[10px]" />
+                </div>
+                <select aria-label="Filter by class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="h-8 max-w-[150px] rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-bold text-slate-700">
+                  <option value="all">All Classes</option>
+                  {availableClasses.map(className => <option key={className} value={className}>{className}</option>)}
+                </select>
+                <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
+                  {(['all', 'pending', 'verified', 'rejected'] as const).map(st => (
+                    <button
+                      key={st}
+                      onClick={() => setSelectedStatus(st)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase transition-all ${
+                        selectedStatus === st ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-0 flex-1 overflow-auto">
+              {isLoadingPayments ? (
+                <div className="flex flex-col items-center justify-center h-64 gap-3">
+                  <RefreshCw className="h-7 w-7 animate-spin text-slate-300" />
+                  <p className="text-xs text-slate-400">Loading transactions...</p>
+                </div>
+              ) : filteredPayments.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400 p-6">
+                  <CreditCard className="h-12 w-12 opacity-20 mb-3" />
+                  <p className="font-black text-sm uppercase text-slate-600">No Transactions Found</p>
+                  <p className="text-xs mt-1">Payments received via COUPI, Razorpay, or UPI will automatically appear here.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader className="bg-slate-50 border-b border-slate-100">
+                    <TableRow className="border-none">
+                      <TableHead className="pl-6 py-3 text-[10px] font-black uppercase tracking-wider text-slate-500">Student</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Gateway</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Amount</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Reference / ID</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Parent Screenshot</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Status</TableHead>
+                      <TableHead className="pr-6 text-right text-[10px] font-black uppercase tracking-wider text-slate-500">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPayments.map(payment => (
+                      <TableRow key={payment.id} className="border-b border-slate-100 hover:bg-slate-50/70 transition-colors">
+                        <TableCell className="pl-6 py-3.5">
+                          <div className="font-black text-xs uppercase tracking-tight text-slate-900">{payment.studentName}</div>
+                          <div className="text-[10px] font-mono text-slate-400">{payment.admissionNo}</div>
+                          <div className="text-[10px] text-slate-500">Class: {payment.className || '—'}</div>
+                          <div className="text-[10px] text-slate-500">{payment.payerName} {payment.payerPhone ? `· ${payment.payerPhone}` : ''}</div>
+                        </TableCell>
+                        <TableCell>
+                          {payment.gateway === 'coupi' ? (
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
+                              <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" /> COUPI 0%
+                            </Badge>
+                          ) : payment.gateway === 'razorpay' ? (
+                            <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
+                              <Sparkles className="h-2.5 w-2.5" /> Razorpay
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-blue-100 text-blue-800 border-blue-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
+                              <Smartphone className="h-2.5 w-2.5" /> UPI QR
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm font-black text-slate-900">{INR(payment.amount)}</span>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <code className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                              {payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
+                            </code>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(payment.utrNumber);
+                                toast({ title: 'Copied' });
+                              }}
+                              className="text-slate-400 hover:text-slate-600"
+                            >
+                              <Copy className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {payment.screenshotUrl ? (
+                            <a href={payment.screenshotUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[10px] font-bold text-sky-700 hover:bg-sky-100">
+                              <Eye className="h-3 w-3" /> View Screenshot
+                            </a>
+                          ) : <span className="text-[10px] text-slate-400">Not uploaded</span>}
+                        </TableCell>
+                        <TableCell>
+                          {payment.status === 'pending' && (
+                            <Badge className="bg-amber-100 text-amber-800 border-amber-200 font-black text-[9px] uppercase">
+                              <Clock className="h-3 w-3 mr-1" /> Pending
+                            </Badge>
+                          )}
+                          {payment.status === 'verified' && (
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase">
+                              <CheckCircle2 className="h-3 w-3 mr-1" /> Verified
+                            </Badge>
+                          )}
+                          {payment.status === 'rejected' && (
+                            <Badge className="bg-red-100 text-red-800 border-red-200 font-black text-[9px] uppercase">
+                              <XCircle className="h-3 w-3 mr-1" /> Rejected
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="pr-6 text-right">
+                          {payment.status === 'pending' ? (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                disabled={updatingId === payment.id}
+                                onClick={() => updatePaymentStatus(payment.id, 'verified', payment)}
+                                className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[9px] uppercase tracking-wider px-2.5"
+                              >
+                                {updatingId === payment.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <><CheckCircle2 className="h-3 w-3 mr-1" /> Verify</>}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={updatingId === payment.id}
+                                onClick={() => updatePaymentStatus(payment.id, 'rejected', payment)}
+                                className="h-7 rounded-lg border-red-200 text-red-600 hover:bg-red-50 font-black text-[9px] uppercase tracking-wider px-2.5"
+                              >
+                                Reject
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-end gap-2 text-[10px] text-slate-400">
+                              <div className="text-right">
+                                <p className="font-bold text-slate-600">{payment.verifiedBy || 'System'}</p>
+                                <p>{payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleDateString('en-IN') : ''}</p>
+                              </div>
+                              <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          )}
+                          {payment.status === 'pending' && (
+                            <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+          </div>
+        </div>
+      )}
 
       {branchId && !isBranchUser && (
         <BranchGatewayConfigDialog

@@ -950,7 +950,7 @@ export function FeesHub() {
 
                         {/* 3. Online Gateway Configuration */}
                         <TabsContent value="online_gateway" className="m-0 focus-visible:ring-0">
-                            <OnlinePaymentPortal />
+                            <OnlinePaymentPortal view="setup" onNavigateToVerification={() => setActiveTab('verification')} />
                         </TabsContent>
                         
                         {/* 4. Receipt Designer */}
@@ -1109,7 +1109,7 @@ export function FeesHub() {
                             </p>
                         </div>
                     </div>
-                    <OnlinePaymentPortal />
+                    <OnlinePaymentPortal view="verification" onNavigateToSetup={() => { setActiveTab('setup'); setConfigTab('online_gateway'); }} />
                 </TabsContent>
 
                 {/* STAGE: DEFAULTERS & DEMAND NOTICES */}
