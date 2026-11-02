@@ -128,6 +128,25 @@ export async function POST(request: Request) {
 
     await db.collection(targetCollection).doc(docId).set(finalData, { merge: true });
 
+    // When a Transfer Certificate (TC) is issued, automatically update the student's status to 'Transferred'
+    if (moduleName === 'certificates' && recordData?.certificateType === 'transfer' && recordData?.recipientId) {
+      try {
+        const studentDocRef = db.collection('students').doc(String(recordData.recipientId));
+        const studentSnap = await studentDocRef.get();
+        if (studentSnap.exists) {
+          await studentDocRef.update({
+            status: 'Transferred',
+            tcNumber: recordData.certificateNumber,
+            tcIssueDate: recordData.issueDate || now.split('T')[0],
+            tcReason: recordData.leavingReason || 'School Leaving / Transfer Certificate Issued',
+            updatedAt: now,
+          });
+        }
+      } catch (tcErr) {
+        console.warn('[TC Student Status Transition Notice]:', tcErr);
+      }
+    }
+
     await db.collection('audit_logs').add({
       action: recordId ? `ACADEMIC_${moduleName.toUpperCase()}_UPDATED` : `ACADEMIC_${moduleName.toUpperCase()}_CREATED`,
       recordId: docId,

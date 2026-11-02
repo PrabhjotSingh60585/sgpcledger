@@ -43,6 +43,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { SalaryPreviewDialog } from '@/components/salary/salary-preview-dialog';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { BookOpen } from 'lucide-react';
+import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
 
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -354,6 +356,89 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
     }
   };
 
+  const [isPostingJournal, setIsPostingJournal] = React.useState(false);
+
+  const handlePostApprovedToJournal = async () => {
+    if (approvedSalaries.length === 0) return;
+    setIsPostingJournal(true);
+    try {
+      const totalGross = approvedSalaries.reduce((sum, s) => sum + (Number(s.grossSalary) || Number(s.netSalary) || 0), 0);
+      const totalPf = approvedSalaries.reduce((sum, s) => sum + (Number((s as any).epfDeduction) || Number((s as any).pfDeduction) || 0), 0);
+      const totalTds = approvedSalaries.reduce((sum, s) => sum + (Number((s as any).tdsDeduction) || 0), 0);
+      const totalDeductions = approvedSalaries.reduce((sum, s) => sum + (Number(s.otherDeductions) || 0), 0);
+      const totalNet = approvedSalaries.reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0);
+
+      const accounts = getStoredAccounts();
+      const salaryExpenseAcc = accounts.find(a => /salary|staff payment|honorarium/i.test(a.name) && a.category === 'Expense') || accounts.find(a => a.category === 'Expense') || { id: 'acc-salary-exp', name: 'Staff Salary Expense' };
+      const bankAcc = accounts.find(a => a.subCategory === 'Bank Accounts' && a.isActive) || accounts.find(a => a.category === 'Asset' && /bank/i.test(a.name)) || { id: 'acc-bank-main', name: 'State Bank of India (Treasury A/c)' };
+
+      const voucherId = `JV-SAL-${Date.now().toString().slice(-6)}`;
+      const newVoucher = {
+        id: voucherId,
+        voucherNumber: voucherId,
+        voucherType: 'Journal' as const,
+        date: new Date().toISOString().split('T')[0],
+        reference: `PAYROLL-${new Date().toISOString().slice(0, 7)}`,
+        narration: `[Monthly Payroll Disbursed] Sanctioned salary for ${approvedSalaries.length} staff members. Gross: ₹${totalGross.toLocaleString('en-IN')}, Net Bank: ₹${totalNet.toLocaleString('en-IN')}`,
+        branchId: currentUserProfile?.branchId || 'main_branch',
+        totalDebit: totalGross,
+        totalCredit: totalGross,
+        status: 'Posted' as const,
+        entries: [
+          {
+            accountId: salaryExpenseAcc.id,
+            accountName: salaryExpenseAcc.name,
+            debit: totalGross,
+            credit: 0,
+            narration: 'Gross staff salary expense',
+          },
+          ...(totalPf > 0 ? [{
+            accountId: 'acc-pf-payable',
+            accountName: 'Provident Fund (PF) Payable',
+            debit: 0,
+            credit: totalPf,
+            narration: 'Employee PF contribution deduction',
+          }] : []),
+          ...(totalTds > 0 ? [{
+            accountId: 'acc-tds-payable',
+            accountName: 'TDS Payable (Section 192)',
+            debit: 0,
+            credit: totalTds,
+            narration: 'Income tax TDS deduction',
+          }] : []),
+          ...(totalDeductions > 0 ? [{
+            accountId: 'acc-advance-recovery',
+            accountName: 'Staff Advance & Other Recoveries',
+            debit: 0,
+            credit: totalDeductions,
+            narration: 'Salary advance & welfare deduction recovery',
+          }] : []),
+          {
+            accountId: bankAcc.id,
+            accountName: bankAcc.name,
+            debit: 0,
+            credit: totalNet,
+            narration: 'Net salary payable / bank disbursement',
+          },
+        ],
+        createdAt: new Date().toISOString(),
+        createdBy: currentUserProfile?.displayName || 'Principal / Bursar',
+      };
+
+      const existingJVs = getStoredJournalVouchers();
+      saveStoredJournalVouchers([newVoucher as any, ...existingJVs]);
+
+      toast({
+        title: 'Payroll Posted to Journal 🎉',
+        description: `Balanced double-entry voucher ${voucherId} created with Gross ₹${totalGross.toLocaleString('en-IN')}.`,
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Journal Posting Failed', description: e?.message });
+    } finally {
+      setIsPostingJournal(false);
+    }
+  };
+
   const isFinalApprover = (currentUserProfile?.role as string) === 'final-approver';
 
   if (isFinalApprover) {
@@ -403,6 +488,15 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                                       {isExportingQr ? <Loader2 className="h-3 w-3 animate-spin" /> : <QrCode className="h-3 w-3" />}
                                       Download with QR Code
                                     </Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={(e: React.MouseEvent) => { e.stopPropagation(); handlePostApprovedToJournal(); }}
+                                      disabled={isPostingJournal}
+                                      className="h-8 rounded-xl font-bold text-[10px] uppercase gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
+                                    >
+                                      {isPostingJournal ? <Loader2 className="h-3 w-3 animate-spin" /> : <BookOpen className="h-3 w-3" />}
+                                      Post to Accounting Journal
+                                    </Button>
                                 </div>
                             )}
                         </div>
@@ -428,15 +522,26 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                 </CardDescription>
             </div>
             {approvedSalaries.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 mt-4 sm:mt-0">
                 <Button
                   size="sm"
                   onClick={() => handleExportApproved('pdf-qr')}
                   disabled={isExportingQr}
-                  className="h-10 rounded-2xl font-bold text-xs gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95 transition-all mt-4 sm:mt-0"
+                  className="h-10 rounded-2xl font-bold text-xs gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95 transition-all"
                 >
                   {isExportingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <QrCode className="h-3.5 w-3.5" />}
                   Download Approved (with QR Code)
                 </Button>
+                <Button
+                  size="sm"
+                  onClick={() => handlePostApprovedToJournal()}
+                  disabled={isPostingJournal}
+                  className="h-10 rounded-2xl font-bold text-xs gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md active:scale-95 transition-all"
+                >
+                  {isPostingJournal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BookOpen className="h-3.5 w-3.5" />}
+                  Post to Accounting Journal
+                </Button>
+              </div>
             )}
         </div>
       </CardHeader>

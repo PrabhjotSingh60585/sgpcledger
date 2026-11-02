@@ -230,6 +230,18 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
     const tpl = templates.find(t => t.id === issueData.templateId) || templates[0];
     const certNum = `SGPC/CERT/${new Date().getFullYear()}/${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const isTransferCert = tpl.certificateType === 'transfer';
+    if (isTransferCert && issueData.recipientType === 'student') {
+      const targetStudent = (students || []).find(s => String(s.id) === String(issueData.recipientId) || String((s as any).admissionNumber) === String(issueData.recipientId));
+      const outstanding = Number((targetStudent as any)?.pendingFees || (targetStudent as any)?.outstandingFees || 0);
+      if (outstanding > 0) {
+        toast({
+          title: 'Fee Dues Clearance Notice',
+          description: `Student has an outstanding fee balance of ₹${outstanding.toLocaleString('en-IN')}. Issuing TC with provisional clearance note.`,
+        });
+      }
+    }
+
     let rendered = tpl.bodyTemplate
       .replace(/\[StudentName\]/g, issueData.recipientName)
       .replace(/\[StaffName\]/g, issueData.recipientName)
@@ -281,6 +293,21 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
 
       const resData = await res.json();
       setIssuedCerts(prev => [resData.record, ...prev]);
+
+      if (tpl.certificateType === 'transfer' && issueData.recipientId) {
+        try {
+          const rawStudents = localStorage.getItem('sgpc_students');
+          if (rawStudents) {
+            const parsedStudents = JSON.parse(rawStudents);
+            const updated = parsedStudents.map((s: any) => 
+              String(s.id) === String(issueData.recipientId) || String(s.admissionNumber) === String(issueData.recipientId)
+                ? { ...s, status: 'Transferred', tcNumber: certNum, tcIssueDate: new Date().toISOString().split('T')[0] }
+                : s
+            );
+            localStorage.setItem('sgpc_students', JSON.stringify(updated));
+          }
+        } catch (_) {}
+      }
 
       toast({
         title: 'Certificate Issued Successfully 🎉',
