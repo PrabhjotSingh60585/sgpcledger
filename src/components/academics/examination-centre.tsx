@@ -1,5 +1,6 @@
-import { getStudentAcademicFeeClearance } from '@/lib/academic-accounts-bridge';
 'use client';
+
+import { getStudentAcademicFeeClearance } from '@/lib/academic-accounts-bridge';
 
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
