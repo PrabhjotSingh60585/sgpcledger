@@ -130,7 +130,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease || echo "Android release build skipped (no signing config)"
+          ./gradlew assembleRelease
 
   package-integrity:
     name: Package & Manifest Integrity
@@ -208,7 +208,13 @@ jobs:
             echo "::warning::version.json not found."
           fi
 
-      - name: Smoke Test Placeholder
+      - name: Install Dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run Full Regression Suite
+        run: npm test
+
+      - name: Run Payment and Staff Authentication Security Tests
         run: |
-          echo "Staged release smoke tests would run here."
-          echo "Release gate passed - all security checks complete."
+          npm run test:payments
+          npm run test:staff-auth

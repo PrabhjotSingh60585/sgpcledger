@@ -8,8 +8,23 @@ import { Providers } from './providers';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: 'SGPC Ledger | Institutional ERP, School Management & Digital Learning',
-  description: 'SGPC Ledger is an integrated institutional governance and education platform for accounting, Tally-ready reports, bank reconciliation, fees and online payments, biometric payroll, 46-head budgets, procurement, approvals, DAK correspondence, academic planning, AI-assisted e-learning, homework, examinations, report cards, timetables and multi-branch school management.',
+  title: 'SGPC Ledger | Institutional ERP Platform by Prabhjot Singh',
+  description: 'SGPC Ledger is an independently developed institutional ERP platform by Prabhjot Singh, covering finance, accounting, fees, payroll, academic management, communications, procurement, reporting and multi-branch workflows. Prepared for institutional presentation and evaluation; formal SGPC adoption is subject to written confirmation.',
+  metadataBase: new URL('https://www.sgpcledger.org'),
+  alternates: { canonical: '/' },
+  robots: { index: true, follow: true },
+  openGraph: {
+    title: 'SGPC Ledger | Institutional ERP Platform',
+    description: 'An independently developed institutional ERP platform by Prabhjot Singh, prepared for institutional presentation and evaluation.',
+    url: 'https://www.sgpcledger.org',
+    siteName: 'SGPC Ledger',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'SGPC Ledger | Institutional ERP Platform',
+    description: 'Independently developed by Prabhjot Singh. Prepared for institutional presentation and evaluation.',
+  },
   manifest: '/manifest.json',
   icons: {
     icon: [

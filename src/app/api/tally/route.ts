@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import http from 'http';
+import { getRequestPrincipal } from '@/lib/api-auth';
+import { getAdminAuth } from '@/lib/firebase-admin';
 
 /**
  * Tally Prime ODBC / XML Direct Gateway API
@@ -140,15 +142,32 @@ function validateTallyXmlPayload(payload: string): { valid: boolean; reason?: st
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { 
-      host = '127.0.0.1', 
-      port = 9000, 
-      xmlPayload, 
-      action = 'query' 
-    } = body;
-
+    const principal = await getRequestPrincipal(req);
+    if (!principal) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    if (String(principal.profile.status || 'active').toLowerCase() !== 'active') return NextResponse.json({ success: false, error: 'Your account is not active.' }, { status: 403 });
+    if (principal.profile.twoFactorEnabled) {
+      const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+      const auth = getAdminAuth();
+      if (!token || !auth) return NextResponse.json({ success: false, error: 'Two-factor verification is required.' }, { status: 403 });
+      const claims = await auth.verifyIdToken(token);
+      const verifiedAt = Number((claims as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((claims as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return NextResponse.json({ success: false, error: 'Complete two-factor verification before using the Tally gateway.' }, { status: 403 });
+    }
+    const role = String(principal.role || '').toLowerCase();
+    const allowedRoles = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'branch', 'branch_manager', 'principal'];
+    if (!allowedRoles.includes(role)) return NextResponse.json({ success: false, error: 'You are not authorized to access the Tally gateway.' }, { status: 403 });
+    const { host = '127.0.0.1', port = 9000, xmlPayload, action = 'query' } = body;
     const parsedPort = Number(port) || 9000;
     const cleanHost = String(host).trim() || '127.0.0.1';
+    const requestedBranchId = String(body.branchId || '').trim();
+    if (['branch', 'branch_manager', 'principal'].includes(role)) {
+      const ownBranchId = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '').trim();
+      if (!ownBranchId || (requestedBranchId && requestedBranchId.toLowerCase() !== ownBranchId.toLowerCase())) return NextResponse.json({ success: false, error: 'You can only access your own branch Tally connection.' }, { status: 403 });
+    } else if (!requestedBranchId) return NextResponse.json({ success: false, error: 'Select a branch before using the Tally gateway.' }, { status: 400 });
+    const permittedPort = Number(process.env.TALLY_PORT || 9000);
+    if (parsedPort !== permittedPort) return NextResponse.json({ success: false, error: 'The requested Tally port is not permitted.' }, { status: 403 });
+    if (!['ping', 'fetch_all', 'fetch_masters', 'fetch_vouchers', 'query'].includes(String(action))) return NextResponse.json({ success: false, error: 'Unsupported Tally gateway action.' }, { status: 400 });
 
     // Phase 1 SSRF & Host Whitelist Protection
     if (!isAllowedTallyHost(cleanHost)) {

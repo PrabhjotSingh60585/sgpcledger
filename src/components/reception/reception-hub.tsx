@@ -77,6 +77,14 @@ export function ReceptionHub() {
   const [academicSession, setAcademicSession] = React.useState('2026-2027');
   const [previousSchool, setPreviousSchool] = React.useState('');
   const [enquiryNotes, setEnquiryNotes] = React.useState('');
+  const [motherName, setMotherName] = React.useState('');
+  const [studentGender, setStudentGender] = React.useState<'Male' | 'Female' | 'Other'>('Male');
+  const [studentDob, setStudentDob] = React.useState('');
+  const [studentAddress, setStudentAddress] = React.useState('');
+  const [studentCity, setStudentCity] = React.useState('');
+  const [studentState, setStudentState] = React.useState('Punjab');
+  const [studentPincode, setStudentPincode] = React.useState('');
+  const [studentSection, setStudentSection] = React.useState('A');
 
   // Form states - Visitor
   const [visitorName, setVisitorName] = React.useState('');
@@ -170,8 +178,8 @@ export function ReceptionHub() {
 
   // Handle Create Enquiry
   const handleCreateEnquiry = async () => {
-    if (!candidateName.trim() || !phone.trim()) {
-      toast({ variant: 'destructive', title: 'Missing details', description: 'Please provide candidate name and contact number.' });
+    if (!candidateName.trim() || !fatherName.trim() || !phone.trim()) {
+      toast({ variant: 'destructive', title: 'Missing details', description: 'Please provide student name, father/guardian name and contact number.' });
       return;
     }
     if (!db) return;
@@ -183,7 +191,15 @@ export function ReceptionHub() {
         branchId,
         candidateName: candidateName.trim(),
         fatherName: fatherName.trim(),
+        motherName: motherName.trim() || undefined,
         phone: phone.trim(),
+        gender: studentGender,
+        dateOfBirth: studentDob || undefined,
+        address: studentAddress.trim() || undefined,
+        city: studentCity.trim() || undefined,
+        state: studentState.trim() || undefined,
+        pincode: studentPincode.trim() || undefined,
+        section: studentSection.trim() || undefined,
         email: email.trim() || undefined,
         classApplyingFor: classApplying,
         academicSession,
@@ -199,7 +215,15 @@ export function ReceptionHub() {
       setIsNewEnquiryOpen(false);
       setCandidateName('');
       setFatherName('');
+      setMotherName('');
       setPhone('');
+      setStudentGender('Male');
+      setStudentDob('');
+      setStudentAddress('');
+      setStudentCity('');
+      setStudentState('Punjab');
+      setStudentPincode('');
+      setStudentSection('A');
       setEmail('');
       setPreviousSchool('');
       setEnquiryNotes('');
@@ -211,41 +235,61 @@ export function ReceptionHub() {
   // Convert approved enquiry to canonical Student record
   const handleConvertEnquiryToStudent = async (enquiry: AdmissionEnquiry) => {
     if (!db) return;
+    if (enquiry.registeredStudentId) {
+      toast({ title: 'Already registered', description: `This enquiry is linked to admission number ${enquiry.registeredStudentId}.` });
+      return;
+    }
+    const matchedClass = classFees?.find(c => c.name?.trim().toLowerCase() === enquiry.classApplyingFor.trim().toLowerCase() || c.className?.trim().toLowerCase() === enquiry.classApplyingFor.trim().toLowerCase());
+    const missing = [
+      !matchedClass ? 'a matching class master' : '',
+      !enquiry.fatherName?.trim() ? 'father/guardian name' : '',
+      !enquiry.gender ? 'gender' : '',
+      !enquiry.dateOfBirth ? 'date of birth' : '',
+      !enquiry.address?.trim() ? 'address' : '',
+      !enquiry.city?.trim() ? 'city' : '',
+      !enquiry.state?.trim() ? 'state' : '',
+      !enquiry.pincode?.trim() ? 'PIN code' : '',
+      !enquiry.section?.trim() ? 'section' : '',
+    ].filter(Boolean);
+    if (missing.length) {
+      toast({ variant: 'destructive', title: 'Admission details incomplete', description: `Update the enquiry with: ${missing.join(', ')}. No student record was created.` });
+      return;
+    }
     try {
-      const matchedClass = classFees?.find(c => c.name?.toLowerCase() === enquiry.classApplyingFor.toLowerCase() || c.className?.toLowerCase() === enquiry.classApplyingFor.toLowerCase());
-      const classId = matchedClass?.id || classFees?.[0]?.id || 'cls-general';
-      const admissionNo = `SGPC-${Date.now().toString().slice(-6)}`;
-
-      await addStudent({
-        name: enquiry.candidateName,
-        fatherName: enquiry.fatherName || 'Guardian',
-        phoneNumber: enquiry.phone,
-        email: enquiry.email || `${enquiry.candidateName.toLowerCase().replace(/\s+/g, '')}@sgpc.org`,
-        classId,
-        section: 'A',
-        admissionNo,
-        studentType: 'New',
-        academicYear: enquiry.academicSession || '2026-2027',
-        status: 'Active',
-        gender: 'Male',
-        address: enquiry.address || 'Campus Residence / Local',
-        city: 'Nabha',
-        state: 'Punjab',
-        pincode: '147201',
-        dateOfBirth: enquiry.dateOfBirth || '2015-01-01',
-        admissionDate: new Date().toISOString().slice(0, 10),
-        admissionCategory: 'General',
-        photoUrl: null,
-      });
-
+      const admissionNo = `SGPC-${enquiry.id.replace(/^enq-/, '')}`;
+      const existingStudent = students.find(student => student.admissionNo === admissionNo);
+      if (!existingStudent) {
+        await addStudent({
+          name: enquiry.candidateName,
+          fatherName: enquiry.fatherName.trim(),
+          motherName: enquiry.motherName || '',
+          phoneNumber: enquiry.phone,
+          email: enquiry.email || '',
+          classId: matchedClass!.id,
+          className: matchedClass!.name || matchedClass!.className || enquiry.classApplyingFor,
+          section: enquiry.section!.trim(),
+          admissionNo,
+          studentType: 'New',
+          academicYear: enquiry.academicSession,
+          status: 'Active',
+          gender: enquiry.gender,
+          address: enquiry.address!.trim(),
+          city: enquiry.city!.trim(),
+          state: enquiry.state!.trim(),
+          pincode: enquiry.pincode!.trim(),
+          dateOfBirth: enquiry.dateOfBirth!,
+          admissionDate: new Date().toISOString().slice(0, 10),
+          admissionCategory: 'General',
+          photoUrl: null,
+        });
+      }
       await updateDoc(doc(db, 'reception_enquiries', enquiry.id), {
         status: 'Approved',
         registeredStudentId: admissionNo,
       });
-
       toast({
-        title: 'Student Record Created! 🎓',
-        description: `${enquiry.candidateName} has been enrolled into canonical student roster with Admission No. ${admissionNo}.`,
+        title: existingStudent ? 'Admission link repaired' : 'Student record created',
+        description: `${enquiry.candidateName} is linked to admission number ${admissionNo}.`,
       });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Enrollment Error', description: err.message });
@@ -783,6 +827,38 @@ export function ReceptionHub() {
             <div>
               <Label className="text-[10px] font-black uppercase">Father / Guardian Name *</Label>
               <Input value={fatherName} onChange={e => setFatherName(e.target.value)} placeholder="Father name" className="rounded-xl h-10 mt-1" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-[10px] font-black uppercase">Mother Name</Label>
+                <Input value={motherName} onChange={e => setMotherName(e.target.value)} placeholder="Mother name" className="rounded-xl h-10 mt-1" />
+              </div>
+              <div>
+                <Label className="text-[10px] font-black uppercase">Date of Birth</Label>
+                <Input type="date" value={studentDob} onChange={e => setStudentDob(e.target.value)} className="rounded-xl h-10 mt-1" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-[10px] font-black uppercase">Gender</Label>
+                <Select value={studentGender} onValueChange={(value: 'Male' | 'Female' | 'Other') => setStudentGender(value)}>
+                  <SelectTrigger className="rounded-xl h-10 mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-[10px] font-black uppercase">Section</Label>
+                <Input value={studentSection} onChange={e => setStudentSection(e.target.value)} placeholder="e.g. A" className="rounded-xl h-10 mt-1" />
+              </div>
+            </div>
+            <div>
+              <Label className="text-[10px] font-black uppercase">Address</Label>
+              <Input value={studentAddress} onChange={e => setStudentAddress(e.target.value)} placeholder="Residential address" className="rounded-xl h-10 mt-1" />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div><Label className="text-[10px] font-black uppercase">City</Label><Input value={studentCity} onChange={e => setStudentCity(e.target.value)} className="rounded-xl h-10 mt-1" /></div>
+              <div><Label className="text-[10px] font-black uppercase">State</Label><Input value={studentState} onChange={e => setStudentState(e.target.value)} className="rounded-xl h-10 mt-1" /></div>
+              <div><Label className="text-[10px] font-black uppercase">PIN Code</Label><Input value={studentPincode} onChange={e => setStudentPincode(e.target.value)} inputMode="numeric" className="rounded-xl h-10 mt-1" /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

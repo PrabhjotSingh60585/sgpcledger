@@ -20,7 +20,14 @@ export async function GET(request: Request) {
   if (!db) return jsonError('Database unavailable.', 503);
 
   const { searchParams } = new URL(request.url);
-  const branchId = searchParams.get('branchId') || principal.branchId || 'all';
+  const role = String(principal.role || '').toLowerCase();
+  const branchRoles = ['branch', 'branch_manager', 'principal'];
+  const centralRoles = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'];
+  if (!branchRoles.includes(role) && !centralRoles.includes(role)) return jsonError('You do not have permission to view accounting periods.', 403);
+  const ownBranch = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '').trim();
+  const requestedBranch = String(searchParams.get('branchId') || '').trim();
+  if (branchRoles.includes(role) && (!ownBranch || (requestedBranch && requestedBranch.toLowerCase() !== ownBranch.toLowerCase()))) return jsonError('You can only view accounting periods for your own branch.', 403);
+  const branchId = branchRoles.includes(role) ? ownBranch : (requestedBranch || 'all');
 
   try {
     const snap = await db.collection('accounting_periods').get();
@@ -64,16 +71,24 @@ export async function POST(request: Request) {
   const name = String(body.name || periodId).trim();
   const startDate = String(body.startDate || '').trim();
   const endDate = String(body.endDate || '').trim();
-  const isLocked = Boolean(body.isLocked);
+  const isLocked = body.isLocked === true;
   const lockReason = String(body.lockReason || '').trim();
 
-  if (!periodId || !startDate || !endDate) {
-    return jsonError('Period ID, start date, and end date are required.', 400);
-  }
+  if (!periodId || !startDate || !endDate || !branchId) return jsonError('Period ID, branch, start date, and end date are required.', 400);
+  if (typeof body.isLocked !== 'boolean') return jsonError('isLocked must be a boolean value.', 400);
+  const validDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parts = value.split('-').map(Number);
+    const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    return date.getUTCFullYear() === parts[0] && date.getUTCMonth() === parts[1] - 1 && date.getUTCDate() === parts[2];
+  };
+  if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) return jsonError('Accounting period dates must be valid YYYY-MM-DD dates and start before or on the end date.', 400);
 
-  if (isLocked && lockReason.length < 5) {
+  if (lockReason.length < 5) {
     return jsonError('An audit lock reason of at least 5 characters is required.', 400);
   }
+
+  if (['branch', 'branch_manager', 'principal'].includes(role)) return jsonError('Branch users cannot lock or unlock accounting periods.', 403);
 
   const now = new Date().toISOString();
   const periodDoc = db.collection('accounting_periods').doc(periodId);

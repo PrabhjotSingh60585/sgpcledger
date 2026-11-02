@@ -3890,6 +3890,11 @@ export interface AdmissionEnquiry {
   academicSession: string;
   previousSchool?: string;
   address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  gender?: 'Male' | 'Female' | 'Other';
+  section?: string;
   dateOfBirth?: string;
   status: 'Enquired' | 'Follow-up' | 'Registered' | 'Approved' | 'Rejected' | 'Closed';
   notes?: string;

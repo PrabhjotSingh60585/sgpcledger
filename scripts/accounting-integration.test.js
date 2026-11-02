@@ -95,7 +95,7 @@ test('bill above ₹5,000 requires Principal, Admin and Secretary Education appr
   assert.match(result.error, /secretary_education/i);
 });
 
-test('bill at ₹5,000 still requires Principal and Admin but skips Secretary Education', () => {
+test('bill at ₹5,000 requires Principal, Admin and Secretary Education', () => {
   const missingLocalApprovals = validateAccountingSourceEvent(balancedEvent({
     sourceModule: 'bill_payment',
     amount: 5000,
@@ -108,7 +108,14 @@ test('bill at ₹5,000 still requires Principal and Admin but skips Secretary Ed
     amount: 5000,
     completedApprovals: ['principal', 'admin'],
   }));
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /secretary_education/i);
+  const fullyApproved = validateAccountingSourceEvent(balancedEvent({
+    sourceModule: 'bill_payment',
+    amount: 5000,
+    completedApprovals: ['principal', 'admin', 'secretary_education'],
+  }));
+  assert.equal(fullyApproved.ok, true);
 });
 
 test('branch-scoped roles cannot post to another branch and system Super Admin is not an operational approver', () => {
@@ -147,6 +154,14 @@ test('period locking blocks normal postings to closed accounting periods', () =>
   };
   const event = balancedEvent({ accountingDate: '2026-09-15' });
   const result = validateAccountingSourceEvent(event, { lockedPeriods: [lockedPeriod] });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /locked/i);
+});
+
+test('manual journals do not bypass a locked period unless explicitly marked as an adjustment', () => {
+  const lockedPeriod = { id: '2026-09', branchId: 'branch-1', name: 'September 2026', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: true };
+  const manualJournal = balancedEvent({ sourceModule: 'manual_journal', accountingDate: '2026-09-15', auditReason: 'Routine journal entry' });
+  const result = validateAccountingSourceEvent(manualJournal, { lockedPeriods: [lockedPeriod] });
   assert.equal(result.ok, false);
   assert.match(result.error, /locked/i);
 });

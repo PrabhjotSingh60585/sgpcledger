@@ -78,7 +78,8 @@ export default function StudentParentPortalPage() {
   const [showPortalPasswordSetup, setShowPortalPasswordSetup] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'academic'>('overview');
+  const [academicRecords, setAcademicRecords] = useState<{ results: any[]; progression: any[]; loading: boolean; error: string }>({ results: [], progression: [], loading: false, error: '' });
   const [feeDateFrom, setFeeDateFrom] = useState('');
   const [feeDateTo, setFeeDateTo] = useState('');
 
@@ -212,6 +213,27 @@ export default function StudentParentPortalPage() {
     return myStudents.find(s => s.id === selectedStudentId) || myStudents[0] || null;
   }, [myStudents, selectedStudentId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadAcademicRecords = async () => {
+      if (activeTab !== 'academic' || !user || !currentStudent) return;
+      setAcademicRecords(previous => ({ ...previous, loading: true, error: '' }));
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch('/api/auth/student-access', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'student-academic-history', studentId: currentStudent.id }), cache: 'no-store',
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load academic history.');
+        if (!cancelled) setAcademicRecords({ results: payload.results || [], progression: payload.progression || [], loading: false, error: '' });
+      } catch (error: any) {
+        if (!cancelled) setAcademicRecords(previous => ({ ...previous, loading: false, error: error?.message || 'Academic history is unavailable.' }));
+      }
+    };
+    loadAcademicRecords();
+    return () => { cancelled = true; };
+  }, [activeTab, user, currentStudent?.id]);
   // Class fee info for current student
   const studentClass = useMemo(() => {
     if (!currentStudent || !classFees) return null;
@@ -659,12 +681,36 @@ export default function StudentParentPortalPage() {
           <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
             <Button variant={activeTab === 'overview' ? 'default' : 'outline'} onClick={() => setActiveTab('overview')} className="rounded-xl gap-2"><Wallet className="h-4 w-4" /> Fee Overview</Button>
             <Button variant={activeTab === 'history' ? 'default' : 'outline'} onClick={() => setActiveTab('history')} className="rounded-xl gap-2"><Receipt className="h-4 w-4" /> Payment History ({currentStudentReceipts.length})</Button>
+            <Button variant={activeTab === 'academic' ? 'default' : 'outline'} onClick={() => setActiveTab('academic')} className="rounded-xl gap-2"><BookOpen className="h-4 w-4" /> Academic History</Button>
           </div>
           {activeTab === 'overview' ? (
             <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
               <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div><CardTitle className="text-base">Fee Overview</CardTitle><CardDescription className="mt-1">Review outstanding dues and total payments. Open Payment History to view receipts grouped by month.</CardDescription></div>
                 <Button onClick={() => setActiveTab('history')} variant="outline" className="rounded-xl gap-2"><Receipt className="h-4 w-4" /> View Payment History</Button>
+              </CardContent>
+            </Card>
+          ) : activeTab === 'academic' ? (
+            <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <CardHeader><CardTitle className="text-base flex items-center gap-2"><BookOpen className="h-5 w-5 text-indigo-600"/> Academic History</CardTitle><CardDescription>Official published examination results and approved class progression for {currentStudent?.name || 'the selected student'}.</CardDescription></CardHeader>
+              <CardContent className="space-y-4">
+                {academicRecords.loading && <p className="text-sm text-muted-foreground">Loading verified academic records…</p>}
+                {academicRecords.error && <div role="alert" className="rounded-lg border border-red-300 p-3 text-sm text-red-700">{academicRecords.error}</div>}
+                {!academicRecords.loading && !academicRecords.error && <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl bg-muted p-3"><p className="text-xs text-muted-foreground">Published assessments</p><p className="text-2xl font-black">{academicRecords.results.length}</p></div>
+                    <div className="rounded-xl bg-muted p-3"><p className="text-xs text-muted-foreground">Academic progressions</p><p className="text-2xl font-black">{academicRecords.progression.length}</p></div>
+                    <div className="rounded-xl bg-muted p-3"><p className="text-xs text-muted-foreground">Current class</p><p className="text-lg font-black">{currentStudent?.className || currentStudent?.currentClass || '—'} {currentStudent?.section || ''}</p></div>
+                  </div>
+                  <div className="space-y-2"><h3 className="text-sm font-bold">Published examination results</h3>
+                    {academicRecords.results.map((item:any)=><div key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><b className="text-sm">{item.examName}</b><p className="text-xs text-muted-foreground">{item.academicYear} · {item.className} · {item.subject}</p></div><Badge variant={item.gradeStatus === 'Pass' ? 'default' : 'secondary'}>{item.gradeStatus || item.attendanceStatus}</Badge></div><p className="mt-2 text-sm font-semibold">{item.attendanceStatus === 'Present' ? (item.marks ?? '—') + ' marks' : item.attendanceStatus}</p></div>)}
+                    {!academicRecords.results.length && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No published examination results are available yet.</p>}
+                  </div>
+                  <div className="space-y-2 border-t pt-4"><h3 className="text-sm font-bold">Class progression</h3>
+                    {academicRecords.progression.map((item:any)=><div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"><span className="font-semibold">{item.fromClass} <span className="text-muted-foreground">→</span> {item.toClass}</span><span className="text-xs text-muted-foreground">{item.academicYear} · {item.eventType}</span></div>)}
+                    {!academicRecords.progression.length && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No approved class progression records are available yet.</p>}
+                  </div>
+                </>}
               </CardContent>
             </Card>
           ) : (
