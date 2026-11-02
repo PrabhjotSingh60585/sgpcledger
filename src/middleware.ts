@@ -3,9 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 /**
  * Web visibility policy.
  *
- * The public home landing page and the account/registration pages are
- * intentionally NOT exposed on the public web deployment — visitors are sent
- * straight to the Institutional Clearance Portal (login).
+ * The product overview homepage is public and indexable. Signup and setup
+ * remain restricted on the public web deployment.
  *
  * The desktop (Electron) offline standalone engine and local development
  * server are exempt: they are identified by a loopback host header
@@ -35,8 +34,8 @@ export function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Hidden on web: public home landing page, registration and account setup
-  if (pathname === '/' || pathname === '/signup' || pathname === '/setup') {
+  // Keep account creation and first-run setup private; the product homepage is public.
+  if (pathname === '/signup' || pathname === '/setup') {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = '';
