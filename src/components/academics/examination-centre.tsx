@@ -205,7 +205,9 @@ export function ExaminationCentre() {
     if (!Number.isFinite(marksValue) || marksValue <= 0) { setError('Question marks must be greater than zero.'); return; }
     setBusy(true);
     try {
-      const ref = await addDoc(collection(db, 'examination_question_bank'), { ...questionForm, marks: marksValue, branchId, status: 'approved_for_internal_use', createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      const { answer, ...questionRecord } = questionForm;
+      const ref = await addDoc(collection(db, 'examination_question_bank'), { ...questionRecord, marks: marksValue, branchId, status: 'approved_for_internal_use', createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      if (answer.trim()) await addDoc(collection(db, 'examination_question_answer_keys'), { questionId: ref.id, answer, branchId, createdBy: uid, createdAt: serverTimestamp() });
       setQuestionSelection(old => [...old, ref.id]);
       setQuestionForm(f => ({ ...f, question: '', answer: '' }));
       setNotice('Question saved to this branch question bank.');
@@ -218,7 +220,7 @@ export function ExaminationCentre() {
     const totalMarks = selected.reduce((sum, q) => sum + Number(q.marks || 0), 0);
     setBusy(true);
     try {
-      await addDoc(collection(db, 'examination_question_papers'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, academicYear: activeExam.academicYear, title: paperForm.title, instructions: paperForm.instructions, durationMinutes: Number(paperForm.duration), questionIds: selected.map(q => q.id), questions: selected.map(({ question, answer, marks, type, chapter, difficulty }, index) => ({ number: index + 1, question, answer, marks, type, chapter, difficulty })), totalMarks, status: 'draft', branchId, createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      await addDoc(collection(db, 'examination_question_papers'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, academicYear: activeExam.academicYear, title: paperForm.title, instructions: paperForm.instructions, durationMinutes: Number(paperForm.duration), questionIds: selected.map(q => q.id), questions: selected.map(({ question, marks, type, chapter, difficulty }, index) => ({ number: index + 1, question, marks, type, chapter, difficulty })), totalMarks, status: 'draft', branchId, createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
       setNotice(`Paper draft saved with ${selected.length} questions and ${totalMarks} marks. It remains a draft until moderated.`);
       setQuestionSelection([]);
     } catch (e: any) { setError(e?.message || 'Unable to create paper.'); } finally { setBusy(false); }
@@ -228,9 +230,11 @@ export function ExaminationCentre() {
     event.preventDefault();
     if (!db || !activeExam || !timetableForm.date || !timetableForm.startTime || !timetableForm.endTime) { setError('Select an examination and complete the date and time.'); return; }
     if (timetableForm.endTime <= timetableForm.startTime) { setError('End time must be later than start time.'); return; }
-    const conflict = timetableRows.find(r => r.date === timetableForm.date && r.className === activeExam.className &&
-      timetableForm.startTime < r.endTime && timetableForm.endTime > r.startTime);
-    if (conflict) { setError(`Timetable conflict: ${conflict.examName || 'another exam'} already occupies this class and time.`); return; }
+    const conflict = timetableRows.find(r => r.date === timetableForm.date && timetableForm.startTime < r.endTime && timetableForm.endTime > r.startTime && (
+      r.className === activeExam.className || (timetableForm.room.trim() && r.room === timetableForm.room.trim()) ||
+      (timetableForm.invigilator.trim() && r.invigilator && r.invigilator.trim().toLowerCase() === timetableForm.invigilator.trim().toLowerCase())
+    ));
+    if (conflict) { const reason = conflict.className === activeExam.className ? 'class' : conflict.room === timetableForm.room.trim() ? 'room' : 'invigilator'; setError(`Timetable conflict: the selected ${reason} is already assigned to ${conflict.examName || 'another exam'} during this time.`); return; }
     setBusy(true);
     try {
       await addDoc(collection(db, 'examination_timetable'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, academicYear: activeExam.academicYear, ...timetableForm, branchId, createdBy: uid, createdAt: serverTimestamp(), status: 'scheduled' });
