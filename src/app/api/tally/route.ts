@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import http from 'http';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminAuth } from '@/lib/firebase-admin';
-import { getRequestPrincipal } from '@/lib/api-auth';
 
 /**
  * Tally Prime ODBC / XML Direct Gateway API
