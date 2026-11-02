@@ -118,6 +118,24 @@ export default function AccountsHubPage() {
 
   useEffect(() => {
     loadLocalData();
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      if (tabParam === 'accounting' || tabParam === 'financial_centre') {
+        setActiveTab('financial_centre');
+      } else if (tabParam && [
+        'dashboard',
+        'bank_accounts',
+        'day_book',
+        'vouchers',
+        'chart_of_accounts',
+        'tally_reconciliation',
+        'financial_centre',
+        'reports_audit',
+      ].includes(tabParam)) {
+        setActiveTab(tabParam as AccountsActiveTab);
+      }
+    }
   }, []);
 
   // Real-time server-side journals & posting exceptions
@@ -247,6 +265,17 @@ export default function AccountsHubPage() {
   // Core Accounting Workflows (Important Functions at a Glance)
   const coreWorkflows = [
     {
+      id: 'financial_centre_action',
+      title: 'Accounting Module & Financial Centre',
+      punjabi: 'ਸੰਪੂਰਨ ਲੇਖਾ ਅਤੇ ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ (੧੨ ਸਲਾਈਡਾਂ)',
+      description: 'Master double-entry ERP accounting engine: Chart of Accounts, Cash/Bank, Journals, General Ledger, Trial Balance, P&L, Balance Sheet, Budget Control and Fixed Assets.',
+      actionLabel: 'Open 12-Slide Accounting Module',
+      icon: Layers,
+      accent: 'indigo',
+      badge: '12 Active Slides',
+      tabTarget: 'financial_centre' as AccountsActiveTab,
+    },
+    {
       id: 'bank_desk',
       title: 'Bank & Fee Collection Accounts',
       punjabi: 'ਬੈਂਕ ਅਤੇ ਫੀਸ ਖਾਤੇ',
@@ -323,12 +352,12 @@ export default function AccountsHubPage() {
     isHighlight?: boolean;
   }[] = [
       { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutGrid, count: null },
-      { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null, isHighlight: true },
+      { id: 'financial_centre', label: 'Accounting Module (12 Slides)', icon: Layers, count: '12 Slides', isHighlight: true },
+      { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
       { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
       { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
       { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
       { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
-      { id: 'financial_centre', label: 'Financial Centre', icon: Layers, count: '12 Slides' },
       { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️' },
     ];
 
@@ -568,6 +597,81 @@ export default function AccountsHubPage() {
             </Card>
           </div>
 
+                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (12 SLIDES COMMAND BANNER) */}
+          <div className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
+            <div className="absolute -top-12 -right-12 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div className="space-y-3 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="bg-indigo-500 text-white font-black text-[11px] px-3 py-1 shadow-sm">
+                    Master ERP Accounting
+                  </Badge>
+                  <Badge variant="outline" className="border-indigo-400/40 bg-indigo-400/10 text-indigo-300 text-[11px] font-bold">
+                    12 Synchronized Financial Slides
+                  </Badge>
+                  <Badge variant="outline" className="border-emerald-400/40 bg-emerald-400/10 text-emerald-300 text-[11px] font-bold">
+                    Double-Entry Auto Posting
+                  </Badge>
+                </div>
+                <div>
+                  <h2 className="text-xl md:text-3xl font-black text-white flex items-center gap-2.5">
+                    <Layers className="h-6 w-6 text-indigo-400" />
+                    <span>Integrated Accounting & Financial Management Module</span>
+                  </h2>
+                  <p className="text-xs md:text-sm text-indigo-200/90 mt-1 leading-relaxed">
+                    Complete institutional accounting engine spanning all 12 operational slides: Master Chart of Accounts, Bank Accounts, Day Book, Cash Book, Journal Vouchers, General Ledger, Trial Balance, Profit & Loss, Balance Sheet, Budget Control, Staff Advances, and Fixed Assets.
+                  </p>
+                </div>
+                {/* 12 Slides Quick Navigation Pills */}
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[
+                    { label: '1. Chart of Accounts', tab: 'chart_of_accounts' },
+                    { label: '2. Bank Accounts', tab: 'bank_accounts' },
+                    { label: '3. Day Book', tab: 'day_book' },
+                    { label: '4. Cash Book', tab: 'day_book' },
+                    { label: '5. Journal Vouchers', tab: 'vouchers' },
+                    { label: '6. General Ledger', tab: 'reports_audit' },
+                    { label: '7. Trial Balance', tab: 'reports_audit' },
+                    { label: '8. Profit & Loss', tab: 'reports_audit' },
+                    { label: '9. Balance Sheet', tab: 'reports_audit' },
+                    { label: '10. Budget Control', tab: 'financial_centre' },
+                    { label: '11. Advances', tab: 'financial_centre' },
+                    { label: '12. Fixed Assets', tab: 'financial_centre' },
+                  ].map((s, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveTab(s.tab as AccountsActiveTab)}
+                      className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-200 hover:text-white text-[10px] font-bold transition-all border border-white/5"
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+                <Button
+                  onClick={() => setActiveTab('financial_centre')}
+                  className="h-11 px-6 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2 transition-transform hover:scale-105"
+                >
+                  <Layers className="h-4 w-4" />
+                  <span>Launch Accounting Module</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+                <Link href="/dashboard/accounts/reports">
+                  <Button
+                    variant="outline"
+                    className="w-full h-10 rounded-2xl border-indigo-400/40 text-indigo-200 hover:text-white hover:bg-white/10 font-bold text-xs"
+                  >
+                    <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
+                    <span>Statutory Reports & Audit</span>
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+
           {/* B. IMPORTANT FUNCTIONS AT A GLANCE (CORE WORKFLOW LAUNCHERS - FEE HUB COMPLIANT) */}
           <Card className="rounded-3xl border border-slate-200/90 bg-gradient-to-b from-slate-50/50 to-white shadow-sm overflow-hidden">
             <CardHeader className="py-4 px-6 border-b border-slate-200/70 bg-white flex flex-row items-center justify-between">
@@ -604,7 +708,7 @@ export default function AccountsHubPage() {
                         <div className="flex items-center justify-between">
                           <div className={`h-11 w-11 rounded-2xl flex items-center justify-center font-black shadow-xs transition-transform group-hover:scale-105 ${item.accent === 'emerald' ? 'bg-emerald-100 text-emerald-800' :
                               item.accent === 'amber' ? 'bg-amber-100 text-amber-800' :
-                                item.accent === 'blue' ? 'bg-blue-100 text-blue-800' :
+                                item.accent === 'blue' ? 'bg-blue-100 text-blue-800' : item.accent === 'indigo' ? 'bg-indigo-100 text-indigo-800' :
                                   item.accent === 'orange' ? 'bg-orange-100 text-orange-800' :
                                     item.accent === 'cyan' ? 'bg-cyan-100 text-cyan-800' :
                                       'bg-purple-100 text-purple-800'

@@ -58,6 +58,7 @@ import {
   AlertTriangle,
   Sliders,
   Fingerprint,
+  Layers,
   MessageSquare,
   BookOpen,
   Contact,
@@ -606,10 +607,12 @@ export function AppSidebar() {
           duty: 'canManageBankDetails',
           featureId: 'accounts',
           subItems: [
+            { href: '/dashboard/accounts?tab=financial_centre', label: isPunjabi ? 'ਵਿੱਤੀ ਕੇਂਦਰ (੧੨ ਸਲਾਈਡਾਂ)' : 'Accounting Module (12 Slides)', icon: Layers },
             { href: '/dashboard/accounts/chart-of-accounts', label: isPunjabi ? 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ' : 'Chart of Accounts', icon: Building2 },
             { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ' : 'Day Book', icon: CalendarDays },
             { href: '/dashboard/accounts/journal-vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal Vouchers', icon: FileCheck2 },
             { href: '/dashboard/accounts/tally-integration', label: isPunjabi ? 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਸਿੰਕ' : 'TallyPrime Sync', icon: FileSpreadsheet },
+            { href: '/dashboard/accounts?tab=reports_audit', label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ ਅਤੇ ਆਡਿਟ' : 'Financial Reports & Audit', icon: ShieldCheck },
           ]
         },
         { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management', icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
