@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { MessagingHub } from '@/components/messaging/messaging-hub';
+import { CommunicationHub } from '@/components/communication/communication-hub';
 
 export const metadata: Metadata = {
   title: 'SMS, Email & Messaging | SGPC Ledger',
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export default function MessagingPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6 pb-12">
-      <MessagingHub />
+      <CommunicationHub defaultInitialTab="messages" />
     </div>
   );
 }

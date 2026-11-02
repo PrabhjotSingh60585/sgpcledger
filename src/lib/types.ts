@@ -1327,7 +1327,10 @@ export type DispatchLetter = {
   // Head Office Duty Fields
   requiresHeadOfficeAction?: boolean;
   hoDepartment?: string;
+  dutyDepartment?: string;
   assignedOfficerId?: string;
+  dutyAssignedStaff?: string[];
+  dutyDueDate?: string;
   assignedOfficerName?: string;
   assignedOfficerEmail?: string;
   assignedAt?: string;

@@ -742,12 +742,19 @@ export function AppSidebar() {
           featureId: 'institutional_operations',
         },
         {
-          href: '/dashboard/dispatch',
-          label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਡਾਕ' : 'Communication',
+          href: '/dashboard/communication',
+          label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਆਦੇਸ਼' : 'Communication & Orders',
           icon: Send,
           color: 'bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-700',
           duty: 'canManageDispatch',
           featureId: 'communication',
+          subItems: [
+            { href: '/dashboard/communication?tab=messages', label: isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਤੇ ਬ੍ਰੌਡਕਾਸਟ' : 'Messages & Broadcasts' },
+            { href: '/dashboard/communication?tab=feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances' },
+            { href: '/dashboard/communication?tab=surveys', label: isPunjabi ? 'ਸਰਵੇਖਣ ਤੇ ਫਾਰਮ' : 'Surveys & Forms' },
+            { href: '/dashboard/communication?tab=permissions_duties', label: isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders' },
+            { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
+          ]
         },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
       ]
@@ -801,7 +808,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਭਾਗੀਦਾਰੀ' : 'COMMUNICATION & ENGAGEMENT',
       items: [
-        ...itemsFor(['/dashboard/dispatch']),
+        ...itemsFor(['/dashboard/communication', '/dashboard/dispatch']),
         { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
       ],
     },
