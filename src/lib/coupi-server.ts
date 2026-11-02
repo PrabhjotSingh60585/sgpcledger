@@ -25,7 +25,7 @@ export interface CoupiGatewayConfig {
  *    - COUPI_ENABLED
  */
 export async function getCoupiCredentials(branchId?: string): Promise<CoupiGatewayConfig> {
-  const defaultBase = (process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://127.0.0.1:34567')).replace(/\/+$/, '');
+  const defaultBase = (process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '')).replace(/\/+$/, '');
   let apiUrl = (process.env.COUPI_API_URL || process.env.NEXT_PUBLIC_COUPI_API_URL || defaultBase).replace(/\/+$/, '');
   let checkoutUrl = (process.env.COUPI_CHECKOUT_URL || process.env.NEXT_PUBLIC_COUPI_CHECKOUT_URL || defaultBase).replace(/\/+$/, '');
   let merchantId = process.env.COUPI_MERCHANT_ID || process.env.NEXT_PUBLIC_COUPI_MERCHANT_ID || 'sgpc_sovereign_merchant';
@@ -110,7 +110,7 @@ export async function createCoupiPaymentSession(params: {
 
   // Convert paise to exact 2-decimal rupee string required by COUPI Core API
   const amountRupees = (params.amountInPaise / 100).toFixed(2);
-  const targetBase = config.apiUrl || process.env.NEXT_PUBLIC_APP_URL || 'http://127.0.0.1:34567';
+  const targetBase = config.apiUrl || process.env.NEXT_PUBLIC_APP_URL || '';
   const url = `${targetBase}/api/v1/payments`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -171,7 +171,7 @@ export async function createCoupiPaymentSession(params: {
 
   // Resilient Built-in Sovereign Session Fallback (Guarantees zero HTTP 404 failures)
   const paymentId = `cpi_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  const appOrigin = process.env.NEXT_PUBLIC_APP_URL || 'http://127.0.0.1:34567';
+  const appOrigin = process.env.NEXT_PUBLIC_APP_URL || '';
   const checkoutUrl = params.studentId 
     ? `${appOrigin}/pay/${params.studentId}?amount=${amountRupees}&orderId=${encodeURIComponent(params.orderId)}`
     : `${appOrigin}/pay/fee?amount=${amountRupees}&orderId=${encodeURIComponent(params.orderId)}`;
@@ -194,7 +194,7 @@ export async function createCoupiPaymentSession(params: {
  */
 export async function getCoupiPaymentStatus(paymentId: string, branchId?: string) {
   const config = await getCoupiCredentials(branchId);
-  const targetBase = config.apiUrl || process.env.NEXT_PUBLIC_APP_URL || 'http://127.0.0.1:34567';
+  const targetBase = config.apiUrl || process.env.NEXT_PUBLIC_APP_URL || '';
   const url = `${targetBase}/api/v1/payments/${paymentId}`;
   
   const headers: Record<string, string> = {};

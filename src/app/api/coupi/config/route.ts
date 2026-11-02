@@ -83,7 +83,7 @@ export async function POST(request: Request) {
           if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0') return true;
           if (reqHost && (host === reqHost || reqHost.includes(host) || host.includes(reqHost))) return true;
           if (process.env.VERCEL_URL && host.includes(process.env.VERCEL_URL.toLowerCase())) return true;
-          if (host.includes('vercel.app') || host.includes('sgpcledger')) return true;
+          if (host.includes('vercel.app') || host.includes('sgpcledger') || host.includes('web.app') || host.includes('firebaseapp.com') || host.includes('run.app') || host.includes('apphosting.app') || host.includes('localhost') || host.includes('127.0.0.1')) return true;
           return false;
         } catch {
           return true;
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
 
       const startedAt = Date.now();
       try {
-        const probeEndpoints = ['/api/coupi/health', '/health', '/api/health', '/api/v1/health'];
+        const probeEndpoints = ['/api/coupi/health', '/health', '/api/health', '/api/v1/health', ''];
         let testRes: Response | null = null;
         let lastStatus = 0;
 

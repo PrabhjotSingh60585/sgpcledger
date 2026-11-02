@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/sidebar';
 import {
   LayoutDashboard,
+  Activity,
   HandCoins,
   ClipboardList,
   Users,
@@ -352,6 +353,7 @@ export function AppSidebar() {
 
   if (isHeadOffice) {
     const headOfficeItems = [
+      { href: '/dashboard/head-office?tab=directorate', tab: 'directorate', label: isPunjabi ? 'ਕਮਾਂਡ ਡੈੱਕ (ਸਮੀਖਿਆ ਤੇ ਨੋਟਿਸ)' : 'Command Deck & Inquiries', icon: Activity, color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-indigo-800' },
       { href: '/dashboard/head-office?tab=approvals', tab: 'approvals', label: isPunjabi ? 'ਸ਼ਾਖਾ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Branch Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
       { href: '/dashboard/head-office?tab=records', tab: 'records', label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ' : 'Branch Records', icon: ClipboardList, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800' },
       { href: '/dashboard/head-office?tab=notes', tab: 'notes', label: isPunjabi ? 'ਦਫ਼ਤਰੀ ਨੋਟ' : 'Office Notes', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800' },
@@ -413,7 +415,7 @@ export function AppSidebar() {
 
     const executiveNavGroups = [
       {
-        label: isPunjabi ? 'ਸਕੱਤਰੇਤ ਪ੍ਰਬੰਧਨ' : 'SECRETARY EDUCATION',
+        label: isPunjabi ? (currentUserProfile?.role === 'assistant_director' ? 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ ਦਫ਼ਤਰ' : 'ਸਕੱਤਰ ਵਿੱਦਿਆ ਸਕੱਤਰੇਤ') : (currentUserProfile?.role === 'assistant_director' ? 'ASSISTANT DIRECTOR' : 'SECRETARY EDUCATION'),
         items: [
           {
             tab: 'dashboard',

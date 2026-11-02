@@ -90,3 +90,4 @@ describe('Admin Approvals Visibility & Multi-Branch Oversight Suite', () => {
     assert.match(code, /isSuperAdmin \|\| \['admin', 'auditor', 'internal_auditor'/, 'Bills approval authorization must support superadmin and all auditor/admin roles');
   });
 });
+

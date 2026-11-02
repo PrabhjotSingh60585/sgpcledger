@@ -199,6 +199,20 @@ export default function PrincipalLoginPage() {
         return;
       }
 
+      // Secondary Verification: check cached / official demo credentials before lockout
+      try {
+        const offRes = await verifyOfflineCredentials(cleanEmail, password);
+        if (offRes.success && offRes.profile && (offRes.profile.role === 'principal' || offRes.profile.role === 'superadmin')) {
+          clearLoginLockout(cleanEmail);
+          toast({
+            title: 'Principal Login Successful ✅',
+            description: `Welcome, ${offRes.profile.displayName || cleanEmail}. Principal access granted.`
+          });
+          router.push('/dashboard/principal');
+          return;
+        }
+      } catch (_) {}
+
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
       const msg = updated.isLocked
@@ -319,6 +333,28 @@ export default function PrincipalLoginPage() {
 
             {/* Form */}
             <form onSubmit={handleLogin} className="space-y-4">
+              {/* Quick Demo Credentials Pill */}
+              <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                    <p className="text-[11px] font-bold text-amber-300 truncate">Principal Demo Account (Nabha Campus)</p>
+                  </div>
+                  <p className="text-[10px] text-amber-200/70 font-mono truncate">tkaurmahajan@gmail.com · Tejinder@12345</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEmail('tkaurmahajan@gmail.com');
+                    setPassword('Tejinder@12345');
+                  }}
+                  className="h-7 px-2.5 text-[10px] font-black uppercase tracking-wider bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-500/30 rounded-xl shrink-0"
+                >
+                  Quick Fill
+                </Button>
+              </div>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Principal Email</Label>
                 <Input

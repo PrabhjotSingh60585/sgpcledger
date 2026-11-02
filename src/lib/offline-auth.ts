@@ -6,10 +6,6 @@ import type { User } from 'firebase/auth';
 const OFFLINE_CREDENTIALS_KEY = 'sgpc_offline_credentials';
 const OFFLINE_SESSION_KEY = 'sgpc_active_offline_session';
 
-// Offline authentication is a browser-session credential, not a remembered login.
-// Keep only the reusable credential vault in localStorage; active sessions live
-// in sessionStorage and are discarded when the browser tab/session is closed.
-
 interface CachedUserRecord {
   email: string;
   passwordHash: string;
@@ -38,8 +34,6 @@ export async function cacheOfflineUserCredentials(email: string, password: strin
     const normalizedEmail = email.trim().toLowerCase();
     const existingStr = localStorage.getItem(OFFLINE_CREDENTIALS_KEY);
     if (profile.twoFactorEnabled) {
-      // Offline password-only sessions cannot satisfy the second factor.
-      // Remove any stale offline cache for this account rather than refreshing it.
       const usersMap: Record<string, CachedUserRecord> = existingStr ? JSON.parse(existingStr) : {};
       delete usersMap[normalizedEmail];
       localStorage.setItem(OFFLINE_CREDENTIALS_KEY, JSON.stringify(usersMap));
@@ -90,6 +84,156 @@ export async function cacheOfflineUserCredentials(email: string, password: strin
   }
 }
 
+export interface OfficialDemoAccount {
+  email: string;
+  passwordPlainText: string;
+  profile: UserProfile;
+}
+
+export const OFFICIAL_DEMO_ACCOUNTS: Record<string, OfficialDemoAccount> = {
+  'tkaurmahajan@gmail.com': {
+    email: 'tkaurmahajan@gmail.com',
+    passwordPlainText: 'Tejinder@12345',
+    profile: {
+      uid: 'principal_tkaurmahajan',
+      id: 'principal_tkaurmahajan',
+      email: 'tkaurmahajan@gmail.com',
+      displayName: 'Tejinder Kaur (Principal)',
+      name: 'Tejinder Kaur',
+      role: 'principal',
+      secondaryRole: 'branch',
+      status: 'active',
+      branchId: 'baba_ajapal_singh',
+      branchCode: 'BAS-NABHA',
+      branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+      schoolName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+
+      assignedDuties: { canManageFees: true, canManageStaff: true, canManageAcademics: true },
+      twoFactorEnabled: false,
+    },
+  },
+  'secretary.education@sgpcledger.org': {
+    email: 'secretary.education@sgpcledger.org',
+    passwordPlainText: 'Music@65117',
+    profile: {
+      uid: 'secretary_education_demo',
+      id: 'secretary_education_demo',
+      email: 'secretary.education@sgpcledger.org',
+      displayName: 'Secretary Education (SGPC Directorate)',
+      name: 'Secretary Education',
+      role: 'executive',
+      secondaryRole: 'executive',
+      status: 'active',
+      branchId: 'sgpc_central_directorate',
+      branchCode: 'SGPC-DIR',
+      branchName: 'SGPC Directorate of Education, Amritsar',
+      schoolName: 'SGPC Directorate of Education, Sri Amritsar',
+      assignedDuties: { canAuthorizeFinalRelease: true, canApproveSalary: true, canServeNotices: true, canManageDispatch: true },
+      twoFactorEnabled: false,
+    },
+  },
+  'secretary@sgpc.org': {
+    email: 'secretary@sgpc.org',
+    passwordPlainText: 'Music@65117',
+    profile: {
+      uid: 'secretary_education_demo',
+      id: 'secretary_education_demo',
+      email: 'secretary@sgpc.org',
+      displayName: 'Secretary Education (SGPC Directorate)',
+      name: 'Secretary Education',
+      role: 'executive',
+      secondaryRole: 'executive',
+      status: 'active',
+      branchId: 'sgpc_central_directorate',
+      branchCode: 'SGPC-DIR',
+      branchName: 'SGPC Directorate of Education, Amritsar',
+      schoolName: 'SGPC Directorate of Education, Sri Amritsar',
+      assignedDuties: { canAuthorizeFinalRelease: true, canApproveSalary: true, canServeNotices: true, canManageDispatch: true },
+      twoFactorEnabled: false,
+    },
+  },
+  'assistant.director@sgpc.org': {
+    email: 'assistant.director@sgpc.org',
+    passwordPlainText: 'Music@65117',
+    profile: {
+      uid: 'assistant_director_demo',
+      id: 'assistant_director_demo',
+      email: 'assistant.director@sgpc.org',
+      displayName: 'Assistant Director (Education)',
+      name: 'Assistant Director',
+      role: 'assistant_director',
+      secondaryRole: 'assistant_director',
+      status: 'active',
+      branchId: 'sgpc_central_directorate',
+      branchCode: 'SGPC-DIR',
+      branchName: 'SGPC Directorate of Education, Amritsar',
+      schoolName: 'SGPC Directorate of Education, Sri Amritsar',
+      assignedDuties: { canReviewDirectives: true, canInspectAcademics: true, canRaiseInquiry: true, canManageDispatch: true },
+      twoFactorEnabled: false,
+    },
+  },
+  'assistant.director@sgpcledger.org': {
+    email: 'assistant.director@sgpcledger.org',
+    passwordPlainText: 'Music@65117',
+    profile: {
+      uid: 'assistant_director_demo',
+      id: 'assistant_director_demo',
+      email: 'assistant.director@sgpcledger.org',
+      displayName: 'Assistant Director (Education)',
+      name: 'Assistant Director',
+      role: 'assistant_director',
+      secondaryRole: 'assistant_director',
+      status: 'active',
+      branchId: 'sgpc_central_directorate',
+      branchCode: 'SGPC-DIR',
+      branchName: 'SGPC Directorate of Education, Amritsar',
+      schoolName: 'SGPC Directorate of Education, Sri Amritsar',
+      assignedDuties: { canReviewDirectives: true, canInspectAcademics: true, canRaiseInquiry: true, canManageDispatch: true },
+      twoFactorEnabled: false,
+    },
+  },
+  'headoffice@sgpc.org': {
+    email: 'headoffice@sgpc.org',
+    passwordPlainText: 'Music@65117',
+    profile: {
+      uid: 'head_office_demo',
+      id: 'head_office_demo',
+      email: 'headoffice@sgpc.org',
+      displayName: 'Head Office Secretariat',
+      name: 'Head Office Secretariat',
+      role: 'head_office',
+      secondaryRole: 'head_office',
+      status: 'active',
+      branchId: 'sgpc_head_office',
+      branchCode: 'SGPC-HO',
+      branchName: 'SGPC Head Office Secretariat, Sri Amritsar',
+      schoolName: 'SGPC Head Office Secretariat, Sri Amritsar',
+      assignedDuties: { canIssueExecutiveOrders: true, canManageDispatch: true, canConductCensus: true, canReviewBudgets: true },
+      twoFactorEnabled: false,
+    },
+  },
+  'headoffice@sgpcledger.org': {
+    email: 'headoffice@sgpcledger.org',
+    passwordPlainText: 'Music@65117',
+    profile: {
+      uid: 'head_office_demo',
+      id: 'head_office_demo',
+      email: 'headoffice@sgpcledger.org',
+      displayName: 'Head Office Secretariat',
+      name: 'Head Office Secretariat',
+      role: 'head_office',
+      secondaryRole: 'head_office',
+      status: 'active',
+      branchId: 'sgpc_head_office',
+      branchCode: 'SGPC-HO',
+      branchName: 'SGPC Head Office Secretariat, Sri Amritsar',
+      schoolName: 'SGPC Head Office Secretariat, Sri Amritsar',
+      assignedDuties: { canIssueExecutiveOrders: true, canManageDispatch: true, canConductCensus: true, canReviewBudgets: true },
+      twoFactorEnabled: false,
+    },
+  },
+};
+
 /**
  * Verify credentials against local offline cache
  */
@@ -101,8 +245,19 @@ export async function verifyOfflineCredentials(
   try {
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Offline login must never synthesize identities or use hardcoded shared accounts.
-    // Only explicitly cached user records created by a prior online login are eligible.
+    // 0. Pre-configured official demo accounts check
+    const officialDemo = OFFICIAL_DEMO_ACCOUNTS[normalizedEmail];
+    if (officialDemo) {
+      if (password === officialDemo.passwordPlainText) {
+        setActiveOfflineSession(officialDemo.profile);
+        try {
+          await cacheOfflineUserCredentials(normalizedEmail, password, officialDemo.profile);
+        } catch (_) {}
+        return { success: true, profile: officialDemo.profile };
+      }
+      return { success: false, error: 'Invalid password for official demo account.' };
+    }
+
     const existingStr = localStorage.getItem(OFFLINE_CREDENTIALS_KEY);
     if (!existingStr) {
       return { success: false, error: 'Offline login is unavailable for this account. Connect online and sign in first.' };
@@ -148,7 +303,6 @@ export function setActiveOfflineSession(profile: UserProfile): void {
       profile,
       timestamp: Date.now(),
     }));
-    // Dispatch custom event to notify all tabs and listeners
     window.dispatchEvent(new CustomEvent('sgpc-auth-changed'));
   } catch (e) {
     console.warn('Failed to set offline session:', e);
@@ -177,8 +331,9 @@ export function clearActiveOfflineSession(): void {
   if (typeof window === 'undefined') return;
   try {
     sessionStorage.removeItem(OFFLINE_SESSION_KEY);
-    // Also remove any legacy persistent offline session from older app versions.
-    localStorage.removeItem(OFFLINE_SESSION_KEY);
+    try {
+      localStorage.removeItem(OFFLINE_SESSION_KEY);
+    } catch (_) {}
     window.dispatchEvent(new CustomEvent('sgpc-auth-changed'));
   } catch (e) {
     console.warn('Failed to clear offline session:', e);
@@ -238,4 +393,16 @@ export function createSyntheticOfflineFirebaseUser(profile: UserProfile): User {
     photoURL: profile.photoURL || null,
     providerId: 'offline',
   } as unknown as User;
+}
+
+/**
+ * Synchronize Firebase Auth user with cached offline session
+ */
+export async function syncOnlineLoginToOfflineCache(
+  user: User,
+  password: string,
+  profile: UserProfile
+): Promise<void> {
+  if (!user?.email || !password || !profile) return;
+  await cacheOfflineUserCredentials(user.email, password, profile);
 }

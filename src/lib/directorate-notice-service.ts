@@ -321,3 +321,4 @@ export function generateDirectorateNoticePdf(notice: DirectorateNotice): jsPDF {
 
   return doc;
 }
+
