@@ -14,7 +14,7 @@ const CENTRAL_ROLES = new Set(['admin', 'auditor', 'internal_auditor', 'executiv
 const BRANCH_ROLES = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal']);
 type OperationsContext = { uid: string; profile: Record<string, any>; role: string; isBranch: boolean; branchId: string; authEmail: string };
 async function getOperationsContext(request: Request): Promise<OperationsContext | null> {
-  const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
   const auth = getAdminAuth();
   const db = getAdminDb();
@@ -25,7 +25,7 @@ async function getOperationsContext(request: Request): Promise<OperationsContext
     if (!snap.exists) return null;
     const profile = snap.data() || {};
     if (['suspended', 'deleted', 'inactive'].includes(String(profile.status || 'active').toLowerCase())) return null;
-    const role = String(profile.role || profile.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    const role = String(profile.role || profile.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     const isCentral = CENTRAL_ROLES.has(role);
     const isBranch = BRANCH_ROLES.has(role);
     if (!isCentral && !isBranch) return null;
