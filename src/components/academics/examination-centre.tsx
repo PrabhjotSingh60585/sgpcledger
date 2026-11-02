@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CalendarDays, ClipboardCheck, FileText, GraduationCap, Plus, Search, ShieldCheck, Users, BookOpen, LockKeyhole, AlertCircle } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, FileText, GraduationCap, Plus, Search, ShieldCheck, Users, BookOpen, LockKeyhole, AlertCircle, Printer, QrCode, CalendarClock, DoorOpen, ArrowUpCircle, History, Save } from 'lucide-react';
 
 type Exam = { id: string; name: string; type: string; academicYear: string; className: string; subject: string; examDate: string; maxMarks: number; passMarks: number; status: string; branchId: string; createdAt?: any };
 type ResultSnapshot = { id: string; examId: string; examName: string; className: string; subject: string; academicYear: string; branchId: string; rows: { studentId: string; studentName: string; marks: number | null; attendanceStatus: 'Present' | 'Absent' | 'Exempt'; gradeStatus: string }[]; publishedAt?: any };
@@ -19,8 +19,8 @@ type Mark = { id: string; examId: string; studentId: string; studentName: string
 const normalizeClassLabel = (value: unknown) => String(value || '').toLowerCase().replace(/^class\s*/, '').replace(/[\s-]/g, '');
 const EXAM_TYPES = ['Unit Test', 'Monthly Test', 'Half-Yearly', 'Annual Examination', 'Pre-Board', 'Practical', 'Internal Assessment', 'Surprise Test', 'Project Assessment', 'Re-Examination'];
 const NAV = [
-  ['overview', 'Dashboard'], ['planning', 'Exam Planning'], ['marks', 'Marks Entry'], ['results', 'Result Processing'],
-  ['cards', 'Report Cards'], ['analytics', 'Performance Analytics'], ['duty', 'Invigilation & Rooms'], ['papers', 'Question Papers'], ['archive', 'Archive & Audit'],
+  ['overview', 'Dashboard'], ['planning', 'Exam Planning'], ['timetable', 'Exam Timetable'], ['marks', 'Marks Entry'], ['results', 'Result Processing'],
+  ['cards', 'Report Cards'], ['analytics', 'Performance Analytics'], ['duty', 'Invigilation & Seating'], ['papers', 'Question Bank & Papers'], ['admit', 'QR Admit Cards'], ['promotion', 'Student Promotion'], ['history', 'Academic History'], ['archive', 'Archive & Audit'],
 ] as const;
 
 export function ExaminationCentre() {
@@ -35,6 +35,24 @@ export function ExaminationCentre() {
   const [exams, setExams] = React.useState<Exam[]>([]);
   const [marks, setMarks] = React.useState<Mark[]>([]);
   const [resultSnapshots, setResultSnapshots] = React.useState<ResultSnapshot[]>([]);
+  const [questions, setQuestions] = React.useState<any[]>([]);
+  const [paperDrafts, setPaperDrafts] = React.useState<any[]>([]);
+  const [timetableRows, setTimetableRows] = React.useState<any[]>([]);
+  const [rooms, setRooms] = React.useState<any[]>([]);
+  const [seatingPlans, setSeatingPlans] = React.useState<any[]>([]);
+  const [admitCards, setAdmitCards] = React.useState<any[]>([]);
+  const [promotionBatches, setPromotionBatches] = React.useState<any[]>([]);
+  const [academicHistory, setAcademicHistory] = React.useState<any[]>([]);
+  const [questionSelection, setQuestionSelection] = React.useState<string[]>([]);
+  const [questionForm, setQuestionForm] = React.useState({ className: '', subject: '', chapter: '', topic: '', type: 'Short answer', difficulty: 'Medium', marks: '2', question: '', answer: '' });
+  const [paperForm, setPaperForm] = React.useState({ title: '', instructions: 'Attempt all questions as directed.', duration: '180' });
+  const [timetableForm, setTimetableForm] = React.useState({ date: '', startTime: '09:00', endTime: '12:00', room: '', invigilator: '' });
+  const [roomForm, setRoomForm] = React.useState({ name: '', capacity: '30', floor: '' });
+  const [dutyForm, setDutyForm] = React.useState({ roomId: '', invigilator: '' });
+  const [promotionForm, setPromotionForm] = React.useState({ fromClass: '', toClass: '', academicYear: '2027-28' });
+  const [selectedHistoryStudent, setSelectedHistoryStudent] = React.useState('');
+  const [qrImages, setQrImages] = React.useState<Record<string, string>>({});
+
   const [reportStudentId, setReportStudentId] = React.useState('');
   const [reportSearch, setReportSearch] = React.useState('');
   const [loading, setLoading] = React.useState(true);
@@ -67,6 +85,21 @@ export function ExaminationCentre() {
     if (!db || !branchId) return;
     const q = query(collection(db, 'examination_result_snapshots'), where('branchId', '==', branchId));
     return onSnapshot(q, snap => setResultSnapshots(snap.docs.map(d => ({ id: d.id, ...d.data() } as ResultSnapshot))), e => setError(e.message));
+  }, [db, branchId]);
+
+
+  React.useEffect(() => {
+    if (!db || !branchId) return;
+    const sources: [string, (rows: any[]) => void][] = [
+      ['examination_question_bank', setQuestions], ['examination_question_papers', setPaperDrafts],
+      ['examination_timetable', setTimetableRows], ['examination_rooms', setRooms],
+      ['examination_seating_plans', setSeatingPlans], ['examination_admit_cards', setAdmitCards],
+      ['student_promotion_batches', setPromotionBatches], ['student_academic_history', setAcademicHistory],
+    ];
+    const unsubs = sources.map(([name, setter]) => onSnapshot(query(collection(db, name), where('branchId', '==', branchId)),
+      snap => setter(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+      e => setError(e.message)));
+    return () => unsubs.forEach(unsub => unsub());
   }, [db, branchId]);
 
   const activeExam = exams.find(e => e.id === selectedExam) || exams[0];
@@ -164,6 +197,117 @@ export function ExaminationCentre() {
     finally { setBusy(false); }
   };
 
+
+  const saveQuestion = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!db || !questionForm.question.trim() || !questionForm.subject.trim() || !questionForm.className.trim()) { setError('Enter class, subject and question text.'); return; }
+    const marksValue = Number(questionForm.marks);
+    if (!Number.isFinite(marksValue) || marksValue <= 0) { setError('Question marks must be greater than zero.'); return; }
+    setBusy(true);
+    try {
+      const ref = await addDoc(collection(db, 'examination_question_bank'), { ...questionForm, marks: marksValue, branchId, status: 'approved_for_internal_use', createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      setQuestionSelection(old => [...old, ref.id]);
+      setQuestionForm(f => ({ ...f, question: '', answer: '' }));
+      setNotice('Question saved to this branch question bank.');
+    } catch (e: any) { setError(e?.message || 'Unable to save question.'); } finally { setBusy(false); }
+  };
+
+  const createQuestionPaper = async () => {
+    if (!db || !activeExam || !paperForm.title.trim() || !questionSelection.length) { setError('Select an examination, enter a paper title and choose questions.'); return; }
+    const selected = questions.filter(q => questionSelection.includes(q.id));
+    const totalMarks = selected.reduce((sum, q) => sum + Number(q.marks || 0), 0);
+    setBusy(true);
+    try {
+      await addDoc(collection(db, 'examination_question_papers'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, academicYear: activeExam.academicYear, title: paperForm.title, instructions: paperForm.instructions, durationMinutes: Number(paperForm.duration), questionIds: selected.map(q => q.id), questions: selected.map(({ question, answer, marks, type, chapter, difficulty }, index) => ({ number: index + 1, question, answer, marks, type, chapter, difficulty })), totalMarks, status: 'draft', branchId, createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      setNotice(`Paper draft saved with ${selected.length} questions and ${totalMarks} marks. It remains a draft until moderated.`);
+      setQuestionSelection([]);
+    } catch (e: any) { setError(e?.message || 'Unable to create paper.'); } finally { setBusy(false); }
+  };
+
+  const saveTimetable = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!db || !activeExam || !timetableForm.date || !timetableForm.startTime || !timetableForm.endTime) { setError('Select an examination and complete the date and time.'); return; }
+    if (timetableForm.endTime <= timetableForm.startTime) { setError('End time must be later than start time.'); return; }
+    const conflict = timetableRows.find(r => r.date === timetableForm.date && r.className === activeExam.className &&
+      timetableForm.startTime < r.endTime && timetableForm.endTime > r.startTime);
+    if (conflict) { setError(`Timetable conflict: ${conflict.examName || 'another exam'} already occupies this class and time.`); return; }
+    setBusy(true);
+    try {
+      await addDoc(collection(db, 'examination_timetable'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, academicYear: activeExam.academicYear, ...timetableForm, branchId, createdBy: uid, createdAt: serverTimestamp(), status: 'scheduled' });
+      setNotice('Examination timetable entry saved.');
+      setTimetableForm(f => ({ ...f, date: '', room: '', invigilator: '' }));
+    } catch (e: any) { setError(e?.message || 'Unable to save timetable.'); } finally { setBusy(false); }
+  };
+
+  const saveRoom = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const capacity = Number(roomForm.capacity);
+    if (!db || !roomForm.name.trim() || !Number.isInteger(capacity) || capacity < 1) { setError('Enter a room name and a valid positive capacity.'); return; }
+    try {
+      await addDoc(collection(db, 'examination_rooms'), { ...roomForm, capacity, branchId, createdBy: uid, createdAt: serverTimestamp(), active: true });
+      setRoomForm({ name: '', capacity: '30', floor: '' }); setNotice('Examination room registered.');
+    } catch (e: any) { setError(e?.message || 'Unable to save room.'); }
+  };
+
+  const generateSeating = async () => {
+    if (!db || !activeExam || !dutyForm.roomId) { setError('Select an examination and a room.'); return; }
+    const room = rooms.find(r => r.id === dutyForm.roomId);
+    if (!room) { setError('Selected room is not available.'); return; }
+    if (classStudents.length > Number(room.capacity)) { setError(`Room capacity ${room.capacity} is below the class strength of ${classStudents.length}.`); return; }
+    const studentsForSeats = [...classStudents].sort((a,b) => String(a.rollNo || a.rollNumber || a.name || '').localeCompare(String(b.rollNo || b.rollNumber || b.name || ''), undefined, { numeric: true }));
+    const seats = studentsForSeats.map((s, index) => ({ studentId: String(s.id || s.uid || s.admissionNumber || s.admissionNo), studentName: s.name || s.studentName || 'Student', admissionNo: s.admissionNo || s.admissionNumber || '', seatNumber: `${room.name}-${String(index + 1).padStart(3, '0')}` }));
+    setBusy(true);
+    try {
+      await addDoc(collection(db, 'examination_seating_plans'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, examDate: activeExam.examDate, roomId: room.id, roomName: room.name, invigilator: dutyForm.invigilator, seats, branchId, createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      setNotice(`Seating plan created for ${seats.length} students in ${room.name}.`);
+    } catch (e: any) { setError(e?.message || 'Unable to create seating plan.'); } finally { setBusy(false); }
+  };
+
+  const issueAdmitCards = async () => {
+    if (!db || !activeExam || !classStudents.length) { setError('Select an examination with an available class roster.'); return; }
+    setBusy(true); setError('');
+    try {
+      const QRCode = await import('qrcode');
+      const images: Record<string, string> = {};
+      for (const student of classStudents) {
+        const studentId = String(student.id || student.uid || student.admissionNumber || student.admissionNo);
+        const token = `SGPC-${activeExam.id}-${studentId}-${crypto.randomUUID()}`;
+        const qr = await QRCode.toDataURL(JSON.stringify({ issuer: 'SGPC Ledger', token, examId: activeExam.id, studentId, branchId }), { width: 220, margin: 1 });
+        const ref = await addDoc(collection(db, 'examination_admit_cards'), { examId: activeExam.id, examName: activeExam.name, examDate: activeExam.examDate, className: activeExam.className, subject: activeExam.subject, studentId, studentName: student.name || student.studentName || 'Student', admissionNo: student.admissionNo || student.admissionNumber || '', rollNo: student.rollNo || student.rollNumber || '', fatherName: student.fatherName || '', token, branchId, createdBy: uid, createdAt: serverTimestamp(), status: 'issued', schemaVersion: 1 });
+        images[ref.id] = qr;
+      }
+      setQrImages(images); setNotice(`Issued ${classStudents.length} QR admit cards. Use Print cards to print the generated batch.`);
+    } catch (e: any) { setError(e?.message || 'Unable to issue admit cards.'); } finally { setBusy(false); }
+  };
+
+  const createPromotionBatch = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!db || !promotionForm.fromClass.trim() || !promotionForm.toClass.trim() || promotionForm.fromClass === promotionForm.toClass) { setError('Choose different source and destination classes.'); return; }
+    const candidates = students.filter(s => normalizeClassLabel(s.className || s.class || s.currentClass || '') === normalizeClassLabel(promotionForm.fromClass));
+    if (!candidates.length) { setError('No active students found in the selected source class.'); return; }
+    setBusy(true);
+    try {
+      await addDoc(collection(db, 'student_promotion_batches'), { ...promotionForm, studentIds: candidates.map(s => String(s.id)), studentNames: candidates.map(s => s.name || s.studentName || 'Student'), studentCount: candidates.length, branchId, status: 'pending_approval', createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      setNotice(`Promotion proposal created for ${candidates.length} students. Student master records remain unchanged until approval.`);
+    } catch (e: any) { setError(e?.message || 'Unable to create promotion proposal.'); } finally { setBusy(false); }
+  };
+
+  const approvePromotion = async (batch: any) => {
+    if (!db || !canApproveResults || batch.status !== 'pending_approval') return;
+    const candidates = students.filter(s => (batch.studentIds || []).includes(String(s.id)));
+    if (candidates.length !== Number(batch.studentCount)) { setError('Promotion stopped: the current student roster differs from the proposal. Recreate and review the batch.'); return; }
+    setBusy(true);
+    try {
+      for (const student of candidates) {
+        const studentId = String(student.id);
+        await updateDoc(doc(db, 'students', studentId), { className: batch.toClass, currentClass: batch.toClass, academicYear: batch.academicYear, promotedAt: serverTimestamp(), promotedBy: uid });
+        await addDoc(collection(db, 'student_academic_history'), { studentId, studentName: student.name || student.studentName || 'Student', fromClass: batch.fromClass, toClass: batch.toClass, academicYear: batch.academicYear, eventType: 'promotion', branchId, batchId: batch.id, approvedBy: uid, createdAt: serverTimestamp() });
+      }
+      await updateDoc(doc(db, 'student_promotion_batches', batch.id), { status: 'approved', approvedBy: uid, approvedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      setNotice(`Promotion approved for ${candidates.length} students.`);
+    } catch (e: any) { setError(e?.message || 'Promotion could not be completed. Check student write permissions.'); } finally { setBusy(false); }
+  };
+
   const exportCsv = () => {
     if (!activeExam) return;
     const rows = [['Student', 'Class', 'Subject', 'Marks', 'Maximum', 'Status'], ...examMarks.map(m => [m.studentName, m.className, m.subject, m.marks ?? '', activeExam.maxMarks, m.attendanceStatus === 'Present' ? (m.marks === null ? 'Pending' : Number(m.marks) >= activeExam.passMarks ? 'Pass' : 'Needs Review') : m.attendanceStatus])];
@@ -250,8 +394,59 @@ export function ExaminationCentre() {
         </div>
       </TabsContent>
       <TabsContent value="analytics"><Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Academic performance analytics</CardTitle><CardDescription>Current examination statistics from saved marks.</CardDescription></CardHeader><CardContent>{activeExam?<div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">Average</p><p className="text-3xl font-black">{avg}</p></div><div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">Pass rate</p><p className="text-3xl font-black">{examMarks.length?Math.round(examMarks.filter(m=>m.marks!==null&&Number(m.marks)>=activeExam.passMarks).length/examMarks.length*100):0}%</p></div><div className="rounded-xl border p-4"><p className="text-xs text-muted-foreground">Marks completion</p><p className="text-3xl font-black">{examMarks.length?Math.round(examMarks.filter(m=>m.marks!==null||m.attendanceStatus!=='Present').length/examMarks.length*100):0}%</p></div></div>:<p className="text-sm text-muted-foreground">Select an examination to view analytics.</p>}</CardContent></Card></TabsContent>
-      <TabsContent value="duty"><Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Invigilation & examination rooms</CardTitle><CardDescription>Duty roster, room capacity, seating plan and incident register.</CardDescription></CardHeader><CardContent><p className="text-sm text-muted-foreground">This slide is reserved for the next delivery layer. No invigilation assignments or room capacities are assumed until configured by the branch.</p></CardContent></Card></TabsContent>
-      <TabsContent value="papers"><Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Question bank & paper setting</CardTitle><CardDescription>Subject, chapter, difficulty, question sets, answer keys and moderation.</CardDescription></CardHeader><CardContent><p className="text-sm text-muted-foreground">Question paper authoring and secure moderation will be connected as a separate permission-controlled workflow.</p></CardContent></Card></TabsContent>
+      
+      <TabsContent value="timetable" className="space-y-4">
+        <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Examination timetable & conflict checks</CardTitle><CardDescription>Schedule the selected examination. Overlapping sessions for the same class are blocked.</CardDescription></CardHeader><CardContent className="space-y-3">
+          <select aria-label="Timetable examination" className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className} · {e.subject}</option>)}</select>
+          <form onSubmit={saveTimetable} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="text-xs font-semibold">Date<Input required type="date" value={timetableForm.date} onChange={e=>setTimetableForm({...timetableForm,date:e.target.value})}/></label>
+            <label className="text-xs font-semibold">Start time<Input required type="time" value={timetableForm.startTime} onChange={e=>setTimetableForm({...timetableForm,startTime:e.target.value})}/></label>
+            <label className="text-xs font-semibold">End time<Input required type="time" value={timetableForm.endTime} onChange={e=>setTimetableForm({...timetableForm,endTime:e.target.value})}/></label>
+            <label className="text-xs font-semibold">Room<Input value={timetableForm.room} onChange={e=>setTimetableForm({...timetableForm,room:e.target.value})} placeholder="Room / Hall"/></label>
+            <label className="text-xs font-semibold">Invigilator<Input value={timetableForm.invigilator} onChange={e=>setTimetableForm({...timetableForm,invigilator:e.target.value})}/></label>
+            <Button type="submit" disabled={busy || !activeExam} className="self-end">Save timetable</Button>
+          </form>
+          <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b text-left"><th className="p-2">Date</th><th className="p-2">Class</th><th className="p-2">Subject / Exam</th><th className="p-2">Time</th><th className="p-2">Room</th></tr></thead><tbody>{[...timetableRows].sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(r=><tr key={r.id} className="border-b"><td className="p-2">{r.date}</td><td className="p-2">{r.className}</td><td className="p-2">{r.subject}<span className="block text-xs text-muted-foreground">{r.examName}</span></td><td className="p-2">{r.startTime}–{r.endTime}</td><td className="p-2">{r.room || '—'}</td></tr>)}</tbody></table>{!timetableRows.length&&<p className="p-5 text-center text-sm text-muted-foreground">No timetable entries yet.</p>}</div>
+        </CardContent></Card>
+      </TabsContent>
+      <TabsContent value="duty" className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Room register</CardTitle><CardDescription>Register room capacity before allocating students.</CardDescription></CardHeader><CardContent><form onSubmit={saveRoom} className="grid gap-2 sm:grid-cols-3"><Input required placeholder="Room name" value={roomForm.name} onChange={e=>setRoomForm({...roomForm,name:e.target.value})}/><Input required type="number" min="1" placeholder="Capacity" value={roomForm.capacity} onChange={e=>setRoomForm({...roomForm,capacity:e.target.value})}/><Input placeholder="Floor / Block" value={roomForm.floor} onChange={e=>setRoomForm({...roomForm,floor:e.target.value})}/><Button disabled={busy} type="submit" className="sm:col-span-3">Add examination room</Button></form><div className="mt-3 space-y-2">{rooms.map(r=><div key={r.id} className="flex justify-between rounded-lg border p-3 text-sm"><span>{r.name} · {r.floor || 'Floor not set'}</span><Badge>{r.capacity} seats</Badge></div>)}</div></CardContent></Card>
+          <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Generate seating & invigilation</CardTitle><CardDescription>Creates a numbered seat for every student in the selected class. Room capacity is enforced.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className}</option>)}</select><select className="w-full rounded-lg border bg-background p-2 text-sm" value={dutyForm.roomId} onChange={e=>setDutyForm({...dutyForm,roomId:e.target.value})}><option value="">Select room</option>{rooms.map(r=><option key={r.id} value={r.id}>{r.name} · {r.capacity} seats</option>)}</select><Input placeholder="Invigilator name / staff ID" value={dutyForm.invigilator} onChange={e=>setDutyForm({...dutyForm,invigilator:e.target.value})}/><Button disabled={busy || !activeExam || !dutyForm.roomId} onClick={generateSeating}>Generate seating plan</Button></CardContent></Card>
+        </div>
+        <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Saved seating plans</CardTitle></CardHeader><CardContent className="space-y-2">{seatingPlans.map(p=><div key={p.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><div className="font-semibold text-sm">{p.examName} · {p.roomName}</div><Badge>{p.seats?.length || 0} seats</Badge></div><p className="text-xs text-muted-foreground">{p.examDate} · {p.className} · Invigilator: {p.invigilator || 'Unassigned'}</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">{(p.seats || []).map((seat:any)=><div key={seat.studentId} className="rounded border p-2 text-xs">{seat.seatNumber}<span className="block font-semibold">{seat.studentName}</span></div>)}</div></div>)}{!seatingPlans.length&&<p className="text-sm text-muted-foreground">No seating plans created yet.</p>}</CardContent></Card>
+      </TabsContent>
+      <TabsContent value="papers" className="space-y-4">
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Question bank</CardTitle><CardDescription>Store reusable questions by class, subject, chapter, type and difficulty.</CardDescription></CardHeader><CardContent className="space-y-3">
+            <form onSubmit={saveQuestion} className="grid gap-2 sm:grid-cols-2">
+              <Input required placeholder="Class / Section" value={questionForm.className} onChange={e=>setQuestionForm({...questionForm,className:e.target.value})}/>
+              <Input required placeholder="Subject" value={questionForm.subject} onChange={e=>setQuestionForm({...questionForm,subject:e.target.value})}/>
+              <Input placeholder="Chapter" value={questionForm.chapter} onChange={e=>setQuestionForm({...questionForm,chapter:e.target.value})}/>
+              <Input placeholder="Topic" value={questionForm.topic} onChange={e=>setQuestionForm({...questionForm,topic:e.target.value})}/>
+              <select className="rounded-lg border bg-background p-2 text-sm" value={questionForm.type} onChange={e=>setQuestionForm({...questionForm,type:e.target.value})}>{['MCQ','Short answer','Long answer','Fill in the blanks','True / False','Practical'].map(t=><option key={t}>{t}</option>)}</select>
+              <select className="rounded-lg border bg-background p-2 text-sm" value={questionForm.difficulty} onChange={e=>setQuestionForm({...questionForm,difficulty:e.target.value})}>{['Easy','Medium','Hard'].map(t=><option key={t}>{t}</option>)}</select>
+              <Input required type="number" min="1" placeholder="Marks" value={questionForm.marks} onChange={e=>setQuestionForm({...questionForm,marks:e.target.value})}/>
+              <textarea required className="min-h-20 rounded-lg border bg-background p-2 text-sm sm:col-span-2" placeholder="Question text" value={questionForm.question} onChange={e=>setQuestionForm({...questionForm,question:e.target.value})}/>
+              <textarea className="min-h-16 rounded-lg border bg-background p-2 text-sm sm:col-span-2" placeholder="Answer key (staff-only)" value={questionForm.answer} onChange={e=>setQuestionForm({...questionForm,answer:e.target.value})}/>
+              <Button disabled={busy} type="submit" className="sm:col-span-2">Save question</Button>
+            </form>
+            <div className="max-h-72 space-y-2 overflow-y-auto">{questions.map(q=><label key={q.id} className="flex gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" checked={questionSelection.includes(q.id)} onChange={e=>setQuestionSelection(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className="min-w-0 flex-1"><b>{q.subject}</b> · {q.className} · {q.chapter || 'General'}<span className="block">{q.question}</span><span className="text-xs text-muted-foreground">{q.type} · {q.difficulty} · {q.marks} marks</span></span></label>)}{!questions.length&&<p className="text-xs text-muted-foreground">No questions in this branch bank.</p>}</div>
+          </CardContent></Card>
+          <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Question paper designer</CardTitle><CardDescription>Compose a paper from selected bank questions. Answer keys are stored separately in the restricted paper draft.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className} · {e.subject}</option>)}</select><Input placeholder="Paper title" value={paperForm.title} onChange={e=>setPaperForm({...paperForm,title:e.target.value})}/><Input placeholder="Duration in minutes" type="number" min="1" value={paperForm.duration} onChange={e=>setPaperForm({...paperForm,duration:e.target.value})}/><textarea className="min-h-16 w-full rounded-lg border bg-background p-2 text-sm" value={paperForm.instructions} onChange={e=>setPaperForm({...paperForm,instructions:e.target.value})}/><p className="text-xs text-muted-foreground">{questionSelection.length} questions selected · {questions.filter(q=>questionSelection.includes(q.id)).reduce((sum,q)=>sum+Number(q.marks||0),0)} total marks</p><Button disabled={busy || !activeExam || !questionSelection.length} onClick={createQuestionPaper}>Save paper draft</Button><div className="space-y-2 border-t pt-3">{paperDrafts.map(p=><div key={p.id} className="rounded-lg border p-3 text-sm"><b>{p.title}</b><span className="block text-xs text-muted-foreground">{p.className} · {p.subject} · {p.totalMarks} marks · {p.status}</span><Button size="sm" variant="outline" className="mt-2" onClick={()=>{const w=window.open('','_blank');if(w){w.document.write('<html><body style="font-family:Arial;padding:32px"><h2>'+String(p.title).replace(/</g,'&lt;')+'</h2><p>'+String(p.instructions||'').replace(/</g,'&lt;')+'</p>'+(p.questions||[]).map((q:any)=>'<p><b>'+q.number+'. ('+q.marks+' marks)</b> '+String(q.question).replace(/</g,'&lt;')+'</p>').join('')+'</body></html>');w.document.close();w.print();}}}>Print question paper</Button></div>)}</div></CardContent></Card>
+        </div>
+      </TabsContent>
+      <TabsContent value="admit" className="space-y-4">
+        <Card className="rounded-2xl print:hidden"><CardHeader><CardTitle className="text-base">QR admit card issuance</CardTitle><CardDescription>Issue a unique verification token and QR code for every student in the selected exam roster.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className}</option>)}</select><div className="flex flex-wrap gap-2"><Button disabled={busy || !activeExam} onClick={issueAdmitCards}><QrCode className="mr-2 h-4 w-4"/>Issue QR admit cards</Button><Button variant="outline" disabled={!Object.keys(qrImages).length} onClick={()=>window.print()}><Printer className="mr-2 h-4 w-4"/>Print generated batch</Button></div><p className="text-xs text-muted-foreground">QR contains a signed-style random token and record identifiers; this screen does not claim offline authenticity verification. Server-side scan verification can be added through a secure endpoint.</p></CardContent></Card>
+        <div id="admit-card-print" className="grid gap-3 sm:grid-cols-2 print:grid-cols-2">{admitCards.filter(c=>qrImages[c.id]).map(c=><div key={c.id} className="rounded-xl border-2 border-dashed p-4 text-center text-sm print:break-after-page"><h2 className="font-black">S.G.P.C. INSTITUTION</h2><b>EXAMINATION ADMIT CARD</b><p>{c.examName} · {c.examDate}</p><p className="mt-2 text-left">Student: {c.studentName}<br/>Admission: {c.admissionNo || '—'}<br/>Class: {c.className}<br/>Roll No.: {c.rollNo || '—'}<br/>Father: {c.fatherName || '—'}</p><img src={qrImages[c.id]} alt="Admit card QR code" className="mx-auto mt-3 h-36 w-36"/><p className="break-all text-[9px] text-muted-foreground">{c.token}</p></div>)}</div>
+        {!admitCards.length&&<p className="text-sm text-muted-foreground">No admit cards issued yet for this branch.</p>}
+      </TabsContent>
+      <TabsContent value="promotion" className="space-y-4">
+        <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Student promotion workflow</CardTitle><CardDescription>Prepare a class promotion proposal. Student master records change only after authorized approval.</CardDescription></CardHeader><CardContent><form onSubmit={createPromotionBatch} className="grid gap-3 sm:grid-cols-3"><label className="text-xs font-semibold">Promote from<Input required value={promotionForm.fromClass} onChange={e=>setPromotionForm({...promotionForm,fromClass:e.target.value})} placeholder="Class 5-A"/></label><label className="text-xs font-semibold">Promote to<Input required value={promotionForm.toClass} onChange={e=>setPromotionForm({...promotionForm,toClass:e.target.value})} placeholder="Class 6-A"/></label><label className="text-xs font-semibold">Academic session<Input required value={promotionForm.academicYear} onChange={e=>setPromotionForm({...promotionForm,academicYear:e.target.value})}/></label><Button disabled={busy} type="submit" className="sm:col-span-3">Prepare promotion proposal</Button></form><div className="mt-4 space-y-2">{promotionBatches.map(b=><div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><b className="text-sm">{b.fromClass} → {b.toClass}</b><p className="text-xs text-muted-foreground">{b.academicYear} · {b.studentCount} students · {b.status}</p></div>{b.status==='pending_approval'&&canApproveResults?<Button size="sm" disabled={busy} onClick={()=>approvePromotion(b)}><ArrowUpCircle className="mr-1 h-4 w-4"/>Approve & promote</Button>:<Badge variant="secondary">{b.status}</Badge>}</div>)}</div></CardContent></Card>
+      </TabsContent>
+      <TabsContent value="history" className="space-y-4">
+        <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Student academic history</CardTitle><CardDescription>Consolidated published assessments and approved class progression for a selected student.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={selectedHistoryStudent} onChange={e=>setSelectedHistoryStudent(e.target.value)}><option value="">Select student</option>{students.map(s=><option key={s.id} value={String(s.id)}>{s.name || s.studentName} · {s.admissionNo || s.admissionNumber || ''}</option>)}</select>{selectedHistoryStudent&&<><div className="grid gap-2 sm:grid-cols-2">{resultSnapshots.filter(s=>s.branchId===branchId&&s.rows?.some(r=>r.studentId===selectedHistoryStudent)).map(s=><div key={s.id} className="rounded-lg border p-3 text-sm"><b>{s.examName}</b><p className="text-xs text-muted-foreground">{s.academicYear} · {s.className} · {s.subject}</p>{s.rows.filter(r=>r.studentId===selectedHistoryStudent).map(r=><p key={r.studentId}>{r.marks ?? '—'} marks · {r.gradeStatus}</p>)}</div>)}</div><div className="border-t pt-3"><b className="text-sm">Class progression</b>{academicHistory.filter(h=>h.studentId===selectedHistoryStudent).map(h=><p key={h.id} className="mt-2 text-sm">{h.fromClass} → {h.toClass} · {h.academicYear} · {h.eventType}</p>)}</div></>}</CardContent></Card>
+      </TabsContent>
       <TabsContent value="archive"><Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Examination archive & audit</CardTitle><CardDescription>Historical records remain searchable by session, class, subject and examination.</CardDescription></CardHeader><CardContent><div className="space-y-2">{exams.filter(e=>e.status==='published').map(e=><div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div><p className="text-sm font-bold">{e.name}</p><p className="text-xs text-muted-foreground">{e.academicYear} · {e.className} · {e.subject}</p></div><Badge>{e.status}</Badge></div>)}{!exams.some(e=>e.status==='published')&&<p className="text-sm text-muted-foreground">No published examination records yet.</p>}</div></CardContent></Card></TabsContent>
     </Tabs>
     <p className="text-xs text-muted-foreground">Branch scope: {branchId} · Examination data is stored separately from student master records and published result snapshots are retained separately from editable marks.</p>
