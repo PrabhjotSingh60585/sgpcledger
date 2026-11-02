@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: '/dashboard/',
     },
-    sitemap: 'https://sgpc-ledger.web.app/sitemap.xml',
+    sitemap: 'https://www.sgpcledger.org/sitemap.xml',
   }
 }
