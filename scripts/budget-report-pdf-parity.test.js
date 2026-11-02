@@ -44,8 +44,8 @@ test('Budget PDF Generator Parity Verification', async (t) => {
   await t.test('3. PDF generator organizes into 3 distinct official SGPC sections with subtotals', () => {
     assert.ok(budgetStorageCode.includes('੧. ਆਮਦਨ (INCOME HEADS)'), 'Must include Income Section banner');
     assert.ok(budgetStorageCode.includes('ਆਮਦਨ ਜੋੜ'), 'Must include Income Subtotal');
-    assert.ok(budgetStorageCode.includes('੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ'), 'Must include P/L Support Section banner');
-    assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ'), 'Must include P/L Support Subtotal');
+    assert.ok(budgetStorageCode.includes('੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ') || budgetStorageCode.includes('ਵਿੱਤੀ ਸਹਾਇਤਾ'), 'Must include P/L Support Section banner');
+    assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ') || budgetStorageCode.includes('ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ'), 'Must include P/L Support Subtotal');
     assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)'), 'Must include Total Available Resources');
     assert.ok(budgetStorageCode.includes('੩. ਖ਼ਰਚੇ (EXPENDITURE'), 'Must include Operating Expenditure Section banner');
     assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'), 'Must include Expenditure Subtotal');

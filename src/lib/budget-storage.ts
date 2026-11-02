@@ -549,7 +549,7 @@ export function exportBudgetToExcelFile(budget: BudgetDocument): Uint8Array {
       plSums[idx] += val;
     });
   });
-  rows.push(['', 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋ', ...plSums]);
+  rows.push(['', 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋ', ...plSums]);
   rows.push(['', 'ਸਹਾਇਤਾ ਦੇਣ ਤੋਂ ਬਾਅਦ ਘਾਟਾ', ...plSums.map(() => '-')]);
 
   const totalIncomeAndSupport = incomeSums.map((inc, i) => inc + plSums[i]);
@@ -664,7 +664,7 @@ export function parseBudgetFromExcelFile(
     if (
       secondCell.includes('ਆਮਦਨ ਜੋੜ') ||
       secondCell.includes('ਘਾਟਾ') ||
-      secondCell.includes('ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ') ||
+      secondCell.includes('ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ') ||
       secondCell.includes('ਸਹਾਇਤਾ ਦੇਣ ਤੋਂ ਬਾਅਦ') ||
       secondCell.includes('ਕੁੱਲ ਜੋੜ') ||
       secondCell.includes('ਬੱਚਤ')
@@ -757,7 +757,7 @@ export async function generateBudgetSummaryPdf(
   const useGurmukhiDigits = Boolean(options?.useGurmukhiDigits);
 
   const hasRaavi = await ensureRaaviFont(doc);
-  const fontMain = hasRaavi ? 'Raavi' : 'helvetica';
+  const fontMain = hasRaavi ? getGurmukhiFontName(doc) : 'helvetica';
 
   const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
     ? budget.historicalYearHeaders
@@ -985,7 +985,7 @@ export async function generateBudgetSummaryPdf(
   // P/L Subtotal
   bodyData.push([
     { content: '', styles: { halign: 'center' } },
-    { content: langMode === 'pa' ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ (TOTAL P/L SUPPORT)', styles: { fontStyle: 'bold' } },
+    { content: langMode === 'pa' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ (TOTAL P/L SUPPORT)', styles: { fontStyle: 'bold' } },
     fmt(plSum.y1), fmt(plSum.y2), fmt(plSum.y3), fmt(plSum.q1), fmt(plSum.q2), fmt(plSum.q3),
     fmt(plSum.q1q2q3), fmt(plSum.q4), fmt(plSum.fyTotal), fmt(plSum.approved), fmt(plSum.demand)
   ]);
@@ -1091,7 +1091,7 @@ export async function generateBudgetSummaryPdf(
           if (rowContent.includes('ਆਮਦਨ ਜੋੜ')) {
             data.cell.styles.fillColor = [241, 245, 249];
             data.cell.styles.fontStyle = 'bold';
-          } else if (rowContent.includes('ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ')) {
+          } else if (rowContent.includes('ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ')) {
             data.cell.styles.fillColor = [254, 243, 199];
             data.cell.styles.fontStyle = 'bold';
           } else if (rowContent.includes('ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)')) {

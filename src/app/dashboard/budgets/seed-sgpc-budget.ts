@@ -29,7 +29,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_01",
       "headCode": "INC-01",
-      "punjabiName": "ਸਲਾਨਾ ਫੀਸ",
+      "punjabiName": "ਸਾਲਾਨਾ ਫ਼ੀਸ",
       "englishName": "Annual Fee",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -54,7 +54,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_02",
       "headCode": "INC-02",
-      "punjabiName": "ਦਾਖਲਾ ਫੀਸ",
+      "punjabiName": "ਦਾਖ਼ਲਾ ਫ਼ੀਸ",
       "englishName": "Admission Fee",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -79,7 +79,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_03",
       "headCode": "INC-03",
-      "punjabiName": "ਟਿਉਸ਼ਨ ਫੀਸ",
+      "punjabiName": "ਟਿਊਸ਼ਨ ਫ਼ੀਸ",
       "englishName": "Tuition Fee",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -104,7 +104,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_04",
       "headCode": "INC-04",
-      "punjabiName": "ਪਿਛਲੇ ਸਾਲ ਦੀ ਬਕਾਇਆ ਫੀਸ/ਫੰਡ",
+      "punjabiName": "ਪਿਛਲੇ ਸਾਲ ਦੀ ਬਕਾਇਆ ਫ਼ੀਸ/ਫ਼ੰਡ",
       "englishName": "Previous Year Outstanding Fee/Fund",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -129,7 +129,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_05",
       "headCode": "INC-05",
-      "punjabiName": "ਦਾਨ (ਰਾਸ਼ੀ)",
+      "punjabiName": "ਦਾਨ (ਰਾਸ਼ੀ / ਨਕਦ)",
       "englishName": "Donations (Cash / Amount)",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -154,7 +154,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_06",
       "headCode": "INC-06",
-      "punjabiName": "ਦਾਨ  (ਵਸਤੂਆਂ ਦਾ ਮੁੱਲ)",
+      "punjabiName": "ਦਾਨ (ਵਸਤੂਆਂ ਦਾ ਮੁੱਲ)",
       "englishName": "Donations (In-kind Value)",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -179,7 +179,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_07",
       "headCode": "INC-07",
-      "punjabiName": "ਪ੍ਰਾਇਵੇਟ ਬੱਸ ਕਿਰਾਇਆ",
+      "punjabiName": "ਪ੍ਰਾਈਵੇਟ ਬੱਸ ਕਿਰਾਇਆ",
       "englishName": "Private Bus Fee",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -204,7 +204,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_08",
       "headCode": "INC-08",
-      "punjabiName": "ਸਟੇਸ਼ਨਰੀ ਕਾਪੀਆਂ/ਕਿਤਾਬਾਂ ਦੀ ਵਿਕਰੀ",
+      "punjabiName": "ਸਟੇਸ਼ਨਰੀ, ਕਾਪੀਆਂ ਅਤੇ ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ ਪੁਸਤਕਾਂ ਅਤੇ ਰਸਾਲੇ ਦੀ ਵਿਕਰੀ",
       "englishName": "Stationery / Books Sale",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -229,7 +229,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_inc_09",
       "headCode": "INC-09",
-      "punjabiName": "ਰੱਦੀ ਅਤੇ ਹੋਰ ਸਕ੍ਰੈਪ ਦੀ ਵਿਕਰੀ",
+      "punjabiName": "ਰੱਦੀ ਅਤੇ ਸਕਰੈਪ ਦੀ ਵਿਕਰੀ",
       "englishName": "Scrap & Waste Sale",
       "category": "income",
       "subCategory": "Institutional Revenue",
@@ -329,7 +329,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_pl_01",
       "headCode": "PL-01",
-      "punjabiName": "ਵਿੱੱਤੀ ਸਹਾਇਤਾ ਤਨਖਾਹਾਂ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਦੇ ਫੰਡਾਂ ਵਿਚੋਂ",
+      "punjabiName": "ਵਿੱਤੀ ਸਹਾਇਤਾ (ਸਟਾਫ਼ ਤਨਖ਼ਾਹਾਂ ਲਈ - ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫ਼ੰਡਾਂ ਵਿੱਚੋਂ)",
       "englishName": "Financial Assistance for Staff Salaries from SGPC Funds",
       "category": "pl_support",
       "subCategory": "SGPC Central Fund Support",
@@ -354,7 +354,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_pl_02",
       "headCode": "PL-02",
-      "punjabiName": "ਸਹਾਇਤਾ ਨਵੀਨੀਕਰਨ ਅਤੇ ਇੰਫਰਾਸਟ੍ਰੱਕਚਰ ਵਾਸਤੇ",
+      "punjabiName": "ਨਵੀਨੀਕਰਨ ਅਤੇ ਬੁਨਿਆਦੀ ਢਾਂਚੇ ਲਈ ਸਹਾਇਤਾ",
       "englishName": "Assistance for Renovation & Infrastructure",
       "category": "pl_support",
       "subCategory": "SGPC Central Fund Support",
@@ -379,7 +379,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_pl_03",
       "headCode": "PL-03",
-      "punjabiName": "ਸਹਾਇਤਾ ਇਮਾਰਤਾਂ ਦੀ ਸਾਂਭ-ਸੰਭਾਲ ਅਤੇ ਰੰਗ ਰੋਗਨ ਵਾਸਤੇ",
+      "punjabiName": "ਇਮਾਰਤਾਂ ਦੀ ਸਾਂਭ-ਸੰਭਾਲ ਅਤੇ ਰੰਗ-ਰੋਗਨ ਲਈ ਸਹਾਇਤਾ",
       "englishName": "Assistance for Building Maintenance & Painting",
       "category": "pl_support",
       "subCategory": "SGPC Central Fund Support",
@@ -404,7 +404,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_pl_04",
       "headCode": "PL-04",
-      "punjabiName": "ਸਹਾਇਤਾ ਨਵੀਆਂ ਇਮਾਰਤਾਂ ਅਤੇ ਤਰੱਕੀ ਇਮਾਰਤਾਂ",
+      "punjabiName": "ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ ਅਤੇ ਵਾਧੇ ਲਈ ਸਹਾਇਤਾ",
       "englishName": "Assistance for New Building Construction",
       "category": "pl_support",
       "subCategory": "SGPC Central Fund Support",
@@ -429,7 +429,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_01",
       "headCode": "EXP-01",
-      "punjabiName": "ਤਨਖਾਹ ਟੀਚਿੰਗ ਸਟਾਫ (ਅਨਕਵਰਡ ਸਟਾਫ)",
+      "punjabiName": "ਅਧਿਆਪਕ ਅਮਲੇ ਦੀਆਂ ਤਨਖ਼ਾਹਾਂ (ਟੀਚਿੰਗ ਸਟਾਫ਼)",
       "englishName": "Teaching Staff Salaries (Uncovered Staff)",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -454,7 +454,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_02",
       "headCode": "EXP-02",
-      "punjabiName": "ਤਨਖਾਹ ਨਾਨ-ਟੀਚਿੰਗ ਸਟਾਫ (ਅਨਕਵਰਡ ਸਟਾਫ)",
+      "punjabiName": "ਗ਼ੈਰ-ਅਧਿਆਪਕ ਅਮਲੇ ਦੀਆਂ ਤਨਖ਼ਾਹਾਂ (ਨਾਨ-ਟੀਚਿੰਗ ਸਟਾਫ਼)",
       "englishName": "Non-Teaching Staff Salaries (Uncovered Staff)",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -479,7 +479,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_03",
       "headCode": "EXP-03",
-      "punjabiName": "ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ/ਰੈਨੋਵੇਸ਼ਨ/ਹੋਸਟਲ",
+      "punjabiName": "ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ / ਨਵੀਨੀਕਰਨ / ਹੋਸਟਲ",
       "englishName": "New Building Construction / Renovation / Hostel",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -504,7 +504,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_04",
       "headCode": "EXP-04",
-      "punjabiName": "ਵੱਖ-ਵੱਖ ਲੇਬਜ਼ ਦਾ ਖਰਚਾ/ ਨਵੇਂ ਉਪਕਰਣ",
+      "punjabiName": "ਵੱਖ-ਵੱਖ ਲੈਬਾਂ ਦਾ ਖਰਚਾ/ ਨਵੇਂ ਉਪਕਰਣ",
       "englishName": "Science / Computer Labs & New Equipments",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -529,7 +529,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_05",
       "headCode": "EXP-05",
-      "punjabiName": "ਇਮਾਰਤ ਰਿਪੇਅਰ/ ਐਕਸਟੈਂਸ਼ਨ",
+      "punjabiName": "ਇਮਾਰਤ ਦੀ ਮੁਰੰਮਤ ਅਤੇ ਵਾਧਾ (ਸਿਵਲ ਕਾਰਜ)",
       "englishName": "Building Repairs & Civil Extensions",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -554,7 +554,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_06",
       "headCode": "EXP-06",
-      "punjabiName": "ਫਰਨੀਚਰ ਤੇ ਫਿਕਸਚਰ/ਪਲੇਅ ਸਟੇਸ਼ਨ/ਖਿਡੋਣੇ ਖਰਚ",
+      "punjabiName": "ਫਰਨੀਚਰ, ਫਿਕਸਚਰ ਅਤੇ ਖੇਡਾਂ ਦਾ ਸਾਮਾਨ",
       "englishName": "Furniture & Fixtures / Play Station",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -579,7 +579,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_07",
       "headCode": "EXP-07",
-      "punjabiName": "ਸਮਾਰਟ ਕਲਾਸ ਰੂਮ/ਸਮਾਰਟ ਅੇਲ.ਈ.ਡੀ. ਆਦਿ",
+      "punjabiName": "ਸਮਾਰਟ ਕਲਾਸ ਰੂਮ/ਸਮਾਰਟ ਐਲ.ਈ.ਡੀ. ਆਦਿ",
       "englishName": "Smart Classrooms / Smart LED Screens",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -604,7 +604,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_08",
       "headCode": "EXP-08",
-      "punjabiName": "ਸੰਗੀਤ ਅਤੇ ਬੈਂਡ ਸਾਜੋ ਸਾਮਾਨ ਆਦਿ",
+      "punjabiName": "ਸੰਗੀਤ ਅਤੇ ਬੈਂਡ ਸਾਜ਼ੋ-ਸਾਮਾਨ",
       "englishName": "Music & Band Instruments Equipment",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -629,7 +629,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_09",
       "headCode": "EXP-09",
-      "punjabiName": "ਬਿਜਲੀ ਉਪਕਰਣ ਖ੍ਰੀਦ",
+      "punjabiName": "ਬਿਜਲੀ ਉਪਕਰਨਾਂ ਦੀ ਖ਼ਰੀਦ",
       "englishName": "Electrical Equipment Purchase",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -654,7 +654,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_10",
       "headCode": "EXP-10",
-      "punjabiName": "ਹਾਰਡਵੇਅਰ/ ਸੈਨੀਟੇਸ਼ਨ ਖ੍ਰੀਦ",
+      "punjabiName": "ਸੈਨੀਟੇਸ਼ਨ ਅਤੇ ਹਾਰਡਵੇਅਰ ਖ਼ਰੀਦ",
       "englishName": "Sanitation & Hardware Supplies Purchase",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -679,7 +679,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_11",
       "headCode": "EXP-11",
-      "punjabiName": "ਡਿਜਿਟਲ/ ਸੀ.ਸੀ.ਟੀ.ਵੀ ਕੈਮਰੇ/ ਇਸ ਨਾਲ ਸਬੰਧਤ ਸਾਮਾਨ",
+      "punjabiName": "ਸੀ.ਸੀ.ਟੀ.ਵੀ. ਕੈਮਰੇ ਅਤੇ ਸੁਰੱਖਿਆ ਉਪਕਰਨ",
       "englishName": "Digital CCTV Surveillance Cameras & Equipment",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -704,7 +704,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_12",
       "headCode": "EXP-12",
-      "punjabiName": "ਕੰਪਿਉਟਰ ਅਤੇ ਪ੍ਰਿੰਟਰ ਆਦਿ",
+      "punjabiName": "ਕੰਪਿਊਟਰ ਅਤੇ ਪ੍ਰਿੰਟਰ ਖ਼ਰੀਦ",
       "englishName": "Computers & Printers Purchase",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -729,7 +729,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_13",
       "headCode": "EXP-13",
-      "punjabiName": "ਕੰਪਿਉਟਰ ਹਾਰਡਵੇਆਰ ਅਤੇ ਸੋਫਟਵੇਅਰ ਖ੍ਰੀਦ",
+      "punjabiName": "ਕੰਪਿਊਟਰ ਹਾਰਡਵੇਅਰ ਅਤੇ ਸਾਫ਼ਟਵੇਅਰ ਲਾਇਸੰਸ",
       "englishName": "Computer Hardware & Software License Purchase",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -754,7 +754,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_14",
       "headCode": "EXP-14",
-      "punjabiName": "ਪ੍ਰੀਖਿਆਂ ਸਾਖਾਂ ਪ੍ਰਿੰਟਿੰਗ ਸਟੇਸ਼ਨਰੀ",
+      "punjabiName": "ਪ੍ਰੀਖਿਆ ਸ਼ਾਖਾ ਪ੍ਰਿੰਟਿੰਗ ਅਤੇ ਸਟੇਸ਼ਨਰੀ",
       "englishName": "Examination Branch Printing & Stationery",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -804,7 +804,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_16",
       "headCode": "EXP-16",
-      "punjabiName": "ਪ੍ਰਾਇਵੇਟ ਬੱਸਾਂ ਦਾ ਖਰਚਾ/ਠੇਕਾ",
+      "punjabiName": "ਪ੍ਰਾਈਵੇਟ ਬੱਸਾਂ ਦਾ ਖ਼ਰਚਾ / ਠੇਕਾ",
       "englishName": "Contracted / Private Buses Expense",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -829,7 +829,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_17",
       "headCode": "EXP-17",
-      "punjabiName": "ਕਾਲਜ/ਸਕੂਲ ਬੱਸ ਦਾ ਡੀਜ਼ਲ ਖਰਚ",
+      "punjabiName": "ਸਕੂਲ ਬੱਸ ਡੀਜ਼ਲ ਖ਼ਰਚ",
       "englishName": "School / College Bus Diesel Fuel Expense",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -854,7 +854,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_18",
       "headCode": "EXP-18",
-      "punjabiName": "ਕਾਲਜ/ਸਕੂਲ ਬੱਸ/ਕਾਰ ਦੀ ਰਿਪੇਅਰ ਆਦਿ ਖਰਚ",
+      "punjabiName": "ਬੱਸਾਂ ਅਤੇ ਗੱਡੀਆਂ ਦੀ ਮੁਰੰਮਤ",
       "englishName": "Bus & Vehicle Repair & Maintenance Expense",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -879,7 +879,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_19",
       "headCode": "EXP-19",
-      "punjabiName": "ਕਾਲਜ/ਸਕੂਲ ਬੱਸ ਦਾ ਟੈਕਸ,ਬੀਮਾ,ਪਰਮਿਟ ਆਦਿ ਖਰਚ",
+      "punjabiName": "ਬੱਸ ਟੈਕਸ, ਬੀਮਾ ਅਤੇ ਰੂਟ ਪਰਮਿਟ ਖ਼ਰਚ",
       "englishName": "Bus RTO Tax, Insurance & Route Permit",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -904,7 +904,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_20",
       "headCode": "EXP-20",
-      "punjabiName": "ਬੱਸਾਂ ਦਾ ਹੋਰ ਖਰਚਾ",
+      "punjabiName": "ਟਰਾਂਸਪੋਰਟ ਫ਼ੁਟਕਲ ਖ਼ਰਚ",
       "englishName": "Transport & Fleet Miscellaneous Expense",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -929,7 +929,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_21",
       "headCode": "EXP-21",
-      "punjabiName": "ਬਿਲ ਬਿਜਲੀ",
+      "punjabiName": "ਬਿਜਲੀ ਦਾ ਬਿੱਲ",
       "englishName": "Electricity Utility Bills",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -954,7 +954,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_22",
       "headCode": "EXP-22",
-      "punjabiName": "ਬਿਲ ਪਾਣੀ, ਪਾਣੀ ਦੀਆਂ ਸਹੂਲਤਾਂ ਦਾ ਖਰਚ",
+      "punjabiName": "ਪਾਣੀ ਦਾ ਬਿੱਲ ਅਤੇ ਸਹੂਲਤਾਂ ਦਾ ਖ਼ਰਚ",
       "englishName": "Water Bills & Facility Maintenance",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -979,7 +979,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_23",
       "headCode": "EXP-23",
-      "punjabiName": "ਬਿਲ ਇੰਟਰਨੈੱਟ.ਟੈਲੀਫੋਨ",
+      "punjabiName": "ਇੰਟਰਨੈੱਟ ਅਤੇ ਟੈਲੀਫ਼ੋਨ ਬਿੱਲ",
       "englishName": "Internet, Broadband & Telephone Bills",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1004,7 +1004,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_24",
       "headCode": "EXP-24",
-      "punjabiName": "ਧਾਰਮਿਕ/ਸਲਾਨਾ ਸਮਾਗਮ",
+      "punjabiName": "ਧਾਰਮਿਕ ਅਤੇ ਸਾਲਾਨਾ ਸਮਾਗਮ",
       "englishName": "Religious & Annual Functions",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1029,7 +1029,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_25",
       "headCode": "EXP-25",
-      "punjabiName": "ਕਾਲਜ/ਸਕੂਲ ਖੇਡ ਸਮਾਗਮ",
+      "punjabiName": "ਸਾਲਾਨਾ ਖੇਡ ਸਮਾਗਮ",
       "englishName": "Sports Meet & Athletic Events",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1054,7 +1054,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_26",
       "headCode": "EXP-26",
-      "punjabiName": "ਖੇਡਾਂ ਦਾ ਸਮਾਨ ਅਤੇ ਹੋਰ ਖਰਚ",
+      "punjabiName": "ਖੇਡਾਂ ਦਾ ਸਾਮਾਨ ਅਤੇ ਖ਼ਰਚ",
       "englishName": "Sports Goods & Equipment Expenses",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1079,7 +1079,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_27",
       "headCode": "EXP-27",
-      "punjabiName": "ਸਕੂਲ ਜਾਂ ਕਾਲਜ ਦੀ ਪ੍ਰਾਈਵੇਟ ਸਕਿਉੁਰਟੀ",
+      "punjabiName": "ਸਕੂਲ ਜਾਂ ਕਾਲਜ ਦੀ ਪ੍ਰਾਈਵੇਟ ਸੁਰੱਖਿਆ (ਸਕਿਓਰਿਟੀ)",
       "englishName": "Campus Security Services (Private Guards)",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1104,7 +1104,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_28",
       "headCode": "EXP-28",
-      "punjabiName": "ਅਧਿਆਪਕ ਟਰੇਨਿੰਗ ਅਤੇ ਵੈਲਫੇਅਰ ਖਰਚ",
+      "punjabiName": "ਅਧਿਆਪਕ ਸਿਖਲਾਈ ਅਤੇ ਭਲਾਈ ਖ਼ਰਚ",
       "englishName": "Faculty Training & Staff Welfare",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1129,7 +1129,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_29",
       "headCode": "EXP-29",
-      "punjabiName": "ਰਿਜ਼ਰਵ ਫੰਡ",
+      "punjabiName": "ਰਾਖਵਾਂ ਫ਼ੰਡ (ਰਿਜ਼ਰਵ ਫ਼ੰਡ)",
       "englishName": "Statutory Reserve & Emergency Fund",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1154,7 +1154,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_30",
       "headCode": "EXP-30",
-      "punjabiName": "ਵਿਦਿਆਰਥੀਆ ਦੀ ਟ੍ਰੇਨਿੰਗ, workshop ਅਤੇ ਪਲੇਸਮੈਂਟ ਦੇ ਖਰਚੇ",
+      "punjabiName": "ਵਿਦਿਆਰਥੀਆਂ ਦੀ ਸਿਖਲਾਈ, ਵਰਕਸ਼ਾਪ ਅਤੇ ਪਲੇਸਮੈਂਟ ਖ਼ਰਚ",
       "englishName": "Student Workshops, Skill Training & Placement",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1179,7 +1179,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_31",
       "headCode": "EXP-31",
-      "punjabiName": "ਪ੍ਰਿਟਿੰਗ ਅਤੇ ਸਟੇਸ਼ਨਰੀ ਆਦਿ ਦਾ ਖਰਚ",
+      "punjabiName": "ਦਫ਼ਤਰੀ ਪ੍ਰਿੰਟਿੰਗ ਅਤੇ ਸਟੇਸ਼ਨਰੀ ਖ਼ਰਚ",
       "englishName": "General Printing & Office Stationery Expense",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1204,7 +1204,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_32",
       "headCode": "EXP-32",
-      "punjabiName": "ਗਾਰਡਨਿੰਗ ਅਤੇ ਬਾਗਬਾਨੀ ਸਾਂਭ-ਸੰਭਾਲ",
+      "punjabiName": "ਕੈਂਪਸ ਬਾਗ਼ਬਾਨੀ ਅਤੇ ਸਾਂਭ-ਸੰਭਾਲ",
       "englishName": "Campus Gardening, Landscaping & Horticulture",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1229,7 +1229,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_33",
       "headCode": "EXP-33",
-      "punjabiName": "ਬੈਂਕ ਖਰਚੇ ਆਦਿ",
+      "punjabiName": "ਬੈਂਕ ਸੇਵਾ ਚਾਰਜ ਅਤੇ ਕਮਿਸ਼ਨ",
       "englishName": "Bank Service Charges & Commission",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1254,7 +1254,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_34",
       "headCode": "EXP-34",
-      "punjabiName": "ਸਫਰ ਖਰਚ",
+      "punjabiName": "ਸਫ਼ਰ ਖ਼ਰਚਾ (ਟੀ.ਏ. / ਡੀ.ਏ.)",
       "englishName": "Official Travel & Conveyance (TA/DA)",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1279,7 +1279,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_35",
       "headCode": "EXP-35",
-      "punjabiName": "ਇੰਟਰਨਲ ਆਡਿਟ ਫੀਸ",
+      "punjabiName": "ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਫ਼ੀਸ",
       "englishName": "SGPC Internal Audit Wing Inspection Fees",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1304,7 +1304,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_36",
       "headCode": "EXP-36",
-      "punjabiName": "ਆਡਿਟ ਫੀਸ, ਐਨ.ਓ.ਸੀ. ਸਰਟੀਫਿਕੇਟ",
+      "punjabiName": "ਸਟੈਚੂਟਰੀ ਆਡਿਟ ਅਤੇ ਐਨ.ਓ.ਸੀ. ਫ਼ੀਸ",
       "englishName": "External Statutory Audit & Fire/Safety NOC Fees",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1329,7 +1329,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_37",
       "headCode": "EXP-37",
-      "punjabiName": "ਪ੍ਰੋਹਣਾਚਾਰੀ ਖਰਚ",
+      "punjabiName": "ਪ੍ਰਾਹੁਣਾਚਾਰੀ ਅਤੇ ਰਿਫਰੈਸ਼ਮੈਂਟ ਖ਼ਰਚ",
       "englishName": "Hospitality & Official Refreshment Expense",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1354,7 +1354,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_38",
       "headCode": "EXP-38",
-      "punjabiName": "ਕਲੀਨਿੰਗ (ਸਾਫ-ਸਫਾਈ) ਖਰਚ",
+      "punjabiName": "ਸਾਫ਼-ਸਫ਼ਾਈ ਅਤੇ ਸੈਨੀਟੇਸ਼ਨ ਖ਼ਰਚ",
       "englishName": "Cleaning, Sanitation & Janitorial Supplies",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1379,7 +1379,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_39",
       "headCode": "EXP-39",
-      "punjabiName": "ਮਿਊਜਿਕ ਵਿਭਾਗ",
+      "punjabiName": "ਸੰਗੀਤ ਵਿਭਾਗ ਖ਼ਰਚ",
       "englishName": "Music Department Consumables & Activities",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1404,7 +1404,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_40",
       "headCode": "EXP-40",
-      "punjabiName": "ਫਿਜਿਕਸ ਵਿਭਾਗ",
+      "punjabiName": "ਭੌਤਿਕ ਵਿਗਿਆਨ (ਫ਼ਿਜ਼ਿਕਸ) ਲੈਬ ਖ਼ਰਚ",
       "englishName": "Physics Laboratory Consumables",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1429,7 +1429,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_41",
       "headCode": "EXP-41",
-      "punjabiName": "ਮਾਣ ਭੱਤਾ",
+      "punjabiName": "ਮਾਣ-ਭੱਤਾ (ਆਨਰੇਰੀਅਮ)",
       "englishName": "Honorarium / Guest Honorarium Remuneration",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1454,7 +1454,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_42",
       "headCode": "EXP-42",
-      "punjabiName": "ਕਾਲਜ ਬਿਲਡਿੰਗ ਸੇਫਟੀ",
+      "punjabiName": "ਇਮਾਰਤੀ ਸੁਰੱਖਿਆ ਸਰਟੀਫਿਕੇਸ਼ਨ",
       "englishName": "Institutional Building Structural Safety",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1479,7 +1479,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_43",
       "headCode": "EXP-43",
-      "punjabiName": "ਵਿਸ਼ੇ ਵਾਰ ਕਿਤਾਬਾਂ",
+      "punjabiName": "ਵਿਸ਼ੇ-ਵਾਰ ਰੈਫ਼ਰੈਂਸ ਪੁਸਤਕਾਂ",
       "englishName": "Subject-wise Academic Reference Textbooks",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1504,7 +1504,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_44",
       "headCode": "EXP-44",
-      "punjabiName": "ਕਿਤਾਬਾਂ",
+      "punjabiName": "ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ ਪੁਸਤਕਾਂ ਅਤੇ ਰਸਾਲੇ",
       "englishName": "Central Library Books & Journals",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1529,7 +1529,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_45",
       "headCode": "EXP-45",
-      "punjabiName": "ਵਿਗਿਆਪਨ",
+      "punjabiName": "ਪ੍ਰੈੱਸ ਅਤੇ ਮੀਡੀਆ ਇਸ਼ਤਿਹਾਰ",
       "englishName": "Print / Media Press Advertisements",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1554,7 +1554,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_46",
       "headCode": "EXP-46",
-      "punjabiName": "ਸੋਸ਼ਲ ਮੀਡਿਆ ਆਦਿ ਵਿਗਿਆਪਨ",
+      "punjabiName": "ਸੋਸ਼ਲ ਮੀਡਿਆ ਆਦਿ ਪ੍ਰੈੱਸ ਅਤੇ ਮੀਡੀਆ ਇਸ਼ਤਿਹਾਰ",
       "englishName": "Digital & Social Media Marketing / Ads",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1579,7 +1579,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_47",
       "headCode": "EXP-47",
-      "punjabiName": "ਪ੍ਰਾਸਪੈਕਟਸ ਅਤੇ ਆਈ ਕਾਰਡ",
+      "punjabiName": "ਪ੍ਰਾਸਪੈਕਟਸ ਅਤੇ ਸਮਾਰਟ ਸ਼ਨਾਖ਼ਤੀ ਕਾਰਡ",
       "englishName": "Student Prospectus & Smart ID Cards",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1604,7 +1604,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_48",
       "headCode": "EXP-48",
-      "punjabiName": "ਲੀਜ਼ ਦੀ ਅਦਾਇਗੀ",
+      "punjabiName": "ਜ਼ਮੀਨ / ਇਮਾਰਤ ਲੀਜ਼ ਕਿਰਾਇਆ",
       "englishName": "Land / Property Lease Rent Payment",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1629,7 +1629,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_49",
       "headCode": "EXP-49",
-      "punjabiName": "ਯੂਨੀਵਰਸਿਟੀ / ਬੋਰਡ ਨਾਲ ਸਬੰਧਤ ਖਰਚੇ (ਐਫੀਲੇਸਨ ਆਦਿ)",
+      "punjabiName": "ਬੋਰਡ / ਯੂਨੀਵਰਸਿਟੀ ਮਾਨਤਾ (ਐਫੀਲੀਏਸ਼ਨ) ਫ਼ੀਸ",
       "englishName": "University Registration & Affiliation Fees",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1654,7 +1654,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_50",
       "headCode": "EXP-50",
-      "punjabiName": "ਪੰਜਾਬ ਸਕੂਲ ਸਿਖਿਆ ਬੋਰਡ ਦੀ ਫੀਸ",
+      "punjabiName": "ਪੰਜਾਬ ਸਕੂਲ ਸਿੱਖਿਆ ਬੋਰਡ (ਪੀ.ਐੱਸ.ਈ.ਬੀ.) ਫ਼ੀਸ",
       "englishName": "Punjab School Education Board (PSEB) Fees",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1679,7 +1679,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_51",
       "headCode": "EXP-51",
-      "punjabiName": "ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ ਐਜੂਕੇਸ਼ਨ ਫੰਡ",
+      "punjabiName": "ਵਿਦਿਆ ਵਿਭਾਗ (ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ) ਫ਼ੰਡ",
       "englishName": "Directorate of Education SGPC Fund Contribution",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1704,7 +1704,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_52",
       "headCode": "EXP-52",
-      "punjabiName": "ਗ੍ਰੈਚੁਇਟੀ ਫੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)",
+      "punjabiName": "ਗ੍ਰੈਚੁਟੀ ਅਤੇ ਪੈਨਸ਼ਨ ਫ਼ੰਡ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)",
       "englishName": "SGPC Gratuity & Pension Trust Contribution",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1729,7 +1729,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_53",
       "headCode": "EXP-53",
-      "punjabiName": "ਜਰਨੇਟਰ (diesel & repairs)",
+      "punjabiName": "ਜਨਰੇਟਰ (ਡੀਜ਼ਲ ਅਤੇ ਮੁਰੰਮਤ)",
       "englishName": "Diesel Generator Fuel & Maintenance",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1754,7 +1754,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_54",
       "headCode": "EXP-54",
-      "punjabiName": "ਫਰਨੀਚਰ ਰਿਪੇਅਰ",
+      "punjabiName": "ਫਰਨੀਚਰ ਮੁਰੰਮਤ ਅਤੇ ਪਾਲਿਸ਼",
       "englishName": "Furniture Repair & Polish Maintenance",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1779,7 +1779,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_55",
       "headCode": "EXP-55",
-      "punjabiName": "ਡਾਕ ਖਰਚ",
+      "punjabiName": "ਡਾਕ ਅਤੇ ਕੋਰੀਅਰ ਖ਼ਰਚ",
       "englishName": "Postal, Speed Post & Courier Charges",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1804,7 +1804,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_56",
       "headCode": "EXP-56",
-      "punjabiName": "ਪਿਛਲੇ ਸਾਲ ਦੀਆਂ ਤਨਖਾਹਾਂ ਦੀ ਅਦਾਇਗੀ",
+      "punjabiName": "ਪਿਛਲੇ ਸਾਲ ਦੇ ਬਕਾਇਆ ਤਨਖ਼ਾਹ ਏਰੀਅਰ",
       "englishName": "Previous Fiscal Year Salary Arrears",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1829,7 +1829,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_57",
       "headCode": "EXP-57",
-      "punjabiName": "ਬਿਲਡਿੰਗ ਸੇਫਟੀ ਫਾਇਰ ਸੇਫਟੀ ਉਪਕਰਨ ਅਤੇ ਫੀਸਾਂ",
+      "punjabiName": "ਇਮਾਰਤ ਅਤੇ ਅੱਗ ਬੁਝਾਊ ਸੁਰੱਖਿਆ (ਫਾਇਰ ਸੇਫ਼ਟੀ)",
       "englishName": "Building Safety & Fire Safety Equipment Certification",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1854,7 +1854,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_58",
       "headCode": "EXP-58",
-      "punjabiName": "ਮੁਢਲੀ ਡਾਕਟਰੀ ਸਹਾਇਤਾ",
+      "punjabiName": "ਮੁੱਢਲੀ ਡਾਕਟਰੀ ਸਹਾਇਤਾ (ਫ਼ਸਟ ਏਡ)",
       "englishName": "First Aid & Student Emergency Medical Dispensary",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1879,7 +1879,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_59",
       "headCode": "EXP-59",
-      "punjabiName": "ਮੁਰੰਮਤ (ਸੈਨੀਟੇਸ਼ਨ, ਹਾਰਡਵੇਅਰ ਆਦਿ)",
+      "punjabiName": "ਮੁਰੰਮਤ (ਸੈਨੀਟੇਸ਼ਨ, ਪਲੰਬਿੰਗ ਅਤੇ ਹਾਰਡਵੇਅਰ)",
       "englishName": "Sanitation, Plumbing & Hardware Maintenance",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1904,7 +1904,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_60",
       "headCode": "EXP-60",
-      "punjabiName": "ਸਮਾਰਟ ਕਲਾਸਰੂਮ/ਕੰਪਿਊਟਰ ਦੀ ਮੁਰੰਮਤ",
+      "punjabiName": "ਸਮਾਰਟ ਕਲਾਸਰੂਮ ਅਤੇ ਕੰਪਿਊਟਰ ਮੁਰੰਮਤ",
       "englishName": "Smart Classroom & Computer Hardware Maintenance",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",
@@ -1929,7 +1929,7 @@ export const SEED_SGPC_BUDGET: BudgetDocument = {
     {
       "headId": "hd_exp_61",
       "headCode": "EXP-61",
-      "punjabiName": "ਮੁਰੰਮਤ ਅਤੇ ਦੇਖ-ਰੇਖ",
+      "punjabiName": "ਆਮ ਕੈਂਪਸ ਮੁਰੰਮਤ ਅਤੇ ਦੇਖ-ਰੇਖ",
       "englishName": "General Campus Repair & Routine Maintenance",
       "category": "expense",
       "subCategory": "Institutional Operating Expense",

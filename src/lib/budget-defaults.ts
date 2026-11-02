@@ -20,7 +20,7 @@ export interface Budget {
 export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[] = [
   // --- INCOME HEADS ---
   {
-    accountName: 'ਸਲਾਨਾ ਫੀਸ (Annual Fee)',
+    accountName: 'ਸਾਲਾਨਾ ਫ਼ੀਸ (Annual Fee)',
     description: '',
     section: 'Income',
     isGroup: false,
@@ -28,7 +28,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਦਾਖਲਾ ਫੀਸ (Admission Fee)',
+    accountName: 'ਦਾਖ਼ਲਾ ਫ਼ੀਸ (Admission Fee)',
     description: '',
     section: 'Income',
     isGroup: false,
@@ -36,7 +36,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਟਿਉਸ਼ਨ ਫੀਸ (Tuition Fee)',
+    accountName: 'ਟਿਊਸ਼ਨ ਫ਼ੀਸ (Tuition Fee)',
     description: '',
     section: 'Income',
     isGroup: false,
@@ -52,7 +52,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਦਾਨ (ਰਾਸ਼ੀ) – Donations (Cash)',
+    accountName: 'ਦਾਨ (ਰਾਸ਼ੀ / ਨਕਦ) – Donations (Cash)',
     description: '',
     section: 'Income',
     isGroup: false,
@@ -68,7 +68,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਪ੍ਰਾਇਵੇਟ ਬੱਸ ਕਿਰਾਇਆ (Private Bus Rent)',
+    accountName: 'ਪ੍ਰਾਈਵੇਟ ਬੱਸ ਕਿਰਾਇਆ (Private Bus Rent)',
     description: '',
     section: 'Income',
     isGroup: false,
@@ -76,7 +76,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਸਟੇਸ਼ਨਰੀ / ਕਾਪੀਆਂ / ਕਿਤਾਬਾਂ ਦੀ ਵਿਕਰੀ (Sale of Stationery/Books)',
+    accountName: 'ਸਟੇਸ਼ਨਰੀ / ਕਾਪੀਆਂ / ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ ਪੁਸਤਕਾਂ ਅਤੇ ਰਸਾਲੇ ਦੀ ਵਿਕਰੀ (Sale of Stationery/Books)',
     description: '',
     section: 'Income',
     isGroup: false,
@@ -84,7 +84,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਰੱਦੀ ਅਤੇ ਹੋਰ ਸਕ੍ਰੈਪ ਦੀ ਵਿਕਰੀ (Scrap Sale)',
+    accountName: 'ਰੱਦੀ ਅਤੇ ਸਕਰੈਪ ਦੀ ਵਿਕਰੀ (Scrap Sale)',
     description: '',
     section: 'Income',
     isGroup: false,
@@ -416,7 +416,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਸਫਰ ਖਰਚ',
+    accountName: 'ਸਫ਼ਰ ਖ਼ਰਚਾ (ਟੀ.ਏ. / ਡੀ.ਏ.)',
     description: 'Travel expenses',
     section: 'Expense',
     isGroup: false,
@@ -424,7 +424,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਇੰਟਰਨਲ ਆਡਿਟ ਫੀਸ',
+    accountName: 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਫ਼ੀਸ',
     description: 'Internal audit fees',
     section: 'Expense',
     isGroup: false,
@@ -464,7 +464,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਫਿਜਿਕਸ ਵਿਭਾਗ',
+    accountName: 'ਭੌਤਿਕ ਵਿਗਿਆਨ (ਫ਼ਿਜ਼ਿਕਸ) ਲੈਬ ਖ਼ਰਚ',
     description: 'Physics department',
     section: 'Expense',
     isGroup: false,
@@ -472,7 +472,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਮਾਣ ਭੱਤਾ (Honorarium)',
+    accountName: 'ਮਾਣ-ਭੱਤਾ (ਆਨਰੇਰੀਅਮ) (Honorarium)',
     description: '',
     section: 'Expense',
     isGroup: false,
@@ -480,7 +480,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਕਾਲਜ ਬਿਲਡਿੰਗ ਸੇਫਟੀ',
+    accountName: 'ਇਮਾਰਤੀ ਸੁਰੱਖਿਆ ਸਰਟੀਫਿਕੇਸ਼ਨ',
     description: 'College building safety',
     section: 'Expense',
     isGroup: false,
@@ -488,7 +488,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਵਿਸ਼ੇਵਾਰ ਕਿਤਾਬਾਂ',
+    accountName: 'ਵਿਸ਼ੇਵਾਰ ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ ਪੁਸਤਕਾਂ ਅਤੇ ਰਸਾਲੇ',
     description: 'Subject-wise books',
     section: 'Expense',
     isGroup: false,
@@ -496,7 +496,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਕਿਤਾਬਾਂ',
+    accountName: 'ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ ਪੁਸਤਕਾਂ ਅਤੇ ਰਸਾਲੇ',
     description: 'Books',
     section: 'Expense',
     isGroup: false,
@@ -504,7 +504,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਵਿਗਿਆਪਨ',
+    accountName: 'ਪ੍ਰੈੱਸ ਅਤੇ ਮੀਡੀਆ ਇਸ਼ਤਿਹਾਰ',
     description: 'Advertisement',
     section: 'Expense',
     isGroup: false,
@@ -512,7 +512,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਸੋਸ਼ਲ ਮੀਡੀਆ ਵਿਗਿਆਪਨ',
+    accountName: 'ਸੋਸ਼ਲ ਮੀਡੀਆ ਪ੍ਰੈੱਸ ਅਤੇ ਮੀਡੀਆ ਇਸ਼ਤਿਹਾਰ',
     description: 'Social media advertisement',
     section: 'Expense',
     isGroup: false,
@@ -552,7 +552,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ ਐਜੂਕੇਸ਼ਨ ਫੰਡ',
+    accountName: 'ਵਿਦਿਆ ਵਿਭਾਗ (ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ) ਫ਼ੰਡ',
     description: 'Directorate of Education Fund',
     section: 'Expense',
     isGroup: false,
@@ -576,7 +576,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਫਰਨੀਚਰ ਰਿਪੇਅਰ',
+    accountName: 'ਫਰਨੀਚਰ ਮੁਰੰਮਤ ਅਤੇ ਪਾਲਿਸ਼',
     description: 'Furniture repair',
     section: 'Expense',
     isGroup: false,
@@ -584,7 +584,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਡਾਕ ਖਰਚ',
+    accountName: 'ਡਾਕ ਅਤੇ ਕੋਰੀਅਰ ਖ਼ਰਚ',
     description: 'Postal expenses',
     section: 'Expense',
     isGroup: false,
@@ -600,7 +600,7 @@ export const defaultBudgetCategories: Omit<Budget, 'id' | 'userId' | 'values'>[]
     parentId: null,
   },
   {
-    accountName: 'ਮੁਢਲੀ ਡਾਕਟਰੀ ਸਹਾਇਤਾ',
+    accountName: 'ਮੁੱਢਲੀ ਡਾਕਟਰੀ ਸਹਾਇਤਾ (ਫ਼ਸਟ ਏਡ)',
     description: 'First aid',
     section: 'Expense',
     isGroup: false,
