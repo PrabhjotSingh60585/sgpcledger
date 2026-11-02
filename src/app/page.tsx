@@ -403,7 +403,7 @@ export default function HomePage() {
               Financial Governance & Statutory Control
             </Badge>
             <Badge className="bg-blue-500/15 border-blue-500/30 text-blue-300 uppercase tracking-widest text-[10px] py-1 px-3">
-              46 Predefined SGPC Heads
+              46 Budget Heads
             </Badge>
           </div>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
@@ -419,7 +419,7 @@ export default function HomePage() {
           <Card className="rounded-3xl border-blue-500/30 bg-slate-900/60 backdrop-blur-md hover:border-blue-400/60 transition-all p-2">
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
-                <Badge variant="outline" className="border-blue-500/40 text-blue-400 font-mono text-xs">SGPC-SCH-01</Badge>
+                <Badge variant="outline" className="border-blue-500/40 text-blue-400 font-mono text-xs">SCHOOL-BUD-01</Badge>
                 <Badge className="bg-blue-500/20 text-blue-300 text-[10px]">Educational Tier</Badge>
               </div>
               <CardTitle className="text-lg font-bold text-white">ਤਨਖਾਹ ਟੀਚਿੰਗ ਸਟਾਫ (ਅਨਕਵਰਡ)</CardTitle>
@@ -427,16 +427,16 @@ export default function HomePage() {
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-400">Approved Norm:</span>
-                <span className="font-bold text-white font-mono">₹45,50,000</span>
+                <span className="text-slate-400">Approved School Allocation:</span>
+                <span className="font-bold text-white font-mono">School-approved allocation</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-400">Quarterly Limits:</span>
+                <span className="text-slate-400">Quarterly Allocation:</span>
                 <span className="text-blue-300">25% · 25% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
                 <span className="text-slate-400">Cap Enforcement:</span>
-                <span className="text-emerald-400 font-bold">Biometric Synced Payroll</span>
+                <span className="text-emerald-400 font-bold">Attendance-Linked Payroll</span>
               </div>
             </CardContent>
           </Card>
@@ -445,7 +445,7 @@ export default function HomePage() {
           <Card className="rounded-3xl border-amber-500/30 bg-slate-900/60 backdrop-blur-md hover:border-amber-400/60 transition-all p-2">
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
-                <Badge variant="outline" className="border-amber-500/40 text-amber-400 font-mono text-xs">SGPC-SCH-03</Badge>
+                <Badge variant="outline" className="border-amber-500/40 text-amber-400 font-mono text-xs">SCHOOL-BUD-03</Badge>
                 <Badge className="bg-rose-500/20 text-rose-300 text-[10px]">Hard Stop Cap (100%)</Badge>
               </div>
               <CardTitle className="text-lg font-bold text-white">ਪ੍ਰਾਇਵੇਟ ਬੱਸਾਂ ਦਾ ਖਰਚਾ / ਠੇਕਾ</CardTitle>
@@ -471,7 +471,7 @@ export default function HomePage() {
           <Card className="rounded-3xl border-emerald-500/30 bg-slate-900/60 backdrop-blur-md hover:border-emerald-400/60 transition-all p-2">
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
-                <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 font-mono text-xs">SGPC-BUD-01</Badge>
+                <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 font-mono text-xs">SCHOOL-BUD-02</Badge>
                 <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">School Operations</Badge>
               </div>
               <CardTitle className="text-lg font-bold text-white">ਸਕੂਲ ਸਰੋਤ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸਹਾਇਤਾ</CardTitle>
@@ -480,7 +480,7 @@ export default function HomePage() {
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
                 <span className="text-slate-400">Approved Norm:</span>
-                <span className="font-bold text-white font-mono">₹25,00,000</span>
+                <span className="font-bold text-white font-mono">School-approved allocation</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
                 <span className="text-slate-400">Quarterly Limits:</span>
@@ -801,7 +801,7 @@ export default function HomePage() {
                 <GraduationCap className="w-6 h-6" />
               </div>
               <Badge className="bg-violet-500/20 text-violet-300 border-violet-500/40 text-[10px]">
-                INSTITUTIONAL REVIEW
+                SCHOOL REVIEW
               </Badge>
               <h3 className="text-2xl font-black text-white">Principal Portal</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
