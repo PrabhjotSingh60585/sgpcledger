@@ -72,9 +72,7 @@ export async function POST(request: Request) {
 
       let lockedPeriods: any[] = [];
       try {
-        const periodSnap = await db.collection('accounting_periods')
-          .where('isLocked', '==', true)
-          .get();
+        const periodSnap = await transaction.get(db.collection('accounting_periods').where('isLocked', '==', true));
         lockedPeriods = periodSnap.docs
           .map(d => ({ id: d.id, ...(d.data() as any) }))
           .filter((p: any) => !p.branchId || p.branchId === 'all' || p.branchId === branchId);
