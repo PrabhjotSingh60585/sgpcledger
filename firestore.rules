@@ -1074,6 +1074,11 @@ service cloud.firestore {
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
       allow update, delete: if canManageAcademicBranch(resource.data.branchId) && resource.data.status != 'locked';
     }
+    match /examination_question_answer_keys/{id} {
+      allow read, list: if isSignedIn() && canManageExamBranch(resource.data.branchId);
+      allow create: if canManageExamBranch(request.resource.data.branchId);
+      allow update, delete: if false;
+    }
     match /examination_question_papers/{id} {
       allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
