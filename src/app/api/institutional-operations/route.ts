@@ -56,7 +56,7 @@ export async function GET(request: Request) {
   const requestedBranch = clean(searchParams.get('branchId'), 120);
   const branchId = resolveBranch(context, requestedBranch);
   if (context.isBranch && !branchId) return NextResponse.json({ success: false, error: 'Cross-branch access denied.' }, { status: 403 });
-  if (!context.isBranch && !CENTRAL_ROLES.has(String(context.profile.role || '').toLowerCase())) {
+  if (!context.isBranch && !CENTRAL_ROLES.has(context.role)) {
     return NextResponse.json({ success: false, error: 'You are not authorized to view this register.' }, { status: 403 });
   }
   const db = getAdminDb();
@@ -168,9 +168,24 @@ export async function PATCH(request: Request) {
       const existing = snap.data() as any;
       if (context.isBranch && String(existing.branchId).toLowerCase() !== branchId.toLowerCase()) return { error: 'Cross-branch access denied.', status: 403 };
       if (!context.isBranch && branchId && branchId !== 'ALL' && String(existing.branchId).toLowerCase() !== branchId.toLowerCase()) return { error: 'Branch scope mismatch.', status: 403 };
-      const update = { status, updatedAt: now, updatedByUid: context.uid, ...(reason ? { lastActionReason: reason } : {}), ...(status === 'resolved' || status === 'closed' ? { closedAt: now, closedByUid: context.uid } : {}) };
+      const previousStatus = String(existing.status || 'open');
+      const transitions: Record<string, string[]> = {
+        open: ['in_review', 'in_progress', 'rejected'],
+        in_review: ['in_progress', 'awaiting_evidence', 'resolved', 'rejected'],
+        in_progress: ['in_review', 'awaiting_evidence', 'resolved', 'rejected'],
+        awaiting_evidence: ['in_review', 'in_progress', 'resolved', 'rejected'],
+        resolved: ['closed'],
+        closed: [],
+        rejected: [],
+      };
+      const isCentral = CENTRAL_ROLES.has(context.role);
+      const reopening = ['resolved', 'closed', 'rejected'].includes(previousStatus) && ['in_review', 'in_progress'].includes(status) && isCentral && reason.length >= 8;
+      if (!(transitions[previousStatus] || []).includes(status) && !reopening) {
+        return { error: 'This status transition is not permitted. Reopening a completed record requires central authorization and an audit reason.', status: 409 };
+      }
+      const update = { status, updatedAt: now, updatedByUid: context.uid, ...(reason ? { lastActionReason: reason } : {}), ...(status === 'resolved' || status === 'closed' ? { closedAt: now, closedByUid: context.uid } : reopening ? { reopenedAt: now, reopenedByUid: context.uid } : {}) };
       tx.update(ref, update);
-      tx.create(auditRef, { action: `INSTITUTIONAL_${type.toUpperCase()}_STATUS_CHANGED`, resource: COLLECTIONS[type], resourceId: recordId, branchId: existing.branchId, actorUid: context.uid, actorRole: String(context.profile.role || ''), previousStatus: existing.status || 'open', newStatus: status, reason, createdAt: now });
+      tx.create(auditRef, { action: `INSTITUTIONAL_${type.toUpperCase()}_STATUS_CHANGED`, resource: COLLECTIONS[type], resourceId: recordId, branchId: existing.branchId, actorUid: context.uid, actorRole: context.role, previousStatus: existing.status || 'open', newStatus: status, reason, createdAt: now });
       return { record: { id: recordId, ...existing, ...update } };
     });
     if ('error' in result) return NextResponse.json({ success: false, error: result.error }, { status: result.status });
