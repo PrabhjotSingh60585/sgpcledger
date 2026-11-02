@@ -1062,6 +1062,59 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+
+    // --- Examination operations: branch-scoped question, timetable, seating and admit records ---
+    function canManageAcademicBranch(branchId) {
+      return isSignedIn() && canAccessBranch(branchId) &&
+        currentProfile().data.get('role', '') in
+        ['admin', 'branch', 'branch_manager', 'principal', 'executive', 'assistant_director'];
+    }
+    match /examination_question_bank/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if canManageAcademicBranch(resource.data.branchId) && resource.data.status != 'locked';
+    }
+    match /examination_question_papers/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update: if canManageAcademicBranch(resource.data.branchId) &&
+        resource.data.status == 'draft' && request.resource.data.status in ['draft', 'submitted', 'moderated'];
+      allow delete: if canManageAcademicBranch(resource.data.branchId) && resource.data.status == 'draft';
+    }
+    match /examination_timetable/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if canManageAcademicBranch(resource.data.branchId);
+    }
+    match /examination_rooms/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if canManageAcademicBranch(resource.data.branchId);
+    }
+    match /examination_seating_plans/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if false;
+    }
+    match /examination_admit_cards/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update: if canManageAcademicBranch(resource.data.branchId) && request.resource.data.branchId == resource.data.branchId;
+      allow delete: if false;
+    }
+    match /student_promotion_batches/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId) && request.resource.data.status == 'pending_approval';
+      allow update: if canManageAcademicBranch(resource.data.branchId) &&
+        resource.data.status == 'pending_approval' && request.resource.data.status == 'approved';
+      allow delete: if false;
+    }
+    match /student_academic_history/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if false;
+    }
+
     // --- Authoritative Shared Accounting Ledger & Posting Registry ---
     match /accounting_journal_entries/{id} {
       // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads institution-wide.
