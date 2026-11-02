@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAdminRequestContext } from '@/lib/api-auth';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +10,37 @@ const COLLECTIONS = {
 } as const;
 
 type RecordType = keyof typeof COLLECTIONS;
-const CENTRAL_ROLES = new Set(['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office', 'superadmin', 'super-admin']);
+const CENTRAL_ROLES = new Set(['admin', 'auditor', 'internal_auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office', 'developer', 'superadmin', 'super-admin']);
+const BRANCH_ROLES = new Set(['branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal']);
+type OperationsContext = { uid: string; profile: Record<string, any>; role: string; isBranch: boolean; branchId: string; authEmail: string };
+async function getOperationsContext(request: Request): Promise<OperationsContext | null> {
+  const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+  if (!token) return null;
+  const auth = getAdminAuth();
+  const db = getAdminDb();
+  if (!auth || !db) return null;
+  try {
+    const decoded = await auth.verifyIdToken(token);
+    const snap = await db.collection('users').doc(decoded.uid).get();
+    if (!snap.exists) return null;
+    const profile = snap.data() || {};
+    if (['suspended', 'deleted', 'inactive'].includes(String(profile.status || 'active').toLowerCase())) return null;
+    const role = String(profile.role || profile.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    const isCentral = CENTRAL_ROLES.has(role);
+    const isBranch = BRANCH_ROLES.has(role);
+    if (!isCentral && !isBranch) return null;
+    if (profile.twoFactorEnabled) {
+      const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decoded as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;
+    }
+    return { uid: decoded.uid, profile, role, isBranch, branchId: String(profile.branchId || profile.branchCode || '').trim(), authEmail: String(decoded.email || profile.email || '').toLowerCase() };
+  } catch { return null; }
+}
+function resolveBranch(context: OperationsContext, requested: string) {
+  if (context.isBranch) return context.branchId && (!requested || requested.toLowerCase() === context.branchId.toLowerCase()) ? context.branchId : '';
+  return requested;
+}
 const ACTIVE_STATUSES = new Set(['open', 'in_review', 'in_progress', 'awaiting_evidence', 'resolved', 'closed', 'rejected']);
 const clean = (value: unknown, max = 500) => String(value ?? '').trim().slice(0, max);
 const validDate = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')));
@@ -23,7 +52,7 @@ function resolveBranch(context: NonNullable<Awaited<ReturnType<typeof getAdminRe
 }
 
 export async function GET(request: Request) {
-  const context = await getAdminRequestContext(request);
+  const context = await getOperationsContext(request);
   if (!context) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   const { searchParams } = new URL(request.url);
   const type = clean(searchParams.get('type'), 30) as RecordType;
@@ -50,7 +79,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const context = await getAdminRequestContext(request);
+  const context = await getOperationsContext(request);
   if (!context) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   const db = getAdminDb();
   if (!db) return NextResponse.json({ success: false, error: 'Database unavailable.' }, { status: 503 });
@@ -114,7 +143,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const context = await getAdminRequestContext(request);
+  const context = await getOperationsContext(request);
   if (!context) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   const db = getAdminDb();
   if (!db) return NextResponse.json({ success: false, error: 'Database unavailable.' }, { status: 503 });
