@@ -218,6 +218,19 @@ export const CENTRAL_SLIDE_REGISTRY: SlideDefinition[] = [
     ],
   },
   {
+    id: 'institutional_operations',
+    label: 'Institutional Operations',
+    category: 'CAMPUS',
+    description: 'Student welfare, campus maintenance work orders, and institutional compliance registers',
+    primaryRoute: '/dashboard/institutional-operations',
+    defaultRoles: ['admin', 'branch'],
+    features: [
+      { id: 'student_welfare', label: 'Student Welfare & Safeguarding', description: 'Restricted student welfare, counselling and safeguarding case register', route: '/dashboard/institutional-operations?tab=welfare', supportsSubmit: true, supportsPrint: true, supportsApprove: true },
+      { id: 'facilities', label: 'Facilities & Maintenance', description: 'Campus maintenance requests, repairs and work orders', route: '/dashboard/institutional-operations?tab=facilities', supportsSubmit: true, supportsPrint: true, supportsApprove: true },
+      { id: 'compliance', label: 'Institutional Compliance', description: 'Compliance requirements, due dates, evidence and responsible owners', route: '/dashboard/institutional-operations?tab=compliance', supportsSubmit: true, supportsPrint: true, supportsApprove: true },
+    ],
+  },
+  {
     id: 'report',
     label: 'Report Centre',
     category: 'REPORTS',
