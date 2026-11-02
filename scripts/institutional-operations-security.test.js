@@ -39,7 +39,7 @@ test('create and status changes generate server-side audit records', () => {
 });
 
 test('operations UI uses authenticated API requests and exposes all three registers', () => {
-  assert.match(ui, /Authorization: 'Bearer '/);
+  assert.match(ui, /Authorization:\\s*'Bearer '/);
   assert.match(ui, /Student Welfare/);
   assert.match(ui, /Facilities & Maintenance/);
   assert.match(ui, /Compliance Register/);
