@@ -316,7 +316,98 @@ const allReports: Report[] = [
         format: "PDF / LIVE", 
         href: "/dashboard/reports/variance-forecast", 
         icon: BarChart, 
-        category: 'Audit & Inventory' 
+        category: 'Audit & Inventory'
+    },
+    // New Additions: Banking, Dak, Assets, Admissions, Concessions, & SGPC Budget
+    { 
+        title: "Bank Reconciliation Statement (BRS)", 
+        description: "Monthly bank vs ledger reconciliation matrix tracking unpresented cheques, uncleared deposits, auto-clearing and bank interest.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/brs", 
+        icon: Landmark, 
+        category: 'Advances & Finance',
+        badge: "BRS Audit"
+    },
+    { 
+        title: "Tally ERP & Ledger Sync Report", 
+        description: "Audit verification of XML exported vouchers, Tally ledger mapping status, uncommitted imports, and general ledger synchronization.", 
+        format: "PDF / XML / LIVE", 
+        href: "/dashboard/reports/tally", 
+        icon: FileSpreadsheet, 
+        category: 'Advances & Finance',
+        badge: "Tally XML"
+    },
+    { 
+        title: "SGPC Comparative Budget Proforma (੬੧ ਮੱਦਾਂ)", 
+        description: "Official 13-Column Comparative Budget Proforma covering 61 standardized SGPC income, P/L grant and expenditure heads with bilingual Gurmukhi proforma.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/budget-summary", 
+        icon: Coins, 
+        category: 'Advances & Finance',
+        badge: "SGPC Official"
+    },
+    { 
+        title: "Inward & Outward Dak Diary Register", 
+        description: "Chronological official SGPC Dak Master Diary tracking Inward Diary Nos, Outward Dispatches, Speed Post / Courier tracking, and delivery receipts.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/dispatch?tab=diary_register", 
+        icon: BookCheck, 
+        category: 'Surveys & Governance',
+        badge: "Dak Registry"
+    },
+    { 
+        title: "Permission Orders & Staff Duty Rosters", 
+        description: "Directorate sanction letters, deputation orders, staff duty allocations, compliance milestones, and verified sign-offs.", 
+        format: "PDF / LIVE", 
+        href: "/dashboard/communication?tab=permissions_duties", 
+        icon: ClipboardCheck, 
+        category: 'Surveys & Governance',
+        badge: "Duty Orders"
+    },
+    { 
+        title: "Student Admissions & Enrollment Matrix", 
+        description: "Class-wise enrollment strength, gender ratio demographics, student admission numbers, parent contact info, and registration verification.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/academics/admissions", 
+        icon: GraduationCap, 
+        category: 'Academic & Revenue',
+        badge: "Admissions"
+    },
+    { 
+        title: "Transport Route & Bus Fee Register", 
+        description: "Vehicle route manifests, stop-wise student passenger allocations, transport fee collections, bus passes, and route profitability.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/transport", 
+        icon: Building2, 
+        category: 'Academic & Revenue',
+        badge: "Transport"
+    },
+    { 
+        title: "Fee Concession & Scholarship Audit", 
+        description: "Detailed verification of SGPC Dharmi student concessions, staff child discounts, management merit waivers, and sanction authorizations.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/class-fee-summary", 
+        icon: Receipt, 
+        category: 'Academic & Revenue',
+        badge: "Fee Waiver"
+    },
+    { 
+        title: "Fixed Assets Registry & Depreciation Schedule", 
+        description: "Institutional fixed assets register with category drill-down (Land, Palki Sahib, IT, Vehicles), QR asset codes, purchase histories, and annual depreciation rates.", 
+        format: "PDF / EXCEL / QR", 
+        href: "/dashboard/inventory?tab=fixed_assets", 
+        icon: Building2, 
+        category: 'Audit & Inventory',
+        badge: "Asset Register"
+    },
+    { 
+        title: "Central Warehouse Stock Movement & GRN Ledger", 
+        description: "Consolidated inward Goods Receipt Notes (GRN) and departmental store issue log, minimum reorder thresholds, and unit valuation.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/inventory?tab=stock_movement", 
+        icon: Warehouse, 
+        category: 'Audit & Inventory',
+        badge: "GRN Ledger"
     },
 ];
 

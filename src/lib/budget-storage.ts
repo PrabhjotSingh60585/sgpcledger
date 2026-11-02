@@ -47,6 +47,10 @@ const PUNJABI_AUTO_HEAL_MAP: [RegExp | string, string][] = [
   [/ਕਰਾਇਆ/g, 'ਕਿਰਾਇਆ'],
   [/ਵਤੀ ਸਹਾਇਤਾ/g, 'ਵਿੱਤੀ ਸਹਾਇਤਾ'],
   [/ਵਿਤੀ ਸਹਾਇਤਾ/g, 'ਵਿੱਤੀ ਸਹਾਇਤਾ'],
+  [/[ਵਵੱ]ੰਡੀ ਸਹਾਇਤਾ/g, 'ਵਿੱਤੀ ਸਹਾਇਤਾ'],
+  [/[ਵਵੱ]ੱਡੀ ਸਹਾਇਤਾ/g, 'ਵਿੱਤੀ ਸਹਾਇਤਾ'],
+  [/ਯੂਨੀਫਾਰਮੋ ਕਮੇਟੀ/g, 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ'],
+  [/ਯੂਨੀਫਾਰਮੋ/g, 'ਸ਼੍ਰੋਮਣੀ'],
   [/ਇੰਫਰਾਸਟਰ[ੱਕਕ]+ਚਰ/g, 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ'],
   [/ਤਰੱਕੀ ਇਮਾਰਤਾਂ/g, 'ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ ਅਤੇ ਵਾਧੇ ਲਈ ਸਹਾਇਤਾ'],
   [/ਅੇਲ\.ਈ\.ਡੀ\./g, 'ਐਲ.ਈ.ਡੀ.'],
@@ -54,10 +58,25 @@ const PUNJABI_AUTO_HEAL_MAP: [RegExp | string, string][] = [
   [/ਸਕਿਉੁਰਟੀ/g, 'ਕੈਂਪਸ ਸੁਰੱਖਿਆ ਸੇਵਾਵਾਂ (ਸਕਿਓਰਿਟੀ ਗਾਰਡ)'],
   [/ਰਪੇਅਰ/g, 'ਰਿਪੇਅਰ'],
   [/ਰਪੋਰਟ/g, 'ਰਿਪੋਰਟ'],
+  [/ਪ੍ਰਵਾਨਗਿਤ ਬਜਟ/g, 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ'],
+  [/ਪ੍ਰਵਾਨਗਿਤ/g, 'ਪ੍ਰਵਾਨਿਤ'],
   [/ਪ੍ਰਵਾਨਤ ਬਜਟ/g, 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ'],
+  [/ਪ੍ਰਵਾਨਤ/g, 'ਪ੍ਰਵਾਨਿਤ'],
+  [/ਮੱਦ ਖਾਤਾ/g, 'ਨਾਮ ਖਾਤਾ'],
   [/ਲੇਬਜ਼/g, 'ਲੈਬਾਂ'],
+  [/ਲੈਬ-ਵੈਬ ਲੈਬਜ਼ ਦੇ ਖਰਚ/g, 'ਵੱਖ-ਵੱਖ ਲੈਬਾਂ ਦਾ ਖ਼ਰਚਾ'],
+  [/ਲੈਬ-ਵੈਬ ਲੈਬਜ਼/g, 'ਵੱਖ-ਵੱਖ ਲੈਬਾਂ'],
+  [/ਲੈਬ-ਵੈਬ/g, 'ਵੱਖ-ਵੱਖ ਲੈਬਾਂ'],
+  [/ਅਨਕਵਰਡ ਸਟਾਫ/g, 'ਅਣਕਵਰਡ ਸਟਾਫ਼'],
+  [/ਅਨਕਵਰਡ/g, 'ਅਣਕਵਰਡ'],
+  [/ਫ਼ਤਹ॥/g, 'ਫ਼ਤਹਿ॥'],
+  [/ਫਤਹ॥/g, 'ਫ਼ਤਹਿ॥'],
+  [/ਫਤਹ(?!\w)/g, 'ਫ਼ਤਹਿ'],
   [/ਸੇਵਿੰਗ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ/g, 'ਬੱਚਤ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ'],
+  [/ਸੇਵਿੰਗਜ਼ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ/g, 'ਬੱਚਤ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ'],
+  [/ਹੋਰ ਵਸੀਲੇ ਤੋਂ ਆਮਦਨ/g, 'ਹੋਰ ਵਸੀਲਿਆਂ ਤੋਂ ਆਮਦਨ'],
   [/ਫੋਟੋ ਸਟੇਟ/g, 'ਫੋਟੋਸਟੇਟ'],
+  [/ਡਾਇਰੈਕਟਰੇਟ/g, 'ਡਾਇਰੈਕਟੋਰੇਟ'],
 ];
 
 export function cleanPunjabiGurmukhiText(text: string): string {
@@ -74,9 +93,11 @@ export function normalizeBudgetDocument(budget: BudgetDocument): BudgetDocument 
 
   const masterByCode = new Map(SGPC_OFFICIAL_ACCOUNT_HEADS.map(m => [m.headCode, m]));
   const masterById = new Map(SGPC_OFFICIAL_ACCOUNT_HEADS.map(m => [m.headId, m]));
+  const masterByEng = new Map(SGPC_OFFICIAL_ACCOUNT_HEADS.map(m => [m.englishName.trim().toLowerCase(), m]));
 
   const updatedHeads = budget.heads.map(head => {
-    const master = masterByCode.get(head.headCode) || masterById.get(head.headId);
+    const engKey = head.englishName ? head.englishName.trim().toLowerCase() : '';
+    const master = masterByCode.get(head.headCode) || masterById.get(head.headId) || (engKey ? masterByEng.get(engKey) : undefined);
     let punjabiName = head.punjabiName;
     let englishName = head.englishName;
 
@@ -87,6 +108,9 @@ export function normalizeBudgetDocument(budget: BudgetDocument): BudgetDocument 
       punjabiName = cleanPunjabiGurmukhiText(punjabiName);
     }
 
+    // Apply secondary safety pass for Gurmukhi purity
+    punjabiName = cleanPunjabiGurmukhiText(punjabiName);
+
     return {
       ...head,
       punjabiName,
@@ -96,23 +120,38 @@ export function normalizeBudgetDocument(budget: BudgetDocument): BudgetDocument 
 
   return {
     ...budget,
+    budgetName: cleanPunjabiGurmukhiText(budget.budgetName || ''),
+    budgetHead: cleanPunjabiGurmukhiText(budget.budgetHead || ''),
+    institutionName: cleanPunjabiGurmukhiText(budget.institutionName || ''),
     heads: updatedHeads
   };
 }
 
 export function getLocalBudgets(): BudgetDocument[] {
-  if (typeof window === 'undefined') return [SEED_SGPC_BUDGET];
+  if (typeof window === 'undefined') return [normalizeBudgetDocument(SEED_SGPC_BUDGET)];
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.BUDGETS);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify([SEED_SGPC_BUDGET]));
-      return [SEED_SGPC_BUDGET];
+      const seeded = [normalizeBudgetDocument(SEED_SGPC_BUDGET)];
+      localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(seeded));
+      return seeded;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [SEED_SGPC_BUDGET];
+    const rawList = Array.isArray(parsed) && parsed.length > 0 ? parsed : [SEED_SGPC_BUDGET];
+    const normalizedList = rawList.map(b => normalizeBudgetDocument(b));
+
+    // Auto-heal localStorage if any Gurmukhi errors or old schema were sanitized
+    try {
+      const normalizedJson = JSON.stringify(normalizedList);
+      if (normalizedJson !== raw) {
+        localStorage.setItem(STORAGE_KEYS.BUDGETS, normalizedJson);
+      }
+    } catch {}
+
+    return normalizedList;
   } catch (e) {
     console.error('Error reading budgets from local storage', e);
-    return [SEED_SGPC_BUDGET];
+    return [normalizeBudgetDocument(SEED_SGPC_BUDGET)];
   }
 }
 
@@ -542,7 +581,7 @@ export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
   const rows: any[][] = [];
 
   // Header rows
-  rows.push(['ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥']);
+  rows.push(['ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥']);
   rows.push([`BUDGET REPORT ${budget.financialYear}`]);
   rows.push([`${budget.budgetName} — ${budget.budgetHead} [ID: ${budget.budgetId} | Ver: ${budget.version} | Status: ${budget.status}]`]);
   rows.push([
@@ -854,7 +893,7 @@ export async function generateBudgetSummaryPdf(
   doc.setFontSize(13);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    hasRaavi ? 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥' : 'IK ONKAR WAHEGURU JI KI FATEH',
+    hasRaavi ? 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥' : 'IK ONKAR WAHEGURU JI KI FATEH',
     pageWidth / 2,
     26,
     { align: 'center' }

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isValid } from 'date-fns';
 import { 
-  FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, 
+  FileText, BookCheck, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, 
   Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, 
   Loader2, RefreshCw, CheckCircle2, Building2, MailOpen, QrCode, ShieldCheck,
   Upload, Paperclip, Clock, AlertTriangle, RotateCcw, FileCheck2, UserCheck, 
@@ -36,8 +36,8 @@ import { hasPermission } from '@/lib/permission-presets';
 
 import { LetterheadManager } from './letterhead-manager';
 import { WorkflowQueue } from './workflow-queue';
-import { SurveysClient } from '../surveys/surveys-client';
-import { FeedbackGrievanceClient } from '../feedback/feedback-grievance-client';
+import { UploadReceiptDialog } from '../receipt/upload-receipt-dialog';
+import * as XLSX from 'xlsx';
 import { CreateOutwardDispatchDialog } from '@/components/communication/create-outward-dispatch-dialog';
 import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-dialog';
 import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
@@ -74,16 +74,13 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
 
   const availableTabs = React.useMemo(() => {
     return [
-      { id: 'inbox', label: 'Internal Inbox', icon: Inbox },
-      canManageDispatch && { id: 'register', label: 'Outward Dispatch', icon: Send },
-      isAdmin && { id: 'approvals', label: 'Executive Approvals', icon: CheckCircle2 },
-      { id: 'my-requests', label: 'Permissions & Duties', icon: ClipboardCheck },
-      { id: 'surveys', label: 'Surveys', icon: ClipboardList },
-      { id: 'feedback', label: 'Feedback & Grievances', icon: MessageSquare },
-      { id: 'sms', label: 'SMS & Messaging', icon: Send },
-      { id: 'letterheads', label: 'Branch Letterhead', icon: Building2 },
+      { id: 'inbox', label: 'Inward Dak (ਆਮਦ ਡਾਕ)', icon: Inbox },
+      canManageDispatch && { id: 'register', label: 'Outward Dispatch (ਜਾਵਕ ਡਾਕ)', icon: Send },
+      { id: 'diary_register', label: 'Dak Diary Register (ਸੰਯੁਕਤ ਡਾਇਰੀ)', icon: BookCheck },
+      canManageDispatch && { id: 'editor', label: 'Letter Wizard (ਪੱਤਰ ਨਿਰਮਾਤਾ)', icon: PlusCircle },
+      { id: 'letterheads', label: 'Branch Letterhead (ਲੈਟਰਹੈੱਡ)', icon: Building2 },
       { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: FileText },
-      canManageDispatch && { id: 'editor', label: 'Letter Wizard', icon: PlusCircle },
+      isAdmin && { id: 'approvals', label: 'Executive Approvals (ਪ੍ਰਵਾਨਗੀ)', icon: CheckCircle2 },
     ].filter(Boolean) as { id: string; label: string; icon: any }[];
   }, [canManageDispatch, isAdmin]);
 
@@ -146,6 +143,87 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const [printSlipOpen, setPrintSlipOpen] = React.useState(false);
   const [selectedPrintDispatch, setSelectedPrintDispatch] = React.useState<DispatchLetter | null>(null);
   const [dutyStatusFilter, setDutyStatusFilter] = React.useState<string>('ALL');
+  const [diaryTypeFilter, setDiaryTypeFilter] = React.useState<'ALL' | 'INWARD' | 'OUTWARD'>('ALL');
+  const [diaryModeFilter, setDiaryModeFilter] = React.useState<string>('ALL');
+
+  // Unified Chronological Dak Diary Register Entries (Inward + Outward)
+  const diaryEntries = React.useMemo(() => {
+    const inward = (receiptLetters || []).map(r => ({
+      id: r.id,
+      type: 'INWARD' as const,
+      entryNo: r.receiptNo || 'INW-000',
+      date: r.date || '',
+      party: r.sender || 'Unknown Sender',
+      subject: r.subject || 'Official Communication',
+      mode: 'Inward Dak / Email',
+      trackingNo: '-',
+      status: 'Received',
+      fileUrl: r.fileUrl || '',
+      fileName: r.fileName || '',
+      raw: r
+    }));
+
+    const outward = (dispatchLetters || []).map(d => ({
+      id: d.id,
+      type: 'OUTWARD' as const,
+      entryNo: d.dispatchNo || 'OUT-000',
+      date: d.date || '',
+      party: d.recipient || 'Official Recipient',
+      subject: d.subject || 'Official Dispatch',
+      mode: d.dispatchMethod || 'Post',
+      trackingNo: d.trackingNumber || '-',
+      status: d.dutyStatus || 'Dispatched',
+      fileUrl: d.originalLetterUrl || '',
+      fileName: d.originalLetterName || '',
+      raw: d
+    }));
+
+    let combined = [...inward, ...outward];
+
+    if (diaryTypeFilter !== 'ALL') {
+      combined = combined.filter(e => e.type === diaryTypeFilter);
+    }
+
+    if (diaryModeFilter !== 'ALL') {
+      combined = combined.filter(e => e.mode.toLowerCase().includes(diaryModeFilter.toLowerCase()));
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      combined = combined.filter(e => 
+        e.entryNo.toLowerCase().includes(q) ||
+        e.party.toLowerCase().includes(q) ||
+        e.subject.toLowerCase().includes(q) ||
+        e.trackingNo.toLowerCase().includes(q)
+      );
+    }
+
+    return combined.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [receiptLetters, dispatchLetters, diaryTypeFilter, diaryModeFilter, searchQuery]);
+
+  const exportDiaryToExcel = () => {
+    try {
+      const rows = diaryEntries.map((e, idx) => ({
+        'S.No': idx + 1,
+        'Type': e.type === 'INWARD' ? 'ਆਮਦ (Inward)' : 'ਜਾਵਕ (Outward)',
+        'Diary / Dispatch No': e.entryNo,
+        'Date': e.date,
+        'Sender / Recipient': e.party,
+        'Subject / Particulars': e.subject,
+        'Delivery Mode': e.mode,
+        'Tracking / Receipt No': e.trackingNo,
+        'Status': e.status
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Dak Diary Register');
+      XLSX.writeFile(wb, `SGPC_Dak_Diary_Register_${new Date().toISOString().split('T')[0]}.xlsx`);
+      toast({ title: 'Excel Export Complete', description: 'Exported official Dak Diary Register.' });
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    }
+  };
   const [dispatchMethodFilter, setDispatchMethodFilter] = React.useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('ALL');
 
@@ -548,22 +626,23 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                 </div>
             </div>
             <div className="pl-2 border-l flex items-center gap-2.5">
-                <Button
-                    size="lg"
-                    className="h-14 px-6 rounded-3xl font-black text-xs gap-2 bg-gradient-to-r from-indigo-600 via-primary to-indigo-800 text-white shadow-xl active:scale-95 transition-all"
-                    onClick={() => setCreateDispatchOpen(true)}
-                >
-                    <Upload className="h-4 w-4" />
-                    Upload Letter / Dispatch
-                </Button>
+                <UploadReceiptDialog />
                 <Button
                     variant="outline"
                     size="lg"
                     className="h-14 px-6 rounded-3xl font-black text-xs gap-2 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 shadow-md active:scale-95 transition-all"
-                    onClick={() => setActiveTab('surveys')}
+                    onClick={() => {
+                        const first = (dispatchLetters || [])[0];
+                        if (first) {
+                            setSelectedPrintDispatch(first);
+                            setPrintSlipOpen(true);
+                        } else {
+                            toast({ title: 'No dispatches recorded yet' });
+                        }
+                    }}
                 >
-                    <ClipboardList className="h-4 w-4 text-indigo-600" />
-                    Surveys &amp; Forms
+                    <Printer className="h-4 w-4 text-indigo-600" />
+                    Print Dispatch Slip
                 </Button>
                 <Button size="lg" className="h-14 px-8 rounded-3xl font-black text-base shadow-xl active:scale-95 transition-all" onClick={handleCreateNew}>
                     <PlusCircle className="mr-2 h-5 w-5" /> New Letter
@@ -1297,26 +1376,168 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
           <WorkflowQueue mode="executive_approvals" onRefreshKpis={fetchWorkflowSummary} />
         </TabsContent>
 
-        {/* My Requests & Tracking */}
-        <TabsContent value="my-requests" className="m-0 focus-visible:ring-0">
-          <WorkflowQueue mode="my_requests" onRefreshKpis={fetchWorkflowSummary} />
-        </TabsContent>
+        {/* Combined Chronological Dak Diary Register */}
+        <TabsContent value="diary_register" className="m-0 focus-visible:ring-0 space-y-4">
+          <Card className="rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
+            <CardHeader className="p-6 md:p-8 bg-slate-50 dark:bg-slate-800/50 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
+                  <BookCheck className="h-6 w-6 text-primary" />
+                  Official SGPC Dak Diary Register (ਆਮਦ ਅਤੇ ਜਾਵਕ ਡਾਇਰੀ ਰਜਿਸਟਰ)
+                </CardTitle>
+                <CardDescription className="text-xs font-medium mt-1">
+                  Chronological institutional master diary tracking all incoming correspondence and outgoing postal/courier dispatches.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-2xl border shadow-inner">
+                  <Button 
+                    size="sm" 
+                    variant={diaryTypeFilter === 'ALL' ? 'default' : 'ghost'} 
+                    className="h-8 text-xs font-bold rounded-xl"
+                    onClick={() => setDiaryTypeFilter('ALL')}
+                  >
+                    All ({diaryEntries.length})
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    variant={diaryTypeFilter === 'INWARD' ? 'default' : 'ghost'} 
+                    className="h-8 text-xs font-bold rounded-xl"
+                    onClick={() => setDiaryTypeFilter('INWARD')}
+                  >
+                    ਆਮਦ (Inward)
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    variant={diaryTypeFilter === 'OUTWARD' ? 'default' : 'ghost'} 
+                    className="h-8 text-xs font-bold rounded-xl"
+                    onClick={() => setDiaryTypeFilter('OUTWARD')}
+                  >
+                    ਜਾਵਕ (Outward)
+                  </Button>
+                </div>
 
-        {/* Surveys, feedback, grievances and messaging are grouped in Communication Centre. */}
-        <TabsContent value="surveys" className="m-0 focus-visible:ring-0">
-          <SurveysClient />
-        </TabsContent>
-        <TabsContent value="feedback" className="m-0 focus-visible:ring-0">
-          <FeedbackGrievanceClient />
-        </TabsContent>
-        <TabsContent value="sms" className="m-0 focus-visible:ring-0">
-          <Card className="rounded-3xl border shadow-sm">
-            <CardHeader>
-              <CardTitle>SMS & Messaging</CardTitle>
-              <CardDescription>Open the existing messaging workspace. Your SMS templates, recipients, broadcast permissions and delivery history remain in the existing module.</CardDescription>
+                <Select value={diaryModeFilter} onValueChange={setDiaryModeFilter}>
+                  <SelectTrigger className="w-[150px] h-9 text-xs font-bold rounded-xl">
+                    <SelectValue placeholder="Delivery Mode" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="ALL">All Delivery Modes</SelectItem>
+                    <SelectItem value="Speed Post">Speed Post</SelectItem>
+                    <SelectItem value="Registered Post">Registered Post</SelectItem>
+                    <SelectItem value="Courier">Courier</SelectItem>
+                    <SelectItem value="By Hand">By Hand / Peon</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Button size="sm" variant="outline" className="h-9 gap-1.5 text-xs font-bold rounded-xl" onClick={exportDiaryToExcel}>
+                  <Download className="h-4 w-4" />
+                  Excel Export
+                </Button>
+                <Button size="sm" variant="outline" className="h-9 gap-1.5 text-xs font-bold rounded-xl" onClick={() => window.print()}>
+                  <Printer className="h-4 w-4" />
+                  Print Proforma
+                </Button>
+              </div>
             </CardHeader>
-            <CardContent>
-              <Button asChild className="rounded-xl"><Link href="/dashboard/messaging">Open SMS & Messaging</Link></Button>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 text-[10px] uppercase font-black tracking-wider">
+                      <TableHead className="w-12 text-center">S.No</TableHead>
+                      <TableHead className="w-28 text-center">Type</TableHead>
+                      <TableHead className="min-w-[140px]">Diary / Ref No</TableHead>
+                      <TableHead className="w-28">Date</TableHead>
+                      <TableHead className="min-w-[200px]">Sender / Recipient</TableHead>
+                      <TableHead className="min-w-[260px]">Subject / Particulars</TableHead>
+                      <TableHead className="w-36">Mode / Tracking</TableHead>
+                      <TableHead className="w-28 text-center">Status</TableHead>
+                      <TableHead className="w-24 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {diaryEntries.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="h-48 text-center">
+                          <BookCheck className="h-10 w-10 text-muted-foreground/40 mx-auto mb-2" />
+                          <p className="text-sm font-bold text-muted-foreground">No Dak entries recorded in register</p>
+                          <p className="text-xs text-muted-foreground">Log incoming letters or create new outward dispatches to populate the register.</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      diaryEntries.map((e, idx) => (
+                        <TableRow key={e.id + '_' + idx} className="hover:bg-muted/30 transition-colors text-xs">
+                          <TableCell className="text-center font-mono font-bold text-muted-foreground">
+                            {idx + 1}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {e.type === 'INWARD' ? (
+                              <Badge className="bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 font-bold text-[10px]">
+                                ਆਮਦ (Inward)
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border-blue-300 font-bold text-[10px]">
+                                ਜਾਵਕ (Outward)
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-mono font-black text-primary">
+                            {e.entryNo}
+                          </TableCell>
+                          <TableCell className="font-mono text-muted-foreground">
+                            {e.date}
+                          </TableCell>
+                          <TableCell className="font-bold text-slate-900 dark:text-slate-100">
+                            {e.party}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground max-w-xs truncate" title={e.subject}>
+                            {e.subject}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-medium">{e.mode}</div>
+                            {e.trackingNo !== '-' && (
+                              <div className="text-[10px] font-mono text-muted-foreground truncate" title={e.trackingNo}>
+                                Trk: {e.trackingNo}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="outline" className="text-[10px] font-semibold">
+                              {e.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              {e.fileUrl && (
+                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" asChild>
+                                  <a href={e.fileUrl} target="_blank" rel="noopener noreferrer" title="View Scanned Document">
+                                    <Eye className="h-3.5 w-3.5 text-primary" />
+                                  </a>
+                                </Button>
+                              )}
+                              {e.type === 'OUTWARD' && (
+                                <Button 
+                                  size="sm" 
+                                  variant="ghost" 
+                                  className="h-7 w-7 p-0"
+                                  title="Print Slip"
+                                  onClick={() => {
+                                    setSelectedPrintDispatch(e.raw as DispatchLetter);
+                                    setPrintSlipOpen(true);
+                                  }}
+                                >
+                                  <Printer className="h-3.5 w-3.5 text-slate-600" />
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
