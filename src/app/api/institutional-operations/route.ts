@@ -39,7 +39,7 @@ async function getOperationsContext(request: Request): Promise<OperationsContext
 }
 const ACTIVE_STATUSES = new Set(['open', 'in_review', 'in_progress', 'awaiting_evidence', 'resolved', 'closed', 'rejected']);
 const clean = (value: unknown, max = 500) => String(value ?? '').trim().slice(0, max);
-const validDate = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')));
+const validDate = (value: string) => { if (!value) return true; if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const parsed = new Date(value + 'T00:00:00Z'); return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; };
 
 function resolveBranch(context: OperationsContext, requested: string) {
   const own = clean(context.profile.branchId || context.profile.branchCode, 120);
