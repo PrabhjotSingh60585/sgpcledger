@@ -79,7 +79,8 @@ export async function POST(request: Request) {
           .map(d => ({ id: d.id, ...(d.data() as any) }))
           .filter((p: any) => !p.branchId || p.branchId === 'all' || p.branchId === branchId);
       } catch (err) {
-        console.warn('[Accounting post] Could not query locked periods', err);
+        console.error('[Accounting post] Locked-period lookup failed; posting blocked.', err);
+        return { status: 503, payload: { success: false, error: 'Accounting period status could not be verified. Posting is blocked until the period service is available.' } };
       }
 
       const validation = validateAccountingSourceEvent(source, { lockedPeriods });
