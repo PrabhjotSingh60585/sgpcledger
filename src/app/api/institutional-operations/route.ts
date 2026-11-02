@@ -37,10 +37,6 @@ async function getOperationsContext(request: Request): Promise<OperationsContext
     return { uid: decoded.uid, profile, role, isBranch, branchId: String(profile.branchId || profile.branchCode || '').trim(), authEmail: String(decoded.email || profile.email || '').toLowerCase() };
   } catch { return null; }
 }
-function resolveBranch(context: OperationsContext, requested: string) {
-  if (context.isBranch) return context.branchId && (!requested || requested.toLowerCase() === context.branchId.toLowerCase()) ? context.branchId : '';
-  return requested;
-}
 const ACTIVE_STATUSES = new Set(['open', 'in_review', 'in_progress', 'awaiting_evidence', 'resolved', 'closed', 'rejected']);
 const clean = (value: unknown, max = 500) => String(value ?? '').trim().slice(0, max);
 const validDate = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')));
