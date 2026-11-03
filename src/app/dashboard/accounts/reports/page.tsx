@@ -29,6 +29,7 @@ import {
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
+import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
 import Link from 'next/link';
@@ -195,7 +196,7 @@ export default function AccountsReportsPage() {
           signedBalance += line.debit - line.credit;
         });
       });
-      dayBook.filter(entry => entry.sourceType !== 'bank_statement' && entry.date <= reportPeriod.endDate).forEach(entry => {
+      dayBook.filter(entry => isDayBookEntryIncludedInFinancialReports(entry) && entry.date <= reportPeriod.endDate).forEach(entry => {
         const isDebit = entry.debitAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
         const isCredit = entry.creditAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
         if (isDebit) signedBalance += entry.amount;
@@ -352,7 +353,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    dayBook.filter(entry => entry.sourceType !== 'bank_statement' && entry.date <= reportPeriod.endDate).forEach(entry => {
+    dayBook.filter(entry => isDayBookEntryIncludedInFinancialReports(entry) && entry.date <= reportPeriod.endDate).forEach(entry => {
       const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       if (!isDebit && !isCredit) return;
