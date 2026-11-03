@@ -144,7 +144,7 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
     }
 
     // Stage 1: Branch/Staff submission to Principal
-    if ((role === 'user' || role === 'branch' || role === 'staff') && (expense.status === 'Draft' || !expense.status)) {
+    if ((role === 'user' || role === 'branch' || role === 'branch_manager' || role === 'staff') && (expense.status === 'Draft' || !expense.status)) {
       return <Button size="sm" onClick={() => void handleAction('Pending', 'Submitted for Principal verification.')}>Submit to Principal</Button>;
     }
 
