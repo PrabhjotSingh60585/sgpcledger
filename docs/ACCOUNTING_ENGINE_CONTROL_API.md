@@ -101,3 +101,19 @@ Optional query parameters:
 The endpoint reads only `accounting_journal_entries` with `status: posted`, filters journal lines to the requested account, and returns page activity plus page debit/credit totals. Cursor reuse is checked against branch, date range and account scope.
 
 **Important:** page totals are not opening/closing balances or a Trial Balance. The consumer must retrieve all pages and combine them with independently verified opening balances before publishing official statements. No historic data is migrated or rewritten by this endpoint.
+
+## Tally–ERP reconciliation control API
+
+### `GET /api/accounting/tally-erp-reconciliation` and `POST /api/accounting/tally-erp-reconciliation`
+
+- Confirmed manual links are stored in the shared `tally_erp_reconciliations` collection, not browser localStorage.
+- The server creates deterministic lock records for both sides in `tally_erp_reconciliation_locks`; one Tally row and one ERP row can participate in at most one active manual link per branch.
+- Link and unlink operations require central finance authority, active account status, configured 2FA completion, and create audit evidence.
+- Branch roles can read only their own branch's links. Central finance roles can read institution-wide links or filter by branch.
+- Every financial ledger consumer receives the same server-backed mapping list through the shared reconciliation hook. The shared ledger builder applies pair-level suppression before returning income, expenditure, budget actuals, executive dashboard data or in-app ledger sync rows.
+- Exact automatic matches remain deterministic and one-to-one; manual links are explicit reviewer decisions. Neither operation edits source records or creates a journal.
+
+## Accounting read security and pagination
+
+- `GET /api/accounting/engine` and `GET /api/accounting/ledger` now enforce the user's configured recent 2FA claim before returning financial data.
+- General Ledger pagination cursors identify the last journal document scanned. A cursor is valid even when that journal contains no line for the requested account; this is required to traverse sparse accounts without skipping or blocking later matching rows.
