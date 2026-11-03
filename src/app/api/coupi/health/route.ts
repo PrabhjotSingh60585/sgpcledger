@@ -11,3 +11,11 @@ export async function GET() {
     timestamp: new Date().toISOString(),
   });
 }
+
+export async function HEAD() {
+  return new Response(null, { status: 200 });
+}
+
+export async function POST() {
+  return GET();
+}

@@ -774,13 +774,23 @@ service cloud.firestore {
     }
 
     match /dispatch_letters/{id} {
-      allow read, list: if isHeadOffice() || canReadBranch(resource.data.branchId);
+      allow read, list: if isHeadOffice() || 
+        canReadBranch(resource.data.branchId) ||
+        canReadBranch(resource.data.get('internalRecipientId', '')) ||
+        canReadBranch(resource.data.get('recipientBranchId', '')) ||
+        resource.data.get('internalRecipientId', '') == 'ALL_BRANCHES' ||
+        resource.data.get('internalRecipientId', '') == 'ALL';
       allow write: if isHeadOffice() || belongsToBranch(request.resource.data.branchId);
       allow delete: if isHeadOffice() || belongsToBranch(resource.data.branchId);
     }
 
     match /receipt_letters/{id} {
-      allow read, list: if isHeadOffice() || canReadBranch(resource.data.branchId);
+      allow read, list: if isHeadOffice() || 
+        canReadBranch(resource.data.branchId) ||
+        canReadBranch(resource.data.get('internalRecipientId', '')) ||
+        canReadBranch(resource.data.get('recipientBranchId', '')) ||
+        resource.data.get('internalRecipientId', '') == 'ALL_BRANCHES' ||
+        resource.data.get('internalRecipientId', '') == 'ALL';
       allow write: if isHeadOffice() || belongsToBranch(request.resource.data.branchId);
       allow delete: if isHeadOffice() || belongsToBranch(resource.data.branchId);
     }

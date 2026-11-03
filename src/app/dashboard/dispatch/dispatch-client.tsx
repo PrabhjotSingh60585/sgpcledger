@@ -286,21 +286,32 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
     }
   };
 
-  const myEntityId = isAdmin ? 'HEAD_OFFICE' : currentUserProfile?.branchId;
+  const isHeadOfficeUser = isAdmin || isHeadOffice || (currentUserRole as string) === 'head_office' || currentUserProfile?.role === 'head_office';
+  const myEntityId = isHeadOfficeUser ? 'HEAD_OFFICE' : (currentUserProfile?.branchId || currentUserProfile?.branchCode);
+  const myBranchName = currentUserProfile?.branchName || '';
 
   const inboxLetters = React.useMemo(() => {
-    if (!myEntityId) return [];
-    let list = (dispatchLetters || []).filter(l => l.internalRecipientId === myEntityId);
+    let list = (dispatchLetters || []).filter(l => {
+      if (isHeadOfficeUser) {
+        return l.internalRecipientId === 'HEAD_OFFICE' || l.requiresHeadOfficeAction || l.recipientOffice?.toLowerCase().includes('head office') || l.recipient?.toLowerCase().includes('secretary');
+      }
+      if (!myEntityId) return false;
+      const matchId = l.internalRecipientId === myEntityId || (l as any).recipientBranchId === myEntityId;
+      const matchCircular = l.internalRecipientId === 'ALL_BRANCHES' || l.internalRecipientId === 'ALL';
+      const matchName = myBranchName && (l.recipient?.toLowerCase().includes(myBranchName.toLowerCase()) || l.recipientOffice?.toLowerCase().includes(myBranchName.toLowerCase()));
+      return matchId || matchCircular || Boolean(matchName);
+    });
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       list = list.filter(l => 
-        l.dispatchNo.toLowerCase().includes(q) || 
+        (l.dispatchNo || '').toLowerCase().includes(q) || 
         (l.recipient || '').toLowerCase().includes(q) || 
-        (l.subject || '').toLowerCase().includes(q)
+        (l.subject || '').toLowerCase().includes(q) ||
+        (l.senderOffice || '').toLowerCase().includes(q)
       );
     }
     return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [dispatchLetters, searchQuery, myEntityId]);
+  }, [dispatchLetters, searchQuery, myEntityId, isHeadOfficeUser, myBranchName]);
 
   const todayStart = new Date().setHours(0, 0, 0, 0);
   const totalDispatches = (dispatchLetters || []).length;

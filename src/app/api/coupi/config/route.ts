@@ -35,8 +35,10 @@ export async function POST(request: Request) {
   if (!authContext) {
     return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   }
-  if (!authContext.isBranch) {
-    return NextResponse.json({ success: false, error: 'Only the assigned branch account can configure its own SGPC Gateway settings.' }, { status: 403 });
+
+  const isCentralManager = authContext.isAdmin || authContext.isSuperAdmin || authContext.isExecutive;
+  if (!isCentralManager && !authContext.isBranch) {
+    return NextResponse.json({ success: false, error: 'Only authorized branch accounts or administrators can configure SGPC Gateway settings.' }, { status: 403 });
   }
 
   try {
@@ -56,8 +58,12 @@ export async function POST(request: Request) {
 
     const requestedBranchId = String(branchId || '').trim();
     const assignedBranchId = String(authContext.profile.branchId || authContext.profile.branchCode || authContext.uid).trim();
-    if (!requestedBranchId || requestedBranchId !== assignedBranchId) {
-      return NextResponse.json({ success: false, error: 'You can configure payment settings only for your assigned branch.' }, { status: 403 });
+    
+    // For saving configs, regular branch users can only save for their own branch
+    if (action !== 'test_connection' && !isCentralManager) {
+      if (!requestedBranchId || requestedBranchId !== assignedBranchId) {
+        return NextResponse.json({ success: false, error: 'You can configure payment settings only for your assigned branch.' }, { status: 403 });
+      }
     }
 
     const db = getAdminDb();
@@ -71,8 +77,10 @@ export async function POST(request: Request) {
 
     // Action: Health Check / Test Connection
     if (action === 'test_connection') {
-      const branchConfig = existing.branches?.[requestedBranchId] || {};
-      const targetApiUrl = String(apiUrl || branchConfig.apiUrl || process.env.COUPI_API_URL || '').trim().replace(/\/+$/, '');
+      const branchConfig = requestedBranchId ? (existing.branches?.[requestedBranchId] || {}) : {};
+      const targetApiUrl = apiUrl !== undefined
+        ? String(apiUrl).trim().replace(/\/+$/, '')
+        : String(branchConfig.apiUrl || existing.apiUrl || process.env.COUPI_API_URL || '').trim().replace(/\/+$/, '');
 
       const isInternalOrSelf = (url: string) => {
         if (!url) return true;
@@ -129,7 +137,7 @@ export async function POST(request: Request) {
             ? 'SGPC Gateway API endpoint is healthy and operational.'
             : 'Gateway probe returned HTTP ' + (lastStatus || 503),
           ...(!healthy
-            ? { error: 'Gateway probe returned HTTP ' + (lastStatus || 503) + '. Clear the Gateway URL to use the Built-in SGPC Trust Bank engine.' }
+            ? { error: 'Gateway probe returned HTTP ' + (lastStatus || 503) + '. Click "Built-in Mode (Clear)" to use zero-setup SGPC Sovereign Trust Bank mode.' }
             : {})
         });
       } catch (err: any) {

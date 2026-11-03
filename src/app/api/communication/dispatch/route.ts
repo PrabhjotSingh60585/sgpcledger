@@ -79,10 +79,29 @@ export async function GET(request: Request) {
 
     let queryRef: FirebaseFirestore.Query = db.collection('dispatch_letters');
 
-    // Branch users can only query their own branch dispatches or letters addressed to them
+    // Branch users can query their own branch dispatches AND letters addressed to them
     if (!user.isAdmin && !user.isHeadOffice) {
       if (user.branchId) {
-        queryRef = queryRef.where('branchId', '==', user.branchId);
+        const [outwardSnap, inwardSnap] = await Promise.all([
+          db.collection('dispatch_letters').where('branchId', '==', user.branchId).get(),
+          db.collection('dispatch_letters').where('internalRecipientId', 'in', [user.branchId, 'ALL_BRANCHES', 'ALL']).get(),
+        ]);
+        const letterMap = new Map<string, any>();
+        outwardSnap.docs.forEach(d => letterMap.set(d.id, { id: d.id, ...d.data() }));
+        inwardSnap.docs.forEach(d => letterMap.set(d.id, { id: d.id, ...d.data() }));
+        let letters = Array.from(letterMap.values());
+        if (dutyStatus && dutyStatus !== 'ALL') letters = letters.filter(l => l.dutyStatus === dutyStatus);
+        if (status && status !== 'ALL') letters = letters.filter(l => l.status === status);
+        if (searchQuery) {
+          letters = letters.filter(l => 
+            (l.dispatchNo || '').toLowerCase().includes(searchQuery) ||
+            (l.subject || '').toLowerCase().includes(searchQuery) ||
+            (l.recipient || '').toLowerCase().includes(searchQuery) ||
+            (l.senderOffice || '').toLowerCase().includes(searchQuery)
+          );
+        }
+        letters.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+        return NextResponse.json({ success: true, count: letters.length, dispatches: letters });
       } else {
         queryRef = queryRef.where('createdBy', '==', user.uid);
       }

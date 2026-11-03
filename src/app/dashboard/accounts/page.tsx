@@ -50,6 +50,7 @@ import { CoupiBankAccountsManager, isEligibleFeeBankAccount } from '@/components
 import { FinancialManagementCentre } from '@/components/finance-centre/financial-management-centre';
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
+import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,7 +97,7 @@ export default function AccountsHubPage() {
   const [transactionModeFilter, setTransactionModeFilter] = useState<'ALL' | 'Cash' | 'Bank Transfer' | 'Cheque' | 'UPI'>('ALL');
 
   // Tally & BRS Subtab state
-  const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques'>('tally');
+  const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques' | 'reconciliation_centre'>('reconciliation_centre');
 
   // Chart of Accounts filter
   const [accountCategoryFilter, setAccountCategoryFilter] = useState<string>('ALL');
@@ -1212,6 +1213,16 @@ export default function AccountsHubPage() {
           <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
             <button
               type="button"
+              onClick={() => setReconciliationSubtab('reconciliation_centre')}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'reconciliation_centre'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              Reconciliation Centre
+            </button>
+            <button
+              type="button"
               onClick={() => setReconciliationSubtab('tally')}
               className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'tally'
                   ? 'bg-orange-500 text-white shadow-xs'
@@ -1241,6 +1252,10 @@ export default function AccountsHubPage() {
               Cheque Register
             </button>
           </div>
+
+          {reconciliationSubtab === 'reconciliation_centre' && (
+            <FinancialReconciliationCentre />
+          )}
 
           {reconciliationSubtab === 'tally' && (
             <Card className="rounded-3xl border-orange-200 bg-white shadow-sm overflow-hidden">

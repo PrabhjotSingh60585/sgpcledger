@@ -1049,11 +1049,24 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
     return null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode, currentUserRole, user]));
-  const { data: dispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => {
+  const { data: rawDispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => {
     if (!db) return null;
     if (currentUserProfile?.role === 'head_office' || ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin)) return collection(db, 'dispatch_letters');
     return branchRootId ? query(collection(db, 'dispatch_letters'), where('branchId', '==', branchRootId)) : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role]));
+  const { data: inwardDispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => {
+    if (!db || !branchRootId || currentUserProfile?.role === 'head_office' || ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin)) return null;
+    return query(collection(db, 'dispatch_letters'), where('internalRecipientId', 'in', [branchRootId, 'ALL_BRANCHES', 'ALL']));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role]));
+  const dispatchLetters = React.useMemo(() => {
+    if (currentUserProfile?.role === 'head_office' || ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin)) {
+      return rawDispatchLetters || [];
+    }
+    const merged = new Map<string, DispatchLetter>();
+    (rawDispatchLetters || []).forEach(l => merged.set(l.id, l));
+    (inwardDispatchLetters || []).forEach(l => merged.set(l.id, l));
+    return Array.from(merged.values());
+  }, [rawDispatchLetters, inwardDispatchLetters, currentUserProfile?.role, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]);
   const { data: receiptLetters } = useCollection<ReceiptLetter>(useMemoFirebase(() => {
     if (!db) return null;
     if (currentUserProfile?.role === 'head_office' || ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin)) return collection(db, 'receipt_letters');

@@ -139,6 +139,7 @@ export function CreateOutwardDispatchDialog({
   const [trackingNumber, setTrackingNumber] = React.useState('');
   const [instructions, setInstructions] = React.useState('');
   const [confidential, setConfidential] = React.useState(false);
+  const [targetBranchId, setTargetBranchId] = React.useState<string>(isHeadOffice || isAdmin ? 'ALL_BRANCHES' : 'HEAD_OFFICE');
 
   // Head Office Duty Management Fields
   const [requiresHOAction, setRequiresHOAction] = React.useState(true);
@@ -329,6 +330,9 @@ export function CreateOutwardDispatchDialog({
           recipientDesignation: recipientDesignation.trim(),
           recipientOffice: recipientOffice.trim(),
           recipientAddress: recipientAddress.trim(),
+          isInternal: targetBranchId !== 'EXTERNAL',
+          internalRecipientId: targetBranchId,
+          recipientBranchId: (targetBranchId !== 'HEAD_OFFICE' && targetBranchId !== 'ALL_BRANCHES' && targetBranchId !== 'EXTERNAL') ? targetBranchId : undefined,
           dispatchMethod,
           trackingNumber: trackingNumber.trim(),
           trackingUrl: trackingNumber.trim() ? `https://www.indiapost.gov.in/_layouts/15/dpt.ptis.ui/tools/TrackConsignment.aspx` : '',
@@ -592,6 +596,58 @@ export function CreateOutwardDispatchDialog({
               <h5 className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">
                 Recipient / Destination Office
               </h5>
+              <div>
+                <Label className="text-[11px] font-bold">Quick Target / Institutional Routing</Label>
+                <Select
+                  value={targetBranchId}
+                  onValueChange={(val) => {
+                    setTargetBranchId(val);
+                    if (val === 'ALL_BRANCHES') {
+                      setRecipient('All Affiliated SGPC Institutions & Schools');
+                      setRecipientDesignation('Principals / Branch Heads');
+                      setRecipientOffice('All SGPC Institutional Branches');
+                      setRecipientAddress('Pan-Punjab & Regional SGPC Institutions');
+                    } else if (val === 'HEAD_OFFICE') {
+                      setRecipient('Secretary Education / Head Office, SGPC');
+                      setRecipientDesignation('Secretary Education');
+                      setRecipientOffice('Education Directorate, SGPC Amritsar');
+                      setRecipientAddress('Teja Singh Samundri Hall, Sri Amritsar - 143001');
+                    } else if (val === 'EXTERNAL') {
+                      setRecipient('');
+                      setRecipientOffice('');
+                      setRecipientAddress('');
+                    } else {
+                      const branch = branches?.find(b => b.id === val);
+                      if (branch) {
+                        setRecipient(branch.name || '');
+                        setRecipientDesignation('Principal / Head of Institution');
+                        setRecipientOffice(branch.name || '');
+                        setRecipientAddress((branch as any).address || branch.city || 'Punjab');
+                      }
+                    }
+                  }}
+                >
+                  <SelectTrigger className="mt-1 text-xs rounded-xl bg-white dark:bg-slate-800">
+                    <SelectValue placeholder="Select destination..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-60">
+                    <SelectItem value="HEAD_OFFICE" className="text-xs font-bold text-indigo-700">
+                      🏛️ Head Office / Secretary Education (Amritsar)
+                    </SelectItem>
+                    <SelectItem value="ALL_BRANCHES" className="text-xs font-bold text-emerald-700">
+                      🌐 All Branches / General Circular (Direct Delivery)
+                    </SelectItem>
+                    <SelectItem value="EXTERNAL" className="text-xs text-muted-foreground">
+                      ✉️ External Party / Vendor / Govt Department
+                    </SelectItem>
+                    {branches?.map((b) => (
+                      <SelectItem key={b.id} value={b.id} className="text-xs">
+                        🏫 {b.name} ({b.code || b.id})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div>
                 <Label className="text-[11px] font-bold">
                   Recipient Name / Authority <span className="text-destructive">*</span>
