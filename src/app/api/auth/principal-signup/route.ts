@@ -34,6 +34,21 @@ export async function POST(req: Request) {
     }
     if (email !== lower(invite.principalEmail)) return NextResponse.json({ success: false, error: 'The email must exactly match the Principal email registered by the Branch.' }, { status: 403 });
 
+    const branchProfileSnap = await db.collection('users').doc(clean(invite.branchUid)).get();
+    if (!branchProfileSnap.exists) return NextResponse.json({ success: false, error: 'The issuing Branch account is no longer available.' }, { status: 409 });
+    const branchProfile = branchProfileSnap.data() || {};
+    if (branchProfile.status === 'suspended' || branchProfile.status === 'deleted' ||
+        lower(branchProfile.principalEmail) !== email ||
+        clean(branchProfile.principalEmployeeId) !== clean(invite.employeeId)) {
+      return NextResponse.json({ success: false, error: 'The Branch Principal assignment has changed or is no longer active. Request a fresh access code.' }, { status: 409 });
+    }
+    if (clean(branchProfile.principalUserId)) {
+      const existingPrincipal = await db.collection('users').doc(clean(branchProfile.principalUserId)).get();
+      if (existingPrincipal.exists && existingPrincipal.data()?.role === 'principal' && existingPrincipal.data()?.status !== 'suspended' && existingPrincipal.data()?.status !== 'deleted') {
+        return NextResponse.json({ success: false, error: 'An active Principal Portal account is already assigned to this branch.' }, { status: 409 });
+      }
+    }
+
     const employeeRef = db.collection('employees').doc(clean(invite.employeeDocId));
     const employeeSnap = await employeeRef.get();
     if (!employeeSnap.exists) return NextResponse.json({ success: false, error: 'The linked Staff Master record no longer exists.' }, { status: 409 });
