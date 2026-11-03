@@ -195,7 +195,7 @@ export default function AccountsReportsPage() {
           signedBalance += line.debit - line.credit;
         });
       });
-      dayBook.filter(entry => entry.date <= reportPeriod.endDate).forEach(entry => {
+      dayBook.filter(entry => entry.sourceType !== 'bank_statement' && entry.date <= reportPeriod.endDate).forEach(entry => {
         const isDebit = entry.debitAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
         const isCredit = entry.creditAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
         if (isDebit) signedBalance += entry.amount;
@@ -352,7 +352,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    dayBook.filter(entry => entry.date <= reportPeriod.endDate).forEach(entry => {
+    dayBook.filter(entry => entry.sourceType !== 'bank_statement' && entry.date <= reportPeriod.endDate).forEach(entry => {
       const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       if (!isDebit && !isCredit) return;
