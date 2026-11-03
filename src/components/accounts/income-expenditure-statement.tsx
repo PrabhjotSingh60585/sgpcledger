@@ -119,6 +119,7 @@ export function IncomeExpenditureStatement() {
       parties,
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
+      includeReconciledPairs: true,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
   }, [
