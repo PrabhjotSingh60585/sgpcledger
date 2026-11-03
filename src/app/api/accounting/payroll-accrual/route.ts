@@ -20,6 +20,9 @@ export async function POST(request: Request) {
     return jsonError('Complete two-factor verification before creating payroll accounting entries.', 403);
   }
   const role = String(principal.role || '').toLowerCase();
+  if (String(principal.profile?.status || 'active').toLowerCase() !== 'active') {
+    return jsonError('Your account is not active.', 403);
+  }
   if (principal.isSuperAdmin || (!CENTRAL_ROLES.includes(role) && !BRANCH_ROLES.includes(role))) {
     return jsonError('You do not have permission to create payroll accounting entries.', 403);
   }
