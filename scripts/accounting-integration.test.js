@@ -301,6 +301,30 @@ test('daily closing reopening validation requires authorized role and audit just
 
 
 
+test('Tally and ERP reconciliation suppresses the ERP mirror using automatic and confirmed one-to-one links', () => {
+  const { getSuppressedErpTransactionIds } = loadTypeScriptModule('src/lib/tally-erp-bridge.ts');
+  const tally = {
+    id: 'tally-row-1', source: 'day_book', accountingSource: 'TALLY',
+    branchId: 'branch-1', type: 'expenditure', date: '2026-10-01',
+    amount: 1250, referenceNo: 'INV-100', voucherNumber: 'INV-100',
+  };
+  const exactErp = {
+    id: 'expense-row-1', source: 'expense', branchId: 'branch-1',
+    type: 'expenditure', date: '2026-10-01', amount: 1250, referenceNo: 'INV-100',
+  };
+  const manuallyLinkedErp = {
+    id: 'expense-row-2', source: 'expense', branchId: 'branch-1',
+    type: 'expenditure', date: '2026-10-03', amount: 1300, referenceNo: 'INV-101',
+  };
+  const automaticIds = getSuppressedErpTransactionIds([tally, exactErp], []);
+  assert.equal(automaticIds.has('expense-row-1'), true);
+  const manualIds = getSuppressedErpTransactionIds([tally, manuallyLinkedErp], [{
+    id: 'mapping-1', branchId: 'branch-1', tallyTransactionId: 'tally-row-1',
+    erpTransactionId: 'expense-row-2', mappedAt: '2026-10-04T10:00:00.000Z',
+  }]);
+  assert.equal(manualIds.has('expense-row-2'), true);
+});
+
 test('financial statements exclude BRS evidence and unposted manual day-book rows', () => {
   const { isDayBookEntryIncludedInFinancialReports } = loadTypeScriptModule('src/lib/day-book-report-eligibility.ts');
   assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'brs-row-1', sourceType: 'bank_statement' }), false);
