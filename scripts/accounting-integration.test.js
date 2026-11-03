@@ -27,18 +27,21 @@ const {
   canPostAccountingEvent,
 } = loadTypeScriptModule('src/lib/accounting-integration.ts');
 
-const balancedEvent = (overrides = {}) => ({
-  sourceModule: 'fee_collection',
-  sourceRecordId: 'receipt-1',
-  branchId: 'branch-1',
-  accountingDate: '2026-10-26',
-  status: 'ready_to_post',
-  lines: [
-    { accountId: 'bank-clearing', debit: 100, credit: 0 },
-    { accountId: 'fee-income', debit: 0, credit: 100 },
-  ],
-  ...overrides,
-});
+const balancedEvent = (overrides = {}) => {
+  const amount = Number(overrides.amount ?? 100);
+  return {
+    sourceModule: 'fee_collection',
+    sourceRecordId: 'receipt-1',
+    branchId: 'branch-1',
+    accountingDate: '2026-10-26',
+    status: 'ready_to_post',
+    lines: [
+      { accountId: 'bank-clearing', debit: amount, credit: 0 },
+      { accountId: 'fee-income', debit: 0, credit: amount },
+    ],
+    ...overrides,
+  };
+};
 
 test('accepts a balanced journal with explicit accounts', () => {
   assert.deepEqual(validateAccountingSourceEvent(balancedEvent()), {
@@ -280,3 +283,52 @@ test('daily closing reopening validation requires authorized role and audit just
   assert.equal(validateReopenAttempt({ role: 'auditor', reason: 'Audit discrepancy reconciliation' }).ok, true);
 });
 
+
+
+test('original financial plan source modules are accepted by the common posting validator', () => {
+  const modules = [
+    'fee_collection', 'other_income', 'grant_receipt', 'expense_booking',
+    'vendor_bill', 'bill_payment', 'payroll_accrual', 'payroll_disbursement',
+    'advance_disbursement', 'advance_recovery', 'purchase_payment',
+    'inventory_asset_recognition', 'bank_transfer', 'bank_charge',
+    'bank_adjustment', 'tally_import', 'manual_journal',
+  ];
+  for (const sourceModule of modules) {
+    const result = validateAccountingSourceEvent(balancedEvent({ sourceModule }));
+    assert.equal(result.ok, true, sourceModule);
+  }
+});
+
+test('purchase commitments and purchase orders are not posted as actual ledger expenses', () => {
+  const result = validateAccountingSourceEvent(balancedEvent({ sourceModule: 'purchase_commitment' }));
+  assert.equal(result.ok, false);
+  assert.match(result.error, /unsupported accounting source module/i);
+});
+
+test('rejects source event amount that does not agree with balanced journal totals', () => {
+  const result = validateAccountingSourceEvent(balancedEvent({ amount: 150 }));
+  assert.equal(result.ok, false);
+  assert.match(result.error, /does not match the source event amount/i);
+});
+
+test('vendor bill at the approval threshold requires the same server-enforced approval chain', () => {
+  const result = validateAccountingSourceEvent(balancedEvent({
+    sourceModule: 'vendor_bill',
+    amount: 5000,
+    completedApprovals: ['principal', 'admin'],
+  }));
+  assert.equal(result.ok, false);
+  assert.match(result.error, /secretary_education/i);
+});
+
+test('rejects journals with excessive line counts and invalid currency codes', () => {
+  const tooManyLines = Array.from({ length: 201 }, (_, index) => ({
+    accountId: `account-${index}`,
+    debit: index === 0 ? 100 : 0,
+    credit: index === 200 ? 100 : 0,
+  }));
+  assert.equal(validateAccountingSourceEvent(balancedEvent({ lines: tooManyLines })).ok, false);
+  const invalidCurrency = validateAccountingSourceEvent(balancedEvent({ currency: 'rupees' }));
+  assert.equal(invalidCurrency.ok, false);
+  assert.match(invalidCurrency.error, /currency/i);
+});
