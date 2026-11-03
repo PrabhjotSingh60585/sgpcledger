@@ -472,7 +472,7 @@ export function BRSClient() {
         : query(collection(firestore, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
 
       const unsub = onSnapshot(q, (snapshot) => {
-        const mapped: JournalVoucher[] = snapshot.docs.map((docSnap) => {
+        const mapped: JournalVoucher[] = snapshot.docs.filter((docSnap) => docSnap.data()?.status === 'posted').map((docSnap) => {
           const data = docSnap.data() as any;
           return {
             id: docSnap.id,
