@@ -6,13 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FinancialTransaction } from '@/lib/financial-integration';
+import type { FinancialTransaction } from '@/lib/financial-integration';
 import {
   getAutomaticTallyErpMatches,
   getActiveTallyErpMappings,
   getStoredTallyErpMappings,
   saveStoredTallyErpMappings,
-  TallyErpMapping,
+  type TallyErpMapping,
 } from '@/lib/tally-erp-bridge';
 import { ArrowLeftRight, CheckCircle2, Link2, Search, Unlink } from 'lucide-react';
 
