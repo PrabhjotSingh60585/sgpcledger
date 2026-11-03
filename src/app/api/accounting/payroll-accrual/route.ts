@@ -61,9 +61,7 @@ export async function POST(request: Request) {
         continue;
       }
 
-      const mappingSnapshot = await db.collection('accounting_posting_mappings').doc(branchId).get();
-      const mapping = mappingSnapshot.exists ? mappingSnapshot.data() || {} : {};
-      const built = buildApprovedSalaryAccrual({ ...salary, id: salaryId, branchId }, mapping);
+      const mappingRef = db.collection('accounting_posting_mappings').doc(branchId);
       const eventId = `payroll_accrual_${createHash('sha256').update(salaryId).digest('hex').slice(0, 40)}`;
       const eventRef = db.collection('accounting_source_events').doc(eventId);
       const journalRef = db.collection('accounting_journal_entries').doc(eventId);
@@ -72,12 +70,22 @@ export async function POST(request: Request) {
       const now = new Date().toISOString();
 
       const result = await db.runTransaction(async (tx: any) => {
-        const [existingJournal, existingEvent, lockedPeriods] = await Promise.all([
+        const [freshSalarySnapshot, mappingSnapshot, existingJournal, existingEvent, lockedPeriods] = await Promise.all([
+          tx.get(salaryRef),
+          tx.get(mappingRef),
           tx.get(journalRef),
           tx.get(eventRef),
           tx.get(db.collection('accounting_periods').where('isLocked', '==', true)),
         ]);
         if (existingJournal.exists) return { status: 'already_posted' };
+        if (!freshSalarySnapshot.exists) return { status: 'not_found', reason: 'Salary record no longer exists.' };
+        const freshSalary = freshSalarySnapshot.data() || {};
+        if (String(freshSalary.status || '').toLowerCase() !== 'approved' ||
+            String(freshSalary.branchId || '') !== branchId) {
+          return { status: 'not_approved', reason: 'Salary approval or branch changed during accounting sync.' };
+        }
+        const mapping = mappingSnapshot.exists ? mappingSnapshot.data() || {} : {};
+        const built = buildApprovedSalaryAccrual({ ...freshSalary, id: salaryId, branchId }, mapping);
         const event = {
           eventId,
           sourceModule: 'payroll_accrual',
