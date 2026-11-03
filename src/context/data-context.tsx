@@ -2169,9 +2169,32 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
   const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
   const deleteSalary = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salaries', id)); }, [db]);
+  const syncApprovedSalaryAccrual = React.useCallback(async (salaryIds: string[]) => {
+    if (!user || !salaryIds.length) return;
+    try {
+      const token = await user.getIdToken(true);
+      const response = await fetch('/api/accounting/payroll-accrual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ salaryIds }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Payroll accrual sync failed.');
+      const awaiting = Number(result.awaitingMapping || 0);
+      if (awaiting > 0) {
+        console.warn(`[Payroll accounting] ${awaiting} approved salary record(s) are awaiting explicit account mappings.`);
+      }
+    } catch (error) {
+      // Salary approval is an HR workflow and must not be rolled back by a
+      // temporary accounting sync outage. The deterministic API is safe to retry.
+      console.error('[Payroll accounting] Could not sync approved salary accruals:', error);
+    }
+  }, [user]);
+
   const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => {
     if (!db) return;
     await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
+    if (s === 'approved') await syncApprovedSalaryAccrual([id]);
     if (s === 'approved' && salaries && employees) {
       const sal = salaries.find(item => item.id === id);
       if (sal) {
@@ -2192,7 +2215,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         }
       }
     }
-  }, [db, salaries, employees]);
+  }, [db, salaries, employees, syncApprovedSalaryAccrual]);
   const lockSalary = React.useCallback(async (id: string) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: true }); }, [db]);
   const approveAllSalaries = React.useCallback(async () => {
     if (db && salaries) {
@@ -2231,8 +2254,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         }
       }
       await batch.commit();
+      if (submitted.length) await syncApprovedSalaryAccrual(submitted.map(s => s.id));
     }
-  }, [db, salaries, employees]);
+  }, [db, salaries, employees, syncApprovedSalaryAccrual]);
   const submitAllDraftsForApproval = React.useCallback(async () => {
     if (db && salaries && user) {
       const batch = writeBatch(db);
