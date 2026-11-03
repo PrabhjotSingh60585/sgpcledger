@@ -12,7 +12,21 @@ export function isDayBookEntryIncludedInFinancialReports(entry: {
   status?: string;
 }): boolean {
   if (String(entry.id || '').startsWith('tdb-')) return true;
-  if (String(entry.sourceType || '').toLowerCase() !== 'manual') return false;
+  const sourceType = String(entry.sourceType || '').trim().toLowerCase();
+  const particulars = String((entry as any).particulars || '').trim().toLowerCase();
+  const voucherNumber = String((entry as any).voucherNumber || (entry as any).voucherNo || '').trim().toLowerCase();
+  const reference = String((entry as any).chequeOrRefNo || '').trim().toLowerCase();
+
+  // Older BRS imports were saved as sourceType="manual" before the explicit
+  // bank_statement marker existed. Their stable AI Accounts narration/voucher
+  // prefix is the migration-safe fingerprint; keep them out of posted totals.
+  const legacyBankEvidence =
+    particulars.startsWith('[ai accounts]') ||
+    voucherNumber.startsWith('ai-') ||
+    reference.startsWith('ai-bank:');
+  if (sourceType === 'bank_statement' || legacyBankEvidence) return false;
+  if (sourceType !== 'manual') return false;
+
   const postingState = String(entry.postingStatus || entry.journalStatus || entry.status || '').trim().toLowerCase();
   return postingState === 'posted' || postingState === 'finalized';
 }
