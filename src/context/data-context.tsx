@@ -6,7 +6,7 @@ import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId } from 'firebase/firestore';
+import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId, arrayUnion } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -205,7 +205,7 @@ interface DataContextType {
   updateAdvance: (advanceId: string, userId: string, updates: Partial<Advance>) => Promise<void>;
   addExpense: (expenseData: Omit<Expense, 'id' | 'userId' | 'status' | 'adjustments' | 'createdBy' | 'branchId'>, party: Party | null) => Promise<void>;
   updateExpense: (expenseId: string, userId: string, updates: Partial<Expense>) => Promise<void>;
-  updateExpenseStatus: (expenseId: string, userId: string, status: Expense['status']) => Promise<void>;
+  updateExpenseStatus: (expenseId: string, userId: string, status: Expense['status'], remarks?: string) => Promise<void>;
   deleteExpense: (expenseId: string, userId: string) => void;
   clearAllUtilizedAmounts: () => Promise<void>;
   getEntityName: (partyId: string) => string;
@@ -2077,7 +2077,24 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const addExpense = React.useCallback(async (ed: any, p: Party | null) => { if (!user || !db || !branchRootId) return; await runTransaction(db, async (t) => { const eid = uuidv4(); const eRef = doc(db, 'users', branchRootId, 'expenses', eid); const isF = new Date(ed.date) >= FISCAL_2026_START; let bIds: string[] = []; if (ed.billIds) { for (const b of ed.billIds) { const bid = uuidv4(); t.set(doc(db, 'users', branchRootId, 'bills', bid), { id: bid, expenseId: eid, userId: user.uid, branchId: branchRootId, url: b.dataUrl, fileType: b.fileType, uploadDate: new Date().toISOString(), uploadedBy: user.uid, status: b.status || 'Pending' }); bIds.push(bid); } } if (p && isF) t.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: (p.utilizedAmount || 0) + ed.amount }); t.set(eRef, { ...ed, id: eid, userId: user.uid, branchId: branchRootId, billIds: bIds, adjustments: [], status: 'Approved', createdBy: user.uid }); }); }, [user, db, branchRootId, FISCAL_2026_START]);
   const updateExpense = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'expenses', id), u); }, [db, branchRootId]);
-  const updateExpenseStatus = React.useCallback(async (id: string, uid: string, s: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'expenses', id), { status: s }); }, [db, branchRootId]);
+  const updateExpenseStatus = React.useCallback(async (id: string, uid: string, s: Expense['status'], remarks?: string) => {
+    if (!branchRootId || !db || !user) return;
+    const expenseRef = doc(db, 'users', branchRootId, 'expenses', id);
+    const existing = await getDoc(expenseRef);
+    const previousStatus = existing.exists() ? String(existing.data()?.status || '') : '';
+    await updateDoc(expenseRef, {
+      status: s,
+      approvalHistory: arrayUnion({
+        fromStatus: previousStatus,
+        toStatus: s,
+        actorUid: user.uid,
+        actorRole: String(currentUserProfile?.role || currentUserRole || 'user').toLowerCase(),
+        actorName: currentUserProfile?.name || user.displayName || user.email || 'Authorized user',
+        remarks: String(remarks || '').slice(0, 500),
+        createdAt: new Date().toISOString(),
+      }),
+    });
+  }, [db, branchRootId, user, currentUserProfile, currentUserRole]);
   const deleteExpense = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); }, [db, branchRootId]);
   const clearAllUtilizedAmounts = React.useCallback(async () => { if (db && branchRootId && parties) { const batch = writeBatch(db); parties.forEach(p => batch.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: 0 })); await batch.commit(); } }, [db, branchRootId, parties]);
 
