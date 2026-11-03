@@ -429,11 +429,14 @@ export default function PrincipalLoginPage() {
                 </Button>
               </div>
 
-              <div className="text-center">
+              <div className="flex flex-col items-center gap-3 text-center">
                 <button type="button" onClick={() => setIsResetDialogOpen(true)}
                   className="text-[11px] text-white/25 hover:text-amber-400 font-bold uppercase tracking-wider transition-colors">
                   Forgot Password? Reset via OTP
                 </button>
+                <Link href="/login/principal/register" className="text-[11px] font-black uppercase tracking-wider text-amber-300 hover:text-amber-200">
+                  First-time Principal? Register with Branch Access Code
+                </Link>
               </div>
             </form>
 
