@@ -50,7 +50,7 @@ export default function AccountsReportsPage() {
   const db = useFirestore();
   const { currentUserProfile, currentBranchId, branches } = useData();
   type ServerJournalLine = { accountId: string; debit: number; credit: number; narration?: string };
-  type ServerJournal = { id: string; branchId: string; accountingDate: string; narration: string; sourceModule: string; sourceRecordId: string; lines: ServerJournalLine[]; totalDebit: number; totalCredit: number };
+  type ServerJournal = { id: string; branchId: string; accountingDate: string; narration: string; sourceModule: string; sourceRecordId: string; status: string; lines: ServerJournalLine[]; totalDebit: number; totalCredit: number };
   const [serverJournalEntries, setServerJournalEntries] = useState<ServerJournal[]>([]);
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
   const [jvs, setJvs] = useState<JournalVoucher[]>([]);
@@ -155,6 +155,7 @@ export default function AccountsReportsPage() {
         })) : [];
         return {
           id: entryDoc.id,
+          status: String(value.status || ''),
           branchId: String(value.branchId || ''),
           accountingDate: String(value.accountingDate || ''),
           narration: String(value.narration || ''),
@@ -164,7 +165,7 @@ export default function AccountsReportsPage() {
           totalDebit: Number(value.totalDebit || 0),
           totalCredit: Number(value.totalCredit || 0),
         };
-      }).filter((entry) => String((snapshot.docs.find((doc) => doc.id === entry.id)?.data() as any)?.status || '') === 'posted' && entry.lines.length > 0 && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005);
+      }).filter((entry) => entry.status === 'posted' && entry.lines.length > 0 && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005);
       setServerJournalEntries(rows);
     }, (error) => {
       console.error('[Accounts reports] Could not load server-posted journals', error);
