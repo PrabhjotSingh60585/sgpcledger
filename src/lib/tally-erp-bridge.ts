@@ -39,8 +39,12 @@ export function saveStoredTallyErpMappings(mappings: TallyErpMapping[]): void {
     erpIds.add(mapping.erpTransactionId);
     safe.push(mapping);
   }
-  localStorage.setItem(TALLY_ERP_MAPPINGS_STORAGE_KEY, JSON.stringify(safe));
-  window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
+  try {
+    localStorage.setItem(TALLY_ERP_MAPPINGS_STORAGE_KEY, JSON.stringify(safe));
+    window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
+  } catch (error) {
+    console.error('[Tally ERP Bridge] Failed to persist reconciliation mappings', error);
+  }
 }
 
 function normalizedReference(value?: string): string {
