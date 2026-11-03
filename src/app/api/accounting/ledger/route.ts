@@ -68,8 +68,13 @@ export async function GET(request: Request) {
 
     if (cursor) {
       const cursorSnapshot = await db.collection('accounting_journal_entries').doc(cursor).get();
-      if (!cursorSnapshot.exists || cursorSnapshot.data()?.status !== 'posted' ||
-          (branchId && cursorSnapshot.data()?.branchId !== branchId)) {
+      const cursorData = cursorSnapshot.data() || {};
+      const cursorDate = String(cursorData.accountingDate || '');
+      const cursorHasAccount = Array.isArray(cursorData.lines) &&
+        cursorData.lines.some((line: any) => String(line.accountId || '') === accountId);
+      if (!cursorSnapshot.exists || cursorData.status !== 'posted' ||
+          (branchId && cursorData.branchId !== branchId) ||
+          (from && cursorDate < from) || (to && cursorDate > to) || !cursorHasAccount) {
         return jsonError('Pagination cursor is not valid for this ledger scope.', 400);
       }
       query = query.startAfter(cursorSnapshot);
