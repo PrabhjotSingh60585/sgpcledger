@@ -7,6 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
+import {
   Sparkles,
   Calculator,
   Save,
@@ -22,9 +31,34 @@ import {
   Layers,
   ArrowRight,
   TrendingUp,
-  AlertCircle
+  AlertCircle,
+  RotateCcw,
+  SlidersHorizontal,
+  Languages,
+  X,
+  EyeOff
 } from 'lucide-react';
 import { BudgetDocument, BudgetHeadRow, BudgetCategory } from '@/types/budget-builder';
+
+export type BudgetHeadBoxKey = 'punjabiName' | 'englishName' | 'headCode' | 'subCategory' | 'notes';
+
+export const BUDGET_HEAD_BOX_LABELS: Record<BudgetHeadBoxKey, { en: string; pa: string; placeholder: string }> = {
+  punjabiName: { en: 'Punjabi Name', pa: 'ਪੰਜਾਬੀ ਨਾਮ', placeholder: 'ਨਾਮ ਖਾਤਾ (ਪੰਜਾਬੀ)' },
+  englishName: { en: 'English Name', pa: 'ਅੰਗਰੇਜ਼ੀ ਨਾਮ', placeholder: 'Name (English)' },
+  headCode: { en: 'Head Code', pa: 'ਕੋਡ', placeholder: 'Code (e.g. INC-01)' },
+  subCategory: { en: 'Category', pa: 'ਕੈਟਾਗਰੀ', placeholder: 'Subcategory' },
+  notes: { en: 'Notes / Remarks', pa: 'ਟਿੱਪਣੀ / ਨੋਟਸ', placeholder: 'Notes / remarks' },
+};
+
+const DEFAULT_VISIBLE_BOXES: Record<BudgetHeadBoxKey, boolean> = {
+  punjabiName: true,
+  englishName: true,
+  headCode: true,
+  subCategory: true,
+  notes: true,
+};
+
+export type LanguageMode = 'both' | 'punjabi' | 'english' | 'custom';
 
 interface BudgetBuilderGridProps {
   budget: BudgetDocument;
@@ -54,6 +88,152 @@ export function BudgetBuilderGrid({
   const lockedColumns = budget.lockedColumns || [];
   const isHeadLocked = (headId: string) => lockedRows.includes(headId);
   const isColumnLocked = (column: string) => lockedColumns.includes(column);
+
+  // 5-Box Visibility & Language Selection State with Undo Stack
+  const [visibleBoxes, setVisibleBoxes] = React.useState<Record<BudgetHeadBoxKey, boolean>>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('sgpc_budget_builder_visible_boxes');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return { ...DEFAULT_VISIBLE_BOXES, ...parsed };
+        }
+      } catch (_) {}
+    }
+    return DEFAULT_VISIBLE_BOXES;
+  });
+
+  const [languageMode, setLanguageMode] = React.useState<LanguageMode>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('sgpc_budget_builder_language_mode');
+        if (saved && (saved === 'both' || saved === 'punjabi' || saved === 'english' || saved === 'custom')) {
+          return saved as LanguageMode;
+        }
+      } catch (_) {}
+    }
+    return 'both';
+  });
+
+  const [undoStack, setUndoStack] = React.useState<Array<{
+    boxes: Record<BudgetHeadBoxKey, boolean>;
+    langMode: LanguageMode;
+    actionDescription: string;
+  }>>([]);
+
+  const visibleBoxCount = Object.values(visibleBoxes).filter(Boolean).length;
+  const hiddenBoxKeys = (Object.keys(visibleBoxes) as BudgetHeadBoxKey[]).filter(k => !visibleBoxes[k]);
+
+  const pushUndoState = (actionDescription: string) => {
+    setUndoStack(prev => [{ boxes: { ...visibleBoxes }, langMode: languageMode, actionDescription }, ...prev.slice(0, 19)]);
+  };
+
+  const handleSetLanguageMode = (mode: 'both' | 'punjabi' | 'english') => {
+    pushUndoState(`Switched to ${mode === 'both' ? 'Both Languages' : mode === 'punjabi' ? 'Punjabi Only' : 'English Only'}`);
+    setLanguageMode(mode);
+
+    const nextBoxes = { ...visibleBoxes };
+    if (mode === 'punjabi') {
+      nextBoxes.punjabiName = true;
+      nextBoxes.englishName = false;
+    } else if (mode === 'english') {
+      nextBoxes.punjabiName = false;
+      nextBoxes.englishName = true;
+    } else {
+      nextBoxes.punjabiName = true;
+      nextBoxes.englishName = true;
+    }
+
+    setVisibleBoxes(nextBoxes);
+    try {
+      localStorage.setItem('sgpc_budget_builder_visible_boxes', JSON.stringify(nextBoxes));
+      localStorage.setItem('sgpc_budget_builder_language_mode', mode);
+    } catch (_) {}
+  };
+
+  const handleHideBox = (boxKey: BudgetHeadBoxKey, label?: string) => {
+    // Prevent hiding all three primary identifiers
+    if (boxKey === 'punjabiName' && !visibleBoxes.englishName && !visibleBoxes.headCode) {
+      alert('At least one identifier (Punjabi name, English name, or Code) must remain visible.');
+      return;
+    }
+    if (boxKey === 'englishName' && !visibleBoxes.punjabiName && !visibleBoxes.headCode) {
+      alert('At least one identifier (Punjabi name, English name, or Code) must remain visible.');
+      return;
+    }
+
+    const boxLabel = label || BUDGET_HEAD_BOX_LABELS[boxKey].en;
+    pushUndoState(`Hidden ${boxLabel} box (${BUDGET_HEAD_BOX_LABELS[boxKey].pa})`);
+
+    const nextBoxes = { ...visibleBoxes, [boxKey]: false };
+    setVisibleBoxes(nextBoxes);
+
+    let nextLang: LanguageMode = languageMode;
+    if (!nextBoxes.englishName && nextBoxes.punjabiName) nextLang = 'punjabi';
+    else if (!nextBoxes.punjabiName && nextBoxes.englishName) nextLang = 'english';
+    else if (nextBoxes.punjabiName && nextBoxes.englishName) nextLang = 'both';
+    else nextLang = 'custom';
+    setLanguageMode(nextLang);
+
+    try {
+      localStorage.setItem('sgpc_budget_builder_visible_boxes', JSON.stringify(nextBoxes));
+      localStorage.setItem('sgpc_budget_builder_language_mode', nextLang);
+    } catch (_) {}
+  };
+
+  const handleToggleBox = (boxKey: BudgetHeadBoxKey) => {
+    if (visibleBoxes[boxKey]) {
+      handleHideBox(boxKey);
+    } else {
+      const boxLabel = BUDGET_HEAD_BOX_LABELS[boxKey].en;
+      pushUndoState(`Restored ${boxLabel} box (${BUDGET_HEAD_BOX_LABELS[boxKey].pa})`);
+      const nextBoxes = { ...visibleBoxes, [boxKey]: true };
+      setVisibleBoxes(nextBoxes);
+
+      let nextLang: LanguageMode = languageMode;
+      if (nextBoxes.punjabiName && nextBoxes.englishName) nextLang = 'both';
+      else if (nextBoxes.punjabiName && !nextBoxes.englishName) nextLang = 'punjabi';
+      else if (!nextBoxes.punjabiName && nextBoxes.englishName) nextLang = 'english';
+      setLanguageMode(nextLang);
+
+      try {
+        localStorage.setItem('sgpc_budget_builder_visible_boxes', JSON.stringify(nextBoxes));
+        localStorage.setItem('sgpc_budget_builder_language_mode', nextLang);
+      } catch (_) {}
+    }
+  };
+
+  const handleUndoDelete = () => {
+    if (undoStack.length === 0) return;
+    const [top, ...rest] = undoStack;
+    setVisibleBoxes(top.boxes);
+    setLanguageMode(top.langMode);
+    setUndoStack(rest);
+
+    try {
+      localStorage.setItem('sgpc_budget_builder_visible_boxes', JSON.stringify(top.boxes));
+      localStorage.setItem('sgpc_budget_builder_language_mode', top.langMode);
+    } catch (_) {}
+  };
+
+  const handleRestoreAllBoxes = () => {
+    pushUndoState('Restored all 5 boxes to visible');
+    const allBoxes: Record<BudgetHeadBoxKey, boolean> = {
+      punjabiName: true,
+      englishName: true,
+      headCode: true,
+      subCategory: true,
+      notes: true,
+    };
+    setVisibleBoxes(allBoxes);
+    setLanguageMode('both');
+
+    try {
+      localStorage.setItem('sgpc_budget_builder_visible_boxes', JSON.stringify(allBoxes));
+      localStorage.setItem('sgpc_budget_builder_language_mode', 'both');
+    } catch (_) {}
+  };
+
   const toggleLock = (kind: 'row' | 'column', key: string) => {
     if (!canManageLocks || isReadOnly) return;
     const currentLocks = kind === 'row' ? lockedRows : lockedColumns;
@@ -240,7 +420,65 @@ export function BudgetBuilderGrid({
             <TableHeader className="bg-slate-50 dark:bg-slate-900">
               <TableRow className="divide-x divide-slate-200 dark:divide-slate-800">
                 <TableHead className="w-12 text-center font-bold">S.No</TableHead>
-                <TableHead className="min-w-[200px] font-bold">Budget Head (ਨਾਮ ਖਾਤਾ)</TableHead>
+                <TableHead className="min-w-[200px] font-bold">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Budget Head (ਨਾਮ ਖਾਤਾ)</span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-5 w-5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                          title="Customise 5 Boxes (ਖਾਨੇ ਚੁਣੋ)"
+                        >
+                          <SlidersHorizontal className="h-3 w-3" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-60 text-xs">
+                        <DropdownMenuLabel className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          Customise Head Boxes ({visibleBoxCount}/5)
+                        </DropdownMenuLabel>
+                        <DropdownMenuCheckboxItem
+                          checked={visibleBoxes.punjabiName}
+                          onCheckedChange={() => handleToggleBox('punjabiName')}
+                        >
+                          1. ਪੰਜਾਬੀ ਨਾਮ (Punjabi Name)
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={visibleBoxes.englishName}
+                          onCheckedChange={() => handleToggleBox('englishName')}
+                        >
+                          2. English Name
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={visibleBoxes.headCode}
+                          onCheckedChange={() => handleToggleBox('headCode')}
+                        >
+                          3. Head Code (ਕੋਡ)
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={visibleBoxes.subCategory}
+                          onCheckedChange={() => handleToggleBox('subCategory')}
+                        >
+                          4. Category (ਕੈਟਾਗਰੀ)
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={visibleBoxes.notes}
+                          onCheckedChange={() => handleToggleBox('notes')}
+                        >
+                          5. Notes / Remarks (ਟਿੱਪਣੀ)
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuSeparator />
+                        {hiddenBoxKeys.length > 0 && (
+                          <DropdownMenuItem onClick={handleRestoreAllBoxes} className="font-bold text-brand-600 cursor-pointer">
+                            Restore All 5 Boxes (ਸਾਰੇ 5 ਖਾਨੇ ਦਿਖਾਓ)
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </TableHead>
                 {([
                   [historicalHeaders[0], 'historicalY1'],
                   [historicalHeaders[1], 'historicalY2'],
@@ -329,60 +567,161 @@ export function BudgetBuilderGrid({
                 return (
                   <TableRow key={h.headId} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/60 divide-x divide-slate-100 dark:divide-slate-800">
                     <TableCell className="text-center font-mono font-medium text-muted-foreground">{h.sortOrder}</TableCell>
-                    <TableCell className="font-medium">
+                    
+                    {/* Budget Head Cell with 5 Modular Boxes (Hide / Delete / Language View) */}
+                    <TableCell className="font-medium p-2">
                       <div className="flex min-w-[220px] flex-col gap-1">
-                        {isReadOnly || rowLocked || isColumnLocked('punjabiName') ? (
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">{h.punjabiName}</span>
-                        ) : (
-                          <Input
-                            aria-label={`Punjabi budget head ${h.headCode}`}
-                            value={h.punjabiName || ''}
-                            onChange={e => handleCellChange(h.headId, 'punjabiName', e.target.value)}
-                            className="h-7 text-xs font-semibold px-1.5"
-                          />
+                        
+                        {/* Box 1: Punjabi Name */}
+                        {visibleBoxes.punjabiName && (
+                          <div className="group/box relative flex items-center">
+                            {isReadOnly || rowLocked || isColumnLocked('punjabiName') ? (
+                              <span className="font-semibold text-slate-900 dark:text-slate-100 flex-1">{h.punjabiName}</span>
+                            ) : (
+                              <Input
+                                aria-label={`Punjabi budget head ${h.headCode}`}
+                                value={h.punjabiName || ''}
+                                onChange={e => handleCellChange(h.headId, 'punjabiName', e.target.value)}
+                                className="h-7 text-xs font-semibold px-1.5 pr-6 w-full"
+                                placeholder={BUDGET_HEAD_BOX_LABELS.punjabiName.placeholder}
+                              />
+                            )}
+                            {!isReadOnly && !rowLocked && (
+                              <button
+                                type="button"
+                                onClick={() => handleHideBox('punjabiName', 'ਪੰਜਾਬੀ ਨਾਮ')}
+                                title="Hide Punjabi box (ਪੰਜਾਬੀ ਖਾਨਾ ਲੁਕਾਓ)"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         )}
-                        {isReadOnly || rowLocked || isColumnLocked('englishName') ? (
-                          <span className="text-[10px] text-muted-foreground">{h.englishName}</span>
-                        ) : (
-                          <Input
-                            aria-label={`English budget head ${h.headCode}`}
-                            value={h.englishName || ''}
-                            onChange={e => handleCellChange(h.headId, 'englishName', e.target.value)}
-                            className="h-7 text-[10px] px-1.5"
-                          />
+
+                        {/* Box 2: English Name */}
+                        {visibleBoxes.englishName && (
+                          <div className="group/box relative flex items-center">
+                            {isReadOnly || rowLocked || isColumnLocked('englishName') ? (
+                              <span className="text-[10px] text-muted-foreground flex-1">{h.englishName}</span>
+                            ) : (
+                              <Input
+                                aria-label={`English budget head ${h.headCode}`}
+                                value={h.englishName || ''}
+                                onChange={e => handleCellChange(h.headId, 'englishName', e.target.value)}
+                                className="h-7 text-[10px] px-1.5 pr-6 w-full"
+                                placeholder={BUDGET_HEAD_BOX_LABELS.englishName.placeholder}
+                              />
+                            )}
+                            {!isReadOnly && !rowLocked && (
+                              <button
+                                type="button"
+                                onClick={() => handleHideBox('englishName', 'English Name')}
+                                title="Hide English box (ਅੰਗਰੇਜ਼ੀ ਖਾਨਾ ਲੁਕਾਓ)"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         )}
-                        {isReadOnly || rowLocked || isColumnLocked('headCode') ? (
-                          <span className="text-[10px] font-mono text-muted-foreground">Code: {h.headCode}</span>
-                        ) : (
-                          <Input
-                            aria-label={`Budget head code ${h.headCode}`}
-                            value={h.headCode || ''}
-                            onChange={e => handleCellChange(h.headId, 'headCode', e.target.value)}
-                            className="h-7 text-[10px] font-mono px-1.5"
-                          />
+
+                        {/* Box 3: Head Code */}
+                        {visibleBoxes.headCode && (
+                          <div className="group/box relative flex items-center">
+                            {isReadOnly || rowLocked || isColumnLocked('headCode') ? (
+                              <span className="text-[10px] font-mono text-muted-foreground flex-1">Code: {h.headCode}</span>
+                            ) : (
+                              <Input
+                                aria-label={`Budget head code ${h.headCode}`}
+                                value={h.headCode || ''}
+                                onChange={e => handleCellChange(h.headId, 'headCode', e.target.value)}
+                                className="h-7 text-[10px] font-mono px-1.5 pr-6 w-full"
+                                placeholder={BUDGET_HEAD_BOX_LABELS.headCode.placeholder}
+                              />
+                            )}
+                            {!isReadOnly && !rowLocked && (
+                              <button
+                                type="button"
+                                onClick={() => handleHideBox('headCode', 'Head Code')}
+                                title="Hide Head Code box (ਕੋਡ ਖਾਨਾ ਲੁਕਾਓ)"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         )}
-                        {isReadOnly || rowLocked || isColumnLocked('subCategory') ? (
-                          <span className="text-[10px] text-muted-foreground">Category: {h.subCategory || '—'}</span>
-                        ) : (
-                          <Input
-                            aria-label={`Subcategory for ${h.headCode}`}
-                            value={h.subCategory || ''}
-                            onChange={e => handleCellChange(h.headId, 'subCategory', e.target.value)}
-                            placeholder="Subcategory"
-                            className="h-7 text-[10px] px-1.5"
-                          />
+
+                        {/* Box 4: Subcategory */}
+                        {visibleBoxes.subCategory && (
+                          <div className="group/box relative flex items-center">
+                            {isReadOnly || rowLocked || isColumnLocked('subCategory') ? (
+                              <span className="text-[10px] text-muted-foreground flex-1">Category: {h.subCategory || '—'}</span>
+                            ) : (
+                              <Input
+                                aria-label={`Subcategory for ${h.headCode}`}
+                                value={h.subCategory || ''}
+                                onChange={e => handleCellChange(h.headId, 'subCategory', e.target.value)}
+                                placeholder={BUDGET_HEAD_BOX_LABELS.subCategory.placeholder}
+                                className="h-7 text-[10px] px-1.5 pr-6 w-full"
+                              />
+                            )}
+                            {!isReadOnly && !rowLocked && (
+                              <button
+                                type="button"
+                                onClick={() => handleHideBox('subCategory', 'Category')}
+                                title="Hide Category box (ਕੈਟਾਗਰੀ ਖਾਨਾ ਲੁਕਾਓ)"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         )}
-                        {isReadOnly || rowLocked || isColumnLocked('notes') ? (
-                          h.notes ? <span className="text-[10px] text-muted-foreground">Notes: {h.notes}</span> : null
-                        ) : (
-                          <Input
-                            aria-label={`Notes for ${h.headCode}`}
-                            value={h.notes || ''}
-                            onChange={e => handleCellChange(h.headId, 'notes', e.target.value)}
-                            placeholder="Notes / remarks"
-                            className="h-7 text-[10px] px-1.5"
-                          />
+
+                        {/* Box 5: Notes */}
+                        {visibleBoxes.notes && (
+                          <div className="group/box relative flex items-center">
+                            {isReadOnly || rowLocked || isColumnLocked('notes') ? (
+                              h.notes ? <span className="text-[10px] text-muted-foreground flex-1">Notes: {h.notes}</span> : null
+                            ) : (
+                              <Input
+                                aria-label={`Notes for ${h.headCode}`}
+                                value={h.notes || ''}
+                                onChange={e => handleCellChange(h.headId, 'notes', e.target.value)}
+                                placeholder={BUDGET_HEAD_BOX_LABELS.notes.placeholder}
+                                className="h-7 text-[10px] px-1.5 pr-6 w-full"
+                              />
+                            )}
+                            {!isReadOnly && !rowLocked && (
+                              <button
+                                type="button"
+                                onClick={() => handleHideBox('notes', 'Notes')}
+                                title="Hide Notes box (ਟਿੱਪਣੀ ਖਾਨਾ ਲੁਕਾਓ)"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         )}
+
+                        {/* Quick inline restore helper if any boxes are hidden */}
+                        {hiddenBoxKeys.length > 0 && (
+                          <div className="flex items-center gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={handleRestoreAllBoxes}
+                              className="text-[9px] text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5 font-medium"
+                              title={`Click to show ${hiddenBoxKeys.map(k => BUDGET_HEAD_BOX_LABELS[k].en).join(', ')}`}
+                            >
+                              <RotateCcw className="w-2.5 h-2.5" />
+                              <span>Show {hiddenBoxKeys.length} hidden box{hiddenBoxKeys.length > 1 ? 'es' : ''}</span>
+                            </button>
+                          </div>
+                        )}
+
                       </div>
                     </TableCell>
 
@@ -400,6 +739,7 @@ export function BudgetBuilderGrid({
                         />
                       )}
                     </TableCell>
+
                     <TableCell className="text-right font-mono p-1">
                       {isReadOnly || rowLocked || isColumnLocked('historicalY2') ? (
                         <span>{y2 ? y2.toLocaleString('en-IN') : '-'}</span>
@@ -413,6 +753,7 @@ export function BudgetBuilderGrid({
                         />
                       )}
                     </TableCell>
+
                     <TableCell className="text-right font-mono p-1">
                       {isReadOnly || rowLocked || isColumnLocked('historicalY3') ? (
                         <span>{y3 ? y3.toLocaleString('en-IN') : '-'}</span>
@@ -561,7 +902,7 @@ export function BudgetBuilderGrid({
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-6 w-6 text-muted-foreground hover:text-slate-900"
+                            className="h-6 w-6 text-muted-foreground hover:text-slate-900 dark:hover:text-slate-100"
                             onClick={() => handleDistributeEqually(h.headId)}
                             disabled={rowLocked || ['q1', 'q2', 'q3', 'q4'].some(isColumnLocked)}
                             title="Distribute 25% each to Q1-Q4"
@@ -578,25 +919,29 @@ export function BudgetBuilderGrid({
               {/* Subtotal Summary Row */}
               <TableRow className="bg-slate-100/90 dark:bg-slate-900/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-800">
                 <TableCell className="text-center"></TableCell>
-                <TableCell className="font-black text-slate-900 dark:text-slate-100">
-                  {category === 'income' ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)' : category === 'pl_support' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ (TOTAL SUPPORT)' : 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENSE)'}
+                <TableCell className="font-bold text-slate-800 dark:text-slate-200 px-3">
+                  TOTAL: {punjabiTitle} ({title})
                 </TableCell>
-                <TableCell className="text-right font-mono font-semibold">{totals.y1 ? totals.y1.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-semibold">{totals.y2 ? totals.y2.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-semibold">{totals.y3 ? totals.y3.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-bold">₹{totals.q1.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono font-bold">₹{totals.q2.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono font-bold">₹{totals.q3.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono font-black text-purple-900 dark:text-purple-300 bg-purple-100/50">
+                <TableCell className="text-right font-mono p-1">₹{totals.y1.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="text-right font-mono p-1">₹{totals.y2.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="text-right font-mono p-1">₹{totals.y3.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="text-right font-mono p-1">₹{totals.q1.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="text-right font-mono p-1">₹{totals.q2.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="text-right font-mono p-1">₹{totals.q3.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="text-right font-mono text-purple-900 dark:text-purple-300 bg-purple-100/60 dark:bg-purple-950/40 px-2">
                   ₹{totals.q1q2q3.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="text-right font-mono font-bold">₹{totals.q4.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono font-black text-emerald-900 dark:text-emerald-300 bg-emerald-100/60">
+                <TableCell className="text-right font-mono p-1">₹{totals.q4.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="text-right font-mono text-emerald-900 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/50 px-2 font-black">
                   ₹{totals.fyTotal.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="text-right font-mono font-bold text-amber-900 dark:text-amber-300">₹{totals.proposed.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono font-bold text-sky-900 dark:text-sky-300 bg-sky-100/40">₹{totals.approved.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono font-semibold">{totals.demand ? totals.demand.toLocaleString('en-IN') : '-'}</TableCell>
+                <TableCell className="text-right font-mono text-amber-900 dark:text-amber-300 p-1 font-semibold">
+                  ₹{totals.proposed.toLocaleString('en-IN')}
+                </TableCell>
+                <TableCell className="text-right font-mono text-sky-900 dark:text-sky-300 p-1 font-bold bg-sky-100/50 dark:bg-sky-950/30">
+                  ₹{totals.approved.toLocaleString('en-IN')}
+                </TableCell>
+                <TableCell className="text-right font-mono p-1">₹{totals.demand.toLocaleString('en-IN')}</TableCell>
                 {!isReadOnly && <TableCell></TableCell>}
               </TableRow>
             </TableBody>
@@ -608,8 +953,8 @@ export function BudgetBuilderGrid({
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Financial Position Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {/* 4 Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="border-indigo-100 dark:border-indigo-900/40 bg-gradient-to-br from-indigo-50/50 to-white dark:from-indigo-950/20 dark:to-slate-900">
           <CardHeader className="pb-1 pt-3">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
@@ -669,61 +1014,192 @@ export function BudgetBuilderGrid({
         </Card>
       </div>
 
-      {/* Control Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            size="sm"
-            variant={activeCategory === 'all' ? 'default' : 'outline'}
-            className="text-xs h-8"
-            onClick={() => setActiveCategory('all')}
-          >
-            All Sections (77 Heads)
-          </Button>
-          <Button
-            size="sm"
-            variant={activeCategory === 'income' ? 'default' : 'outline'}
-            className="text-xs h-8"
-            onClick={() => setActiveCategory('income')}
-          >
-            1. Income (12)
-          </Button>
-          <Button
-            size="sm"
-            variant={activeCategory === 'pl_support' ? 'default' : 'outline'}
-            className="text-xs h-8"
-            onClick={() => setActiveCategory('pl_support')}
-          >
-            2. P/L Support (4)
-          </Button>
-          <Button
-            size="sm"
-            variant={activeCategory === 'expense' ? 'default' : 'outline'}
-            className="text-xs h-8"
-            onClick={() => setActiveCategory('expense')}
-          >
-            3. Expenses (61)
-          </Button>
+      {/* Control Bar & 5-Box Visibility Controls */}
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Button
+              size="sm"
+              variant={activeCategory === 'all' ? 'default' : 'outline'}
+              className="text-xs h-8 font-semibold"
+              onClick={() => setActiveCategory('all')}
+            >
+              All Sections (77 Heads)
+            </Button>
+            <Button
+              size="sm"
+              variant={activeCategory === 'income' ? 'default' : 'outline'}
+              className="text-xs h-8"
+              onClick={() => setActiveCategory('income')}
+            >
+              1. Income (12)
+            </Button>
+            <Button
+              size="sm"
+              variant={activeCategory === 'pl_support' ? 'default' : 'outline'}
+              className="text-xs h-8"
+              onClick={() => setActiveCategory('pl_support')}
+            >
+              2. P/L Support (4)
+            </Button>
+            <Button
+              size="sm"
+              variant={activeCategory === 'expense' ? 'default' : 'outline'}
+              className="text-xs h-8"
+              onClick={() => setActiveCategory('expense')}
+            >
+              3. Expenses (61)
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Input
+              placeholder="Search account head..."
+              value={searchFilter}
+              onChange={e => setSearchFilter(e.target.value)}
+              className="h-8 text-xs w-48 sm:w-64"
+            />
+
+            {!isReadOnly && (
+              <Button
+                onClick={onSave}
+                disabled={isSaving}
+                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 font-semibold"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {isSaving ? 'Saving...' : 'Save Draft Changes'}
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Input
-            placeholder="Search account head..."
-            value={searchFilter}
-            onChange={e => setSearchFilter(e.target.value)}
-            className="h-8 text-xs w-48 sm:w-64"
-          />
+        {/* Dedicated 5-Box Customizer & Language Selector Sub-bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/90 dark:border-slate-800 text-xs">
+          
+          {/* Left: Language Selection (Both / Punjabi Only / English Only) */}
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Languages className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+              <span>ਭਾਸ਼ਾ (Language):</span>
+            </span>
+            <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 p-0.5 bg-white dark:bg-slate-950 shadow-sm">
+              <button
+                type="button"
+                onClick={() => handleSetLanguageMode('both')}
+                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-all ${
+                  languageMode === 'both' && visibleBoxes.punjabiName && visibleBoxes.englishName
+                    ? 'bg-brand-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title="Show both Punjabi and English head names"
+              >
+                ਦੋਵੇਂ (Both)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetLanguageMode('punjabi')}
+                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-all ${
+                  languageMode === 'punjabi' || (visibleBoxes.punjabiName && !visibleBoxes.englishName)
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title="Show only Punjabi head name (hides English name)"
+              >
+                ਸਿਰਫ਼ ਪੰਜਾਬੀ (Punjabi Only)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetLanguageMode('english')}
+                className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-all ${
+                  languageMode === 'english' || (!visibleBoxes.punjabiName && visibleBoxes.englishName)
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title="Show only English head name (hides Punjabi name)"
+              >
+                English Only
+              </button>
+            </div>
+          </div>
 
-          {!isReadOnly && (
-            <Button
-              onClick={onSave}
-              disabled={isSaving}
-              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {isSaving ? 'Saving...' : 'Save Draft Changes'}
-            </Button>
-          )}
+          {/* Right: Boxes Customizer & Undo Delete Button */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-medium">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Boxes: {visibleBoxCount}/5 visible (ਖਾਨੇ)</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60 p-1 text-xs">
+                <DropdownMenuLabel className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  Select Visible Boxes (5 ਖਾਨੇ)
+                </DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={visibleBoxes.punjabiName}
+                  onCheckedChange={() => handleToggleBox('punjabiName')}
+                >
+                  1. ਪੰਜਾਬੀ ਨਾਮ (Punjabi Name)
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleBoxes.englishName}
+                  onCheckedChange={() => handleToggleBox('englishName')}
+                >
+                  2. English Name
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleBoxes.headCode}
+                  onCheckedChange={() => handleToggleBox('headCode')}
+                >
+                  3. Head Code (ਕੋਡ)
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleBoxes.subCategory}
+                  onCheckedChange={() => handleToggleBox('subCategory')}
+                >
+                  4. Category (ਕੈਟਾਗਰੀ)
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleBoxes.notes}
+                  onCheckedChange={() => handleToggleBox('notes')}
+                >
+                  5. Notes / Remarks (ਟਿੱਪਣੀ)
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleRestoreAllBoxes} className="font-bold text-brand-600 cursor-pointer">
+                  Restore All 5 Boxes (ਸਾਰੇ 5 ਖਾਨੇ ਦਿਖਾਓ)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {undoStack.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleUndoDelete}
+                className="h-7 text-xs font-bold gap-1.5 border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 shadow-sm"
+                title={undoStack[0]?.actionDescription ? `Undo: ${undoStack[0].actionDescription}` : 'Undo last delete/hide'}
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                <span>Undo Delete ({undoStack.length})</span>
+              </Button>
+            )}
+
+            {visibleBoxCount < 5 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={handleRestoreAllBoxes}
+                className="h-7 text-xs text-slate-600 dark:text-slate-400 hover:text-brand-600 font-semibold gap-1"
+                title="Restore all 5 boxes to visible"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Restore All (ਸਾਰੇ 5)</span>
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
