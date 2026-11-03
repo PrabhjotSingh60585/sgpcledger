@@ -65,7 +65,7 @@ export async function POST(request: Request) {
   if (!branchId || branchId.length > 180 || branchId.includes('/')) return jsonError('A valid branch ID is required.', 400);
   if (!batchId || batchId.length > 180 || batchId.includes('/')) return jsonError('A stable import batch ID is required.', 400);
   if (!Array.isArray(vouchers) || vouchers.length < 1 || vouchers.length > 498) {
-    return jsonError('Submit between 1 and 498 vouchers per batch so voucher, batch and audit writes fit within Firestore's transaction limit.', 400);
+    return jsonError("Submit between 1 and 498 vouchers per batch so voucher, batch and audit writes fit within Firestore transaction limits.", 400);
   }
 
   const normalized = [];
