@@ -384,19 +384,9 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     });
   });
 
-  // A branch/FY with imported Tally Payment vouchers uses Tally as the
-  // authoritative expense source for that period. This prevents legacy SGPC
-  // expense forms from being added on top of the same real Tally expenditure.
-  // Branches/years without Tally coverage continue using their SGPC records.
-  const tallyPaymentCoverage = new Set<string>();
-  dayBookEntries.forEach(entry => {
-    if (!entry.id?.startsWith('tdb-')) return;
-    if (String(entry.voucherType || entry.type || '').toLowerCase() !== 'payment') return;
-    if (!entry.date || !(Number(entry.amount) > 0)) return;
-    if (branchId && entry.branchId && entry.branchId !== branchId) return;
-    const scope = entry.branchId || branchId || 'main';
-    tallyPaymentCoverage.add(`${scope}|${getFiscalYear(entry.date)}`);
-  });
+  // Duplicate ERP/Tally pairs are reconciled by the explicit Tally–ERP bridge.
+  // Do not suppress an entire branch/fiscal year merely because one Tally
+  // Payment exists; that can hide unrelated ERP expenses and salary records.
 
   // =========================================================================
   // 1. INCOME: STUDENT FEE COLLECTIONS (StudentReceipt)
@@ -607,9 +597,6 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     if (branchId && exp.branchId && exp.branchId !== branchId) return;
 
     const expDate = exp.date || new Date().toISOString().slice(0, 10);
-    const expenseScope = exp.branchId || branchId || 'main';
-    if (tallyPaymentCoverage.has(`${expenseScope}|${getFiscalYear(expDate)}`)) return;
-
     const amount = Number(exp.amount) || 0;
     if (amount <= 0) return;
 
@@ -764,7 +751,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // Fee, expense, advance and other ERP-generated day-book mirrors stay excluded
     // here because their originating modules already feed the integrated ledger.
     const isTallyImport = Boolean(entry.id?.startsWith('tdb-'));
-    const isManualAccountEntry = ['manual', 'voucher'].includes(String(entry.sourceType || '').toLowerCase());
+    const isManualAccountEntry = String(entry.sourceType || '').toLowerCase() === 'manual';
     if (!isTallyImport && !isManualAccountEntry) return;
     if (branchId && entry.branchId && entry.branchId !== branchId) return;
     const date = entry.date;
