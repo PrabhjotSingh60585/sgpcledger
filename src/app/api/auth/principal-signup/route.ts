@@ -38,6 +38,12 @@ export async function POST(req: Request) {
     const employeeSnap = await employeeRef.get();
     if (!employeeSnap.exists) return NextResponse.json({ success: false, error: 'The linked Staff Master record no longer exists.' }, { status: 409 });
     const employee = employeeSnap.data() || {};
+    if (clean(employee.userId)) {
+      const linkedUser = await db.collection('users').doc(clean(employee.userId)).get();
+      if (linkedUser.exists && linkedUser.data()?.status !== 'deleted') {
+        return NextResponse.json({ success: false, error: 'This Staff Master record is already linked to an active user account.' }, { status: 409 });
+      }
+    }
     const staffEmails = [employee.email, employee.officialEmail, employee.userEmail, employee.personalEmail].filter(Boolean).map(lower);
     const designation = lower(employee.designation || employee.role);
     if (!staffEmails.includes(email) || clean(employee.employeeId) !== clean(invite.employeeId) ||
