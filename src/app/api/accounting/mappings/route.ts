@@ -39,6 +39,25 @@ export async function POST(request: Request) {
     ? body.feeHeadAccountMap
     : {};
 
+  const payrollMappingFields = [
+    'salaryExpenseAccountId',
+    'salaryPayableAccountId',
+    'epfPayableAccountId',
+    'esiPayableAccountId',
+    'tdsPayableAccountId',
+    'professionalTaxPayableAccountId',
+    'advanceReceivableAccountId',
+    'otherDeductionsPayableAccountId',
+  ] as const;
+  const payrollMappings: Record<string, string | null> = {};
+  for (const field of payrollMappingFields) {
+    const value = String(body[field] || '').trim();
+    if (value && (value.length > 180 || value.includes('/'))) {
+      return errorResponse(`Invalid payroll account mapping: ${field}.`, 400);
+    }
+    payrollMappings[field] = value || null;
+  }
+
   if (!branchId || branchId.length > 180 || branchId.includes('/')) {
     return errorResponse('A valid branch ID is required.', 400);
   }
@@ -62,6 +81,7 @@ export async function POST(request: Request) {
       bankClearingAccountId,
       feeIncomeAccountId: feeIncomeAccountId || null,
       feeHeadAccountMap,
+      ...payrollMappings,
       updatedAt: now,
       updatedBy: principal.uid,
       updatedByRole: role,
@@ -75,7 +95,7 @@ export async function POST(request: Request) {
       actorUid: principal.uid,
       actorRole: role,
       createdAt: now,
-      details: { bankClearingAccountId, feeIncomeAccountId: feeIncomeAccountId || null, mappedFeeHeads: Object.keys(feeHeadAccountMap) },
+      details: { bankClearingAccountId, feeIncomeAccountId: feeIncomeAccountId || null, mappedFeeHeads: Object.keys(feeHeadAccountMap), payrollMappingsConfigured: Object.values(payrollMappings).filter(Boolean).length },
     });
 
     // Retry a bounded batch. Remaining records stay visible in the exception queue
