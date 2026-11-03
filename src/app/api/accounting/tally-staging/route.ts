@@ -14,7 +14,7 @@ type TallyVoucherInput = {
   voucherNumber?: string;
   date?: string;
   amount?: number;
-  direction?: 'income' | 'expenditure';
+  direction?: 'income' | 'expenditure' | 'transfer' | 'journal';
   narration?: string;
   partyLedger?: string;
   debitLedger?: string;
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000_000) {
       return jsonError(`Voucher ${voucherNumber} has an invalid amount.`, 400);
     }
-    if (direction !== 'income' && direction !== 'expenditure') {
+    if (!['income', 'expenditure', 'transfer', 'journal'].includes(String(direction))) {
       return jsonError(`Voucher ${voucherNumber} requires income or expenditure direction.`, 400);
     }
     const rawXml = String(row.rawXml || '');
