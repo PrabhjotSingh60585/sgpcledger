@@ -21,9 +21,8 @@ import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-d
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
-import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Wallet, GraduationCap, BookOpen, Database } from 'lucide-react';
+import { Wallet, GraduationCap, Database } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { resolvePortalId } from '@/lib/portal-registry';
 import { useLanguage } from '@/context/language-context';
@@ -272,9 +271,6 @@ export default function DashboardPage() {
                 {isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ (ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ)' : 'Branch Records (Read Only)'}
               </TabsTrigger>
             )}
-            <TabsTrigger value="description" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
-                <BookOpen className="h-4 w-4" /> Description &amp; Guide
-            </TabsTrigger>
             {isBranch && canSeeSlide('budget') && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <Wallet className="h-4 w-4" /> Budget Allocation
@@ -418,10 +414,6 @@ export default function DashboardPage() {
           <AdminInstitutionalReadDesk />
         </TabsContent>
       )}
-
-      <TabsContent value="description" className="mt-0">
-          <SystemDescriptionHub />
-      </TabsContent>
 
       {isBranch && canSeeSlide('budget') && (
           <TabsContent value="budgets" className="mt-0">
