@@ -763,7 +763,7 @@ export default function SettingsPage() {
   const [principalAccessCode, setPrincipalAccessCode] = React.useState('');
   const [principalCodeExpiry, setPrincipalCodeExpiry] = React.useState('');
   const isBranchSettingsUser = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
-    String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
+    String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
   ) || String(user?.email || currentUserProfile?.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com';
 
   const issuePrincipalAccessCode = async () => {
@@ -851,8 +851,8 @@ export default function SettingsPage() {
         ];
         const missing = required.find(([, value]) => !value);
         if (missing) throw new Error(`Please complete the mandatory ${missing[0]} field in Branch Leadership Details.`);
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(branchLeadership.principalEmail) ||
-            !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(branchLeadership.coordinatorEmail)) {
+        if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(branchLeadership.principalEmail) ||
+            !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(branchLeadership.coordinatorEmail)) {
           throw new Error('Enter valid official email addresses for the Principal and Branch Coordinator.');
         }
       }
