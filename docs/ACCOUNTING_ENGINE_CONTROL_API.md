@@ -83,3 +83,21 @@ This API is a control-centre foundation, not a claim that all module data is alr
 - Staged rows remain `awaiting_mapping` / `not_posted`; no journal is created and no financial report changes.
 
 The staging API is not a replacement for the existing Tally LAN gateway. It accepts normalized voucher rows from a trusted import/preview workflow. It does not yet parse Tally XML into normalized voucher rows, map Tally ledgers to Chart of Accounts, create approved accounting source events, or post journals. Those remain explicit next gates.
+
+
+## Paginated General Ledger account activity
+
+### `GET /api/accounting/ledger`
+
+Required query parameter: `accountId` from the Chart of Accounts.
+
+Optional query parameters:
+
+- `branchId`: central finance roles may select a branch; branch roles are always restricted to their own branch.
+- `from` / `to`: inclusive real calendar dates in `YYYY-MM-DD`.
+- `limit`: 1–300 posted journal entries per page (default 100).
+- `cursor`: the last journal document ID returned by the previous page.
+
+The endpoint reads only `accounting_journal_entries` with `status: posted`, filters journal lines to the requested account, and returns page activity plus page debit/credit totals. Cursor reuse is checked against branch, date range and account scope.
+
+**Important:** page totals are not opening/closing balances or a Trial Balance. The consumer must retrieve all pages and combine them with independently verified opening balances before publishing official statements. No historic data is migrated or rewritten by this endpoint.
