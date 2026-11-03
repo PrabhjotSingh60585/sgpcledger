@@ -104,6 +104,13 @@ test('vendor bill approval history enforces Principal, Auditor and inclusive ₹
     { toStatus: 'Rejected', actorRole: 'auditor' },
   ]);
   assert.deepEqual(getMissingVendorBillApprovals(1000, rejected), ['admin']);
+  const returned = getCompletedVendorBillApprovals([
+    { toStatus: 'With Accountant', actorRole: 'principal' },
+    { toStatus: 'Approved', actorRole: 'auditor' },
+    { toStatus: 'Draft', actorRole: 'auditor' },
+    { toStatus: 'Pending', actorRole: 'branch' },
+  ]);
+  assert.deepEqual(getMissingVendorBillApprovals(1000, returned), ['principal', 'admin']);
 });
 
 test('accepts a balanced journal with explicit accounts', () => {
