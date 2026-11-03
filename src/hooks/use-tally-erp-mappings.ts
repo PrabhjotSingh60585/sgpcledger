@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useData } from '@/context/data-context';
 import {
   TALLY_ERP_MAPPINGS_UPDATED_EVENT,
+  getStoredTallyErpMappings,
   type TallyErpMapping,
 } from '@/lib/tally-erp-bridge';
 
@@ -31,7 +32,38 @@ export function useTallyErpMappings(): TallyErpMapping[] {
         });
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.error || 'Could not load reconciliation links.');
-        if (!cancelled) setMappings(Array.isArray(result.mappings) ? result.mappings : []);
+        let sharedMappings: TallyErpMapping[] = Array.isArray(result.mappings) ? result.mappings : [];
+        const canMigrateLegacy = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office'].includes(role);
+        const migrationKey = 'sgpc_tally_erp_mappings_migrated_v1';
+        if (canMigrateLegacy && !localStorage.getItem(migrationKey)) {
+          const legacyMappings = getStoredTallyErpMappings();
+          let migratedAny = false;
+          for (const legacy of legacyMappings) {
+            if (sharedMappings.some(item =>
+              item.branchId === legacy.branchId &&
+              item.tallyTransactionId === legacy.tallyTransactionId &&
+              item.erpTransactionId === legacy.erpTransactionId
+            )) continue;
+            const migrateResponse = await fetch('/api/accounting/tally-erp-reconciliation', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                action: 'link',
+                branchId: legacy.branchId,
+                tallyTransactionId: legacy.tallyTransactionId,
+                erpTransactionId: legacy.erpTransactionId,
+              }),
+            });
+            const migrateResult = await migrateResponse.json();
+            if (migrateResponse.ok && migrateResult.success) {
+              migratedAny = true;
+              if (migrateResult.mapping) sharedMappings.push(migrateResult.mapping);
+            }
+          }
+          localStorage.setItem(migrationKey, '1');
+          if (migratedAny) window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
+        }
+        if (!cancelled) setMappings(sharedMappings);
       } catch (error) {
         console.error('[Tally ERP reconciliation] Failed to refresh shared links', error);
       }
