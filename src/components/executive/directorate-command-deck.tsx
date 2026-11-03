@@ -214,18 +214,23 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
   // Branch-wise Analytics Matrix
   const branchMatrixData = useMemo(() => {
     return allBranchesList.map((branch) => {
-      const bStudents = (students || []).filter((s: any) => s.branchId === branch.id);
-      const bClasses = (classFees || []).filter((c: any) => c.branchId === branch.id);
+      const branchIdentifiers = new Set([branch.id, ...(branch.aliases || [])].filter(Boolean).map((value: string) => value.trim().toLowerCase()));
+      const belongsToBranch = (record: any) =>
+        [record?.branchId, record?.branchUid, record?.branchCode, record?.userId]
+          .filter(Boolean)
+          .some((value: string) => branchIdentifiers.has(String(value).trim().toLowerCase()));
+      const bStudents = (students || []).filter((s: any) => belongsToBranch(s));
+      const bClasses = (classFees || []).filter((c: any) => belongsToBranch(c));
       const bTeachers = (employees || []).filter(
-        (e: any) => e.branchId === branch.id && (e.facultyType === 'Teaching' || !e.facultyType)
+        (e: any) => belongsToBranch(e) && (e.facultyType === 'Teaching' || !e.facultyType)
       );
 
-      // Financials
-      const bExpenses = (expenses || []).filter((e: any) => e.branchId === branch.id || e.userId === branch.id);
-      const bSalaries = (salaries || []).filter((s: any) => s.branchId === branch.id);
-      const bBudgets = (fiscalBudgets || []).filter((fb: any) => fb.branchId === branch.id);
-      const bReceipts = (studentReceipts || []).filter((sr: any) => sr.branchId === branch.id);
-      const bApprovals = (approvalRequests || []).filter((ar: any) => ar.branchId === branch.id && ar.status === 'Pending');
+      // Financials use all known branch identifiers (UID, branch email and code).
+      const bExpenses = (expenses || []).filter((e: any) => belongsToBranch(e));
+      const bSalaries = (salaries || []).filter((s: any) => belongsToBranch(s));
+      const bBudgets = (fiscalBudgets || []).filter((fb: any) => belongsToBranch(fb));
+      const bReceipts = (studentReceipts || []).filter((sr: any) => belongsToBranch(sr));
+      const bApprovals = (approvalRequests || []).filter((ar: any) => belongsToBranch(ar) && ar.status === 'Pending');
 
       const totalFeesCollected = bReceipts.reduce((sum, r: any) => sum + (Number(r.amount) || Number(r.paidAmount) || 0), 0);
       const totalOperatingExp =
