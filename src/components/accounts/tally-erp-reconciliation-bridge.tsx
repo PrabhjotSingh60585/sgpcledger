@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
+import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,9 +13,7 @@ import type { FinancialTransaction } from '@/lib/financial-integration';
 import {
   getAutomaticTallyErpMatches,
   getActiveTallyErpMappings,
-  getStoredTallyErpMappings,
-  saveStoredTallyErpMappings,
-  type TallyErpMapping,
+  TALLY_ERP_MAPPINGS_UPDATED_EVENT,
 } from '@/lib/tally-erp-bridge';
 import { ArrowLeftRight, CheckCircle2, Link2, Search, Unlink } from 'lucide-react';
 
@@ -26,20 +27,11 @@ function dateDistance(a: string, b: string): number {
 }
 
 export function TallyErpReconciliationBridge({ transactions }: { transactions: FinancialTransaction[] }) {
-  const [mappings, setMappings] = useState<TallyErpMapping[]>([]);
+  const { currentUser } = useData();
+  const { toast } = useToast();
+  const mappings = useTallyErpMappings();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    const refresh = () => setMappings(getStoredTallyErpMappings());
-    refresh();
-    window.addEventListener('sgpc:tally-erp-mappings-updated', refresh);
-    window.addEventListener('storage', refresh);
-    return () => {
-      window.removeEventListener('sgpc:tally-erp-mappings-updated', refresh);
-      window.removeEventListener('storage', refresh);
-    };
-  }, []);
 
   const tallyRows = useMemo(() => transactions
     .filter(t => t.source === 'day_book' && t.accountingSource === 'TALLY')
@@ -68,27 +60,55 @@ export function TallyErpReconciliationBridge({ transactions }: { transactions: F
     ...activeMappings.map(m => m.erpTransactionId),
   ]), [autoMatches, activeMappings]);
 
-  const linkTransaction = (tally: FinancialTransaction) => {
+  const linkTransaction = async (tally: FinancialTransaction) => {
     const erpId = selected[tally.id];
     const erp = erpRows.find(row => row.id === erpId);
     if (!erp || erp.branchId !== tally.branchId || erp.type !== tally.type) return;
-    if (linkedErpIds.has(erp.id)) return;
-    const next = [
-      ...mappings.filter(m => m.tallyTransactionId !== tally.id && m.erpTransactionId !== erp.id),
-      {
-        id: 'tally-erp-' + tally.id + '-' + erp.id,
-        tallyTransactionId: tally.id,
-        erpTransactionId: erp.id,
-        branchId: tally.branchId,
-        mappedAt: new Date().toISOString(),
-      },
-    ];
-    saveStoredTallyErpMappings(next);
-    setSelected(current => ({ ...current, [tally.id]: '' }));
+    if (linkedErpIds.has(erp.id) || !currentUser) return;
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/accounting/tally-erp-reconciliation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'link',
+          branchId: tally.branchId,
+          tallyTransactionId: tally.id,
+          erpTransactionId: erp.id,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not save reconciliation link.');
+      window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
+      setSelected(current => ({ ...current, [tally.id]: '' }));
+      toast({ title: 'Reconciliation saved', description: 'This one-to-one link is now shared across authorized users.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Could not link transactions', description: error.message || 'Try again.' });
+    }
   };
 
-  const unlinkTransaction = (tallyId: string) => {
-    saveStoredTallyErpMappings(mappings.filter(m => m.tallyTransactionId !== tallyId));
+  const unlinkTransaction = async (tallyId: string) => {
+    const mapping = activeMappings.find(item => item.tallyTransactionId === tallyId);
+    if (!mapping || !currentUser) return;
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/accounting/tally-erp-reconciliation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'unlink',
+          branchId: mapping.branchId,
+          tallyTransactionId: mapping.tallyTransactionId,
+          erpTransactionId: mapping.erpTransactionId,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not remove reconciliation link.');
+      window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
+      toast({ title: 'Reconciliation removed', description: 'The transactions are no longer linked.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Could not unlink transactions', description: error.message || 'Try again.' });
+    }
   };
 
   const getCandidates = (tally: FinancialTransaction) => erpRows
