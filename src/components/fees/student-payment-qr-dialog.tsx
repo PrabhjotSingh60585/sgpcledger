@@ -207,9 +207,9 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     const cleanPhone = parentPhone.replace(/\D/g, '');
     const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const amountText = customAmount > 0 ? ` of ₹${customAmount}` : '';
-    const bankDetailsText = receivingAccount?.accountNumber 
+    const bankDetailsText = receivingAccount?.accountNumber
       ? `\n\nOfficial Trust Bank Account:\n• Payee: ${receivingAccount.payeeName || instituteName}\n• Bank: ${receivingAccount.bankName || 'Trust Bank'}\n• A/C No: ${receivingAccount.accountNumber}\n• IFSC: ${receivingAccount.ifscCode}`
-      : (upiVpa ? `\n\nOfficial UPI ID: ${upiVpa}` : '');
+      : '';
     const msg = encodeURIComponent(
       `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using this secure portal:\n${paymentUrl}${bankDetailsText}\n\nSupports instant online payment via NetBanking, IMPS, NEFT, UPI or Card.`
     );
