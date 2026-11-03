@@ -62,3 +62,24 @@ This API is a control-centre foundation, not a claim that all module data is alr
 - A Tally match links two representations of one event; it must not create a second journal.
 - Differences are preserved as exceptions. Never silently overwrite either source.
 - Posted journals are immutable; corrections use reversal or adjustment entries.
+
+
+## Tally import staging API
+
+### `POST /api/accounting/tally-staging`
+
+- Central finance roles only; requires verified Firebase authentication and active profile.
+- Enforces the user's configured 2FA claim when their profile requires 2FA.
+- Accepts a stable batch ID, branch ID and 1–500 normalized vouchers.
+- Validates original voucher type/number, real calendar date, positive amount, direction and safe bounded raw XML.
+- Uses a deterministic SHA-256 fingerprint based on branch, voucher type, voucher number, date and amount to block re-imports.
+- Writes original voucher details to `tally_import_staging`, batch metadata to `tally_import_batches`, and an audit event.
+- Repeated batch IDs are idempotent; a batch ID cannot be reused for another branch.
+
+### `GET /api/accounting/tally-staging`
+
+- Returns a bounded, branch-scoped queue for authorised finance roles.
+- Omits raw XML from the read response.
+- Staged rows remain `awaiting_mapping` / `not_posted`; no journal is created and no financial report changes.
+
+The staging API is not a replacement for the existing Tally LAN gateway. It accepts normalized voucher rows from a trusted import/preview workflow. It does not yet parse Tally XML into normalized voucher rows, map Tally ledgers to Chart of Accounts, create approved accounting source events, or post journals. Those remain explicit next gates.
