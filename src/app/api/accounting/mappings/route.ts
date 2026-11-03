@@ -81,11 +81,20 @@ export async function POST(request: Request) {
 
   const now = new Date().toISOString();
   try {
-    await db.collection('accounting_posting_mappings').doc(branchId).set({
+    const mappingRef = db.collection('accounting_posting_mappings').doc(branchId);
+    const existingMappingSnapshot = await mappingRef.get();
+    const existingMapping = existingMappingSnapshot.exists ? existingMappingSnapshot.data() || {} : {};
+    await mappingRef.set({
       branchId,
-      bankClearingAccountId: bankClearingAccountId || null,
-      feeIncomeAccountId: feeIncomeAccountId || null,
-      feeHeadAccountMap,
+      bankClearingAccountId: Object.prototype.hasOwnProperty.call(body, 'bankClearingAccountId')
+        ? (bankClearingAccountId || null)
+        : (existingMapping.bankClearingAccountId || null),
+      feeIncomeAccountId: Object.prototype.hasOwnProperty.call(body, 'feeIncomeAccountId')
+        ? (feeIncomeAccountId || null)
+        : (existingMapping.feeIncomeAccountId || null),
+      feeHeadAccountMap: Object.prototype.hasOwnProperty.call(body, 'feeHeadAccountMap')
+        ? feeHeadAccountMap
+        : (existingMapping.feeHeadAccountMap || {}),
       ...payrollMappings,
       updatedAt: now,
       updatedBy: principal.uid,
