@@ -32,8 +32,12 @@ export async function POST(request: Request) {
   let body: any;
   try { body = await request.json(); }
   catch { return jsonError('Request body must be valid JSON.', 400); }
-  const salaryIds = Array.isArray(body.salaryIds)
-    ? [...new Set(body.salaryIds.map((id: unknown) => String(id || '').trim()).filter(Boolean))]
+  const salaryIds: string[] = Array.isArray(body.salaryIds)
+    ? Array.from(new Set<string>(
+        body.salaryIds
+          .map((id: unknown): string => String(id || '').trim())
+          .filter((id: string): id is string => Boolean(id))
+      ))
     : [];
   if (!salaryIds.length || salaryIds.length > 100 || salaryIds.some((id: string) => id.length > 180 || id.includes('/'))) {
     return jsonError('Submit between 1 and 100 valid salary record IDs.', 400);
