@@ -115,6 +115,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [payerPhone, setPayerPhone] = useState('');
   const [period, setPeriod] = useState('');
   const [selectedHistoryMonth, setSelectedHistoryMonth] = useState('all');
+  const [isPaymentHistoryOpen, setIsPaymentHistoryOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [receiptInfo, setReceiptInfo] = useState<{
@@ -1018,21 +1019,36 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           </div>
         </div>
 
-        {/* Payment History */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-md space-y-3" aria-labelledby="payment-history-heading">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
-            <div>
-              <h3 id="payment-history-heading" className="text-sm font-black text-slate-900">Payment History</h3>
-              <p className="mt-1 text-xs text-slate-600">Verified fee receipts and current online payment status.</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <select aria-label="Filter payment history by month" value={selectedHistoryMonth} onChange={event => setSelectedHistoryMonth(event.target.value)} className="h-9 max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700">
-                <option value="all">All months</option>
-                {paymentHistoryMonths.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-              <Badge variant="outline" className="border-slate-300 text-slate-700">{filteredPaymentHistory.length} record{filteredPaymentHistory.length === 1 ? '' : 's'}</Badge>
-            </div>
-          </div>
+        {/* Payment History — placed at the bottom and collapsed by default */}
+        <section className="bg-white border border-slate-200 rounded-2xl shadow-md overflow-hidden" aria-labelledby="payment-history-heading">
+          <button
+            type="button"
+            onClick={() => setIsPaymentHistoryOpen(open => !open)}
+            aria-expanded={isPaymentHistoryOpen}
+            aria-controls="payment-history-content"
+            className="w-full flex items-center justify-between gap-3 p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors"
+          >
+            <span className="min-w-0">
+              <span id="payment-history-heading" className="block text-sm font-black text-slate-900">Payment History</span>
+              <span className="block mt-1 text-xs text-slate-600">Verified fee receipts and current online payment status.</span>
+            </span>
+            <span className="flex items-center gap-2 shrink-0">
+              <Badge variant="outline" className="border-slate-300 text-slate-700">{paymentHistory.length} record{paymentHistory.length === 1 ? '' : 's'}</Badge>
+              <ChevronRight className={`h-4 w-4 text-slate-500 transition-transform ${isPaymentHistoryOpen ? 'rotate-90' : ''}`} />
+            </span>
+          </button>
+          {isPaymentHistoryOpen && (
+            <div id="payment-history-content" className="border-t border-slate-200 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <label className="text-xs font-semibold text-slate-600" htmlFor="payment-history-month">Filter by month</label>
+                <div className="flex items-center gap-2">
+                  <select id="payment-history-month" aria-label="Filter payment history by month" value={selectedHistoryMonth} onChange={event => setSelectedHistoryMonth(event.target.value)} className="h-9 w-full sm:w-auto max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700">
+                    <option value="all">All months</option>
+                    {paymentHistoryMonths.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                  <Badge variant="outline" className="border-slate-300 text-slate-700">{filteredPaymentHistory.length} shown</Badge>
+                </div>
+              </div>
           {filteredPaymentHistory.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
               <CreditCard className="h-6 w-6 text-slate-400 mx-auto mb-2" />
@@ -1069,6 +1085,9 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   </div>
                 );
               })}
+            </div>
+          )}
+
             </div>
           )}
         </section>
