@@ -158,7 +158,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const selectedYear = watchedValues.year;
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [contractTypeFilter, setContractTypeFilter] = React.useState('all');
-  const [designationFilter, setDesignationFilter] = React.useState('all');
 
   const totalDaysInMonth = React.useMemo(() => {
     if (selectedMonth && selectedYear) return new Date(selectedYear, selectedMonth, 0).getDate();
@@ -176,7 +175,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const { fields: deductionsFields, append: deductionsAppend, remove: deductionsRemove } = useFieldArray({ control: form.control, name: "deductions" });
 
   const contractTypeOptions = React.useMemo(() => [...new Set((employees || []).map(emp => String(emp.contractType || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [employees]);
-  const designationOptions = React.useMemo(() => [...new Set((employees || []).map(emp => String(emp.designation || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [employees]);
 
   const filteredEmployees = React.useMemo(() => {
     if (!employees) return [];
@@ -184,9 +182,8 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     if (groupFilter === 'unassigned') filtered = filtered.filter(emp => !emp.groupId);
     else if (groupFilter !== 'all') filtered = filtered.filter(emp => emp.groupId === groupFilter);
     if (contractTypeFilter !== 'all') filtered = filtered.filter(emp => String(emp.contractType || '').trim() === contractTypeFilter);
-    if (designationFilter !== 'all') filtered = filtered.filter(emp => String(emp.designation || '').trim() === designationFilter);
     return [...filtered].sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
-  }, [employees, groupFilter, contractTypeFilter, designationFilter]);
+  }, [employees, groupFilter, contractTypeFilter]);
 
   React.useEffect(() => {
     if (selectedEmployeeId && !filteredEmployees.some(emp => emp.id === selectedEmployeeId)) {
@@ -892,7 +889,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                             </div>
                         </div>
                     </CardHeader>
-                    <CardContent className="p-4 md:p-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 text-slate-900">
+                    <CardContent className="p-4 md:p-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6 text-slate-900">
                         <div className="grid gap-2 text-slate-900"><Label className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground ml-1">Department Scope</Label>
                             <Select value={groupFilter} onValueChange={setGroupFilter}>
                               <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900">
@@ -911,16 +908,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                 <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                     <SelectItem value="all" className="font-bold italic text-primary">All Contract Types</SelectItem>
                                     {contractTypeOptions.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2 text-slate-900">
-                            <Label className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground ml-1">Designation</Label>
-                            <Select value={designationFilter} onValueChange={setDesignationFilter}>
-                                <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900"><SelectValue placeholder="All Designations" /></SelectTrigger>
-                                <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                    <SelectItem value="all" className="font-bold italic text-primary">All Designations</SelectItem>
-                                    {designationOptions.map(designation => <SelectItem key={designation} value={designation}>{designation}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         </div>
