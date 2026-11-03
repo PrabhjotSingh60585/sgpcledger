@@ -134,6 +134,7 @@ export function isQuotaOrAssertionError(error: any): boolean {
     msg.includes('exceeded the quota') ||
     msg.includes('quota') ||
     msg.includes('b815') ||
+    msg.includes('ca9') ||
     msg.includes('INTERNAL ASSERTION FAILED')
   ) {
     return true;
@@ -175,6 +176,23 @@ export function installLocalStorageSafetyGuard(): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   if ((window as any).__sgpc_storage_guard_installed) return;
   (window as any).__sgpc_storage_guard_installed = true;
+
+  // Intercept uncaught Firestore assertion rejections/errors to prevent Next.js full-screen crashes
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !(window as any).__sgpc_assertion_guard_installed) {
+    (window as any).__sgpc_assertion_guard_installed = true;
+    window.addEventListener('unhandledrejection', (event) => {
+      if (isQuotaOrAssertionError(event.reason)) {
+        console.warn('[StorageSafety] Intercepted Firestore assertion crash in unhandledrejection:', event.reason?.message || event.reason);
+        event.preventDefault();
+      }
+    });
+    window.addEventListener('error', (event) => {
+      if (isQuotaOrAssertionError(event.error)) {
+        console.warn('[StorageSafety] Intercepted Firestore assertion crash in window.onerror:', event.error?.message || event.error);
+        event.preventDefault();
+      }
+    });
+  }
 
   // Immediate proactive cleanup of dead caches on startup
   try {

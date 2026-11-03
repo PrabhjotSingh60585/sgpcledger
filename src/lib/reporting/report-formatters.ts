@@ -77,12 +77,12 @@ export function sanitizeReportFilename(name: string, extension: string = ''): st
 /**
  * Checks if a string is a raw system ID, UID, or email
  */
-function isRawIdentifier(val?: string | null): boolean {
+export function isRawIdentifier(val?: string | null): boolean {
   if (!val) return true;
   const s = val.trim();
   if (['unknown', 'system', 'all', 'default', 'null', 'undefined'].includes(s.toLowerCase())) return true;
   if (s.includes('@')) return true; // email
-  if (s.length >= 20 && /^[a-zA-Z0-9_-]+$/.test(s) && !s.includes(' ')) return true; // Firebase UID
+  if (s.length >= 10 && /^[a-zA-Z0-9_-]+$/.test(s) && !s.includes(' ')) return true; // Firebase UID / raw ID
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return true; // UUID
   return false;
 }
@@ -94,7 +94,7 @@ export function resolveAuthenticatedBranchName(
   profile?: any,
   branches?: any[],
   currentBranchId?: string | null,
-  fallback: string = 'SGPC Central Directorate'
+  fallback: string = 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'
 ): { name: string; address?: string; code?: string } {
   // 1. Direct branchName on authenticated user profile
   if (profile?.branchName && !isRawIdentifier(profile.branchName)) {
@@ -109,14 +109,20 @@ export function resolveAuthenticatedBranchName(
   if (branches && branches.length > 0) {
     const targetId = currentBranchId || profile?.branchId;
     if (targetId) {
-      const matched = branches.find((b: any) => b.id === targetId || b.code === targetId || b.branchId === targetId);
+      const matched = branches.find(
+        (b: any) =>
+          b.id === targetId ||
+          b.code === targetId ||
+          b.branchId === targetId ||
+          b.branchCode === targetId
+      );
       if (matched) {
-        const name = matched.name || matched.branchName;
+        const name = matched.name || matched.branchName || matched.schoolName || matched.institutionName || matched.displayName;
         if (name && !isRawIdentifier(name)) {
           return {
             name: name.trim(),
             address: matched.address,
-            code: matched.code,
+            code: matched.code || matched.branchCode,
           };
         }
       }
@@ -131,12 +137,13 @@ export function resolveAuthenticatedBranchName(
   // 4. Check localStorage fallback (for browser offline scenarios)
   if (typeof window !== 'undefined') {
     try {
-      const stored = localStorage.getItem('sgpc_branch_name') || localStorage.getItem('selectedBranchName');
+      const stored = localStorage.getItem('sgpc_branch_name') || localStorage.getItem('selectedBranchName') || localStorage.getItem('branchName');
       if (stored && !isRawIdentifier(stored)) {
         return { name: stored.trim() };
       }
     } catch {}
   }
 
-  return { name: fallback };
+  const safeFallback = fallback && !isRawIdentifier(fallback) ? fallback : 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA';
+  return { name: safeFallback };
 }

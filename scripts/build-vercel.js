@@ -1,3 +1,4 @@
+require('./patch-firestore-assert.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');

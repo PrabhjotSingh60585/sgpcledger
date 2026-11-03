@@ -33,6 +33,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { JournalVoucher, JournalVoucherEntry } from '@/lib/types';
 import { useData } from '@/context/data-context';
+import { resolveAuthenticatedBranchName, isRawIdentifier } from '@/lib/reporting/report-formatters';
 import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -43,16 +44,18 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function JournalVouchersPage() {
   const { toast } = useToast();
-  const { currentUser, currentUserProfile, currentBranchId } = useData();
+  const { currentUser, currentUserProfile, currentBranchId, branches } = useData();
 
+  // Resolved authoritative branch name (always human-readable school name, never raw ID)
   const resolvedBranchName = useMemo(() => {
-    return (
-      currentUserProfile?.branchName ||
-      (currentUserProfile as any)?.branch || currentUserProfile?.branchId ||
-      currentBranchId ||
+    const res = resolveAuthenticatedBranchName(
+      currentUserProfile,
+      branches,
+      currentBranchId,
       'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'
     );
-  }, [currentUserProfile, currentBranchId]);
+    return res.name;
+  }, [currentUserProfile, currentBranchId, branches]);
 
   const handleDownloadVoucherPdf = (voucherItem: JournalVoucher) => {
     try {
@@ -64,67 +67,83 @@ export default function JournalVouchersPage() {
       doc.setLineWidth(0.3);
       doc.rect(10, 10, 190, 277);
 
+      // Institutional Header
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(16);
+      doc.setFontSize(14.5);
       doc.setTextColor(15, 23, 42);
-      doc.text('SIKH GURDWARA PARBANDHAK COMMITTEE', 105, 22, { align: 'center' });
+      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
 
-      doc.setFontSize(11);
+      doc.setFontSize(10.5);
       doc.setTextColor(217, 119, 6);
-      doc.text('DIRECTORATE OF EDUCATION', 105, 28, { align: 'center' });
+      doc.text('DIRECTORATE OF EDUCATION', 105, 26.5, { align: 'center' });
 
+      // Resolve branch/school name for this voucher (always real school name, never raw ID)
+      let voucherSchoolName = resolvedBranchName;
+      const entryBranchId = voucherItem.branchId;
+      if (entryBranchId && (!voucherSchoolName || isRawIdentifier(voucherSchoolName) || voucherSchoolName === 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA')) {
+        const matched = branches?.find((b: any) => b.id === entryBranchId || b.branchId === entryBranchId || b.code === entryBranchId || b.branchCode === entryBranchId);
+        const mName = matched?.name || matched?.branchName || (matched as any)?.schoolName || (matched as any)?.displayName;
+        if (mName && !isRawIdentifier(mName)) {
+          voucherSchoolName = mName.trim();
+        }
+      }
+      if (!voucherSchoolName || isRawIdentifier(voucherSchoolName)) {
+        voucherSchoolName = 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA';
+      }
+
+      // School / Institution Name in prominent bold box
       doc.setFillColor(254, 243, 199);
-      doc.roundedRect(16, 32, 178, 13, 2, 2, 'F');
+      doc.roundedRect(16, 31, 178, 12, 2, 2, 'F');
       doc.setFontSize(11);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(120, 53, 15);
-      doc.text(resolvedBranchName.toUpperCase(), 105, 40.5, { align: 'center' });
+      doc.text(voucherSchoolName.toUpperCase(), 105, 38.5, { align: 'center' });
 
       doc.setFontSize(13);
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
-      doc.text('OFFICIAL DOUBLE-ENTRY JOURNAL VOUCHER (JV)', 105, 52, { align: 'center' });
+      doc.text('OFFICIAL DOUBLE-ENTRY JOURNAL VOUCHER (JV)', 105, 50, { align: 'center' });
 
       doc.setDrawColor(226, 232, 240);
       doc.setFillColor(248, 250, 252);
-      doc.roundedRect(16, 56, 178, 26, 2, 2, 'FD');
+      doc.roundedRect(16, 54, 178, 26, 2, 2, 'FD');
 
       doc.setFontSize(9);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(71, 85, 105);
-      doc.text('VOUCHER NUMBER:', 20, 63);
-      doc.text('VOUCHER DATE:', 115, 63);
-      doc.text('STATUS:', 20, 71);
-      doc.text('SANCTION / REF NO:', 115, 71);
-      doc.text('BRANCH / DEPT:', 20, 78);
-      doc.text('PREPARED BY:', 115, 78);
+      doc.text('VOUCHER NUMBER:', 20, 61);
+      doc.text('VOUCHER DATE:', 115, 61);
+      doc.text('STATUS:', 20, 69);
+      doc.text('SANCTION / REF NO:', 115, 69);
+      doc.text('BRANCH / DEPT:', 20, 76);
+      doc.text('PREPARED BY:', 115, 76);
 
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(String(voucherItem.voucherNumber || voucherItem.id), 56, 63);
-      doc.text(String(voucherItem.date), 155, 63);
-      doc.text(String(voucherItem.status || 'Posted'), 56, 71);
-      doc.text(String(voucherItem.referenceNumber || 'N/A'), 155, 71);
-      doc.text(String(voucherItem.branchId || resolvedBranchName).slice(0, 24), 56, 78);
-      doc.text(String(voucherItem.preparedBy || 'Accounting Service').slice(0, 20), 155, 78);
+      doc.text(String(voucherItem.voucherNumber || voucherItem.id), 58, 61);
+      doc.text(String(voucherItem.date), 155, 61);
+      doc.text(String(voucherItem.status || 'Posted'), 58, 69);
+      doc.text(String(voucherItem.referenceNumber || 'N/A'), 155, 69);
+      doc.text(String(voucherSchoolName).slice(0, 24), 58, 76);
+      doc.text(String(voucherItem.preparedBy || 'Accounting Service').slice(0, 20), 155, 76);
 
-      const tableStartY = 88;
+      const tableStartY = 85;
       const bodyRows = voucherItem.entries.map((entry, idx) => [
         `Line ${idx + 1}: ${entry.accountCode ? `[${entry.accountCode}] ` : ''}${entry.accountName}\nParticulars: ${entry.particulars || voucherItem.narration}`,
-        entry.debit > 0 ? `Rs. ${Number(entry.debit).toLocaleString('en-IN')}` : '-',
-        entry.credit > 0 ? `Rs. ${Number(entry.credit).toLocaleString('en-IN')}` : '-'
+        entry.debit > 0 ? `Rs. ${Number(entry.debit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-',
+        entry.credit > 0 ? `Rs. ${Number(entry.credit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'
       ]);
 
       bodyRows.push([
         'TOTAL AMOUNT',
-        `Rs. ${Number(voucherItem.totalDebit).toLocaleString('en-IN')}`,
-        `Rs. ${Number(voucherItem.totalCredit).toLocaleString('en-IN')}`
+        `Rs. ${Number(voucherItem.totalDebit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        `Rs. ${Number(voucherItem.totalCredit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       ]);
 
       (doc as any).autoTable({
         startY: tableStartY,
         margin: { left: 16, right: 16 },
-        head: [['Particulars & Account Head', 'Debit (Dr)', 'Credit (Cr)']],
+        head: [['Particulars & Account Head', 'Debit (Dr - Rs.)', 'Credit (Cr - Rs.)']],
         body: bodyRows,
         theme: 'grid',
         headStyles: {
@@ -135,7 +154,9 @@ export default function JournalVouchersPage() {
         },
         styles: {
           fontSize: 8,
-          cellPadding: 2.5,
+          cellPadding: 3,
+          valign: 'middle',
+          overflow: 'linebreak',
         },
         columnStyles: {
           0: { cellWidth: 108 },
@@ -847,8 +868,11 @@ export default function JournalVouchersPage() {
               <div className="border-b pb-4 text-center space-y-1">
                 <div className="text-2xl font-black tracking-wider text-amber-600">ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ</div>
                 <h2 className="text-lg font-black uppercase text-slate-900">
-                  SHIROMANI GURDWARA PARBANDHAK COMMITTEE
+                  SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB
                 </h2>
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">
+                  DIRECTORATE OF EDUCATION
+                </p>
                 <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 mt-1">
                   <p className="text-xs font-black uppercase text-amber-950 font-bold">
                     🏛️ {resolvedBranchName}

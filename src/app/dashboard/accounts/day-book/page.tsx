@@ -47,6 +47,7 @@ import { DayBookEntry } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 import { parseExcelTallyData, parseTallyXml, autoMapTallyLedgers, commitTallyImportBatch, downloadTallyImportTemplate } from '@/lib/tally-importer';
+import { resolveAuthenticatedBranchName, isRawIdentifier } from '@/lib/reporting/report-formatters';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -100,17 +101,18 @@ function numberToWordsINR(amount: number): string {
 
 export default function DayBookPage() {
   const { toast } = useToast();
-  const { currentUser, currentUserProfile, currentBranchId } = useData();
+  const { currentUser, currentUserProfile, currentBranchId, branches } = useData();
 
-  // Resolved authoritative branch name
+  // Resolved authoritative branch name (always human-readable school name, never raw ID)
   const resolvedBranchName = useMemo(() => {
-    return (
-      currentUserProfile?.branchName ||
-      (currentUserProfile as any)?.branch || currentUserProfile?.branchId ||
-      currentBranchId ||
+    const res = resolveAuthenticatedBranchName(
+      currentUserProfile,
+      branches,
+      currentBranchId,
       'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'
     );
-  }, [currentUserProfile, currentBranchId]);
+    return res.name;
+  }, [currentUserProfile, currentBranchId, branches]);
 
   // Date Filter Mode: 'single' | 'range'
   const [dateFilterMode, setDateFilterMode] = useState<'single' | 'range'>('single');
@@ -333,71 +335,93 @@ export default function DayBookPage() {
 
       // Institutional Header
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(16);
+      doc.setFontSize(14.5);
       doc.setTextColor(15, 23, 42);
-      doc.text('SIKH GURDWARA PARBANDHAK COMMITTEE', 105, 22, { align: 'center' });
+      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB', 105, 20.5, { align: 'center' });
 
-      doc.setFontSize(11);
+      doc.setFontSize(10.5);
       doc.setTextColor(217, 119, 6);
-      doc.text('DIRECTORATE OF EDUCATION', 105, 28, { align: 'center' });
+      doc.text('DIRECTORATE OF EDUCATION', 105, 26.5, { align: 'center' });
 
-      // Branch Name in prominent bold box
+      // Resolve branch/school name for this voucher (always real school name, never raw ID)
+      let voucherSchoolName = resolvedBranchName;
+      const entryBranchId = (entry as any).branchId;
+      if (entryBranchId && (!voucherSchoolName || isRawIdentifier(voucherSchoolName) || voucherSchoolName === 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA')) {
+        const matched = branches?.find((b: any) => b.id === entryBranchId || b.branchId === entryBranchId || b.code === entryBranchId || b.branchCode === entryBranchId);
+        const mName = matched?.name || matched?.branchName || (matched as any)?.schoolName || (matched as any)?.displayName;
+        if (mName && !isRawIdentifier(mName)) {
+          voucherSchoolName = mName.trim();
+        }
+      }
+      if (!voucherSchoolName || isRawIdentifier(voucherSchoolName)) {
+        voucherSchoolName = 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA';
+      }
+
+      // School / Institution Name in prominent bold box
       doc.setFillColor(254, 243, 199);
-      doc.roundedRect(16, 32, 178, 13, 2, 2, 'F');
+      doc.roundedRect(16, 31, 178, 12, 2, 2, 'F');
       doc.setFontSize(11);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(120, 53, 15);
-      doc.text(resolvedBranchName.toUpperCase(), 105, 40.5, { align: 'center' });
+      doc.text(voucherSchoolName.toUpperCase(), 105, 38.5, { align: 'center' });
 
       // Voucher Title Banner
       doc.setFontSize(13);
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
       const vchHeading = `OFFICIAL ${entry.voucherType.toUpperCase()} VOUCHER RECEIPT`;
-      doc.text(vchHeading, 105, 52, { align: 'center' });
+      doc.text(vchHeading, 105, 50, { align: 'center' });
 
       // Voucher Metadata Grid (Boxed)
       doc.setDrawColor(226, 232, 240);
       doc.setFillColor(248, 250, 252);
-      doc.roundedRect(16, 56, 178, 26, 2, 2, 'FD');
+      doc.roundedRect(16, 54, 178, 26, 2, 2, 'FD');
 
       doc.setFontSize(9);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(71, 85, 105);
-      doc.text('VOUCHER NUMBER:', 20, 63);
-      doc.text('VOUCHER DATE:', 115, 63);
-      doc.text('VOUCHER TYPE:', 20, 71);
-      doc.text('PAYMENT MODE:', 115, 71);
-      doc.text('REFERENCE / CHQ NO:', 20, 78);
-      doc.text('RECORDED TIME:', 115, 78);
+      doc.text('VOUCHER NUMBER:', 20, 61);
+      doc.text('VOUCHER DATE:', 115, 61);
+      doc.text('VOUCHER TYPE:', 20, 69);
+      doc.text('PAYMENT MODE:', 115, 69);
+      doc.text('REFERENCE / CHQ NO:', 20, 76);
+      doc.text('RECORDED TIME:', 115, 76);
 
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(String(entry.voucherNumber || entry.id), 56, 63);
-      doc.text(String(entry.date), 147, 63);
-      doc.text(String(entry.voucherType), 56, 71);
-      doc.text(String(entry.paymentMode || 'Cash'), 147, 71);
-      doc.text(String(entry.chequeOrRefNo || 'N/A'), 56, 78);
-      doc.text(String(entry.time || '10:00 AM'), 147, 78);
+      doc.text(String(entry.voucherNumber || entry.id), 58, 61);
+      doc.text(String(entry.date), 147, 61);
+      doc.text(String(entry.voucherType), 58, 69);
+      doc.text(String(entry.paymentMode || 'Bank'), 147, 69);
+      doc.text(String(entry.chequeOrRefNo || 'N/A'), 58, 76);
+      doc.text(String(entry.time || '10:00 AM'), 147, 76);
 
-      // Ledger Table Header
-      const tableStartY = 88;
+      // Ledger Table with Clear Double-Entry Presentation and Formatted Amounts
+      const tableStartY = 85;
+      const formattedAmount = `Rs. ${Number(entry.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
       (doc as any).autoTable({
         startY: tableStartY,
         margin: { left: 16, right: 16 },
-        head: [['Particulars & Account Heads', 'Code / Ref', 'Debit (Dr ₹)', 'Credit (Cr ₹)']],
+        head: [['Particulars & Account Heads', 'Code / Ref', 'Debit (Dr - Rs.)', 'Credit (Cr - Rs.)']],
         body: [
           [
-            `Debit Head: ${entry.debitAccount}\nCredit Head: ${entry.creditAccount}\n\nNarration:\n${entry.particulars}`,
+            `Dr. ${entry.debitAccount || 'Debit Account'}`,
             entry.chequeOrRefNo || 'N/A',
-            entry.voucherType === 'Payment' ? '-' : `₹ ${Number(entry.amount).toLocaleString('en-IN')}`,
-            entry.voucherType === 'Payment' ? `₹ ${Number(entry.amount).toLocaleString('en-IN')}` : '-'
+            formattedAmount,
+            '-'
+          ],
+          [
+            `Cr. ${entry.creditAccount || 'Credit Account'}\n\nNarration:\n${entry.particulars || 'Transaction posted into General Ledger.'}`,
+            entry.chequeOrRefNo || 'N/A',
+            '-',
+            formattedAmount
           ],
           [
             'TOTAL VOUCHER AMOUNT',
             '',
-            `₹ ${Number(entry.amount).toLocaleString('en-IN')}`,
-            `₹ ${Number(entry.amount).toLocaleString('en-IN')}`
+            formattedAmount,
+            formattedAmount
           ]
         ],
         theme: 'grid',
@@ -405,18 +429,19 @@ export default function DayBookPage() {
           fillColor: [15, 23, 42],
           textColor: [255, 255, 255],
           fontStyle: 'bold',
-          fontSize: 9,
+          fontSize: 8.5,
           halign: 'left',
         },
         columnStyles: {
-          0: { cellWidth: 100, fontSize: 8.5 },
-          1: { cellWidth: 26, fontSize: 8, halign: 'center' },
-          2: { cellWidth: 26, fontSize: 8.5, halign: 'right', fontStyle: 'bold' },
-          3: { cellWidth: 26, fontSize: 8.5, halign: 'right', fontStyle: 'bold' },
+          0: { cellWidth: 88, fontSize: 8.5 },
+          1: { cellWidth: 24, fontSize: 8, halign: 'center' },
+          2: { cellWidth: 33, fontSize: 8.5, halign: 'right', fontStyle: 'bold' },
+          3: { cellWidth: 33, fontSize: 8.5, halign: 'right', fontStyle: 'bold' },
         },
         styles: {
-          cellPadding: 3.5,
+          cellPadding: 3,
           valign: 'middle',
+          overflow: 'linebreak',
         }
       });
 
@@ -432,19 +457,19 @@ export default function DayBookPage() {
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
       const words = numberToWordsINR(Number(entry.amount));
-      doc.text(words, 56, finalY + 10);
+      doc.text(words, 58, finalY + 10, { maxWidth: 132 });
 
       // Audit Stamp Box
       doc.setDrawColor(203, 213, 225);
-      doc.roundedRect(16, finalY + 22, 178, 20, 2, 2, 'D');
+      doc.roundedRect(16, finalY + 22, 178, 18, 2, 2, 'D');
       doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 116, 139);
-      doc.text('Authenticated transaction posted into SGPC General Ledger double-entry books with complete audit trail.', 20, finalY + 29);
-      doc.text(`Generated securely from SGPC Cloud Portal on ${new Date().toLocaleString('en-IN')}.`, 20, finalY + 35);
+      doc.text('Authenticated transaction posted into SGPC General Ledger double-entry books with complete audit trail.', 20, finalY + 28);
+      doc.text(`Generated securely from SGPC Cloud Portal on ${new Date().toLocaleString('en-IN')}.`, 20, finalY + 34);
 
       // Three Official Signature Blocks
-      const sigY = finalY + 58;
+      const sigY = finalY + 54;
       doc.setDrawColor(100, 116, 139);
       doc.setLineWidth(0.4);
 
@@ -482,7 +507,7 @@ export default function DayBookPage() {
       doc.text('Principal / Head of Inst.', 165, sigY + 9, { align: 'center' });
 
       // Save PDF
-      const sanitizedBranch = resolvedBranchName.replace(/[^a-zA-Z0-9]/g, '_');
+      const sanitizedBranch = voucherSchoolName.replace(/[^a-zA-Z0-9]/g, '_');
       doc.save(`Voucher_${entry.voucherNumber || entry.id}_${sanitizedBranch}.pdf`);
       toast({
         title: 'Voucher PDF Downloaded',
@@ -511,15 +536,19 @@ export default function DayBookPage() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(14);
       doc.setTextColor(15, 23, 42);
-      doc.text('SIKH GURDWARA PARBANDHAK COMMITTEE - DIRECTORATE OF EDUCATION', 148, 12, { align: 'center' });
+      doc.text('SHIROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR SAHIB', 148, 11, { align: 'center' });
+
+      doc.setFontSize(10.5);
+      doc.setTextColor(217, 119, 6);
+      doc.text('DIRECTORATE OF EDUCATION', 148, 16, { align: 'center' });
 
       doc.setFontSize(11);
-      doc.setTextColor(217, 119, 6);
-      doc.text(sanitizedBranch, 148, 18, { align: 'center' });
+      doc.setTextColor(120, 53, 15);
+      doc.text(sanitizedBranch, 148, 21.5, { align: 'center' });
 
-      doc.setFontSize(10);
+      doc.setFontSize(9.5);
       doc.setTextColor(71, 85, 105);
-      doc.text(`OFFICIAL DAY BOOK & CASH REGISTER (${dateRangeText}) • Register: ${registerTab}`, 148, 23, { align: 'center' });
+      doc.text(`OFFICIAL DAY BOOK & CASH REGISTER (${dateRangeText}) • Register: ${registerTab}`, 148, 26.5, { align: 'center' });
 
       const tableData = dateEntries.map((e, idx) => [
         idx + 1,
@@ -532,11 +561,11 @@ export default function DayBookPage() {
         e.particulars,
         e.paymentMode,
         e.chequeOrRefNo || '-',
-        `₹ ${Number(e.amount).toLocaleString('en-IN')}`
+        `Rs. ${Number(e.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       ]);
 
       (doc as any).autoTable({
-        startY: 27,
+        startY: 30,
         margin: { left: 10, right: 10 },
         head: [['#', 'Date', 'Time', 'Voucher #', 'Type', 'Debit Account', 'Credit Account', 'Particulars & Narration', 'Mode', 'Ref No', 'Amount (INR)']],
         body: tableData,
@@ -573,7 +602,7 @@ export default function DayBookPage() {
       doc.setFontSize(8);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(`Total Vouchers: ${dateEntries.length} | Total Receipts (Dr): ₹${periodSummary.receipts.toLocaleString('en-IN')} | Total Payments (Cr): ₹${periodSummary.payments.toLocaleString('en-IN')}`, 12, finalY + 6);
+      doc.text(`Total Vouchers: ${dateEntries.length} | Total Receipts (Dr): Rs. ${periodSummary.receipts.toLocaleString('en-IN', { minimumFractionDigits: 2 })} | Total Payments (Cr): Rs. ${periodSummary.payments.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 12, finalY + 6);
 
       // Signatures
       if (finalY < 185) {
@@ -1375,10 +1404,13 @@ export default function DayBookPage() {
               <div className="text-center space-y-1">
                 <div className="flex items-center justify-center gap-2">
                   <span className="text-amber-600 font-black text-lg">ੴ</span>
-                  <span className="text-xs font-black uppercase tracking-widest text-slate-600">
-                    Sikh Gurdwara Parbandhak Committee
+                  <span className="text-xs font-black uppercase tracking-widest text-slate-700">
+                    Shiromani Gurdwara Parbandhak Committee, Sri Amritsar Sahib
                   </span>
                 </div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">
+                  Directorate of Education
+                </p>
                 <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
                   <p className="text-xs font-black uppercase text-amber-950">
                     🏛️ {resolvedBranchName}

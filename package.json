@@ -40,7 +40,8 @@
     "test:staff-auth": "node --test scripts/staff-login-and-2fa-eligibility.test.js",
     "seed:demo-branches": "node scripts/seed-demo-branches.js",
     "seed:heavy": "node scripts/seed-heavy-demo-data.js",
-    "test:storage-safety": "node --test scripts/storage-safety-and-firestore-resilience.test.js"
+    "test:storage-safety": "node --test scripts/storage-safety-and-firestore-resilience.test.js",
+    "postinstall": "node scripts/patch-firestore-assert.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.1",

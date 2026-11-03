@@ -154,7 +154,6 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     return () => {
       clearTimeout(safetyTimer);
       unsubscribe();
-      unsubscribe();
       window.removeEventListener('sgpc-auth-changed', handleAuthEvent);
     };
   }, [auth]);

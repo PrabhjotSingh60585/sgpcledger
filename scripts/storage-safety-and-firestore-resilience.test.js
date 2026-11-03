@@ -147,6 +147,9 @@ test('isQuotaOrAssertionError correctly identifies Quota and b815 assertion erro
   );
   assert.equal(storageSafety.isQuotaOrAssertionError(b815Err), true);
 
+  const ca9Err = new Error('FIRESTORE (11.9.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815) CONTEXT: {"cc":"Error: FIRESTORE (11.9.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: ca9) CONTEXT: {\"Fe\":-1}"}');
+  assert.equal(storageSafety.isQuotaOrAssertionError(ca9Err), true);
+
   const code22Err = { code: 22, message: 'DOM exception 22' };
   assert.equal(storageSafety.isQuotaOrAssertionError(code22Err), true);
 
@@ -197,4 +200,13 @@ test('installLocalStorageSafetyGuard suppresses non-critical firestore client co
   assert.doesNotThrow(() => {
     window.localStorage.setItem('firestore_clients_firestore/[DEFAULT]/tab_heartbeat', '{"state":"active"}');
   });
+});
+
+test('patch-firestore-assert ensures target-change assertion 3241 (ca9) is clamped', () => {
+  const esmPath = 'node_modules/@firebase/firestore/dist/index.esm2017.js';
+  if (fs.existsSync(esmPath)) {
+    const content = fs.readFileSync(esmPath, 'utf8');
+    assert.equal(content.includes('3241'), false);
+    assert.equal(content.includes('this.Fe = Math.max(0, this.Fe - 1)'), true);
+  }
 });
