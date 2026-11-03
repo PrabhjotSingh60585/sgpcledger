@@ -74,11 +74,12 @@ export async function GET(request: Request) {
       const cursorSnapshot = await db.collection('accounting_journal_entries').doc(cursor).get();
       const cursorData = cursorSnapshot.data() || {};
       const cursorDate = String(cursorData.accountingDate || '');
-      const cursorHasAccount = Array.isArray(cursorData.lines) &&
-        cursorData.lines.some((line: any) => String(line.accountId || '') === accountId);
+      // The cursor marks the last journal document scanned, not necessarily
+      // one containing this account. Sparse accounts legitimately have pages
+      // where intermediate journals contain no matching account line.
       if (!cursorSnapshot.exists || cursorData.status !== 'posted' ||
           (branchId && cursorData.branchId !== branchId) ||
-          (from && cursorDate < from) || (to && cursorDate > to) || !cursorHasAccount) {
+          (from && cursorDate < from) || (to && cursorDate > to)) {
         return jsonError('Pagination cursor is not valid for this ledger scope.', 400);
       }
       query = query.startAfter(cursorSnapshot);
