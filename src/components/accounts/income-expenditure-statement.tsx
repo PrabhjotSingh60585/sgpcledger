@@ -97,6 +97,7 @@ export function IncomeExpenditureStatement() {
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
   const [auditTypeFilter, setAuditTypeFilter] = useState<'all' | 'income' | 'expenditure'>('all');
   const [auditSourceFilter, setAuditSourceFilter] = useState<string>('all');
+  const [transactionSourceFilter, setTransactionSourceFilter] = useState<'all' | 'account_management' | 'tally' | 'other_modules'>('all');
 
   // Build unified non-duplicated financial ledger
   const { incomeTransactions, expenditureTransactions, allTransactions } = useMemo(() => {
@@ -131,15 +132,25 @@ export function IncomeExpenditureStatement() {
     selectedBranchId,
   ]);
 
-  const dateFilteredTransactions = useMemo(() => allTransactions.filter((transaction) =>
+  // Apply the source scope before computing any KPI, category, month, quarter,
+  // export or audit total so every part of the report uses the same transaction set.
+  const sourceFilteredTransactions = useMemo(() => allTransactions.filter((transaction) => {
+    const isAccountManagement = transaction.source === 'day_book';
+    if (transactionSourceFilter === 'account_management') return isAccountManagement;
+    if (transactionSourceFilter === 'tally') return isAccountManagement && transaction.accountingSource === 'TALLY';
+    if (transactionSourceFilter === 'other_modules') return !isAccountManagement;
+    return true;
+  }), [allTransactions, transactionSourceFilter]);
+
+  const dateFilteredTransactions = useMemo(() => sourceFilteredTransactions.filter((transaction) =>
     (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
-  ), [allTransactions, dateFrom, dateTo]);
-  const dateFilteredIncome = useMemo(() => incomeTransactions.filter((transaction) =>
-    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
-  ), [incomeTransactions, dateFrom, dateTo]);
-  const dateFilteredExpenditure = useMemo(() => expenditureTransactions.filter((transaction) =>
-    (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
-  ), [expenditureTransactions, dateFrom, dateTo]);
+  ), [sourceFilteredTransactions, dateFrom, dateTo]);
+  const dateFilteredIncome = useMemo(() => dateFilteredTransactions.filter((transaction) =>
+    transaction.type === 'income'
+  ), [dateFilteredTransactions]);
+  const dateFilteredExpenditure = useMemo(() => dateFilteredTransactions.filter((transaction) =>
+    transaction.type === 'expenditure'
+  ), [dateFilteredTransactions]);
 
   // Compute Income & Expenditure summary for the selected period
   const statement = useMemo(() => {
@@ -543,6 +554,23 @@ export function IncomeExpenditureStatement() {
             <Input id="income-report-to" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="h-10 w-40 rounded-xl text-xs bg-slate-50 border-slate-300" />
           </div>
           {(dateFrom || dateTo) && <Button variant="ghost" size="sm" className="mt-4 h-9" onClick={() => { setDateFrom(''); setDateTo(''); }}>Clear Dates</Button>}
+
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+              Transaction Source
+            </label>
+            <Select value={transactionSourceFilter} onValueChange={(value: any) => setTransactionSourceFilter(value)}>
+              <SelectTrigger className="h-10 w-48 rounded-xl font-black text-xs bg-slate-50 border-slate-300">
+                <SelectValue placeholder="All Sources" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="font-bold text-xs">All Sources</SelectItem>
+                <SelectItem value="account_management" className="font-bold text-xs">Account Management Only</SelectItem>
+                <SelectItem value="tally" className="font-bold text-xs">Tally Imported Only</SelectItem>
+                <SelectItem value="other_modules" className="font-bold text-xs">Other ERP Modules</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Branch Filter (if Admin/SuperAdmin) */}
           {(isAdmin || isSuperAdmin) && (
@@ -1026,6 +1054,7 @@ export function IncomeExpenditureStatement() {
                       <SelectItem value="donation" className="text-xs font-bold">Donations</SelectItem>
                       <SelectItem value="golak" className="text-xs font-bold">Golak Counts</SelectItem>
                       <SelectItem value="advance" className="text-xs font-bold">Advances</SelectItem>
+                      <SelectItem value="day_book" className="text-xs font-bold">Account Management / Tally</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
