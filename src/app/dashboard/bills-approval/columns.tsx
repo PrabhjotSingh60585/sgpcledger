@@ -98,7 +98,31 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
 
   const handleAction = async (newStatus: Expense['status'], remarks?: string) => {
     try {
-      await updateExpenseStatus(expense.id, expense.userId, newStatus);
+      await updateExpenseStatus(expense.id, expense.userId, newStatus, remarks);
+      if (newStatus === 'Approved') {
+        try {
+          const token = await currentUser?.getIdToken();
+          if (!token) throw new Error('Sign in again to create the vendor bill accounting entry.');
+          const response = await fetch('/api/accounting/vendor-bill', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ expenseId: expense.id }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.error || 'Vendor bill accounting could not be completed.');
+          const item = result.results?.[0];
+          if (item?.status === 'posted' || item?.status === 'already_posted') {
+            // Bill recognition records expense and payable only. Payment is a separate bank settlement.
+            console.info('[Vendor bill accounting] Expense recognized; no bank payment was recorded.');
+          } else if (item?.status === 'awaiting_mapping') {
+            console.warn('[Vendor bill accounting] Awaiting account mapping:', item.reason);
+          } else {
+            console.warn('[Vendor bill accounting] Approved bill awaiting accounting review:', item?.reason || item?.status);
+          }
+        } catch (accountingError) {
+          console.error('[Vendor bill accounting sync]', accountingError);
+        }
+      }
       await notifyBillStatus(newStatus, remarks);
     } catch (error) {
       console.error('[Bill Approval Workflow]:', error);
@@ -106,7 +130,7 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
   };
 
   const amount = Number(expense.amount) || 0;
-  const isHighValue = amount > 5000;
+  const isHighValue = amount >= 5000;
   const isPrincipal = role === 'principal' || currentUserProfile?.role === 'principal';
   const isAuditorOrAdmin = ['admin', 'auditor', 'accountant'].includes(role) || ['admin', 'auditor'].includes(String(currentUserProfile?.role || ''));
   const isExecutiveRole = ['executive', 'secretary_education', 'assistant_director'].includes(role) || ['executive', 'secretary_education', 'assistant_director'].includes(String(currentUserProfile?.role || ''));
