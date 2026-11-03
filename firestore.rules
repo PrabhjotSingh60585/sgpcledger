@@ -1134,13 +1134,13 @@ service cloud.firestore {
     // --- Authoritative Shared Accounting Ledger & Posting Registry ---
     match /accounting_journal_entries/{id} {
       // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads institution-wide.
-      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
       // Client writes are prohibited. All journals must post through the server-side accounting engine with transaction locks and balanced debits/credits.
       allow write: if false;
     }
 
     match /accounting_source_events/{id} {
-      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
       allow write: if false;
     }
 
@@ -1150,7 +1150,7 @@ service cloud.firestore {
     }
 
     match /accounting_posting_exceptions/{id} {
-      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
       allow write: if false;
     }
   }
