@@ -100,7 +100,7 @@ export function IncomeExpenditureStatement() {
   const [transactionSourceFilter, setTransactionSourceFilter] = useState<'all' | 'account_management' | 'tally' | 'other_modules'>('all');
 
   // Build unified non-duplicated financial ledger
-  const { incomeTransactions, expenditureTransactions, allTransactions } = useMemo(() => {
+  const { allTransactions } = useMemo(() => {
     return buildIntegratedFinancialLedger({
       studentReceipts,
       donations,
