@@ -306,7 +306,13 @@ test('purchase commitments and purchase orders are not posted as actual ledger e
 });
 
 test('rejects source event amount that does not agree with balanced journal totals', () => {
-  const result = validateAccountingSourceEvent(balancedEvent({ amount: 150 }));
+  const result = validateAccountingSourceEvent(balancedEvent({
+    amount: 150,
+    lines: [
+      { accountId: 'bank-clearing', debit: 100, credit: 0 },
+      { accountId: 'fee-income', debit: 0, credit: 100 },
+    ],
+  }));
   assert.equal(result.ok, false);
   assert.match(result.error, /does not match the source event amount/i);
 });
