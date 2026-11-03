@@ -78,8 +78,14 @@ export async function POST(request: Request) {
     const amount = Number(row?.amount);
     const direction = row?.direction;
     if (!voucherType || !voucherNumber) return jsonError('Every voucher requires its original type and voucher number.', 400);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z'))) {
-      return jsonError(`Voucher ${voucherNumber} has an invalid YYYY-MM-DD date.`, 400);
+    const [year, month, day] = date.split('-').map(Number);
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+    const isRealDate = /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      parsedDate.getUTCFullYear() === year &&
+      parsedDate.getUTCMonth() === month - 1 &&
+      parsedDate.getUTCDate() === day;
+    if (!isRealDate) {
+      return jsonError(\`Voucher \${voucherNumber} has an invalid YYYY-MM-DD date.\`, 400);
     }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000_000) {
       return jsonError(`Voucher ${voucherNumber} has an invalid amount.`, 400);
