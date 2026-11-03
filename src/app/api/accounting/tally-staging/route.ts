@@ -91,7 +91,7 @@ export async function POST(request: Request) {
       return jsonError(`Voucher ${voucherNumber} has an invalid amount.`, 400);
     }
     if (!['income', 'expenditure', 'transfer', 'journal'].includes(String(direction))) {
-      return jsonError(`Voucher ${voucherNumber} requires income or expenditure direction.`, 400);
+      return jsonError(`Voucher ${voucherNumber} requires an income, expenditure, transfer or journal category.`, 400);
     }
     const rawXml = String(row.rawXml || '');
     if (rawXml.length > 200_000 || /<!ENTITY/i.test(rawXml) || /<!DOCTYPE[^>]*(SYSTEM|PUBLIC)/i.test(rawXml)) {
