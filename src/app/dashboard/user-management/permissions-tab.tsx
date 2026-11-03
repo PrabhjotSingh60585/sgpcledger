@@ -1451,7 +1451,6 @@ export default function PermissionsTab() {
         (u.role as string) !== 'superadmin' &&
         (u.role as string) !== 'super-admin' &&
         u.email?.toLowerCase() !== 'prabhjotsinghmusic@gmail.com' &&
-        u.email?.toLowerCase() !== 'babaajapalsingh@gmail.com' &&
         u.uid !== 'prabhjotsinghmusic-superadmin'
     );
 
@@ -1519,10 +1518,20 @@ export default function PermissionsTab() {
               String(currentUser?.email || '').trim().toLowerCase())
       );
     } else if (isAdminController && selectedBranchFilter !== 'all') {
-      list = list.filter(
-        (u) =>
-          u.branchId === selectedBranchFilter ||
-          u.branchCode === selectedBranchFilter
+      const selectedBranch = (branches || []).find((branch) =>
+        [branch.id, branch.branchId, branch.contactEmail].some((value) =>
+          String(value || '').trim().toLowerCase() === selectedBranchFilter.trim().toLowerCase()
+        )
+      );
+      const branchIdentifiers = new Set(
+        [selectedBranchFilter, selectedBranch?.id, selectedBranch?.branchId, selectedBranch?.contactEmail]
+          .filter(Boolean)
+          .map((value) => String(value).trim().toLowerCase())
+      );
+      list = list.filter((u) =>
+        [u.branchId, u.branchCode, u.uid, u.email]
+          .filter(Boolean)
+          .some((value) => branchIdentifiers.has(String(value).trim().toLowerCase()))
       );
     }
 
@@ -1588,11 +1597,14 @@ export default function PermissionsTab() {
                   </SelectTrigger>
                   <SelectContent className="rounded-xl shadow-xl">
                     <SelectItem value="all">All Branches</SelectItem>
-                    {branches.map((b) => (
-                      <SelectItem key={b.id || b.branchId} value={b.id || b.branchId}>
-                        {b.branchName || b.name || b.branchId}
-                      </SelectItem>
-                    ))}
+                    {branches.map((b) => {
+                      const branchFilterId = b.branchId || b.id || b.contactEmail;
+                      return (
+                        <SelectItem key={branchFilterId} value={branchFilterId}>
+                          {b.branchName || b.name || b.branchId || b.contactEmail}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
 
