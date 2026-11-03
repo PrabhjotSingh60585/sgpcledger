@@ -143,8 +143,23 @@ export async function POST(request: Request) {
         return { status: 200, message: 'Reconciliation link removed.' };
       }
 
-      if (mappingSnap.exists && tallyLockSnap.exists && erpLockSnap.exists) {
-        return { status: 200, message: 'Reconciliation link already exists.' };
+      if (mappingSnap.exists) {
+        const existingMapping = mappingSnap.data() || {};
+        if (existingMapping.branchId === branchId &&
+            existingMapping.tallyTransactionId === tallyTransactionId &&
+            existingMapping.erpTransactionId === erpTransactionId &&
+            existingMapping.status === 'active') {
+          // Repair missing lock documents idempotently if an earlier legacy
+          // mapping was created before lock enforcement was introduced.
+          if (!tallyLockSnap.exists) tx.create(tallyLockRef, {
+            mappingId, branchId, side: 'tally', transactionId: tallyTransactionId, createdAt: now,
+          });
+          if (!erpLockSnap.exists) tx.create(erpLockRef, {
+            mappingId, branchId, side: 'erp', transactionId: erpTransactionId, createdAt: now,
+          });
+          return { status: 200, message: 'Reconciliation link already exists.', mapping: existingMapping };
+        }
+        return { status: 409, message: 'A conflicting reconciliation mapping already exists.' };
       }
       if (tallyLockSnap.exists || erpLockSnap.exists) {
         return { status: 409, message: 'One-to-one reconciliation conflict: one of these transactions is already linked.' };
