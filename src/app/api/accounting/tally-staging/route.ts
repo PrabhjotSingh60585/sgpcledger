@@ -103,7 +103,8 @@ export async function POST(request: Request) {
       .update([branchId, voucherType.toLowerCase(), voucherNumber.toLowerCase(), date, amount.toFixed(2)].join('|'))
       .digest('hex');
     if (batchFingerprints.has(fingerprint)) return jsonError(`Duplicate voucher ${voucherNumber} appears more than once in this batch.`, 409);
-    batchFingerprints.add(fingerprint);\n    normalized.push({ ...original, fingerprint, rowNumber: index + 1 });
+    batchFingerprints.add(fingerprint);
+    normalized.push({ ...original, fingerprint, rowNumber: index + 1 });
   }
 
   const now = new Date().toISOString();
