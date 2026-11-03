@@ -15,6 +15,7 @@ import {
   DayBookEntry,
 } from '@/lib/types';
 import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
+import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
 
 export type FinancialTransactionType = 'income' | 'expenditure';
 
@@ -750,15 +751,9 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // Tally-imported rows (tdb- IDs) and explicit manual/accounting vouchers.
     // Fee, expense, advance and other ERP-generated day-book mirrors stay excluded
     // here because their originating modules already feed the integrated ledger.
-    const isTallyImport = Boolean(entry.id?.startsWith('tdb-'));
-    const isManualAccountEntry = String(entry.sourceType || '').toLowerCase() === 'manual';
-    // Manual day-book rows are not authoritative merely because they were
-    // imported from a bank statement. Include them only when the originating
-    // workflow has explicitly persisted a final posting state. In particular,
-    // draft/unmatched BRS rows must never inflate Income & Expenditure totals.
-    const manualPostingState = String((entry as any).postingStatus || (entry as any).journalStatus || (entry as any).status || '').toLowerCase();
-    const isFinalizedManualEntry = isManualAccountEntry && ['posted', 'finalized'].includes(manualPostingState);
-    if (!isTallyImport && !isFinalizedManualEntry) return;
+    // Keep bank-statement evidence and unposted/manual drafts out of official
+    // income and expenditure totals. The helper is unit-tested independently.
+    if (!isDayBookEntryIncludedInFinancialReports(entry)) return;
     if (branchId && entry.branchId && entry.branchId !== branchId) return;
     const date = entry.date;
     const amount = Number(entry.amount) || 0;
