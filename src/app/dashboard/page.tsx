@@ -78,10 +78,10 @@ export default function DashboardPage() {
   React.useEffect(() => {
     const requestedTab = searchParams.get('tab');
     const allowedTabs = isCentralOversight
-      ? ['overview', 'approvals', 'data-access', 'description', 'budgets', 'fees']
+      ? ['overview', 'approvals', 'data-access', 'budgets', 'fees']
       : (isBranch || isPrincipal)
-      ? ['overview', 'approvals', 'description', 'budgets', 'fees']
-      : ['overview', 'description', 'budgets', 'fees'];
+      ? ['overview', 'approvals', 'budgets', 'fees']
+      : ['overview', 'budgets', 'fees'];
     if (requestedTab && allowedTabs.includes(requestedTab)) setActiveTab(requestedTab);
     else if (!requestedTab) setActiveTab('overview');
     else setActiveTab('overview');
