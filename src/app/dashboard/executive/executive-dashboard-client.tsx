@@ -14,6 +14,7 @@ import {
   computeBudgetVsActual,
   FinancialTransaction,
 } from '@/lib/financial-integration';
+import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { getStoredAccounts, getStoredDayBook } from '@/lib/accounts-store';
 import { AccountHead, ApprovalRequest } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -80,6 +81,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secretary_education' | 'assistant_director' | 'head_office' } = {}) {
   const router = useRouter();
   const { toast } = useToast();
+  const tallyErpMappings = useTallyErpMappings();
   const db = useFirestore();
 
   const {
@@ -255,6 +257,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       fiscalBudgets,
       parties,
       dayBookEntries: tallyDayBookEntries,
+      tallyErpMappings,
       branchId: branchFilter,
     });
   }, [
