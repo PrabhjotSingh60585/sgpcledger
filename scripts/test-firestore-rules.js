@@ -29,6 +29,7 @@ function testFirestoreRules() {
     'isHeadOffice',
     'isBranch',
     'isActiveUser',
+    'hasCompletedTwoFactor',
     'canAccessBranch',
     'canReadBranch',
     'belongsToBranch',
@@ -53,7 +54,21 @@ function testFirestoreRules() {
     'Operational workflow rules must exist to separate system administration from branch financial operations'
   );
 
-  // 4. Balanced brackets and braces syntax check
+  // 4. Authoritative financial collections must enforce the configured 2FA claim
+  // because report pages also use direct Firestore listeners, not only API routes.
+  for (const collectionName of [
+    'accounting_journal_entries',
+    'accounting_source_events',
+    'accounting_posting_mappings',
+    'accounting_posting_exceptions',
+  ]) {
+    const block = content.match(new RegExp(`match\\s+/${collectionName}/\\{[^}]+\\}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`));
+    assert.ok(block, `Missing Firestore rule block for ${collectionName}`);
+    assert.match(block[1], /allow read, list: if[^;]*hasCompletedTwoFactor\\(\\)/,
+      `Financial reads for ${collectionName} must enforce two-factor verification`);
+  }
+
+  // 5. Balanced brackets and braces syntax check
   let braceCount = 0;
   for (let i = 0; i < content.length; i++) {
     if (content[i] === '{') braceCount++;
