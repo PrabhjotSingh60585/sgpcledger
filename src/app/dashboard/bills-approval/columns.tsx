@@ -106,7 +106,7 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
           const response = await fetch('/api/accounting/vendor-bill', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ expenseId: expense.id }),
+            body: JSON.stringify({ expenseId: expense.id, branchId: expense.branchId }),
           });
           const result = await response.json();
           if (!response.ok || !result.success) throw new Error(result.error || 'Vendor bill accounting could not be completed.');
