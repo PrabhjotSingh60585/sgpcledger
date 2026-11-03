@@ -51,6 +51,13 @@ export async function POST(request: Request) {
       const source = sourceSnapshot.data() || {};
       const branchId = String(source.branchId || '');
 
+      // The Firestore document ID is the idempotency key. If a legacy or
+      // malformed payload carries a different eventId, do not let it alias
+      // another source event or journal entry.
+      if (source.eventId && String(source.eventId) !== eventId) {
+        return { status: 409, payload: { success: false, error: 'Source event ID does not match its accounting document ID. Audit reconciliation is required.' } };
+      }
+
       // Authorize branch access before returning even idempotent status. Otherwise
       // an authenticated user who guesses an event ID could probe another branch.
       if (!canPostAccountingEvent(principal, branchId)) {
