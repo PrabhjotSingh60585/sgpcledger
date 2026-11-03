@@ -60,6 +60,7 @@ interface ServerJournal {
   narration: string;
   sourceModule: string;
   sourceRecordId: string;
+  status: string;
   totalDebit: number;
   totalCredit: number;
   postedAt?: string;
