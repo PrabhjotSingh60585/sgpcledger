@@ -182,7 +182,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
   // Branch Master is authoritative; merge it with legacy branch login profiles.
   // This keeps branches visible even before they create financial transactions.
   const allBranchesList = useMemo(() => {
-    const list: Array<{ id: string; name: string; code: string; aliases?: string[] }> = [];
+    const list: Array<{ id: string; name: string; code: string; email?: string; aliases?: string[] }> = [];
     const addBranch = (record: any, preferredId?: string) => {
       const identifiers = [preferredId, record?.uid, record?.id, record?.branchId, record?.branchUid, record?.email, record?.contactEmail]
         .filter((value) => typeof value === 'string' && value.trim())
@@ -193,12 +193,14 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
         existing.aliases = Array.from(new Set([...(existing.aliases || []), ...identifiers]));
         existing.name = record?.branchName || record?.name || record?.displayName || existing.name;
         existing.code = record?.branchCode || record?.code || existing.code;
+        existing.email = record?.email || record?.contactEmail || existing.email;
         return;
       }
       list.push({
         id: preferredId || record.uid || record.id || record.branchId || record.email,
         name: record.branchName || record.name || record.displayName || record.email || record.contactEmail || identifiers[0],
         code: record.branchCode || record.code || 'SGPC-SCH',
+        email: record.email || record.contactEmail || identifiers.find((value) => value.includes('@')) || '',
         aliases: identifiers,
       });
     };
@@ -257,6 +259,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
         id: branch.id,
         name: branch.name,
         code: branch.code,
+        email: branch.email,
         studentCount,
         teacherCount,
         classesCount: bClasses.length,
@@ -1053,7 +1056,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
                 <SelectContent>
                   {allBranchesList.map((b) => (
                     <SelectItem key={b.id} value={b.id} className="text-xs font-bold">
-                      {b.name} ({b.code})
+                      {b.name} ({b.code}){b.email ? ` · ${b.email}` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
