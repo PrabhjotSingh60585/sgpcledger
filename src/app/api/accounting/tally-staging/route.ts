@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -196,11 +197,17 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const principal = await getRequestPrincipal(request);
   if (!principal) return jsonError('Authentication required.', 401);
+  if (!(await hasCompletedAccountingTwoFactor(request, principal))) {
+    return jsonError('Complete two-factor verification before viewing staged financial data.', 403);
+  }
   const role = String(principal.role || '').toLowerCase();
   const central = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office'];
   const branchRoles = ['branch', 'branch_manager', 'principal'];
   if (principal.isSuperAdmin || (!central.includes(role) && !branchRoles.includes(role))) {
     return jsonError('You do not have permission to inspect Tally staging.', 403);
+  }
+  if (String(principal.profile?.status || 'active').toLowerCase() !== 'active') {
+    return jsonError('Your account is not active.', 403);
   }
   const db = getAdminDb();
   if (!db) return jsonError('Accounting database is unavailable.', 503);
