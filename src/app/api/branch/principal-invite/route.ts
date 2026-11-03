@@ -106,6 +106,12 @@ export async function POST(req: Request) {
     });
     await inviteBatch.commit();
     await branchUserRef.set({ principalRegistrationStatus: 'pending_verification', principalInviteIssuedAt: now.toISOString() }, { merge: true });
+    if (branchMasterDocId) {
+      await db.collection('branches').doc(branchMasterDocId).set({
+        principalRegistrationStatus: 'pending_verification',
+        principalInviteIssuedAt: now.toISOString(),
+      }, { merge: true });
+    }
     return NextResponse.json({ success: true, accessCode: code, expiresAt, principalEmail, principalName: clean(branch.principalName) });
   } catch (error: any) {
     console.error('[Principal Invite] Error:', error);
