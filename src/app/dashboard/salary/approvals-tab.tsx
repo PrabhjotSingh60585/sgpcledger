@@ -199,6 +199,33 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
           },
           async () => {
             await updateSalaryStatus(salaryId, 'approved');
+            // Approval is the authorization point for payroll accrual. The
+            // server re-reads the saved salary record, verifies branch scope,
+            // validates account mappings and posts an idempotent liability JV.
+            try {
+              const token = await currentUser?.getIdToken();
+              if (!token) throw new Error('Sign in again to create the payroll accounting entry.');
+              const accountingResponse = await fetch('/api/accounting/payroll-accrual', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ salaryIds: [salaryId] }),
+              });
+              const accountingResult = await accountingResponse.json();
+              if (!accountingResponse.ok || !accountingResult.success) {
+                throw new Error(accountingResult.error || 'Payroll accounting could not be completed.');
+              }
+              const item = accountingResult.results?.[0];
+              if (item?.status === 'posted' || item?.status === 'already_posted') {
+                toast({ title: 'Payroll accrual posted', description: 'Salary liability journal is recorded. This does not mark the bank payment as settled.' });
+              } else if (item?.status === 'awaiting_mapping') {
+                toast({ variant: 'destructive', title: 'Salary approved — accounting mapping required', description: item.reason || 'Configure the payroll accounts in central accounting mappings, then retry the accrual.' });
+              } else {
+                toast({ variant: 'destructive', title: 'Salary approved — accrual pending', description: item?.reason || 'The salary was approved, but its accounting entry needs review.' });
+              }
+            } catch (accountingError) {
+              console.error('[Payroll approval accounting sync]', accountingError);
+              toast({ variant: 'destructive', title: 'Salary approved — accounting sync failed', description: accountingError instanceof Error ? accountingError.message : 'Retry the payroll accrual from the accounting workflow.' });
+            }
             const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
             sendPayrollBatchDisbursalNotificationAction({
               monthName: format(new Date(2000, (sal?.month || 1) - 1, 1), 'MMMM'),
