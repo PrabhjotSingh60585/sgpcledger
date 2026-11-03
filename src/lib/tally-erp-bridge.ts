@@ -91,8 +91,9 @@ export function getActiveTallyErpMappings(
   mappings: TallyErpMapping[]
 ): TallyErpMapping[] {
   const byId = new Map(transactions.map(t => [t.id, t]));
-  const usedTallyIds = new Set<string>();
-  const usedErpIds = new Set<string>();
+  const automatic = getAutomaticTallyErpMatches(transactions);
+  const usedTallyIds = new Set<string>(automatic.map(match => match.tallyTransactionId));
+  const usedErpIds = new Set<string>(automatic.map(match => match.erpTransactionId));
   return mappings.filter(mapping => {
     const tally = byId.get(mapping.tallyTransactionId);
     const erp = byId.get(mapping.erpTransactionId);
