@@ -529,7 +529,9 @@ export default function TallyIntegrationPage() {
       return;
     }
     const stageable = validatedVouchers.filter(v =>
-      v.isBalanced && !['Duplicate', 'Unbalanced'].includes(v.validationStatus)
+      v.isBalanced &&
+      Number(v.variance || 0) <= 0.005 &&
+      !['Duplicate', 'Unbalanced'].includes(v.validationStatus)
     );
     if (!stageable.length) {
       toast({ variant: 'destructive', title: 'No stageable vouchers', description: 'Resolve balance errors and duplicate vouchers before staging.' });
