@@ -74,6 +74,9 @@ export type PostingValidation =
 
 const MONEY_EPSILON = 0.005;
 const MAX_JOURNAL_LINES = 200;
+// SGPC Ledger financial books are maintained in INR. Foreign-currency
+// transactions must be converted and evidenced before entering this ledger.
+const SUPPORTED_ACCOUNTING_CURRENCIES = new Set(['INR']);
 
 export function isSupportedAccountingSourceModule(value: string): value is AccountingSourceModule {
   return ALLOWED_SOURCE_MODULES.has(value);
@@ -118,8 +121,8 @@ export function validateAccountingSourceEvent(
     return { ok: false, error: 'Accounting date must be a real calendar date.' };
   }
 
-  if (event.currency && !/^[A-Z]{3}$/.test(event.currency)) {
-    return { ok: false, error: 'Currency must be a three-letter uppercase ISO code.' };
+  if (event.currency && !SUPPORTED_ACCOUNTING_CURRENCIES.has(event.currency)) {
+    return { ok: false, error: 'Only INR is currently supported in the SGPC Ledger accounting journal.' };
   }
 
   // Period locking applies to every source module, not only manual journals.
@@ -180,15 +183,20 @@ export function validateAccountingSourceEvent(
     return { ok: false, error: 'Journal total does not match the source event amount.' };
   }
 
-  // Bills require the complete operational approval chain before their
-  // accounting posting. Exactly ₹5,000 remains within the Secretary threshold.
+  // Bills require an explicit persisted amount; never infer a zero-value bill
+  // when the amount is missing. Amount equality was checked against journal totals.
+  // Exactly ₹5,000 remains within the Secretary Education threshold.
   if (event.sourceModule === 'vendor_bill' || event.sourceModule === 'bill_payment') {
+    if (event.amount === undefined || event.amount === null || !Number.isFinite(Number(event.amount)) || Number(event.amount) <= 0) {
+      return { ok: false, error: 'Vendor bill and bill payment events require an explicit positive source amount.' };
+    }
+    const billAmount = Number(event.amount);
     const completed = new Set((event.completedApprovals || []).map((role) => String(role).trim().toLowerCase()));
     const required = ['principal', 'admin'];
-    if (Number(event.amount || 0) >= 5000) required.push('secretary_education');
+    if (billAmount >= 5000) required.push('secretary_education');
     const missing = required.filter((role) => !completed.has(role));
     if (missing.length) {
-      const thresholdText = Number(event.amount || 0) >= 5000 ? 'Bill at or above ₹5,000' : 'Bill below ₹5,000';
+      const thresholdText = billAmount >= 5000 ? 'Bill at or above ₹5,000' : 'Bill below ₹5,000';
       return { ok: false, error: `${thresholdText} is missing required approvals: ${missing.join(', ')}.` };
     }
   }
