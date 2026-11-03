@@ -86,6 +86,13 @@ export async function POST(req: Request) {
       principalRegistrationStatus: 'verified',
       principalVerifiedAt: now,
     }, { merge: true });
+    if (clean(invite.branchMasterDocId)) {
+      batch.set(db.collection('branches').doc(clean(invite.branchMasterDocId)), {
+        principalUserId: authUser.uid,
+        principalRegistrationStatus: 'verified',
+        principalVerifiedAt: now,
+      }, { merge: true });
+    }
     batch.set(inviteRef, { status: 'consumed', usedAt: now, redeemedBy: authUser.uid }, { merge: true });
     const auditRef = db.collection('audit_logs').doc();
     batch.set(auditRef, {
