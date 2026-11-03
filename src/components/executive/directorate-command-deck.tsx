@@ -174,7 +174,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
     const sourceUsers = allUsers?.length ? allUsers : safeNonAdminUsers;
     return (sourceUsers || []).filter((u: any) =>
       ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
-        String(u.role || u.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
+        String(u.role || u.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
       )
     );
   }, [allUsers, safeNonAdminUsers]);
