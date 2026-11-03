@@ -44,6 +44,7 @@ import {
   FinancialTransaction,
   getFiscalYear,
 } from '@/lib/financial-integration';
+import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
 import {
   getStoredTallyErpMappings,
@@ -133,6 +134,7 @@ export function IncomeExpenditureStatement() {
       fiscalBudgets,
       parties,
       dayBookEntries: tallyDayBookEntries,
+      tallyErpMappings,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
   }, [
