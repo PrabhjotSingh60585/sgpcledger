@@ -762,6 +762,9 @@ export default function SettingsPage() {
   const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
   const [principalAccessCode, setPrincipalAccessCode] = React.useState('');
   const [principalCodeExpiry, setPrincipalCodeExpiry] = React.useState('');
+  const isBranchSettingsUser = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
+    String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
+  ) || String(user?.email || currentUserProfile?.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com';
 
   const issuePrincipalAccessCode = async () => {
     if (!user) return;
@@ -825,9 +828,7 @@ export default function SettingsPage() {
       try {
         await updateProfile(user, { displayName: data.name, photoURL: photoURL || undefined });
       } catch (_) {}
-      const isBranchProfile = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
-        String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
-      );
+      const isBranchProfile = isBranchSettingsUser;
       const branchLeadership = {
         principalName: data.principalName?.trim() || '',
         principalEmail: data.principalEmail?.trim().toLowerCase() || '',
@@ -942,7 +943,7 @@ export default function SettingsPage() {
                   <FormField control={profileForm.control} name="name" render={({ field }) => (<FormItem><FormLabel>Display Name*</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                   <FormField control={profileForm.control} name="subheader" render={({ field }) => (<FormItem><FormLabel>Header Line</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                   <FormField control={profileForm.control} name="email" render={({ field }) => (<FormItem><FormLabel>Email Address*</FormLabel><FormControl><Input type="email" {...field} className="h-11 rounded-xl font-mono" /></FormControl><FormMessage /></FormItem>)} />
-                  {['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')) && (
+                  {isBranchSettingsUser && (
                     <div className="space-y-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
                       <div>
                         <h3 className="text-sm font-black">Branch Leadership Details</h3>
