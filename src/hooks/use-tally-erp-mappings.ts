@@ -48,6 +48,7 @@ export function useTallyErpMappings(): TallyErpMapping[] {
         if (canMigrateLegacy && !localStorage.getItem(migrationKey)) {
           const legacyMappings = getStoredTallyErpMappings();
           let migratedAny = false;
+          let migrationComplete = true;
           for (const legacy of legacyMappings) {
             if (sharedMappings.some(item =>
               item.branchId === legacy.branchId &&
@@ -68,9 +69,14 @@ export function useTallyErpMappings(): TallyErpMapping[] {
             if (migrateResponse.ok && migrateResult.success) {
               migratedAny = true;
               if (migrateResult.mapping) sharedMappings.push(migrateResult.mapping);
+            } else if (migrateResponse.status !== 409) {
+              migrationComplete = false;
+              console.warn('[Tally ERP reconciliation] Legacy mapping migration deferred:', migrateResult.error || migrateResponse.status);
             }
           }
-          localStorage.setItem(migrationKey, '1');
+          // Do not mark migration complete when a network/server failure left
+          // legacy links behind. A future authenticated refresh can retry them.
+          if (migrationComplete) localStorage.setItem(migrationKey, '1');
           if (migratedAny) window.dispatchEvent(new CustomEvent(TALLY_ERP_MAPPINGS_UPDATED_EVENT));
         }
         if (!cancelled) setMappings(sharedMappings);
