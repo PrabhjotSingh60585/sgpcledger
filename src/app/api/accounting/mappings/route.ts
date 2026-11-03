@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     if (value && (value.length > 180 || value.includes('/'))) {
       return errorResponse(`Invalid payroll account mapping: ${field}.`, 400);
     }
-    payrollMappings[field] = value || null;
+    if (Object.prototype.hasOwnProperty.call(body, field)) payrollMappings[field] = value || null;
   }
 
   if (!branchId || branchId.length > 180 || branchId.includes('/')) {
