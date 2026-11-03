@@ -40,7 +40,7 @@ async function getAuthorizedPrincipal(request: Request) {
 /** Shared, one-to-one server-side reconciliation links used by all report consumers. */
 export async function GET(request: Request) {
   const auth = await getAuthorizedPrincipal(request);
-  if (auth.error) return auth.error;
+  if ('error' in auth) return auth.error;
   const db = getAdminDb();
   if (!db) return errorResponse('Accounting database is unavailable.', 503);
   const requestedBranch = String(new URL(request.url).searchParams.get('branchId') || '').trim();
