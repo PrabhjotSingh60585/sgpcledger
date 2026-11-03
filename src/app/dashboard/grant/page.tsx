@@ -507,7 +507,7 @@ export default function GrantManagementPage() {
                             </CardHeader>
                             <CardContent className="p-6">
                                 {selectedItem ? (
-                                    <GrantExpenseRegister grant={selectedItem} dateRange={validDateRange ? dateRange : undefined} />
+                                    <GrantExpenseRegister grant={selectedItem} dateRange={dateRange} />
                                 ) : (
                                     <div className="text-center p-20 text-muted-foreground italic bg-muted/10 border-2 border-dashed rounded-3xl">
                                         <Award className="h-12 w-12 mx-auto opacity-10 mb-4" />
