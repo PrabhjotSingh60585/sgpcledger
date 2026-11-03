@@ -1591,6 +1591,7 @@ export default function PermissionsTab() {
     isBranchController,
     selectedBranchFilter,
     selectedPortalFilter,
+    branchFilterOptions,
   ]);
 
   if (isLoading) {
