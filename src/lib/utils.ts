@@ -8,6 +8,33 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Recursively strips undefined fields from an object so Firestore setDoc/updateDoc/addDoc
+ * never throws "Unsupported field value: undefined".
+ */
+export function cleanFirestoreData<T extends Record<string, any>>(data: T): T {
+  if (data === null || typeof data !== 'object') {
+    return data;
+  }
+  if (Array.isArray(data)) {
+    return data.map((item) => (typeof item === 'object' && item !== null ? cleanFirestoreData(item) : item)) as unknown as T;
+  }
+  if (data instanceof Date) {
+    return data;
+  }
+  const result: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (value !== undefined) {
+      if (typeof value === 'object' && value !== null && !(value instanceof Date)) {
+        result[key] = cleanFirestoreData(value);
+      } else {
+        result[key] = value;
+      }
+    }
+  }
+  return result as T;
+}
+
+/**
  * Formats an employee's contract type with expiry date (e.g. "CONTRACT UPTO 31-03-25" or "REGULAR").
  */
 export const getExpiryLabel = (emp?: Partial<Employee> | null, formatStr: string = 'dd-MM-yy'): string => {
@@ -85,4 +112,3 @@ export function openDocument(dataUrl: string, fileType?: string) {
     window.open(dataUrl, '_blank');
   }
 }
-

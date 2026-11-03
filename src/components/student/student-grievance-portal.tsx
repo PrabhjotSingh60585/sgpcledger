@@ -23,6 +23,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { cleanFirestoreData } from '@/lib/utils';
 import type { Student } from '@/lib/types';
 
 export type StudentFeedbackTicket = {
@@ -99,13 +100,10 @@ export function StudentGrievancePortal({ currentStudent, userEmail, userUid }: S
     setIsSubmitting(true);
     try {
       const ticketNo = `STU-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
-      const payload: Omit<StudentFeedbackTicket, 'id'> = {
+      const payload: any = {
         ticketNo,
         studentId: currentStudent.id,
         studentName: currentStudent.name,
-        studentRollNo: currentStudent.rollNumber || undefined,
-        className: currentStudent.className || currentStudent.classId || undefined,
-        branchId: currentStudent.branchId || undefined,
         category,
         priority,
         subject: subject.trim(),
@@ -113,8 +111,11 @@ export function StudentGrievancePortal({ currentStudent, userEmail, userUid }: S
         status: 'Submitted',
         createdAt: new Date().toISOString(),
       };
+      if (currentStudent.rollNumber) payload.studentRollNo = currentStudent.rollNumber;
+      if (currentStudent.className || currentStudent.classId) payload.className = currentStudent.className || currentStudent.classId;
+      if (currentStudent.branchId) payload.branchId = currentStudent.branchId;
 
-      await addDoc(collection(firestore, 'student_grievances'), payload);
+      await addDoc(collection(firestore, 'student_grievances'), cleanFirestoreData(payload));
       toast({
         title: 'Feedback Submitted 🎓',
         description: `Your ticket (${ticketNo}) has been submitted to institutional academic authorities.`,

@@ -14,6 +14,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getSafeUsers } from '@/lib/getSafeUsers';
 import { defaultShortcutConfig } from '@/lib/config';
 import { format, parseISO, isValid } from 'date-fns';
+import { cleanFirestoreData } from '@/lib/utils';
 
 import { getActiveOfflineSession, setActiveOfflineSession } from '@/lib/offline-auth';
 import {
@@ -2956,7 +2957,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!user || !db || !branchRootId) return;
     const id = uuidv4();
     const uploaderName = currentUserProfile?.displayName || user.displayName || user.email || 'Staff Member';
-    const newDoc: StaffDocument = {
+    const newDoc: StaffDocument = cleanFirestoreData({
       ...d,
       id,
       branchId: branchRootId,
@@ -2964,7 +2965,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       uploadedByName: uploaderName,
       uploadedAt: new Date().toISOString(),
       status: 'Pending',
-    };
+    });
     await setDoc(doc(db, 'staff_documents', id), newDoc);
   }, [user, db, branchRootId, currentUserProfile]);
 

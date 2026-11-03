@@ -38,6 +38,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { cleanFirestoreData } from '@/lib/utils';
 import type { AdmissionEnquiry, VisitorLog, GatePass, CallLog, PostalRecord, FrontDeskComplaint } from '@/lib/types';
 
 export function ReceptionHub() {
@@ -186,31 +187,31 @@ export function ReceptionHub() {
 
     try {
       const id = `enq-${Date.now()}`;
-      const record: AdmissionEnquiry = {
+      const record: any = {
         id,
         branchId,
         candidateName: candidateName.trim(),
         fatherName: fatherName.trim(),
-        motherName: motherName.trim() || undefined,
         phone: phone.trim(),
         gender: studentGender,
-        dateOfBirth: studentDob || undefined,
-        address: studentAddress.trim() || undefined,
-        city: studentCity.trim() || undefined,
-        state: studentState.trim() || undefined,
-        pincode: studentPincode.trim() || undefined,
-        section: studentSection.trim() || undefined,
-        email: email.trim() || undefined,
         classApplyingFor: classApplying,
         academicSession,
-        previousSchool: previousSchool.trim() || undefined,
         status: 'Enquired',
-        notes: enquiryNotes.trim() || undefined,
         enquiryDate: new Date().toISOString().slice(0, 10),
         createdAt: new Date().toISOString(),
       };
+      if (motherName.trim()) record.motherName = motherName.trim();
+      if (studentDob) record.dateOfBirth = studentDob;
+      if (studentAddress.trim()) record.address = studentAddress.trim();
+      if (studentCity.trim()) record.city = studentCity.trim();
+      if (studentState.trim()) record.state = studentState.trim();
+      if (studentPincode.trim()) record.pincode = studentPincode.trim();
+      if (studentSection.trim()) record.section = studentSection.trim();
+      if (email.trim()) record.email = email.trim();
+      if (previousSchool.trim()) record.previousSchool = previousSchool.trim();
+      if (enquiryNotes.trim()) record.notes = enquiryNotes.trim();
 
-      await setDoc(doc(db, 'reception_enquiries', id), record);
+      await setDoc(doc(db, 'reception_enquiries', id), cleanFirestoreData(record));
       toast({ title: 'Admission Enquiry Saved', description: `Enquiry logged for ${candidateName}.` });
       setIsNewEnquiryOpen(false);
       setCandidateName('');
@@ -320,7 +321,7 @@ export function ReceptionHub() {
         date: new Date().toISOString().slice(0, 10),
         createdAt: new Date().toISOString(),
       };
-      await setDoc(doc(db, 'reception_visitors', id), record);
+      await setDoc(doc(db, 'reception_visitors', id), cleanFirestoreData(record));
       toast({ title: 'Visitor Checked In', description: `Issued Pass #${record.passNumber}` });
       setIsNewVisitorOpen(false);
       setVisitorName('');
@@ -355,23 +356,27 @@ export function ReceptionHub() {
     if (!db) return;
     try {
       const id = `gp-${Date.now()}`;
-      const record: GatePass = {
+      const record: any = {
         id,
         branchId,
         passNumber: `GP-${Date.now().toString().slice(-4)}`,
         passType,
         personName: passPersonName.trim(),
-        className: passClassName.trim() || undefined,
         reason: passReason.trim(),
         outTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        expectedReturnTime: passReturnTime.trim() || undefined,
         status: 'Active',
         approvedBy: currentUserProfile?.uid || 'security',
         approvedByName: currentUserProfile?.displayName || 'Gate Security',
         date: new Date().toISOString().slice(0, 10),
         createdAt: new Date().toISOString(),
       };
-      await setDoc(doc(db, 'reception_gate_passes', id), record);
+      if (passClassName.trim()) {
+        record.className = passClassName.trim();
+      }
+      if (passReturnTime.trim()) {
+        record.expectedReturnTime = passReturnTime.trim();
+      }
+      await setDoc(doc(db, 'reception_gate_passes', id), cleanFirestoreData(record));
       toast({ title: 'Gate Pass Issued', description: `Pass #${record.passNumber} generated.` });
       setIsNewGatePassOpen(false);
       setPassPersonName('');
@@ -404,7 +409,7 @@ export function ReceptionHub() {
         date: new Date().toISOString().slice(0, 10),
         createdAt: new Date().toISOString(),
       };
-      await setDoc(doc(db, 'reception_calls', id), record);
+      await setDoc(doc(db, 'reception_calls', id), cleanFirestoreData(record));
       toast({ title: 'Call Log Recorded' });
       setIsNewCallOpen(false);
       setCallerName('');
@@ -437,7 +442,7 @@ export function ReceptionHub() {
         date: new Date().toISOString().slice(0, 10),
         createdAt: new Date().toISOString(),
       };
-      await setDoc(doc(db, 'reception_complaints', id), record);
+      await setDoc(doc(db, 'reception_complaints', id), cleanFirestoreData(record));
       toast({ title: 'Complaint Ticket Created', description: `Docket #${record.complaintNumber}` });
       setIsNewComplaintOpen(false);
       setCompName('');
