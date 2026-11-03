@@ -171,28 +171,37 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
   // Helper branch maps
   const branchAccounts = useMemo(() => {
     return (safeNonAdminUsers || []).filter((u: any) =>
-      ['branch', 'branch_manager'].includes(String(u.role || '').toLowerCase())
+      ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
+        String(u.role || u.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
+      )
     );
   }, [safeNonAdminUsers]);
 
+  // Branch Master is authoritative; merge it with legacy branch login profiles.
+  // This keeps branches visible even before they create financial transactions.
   const allBranchesList = useMemo(() => {
-    const list: Array<{ id: string; name: string; code: string }> = [];
-    branchAccounts.forEach((ba: any) => {
-      list.push({
-        id: ba.uid,
-        name: ba.displayName || ba.name || ba.branchName || ba.email,
-        code: ba.branchCode || 'SGPC-SCH',
-      });
-    });
-    branches.forEach((b: any) => {
-      if (!list.find((x) => x.id === b.id || x.id === b.branchId)) {
-        list.push({
-          id: b.id,
-          name: b.branchName || b.name || b.id,
-          code: b.branchCode || 'SGPC-SCH',
-        });
+    const list: Array<{ id: string; name: string; code: string; aliases?: string[] }> = [];
+    const addBranch = (record: any, preferredId?: string) => {
+      const identifiers = [preferredId, record?.uid, record?.id, record?.branchId, record?.branchUid, record?.email, record?.contactEmail]
+        .filter((value) => typeof value === 'string' && value.trim())
+        .map((value) => value.trim());
+      if (!identifiers.length) return;
+      const existing = list.find((item) => identifiers.includes(item.id) || identifiers.some((id) => item.aliases?.includes(id)));
+      if (existing) {
+        existing.aliases = Array.from(new Set([...(existing.aliases || []), ...identifiers]));
+        existing.name = record?.branchName || record?.name || record?.displayName || existing.name;
+        existing.code = record?.branchCode || record?.code || existing.code;
+        return;
       }
-    });
+      list.push({
+        id: preferredId || record.uid || record.id || record.branchId || record.email,
+        name: record.branchName || record.name || record.displayName || record.email || record.contactEmail || identifiers[0],
+        code: record.branchCode || record.code || 'SGPC-SCH',
+        aliases: identifiers,
+      });
+    };
+    branches.forEach((branch: any) => addBranch(branch));
+    branchAccounts.forEach((account: any) => addBranch(account, account.uid || account.id));
     return list;
   }, [branchAccounts, branches]);
 
