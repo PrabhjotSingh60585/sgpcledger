@@ -540,7 +540,7 @@ export default function TallyIntegrationPage() {
     setIsStagingBatch(true);
     try {
       const token = await currentUser.getIdToken();
-      const batchId = `tally-${crypto.randomUUID()}`;
+      const importId = `tally-${crypto.randomUUID()}`;
       const vouchers = stageable.map(v => {
         const type = String(v.voucherType || '').toLowerCase();
         const direction = /receipt|sales|credit note|income|grant/.test(type)
@@ -567,16 +567,31 @@ export default function TallyIntegrationPage() {
           })),
         };
       });
-      const response = await fetch('/api/accounting/tally-staging', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ branchId, batchId, vouchers }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.error || 'Tally staging failed.');
+      // Firestore staging transactions are limited to 498 vouchers per batch
+      // (leaving room for the batch metadata and audit documents).
+      const chunks: typeof vouchers[] = [];
+      for (let index = 0; index < vouchers.length; index += 498) {
+        chunks.push(vouchers.slice(index, index + 498));
+      }
+      let accepted = 0;
+      let duplicates = 0;
+      for (let index = 0; index < chunks.length; index++) {
+        const batchId = `${importId}-${index + 1}-of-${chunks.length}`;
+        const response = await fetch('/api/accounting/tally-staging', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ branchId, batchId, vouchers: chunks[index] }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(`Batch ${index + 1}/${chunks.length} failed after ${accepted} accepted and ${duplicates} duplicates: ${result.error || 'Tally staging failed.'}`);
+        }
+        accepted += Number(result.accepted || 0);
+        duplicates += Number(result.duplicates || 0);
+      }
       toast({
-        title: 'Tally batch staged for review',
-        description: `${result.accepted || 0} accepted, ${result.duplicates || 0} duplicates. No journals were posted.`,
+        title: 'Tally import staged for review',
+        description: `${chunks.length} batch(es): ${accepted} accepted, ${duplicates} duplicates. No journals were posted.`,
       });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Staging failed', description: error.message || 'Could not stage Tally vouchers.' });
