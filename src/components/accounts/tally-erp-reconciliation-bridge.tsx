@@ -122,7 +122,7 @@ export function TallyErpReconciliationBridge({ transactions }: { transactions: F
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2 text-base"><ArrowLeftRight className="h-4 w-4" /> Tally ↔ ERP Transaction Bridge</CardTitle>
-              <CardDescription>Link imported Tally voucher lines to their existing ERP transactions. Confirmed links count once in financial reports; source records are never moved, copied, or overwritten.</CardDescription>
+              <CardDescription>Link imported Tally voucher lines to their existing ERP transactions. Confirmed links count once in financial reports; source records are never moved, copied, or overwritten. Unmapped rows remain separate until reviewed.</CardDescription>
             </div>
             <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
