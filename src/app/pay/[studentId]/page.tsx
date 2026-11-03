@@ -1019,78 +1019,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           </div>
         </div>
 
-        {/* Payment History — placed at the bottom and collapsed by default */}
-        <section className="bg-white border border-slate-200 rounded-2xl shadow-md overflow-hidden" aria-labelledby="payment-history-heading">
-          <button
-            type="button"
-            onClick={() => setIsPaymentHistoryOpen(open => !open)}
-            aria-expanded={isPaymentHistoryOpen}
-            aria-controls="payment-history-content"
-            className="w-full flex items-center justify-between gap-3 p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors"
-          >
-            <span className="min-w-0">
-              <span id="payment-history-heading" className="block text-sm font-black text-slate-900">Payment History</span>
-              <span className="block mt-1 text-xs text-slate-600">Verified fee receipts and current online payment status.</span>
-            </span>
-            <span className="flex items-center gap-2 shrink-0">
-              <Badge variant="outline" className="border-slate-300 text-slate-700">{paymentHistory.length} record{paymentHistory.length === 1 ? '' : 's'}</Badge>
-              <ChevronRight className={`h-4 w-4 text-slate-500 transition-transform ${isPaymentHistoryOpen ? 'rotate-90' : ''}`} />
-            </span>
-          </button>
-          {isPaymentHistoryOpen && (
-            <div id="payment-history-content" className="border-t border-slate-200 p-4 sm:p-5 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <label className="text-xs font-semibold text-slate-600" htmlFor="payment-history-month">Filter by month</label>
-                <div className="flex items-center gap-2">
-                  <select id="payment-history-month" aria-label="Filter payment history by month" value={selectedHistoryMonth} onChange={event => setSelectedHistoryMonth(event.target.value)} className="h-9 w-full sm:w-auto max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700">
-                    <option value="all">All months</option>
-                    {paymentHistoryMonths.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                  </select>
-                  <Badge variant="outline" className="border-slate-300 text-slate-700">{filteredPaymentHistory.length} shown</Badge>
-                </div>
-              </div>
-          {filteredPaymentHistory.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
-              <CreditCard className="h-6 w-6 text-slate-400 mx-auto mb-2" />
-              <p className="text-sm font-bold text-slate-700">No payment history yet</p>
-              <p className="text-xs text-slate-500 mt-1">Completed payments and online payment attempts will appear here.</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {filteredPaymentHistory.map(item => {
-                const status = item.status.toLowerCase();
-                const statusClass = status === 'paid' || status === 'verified'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : status.includes('pending')
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : status === 'rejected' || status === 'cancelled' || status === 'failed'
-                      ? 'bg-rose-50 text-rose-700 border-rose-200'
-                      : 'bg-slate-50 text-slate-700 border-slate-200';
-                const parsedDate = item.date ? new Date(item.date) : null;
-                const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
-                  ? parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-                  : 'Date unavailable';
-                return (
-                  <div key={item.id} className="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-bold text-slate-900">{INR(item.amount)}</p>
-                        <Badge variant="outline" className={`text-[10px] uppercase ${statusClass}`}>{item.status}</Badge>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1">{item.method} · {dateLabel}</p>
-                      {item.period && <p className="text-[11px] text-slate-500 mt-0.5">{item.period}</p>}
-                      {item.reference && <p className="text-[10px] text-slate-500 font-mono mt-1 break-all">{item.isReceipt ? 'Receipt / Reference: ' : 'Payment reference: '}{item.reference}</p>}
-                    </div>
-                    {item.isReceipt && <span className="text-[10px] font-bold uppercase text-emerald-700 shrink-0">Official receipt</span>}
-                  </div>
-                );
-              })}
-            </div>
-          )}
 
-            </div>
-          )}
-        </section>
 
         {/* Amount & Payer Details Box */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3 shadow-md">
@@ -1686,6 +1615,79 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             </TabsContent>
           </Tabs>
         </div>
+
+        {/* Payment History — placed at the bottom and collapsed by default */}
+        <section className="bg-white border border-slate-200 rounded-2xl shadow-md overflow-hidden" aria-labelledby="payment-history-heading">
+          <button
+            type="button"
+            onClick={() => setIsPaymentHistoryOpen(open => !open)}
+            aria-expanded={isPaymentHistoryOpen}
+            aria-controls="payment-history-content"
+            className="w-full flex items-center justify-between gap-3 p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors"
+          >
+            <span className="min-w-0">
+              <span id="payment-history-heading" className="block text-sm font-black text-slate-900">Payment History</span>
+              <span className="block mt-1 text-xs text-slate-600">Verified fee receipts and current online payment status.</span>
+            </span>
+            <span className="flex items-center gap-2 shrink-0">
+              <Badge variant="outline" className="border-slate-300 text-slate-700">{paymentHistory.length} record{paymentHistory.length === 1 ? '' : 's'}</Badge>
+              <ChevronRight className={`h-4 w-4 text-slate-500 transition-transform ${isPaymentHistoryOpen ? 'rotate-90' : ''}`} />
+            </span>
+          </button>
+          {isPaymentHistoryOpen && (
+            <div id="payment-history-content" className="border-t border-slate-200 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <label className="text-xs font-semibold text-slate-600" htmlFor="payment-history-month">Filter by month</label>
+                <div className="flex items-center gap-2">
+                  <select id="payment-history-month" aria-label="Filter payment history by month" value={selectedHistoryMonth} onChange={event => setSelectedHistoryMonth(event.target.value)} className="h-9 w-full sm:w-auto max-w-[190px] rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700">
+                    <option value="all">All months</option>
+                    {paymentHistoryMonths.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                  <Badge variant="outline" className="border-slate-300 text-slate-700">{filteredPaymentHistory.length} shown</Badge>
+                </div>
+              </div>
+          {filteredPaymentHistory.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
+              <CreditCard className="h-6 w-6 text-slate-400 mx-auto mb-2" />
+              <p className="text-sm font-bold text-slate-700">No payment history yet</p>
+              <p className="text-xs text-slate-500 mt-1">Completed payments and online payment attempts will appear here.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filteredPaymentHistory.map(item => {
+                const status = item.status.toLowerCase();
+                const statusClass = status === 'paid' || status === 'verified'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : status.includes('pending')
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : status === 'rejected' || status === 'cancelled' || status === 'failed'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-slate-50 text-slate-700 border-slate-200';
+                const parsedDate = item.date ? new Date(item.date) : null;
+                const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
+                  ? parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                  : 'Date unavailable';
+                return (
+                  <div key={item.id} className="rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-bold text-slate-900">{INR(item.amount)}</p>
+                        <Badge variant="outline" className={`text-[10px] uppercase ${statusClass}`}>{item.status}</Badge>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-1">{item.method} · {dateLabel}</p>
+                      {item.period && <p className="text-[11px] text-slate-500 mt-0.5">{item.period}</p>}
+                      {item.reference && <p className="text-[10px] text-slate-500 font-mono mt-1 break-all">{item.isReceipt ? 'Receipt / Reference: ' : 'Payment reference: '}{item.reference}</p>}
+                    </div>
+                    {item.isReceipt && <span className="text-[10px] font-bold uppercase text-emerald-700 shrink-0">Official receipt</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+            </div>
+          )}
+        </section>
 
         {/* Institutional Trust Footer */}
         <div className="grid grid-cols-3 gap-3 pt-4">
