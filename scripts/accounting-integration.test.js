@@ -87,6 +87,22 @@ test('rejects missing account mappings and lines with both sides populated', () 
   })).ok, false);
 });
 
+test('rejects a vendor bill without an explicit amount even when journal lines balance', () => {
+  const event = balancedEvent({
+    sourceModule: 'vendor_bill',
+    amount: undefined,
+    completedApprovals: ['principal', 'admin'],
+  });
+  const result = validateAccountingSourceEvent(event);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /explicit positive source amount/i);
+});
+
+test('rejects unsupported currency identifiers and accepts INR', () => {
+  assert.equal(validateAccountingSourceEvent(balancedEvent({ currency: 'ZZZ' })).ok, false);
+  assert.equal(validateAccountingSourceEvent(balancedEvent({ currency: 'INR' })).ok, true);
+});
+
 test('bill above ₹5,000 requires Principal, Admin and Secretary Education approvals', () => {
   const event = balancedEvent({
     sourceModule: 'bill_payment',
