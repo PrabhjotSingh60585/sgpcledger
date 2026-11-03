@@ -2664,7 +2664,7 @@ export type DayBookEntry = {
   paymentMode: 'Cash' | 'Bank' | 'Cheque' | 'Online' | 'Journal';
   chequeOrRefNo?: string;
   amount: number;
-  sourceType: 'voucher' | 'advance' | 'expense' | 'fee' | 'manual';
+  sourceType: 'voucher' | 'advance' | 'expense' | 'fee' | 'manual' | 'bank_statement';
   sourceId?: string;
   branchId?: string;
 };
