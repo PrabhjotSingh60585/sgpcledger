@@ -20,8 +20,10 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export function GrantFinanceLinkageTab({
   grants,
+  dateRange,
 }: {
   grants: Party[];
+  dateRange?: { from: string; to: string };
 }) {
   const { expenses, purchaseOrders, bankDetails, getEntityName } = useData();
   const [selectedGrantFilter, setSelectedGrantFilter] = React.useState<string>('All');
@@ -30,11 +32,12 @@ export function GrantFinanceLinkageTab({
   // Filter expenses and purchase orders that are posted or linked to grants
   const grantExpenses = React.useMemo(() => {
     return (expenses || []).filter(e => {
+      if (dateRange && !(String(e.date || '').slice(0, 10) >= dateRange.from && String(e.date || '').slice(0, 10) <= dateRange.to)) return false;
       const isGrantParty = grants.some(g => g.id === e.partyId);
       const hasGrantLink = Boolean(e.grantId);
       return isGrantParty || hasGrantLink;
     });
-  }, [expenses, grants]);
+  }, [expenses, grants, dateRange?.from, dateRange?.to]);
 
   const filteredExpenses = React.useMemo(() => {
     return grantExpenses.filter(e => {
