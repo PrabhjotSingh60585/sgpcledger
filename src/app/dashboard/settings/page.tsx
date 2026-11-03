@@ -760,6 +760,27 @@ export default function SettingsPage() {
   const [isPasswordLoading, setIsPasswordLoading] = React.useState(false);
   const [isProfileLoading, setIsProfileLoading] = React.useState(false);
   const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
+  const [principalAccessCode, setPrincipalAccessCode] = React.useState('');
+  const [principalCodeExpiry, setPrincipalCodeExpiry] = React.useState('');
+
+  const issuePrincipalAccessCode = async () => {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch('/api/branch/principal-invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({}),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not issue Principal access code.');
+      setPrincipalAccessCode(result.accessCode || '');
+      setPrincipalCodeExpiry(result.expiresAt || '');
+      toast({ title: 'Principal access code generated', description: 'Share this one-time code only with the verified Principal.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Principal registration unavailable', description: error?.message || 'Could not generate access code.' });
+    }
+  };
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -936,6 +957,22 @@ export default function SettingsPage() {
                         <FormField control={profileForm.control} name="coordinatorEmail" render={({ field }) => (<FormItem><FormLabel>Coordinator Official Email*</FormLabel><FormControl><Input type="email" {...field} placeholder="coordinator@school.org" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={profileForm.control} name="coordinatorPhone" render={({ field }) => (<FormItem><FormLabel>Coordinator Phone*</FormLabel><FormControl><Input {...field} placeholder="Mobile number" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={profileForm.control} name="coordinatorEmployeeId" render={({ field }) => (<FormItem><FormLabel>Coordinator Staff ID</FormLabel><FormControl><Input {...field} placeholder="Optional staff ID" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                      </div>
+                      <div className="rounded-xl border bg-background/80 p-3 space-y-2">
+                        <div>
+                          <p className="text-xs font-black">Principal Portal Registration</p>
+                          <p className="text-[11px] text-muted-foreground">Save the completed branch profile first. The code is issued only after the Principal email and employee ID match an active Principal record in Staff Master.</p>
+                        </div>
+                        <Button type="button" variant="outline" className="w-full h-10 rounded-xl font-bold" onClick={issuePrincipalAccessCode}>
+                          Generate One-Time Principal Access Code
+                        </Button>
+                        {principalAccessCode && (
+                          <div className="space-y-1">
+                            <Label>Share this code securely with the Principal</Label>
+                            <Input readOnly value={principalAccessCode} className="h-11 rounded-xl font-mono text-center tracking-[0.25em] font-black" />
+                            <p className="text-[10px] text-muted-foreground">Expires: {principalCodeExpiry ? new Date(principalCodeExpiry).toLocaleString() : '48 hours'} · Single use only</p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
