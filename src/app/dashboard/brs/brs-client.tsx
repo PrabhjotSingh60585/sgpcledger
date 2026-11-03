@@ -978,7 +978,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                     voucherNumber, voucherNo: voucherNumber, voucherType: isDeposit ? 'Receipt' : 'Payment', type: isDeposit ? 'Receipt' : 'Payment',
                     debitAccount: isDeposit ? bankGLAccount.name : glAccount.name, creditAccount: isDeposit ? glAccount.name : bankGLAccount.name,
                     accountHead: glAccount.name, particulars: `[AI Accounts] ${transaction.description}`, paymentMode: 'Bank', chequeOrRefNo: reference,
-                    amount, sourceType: 'manual', sourceId: transaction.bankReferenceNumber, branchId: currentBranchId || undefined,
+                    amount, sourceType: 'bank_statement', sourceId: transaction.bankReferenceNumber, branchId: currentBranchId || undefined,
                 });
                 await addCashBookEntry({
                     entryDate: transaction.transactionDate,
