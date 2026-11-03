@@ -336,6 +336,8 @@ export interface BuildFinancialLedgerInput {
   dayBookEntries?: DayBookEntry[];
   /** Confirmed one-to-one Tally↔ERP links shared by every financial consumer. */
   tallyErpMappings?: TallyErpMapping[];
+  /** Reconciliation UI needs both source sides; reporting consumers use the default suppressed view. */
+  includeReconciledPairs?: boolean;
   branchId?: string | null;
 }
 
@@ -361,6 +363,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     parties = [],
     dayBookEntries = [],
     tallyErpMappings = [],
+    includeReconciledPairs = false,
     branchId,
   } = input;
 
@@ -817,8 +820,12 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // in-app ledger sync) now sees the same pair-level suppression.
   const combinedTransactions = [...incomeTransactions, ...expenditureTransactions];
   const suppressedErpIds = getSuppressedErpTransactionIds(combinedTransactions, tallyErpMappings);
-  const reportableIncome = incomeTransactions.filter(transaction => !suppressedErpIds.has(transaction.id));
-  const reportableExpenditure = expenditureTransactions.filter(transaction => !suppressedErpIds.has(transaction.id));
+  const reportableIncome = includeReconciledPairs
+    ? [...incomeTransactions]
+    : incomeTransactions.filter(transaction => !suppressedErpIds.has(transaction.id));
+  const reportableExpenditure = includeReconciledPairs
+    ? [...expenditureTransactions]
+    : expenditureTransactions.filter(transaction => !suppressedErpIds.has(transaction.id));
 
   reportableIncome.sort((a, b) => b.date.localeCompare(a.date));
   reportableExpenditure.sort((a, b) => b.date.localeCompare(a.date));
