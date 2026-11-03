@@ -10,6 +10,8 @@ export function isDayBookEntryIncludedInFinancialReports(entry: {
   postingStatus?: string;
   journalStatus?: string;
   status?: string;
+  particulars?: string;
+  narration?: string;
 }): boolean {
   if (String(entry.id || '').startsWith('tdb-')) return true;
   const sourceType = String(entry.sourceType || '').trim().toLowerCase();
