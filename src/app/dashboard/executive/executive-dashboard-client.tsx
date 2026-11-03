@@ -274,6 +274,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     fiscalBudgets,
     parties,
     tallyDayBookEntries,
+    tallyErpMappings,
   ]);
 
   // Filtered transactions by fiscal year & chosen period
