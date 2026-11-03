@@ -154,3 +154,51 @@ export async function POST(request: Request) {
     return jsonError('Unable to stage Tally vouchers. No journal entries were created.', 500);
   }
 }
+
+
+/** Read-only staged voucher queue for central finance and Auditor review. */
+export async function GET(request: Request) {
+  const principal = await getRequestPrincipal(request);
+  if (!principal) return jsonError('Authentication required.', 401);
+  const role = String(principal.role || '').toLowerCase();
+  const central = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office'];
+  const branchRoles = ['branch', 'branch_manager', 'principal'];
+  if (principal.isSuperAdmin || (!central.includes(role) && !branchRoles.includes(role))) {
+    return jsonError('You do not have permission to inspect Tally staging.', 403);
+  }
+  const db = getAdminDb();
+  if (!db) return jsonError('Accounting database is unavailable.', 503);
+  const params = new URL(request.url).searchParams;
+  const requestedBranch = String(params.get('branchId') || '').trim();
+  const ownBranch = String(principal.branchId || principal.profile?.branchId || principal.profile?.branchCode || '').trim();
+  const branchId = branchRoles.includes(role) ? ownBranch : requestedBranch;
+  if (branchRoles.includes(role) && (!ownBranch || (requestedBranch && requestedBranch !== ownBranch))) {
+    return jsonError('You can only inspect your own branch Tally staging.', 403);
+  }
+  const requestedLimit = Number(params.get('limit') || 100);
+  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(300, Math.floor(requestedLimit))) : 100;
+  try {
+    let query: any = db.collection('tally_import_staging');
+    if (branchId) query = query.where('branchId', '==', branchId);
+    const snapshot = await query.limit(limit).get();
+    const vouchers = snapshot.docs.map((doc: any) => {
+      const row = doc.data() || {};
+      return {
+        id: doc.id, batchId: row.batchId || '', branchId: row.branchId || '',
+        voucherType: row.voucherType || '', voucherNumber: row.voucherNumber || '',
+        date: row.date || '', amount: Number(row.amount || 0), direction: row.direction || '',
+        narration: row.narration || '', partyLedger: row.partyLedger || '',
+        debitLedger: row.debitLedger || '', creditLedger: row.creditLedger || '',
+        status: row.status || 'awaiting_mapping', postingStatus: row.postingStatus || 'not_posted',
+        importedAt: row.importedAt || null, importedBy: row.importedBy || '',
+      };
+    }).sort((a: any, b: any) => String(b.importedAt || '').localeCompare(String(a.importedAt || '')));
+    return NextResponse.json({
+      success: true, scope: { branchId: branchId || 'all' }, count: vouchers.length, vouchers,
+      note: 'This is a bounded staging queue. Staged vouchers are not posted journals and do not affect official financial statements.',
+    }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error('[Tally staging] Failed to read staging queue', error);
+    return jsonError('Unable to load staged Tally vouchers.', 500);
+  }
+}
