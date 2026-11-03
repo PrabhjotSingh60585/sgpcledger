@@ -752,7 +752,13 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // here because their originating modules already feed the integrated ledger.
     const isTallyImport = Boolean(entry.id?.startsWith('tdb-'));
     const isManualAccountEntry = String(entry.sourceType || '').toLowerCase() === 'manual';
-    if (!isTallyImport && !isManualAccountEntry) return;
+    // Manual day-book rows are not authoritative merely because they were
+    // imported from a bank statement. Include them only when the originating
+    // workflow has explicitly persisted a final posting state. In particular,
+    // draft/unmatched BRS rows must never inflate Income & Expenditure totals.
+    const manualPostingState = String((entry as any).postingStatus || (entry as any).journalStatus || (entry as any).status || '').toLowerCase();
+    const isFinalizedManualEntry = isManualAccountEntry && ['posted', 'finalized'].includes(manualPostingState);
+    if (!isTallyImport && !isFinalizedManualEntry) return;
     if (branchId && entry.branchId && entry.branchId !== branchId) return;
     const date = entry.date;
     const amount = Number(entry.amount) || 0;
