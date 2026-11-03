@@ -23,6 +23,12 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import Image from 'next/image';
 import { CreatePurchaseEntryDialog } from './create-purchase-entry-dialog';
 import { AssignBudgetDialog } from './assign-budget-dialog';
+import { AssignCommitteeDialog } from './assign-committee-dialog';
+import { CommitteeBillUploadDialog } from './committee-bill-upload-dialog';
+import { BranchTaxEntryDialog } from './branch-tax-entry-dialog';
+import { StoreReceiptDialog } from './store-receipt-dialog';
+import { BranchDossierReviewDialog } from './branch-dossier-review-dialog';
+import { generatePurchaseDossierPdf } from '@/lib/purchase-dossier-pdf';
 import { sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
 import { ReceiveStoreItemsDialog } from './receive-store-items-dialog';
 import { BillReviewDialog } from './bill-review-dialog';
@@ -168,9 +174,9 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                 <EditPurchaseOrderDialog po={po} />
             </>
         )}
-        {(isBranch || canApprovePO) && po.status === 'With Branch Manager' && (
+        {(isBranch || canApprovePO) && (po.status === 'With Branch Manager' || po.status === 'Submitted') && (
              <>
-                <Button variant="outline" size="sm" onClick={handleApprove} className="rounded-xl font-black h-8 text-[10px] uppercase border-green-200 text-green-600 hover:bg-green-50 shadow-sm"><Check className='h-3.5 w-3.5 mr-1.5'/>Authorize</Button>
+                <AssignCommitteeDialog po={po} />
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
                         <Button variant="destructive" size="sm" className="rounded-xl font-black h-8 text-[10px] uppercase shadow-md"><X className="h-3.5 w-3.5 mr-1.5" />Deny</Button>
@@ -189,19 +195,24 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
             </>
         )}
         {(isBranch || canApprovePO) && po.status === 'Approved by Branch' && (
-            <AssignBudgetDialog po={po} mode="assign" />
+            <AssignCommitteeDialog po={po} />
         )}
         {po.status === 'With Purchase Committee' && (
             <>
-                {(isBranch) && <AssignBudgetDialog po={po} mode="update" />}
-                {canCommittee && <CreatePurchaseEntryDialog po={po} />}
+                {(isBranch) && <AssignCommitteeDialog po={po} />}
+                <CommitteeBillUploadDialog po={po} />
             </>
         )}
-        {po.status === 'With Store' && canStore && (
-            <ReceiveStoreItemsDialog po={po} />
+        {po.status === 'Pending Branch Tax Entry' && (
+            <>
+                {(isBranch || canBillReview) && <BranchTaxEntryDialog po={po} />}
+            </>
         )}
-        {po.status === 'Pending Bill Review' && canBillReview && (
-            <BillReviewDialog po={po} />
+        {po.status === 'With Store' && (
+            <StoreReceiptDialog po={po} />
+        )}
+        {(po.status === 'Pending Final Branch Verification' || po.status === 'Pending Bill Review') && (
+            <BranchDossierReviewDialog po={po} />
         )}
         {(isBranch || canApprovePO) && po.status === 'Awaiting Final Approval' && (
             <FinalApprovalDialog po={po} />
@@ -210,7 +221,20 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
             <RecordPaymentDialog po={po} />
         )}
         {po.status === 'Paid' && (
-            <Badge variant="outline" className="bg-green-600 text-white border-none font-black text-[9px] uppercase px-3 h-6 shadow-lg tracking-widest">Settled</Badge>
+            <div className="flex items-center gap-1.5">
+                <Badge variant="outline" className="bg-green-600 text-white border-none font-black text-[9px] uppercase px-3 h-6 shadow-lg tracking-widest">Settled</Badge>
+                {po.compiledDossier?.dossierPdfUrl && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openDocument(po.compiledDossier!.dossierPdfUrl!)}
+                        className="h-7 px-2 text-[10px] font-bold text-purple-700 hover:bg-purple-50"
+                        title="Download Consolidated Single PDF Dossier"
+                    >
+                        PDF Dossier
+                    </Button>
+                )}
+            </div>
         )}
         
         {(isBranch) && po.status === 'Draft' && (

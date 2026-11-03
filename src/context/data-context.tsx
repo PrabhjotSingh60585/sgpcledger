@@ -272,7 +272,7 @@ interface DataContextType {
   addStoreLedgerEntry: (item: StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[]) => Promise<void>;
   addStationerySet: (setData: Omit<StationerySet, 'id' | 'userId' | 'branchId'>) => Promise<void>;
   deleteStationerySet: (id: string) => Promise<void>;
-  addPurchaseOrder: (poData: Omit<PurchaseOrder, 'id' | 'createdAt' | 'createdBy' | 'branchId' | 'status'>, status: 'Draft' | 'Submitted', budgetHeadId?: string) => Promise<{ id: string; physicalVerificationKey: string } | undefined>;
+  addPurchaseOrder: (poData: Omit<PurchaseOrder, 'id' | 'createdAt' | 'createdBy' | 'branchId' | 'status'>, status: PurchaseOrder['status'], budgetHeadId?: string) => Promise<{ id: string; physicalVerificationKey: string } | undefined>;
   updatePurchaseOrder: (poId: string, branchId: string, updates: Partial<PurchaseOrder>) => Promise<void>;
   deletePurchaseOrder: (poId: string, branchId: string) => Promise<void>;
   addPurchasePermission: (permissionData: Omit<PurchasePermission, 'id' | 'userId' | 'utilizedAmount' | 'status' | 'branchId'>) => Promise<void>;

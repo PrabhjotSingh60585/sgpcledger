@@ -1,0 +1,527 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormDescription,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { PackageCheck, Upload, Camera, KeyRound, CheckCircle2, X, FileText, Boxes } from 'lucide-react';
+import type { PurchaseOrder } from '@/lib/types';
+import { validateSecurityKeyMatch, formatSecurityKey } from '@/lib/purchase-security-key';
+import Image from 'next/image';
+
+const storeItemSchema = z.object({
+  poItemId: z.string(),
+  name: z.string(),
+  orderedQuantity: z.coerce.number(),
+  receivedQuantity: z.coerce.number().min(0, 'Received quantity cannot be negative.'),
+  notes: z.string().optional(),
+});
+
+const storeReceiptSchema = z.object({
+  receivedAt: z.string().min(1, 'Received date is required.'),
+  grnNumber: z.string().min(1, 'GRN or Receipt Number is required.'),
+  stockRegisterFolio: z.string().min(1, 'Stock Register Page/Folio Number is required.'),
+  storeLocation: z.string().optional(),
+  conditionNotes: z.string().optional(),
+  enteredSecurityKey: z.string().min(8, '8-digit security key written on the store receipt is mandatory.'),
+  items: z.array(storeItemSchema),
+  proof: z.object({
+    dataUrl: z.string().min(1, 'Store receipt scan is required.'),
+    fileType: z.string(),
+    fileName: z.string(),
+  }),
+});
+
+type FormValues = z.infer<typeof storeReceiptSchema>;
+
+export function StoreReceiptDialog({
+  po,
+  trigger,
+}: {
+  po: PurchaseOrder;
+  trigger?: React.ReactNode;
+}) {
+  const { updatePurchaseOrder, currentUser, currentUserProfile, addStoreLedgerEntry, storeItems } = useData();
+  const { toast } = useToast();
+  const [open, setOpen] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const [showCamera, setShowCamera] = React.useState(false);
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(storeReceiptSchema),
+    defaultValues: {
+      receivedAt: po.storeDetails?.receivedAt ? po.storeDetails.receivedAt.split('T')[0] : new Date().toISOString().split('T')[0],
+      grnNumber: po.storeDetails?.grnNumber || `GRN-${Date.now().toString().slice(-6)}`,
+      stockRegisterFolio: po.storeDetails?.stockRegisterFolio || '',
+      storeLocation: po.storeDetails?.storeLocation || 'Main Store Depository',
+      conditionNotes: po.storeDetails?.conditionNotes || 'All articles received in satisfactory, brand new condition.',
+      enteredSecurityKey: '',
+      items: (po.items || []).map(item => ({
+        poItemId: item.id,
+        name: item.name,
+        orderedQuantity: item.quantity,
+        receivedQuantity: item.quantity,
+        notes: 'Verified against PO specs',
+      })),
+    },
+  });
+
+  const { fields } = useFieldArray({
+    control: form.control,
+    name: 'items',
+  });
+
+  const stopCamera = React.useCallback(() => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setShowCamera(false);
+  }, []);
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        form.setValue('proof', {
+          dataUrl,
+          fileName: file.name,
+          fileType: file.type || 'image/jpeg',
+        });
+        toast({ title: 'Receipt Scan Loaded', description: `Attached "${file.name}".` });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleCameraOpen = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      setShowCamera(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      }, 100);
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Camera Error', description: 'Could not access device camera.' });
+    }
+  };
+
+  const handleCapture = () => {
+    if (videoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg');
+
+      form.setValue('proof', {
+        dataUrl,
+        fileName: `store-receipt-snap-${Date.now()}.jpg`,
+        fileType: 'image/jpeg',
+      });
+      stopCamera();
+      toast({ title: 'Receipt Photo Captured', description: 'Store receipt photo attached.' });
+    }
+  };
+
+  async function onSubmit(data: FormValues) {
+    // SECURITY KEY VALIDATION
+    const keyValidation = validateSecurityKeyMatch(data.enteredSecurityKey, po.physicalVerificationKey);
+    if (!keyValidation.valid) {
+      toast({
+        variant: 'destructive',
+        title: 'Security Key Verification Failed',
+        description: keyValidation.error,
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const storeDoc: any = {
+        id: `doc_store_${Date.now()}`,
+        stage: 'store',
+        type: 'Store Receipt',
+        url: data.proof.dataUrl,
+        fileName: data.proof.fileName,
+        uploadedBy: currentUser?.uid || '',
+        uploadedByName: currentUserProfile?.name || currentUser?.email || 'Store Keeper',
+        uploadedAt: new Date().toISOString(),
+        securityKeyVerified: true,
+        securityKeyVerifiedAt: new Date().toISOString(),
+        securityKeyExtracted: keyValidation.cleanedKey,
+      };
+
+      const existingDocs = (po.documents || []).filter(d => d.type !== 'Store Receipt');
+
+      // Optionally record in inventory ledger if store items match
+      if (addStoreLedgerEntry && storeItems && storeItems.length > 0) {
+        for (const it of data.items) {
+          const matchedStoreItem = storeItems.find((s: any) => s.name?.toLowerCase() === it.name.toLowerCase());
+          if (matchedStoreItem) {
+            try {
+              await addStoreLedgerEntry(
+                matchedStoreItem,
+                'in',
+                Number(it.receivedQuantity),
+                `PO #${po.id.slice(0, 8)} GRN: ${data.grnNumber} (Key: ${keyValidation.cleanedKey})`
+              );
+            } catch (err) {
+              console.warn('[Store Ledger Update Note]:', err);
+            }
+          }
+        }
+      }
+
+      await updatePurchaseOrder(po.id, po.branchId, {
+        status: 'Pending Final Branch Verification',
+        storeDetails: {
+          receivedAt: new Date(data.receivedAt).toISOString(),
+          grnNumber: data.grnNumber,
+          stockRegisterFolio: data.stockRegisterFolio,
+          storeLocation: data.storeLocation,
+          conditionNotes: data.conditionNotes,
+          verifiedSecurityKey: keyValidation.cleanedKey,
+          receivedBy: currentUser?.uid || '',
+          receivedByName: currentUserProfile?.name || currentUser?.email || 'Store Keeper Incharge',
+          items: data.items.map(i => ({
+            poItemId: i.poItemId,
+            name: i.name,
+            receivedQuantity: Number(i.receivedQuantity),
+            notes: i.notes || '',
+          })),
+        },
+        documents: [...existingDocs, storeDoc],
+      });
+
+      toast({
+        title: 'Store Receipt & Stock Register Recorded!',
+        description: `GRN: ${data.grnNumber} | Folio: ${data.stockRegisterFolio}. Security Key verified. Forwarded for Branch Final Verification & Single PDF Dossier.`,
+      });
+      setOpen(false);
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: e.message || 'Could not record store receipt.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const expectedKey = formatSecurityKey(po.physicalVerificationKey);
+  const proofValue = form.watch('proof');
+
+  return (
+    <Dialog open={open} onOpenChange={isOpen => { setOpen(isOpen); if (!isOpen) stopCamera(); }}>
+      <DialogTrigger asChild>
+        {trigger || (
+          <Button size="sm" className="bg-teal-600 hover:bg-teal-700 text-white font-black text-xs rounded-xl gap-1.5 shadow-sm">
+            <PackageCheck className="h-3.5 w-3.5" />
+            <span>Receive in Store (GRN)</span>
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl p-0 text-slate-900">
+        <DialogHeader className="p-6 bg-gradient-to-r from-teal-900 via-teal-800 to-slate-900 text-white rounded-t-[2rem]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="h-10 w-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/20">
+                <PackageCheck className="h-5 w-5 text-teal-300" />
+              </div>
+              <div>
+                <DialogTitle className="text-xl font-black text-white">Store Keeper Receipt &amp; Inventory Entry</DialogTitle>
+                <DialogDescription className="text-xs text-teal-200">
+                  Record physical stock arrival, GRN, Stock Register Folio, and upload receipt with 8-digit key.
+                </DialogDescription>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">Security Key</span>
+              <p className="font-mono font-black text-sm text-white">{expectedKey}</p>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="p-6 space-y-5">
+            {/* GRN & Date & Register Folio */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FormField
+                control={form.control}
+                name="grnNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-black uppercase text-slate-700">GRN / Receipt No.*</FormLabel>
+                    <FormControl>
+                      <Input {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="stockRegisterFolio"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-black uppercase text-slate-700">Stock Register Folio No.*</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. Vol II, Page 142" {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="receivedAt"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-black uppercase text-slate-700">Physical Arrival Date*</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Store Location & Condition */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="storeLocation"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-black uppercase text-slate-700">Store Depository Location</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. Central Store Room, Rack B-4" {...field} className="h-10 rounded-xl border-slate-200 text-xs font-medium" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="conditionNotes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-black uppercase text-slate-700">Inspection &amp; Condition Note</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. Inspected and found in sound condition" {...field} className="h-10 rounded-xl border-slate-200 text-xs font-medium" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Items Received Quantity Verification */}
+            <div className="border border-slate-200 p-4 rounded-2xl bg-white space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <span className="text-xs font-black uppercase text-slate-800 flex items-center gap-1.5">
+                  <Boxes className="h-4 w-4 text-teal-600" />
+                  Item Verification &amp; Received Quantity Check
+                </span>
+                <span className="text-[10px] font-black uppercase text-slate-400">
+                  {fields.length} Items Listed
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {fields.map((field, idx) => (
+                  <div key={field.id} className="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <div className="col-span-6">
+                      <p className="text-xs font-bold text-slate-900 truncate">{field.name}</p>
+                      <p className="text-[10px] text-slate-500">Ordered Qty: {field.orderedQuantity}</p>
+                    </div>
+                    <div className="col-span-3">
+                      <FormField
+                        control={form.control}
+                        name={`items.${idx}.receivedQuantity`}
+                        render={({ field: qtyField }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                {...qtyField}
+                                placeholder="Recv Qty"
+                                className="h-8 rounded-lg bg-white border-slate-200 font-mono font-black text-xs text-center"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <FormField
+                        control={form.control}
+                        name={`items.${idx}.notes`}
+                        render={({ field: noteField }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input
+                                {...noteField}
+                                placeholder="Condition note"
+                                className="h-8 rounded-lg bg-white border-slate-200 text-[10px]"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* MANDATORY 8-Digit Key Input */}
+            <FormField
+              control={form.control}
+              name="enteredSecurityKey"
+              render={({ field }) => (
+                <FormItem className="bg-amber-500/10 p-4 rounded-2xl border border-amber-300">
+                  <FormLabel className="text-xs font-black uppercase text-amber-900 flex items-center gap-1.5">
+                    <KeyRound className="h-4 w-4 text-amber-700" />
+                    Confirm 8-Digit Security Key Written on Store Receipt*
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      placeholder={`Enter the 8 digits written on store receipt (e.g. ${po.physicalVerificationKey || '12345678'})`}
+                      maxLength={8}
+                      className="h-11 rounded-xl bg-white border-amber-300 font-mono font-black text-sm tracking-widest text-amber-900"
+                    />
+                  </FormControl>
+                  <FormDescription className="text-[11px] text-amber-800 font-medium">
+                    The Store Receipt / Stock Register slip must physically bear the 8-digit key [{po.physicalVerificationKey || 'N/A'}].
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Upload Store Receipt Proof */}
+            <div className="space-y-2 border border-slate-200 p-4 rounded-2xl bg-white">
+              <FormLabel className="text-xs font-black uppercase text-slate-700">Physical Store Receipt / GRN Slip Scan*</FormLabel>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="rounded-xl font-bold text-xs border-slate-300 gap-1.5"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Upload Document
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCameraOpen}
+                  className="rounded-xl font-bold text-xs border-slate-300 gap-1.5"
+                >
+                  <Camera className="h-3.5 w-3.5" /> Snap Photo
+                </Button>
+              </div>
+              <Input type="file" ref={fileInputRef} className="hidden" accept="image/*,.pdf" onChange={handleFileChange} />
+
+              {proofValue?.dataUrl && (
+                <div className="mt-3 flex items-center gap-3 p-3 bg-teal-50 border border-teal-200 rounded-xl">
+                  {proofValue.dataUrl.startsWith('data:image/') ? (
+                    <div className="relative h-14 w-14 rounded-lg overflow-hidden border border-teal-300 shrink-0">
+                      <Image src={proofValue.dataUrl} alt="Store receipt preview" fill className="object-cover" />
+                    </div>
+                  ) : (
+                    <FileText className="h-10 w-10 text-teal-600 shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-teal-950 truncate">{proofValue.fileName}</p>
+                    <p className="text-[10px] text-teal-700 font-medium">Store receipt scan attached successfully</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => form.setValue('proof', undefined as any)}
+                    className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Camera Overlay */}
+            {showCamera && (
+              <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+                <div className="bg-white p-6 rounded-[2rem] space-y-4 w-full max-w-lg shadow-2xl">
+                  <div className="flex justify-between items-center text-slate-900">
+                    <h3 className="text-lg font-black">Capture Store Receipt</h3>
+                    <Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full">
+                      <X className="h-5 w-5" />
+                    </Button>
+                  </div>
+                  <video ref={videoRef} className="w-full aspect-video rounded-xl bg-black" autoPlay muted playsInline />
+                  <div className="flex gap-3 pt-2">
+                    <Button className="flex-1 h-11 rounded-xl font-bold text-white bg-teal-600 hover:bg-teal-700" onClick={handleCapture}>
+                      Capture Page
+                    </Button>
+                    <Button className="flex-1 h-11 rounded-xl font-bold" variant="outline" onClick={stopCamera}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="gap-2 pt-2 border-t border-slate-100">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-xl font-bold">
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting || !proofValue}
+                className="bg-teal-600 hover:bg-teal-700 text-white font-black rounded-xl shadow-md gap-1.5"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Verify Key &amp; Confirm GRN</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

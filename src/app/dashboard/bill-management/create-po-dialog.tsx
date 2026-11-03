@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Sparkles, Edit3, CheckCircle2 } from 'lucide-react';
+import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Sparkles, Edit3, CheckCircle2, Copy, KeyRound } from 'lucide-react';
+import { formatSecurityKey } from '@/lib/purchase-security-key';
 import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -78,6 +79,7 @@ export function CreatePurchaseOrderDialog({
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
+  const [createdKeyInfo, setCreatedKeyInfo] = React.useState<{ key: string; poId: string } | null>(null);
 
   const budgetHeadsAndGrants = React.useMemo(() => {
     const list: Array<{ id: string; name: string; category?: string }> = [];
@@ -323,7 +325,7 @@ export function CreatePurchaseOrderDialog({
         purpose: data.purpose,
         items: data.items,
         documents: data.documents || [],
-      }, status, data.budgetHeadId);
+      }, status === 'Submitted' ? 'With Branch Manager' : 'Draft', data.budgetHeadId);
       const generatedKey = res?.physicalVerificationKey;
       if (status !== 'Draft') {
         const totalEst = (data.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
@@ -341,7 +343,11 @@ export function CreatePurchaseOrderDialog({
           ? `Physical Verification Security Key: ${generatedKey}. Please record this 8-digit key on physical bills.`
           : `Purchase Order ${status === 'Draft' ? 'saved as draft' : 'submitted for approval'}.`
       });
-      setOpen(false);
+      if (generatedKey) {
+        setCreatedKeyInfo({ key: generatedKey, poId: res?.id || '' });
+      } else {
+        setOpen(false);
+      }
       form.reset({
         budgetHeadId: '',
         purpose: '',
@@ -422,7 +428,49 @@ export function CreatePurchaseOrderDialog({
         {trigger || <Button><PlusCircle className="mr-2 h-4 w-4" /> New Purchase Order</Button>}
       </DialogTrigger>
       <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl p-0 text-slate-900">
-        <DialogHeader className="p-8 bg-primary/5 rounded-t-2xl text-slate-900">
+        {createdKeyInfo ? (
+          <div className="p-8 text-center space-y-6 bg-white rounded-[2rem]">
+            <div className="h-16 w-16 mx-auto rounded-3xl bg-amber-500/10 text-amber-700 flex items-center justify-center border border-amber-300 shadow-inner">
+              <KeyRound className="h-8 w-8" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Requisition Initialized!</h3>
+              <p className="text-xs text-slate-500 font-medium">Order submitted to Branch for approval and 3-member committee assignment.</p>
+            </div>
+            <div className="p-6 bg-amber-50 rounded-2xl border-2 border-dashed border-amber-300 space-y-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-amber-800">MANDATORY 8-DIGIT SECURITY KEY</span>
+              <p className="font-mono text-4xl font-black tracking-widest text-amber-950">{formatSecurityKey(createdKeyInfo.key)}</p>
+              <p className="text-xs text-amber-800 font-medium max-w-md mx-auto pt-2">
+                CRITICAL INSTITUTIONAL RULE: You MUST write or stamp this exact 8-digit key on all physical bills, receipts, and store vouchers. Uploads without this matching key will be rejected.
+              </p>
+            </div>
+            <div className="flex justify-center gap-3 pt-2">
+              <Button
+                variant="outline"
+                className="rounded-xl font-bold gap-1.5"
+                onClick={() => {
+                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                    navigator.clipboard.writeText(createdKeyInfo.key);
+                    toast({ title: 'Key Copied!', description: `Key ${createdKeyInfo.key} copied to clipboard.` });
+                  }
+                }}
+              >
+                <Copy className="h-4 w-4" /> Copy Key
+              </Button>
+              <Button
+                className="bg-primary hover:bg-primary/90 text-white font-bold rounded-xl px-8 shadow-md"
+                onClick={() => {
+                  setCreatedKeyInfo(null);
+                  setOpen(false);
+                }}
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <DialogHeader className="p-8 bg-primary/5 rounded-t-2xl text-slate-900">
           <DialogTitle className="text-2xl font-black">Requisition Order Creator</DialogTitle>
           <DialogDescription className="font-medium text-slate-600">Prepare written requests and verify them for institutional submission.</DialogDescription>
         </DialogHeader>
@@ -761,6 +809,8 @@ export function CreatePurchaseOrderDialog({
             </DialogFooter>
           </form>
         </Form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

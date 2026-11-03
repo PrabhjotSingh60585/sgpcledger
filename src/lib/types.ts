@@ -1191,7 +1191,7 @@ export type PurchaseOrder = {
   assignedToUserIds?: string[];
   createdAt: string;
   createdBy: string;
-  status: 'Draft' | 'Submitted' | 'With Branch Manager' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
+  status: 'Draft' | 'Submitted' | 'With Branch Manager' | 'Approved by Branch' | 'With Purchase Committee' | 'Pending Branch Tax Entry' | 'With Store' | 'Pending Final Branch Verification' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
   items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
   purpose: string;
   documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string; securityKeyVerified?: boolean; securityKeyVerifiedAt?: string; securityKeyExtracted?: string }[];
@@ -1214,7 +1214,66 @@ export type PurchaseOrder = {
     totalBillAmount?: number;
     taxExemptionReason?: string;
   };
-  storeDetails?: { receivedAt: string; grnNumber: string; items: { poItemId: string; name: string; receivedQuantity: number; notes: string }[] };
+  /** Predefined 3-member purchase committee appointed by Branch */
+  committeeDetails?: {
+    assignedAt: string;
+    assignedBy: string;
+    assignedByName?: string;
+    members: Array<{
+      userId: string;
+      name: string;
+      role?: string;
+      designation?: string;
+    }>;
+    sanctionRemarks?: string;
+  };
+  /** Statutory Financial & Tax Data filled by Branch ("Adat" with GST & TDS) */
+  branchTaxDetails?: {
+    vendorId: string;
+    vendorName: string;
+    billNumber: string;
+    purchaseDate: string;
+    taxableValue: number;
+    cgst: number;
+    sgst: number;
+    igst: number;
+    cess: number;
+    totalTax: number;
+    tdsApplicable: boolean;
+    tdsSection?: string;
+    tdsRate?: number;
+    tdsAmount?: number;
+    netPayableAmount: number;
+    taxExemptionReason?: string;
+    verifiedSecurityKey: string;
+    enteredAt: string;
+    enteredBy: string;
+    enteredByName?: string;
+  };
+  storeDetails?: { 
+    receivedAt: string; 
+    grnNumber: string; 
+    stockRegisterFolio?: string;
+    storeLocation?: string;
+    receivedBy?: string;
+    receivedByName?: string;
+    conditionNotes?: string;
+    verifiedSecurityKey?: string;
+    items: { poItemId: string; name: string; receivedQuantity: number; notes: string }[] 
+  };
+  /** Consolidated Single Serial PDF Dossier metadata */
+  compiledDossier?: {
+    compiledAt: string;
+    compiledBy: string;
+    compiledByName?: string;
+    dossierPdfUrl?: string;
+    documentSerialOrder: string[];
+    verifiedByBranch: boolean;
+    verifiedByBranchAt?: string;
+    verifiedByBranchName?: string;
+    forwardedToAdminAt?: string;
+    adminApprovalThreshold: '< ₹5,000' | '>= ₹5,000';
+  };
   reviewDetails?: { reviewedBy: string; reviewedAt: string; notes: string };
   approvalDetails?: { approvedBy: string; approvedAt: string; remarks: string };
   paymentDetails?: { paidBy: string; paidAt: string; mode: 'Cash' | 'Bank'; transactionRef: string; bankAccountId?: string };

@@ -32,11 +32,15 @@ import {
     Timer,
     Database,
     Boxes,
-    Zap
+    Zap,
+    Download,
+    FileCheck2
 } from 'lucide-react';
 import Image from 'next/image';
 import type { PurchaseOrder } from '@/lib/types';
 import { isPdf, openDocument } from '@/lib/utils';
+import { generatePurchaseDossierPdf } from '@/lib/purchase-dossier-pdf';
+import { formatSecurityKey } from '@/lib/purchase-security-key';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -116,14 +120,14 @@ export function PurchaseOrderClient() {
     
     const withPurchaseCommitteePOs = React.useMemo(() => {
         return filteredPOs.filter(po => {
-            if (po.status !== 'With Purchase Committee') return false;
+            if (po.status !== 'With Purchase Committee' && po.status !== 'Pending Branch Tax Entry') return false;
             if (currentUserRole === 'admin' || currentUserRole === 'branch') return true;
             return po.assignedToUserIds?.includes(currentUser?.uid || '');
         });
     }, [filteredPOs, currentUserRole, currentUser]);
 
     const withStorePOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'With Store'), [filteredPOs]);
-    const pendingBillReviewPOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'Pending Bill Review'), [filteredPOs]);
+    const pendingBillReviewPOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'Pending Bill Review' || po.status === 'Pending Final Branch Verification' || po.status === 'Pending Branch Tax Entry'), [filteredPOs]);
     const awaitingFinalApprovalPOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'Awaiting Final Approval'), [filteredPOs]);
     const approvedPOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'Approved'), [filteredPOs]);
     const paidPOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'Paid'), [filteredPOs]);
@@ -481,6 +485,25 @@ export function PurchaseOrderClient() {
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={async () => {
+                                            try {
+                                                const { dataUrl } = await generatePurchaseDossierPdf(selectedPO, {
+                                                    branchName: currentUserProfile?.branchName,
+                                                    budgetHeadName: selectedPO.budgetHeadId ? getEntityName(selectedPO.budgetHeadId) : undefined,
+                                                });
+                                                openDocument(dataUrl);
+                                            } catch (err: any) {
+                                                toast({ variant: 'destructive', title: 'PDF Error', description: err.message });
+                                            }
+                                        }}
+                                        className="h-12 px-4 rounded-2xl font-bold text-xs border-purple-300 text-purple-700 hover:bg-purple-50 gap-2 shadow-sm"
+                                    >
+                                        <FileCheck2 className="h-4 w-4" />
+                                        <span>Single Serial PDF Dossier</span>
+                                    </Button>
                                     <Button variant="ghost" size="icon" onClick={() => { setSelectedPOId(null); }} className="rounded-[1.5rem] hover:bg-red-50 hover:text-red-600 h-14 w-14 border shadow-sm">
                                         <X className="h-6 w-6" />
                                     </Button>

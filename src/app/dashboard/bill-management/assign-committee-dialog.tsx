@@ -1,0 +1,372 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormDescription,
+} from '@/components/ui/form';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { Users2, CheckCircle2, ShieldCheck, UserCheck, Sparkles, AlertCircle } from 'lucide-react';
+import type { PurchaseOrder } from '@/lib/types';
+import { formatSecurityKey } from '@/lib/purchase-security-key';
+import { Badge } from '@/components/ui/badge';
+
+const assignCommitteeSchema = z.object({
+  budgetHeadId: z.string().min(1, 'Please select or confirm budget head.'),
+  member1: z.string().min(1, 'Member 1 (Convener) is mandatory.'),
+  member2: z.string().min(1, 'Member 2 (Inspector) is mandatory.'),
+  member3: z.string().min(1, 'Member 3 (Accounts/Office) is mandatory.'),
+  sanctionRemarks: z.string().optional(),
+}).refine(data => data.member1 !== data.member2 && data.member1 !== data.member3 && data.member2 !== data.member3, {
+  message: 'All 3 committee members must be distinct branch personnel.',
+  path: ['member3'],
+});
+
+type FormValues = z.infer<typeof assignCommitteeSchema>;
+
+export function AssignCommitteeDialog({
+  po,
+  trigger,
+}: {
+  po: PurchaseOrder;
+  trigger?: React.ReactNode;
+}) {
+  const { parties, updatePurchaseOrder, teamMembers, currentUser, currentUserProfile, getUserName } = useData();
+  const { toast } = useToast();
+  const [open, setOpen] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const budgetHeads = React.useMemo(() => {
+    return (parties || []).filter(p => p.type === 'Budget Head' || p.type === 'Grant' || p.nature === 'Expense');
+  }, [parties]);
+
+  // Pre-filter branch staff / team members
+  const availableMembers = React.useMemo(() => {
+    return (teamMembers || []).filter(m => m.name || m.email);
+  }, [teamMembers]);
+
+  // Auto-pick first 3 distinct members as default committee if available
+  const defaultMember1 = po.committeeDetails?.members?.[0]?.userId || po.assignedToUserIds?.[0] || availableMembers[0]?.id || '';
+  const defaultMember2 = po.committeeDetails?.members?.[1]?.userId || po.assignedToUserIds?.[1] || availableMembers[1]?.id || '';
+  const defaultMember3 = po.committeeDetails?.members?.[2]?.userId || po.assignedToUserIds?.[2] || availableMembers[2]?.id || '';
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(assignCommitteeSchema),
+    defaultValues: {
+      budgetHeadId: po.budgetHeadId || (budgetHeads[0]?.id || ''),
+      member1: defaultMember1,
+      member2: defaultMember2,
+      member3: defaultMember3,
+      sanctionRemarks: po.committeeDetails?.sanctionRemarks || '',
+    },
+  });
+
+  React.useEffect(() => {
+    if (open) {
+      form.reset({
+        budgetHeadId: po.budgetHeadId || (budgetHeads[0]?.id || ''),
+        member1: po.committeeDetails?.members?.[0]?.userId || po.assignedToUserIds?.[0] || availableMembers[0]?.id || '',
+        member2: po.committeeDetails?.members?.[1]?.userId || po.assignedToUserIds?.[1] || availableMembers[1]?.id || '',
+        member3: po.committeeDetails?.members?.[2]?.userId || po.assignedToUserIds?.[2] || availableMembers[2]?.id || '',
+        sanctionRemarks: po.committeeDetails?.sanctionRemarks || `Sanctioned by Branch. Purchase committee of 3 members appointed to procure items with Security Key [${po.physicalVerificationKey || ''}].`,
+      });
+    }
+  }, [open, po, form, availableMembers, budgetHeads]);
+
+  const handleApplyPreset = () => {
+    if (availableMembers.length >= 3) {
+      form.setValue('member1', availableMembers[0].id);
+      form.setValue('member2', availableMembers[1].id);
+      form.setValue('member3', availableMembers[2].id);
+      toast({
+        title: 'Predefined Committee Selected',
+        description: `Selected ${availableMembers[0].name}, ${availableMembers[1].name}, and ${availableMembers[2].name}.`,
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Insufficient Branch Staff',
+        description: 'At least 3 branch staff members are required to form the purchase committee.',
+      });
+    }
+  };
+
+  async function onSubmit(data: FormValues) {
+    setIsSubmitting(true);
+    try {
+      const m1Name = availableMembers.find(m => m.id === data.member1)?.name || getUserName(data.member1);
+      const m2Name = availableMembers.find(m => m.id === data.member2)?.name || getUserName(data.member2);
+      const m3Name = availableMembers.find(m => m.id === data.member3)?.name || getUserName(data.member3);
+
+      const committeeMembers = [
+        { userId: data.member1, name: m1Name, role: 'Convener / Senior Staff', designation: 'Senior Faculty / Convener' },
+        { userId: data.member2, name: m2Name, role: 'Inspection Member', designation: 'Faculty / Staff Member' },
+        { userId: data.member3, name: m3Name, role: 'Accounts & Tax Member', designation: 'Accounts / Office Member' },
+      ];
+
+      await updatePurchaseOrder(po.id, po.branchId, {
+        budgetHeadId: data.budgetHeadId,
+        assignedToUserIds: [data.member1, data.member2, data.member3],
+        status: 'With Purchase Committee',
+        committeeDetails: {
+          assignedAt: new Date().toISOString(),
+          assignedBy: currentUser?.uid || '',
+          assignedByName: currentUserProfile?.name || currentUser?.email || 'Branch Principal',
+          members: committeeMembers,
+          sanctionRemarks: data.sanctionRemarks || '',
+        },
+      });
+
+      toast({
+        title: 'Purchase Committee Appointed!',
+        description: `PO approved by Branch. Exactly 3 committee members assigned. PO is now with Purchase Committee.`,
+      });
+      setOpen(false);
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Assignment Failed', description: e.message || 'Could not appoint committee.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const keyDisplay = formatSecurityKey(po.physicalVerificationKey);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger || (
+          <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl gap-1.5 shadow-sm">
+            <Users2 className="h-3.5 w-3.5" />
+            <span>Approve &amp; Appoint Committee</span>
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl p-0 text-slate-900">
+        <DialogHeader className="p-6 bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white rounded-t-[2rem]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="h-10 w-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/20">
+                <Users2 className="h-5 w-5 text-indigo-300" />
+              </div>
+              <div>
+                <DialogTitle className="text-xl font-black text-white">Branch Approval &amp; 3-Member Committee</DialogTitle>
+                <DialogDescription className="text-xs text-indigo-200">
+                  Approve PO #{po.id.slice(0, 8).toUpperCase()} and appoint 3 predefined committee members.
+                </DialogDescription>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">Security Key</span>
+              <p className="font-mono font-black text-sm text-white">{keyDisplay}</p>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="p-6 space-y-5">
+            {/* Quick 1-Click Predefined Button */}
+            <div className="flex items-center justify-between bg-indigo-50 dark:bg-slate-800/80 p-3.5 rounded-2xl border border-indigo-100">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5 text-xs font-black text-indigo-950">
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
+                  Predefined 3-Member Branch Committee
+                </div>
+                <p className="text-[11px] text-slate-600 font-medium">
+                  Auto-fill senior staff as Convener, Inspector, and Accounts member.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleApplyPreset}
+                className="rounded-xl border-indigo-300 text-indigo-700 hover:bg-indigo-100 font-bold text-xs"
+              >
+                Auto-Select 3 Members
+              </Button>
+            </div>
+
+            {/* Budget Head confirmation */}
+            <FormField
+              control={form.control}
+              name="budgetHeadId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-black uppercase text-slate-700">Budget Allocation Head</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="h-10 rounded-xl border-slate-200 font-bold text-xs bg-slate-50">
+                        <SelectValue placeholder="Select budget allotment head" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {budgetHeads.map(b => (
+                        <SelectItem key={b.id} value={b.id} className="text-xs font-bold">
+                          {b.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Exactly 3 Member Selectors */}
+            <div className="space-y-3 border border-slate-200 p-4 rounded-2xl bg-white shadow-sm">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <span className="text-xs font-black uppercase text-slate-800">
+                  Predefined 3 Committee Members (Mandatory)
+                </span>
+                <Badge variant="secondary" className="text-[10px] font-black bg-indigo-100 text-indigo-800">
+                  Exactly 3 Members Required
+                </Badge>
+              </div>
+
+              {/* Member 1 */}
+              <FormField
+                control={form.control}
+                name="member1"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                      <UserCheck className="h-3.5 w-3.5 text-indigo-600" />
+                      1. Committee Convener (Senior Staff / HOD)
+                    </FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="h-10 rounded-xl border-slate-200 text-xs font-bold">
+                          <SelectValue placeholder="Select Convener" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availableMembers.map(m => (
+                          <SelectItem key={m.id} value={m.id} className="text-xs">
+                            {m.name || m.email} {m.employeeId ? `(${m.employeeId})` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Member 2 */}
+              <FormField
+                control={form.control}
+                name="member2"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                      <UserCheck className="h-3.5 w-3.5 text-indigo-600" />
+                      2. Inspection Member (Faculty / Department Member)
+                    </FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="h-10 rounded-xl border-slate-200 text-xs font-bold">
+                          <SelectValue placeholder="Select Inspector" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availableMembers.map(m => (
+                          <SelectItem key={m.id} value={m.id} className="text-xs">
+                            {m.name || m.email} {m.employeeId ? `(${m.employeeId})` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Member 3 */}
+              <FormField
+                control={form.control}
+                name="member3"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                      <UserCheck className="h-3.5 w-3.5 text-indigo-600" />
+                      3. Accounts &amp; Tax Member (Accountant / Clerk)
+                    </FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="h-10 rounded-xl border-slate-200 text-xs font-bold">
+                          <SelectValue placeholder="Select Accounts Member" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availableMembers.map(m => (
+                          <SelectItem key={m.id} value={m.id} className="text-xs">
+                            {m.name || m.email} {m.employeeId ? `(${m.employeeId})` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Sanction Remarks */}
+            <FormField
+              control={form.control}
+              name="sanctionRemarks"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-black uppercase text-slate-700">Branch Sanction Resolution Remarks</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      placeholder="Add formal branch sanction resolution or purchase instructions..."
+                      className="rounded-xl border-slate-200 text-xs font-medium min-h-[70px]"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <DialogFooter className="gap-2 pt-2 border-t border-slate-100">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-xl font-bold">
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl shadow-md gap-1.5"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Authorize PO &amp; Send to Committee</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
