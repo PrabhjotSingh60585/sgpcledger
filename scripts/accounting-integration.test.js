@@ -81,6 +81,38 @@ const balancedEvent = (overrides = {}) => {
   };
 };
 
+test('vendor bill approval history enforces Principal, Auditor and inclusive ₹5,000 Secretary threshold', () => {
+  const {
+    getCompletedVendorBillApprovals,
+    getMissingVendorBillApprovals,
+  } = loadTypeScriptModule('src/lib/verified-vendor-bill-accounting.ts');
+  const completed = getCompletedVendorBillApprovals([
+    { toStatus: 'With Accountant', actorRole: 'principal' },
+    { toStatus: 'Approved', actorRole: 'auditor' },
+  ]);
+  assert.deepEqual(completed.sort(), ['admin', 'principal']);
+  assert.deepEqual(getMissingVendorBillApprovals(4999.99, completed), []);
+  assert.deepEqual(getMissingVendorBillApprovals(5000, completed), ['secretary_education']);
+  const finalApproval = getCompletedVendorBillApprovals([
+    { toStatus: 'With Accountant', actorRole: 'principal' },
+    { toStatus: 'With Secretary', actorRole: 'auditor' },
+    { toStatus: 'Approved', actorRole: 'executive' },
+  ]);
+  assert.deepEqual(getMissingVendorBillApprovals(5000, finalApproval), []);
+  const rejected = getCompletedVendorBillApprovals([
+    { toStatus: 'Approved', actorRole: 'principal' },
+    { toStatus: 'Rejected', actorRole: 'auditor' },
+  ]);
+  assert.deepEqual(getMissingVendorBillApprovals(1000, rejected), ['principal', 'admin']);
+  const returned = getCompletedVendorBillApprovals([
+    { toStatus: 'With Accountant', actorRole: 'principal' },
+    { toStatus: 'Approved', actorRole: 'auditor' },
+    { toStatus: 'Draft', actorRole: 'auditor' },
+    { toStatus: 'Pending', actorRole: 'branch' },
+  ]);
+  assert.deepEqual(getMissingVendorBillApprovals(1000, returned), ['principal', 'admin']);
+});
+
 test('accepts a balanced journal with explicit accounts', () => {
   assert.deepEqual(validateAccountingSourceEvent(balancedEvent()), {
     ok: true,
