@@ -4,6 +4,7 @@ import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { canPostAccountingEvent, validateAccountingSourceEvent } from '@/lib/accounting-integration';
+import { getCompletedVendorBillApprovals, getMissingVendorBillApprovals } from '@/lib/verified-vendor-bill-accounting';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,18 +13,6 @@ const BRANCH_ROLES = ['branch', 'branch_manager', 'principal'];
 const jsonError = (error: string, status: number) =>
   NextResponse.json({ success: false, error }, { status });
 
-function approvalRoles(history: any[]): string[] {
-  const roles = new Set<string>();
-  for (const item of history) {
-    if (String(item?.toStatus || '').toLowerCase() === 'rejected' ||
-        String(item?.toStatus || '').toLowerCase() === 'draft') continue;
-    const role = String(item?.actorRole || '').toLowerCase();
-    if (role === 'principal') roles.add('principal');
-    if (['admin', 'auditor', 'accountant'].includes(role)) roles.add('admin');
-    if (['secretary_education', 'executive', 'assistant_director'].includes(role)) roles.add('secretary_education');
-  }
-  return [...roles];
-}
 
 /**
  * Recognize an approved vendor bill as expense + payable. This endpoint never
@@ -102,11 +91,10 @@ export async function POST(request: Request) {
         return { status: 'invalid_amount', reason: 'The approved bill amount must be a positive number.' };
       }
 
-      const completedApprovals = approvalRoles(Array.isArray(expense.approvalHistory) ? expense.approvalHistory : []);
-      const requiredApprovals = amount >= 5000
-        ? ['principal', 'admin', 'secretary_education']
-        : ['principal', 'admin'];
-      const missingApprovals = requiredApprovals.filter(item => !completedApprovals.includes(item));
+      const completedApprovals = getCompletedVendorBillApprovals(
+        Array.isArray(expense.approvalHistory) ? expense.approvalHistory : []
+      );
+      const missingApprovals = getMissingVendorBillApprovals(amount, completedApprovals);
       if (missingApprovals.length) {
         return { status: 'approval_incomplete', reason: `Missing required approvals: ${missingApprovals.join(', ')}.` };
       }
