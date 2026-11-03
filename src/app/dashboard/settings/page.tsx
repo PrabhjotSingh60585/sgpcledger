@@ -74,6 +74,14 @@ const profileFormSchema = z.object({
   photo: z.any().optional(),
   reportLanguage: z.enum(['English', 'Punjabi']),
   autoApplySignatures: z.boolean(),
+  principalName: z.string().optional(),
+  principalEmail: z.string().optional(),
+  principalPhone: z.string().optional(),
+  principalEmployeeId: z.string().optional(),
+  coordinatorName: z.string().optional(),
+  coordinatorEmail: z.string().optional(),
+  coordinatorPhone: z.string().optional(),
+  coordinatorEmployeeId: z.string().optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
@@ -747,7 +755,7 @@ function CacheOptimizationCard() {
 
 export default function SettingsPage() {
   const { user, loading } = useUser();
-  const { updateUserProfile, currentUserProfile, isSuperAdmin } = useData();
+  const { updateUserProfile, updateBranchPolicy, branches = [], currentUserProfile, isSuperAdmin } = useData();
   const { toast } = useToast();
   const [isPasswordLoading, setIsPasswordLoading] = React.useState(false);
   const [isProfileLoading, setIsProfileLoading] = React.useState(false);
@@ -755,7 +763,7 @@ export default function SettingsPage() {
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: { name: '', subheader: '', email: '', currentPassword: '', reportLanguage: 'English', autoApplySignatures: true },
+    defaultValues: { name: '', subheader: '', email: '', currentPassword: '', reportLanguage: 'English', autoApplySignatures: true, principalName: '', principalEmail: '', principalPhone: '', principalEmployeeId: '', coordinatorName: '', coordinatorEmail: '', coordinatorPhone: '', coordinatorEmployeeId: '' },
   });
 
   React.useEffect(() => {
@@ -767,6 +775,14 @@ export default function SettingsPage() {
         currentPassword: '',
         reportLanguage: currentUserProfile.reportLanguage || 'English',
         autoApplySignatures: currentUserProfile.autoApplySignatures ?? true,
+        principalName: currentUserProfile.principalName || '',
+        principalEmail: currentUserProfile.principalEmail || '',
+        principalPhone: currentUserProfile.principalPhone || '',
+        principalEmployeeId: currentUserProfile.principalEmployeeId || '',
+        coordinatorName: currentUserProfile.coordinatorName || '',
+        coordinatorEmail: currentUserProfile.coordinatorEmail || '',
+        coordinatorPhone: currentUserProfile.coordinatorPhone || '',
+        coordinatorEmployeeId: currentUserProfile.coordinatorEmployeeId || '',
       });
       setPhotoPreview(currentUserProfile.photoURL || user.photoURL || null);
     }
@@ -788,11 +804,63 @@ export default function SettingsPage() {
       try {
         await updateProfile(user, { displayName: data.name, photoURL: photoURL || undefined });
       } catch (_) {}
-      await updateUserProfile({ 
+      const isBranchProfile = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
+        String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
+      );
+      const branchLeadership = {
+        principalName: data.principalName?.trim() || '',
+        principalEmail: data.principalEmail?.trim().toLowerCase() || '',
+        principalPhone: data.principalPhone?.trim() || '',
+        principalEmployeeId: data.principalEmployeeId?.trim() || '',
+        coordinatorName: data.coordinatorName?.trim() || '',
+        coordinatorEmail: data.coordinatorEmail?.trim().toLowerCase() || '',
+        coordinatorPhone: data.coordinatorPhone?.trim() || '',
+        coordinatorEmployeeId: data.coordinatorEmployeeId?.trim() || '',
+      };
+      if (isBranchProfile) {
+        const required = [
+          ['Principal name', branchLeadership.principalName],
+          ['Principal email', branchLeadership.principalEmail],
+          ['Principal phone', branchLeadership.principalPhone],
+          ['Principal employee ID', branchLeadership.principalEmployeeId],
+          ['Branch coordinator name', branchLeadership.coordinatorName],
+          ['Branch coordinator email', branchLeadership.coordinatorEmail],
+          ['Branch coordinator phone', branchLeadership.coordinatorPhone],
+        ];
+        const missing = required.find(([, value]) => !value);
+        if (missing) throw new Error(`Please complete the mandatory ${missing[0]} field in Branch Leadership Details.`);
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(branchLeadership.principalEmail) ||
+            !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(branchLeadership.coordinatorEmail)) {
+          throw new Error('Enter valid official email addresses for the Principal and Branch Coordinator.');
+        }
+      }
+      const profileUpdates: Record<string, any> = {
         displayName: data.name, photoURL: photoURL || undefined, subheader: data.subheader,
         reportLanguage: data.reportLanguage, autoApplySignatures: data.autoApplySignatures,
-      });
-      toast({ title: 'Profile Updated! 🟢', description: 'Your institutional profile settings have been saved.' });
+      };
+      if (isBranchProfile) {
+        Object.assign(profileUpdates, branchLeadership, {
+          branchProfileCompletedAt: new Date().toISOString(),
+          principalRegistrationStatus: currentUserProfile?.principalRegistrationStatus || 'pending_verification',
+        });
+      }
+      await updateUserProfile(profileUpdates);
+      if (isBranchProfile) {
+        const branchRecord = (branches || []).find((branch: any) =>
+          [branch.id, branch.branchId, branch.contactEmail, branch.contactEmail]
+            .some((value) => String(value || '').trim().toLowerCase() === String(currentUserProfile?.branchId || user.uid).trim().toLowerCase())
+        );
+        const branchDocumentId = branchRecord?.id || currentUserProfile?.branchId || user.uid;
+        await updateBranchPolicy(branchDocumentId, {
+          ...branchLeadership,
+          headOfBranch: branchLeadership.principalName,
+          contactEmail: currentUserProfile?.email || user.email || '',
+          contactPhone: currentUserProfile?.phone || currentUserProfile?.phoneNumber || '',
+          principalRegistrationStatus: currentUserProfile?.principalRegistrationStatus || 'pending_verification',
+          profileCompletedAt: new Date().toISOString(),
+        } as any);
+      }
+      toast({ title: 'Profile Updated! 🟢', description: isBranchProfile ? 'Branch profile and leadership contact details have been saved.' : 'Your institutional profile settings have been saved.' });
     } catch (error: any) {
        toast({ variant: 'destructive', title: 'Update Notice', description: error?.message || 'Could not update profile.' });
     } finally { setIsProfileLoading(false); }
@@ -853,6 +921,24 @@ export default function SettingsPage() {
                   <FormField control={profileForm.control} name="name" render={({ field }) => (<FormItem><FormLabel>Display Name*</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                   <FormField control={profileForm.control} name="subheader" render={({ field }) => (<FormItem><FormLabel>Header Line</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                   <FormField control={profileForm.control} name="email" render={({ field }) => (<FormItem><FormLabel>Email Address*</FormLabel><FormControl><Input type="email" {...field} className="h-11 rounded-xl font-mono" /></FormControl><FormMessage /></FormItem>)} />
+                  {['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')) && (
+                    <div className="space-y-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                      <div>
+                        <h3 className="text-sm font-black">Branch Leadership Details</h3>
+                        <p className="text-xs text-muted-foreground">Complete these official contacts to finish branch setup. Principal identity will be verified against the Staff Master before portal activation.</p>
+                      </div>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <FormField control={profileForm.control} name="principalName" render={({ field }) => (<FormItem><FormLabel>Principal Full Name*</FormLabel><FormControl><Input {...field} placeholder="Principal name" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="principalEmail" render={({ field }) => (<FormItem><FormLabel>Principal Official Email*</FormLabel><FormControl><Input type="email" {...field} placeholder="principal@school.org" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="principalPhone" render={({ field }) => (<FormItem><FormLabel>Principal Phone*</FormLabel><FormControl><Input {...field} placeholder="Mobile number" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="principalEmployeeId" render={({ field }) => (<FormItem><FormLabel>Principal Staff / Employee ID*</FormLabel><FormControl><Input {...field} placeholder="Match Staff Master record" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="coordinatorName" render={({ field }) => (<FormItem><FormLabel>Branch Coordinator Name*</FormLabel><FormControl><Input {...field} placeholder="Coordinator name" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="coordinatorEmail" render={({ field }) => (<FormItem><FormLabel>Coordinator Official Email*</FormLabel><FormControl><Input type="email" {...field} placeholder="coordinator@school.org" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="coordinatorPhone" render={({ field }) => (<FormItem><FormLabel>Coordinator Phone*</FormLabel><FormControl><Input {...field} placeholder="Mobile number" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="coordinatorEmployeeId" render={({ field }) => (<FormItem><FormLabel>Coordinator Staff ID</FormLabel><FormControl><Input {...field} placeholder="Optional staff ID" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                      </div>
+                    </div>
+                  )}
                   <FormField control={profileForm.control} name="currentPassword" render={({ field }) => (<FormItem><FormLabel>Current Password (only if required)</FormLabel><FormControl><Input type="password" placeholder="Leave blank if not needed" {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                   <Button type="submit" size="lg" className="h-11 w-full rounded-xl font-bold" disabled={isProfileLoading}>{isProfileLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Save Profile Changes'}</Button>
                 </form>
