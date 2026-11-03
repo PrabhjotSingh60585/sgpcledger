@@ -61,8 +61,13 @@ export async function POST(request: Request) {
   if (!branchId || branchId.length > 180 || branchId.includes('/')) {
     return errorResponse('A valid branch ID is required.', 400);
   }
-  if (!bankClearingAccountId) {
-    return errorResponse('An explicit bank-clearing account ID is required.', 400);
+  const hasPayrollMappingInput = [
+    'salaryExpenseAccountId', 'salaryPayableAccountId', 'epfPayableAccountId',
+    'esiPayableAccountId', 'tdsPayableAccountId', 'professionalTaxPayableAccountId',
+    'advanceReceivableAccountId', 'otherDeductionsPayableAccountId',
+  ].some((field) => Object.prototype.hasOwnProperty.call(body, field) && String(body[field] || '').trim());
+  if (!bankClearingAccountId && !hasPayrollMappingInput) {
+    return errorResponse('Provide a bank-clearing account or at least one explicit payroll account mapping.', 400);
   }
   const feeHeadAccountMap: Record<string, string> = {};
   for (const [headId, accountId] of Object.entries(rawHeadMap)) {
@@ -78,7 +83,7 @@ export async function POST(request: Request) {
   try {
     await db.collection('accounting_posting_mappings').doc(branchId).set({
       branchId,
-      bankClearingAccountId,
+      bankClearingAccountId: bankClearingAccountId || null,
       feeIncomeAccountId: feeIncomeAccountId || null,
       feeHeadAccountMap,
       ...payrollMappings,
