@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import type { AccountingJournalLine } from '@/lib/accounting-integration';
 
 export type ApprovedSalaryAccountingInput = {
@@ -35,7 +36,7 @@ export function buildApprovedSalaryAccrual(
   salary: ApprovedSalaryAccountingInput,
   mapping: PayrollAccountingMapping
 ): { eventId: string; accountingDate: string; amount: number; lines?: AccountingJournalLine[]; error?: string } {
-  const eventId = `payroll_accrual_${String(salary.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const eventId = `payroll_accrual_${createHash('sha256').update(String(salary.id)).digest('hex').slice(0, 40)}`;
   const month = Number(salary.month);
   const year = Number(salary.year);
   if (!salary.id || !salary.branchId || String(salary.status).toLowerCase() !== 'approved') {
