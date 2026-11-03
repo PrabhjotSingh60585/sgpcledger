@@ -1632,7 +1632,7 @@ export default function PermissionsTab() {
                     <SelectItem value="all">All Branches</SelectItem>
                     {branchFilterOptions.map((b) => (
                       <SelectItem key={b.id} value={b.id}>
-                        {b.branchName || b.branchId || b.contactEmail || b.id}
+                        {b.branchName || b.branchId || b.contactEmail || b.id}{b.contactEmail ? ` · ${b.contactEmail}` : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1713,7 +1713,7 @@ export default function PermissionsTab() {
                           )}
                         </div>
                         <p className="text-[10px] text-muted-foreground font-mono truncate mt-0.5">
-                          Code: {b.branchCode || bId}
+                          Code: {b.branchCode || bId}{b.contactEmail ? ` · ${b.contactEmail}` : ''}
                         </p>
                       </div>
 
