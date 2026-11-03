@@ -29,6 +29,8 @@
 - Applied the existing server-side bill approval rule to both vendor-bill recognition and bill-payment posting. The Secretary Education approval remains required at or above ₹5,000.
 - Explicitly excludes purchase commitments/POs from posted accounting modules: a PO is a budget commitment, not an expense or bank payment.
 - Hardened the posting endpoint against a source document whose embedded event ID differs from its Firestore document ID.
+- Added a branch-authorized, account-filtered, date-filtered, cursor-paginated General Ledger activity API that reads only posted journal lines. Its response labels debit/credit totals as page totals and explicitly does not claim opening/closing balances or a complete Trial Balance.
+- Tightened Tally staging date validation to reject impossible calendar dates rather than relying on JavaScript date normalization.
 - Extended accounting integration tests for the new source-module contract, amount integrity, bill approvals, invalid currency and journal line bounds.
 - Retains the Tally–ERP reconciliation bridge in this branch. Reconciliation mappings suppress only the exact linked mirror in the report; they do not mutate source transactions.
 
