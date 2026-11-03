@@ -152,7 +152,7 @@ export default function AccountsHubPage() {
       const docs: ServerJournal[] = snapshot.docs.map((d) => ({
         id: d.id,
         ...(d.data() as any),
-      }));
+      })).filter((entry) => entry.status === 'posted' && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005);
       setServerJournals(docs);
     }, (err) => console.warn('[Accounts Hub] Firestore journal listener failed:', err));
 
