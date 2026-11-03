@@ -20,6 +20,7 @@ type TallyVoucherInput = {
   debitLedger?: string;
   creditLedger?: string;
   rawXml?: string;
+  ledgerEntries?: { ledgerName?: string; amount?: number; side?: 'debit' | 'credit' }[];
 };
 
 /**
@@ -93,6 +94,25 @@ export async function POST(request: Request) {
     if (!['income', 'expenditure', 'transfer', 'journal'].includes(String(direction))) {
       return jsonError(`Voucher ${voucherNumber} requires an income, expenditure, transfer or journal category.`, 400);
     }
+    if (!Array.isArray(row.ledgerEntries) || row.ledgerEntries.length < 2 || row.ledgerEntries.length > 200) {
+      return jsonError(`Voucher ${voucherNumber} must include between 2 and 200 original ledger lines.`, 400);
+    }
+    let ledgerDebit = 0;
+    let ledgerCredit = 0;
+    const ledgerEntries = row.ledgerEntries.map((entry, entryIndex) => {
+      const ledgerName = String(entry?.ledgerName || '').trim().slice(0, 200);
+      const lineAmount = Number(entry?.amount);
+      const side = String(entry?.side || '').toLowerCase();
+      if (!ledgerName || !Number.isFinite(lineAmount) || lineAmount <= 0 || !['debit', 'credit'].includes(side)) {
+        throw new Error(`Voucher ${voucherNumber} has an invalid ledger line at position ${entryIndex + 1}.`);
+      }
+      if (side === 'debit') ledgerDebit += lineAmount;
+      else ledgerCredit += lineAmount;
+      return { lineNumber: entryIndex + 1, ledgerName, amount: Number(lineAmount.toFixed(2)), side };
+    });
+    if (Math.abs(ledgerDebit - ledgerCredit) > 0.005 || Math.abs(ledgerDebit - Number(amount.toFixed(2))) > 0.005) {
+      return jsonError(`Voucher ${voucherNumber} ledger lines do not balance to the voucher amount.`, 400);
+    }
     const rawXml = String(row.rawXml || '');
     if (rawXml.length > 200_000 || /<!ENTITY/i.test(rawXml) || /<!DOCTYPE[^>]*(SYSTEM|PUBLIC)/i.test(rawXml)) {
       return jsonError(`Voucher ${voucherNumber} contains oversized or unsafe raw XML.`, 400);
@@ -103,6 +123,7 @@ export async function POST(request: Request) {
       partyLedger: String(row.partyLedger || '').slice(0, 200),
       debitLedger: String(row.debitLedger || '').slice(0, 200),
       creditLedger: String(row.creditLedger || '').slice(0, 200),
+      ledgerEntries,
       rawXml,
     };
     const fingerprint = createHash('sha256')
@@ -197,6 +218,7 @@ export async function GET(request: Request) {
         date: row.date || '', amount: Number(row.amount || 0), direction: row.direction || '',
         narration: row.narration || '', partyLedger: row.partyLedger || '',
         debitLedger: row.debitLedger || '', creditLedger: row.creditLedger || '',
+        ledgerEntries: Array.isArray(row.ledgerEntries) ? row.ledgerEntries : [],
         status: row.status || 'awaiting_mapping', postingStatus: row.postingStatus || 'not_posted',
         importedAt: row.importedAt || null, importedBy: row.importedBy || '',
       };
