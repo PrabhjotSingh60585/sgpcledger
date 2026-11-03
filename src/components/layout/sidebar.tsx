@@ -739,6 +739,14 @@ export function AppSidebar() {
           featureId: 'reception',
         },
         {
+          href: '/dashboard/school-inquiries',
+          label: isPunjabi ? 'ਸਕੂਲ ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ' : 'School Enquiry Desk',
+          icon: GraduationCap,
+          color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800',
+          roles: ['admin', 'branch'],
+          featureId: 'reception',
+        },
+        {
           href: '/dashboard/library',
           label: isPunjabi ? 'ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ' : 'Central Library',
           icon: BookOpen,
