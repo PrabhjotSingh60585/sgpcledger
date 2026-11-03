@@ -194,6 +194,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
         existing.name = record?.branchName || record?.name || record?.displayName || existing.name;
         existing.code = record?.branchCode || record?.code || existing.code;
         existing.email = record?.email || record?.contactEmail || existing.email;
+        if (preferredId) existing.id = preferredId;
         return;
       }
       list.push({
