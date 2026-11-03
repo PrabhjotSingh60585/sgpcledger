@@ -10,7 +10,7 @@ export async function hasCompletedAccountingTwoFactor(
   principal: { profile?: { twoFactorEnabled?: boolean } }
 ): Promise<boolean> {
   if (!principal?.profile?.twoFactorEnabled) return true;
-  const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') || '';
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
   const auth = getAdminAuth();
   if (!token || !auth) return false;
   try {
