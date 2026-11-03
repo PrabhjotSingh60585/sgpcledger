@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,9 @@ function ownBranchId(principal: any): string {
 export async function GET(request: Request) {
   const principal = await getRequestPrincipal(request);
   if (!principal) return jsonError('Authentication required.', 401);
+  if (!(await hasCompletedAccountingTwoFactor(request, principal))) {
+    return jsonError('Complete two-factor verification before viewing financial data.', 403);
+  }
 
   const role = String(principal.role || '').toLowerCase();
   const isBranchRole = BRANCH_ROLES.includes(role);
