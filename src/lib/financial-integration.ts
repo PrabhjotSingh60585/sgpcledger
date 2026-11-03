@@ -759,7 +759,13 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // ordinary manual day-book entries alongside the operational modules.
   // =========================================================================
   dayBookEntries.forEach(entry => {
-    if (!entry.id?.startsWith('tdb-')) return;
+    // Only include transactions that originate inside Account Management:
+    // Tally-imported rows (tdb- IDs) and explicit manual/accounting vouchers.
+    // Fee, expense, advance and other ERP-generated day-book mirrors stay excluded
+    // here because their originating modules already feed the integrated ledger.
+    const isTallyImport = Boolean(entry.id?.startsWith('tdb-'));
+    const isManualAccountEntry = ['manual', 'voucher'].includes(String(entry.sourceType || '').toLowerCase());
+    if (!isTallyImport && !isManualAccountEntry) return;
     if (branchId && entry.branchId && entry.branchId !== branchId) return;
     const date = entry.date;
     const amount = Number(entry.amount) || 0;
@@ -789,7 +795,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     const quarter = getFiscalQuarter(date);
     const { monthKey, monthName } = getMonthKeyAndName(date);
     const tx: FinancialTransaction = {
-      id: `tally-${entry.id}`,
+      id: isTallyImport ? `tally-${entry.id}` : `account-management-${entry.id}`,
       type: isIncome ? 'income' : 'expenditure',
       source: 'day_book',
       date, fiscalYear: fy, quarter, monthKey, monthName, amount,
@@ -803,11 +809,11 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       bankAccount: bankAccount || undefined,
       voucherType: entry.voucherType || entry.type || undefined,
       voucherNumber: entry.voucherNumber || undefined,
-      accountingSource: 'TALLY',
+      accountingSource: isTallyImport ? 'TALLY' : 'SGPC_LEDGER',
       referenceNo: entry.voucherNumber || entry.chequeOrRefNo || entry.id,
       branchId: entry.branchId || branchId || 'main',
       paymentMode: entry.paymentMode || 'Bank',
-      status: 'Imported',
+      status: isTallyImport ? 'Imported' : (entry.status || 'Posted'),
       linkedEntityId: entry.id,
       rawEntity: entry,
     };
