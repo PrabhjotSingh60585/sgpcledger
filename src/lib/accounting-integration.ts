@@ -20,10 +20,39 @@ export type AccountingPeriod = {
   lockReason?: string;
 };
 
+/**
+ * Only completed accounting events belong in the official journal.
+ * Purchase requisitions, POs, approvals, QR intents and unreconciled bank rows
+ * remain operational/commitment records until an actual accounting event occurs.
+ */
+export const ACCOUNTING_SOURCE_MODULES = [
+  'fee_collection',
+  'other_income',
+  'grant_receipt',
+  'expense_booking',
+  'vendor_bill',
+  'bill_payment',
+  'payroll_accrual',
+  'payroll_disbursement',
+  'advance_disbursement',
+  'advance_recovery',
+  'purchase_payment',
+  'inventory_asset_recognition',
+  'bank_transfer',
+  'bank_charge',
+  'bank_adjustment',
+  'tally_import',
+  'manual_journal',
+] as const;
+
+export type AccountingSourceModule = (typeof ACCOUNTING_SOURCE_MODULES)[number];
+
+const ALLOWED_SOURCE_MODULES = new Set<string>(ACCOUNTING_SOURCE_MODULES);
+
 export type AccountingSourceEvent = {
   id?: string;
   eventId?: string;
-  sourceModule: string;
+  sourceModule: AccountingSourceModule | string;
   sourceRecordId: string;
   branchId: string;
   accountingDate: string;
@@ -44,16 +73,11 @@ export type PostingValidation =
   | { ok: false; error: string };
 
 const MONEY_EPSILON = 0.005;
-const ALLOWED_SOURCE_MODULES = new Set([
-  'fee_collection',
-  'payroll_disbursement',
-  'advance_disbursement',
-  'bill_payment',
-  'purchase_payment',
-  'bank_adjustment',
-  'tally_import',
-  'manual_journal',
-]);
+const MAX_JOURNAL_LINES = 200;
+
+export function isSupportedAccountingSourceModule(value: string): value is AccountingSourceModule {
+  return ALLOWED_SOURCE_MODULES.has(value);
+}
 
 /**
  * Check if a calendar date falls within an explicitly locked accounting period.
@@ -79,7 +103,7 @@ export function validateAccountingSourceEvent(
   if (!value || typeof value !== 'object') return { ok: false, error: 'Accounting source event is missing or invalid.' };
   const event = value as Partial<AccountingSourceEvent>;
 
-  if (!event.sourceModule || !ALLOWED_SOURCE_MODULES.has(event.sourceModule)) {
+  if (!event.sourceModule || !isSupportedAccountingSourceModule(event.sourceModule)) {
     return { ok: false, error: 'Unsupported accounting source module.' };
   }
   if (!event.sourceRecordId?.trim() || !event.branchId?.trim()) {
@@ -94,12 +118,15 @@ export function validateAccountingSourceEvent(
     return { ok: false, error: 'Accounting date must be a real calendar date.' };
   }
 
-  // Period Locking Enforcement
-  if (options?.lockedPeriods?.length && event.accountingDate) {
+  if (event.currency && !/^[A-Z]{3}$/.test(event.currency)) {
+    return { ok: false, error: 'Currency must be a three-letter uppercase ISO code.' };
+  }
+
+  // Period locking applies to every source module, not only manual journals.
+  if (options?.lockedPeriods?.length) {
     const { isLocked, lockedPeriod } = isAccountingDateLocked(event.accountingDate, options.lockedPeriods);
     if (isLocked) {
-      const isAdjustment = event.isAdjustment === true;
-      if (!isAdjustment && !event.reversalOfVoucherId) {
+      if (event.isAdjustment !== true && !event.reversalOfVoucherId) {
         return {
           ok: false,
           error: `Accounting period '${lockedPeriod?.name || event.accountingDate.slice(0, 7)}' is locked. Normal postings are blocked; corrections require an authorized adjustment or reversal voucher.`,
@@ -117,8 +144,14 @@ export function validateAccountingSourceEvent(
   if (event.status !== 'approved' && event.status !== 'ready_to_post') {
     return { ok: false, error: 'Only an approved source event can be posted.' };
   }
-  if (!Array.isArray(event.lines) || event.lines.length < 2) {
-    return { ok: false, error: 'At least two journal lines are required.' };
+  if (!Array.isArray(event.lines) || event.lines.length < 2 || event.lines.length > MAX_JOURNAL_LINES) {
+    return { ok: false, error: `A journal must contain between 2 and ${MAX_JOURNAL_LINES} lines.` };
+  }
+  if (event.amount !== undefined) {
+    const amount = Number(event.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, error: 'Accounting event amount must be a finite positive value.' };
+    }
   }
 
   let totalDebit = 0;
@@ -143,8 +176,14 @@ export function validateAccountingSourceEvent(
     return { ok: false, error: 'Journal is unbalanced. Total debit must equal total credit.' };
   }
 
-  if (event.sourceModule === 'bill_payment') {
-    const completed = new Set((event.completedApprovals || []).map((role) => String(role).toLowerCase()));
+  if (event.amount !== undefined && Math.abs(totalDebit - Number(event.amount)) > MONEY_EPSILON) {
+    return { ok: false, error: 'Journal total does not match the source event amount.' };
+  }
+
+  // Bills require the complete operational approval chain before their
+  // accounting posting. Exactly ₹5,000 remains within the Secretary threshold.
+  if (event.sourceModule === 'vendor_bill' || event.sourceModule === 'bill_payment') {
+    const completed = new Set((event.completedApprovals || []).map((role) => String(role).trim().toLowerCase()));
     const required = ['principal', 'admin'];
     if (Number(event.amount || 0) >= 5000) required.push('secretary_education');
     const missing = required.filter((role) => !completed.has(role));
