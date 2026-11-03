@@ -49,6 +49,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'No active Principal staff record matches this email, employee ID, designation and branch. Verify the Staff Master record before issuing an access code.' }, { status: 409 });
     }
 
+    const branchMasterMatches = await Promise.all([
+      clean(branch.branchId) ? db.collection('branches').where('branchId', '==', clean(branch.branchId)).limit(1).get() : Promise.resolve(null),
+      clean(branch.email) ? db.collection('branches').where('contactEmail', '==', clean(branch.email)).limit(1).get() : Promise.resolve(null),
+    ]);
+    const branchMasterDocId = branchMasterMatches.find((result: any) => result && !result.empty)?.docs?.[0]?.id || '';
+
     const code = randomBytes(6).toString('hex').toUpperCase();
     const codeHash = hashCode(code);
     const now = new Date();
@@ -63,6 +69,7 @@ export async function POST(req: Request) {
       principalName: clean(branch.principalName),
       employeeId,
       employeeDocId: matched.id,
+      branchMasterDocId,
       status: 'active',
       createdAt: now.toISOString(),
       createdBy: branchUid,
