@@ -1384,6 +1384,38 @@ export default function PermissionsTab() {
     if (['user', 'staff', 'teacher', 'accountant'].includes(normalized)) return 'staff';
     return 'other';
   };
+  const branchFilterOptions = React.useMemo(() => {
+    const options: Array<{ id: string; branchId?: string; branchCode?: string; contactEmail?: string; branchName: string; aliases: string[] }> = [];
+    const add = (record: any, preferredId?: string) => {
+      const aliases = [preferredId, record?.uid, record?.id, record?.branchId, record?.branchUid, record?.branchCode, record?.email, record?.contactEmail]
+        .filter(Boolean).map((value) => String(value).trim());
+      if (!aliases.length) return;
+      const existing = options.find((item) => aliases.some((alias) => item.aliases.some((known) => known.toLowerCase() === alias.toLowerCase())));
+      if (existing) {
+        existing.aliases = Array.from(new Set([...existing.aliases, ...aliases]));
+        existing.branchId = record.branchId || existing.branchId;
+        existing.branchCode = record.branchCode || existing.branchCode;
+        existing.contactEmail = record.contactEmail || record.email || existing.contactEmail;
+        existing.branchName = record.branchName || record.name || record.displayName || existing.branchName;
+        if (preferredId) existing.id = preferredId;
+      } else {
+        options.push({
+          id: preferredId || record.uid || record.id || record.branchId || record.email,
+          branchId: record.branchId,
+          branchCode: record.branchCode,
+          contactEmail: record.contactEmail || record.email,
+          branchName: record.branchName || record.name || record.displayName || record.email || record.contactEmail || aliases[0],
+          aliases,
+        });
+      }
+    };
+    (branches || []).forEach((branch: any) => add(branch));
+    (allUsers || []).filter((account: any) =>
+      ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(normalizePortalRole(account.role || (account as any).systemRole))
+    ).forEach((account: any) => add(account, account.uid || account.id));
+    return options.sort((a, b) => a.branchName.localeCompare(b.branchName));
+  }, [branches, allUsers]);
+
   const portalFilterOptions = isDeveloperController
     ? [
         { value: 'all', label: 'All Portals (Root Authority)' },
@@ -1518,13 +1550,13 @@ export default function PermissionsTab() {
               String(currentUser?.email || '').trim().toLowerCase())
       );
     } else if (isAdminController && selectedBranchFilter !== 'all') {
-      const selectedBranch = (branches || []).find((branch) =>
-        [branch.id, branch.branchId, branch.contactEmail].some((value) =>
+      const selectedBranch = branchFilterOptions.find((branch) =>
+        [branch.id, ...branch.aliases].some((value) =>
           String(value || '').trim().toLowerCase() === selectedBranchFilter.trim().toLowerCase()
         )
       );
       const branchIdentifiers = new Set(
-        [selectedBranchFilter, selectedBranch?.id, selectedBranch?.branchId, selectedBranch?.contactEmail]
+        [selectedBranchFilter, selectedBranch?.id, ...(selectedBranch?.aliases || [])]
           .filter(Boolean)
           .map((value) => String(value).trim().toLowerCase())
       );
@@ -1601,7 +1633,7 @@ export default function PermissionsTab() {
                       const branchFilterId = b.branchId || b.id || b.contactEmail;
                       return (
                         <SelectItem key={branchFilterId} value={branchFilterId}>
-                          {b.branchName || b.name || b.branchId || b.contactEmail}
+                          {b.branchName || b.branchId || b.contactEmail || b.id}
                         </SelectItem>
                       );
                     })}
@@ -1612,7 +1644,7 @@ export default function PermissionsTab() {
                   <BranchBoundariesDialog
                     branchId={selectedBranchFilter}
                     branchName={
-                      branches.find((b) => (b.id || b.branchId) === selectedBranchFilter)?.branchName ||
+                      branchFilterOptions.find((b) => (b.id === selectedBranchFilter || b.aliases.some((alias) => alias.toLowerCase() === selectedBranchFilter.toLowerCase())))?.branchName ||
                       selectedBranchFilter
                     }
                   />
@@ -1658,9 +1690,9 @@ export default function PermissionsTab() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-4">
-                {branches.map((b) => {
-                  const bId = b.id || b.branchId;
-                  const bName = b.branchName || b.name || b.branchId;
+                {branchFilterOptions.map((b) => {
+                  const bId = b.id;
+                  const bName = b.branchName || b.branchId || b.contactEmail || b.id;
                   const bound = branchPermissionBoundaries[bId];
                   const isConfigured = Boolean(bound && Object.keys(bound).length > 0);
 
