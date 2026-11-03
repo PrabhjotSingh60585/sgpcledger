@@ -117,3 +117,14 @@ The endpoint reads only `accounting_journal_entries` with `status: posted`, filt
 
 - `GET /api/accounting/engine` and `GET /api/accounting/ledger` now enforce the user's configured recent 2FA claim before returning financial data.
 - General Ledger pagination cursors identify the last journal document scanned. A cursor is valid even when that journal contains no line for the requested account; this is required to traverse sparse accounts without skipping or blocking later matching rows.
+
+## Approved payroll accrual adapter
+
+### `POST /api/accounting/payroll-accrual`
+
+- Accepts 1–100 salary record IDs; it does not accept amounts or journal lines from the browser.
+- Loads each record from the authoritative top-level `salaries` collection and requires `status=approved`, an allowed operational role, the record's own branch authorization, and configured 2FA.
+- Derives the accrual date from the salary month/year and validates gross pay against net payable plus employee deductions. Employer EPF/ESI are added to salary expense and statutory payable lines.
+- Requires explicit account IDs in `accounting_posting_mappings/{branchId}`: `salaryExpenseAccountId`, `salaryPayableAccountId`, `epfPayableAccountId`, `esiPayableAccountId`, `tdsPayableAccountId`, `professionalTaxPayableAccountId`, `advanceReceivableAccountId`, and `otherDeductionsPayableAccountId` where the corresponding amount is non-zero.
+- Uses deterministic event/journal IDs, validates locked periods, creates a balanced server journal transactionally, and records open exceptions when totals or mappings are incomplete.
+- This is an accrual, not a salary payment. It does not reduce bank balances or represent bank disbursement. Payroll bank payment remains a separate unimplemented source adapter requiring verified settlement evidence.
