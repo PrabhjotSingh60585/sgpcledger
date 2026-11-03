@@ -46,12 +46,7 @@ import {
 } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
-import {
-  getStoredTallyErpMappings,
-  getSuppressedErpTransactionIds,
-  TALLY_ERP_MAPPINGS_UPDATED_EVENT,
-  type TallyErpMapping,
-} from '@/lib/tally-erp-bridge';
+import { getSuppressedErpTransactionIds } from '@/lib/tally-erp-bridge';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -106,18 +101,7 @@ export function IncomeExpenditureStatement() {
   const [auditTypeFilter, setAuditTypeFilter] = useState<'all' | 'income' | 'expenditure'>('all');
   const [auditSourceFilter, setAuditSourceFilter] = useState<string>('all');
   const [transactionSourceFilter, setTransactionSourceFilter] = useState<'all' | 'account_management' | 'tally' | 'other_modules'>('all');
-  const [tallyErpMappings, setTallyErpMappings] = useState<TallyErpMapping[]>([]);
-
-  useEffect(() => {
-    const refreshMappings = () => setTallyErpMappings(getStoredTallyErpMappings());
-    refreshMappings();
-    window.addEventListener(TALLY_ERP_MAPPINGS_UPDATED_EVENT, refreshMappings);
-    window.addEventListener('storage', refreshMappings);
-    return () => {
-      window.removeEventListener(TALLY_ERP_MAPPINGS_UPDATED_EVENT, refreshMappings);
-      window.removeEventListener('storage', refreshMappings);
-    };
-  }, []);
+  const tallyErpMappings = useTallyErpMappings();
 
   // Build unified non-duplicated financial ledger
   const { allTransactions } = useMemo(() => {
