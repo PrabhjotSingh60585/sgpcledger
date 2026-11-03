@@ -406,6 +406,7 @@ test('approved payroll accrual waits for mappings and rejects inconsistent salar
 test('financial statements exclude BRS evidence and unposted manual day-book rows', () => {
   const { isDayBookEntryIncludedInFinancialReports } = loadTypeScriptModule('src/lib/day-book-report-eligibility.ts');
   assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'brs-row-1', sourceType: 'bank_statement' }), false);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'legacy-brs-row-1', sourceType: 'manual', particulars: '[AI Accounts] old statement row' }), false);
   assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'manual-draft-1', sourceType: 'manual', status: 'Draft' }), false);
   assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'manual-unmarked-1', sourceType: 'manual' }), false);
   assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'manual-posted-1', sourceType: 'manual', postingStatus: 'posted' }), true);
