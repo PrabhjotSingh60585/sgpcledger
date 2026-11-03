@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       parsedDate.getUTCMonth() === month - 1 &&
       parsedDate.getUTCDate() === day;
     if (!isRealDate) {
-      return jsonError(\`Voucher \${voucherNumber} has an invalid YYYY-MM-DD date.\`, 400);
+      return jsonError(`Voucher ${voucherNumber} has an invalid YYYY-MM-DD date.`, 400);
     }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000_000) {
       return jsonError(`Voucher ${voucherNumber} has an invalid amount.`, 400);
