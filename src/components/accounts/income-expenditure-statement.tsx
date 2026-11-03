@@ -49,7 +49,7 @@ import {
   getStoredTallyErpMappings,
   getSuppressedErpTransactionIds,
   TALLY_ERP_MAPPINGS_UPDATED_EVENT,
-  TallyErpMapping,
+  type TallyErpMapping,
 } from '@/lib/tally-erp-bridge';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
