@@ -426,6 +426,7 @@ export type Expense = {
   proofUrl?: string;
   receiptUrl?: string;
   billProofUrl?: string;
+  approvalHistory?: Array<{ fromStatus?: string; toStatus: string; actorUid: string; actorRole: string; actorName?: string; remarks?: string; createdAt: string }>;
 };
 
 export type Bill = {
