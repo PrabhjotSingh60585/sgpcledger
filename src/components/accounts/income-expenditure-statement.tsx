@@ -44,6 +44,13 @@ import {
   FinancialTransaction,
   getFiscalYear,
 } from '@/lib/financial-integration';
+import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
+import {
+  getStoredTallyErpMappings,
+  getSuppressedErpTransactionIds,
+  TALLY_ERP_MAPPINGS_UPDATED_EVENT,
+  TallyErpMapping,
+} from '@/lib/tally-erp-bridge';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -98,6 +105,18 @@ export function IncomeExpenditureStatement() {
   const [auditTypeFilter, setAuditTypeFilter] = useState<'all' | 'income' | 'expenditure'>('all');
   const [auditSourceFilter, setAuditSourceFilter] = useState<string>('all');
   const [transactionSourceFilter, setTransactionSourceFilter] = useState<'all' | 'account_management' | 'tally' | 'other_modules'>('all');
+  const [tallyErpMappings, setTallyErpMappings] = useState<TallyErpMapping[]>([]);
+
+  useEffect(() => {
+    const refreshMappings = () => setTallyErpMappings(getStoredTallyErpMappings());
+    refreshMappings();
+    window.addEventListener(TALLY_ERP_MAPPINGS_UPDATED_EVENT, refreshMappings);
+    window.addEventListener('storage', refreshMappings);
+    return () => {
+      window.removeEventListener(TALLY_ERP_MAPPINGS_UPDATED_EVENT, refreshMappings);
+      window.removeEventListener('storage', refreshMappings);
+    };
+  }, []);
 
   // Build unified non-duplicated financial ledger
   const { allTransactions } = useMemo(() => {
@@ -132,15 +151,24 @@ export function IncomeExpenditureStatement() {
     selectedBranchId,
   ]);
 
-  // Apply the source scope before computing any KPI, category, month, quarter,
-  // export or audit total so every part of the report uses the same transaction set.
+  // Confirmed Tally↔ERP links keep the Tally accounting row and suppress only
+  // its paired ERP mirror. Exact reference/date/amount matches are automatic;
+  // fuzzy candidates require an explicit user confirmation in the bridge.
+  const suppressedErpTransactionIds = useMemo(
+    () => getSuppressedErpTransactionIds(allTransactions, tallyErpMappings),
+    [allTransactions, tallyErpMappings]
+  );
+
+  // Apply source and duplicate scopes before computing any KPI, category,
+  // month, quarter, export or audit total.
   const sourceFilteredTransactions = useMemo(() => allTransactions.filter((transaction) => {
+    if (transaction.source !== 'day_book' && suppressedErpTransactionIds.has(transaction.id)) return false;
     const isAccountManagement = transaction.source === 'day_book';
     if (transactionSourceFilter === 'account_management') return isAccountManagement;
     if (transactionSourceFilter === 'tally') return isAccountManagement && transaction.accountingSource === 'TALLY';
     if (transactionSourceFilter === 'other_modules') return !isAccountManagement;
     return true;
-  }), [allTransactions, transactionSourceFilter]);
+  }), [allTransactions, transactionSourceFilter, suppressedErpTransactionIds]);
 
   const dateFilteredTransactions = useMemo(() => sourceFilteredTransactions.filter((transaction) =>
     (!dateFrom || transaction.date >= dateFrom) && (!dateTo || transaction.date <= dateTo)
@@ -894,6 +922,9 @@ export function IncomeExpenditureStatement() {
           <TabsTrigger value="audit" className="rounded-xl font-black text-xs px-5">
             ਅੰਡਰਲਾਈਂਗ ਟ੍ਰਾਂਜੈਕਸ਼ਨ ਆਡਿਟ (Live Underlying Transactions)
           </TabsTrigger>
+          <TabsTrigger value="bridge" className="rounded-xl font-black text-xs px-5">
+            Tally–ERP Reconciliation Bridge
+          </TabsTrigger>
         </TabsList>
 
         {/* TAB 1: PERIODIC PROGRESSIONS */}
@@ -1131,6 +1162,10 @@ export function IncomeExpenditureStatement() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="bridge" className="space-y-4">
+          <TallyErpReconciliationBridge transactions={allTransactions} />
         </TabsContent>
       </Tabs>
     </div>
