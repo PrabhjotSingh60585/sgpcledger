@@ -26,6 +26,12 @@ export async function POST(req: Request) {
     const branch = branchSnap.data() || {};
     const principalEmail = lower(branch.principalEmail);
     const employeeId = clean(branch.principalEmployeeId);
+    if (clean(branch.principalUserId)) {
+      const existingPrincipal = await db.collection('users').doc(clean(branch.principalUserId)).get();
+      if (existingPrincipal.exists && existingPrincipal.data()?.role === 'principal' && existingPrincipal.data()?.status !== 'suspended' && existingPrincipal.data()?.status !== 'deleted') {
+        return NextResponse.json({ success: false, error: 'This branch already has an active Principal Portal account. Ask the Auditor to review or revoke the existing Principal identity before re-registration.' }, { status: 409 });
+      }
+    }
     if (!principalEmail || !employeeId || !clean(branch.principalName) || !clean(branch.principalPhone)) {
       return NextResponse.json({ success: false, error: 'Complete Principal name, official email, phone and Staff/Employee ID in Branch Settings first.' }, { status: 400 });
     }
