@@ -69,7 +69,7 @@ export function useTallyErpMappings(): TallyErpMapping[] {
             if (migrateResponse.ok && migrateResult.success) {
               migratedAny = true;
               if (migrateResult.mapping) sharedMappings.push(migrateResult.mapping);
-            } else if (migrateResponse.status !== 409) {
+            } else {
               migrationComplete = false;
               console.warn('[Tally ERP reconciliation] Legacy mapping migration deferred:', migrateResult.error || migrateResponse.status);
             }
