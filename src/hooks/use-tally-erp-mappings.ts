@@ -26,13 +26,23 @@ export function useTallyErpMappings(): TallyErpMapping[] {
         const query = ['branch', 'branch_manager', 'principal'].includes(role) && currentBranchId
           ? `?branchId=${encodeURIComponent(currentBranchId)}`
           : '';
-        const response = await fetch(`/api/accounting/tally-erp-reconciliation${query}`, {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        });
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error(result.error || 'Could not load reconciliation links.');
-        let sharedMappings: TallyErpMapping[] = Array.isArray(result.mappings) ? result.mappings : [];
+        let sharedMappings: TallyErpMapping[] = [];
+        let cursor = '';
+        let pageCount = 0;
+        do {
+          const separator = query ? '&' : '?';
+          const cursorQuery = cursor ? `${separator}cursor=${encodeURIComponent(cursor)}` : '';
+          const response = await fetch(`/api/accounting/tally-erp-reconciliation${query}${cursorQuery}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.error || 'Could not load reconciliation links.');
+          sharedMappings = sharedMappings.concat(Array.isArray(result.mappings) ? result.mappings : []);
+          cursor = String(result.nextCursor || '');
+          pageCount += 1;
+          if (pageCount >= 100 && cursor) throw new Error('Reconciliation list exceeds the safe 50,000-row client limit. Narrow the branch scope.');
+        } while (cursor);
         const canMigrateLegacy = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office'].includes(role);
         const migrationKey = 'sgpc_tally_erp_mappings_migrated_v1';
         if (canMigrateLegacy && !localStorage.getItem(migrationKey)) {
