@@ -7,6 +7,8 @@ on:
       - 'src/lib/accounting-integration.ts'
       - 'src/app/api/accounting/**'
       - 'src/lib/verified-fee-accounting.ts'
+      - 'src/lib/verified-payroll-accounting.ts'
+      - 'src/context/data-context.tsx'
       - 'scripts/accounting-integration.test.js'
       - 'package.json'
       - 'package-lock.json'
