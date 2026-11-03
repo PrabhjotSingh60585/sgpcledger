@@ -301,6 +301,15 @@ test('daily closing reopening validation requires authorized role and audit just
 
 
 
+test('financial statements exclude BRS evidence and unposted manual day-book rows', () => {
+  const { isDayBookEntryIncludedInFinancialReports } = loadTypeScriptModule('src/lib/day-book-report-eligibility.ts');
+  assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'brs-row-1', sourceType: 'bank_statement' }), false);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'manual-draft-1', sourceType: 'manual', status: 'Draft' }), false);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'manual-unmarked-1', sourceType: 'manual' }), false);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'manual-posted-1', sourceType: 'manual', postingStatus: 'posted' }), true);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'tdb-import-1', sourceType: 'voucher' }), true);
+});
+
 test('original financial plan source modules are accepted by the common posting validator', () => {
   const modules = [
     'fee_collection', 'other_income', 'grant_receipt', 'expense_booking',
