@@ -252,6 +252,7 @@ export function BudgetsClient() {
     fiscalBudgets,
     parties,
     tallyDayBookEntries,
+    tallyErpMappings,
     currentBranchId,
   ]);
 
