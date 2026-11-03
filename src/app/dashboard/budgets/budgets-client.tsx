@@ -92,6 +92,7 @@ import {
   defaultHeads as initialDefaultHeads
 } from './budget-heads-data';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { getStoredDayBook } from '@/lib/accounts-store';
 import { useLanguage } from '@/context/language-context';
 
@@ -122,6 +123,7 @@ export function BudgetsClient() {
   } = useData();
 
   const { toast } = useToast();
+  const tallyErpMappings = useTallyErpMappings();
 
   // Navigation
   const [activeTab, setActiveTab] = React.useState<string>('01_report_export');
@@ -234,6 +236,7 @@ export function BudgetsClient() {
       fiscalBudgets,
       parties,
       dayBookEntries: tallyDayBookEntries,
+      tallyErpMappings,
       branchId: currentBranchId || undefined,
     });
   }, [
