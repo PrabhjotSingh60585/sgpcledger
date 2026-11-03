@@ -70,7 +70,7 @@ This API is a control-centre foundation, not a claim that all module data is alr
 
 - Central finance roles only; requires verified Firebase authentication and active profile.
 - Enforces the user's configured 2FA claim when their profile requires 2FA.
-- Accepts a stable batch ID, branch ID and 1–500 normalized vouchers. The Tally import preview now has a separate **Stage for Central Review** action that sends balanced non-duplicate vouchers using the signed-in Firebase ID token; it does not invoke the legacy local commit action.
+- Accepts a stable batch ID, branch ID and 1–498 normalized vouchers (bounded to Firestore's 500-write transaction limit including batch and audit records). The Tally import preview now has a separate **Stage for Central Review** action that sends balanced non-duplicate vouchers using the signed-in Firebase ID token; it does not invoke the legacy local commit action.
 - Validates original voucher type/number, real calendar date, positive amount, direction and safe bounded raw XML.
 - Uses a deterministic SHA-256 fingerprint based on branch, voucher type, voucher number, date and amount to block re-imports.
 - Writes original voucher details to `tally_import_staging`, batch metadata to `tally_import_batches`, and an audit event.
