@@ -97,18 +97,25 @@ export async function POST(request: Request) {
     if (!Array.isArray(row.ledgerEntries) || row.ledgerEntries.length < 2 || row.ledgerEntries.length > 200) {
       return jsonError(`Voucher ${voucherNumber} must include between 2 and 200 original ledger lines.`, 400);
     }
+    const invalidLedgerLineIndex = row.ledgerEntries.findIndex((entry) => {
+      const ledgerName = String(entry?.ledgerName || '').trim();
+      const lineAmount = Number(entry?.amount);
+      const side = String(entry?.side || '').toLowerCase();
+      return !ledgerName || !Number.isFinite(lineAmount) || lineAmount <= 0 ||
+        !['debit', 'credit'].includes(side);
+    });
+    if (invalidLedgerLineIndex >= 0) {
+      return jsonError(`Voucher ${voucherNumber} has an invalid ledger line at position ${invalidLedgerLineIndex + 1}.`, 400);
+    }
     let ledgerDebit = 0;
     let ledgerCredit = 0;
     const ledgerEntries = row.ledgerEntries.map((entry, entryIndex) => {
-      const ledgerName = String(entry?.ledgerName || '').trim().slice(0, 200);
-      const lineAmount = Number(entry?.amount);
-      const side = String(entry?.side || '').toLowerCase();
-      if (!ledgerName || !Number.isFinite(lineAmount) || lineAmount <= 0 || !['debit', 'credit'].includes(side)) {
-        throw new Error(`Voucher ${voucherNumber} has an invalid ledger line at position ${entryIndex + 1}.`);
-      }
+      const ledgerName = String(entry.ledgerName || '').trim().slice(0, 200);
+      const lineAmount = Number(Number(entry.amount).toFixed(2));
+      const side = String(entry.side || '').toLowerCase() as 'debit' | 'credit';
       if (side === 'debit') ledgerDebit += lineAmount;
       else ledgerCredit += lineAmount;
-      return { lineNumber: entryIndex + 1, ledgerName, amount: Number(lineAmount.toFixed(2)), side };
+      return { lineNumber: entryIndex + 1, ledgerName, amount: lineAmount, side };
     });
     if (Math.abs(ledgerDebit - ledgerCredit) > 0.005 || Math.abs(ledgerDebit - Number(amount.toFixed(2))) > 0.005) {
       return jsonError(`Voucher ${voucherNumber} ledger lines do not balance to the voucher amount.`, 400);
