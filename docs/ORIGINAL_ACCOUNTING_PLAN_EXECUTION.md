@@ -104,3 +104,10 @@ The following distinctions are mandatory:
 ## Release safety
 
 This change set is a foundation, not a declaration that all 15 slides are fully integrated. No existing financial records are migrated, deleted, overwritten or reclassified by these changes. Do not enable consolidated official reporting for a module until its source adapter, branch authorization, posting idempotency, report inclusion and reconciliation tests have passed.
+
+## Additional safety fixes from PR review
+
+- Vendor bill and bill-payment source events now require an explicit positive persisted amount. The amount must still equal the balanced journal total before the approval threshold is evaluated; missing amounts cannot bypass Secretary Education approval.
+- The accounting journal currently accepts INR only. Foreign-currency vouchers must be converted with documented exchange-rate evidence before they enter the INR ledger; a three-letter string alone is not accepted as a valid currency.
+- BRS-imported unmatched statement rows now use the distinct `bank_statement` day-book source type instead of `manual`. They remain statement evidence and are excluded from the posted manual day-book reporting path. Manual day-book rows are included only when a final posting state is explicitly present.
+- Regression tests were added for missing vendor-bill amounts and unsupported currency identifiers.
