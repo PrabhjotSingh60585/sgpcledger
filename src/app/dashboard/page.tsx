@@ -32,8 +32,31 @@ export default function DashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isPunjabi } = useLanguage();
-  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
-  const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
+  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, branches = [], advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
+  const branchAccounts = React.useMemo(() => {
+    const merged = new Map<string, any>();
+    (branches || []).forEach((branch: any) => {
+      const id = branch.id || branch.branchId || branch.contactEmail;
+      if (id) merged.set(String(id), {
+        uid: String(id),
+        branchId: branch.branchId || id,
+        branchCode: branch.branchCode || branch.code,
+        branchName: branch.branchName || branch.name || branch.contactEmail || id,
+        email: branch.contactEmail,
+      });
+    });
+    (safeNonAdminUsers || [])
+      .filter((account: any) => ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
+        String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
+      ))
+      .forEach((account: any) => {
+        const id = String(account.uid || account.id || account.branchId || account.email || '');
+        if (id) merged.set(id, { ...(merged.get(id) || {}), ...account, uid: id });
+      });
+    return Array.from(merged.values()).sort((a, b) =>
+      String(a.branchName || a.displayName || a.email || a.uid).localeCompare(String(b.branchName || b.displayName || b.email || b.uid))
+    );
+  }, [safeNonAdminUsers, branches]);
 
   // ── Canonical role resolution (single source of truth) ───────────────────
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
