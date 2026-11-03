@@ -7,6 +7,7 @@ import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 export const dynamic = 'force-dynamic';
 
 const CENTRAL_ROLES = ['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office'];
+const BRANCH_ROLES = ['branch', 'branch_manager', 'principal'];
 const errorResponse = (error: string, status: number) =>
   NextResponse.json({ success: false, error }, { status });
 
@@ -27,8 +28,8 @@ async function getAuthorizedPrincipal(request: Request) {
     return { error: errorResponse('Complete two-factor verification before changing reconciliation links.', 403) };
   }
   const role = String(principal.role || '').toLowerCase();
-  if (principal.isSuperAdmin || !CENTRAL_ROLES.includes(role)) {
-    return { error: errorResponse('Only authorized central finance roles may manage Tally–ERP reconciliation.', 403) };
+  if (principal.isSuperAdmin || (!CENTRAL_ROLES.includes(role) && !BRANCH_ROLES.includes(role))) {
+    return { error: errorResponse('You do not have permission to view Tally–ERP reconciliation.', 403) };
   }
   if (String(principal.profile?.status || 'active').toLowerCase() !== 'active') {
     return { error: errorResponse('Your account is not active.', 403) };
@@ -42,10 +43,16 @@ export async function GET(request: Request) {
   if (auth.error) return auth.error;
   const db = getAdminDb();
   if (!db) return errorResponse('Accounting database is unavailable.', 503);
-  const branchId = String(new URL(request.url).searchParams.get('branchId') || '').trim();
-  if (branchId && (branchId.length > 180 || branchId.includes('/'))) {
+  const requestedBranch = String(new URL(request.url).searchParams.get('branchId') || '').trim();
+  const ownBranch = String(auth.principal.branchId || auth.principal.profile?.branchId || auth.principal.profile?.branchCode || '').trim();
+  const isBranchRole = BRANCH_ROLES.includes(auth.role);
+  if (requestedBranch && (requestedBranch.length > 180 || requestedBranch.includes('/'))) {
     return errorResponse('Invalid branch scope.', 400);
   }
+  if (isBranchRole && (!ownBranch || (requestedBranch && requestedBranch !== ownBranch))) {
+    return errorResponse('You can only view reconciliation links for your own branch.', 403);
+  }
+  const branchId = isBranchRole ? ownBranch : requestedBranch;
   try {
     let query: any = db.collection('tally_erp_reconciliations');
     if (branchId) query = query.where('branchId', '==', branchId);
@@ -64,6 +71,7 @@ export async function POST(request: Request) {
   const auth = await getAuthorizedPrincipal(request);
   if (auth.error) return auth.error;
   const { principal, role } = auth;
+  if (!CENTRAL_ROLES.includes(role)) return errorResponse('Only authorized central finance roles may change reconciliation links.', 403);
   const db = getAdminDb();
   if (!db) return errorResponse('Accounting database is unavailable.', 503);
 
