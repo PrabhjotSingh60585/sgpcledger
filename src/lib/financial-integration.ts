@@ -16,6 +16,7 @@ import {
 } from '@/lib/types';
 import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
 import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
+import { getSuppressedErpTransactionIds, type TallyErpMapping } from '@/lib/tally-erp-bridge';
 
 export type FinancialTransactionType = 'income' | 'expenditure';
 
@@ -333,6 +334,8 @@ export interface BuildFinancialLedgerInput {
   parties?: Party[];
   /** Posted Tally/Day Book rows; Receipt/Payment vouchers feed the statement. */
   dayBookEntries?: DayBookEntry[];
+  /** Confirmed one-to-one Tally↔ERP links shared by every financial consumer. */
+  tallyErpMappings?: TallyErpMapping[];
   branchId?: string | null;
 }
 
@@ -357,6 +360,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     fiscalBudgets = [],
     parties = [],
     dayBookEntries = [],
+    tallyErpMappings = [],
     branchId,
   } = input;
 
@@ -808,17 +812,23 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     (isIncome ? incomeTransactions : expenditureTransactions).push(tx);
   });
 
-  // Sort chronologically descending
-  incomeTransactions.sort((a, b) => b.date.localeCompare(a.date));
-  expenditureTransactions.sort((a, b) => b.date.localeCompare(a.date));
+  // Apply one shared Tally↔ERP deduplication decision before returning the
+  // ledger. Every consumer (I&E, budget actuals, executive dashboard and
+  // in-app ledger sync) now sees the same pair-level suppression.
+  const combinedTransactions = [...incomeTransactions, ...expenditureTransactions];
+  const suppressedErpIds = getSuppressedErpTransactionIds(combinedTransactions, tallyErpMappings);
+  const reportableIncome = incomeTransactions.filter(transaction => !suppressedErpIds.has(transaction.id));
+  const reportableExpenditure = expenditureTransactions.filter(transaction => !suppressedErpIds.has(transaction.id));
 
-  const allTransactions = [...incomeTransactions, ...expenditureTransactions].sort(
+  reportableIncome.sort((a, b) => b.date.localeCompare(a.date));
+  reportableExpenditure.sort((a, b) => b.date.localeCompare(a.date));
+  const allTransactions = [...reportableIncome, ...reportableExpenditure].sort(
     (a, b) => b.date.localeCompare(a.date)
   );
 
   return {
-    incomeTransactions,
-    expenditureTransactions,
+    incomeTransactions: reportableIncome,
+    expenditureTransactions: reportableExpenditure,
     allTransactions,
   };
 }
