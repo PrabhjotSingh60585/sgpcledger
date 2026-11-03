@@ -530,7 +530,7 @@ export default function TallyIntegrationPage() {
     }
     const stageable = validatedVouchers.filter(v =>
       v.isBalanced &&
-      Number(v.variance || 0) <= 0.005 &&
+      Math.abs(Number(v.variance || 0)) <= 0.005 &&
       !['Duplicate', 'Unbalanced'].includes(v.validationStatus)
     );
     if (!stageable.length) {
