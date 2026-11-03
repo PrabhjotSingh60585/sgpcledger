@@ -135,6 +135,7 @@ export function IncomeExpenditureStatement() {
     fiscalBudgets,
     parties,
     tallyDayBookEntries,
+    tallyErpMappings,
     selectedBranchId,
   ]);
 
