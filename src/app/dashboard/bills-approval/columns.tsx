@@ -164,7 +164,7 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
       if (isHighValue) {
         return (
           <div className="flex justify-end gap-2">
-            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 font-bold" onClick={() => void handleAction('With Secretary', 'Auditor verified bill > ₹5,000. Forwarded to Secretary Education.')}>Forward to Sec. Education (&gt; ₹5k)</Button>
+            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 font-bold" onClick={() => void handleAction('With Secretary', 'Auditor verified bill ≥ ₹5,000. Forwarded to Secretary Education.')}>Forward to Sec. Education (&gt; ₹5k)</Button>
             <Button size="sm" variant="outline" onClick={() => void handleAction('Draft', 'Returned to Principal/Branch by Auditor.')}>Return</Button>
             <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected during Auditor review.')}>Reject</Button>
           </div>
@@ -172,7 +172,7 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
       }
       return (
         <div className="flex justify-end gap-2">
-          <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={() => void handleAction('Approved', 'Auditor approved bill <= ₹5,000. Secretary Education skipped.')}>Approve (≤ ₹5k)</Button>
+          <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={() => void handleAction('Approved', 'Auditor approved bill below ₹5,000. Secretary Education skipped.')}>Approve (< ₹5k)</Button>
           <Button size="sm" variant="outline" onClick={() => void handleAction('Draft', 'Returned by Auditor.')}>Return</Button>
           <Button size="sm" variant="destructive" onClick={() => void handleAction('Rejected', 'Rejected during Auditor review.')}>Reject</Button>
         </div>
