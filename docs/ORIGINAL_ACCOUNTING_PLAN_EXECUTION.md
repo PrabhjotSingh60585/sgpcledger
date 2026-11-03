@@ -112,3 +112,11 @@ This change set is a foundation, not a declaration that all 15 slides are fully 
 - The accounting journal currently accepts INR only. Foreign-currency vouchers must be converted with documented exchange-rate evidence before they enter the INR ledger; a three-letter string alone is not accepted as a valid currency.
 - BRS-imported unmatched statement rows now use the distinct `bank_statement` day-book source type instead of `manual`. They remain statement evidence and are excluded from the posted manual day-book reporting path. Manual day-book rows are included only when a final posting state is explicitly present.
 - Regression tests were added for missing vendor-bill amounts and unsupported currency identifiers.
+
+## Payroll accrual adapter (2026-11-03)
+
+- Added `src/lib/verified-payroll-accounting.ts` to derive a balanced payroll accrual only from an approved salary record. It checks gross salary against net payable plus employee deductions, includes employer EPF/ESI in expense and statutory liabilities, and requires explicit branch account mappings.
+- Added `POST /api/accounting/payroll-accrual`. The server loads salary records from the authoritative `salaries` collection, checks approval status and branch authorization, enforces configured 2FA, uses deterministic event IDs, respects locked accounting periods, posts balanced journals transactionally, and records mapping/validation exceptions instead of inventing accounts.
+- Salary approval and bulk approval now trigger this server adapter. Approval creates an accrual liability only; it does not claim salary was paid or bank-disbursed.
+- Branch accounting mapping API now accepts explicit salary expense, net-payable, EPF, ESI, TDS, professional-tax, advance-recovery and other-deduction account IDs.
+- Regression tests cover payroll balancing, missing mappings and inconsistent gross/net totals.
