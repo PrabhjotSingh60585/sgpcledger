@@ -27,6 +27,44 @@ const {
   canPostAccountingEvent,
 } = loadTypeScriptModule('src/lib/accounting-integration.ts');
 
+const { isDayBookEntryIncludedInFinancialReports } =
+  loadTypeScriptModule('src/lib/day-book-report-eligibility.ts');
+
+test('excludes current and legacy BRS evidence from financial statements', () => {
+  assert.equal(isDayBookEntryIncludedInFinancialReports({
+    id: 'daybook-new',
+    sourceType: 'bank_statement',
+    particulars: '[AI Accounts] electricity bill',
+  }), false);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({
+    id: 'legacy-daybook',
+    sourceType: 'manual',
+    voucherNumber: 'AI-20261031-123456',
+    particulars: '[AI Accounts] electricity bill',
+  }), false);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({
+    id: 'legacy-daybook-2',
+    sourceType: 'manual',
+    chequeOrRefNo: 'AI-BANK:UTR123456',
+    particulars: 'Electricity bill',
+  }), false);
+});
+
+test('keeps explicitly posted manual accounting vouchers in financial statements', () => {
+  assert.equal(isDayBookEntryIncludedInFinancialReports({
+    id: 'manual-voucher-1',
+    sourceType: 'manual',
+    postingStatus: 'posted',
+    particulars: 'Approved stationery expense',
+    voucherNumber: 'JV-2026-001',
+  }), true);
+  assert.equal(isDayBookEntryIncludedInFinancialReports({
+    id: 'draft-voucher-1',
+    sourceType: 'manual',
+    postingStatus: 'draft',
+  }), false);
+});
+
 const balancedEvent = (overrides = {}) => {
   const amount = Number(overrides.amount ?? 100);
   return {
