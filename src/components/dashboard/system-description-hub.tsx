@@ -366,7 +366,7 @@ export function SystemDescriptionHub() {
           <div className="flex flex-wrap items-center gap-6 pt-2 text-xs font-bold text-slate-300">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              <span>12 Integrated Core Modules</span>
+              <span>13 Detailed Module Guides</span>
             </div>
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-sky-400" />
