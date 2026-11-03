@@ -24,10 +24,25 @@ export async function POST(req: Request) {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ success: false, error: 'Please enter a valid email address.' }, { status: 400 });
     }
-    const branchId = clean(body.branchId, 120);
+    let branchId = clean(body.branchId, 120);
+    let resolvedSchoolName = schoolName;
+    // If a directory link did not include a branch ID, try to resolve the selected
+    // school against the institution registry so the enquiry reaches its branch desk.
+    if (!branchId) {
+      for (const field of ['branchName', 'schoolName', 'name']) {
+        const match = await db.collection('branches').where(field, '==', schoolName).limit(1).get();
+        if (!match.empty) {
+          const branch = match.docs[0];
+          const data = branch.data() || {};
+          branchId = clean(data.branchId || data.branchCode || branch.id, 120);
+          resolvedSchoolName = clean(data.branchName || data.schoolName || data.name || schoolName, 180);
+          break;
+        }
+      }
+    }
     const inquiryNo = 'ENQ-' + new Date().getFullYear() + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
     const doc = await db.collection('school_inquiries').add({
-      inquiryNo, studentName, parentName, phone, email, schoolName, branchId: branchId || null,
+      inquiryNo, studentName, parentName, phone, email, schoolName: resolvedSchoolName, branchId: branchId || null,
       classApplyingFor, city, message, status: 'New', source: 'Public Website',
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       followUpStatus: 'Pending', consentToContact: body.consentToContact === true,
