@@ -758,6 +758,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // Tally-imported rows (tdb- IDs) and explicit manual/accounting vouchers.
     // Fee, expense, advance and other ERP-generated day-book mirrors stay excluded
     // here because their originating modules already feed the integrated ledger.
+    const isTallyImport = Boolean(entry.id?.startsWith('tdb-'));
     // Keep bank-statement evidence and unposted/manual drafts out of official
     // income and expenditure totals. The helper is unit-tested independently.
     if (!isDayBookEntryIncludedInFinancialReports(entry)) return;
