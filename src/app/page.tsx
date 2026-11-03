@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useUser } from '@/firebase';
 import { Logo } from '@/components/icons/logo';
+import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -111,7 +112,8 @@ export default function HomePage() {
               <span>SGPC Norms</span>
               <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-blue-400/40 text-blue-300 bg-blue-500/10">46 Heads</Badge>
             </a>
-            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Modules</a>\n            <a href="#academic" className="hover:text-amber-400 transition-colors whitespace-nowrap">Academic Suite</a>
+            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Overview</a>
+            <a href="#module-directory" className="hover:text-amber-400 transition-colors whitespace-nowrap">Module Guide</a>\n            <a href="#academic" className="hover:text-amber-400 transition-colors whitespace-nowrap">Academic Suite</a>
             <a href="#portals" className="hover:text-amber-400 transition-colors whitespace-nowrap">Clearance Portals</a>
             <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300 whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
@@ -151,7 +153,8 @@ export default function HomePage() {
               <a href="#overview" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Overview</a>
               <a href="#communication-hub" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">DAK & Communication Hub</a>
               <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 Heads)</a>
-              <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Modules</a>\n              <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite</a>
+              <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview</a>
+              <a href="#module-directory" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Module Guide</a>\n              <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite</a>
               <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals</a>
               <Link href="/verify" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-400" /> Verify Document
@@ -637,6 +640,13 @@ export default function HomePage() {
             </div>
 
           </div>
+        </div>
+      </section>
+
+      {/* DETAILED MODULE DIRECTORY — PUBLIC HOMEPAGE */}
+      <section id="module-directory" className="relative z-10 py-20 bg-[#061923] border-y border-amber-500/15">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
+          <SystemDescriptionHub />
         </div>
       </section>
 
