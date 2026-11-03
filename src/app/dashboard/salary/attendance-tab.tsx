@@ -105,6 +105,7 @@ import * as XLSX from 'xlsx';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 import BiometricAdmsManager from '@/components/salary/biometric-adms-manager';
+import { UnifiedBiometricSetupHub } from '@/components/salary/unified-biometric-setup-hub';
 import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings-panel';
 import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
 
@@ -3935,6 +3936,16 @@ export default function AttendanceManagementTab() {
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
+        <TabsContent value="biometric-hub">
+          <UnifiedBiometricSetupHub
+            currentBranchId={currentBranchId || ''}
+            onPunchesPulled={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
+              }
+            }}
+          />
+        </TabsContent>
         <TabsContent value="adms-devices">
           <BiometricAdmsManager
             branchId={currentBranchId || ''}

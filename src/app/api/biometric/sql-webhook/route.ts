@@ -483,25 +483,140 @@ export async function POST(req: Request) {
       }
     }
 
-    // ─── ACTION: LIVE PULL FROM SQL WITH DATE RANGE ───────────────
-    if (action === 'live_pull_sql') {
-      const { startDate, endDate, table, limit = 1000, branchId } = body;
+    // ─── ACTION: RESILIENT INDEPENDENT MULTI-SOURCE LIVE PULL ───────────────
+    // Supports MySQL, ADMS Cloud Push (Firestore attendance_logs), and Local Vault.
+    // Every method operates independently: if MySQL is absent or offline,
+    // ADMS and Vault logs are retrieved seamlessly without error.
+    if (action === 'live_pull_sql' || action === 'live_pull_universal' || action === 'live_pull_adms' || action === 'live_pull_vault') {
+      const { startDate, endDate, table, limit = 2000, branchId, sourceMode = 'all' } = body;
       const branchSqlConfig = await getResolvedSqlConfig(branchId);
-      const punches = await fetchMysqlPunches({
-        startDate,
-        endDate,
-        table: table || branchSqlConfig.table,
-        limit,
-        config: {
-          host: branchSqlConfig.host,
-          port: branchSqlConfig.port,
-          user: branchSqlConfig.user,
-          password: branchSqlConfig.password,
-          database: branchSqlConfig.database,
-          table: table || branchSqlConfig.table,
-        },
-        columnMapping: branchSqlConfig.columnMapping,
-      });
+
+      const allPunches: any[] = [];
+      const punchIdSet = new Set<string>();
+      let mysqlCount = 0;
+      let admsCount = 0;
+      let vaultCount = 0;
+      let sqlStatus: 'connected' | 'offline' | 'unconfigured' | 'empty' = 'unconfigured';
+      let sqlErrorMessage = '';
+
+      // 1. Independent Method: Local / Remote MySQL Database
+      if (sourceMode === 'all' || sourceMode === 'sql' || action === 'live_pull_sql') {
+        const hasSqlHost = !!(branchSqlConfig.host || process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST);
+        if (hasSqlHost) {
+          try {
+            const sqlPunches = await fetchMysqlPunches({
+              startDate,
+              endDate,
+              table: table || branchSqlConfig.table,
+              limit,
+              config: {
+                host: branchSqlConfig.host,
+                port: branchSqlConfig.port,
+                user: branchSqlConfig.user,
+                password: branchSqlConfig.password,
+                database: branchSqlConfig.database,
+                table: table || branchSqlConfig.table,
+              },
+              columnMapping: branchSqlConfig.columnMapping,
+            });
+
+            if (Array.isArray(sqlPunches) && sqlPunches.length > 0) {
+              sqlPunches.forEach((p) => {
+                const bId = String(p.biometricId || p.employeeCode || '').trim();
+                const key = `${bId}_${p.logDate}_${p.logTime}`;
+                if (!punchIdSet.has(key)) {
+                  punchIdSet.add(key);
+                  allPunches.push({ ...p, source: p.source || 'MYSQL_DB' });
+                  mysqlCount++;
+                }
+              });
+              sqlStatus = 'connected';
+            } else {
+              sqlStatus = 'empty';
+            }
+          } catch (sqlErr: any) {
+            console.warn('[SQL Webhook] MySQL pull skipped (running in independent fallback mode):', sqlErr?.message);
+            sqlStatus = 'offline';
+            sqlErrorMessage = sqlErr?.message || 'MySQL unreachable';
+          }
+        } else {
+          sqlStatus = 'unconfigured';
+        }
+      }
+
+      // 2. Independent Method: ADMS Cloud Protocol & Webhook Push (Firestore attendance_logs)
+      // Runs if sourceMode includes ADMS, or in universal mode, or if SQL yielded 0 records
+      if (sourceMode === 'all' || sourceMode === 'adms' || action === 'live_pull_adms' || allPunches.length === 0) {
+        const adminDb = getSafeAdminDb();
+        if (adminDb) {
+          try {
+            let logQuery: any = adminDb.collection('attendance_logs');
+            if (branchId) {
+              logQuery = logQuery.where('branchId', '==', branchId);
+            }
+            if (startDate) {
+              logQuery = logQuery.where('logDate', '>=', startDate);
+            }
+            if (endDate) {
+              logQuery = logQuery.where('logDate', '<=', endDate);
+            }
+
+            const snap = await logQuery.limit(limit).get();
+            snap.forEach((docSnap: any) => {
+              const d = docSnap.data();
+              const bId = String(d.pin || d.biometricId || d.employeeCode || d.userId || '').trim();
+              const rawDate = d.logDate || (d.dateTime ? d.dateTime.split(' ')[0] : d.punchTime ? d.punchTime.substring(0, 10) : '');
+              const rawTime = d.logTime || (d.dateTime ? d.dateTime.split(' ')[1] : d.punchTime && d.punchTime.includes('T') ? d.punchTime.split('T')[1].substring(0, 8) : '');
+              const cleanDate = normalizePunchDate(rawDate);
+              const cleanTime = normalizePunchTime(rawTime);
+
+              if (bId && cleanDate && cleanTime) {
+                const key = `${bId}_${cleanDate}_${cleanTime}`;
+                if (!punchIdSet.has(key)) {
+                  punchIdSet.add(key);
+                  allPunches.push({
+                    id: docSnap.id,
+                    biometricId: bId,
+                    employeeCode: bId,
+                    staffName: d.staffName || d.name || d.metadata?.EmployeeName || '',
+                    direction: d.status || d.direction || d.punchType || 'In',
+                    logDate: cleanDate,
+                    logTime: cleanTime,
+                    deviceNo: d.deviceSerialNumber || d.deviceNo || d.deviceId || 'ADMS_CLOUD',
+                    receivedAt: d.createdAt || d.receivedAt || new Date().toISOString(),
+                    source: d.source || 'ADMS_CLOUD',
+                  });
+                  admsCount++;
+                }
+              }
+            });
+          } catch (admsErr: any) {
+            console.warn('[SQL Webhook] Firestore ADMS logs notice:', admsErr?.message);
+          }
+        }
+      }
+
+      // 3. Independent Method: Local Vault Cache (Offline SQLite / JSON store)
+      if (sourceMode === 'all' || sourceMode === 'vault' || action === 'live_pull_vault' || allPunches.length === 0) {
+        try {
+          const cached = getLocalBiometricPunches(limit, { startDate, endDate });
+          if (Array.isArray(cached) && cached.length > 0) {
+            cached.forEach((p) => {
+              const bId = String(p.biometricId || p.employeeCode || '').trim();
+              const key = `${bId}_${p.logDate}_${p.logTime}`;
+              if (!punchIdSet.has(key)) {
+                punchIdSet.add(key);
+                allPunches.push({ ...p, source: p.source || 'LOCAL_VAULT' });
+                vaultCount++;
+              }
+            });
+          }
+        } catch (vaultErr: any) {
+          console.warn('[SQL Webhook] Vault pull notice:', vaultErr?.message);
+        }
+      }
+
+      const punches = allPunches;
 
       // Cross reference with Firestore employees
       const adminDb = getAdminDb();
@@ -566,6 +681,16 @@ export async function POST(req: Request) {
         devices: Array.from(item.devices),
       }));
 
+      const activeSources = [
+        mysqlCount > 0 ? `Local MySQL (${mysqlCount})` : null,
+        admsCount > 0 ? `ADMS Cloud Push (${admsCount})` : null,
+        vaultCount > 0 ? `Local Vault Cache (${vaultCount})` : null,
+      ].filter(Boolean);
+
+      const sourceSummary = activeSources.length > 0
+        ? activeSources.join(' + ')
+        : 'Standby / No Punches Found';
+
       return NextResponse.json({
         success: true,
         punches,
@@ -574,6 +699,18 @@ export async function POST(req: Request) {
         totalCount: punches.length,
         mappedCount: dataTable.filter((r) => r.isMapped).length,
         unmappedCount: unmappedList.length,
+        sourceSummary,
+        diagnostics: {
+          mysqlCount,
+          admsCount,
+          vaultCount,
+          sqlStatus,
+          sqlErrorMessage,
+          activeSources,
+        },
+        message: punches.length > 0
+          ? `Successfully pulled ${punches.length} punches via ${sourceSummary}. Independent fallback operational.`
+          : 'No biometric punches found in this date range across active methods.',
       });
     }
 
