@@ -120,3 +120,11 @@ This change set is a foundation, not a declaration that all 15 slides are fully 
 - Salary approval and bulk approval now trigger this server adapter. Approval creates an accrual liability only; it does not claim salary was paid or bank-disbursed.
 - Branch accounting mapping API now accepts explicit salary expense, net-payable, EPF, ESI, TDS, professional-tax, advance-recovery and other-deduction account IDs.
 - Regression tests cover payroll balancing, missing mappings and inconsistent gross/net totals.
+
+## Verified payroll and vendor-bill workflow adapters
+
+- Salary approval now calls the server-side payroll accrual adapter. The adapter re-reads the approved salary record, validates the branch, accounting period and explicit payroll account mappings, and posts the salary expense / statutory liabilities / net-payable journal idempotently. The response explicitly does not mark the salary as paid or settled.
+- New expense / bill records now enter the appropriate Draft or Pending approval queue instead of being auto-marked Approved. Every bill approval transition records actor UID, role, previous/next status, remarks and timestamp in `approvalHistory`.
+- Vendor bills are recognized only after the Principal + Auditor/Admin approvals and, at or above ₹5,000, final Secretary Education sanction. The bill must be marked Passed Bill, have supporting bill attachment IDs, a positive amount and explicit expense/payable account mappings.
+- Vendor bill recognition posts Dr Expense / Cr Accounts Payable. It does not post a bank payment. Bank settlement remains a separate workflow and must be backed by bank evidence.
+- Added regression coverage for approval role normalization and the inclusive ₹5,000 approval threshold.
