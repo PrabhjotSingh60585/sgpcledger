@@ -82,6 +82,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
     currentUser,
     currentUserProfile,
     branches = [],
+    allUsers = [],
     safeNonAdminUsers = [],
     students = [],
     classFees = [],
@@ -170,12 +171,13 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
 
   // Helper branch maps
   const branchAccounts = useMemo(() => {
-    return (safeNonAdminUsers || []).filter((u: any) =>
+    const sourceUsers = allUsers?.length ? allUsers : safeNonAdminUsers;
+    return (sourceUsers || []).filter((u: any) =>
       ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
         String(u.role || u.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
       )
     );
-  }, [safeNonAdminUsers]);
+  }, [allUsers, safeNonAdminUsers]);
 
   // Branch Master is authoritative; merge it with legacy branch login profiles.
   // This keeps branches visible even before they create financial transactions.
