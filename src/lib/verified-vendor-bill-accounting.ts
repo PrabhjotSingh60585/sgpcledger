@@ -8,7 +8,12 @@ export function getCompletedVendorBillApprovals(history: VendorBillApprovalRecor
   const roles = new Set<string>();
   for (const item of history || []) {
     const status = String(item?.toStatus || '').toLowerCase();
-    if (status === 'rejected' || status === 'draft') continue;
+    // A return to Draft or rejection invalidates prior approvals; a fresh
+    // submission must complete the full chain again.
+    if (status === 'rejected' || status === 'draft' || status === 'returned for correction') {
+      roles.clear();
+      continue;
+    }
     const role = String(item?.actorRole || '').toLowerCase();
     if (role === 'principal') roles.add('principal');
     if (['admin', 'auditor', 'accountant'].includes(role)) roles.add('admin');
