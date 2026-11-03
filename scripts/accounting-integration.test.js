@@ -325,6 +325,46 @@ test('Tally and ERP reconciliation suppresses the ERP mirror using automatic and
   assert.equal(manualIds.has('expense-row-2'), true);
 });
 
+test('approved payroll accrual balances gross pay, employer contributions and statutory liabilities', () => {
+  const { buildApprovedSalaryAccrual } = loadTypeScriptModule('src/lib/verified-payroll-accounting.ts');
+  const salary = {
+    id: 'salary-001', branchId: 'branch-001', status: 'approved', month: 10, year: 2026,
+    grossSalary: 10000, netSalary: 8500, employerEpf: 1200, employerEsi: 0,
+    epfDeduction: 1200, esiDeduction: 0, tdsDeduction: 300,
+    professionalTax: 0, recovery: 0, advanceDeduction: 0, otherDeductions: 0,
+  };
+  const mapping = {
+    salaryExpenseAccountId: 'salary-expense',
+    salaryPayableAccountId: 'salary-payable',
+    epfPayableAccountId: 'epf-payable',
+    tdsPayableAccountId: 'tds-payable',
+  };
+  const result = buildApprovedSalaryAccrual(salary, mapping);
+  assert.equal(result.error, undefined);
+  assert.equal(result.accountingDate, '2026-10-31');
+  assert.equal(result.amount, 11200);
+  assert.equal(result.lines.reduce((sum, line) => sum + line.debit, 0), 11200);
+  assert.equal(result.lines.reduce((sum, line) => sum + line.credit, 0), 11200);
+});
+
+test('approved payroll accrual waits for mappings and rejects inconsistent salary totals', () => {
+  const { buildApprovedSalaryAccrual } = loadTypeScriptModule('src/lib/verified-payroll-accounting.ts');
+  const salary = {
+    id: 'salary-002', branchId: 'branch-001', status: 'approved', month: 10, year: 2026,
+    grossSalary: 10000, netSalary: 8500, employerEpf: 0, employerEsi: 0,
+    epfDeduction: 1200, esiDeduction: 0, tdsDeduction: 300,
+  };
+  const missing = buildApprovedSalaryAccrual(salary, {});
+  assert.match(missing.error, /mapping/i);
+  const mismatch = buildApprovedSalaryAccrual({ ...salary, netSalary: 9000 }, {
+    salaryExpenseAccountId: 'salary-expense',
+    salaryPayableAccountId: 'salary-payable',
+    epfPayableAccountId: 'epf-payable',
+    tdsPayableAccountId: 'tds-payable',
+  });
+  assert.match(mismatch.error, /does not reconcile/i);
+});
+
 test('financial statements exclude BRS evidence and unposted manual day-book rows', () => {
   const { isDayBookEntryIncludedInFinancialReports } = loadTypeScriptModule('src/lib/day-book-report-eligibility.ts');
   assert.equal(isDayBookEntryIncludedInFinancialReports({ id: 'brs-row-1', sourceType: 'bank_statement' }), false);
