@@ -21,7 +21,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 0,
 });
 
-export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
+export const GrantExpenseRegister = ({ grant, dateRange }: { grant?: Party; dateRange?: { from: string; to: string } }) => {
     const { expenses, deleteExpense, updateExpense, currentUserRole, currentUserProfile } = useData();
     const { toast } = useToast();
     const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
@@ -31,8 +31,8 @@ export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
     
     const grantExpenses = React.useMemo(() => {
         if (!grant) return [];
-        return (expenses || []).filter(e => e.partyId === grant.id).sort((a,b) => (a.srNo || 0) - (b.srNo || 0));
-    }, [expenses, grant?.id]);
+        return (expenses || []).filter(e => e.partyId === grant.id && (!dateRange || (String(e.date || '').slice(0, 10) >= dateRange.from && String(e.date || '').slice(0, 10) <= dateRange.to))).sort((a,b) => (a.srNo || 0) - (b.srNo || 0));
+    }, [expenses, grant?.id, dateRange?.from, dateRange?.to]);
     
     const totalUtilized = grantExpenses.reduce((sum, e) => sum + e.amount, 0);
 
@@ -62,6 +62,7 @@ export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
 
     return (
         <div className='space-y-8'>
+            {dateRange && <p className="text-xs font-semibold text-muted-foreground">Showing transactions dated {dateRange.from} to {dateRange.to}. Lifetime grant allotment remains unchanged.</p>}
             <div className="grid gap-6 md:grid-cols-3">
                 <Card className="bg-muted/20 border-none shadow-inner rounded-3xl p-6 flex flex-col justify-center">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest block mb-2">Portfolio Allotment</Label>
