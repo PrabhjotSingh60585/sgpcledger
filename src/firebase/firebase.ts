@@ -45,6 +45,25 @@ if (typeof window !== 'undefined') {
   } catch (error) {
     console.warn('[Auth] Could not clear the previous browser offline session:', error);
   }
+
+  // Global suppression shield for legacy cached Firestore ID:ca9 / ID:b815 stream assertions
+  window.addEventListener('unhandledrejection', (event) => {
+    const msg = String(event?.reason?.message || event?.reason || '');
+    if (msg.includes('ca9') || msg.includes('b815') || (msg.includes('FIRESTORE') && msg.includes('INTERNAL ASSERTION FAILED'))) {
+      console.warn('[Firestore Shield] Intercepted legacy Firestore stream assertion:', msg);
+      event.preventDefault();
+      event.stopImmediatePropagation?.();
+    }
+  });
+
+  window.addEventListener('error', (event) => {
+    const msg = String(event?.message || event?.error?.message || '');
+    if (msg.includes('ca9') || msg.includes('b815') || (msg.includes('FIRESTORE') && msg.includes('INTERNAL ASSERTION FAILED'))) {
+      console.warn('[Firestore Shield] Intercepted legacy Firestore stream assertion error:', msg);
+      event.preventDefault();
+      event.stopImmediatePropagation?.();
+    }
+  });
 }
 
 function createAuth(app: FirebaseApp): Auth {

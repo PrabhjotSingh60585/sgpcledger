@@ -1,3 +1,6 @@
+try {
+  require('./scripts/patch-firestore-assert.js');
+} catch (_) {}
 import type {NextConfig} from 'next';
 import path from 'path';
 

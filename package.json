@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/patch-firestore-assert.js && next build",
     "build:vercel": "node scripts/build-vercel.js",
     "vercel-build": "node scripts/build-vercel.js",
     "vercel:env": "node scripts/sync-vercel-env.js",
