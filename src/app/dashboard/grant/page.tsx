@@ -49,12 +49,15 @@ import { GrantUtilizationAuditTab } from './grant-utilization-audit-tab';
 import { GrantAdvanceReceivedTab } from './grant-advance-received-tab';
 import { PackageCheck, Landmark, Building2, ShieldAlert, BarChart3, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CalendarDays } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { hasPermission } from '@/lib/permission-presets';
 import { calculateExactGrantBalances, calculatePortfolioGrantSummary } from '@/lib/grant-financial-engine';
 
+type GrantDateRange = { from: string; to: string };
+const getFinancialYearRange = (year: number): GrantDateRange => ({ from: String(year) + '-04-01', to: String(year + 1) + '-03-31' });
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
@@ -252,6 +255,17 @@ export default function GrantManagementPage() {
     const [activeTab, setActiveTab] = React.useState('grants');
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [hideInactive, setHideInactive] = React.useState(false);
+    const currentYear = new Date().getFullYear();
+    const currentFinancialYearStart = new Date().getMonth() >= 3 ? currentYear : currentYear - 1;
+    const [financialYearStart, setFinancialYearStart] = React.useState(String(currentFinancialYearStart));
+    const [customDateRange, setCustomDateRange] = React.useState(false);
+    const [customFrom, setCustomFrom] = React.useState(getFinancialYearRange(currentFinancialYearStart).from);
+    const [customTo, setCustomTo] = React.useState(getFinancialYearRange(currentFinancialYearStart).to);
+    const dateRange = React.useMemo(() => customDateRange
+      ? { from: customFrom, to: customTo }
+      : getFinancialYearRange(Number(financialYearStart)),
+      [customDateRange, customFrom, customTo, financialYearStart]);
+    const validDateRange = Boolean(dateRange.from && dateRange.to && dateRange.from <= dateRange.to);
 
     const grants = React.useMemo(() => {
         if (!parties) return [];
@@ -307,6 +321,32 @@ export default function GrantManagementPage() {
                     <p className="text-muted-foreground font-medium text-base">
                         Manage institutional endowments, branch allotments, purchase permissions, verified bills, and finance ledger reconciliations.
                     </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-white dark:bg-slate-900 px-4 py-3 shadow-sm">
+                    <div className="flex items-center gap-2 text-primary">
+                        <CalendarDays className="h-4 w-4" />
+                        <Label className="text-[10px] font-black uppercase tracking-widest">Financial Period</Label>
+                    </div>
+                    {!customDateRange ? (
+                      <Select value={financialYearStart} onValueChange={setFinancialYearStart}>
+                        <SelectTrigger className="h-9 w-[150px] rounded-xl text-xs font-bold"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 12 }, (_, index) => currentFinancialYearStart + 2 - index).map(year => (
+                            <SelectItem key={year} value={String(year)}>{year}–{String(year + 1).slice(-2)}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Input aria-label="From date" type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="h-9 w-[145px] rounded-xl text-xs" />
+                        <span className="text-xs text-muted-foreground">to</span>
+                        <Input aria-label="To date" type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} className="h-9 w-[145px] rounded-xl text-xs" />
+                      </div>
+                    )}
+                    <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl text-xs" onClick={() => setCustomDateRange(v => !v)}>
+                      {customDateRange ? 'Use Financial Year' : 'Custom Range'}
+                    </Button>
+                    <span className="text-[10px] font-semibold text-muted-foreground">{validDateRange ? dateRange.from + ' — ' + dateRange.to : 'Select a valid date range'}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-900 p-3 rounded-[2rem] border shadow-lg">
                     <div className="flex items-center gap-2 px-2 border-r mr-2">
@@ -467,7 +507,7 @@ export default function GrantManagementPage() {
                             </CardHeader>
                             <CardContent className="p-6">
                                 {selectedItem ? (
-                                    <GrantExpenseRegister grant={selectedItem} />
+                                    <GrantExpenseRegister grant={selectedItem} dateRange={validDateRange ? dateRange : undefined} />
                                 ) : (
                                     <div className="text-center p-20 text-muted-foreground italic bg-muted/10 border-2 border-dashed rounded-3xl">
                                         <Award className="h-12 w-12 mx-auto opacity-10 mb-4" />
@@ -491,7 +531,7 @@ export default function GrantManagementPage() {
 
                     {/* Tab 5: Grant Transactions & Finance Linkage */}
                     <TabsContent value="finance-linkage" className="m-0 focus-visible:ring-0">
-                        <GrantFinanceLinkageTab grants={grants} />
+                        <GrantFinanceLinkageTab grants={grants} dateRange={validDateRange ? dateRange : undefined} />
                     </TabsContent>
 
                     {/* Tab 6: Branch-Level Grant Allocations */}
