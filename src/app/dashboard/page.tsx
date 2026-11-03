@@ -48,7 +48,7 @@ export default function DashboardPage() {
     const sourceUsers = allUsers?.length ? allUsers : safeNonAdminUsers;
     (sourceUsers || [])
       .filter((account: any) => ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
-        String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
+        String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
       ))
       .forEach((account: any) => {
         const id = String(account.uid || account.id || account.branchId || account.email || '');
