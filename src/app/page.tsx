@@ -162,7 +162,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
               <span className="font-semibold text-amber-200">
-                Active Session Detected ({user.email || 'Authorized Officer'}) • 49 ਸੰਸਥਾਵਾਂ ਲਾਈਵ
+                Active Session Detected ({user.email || 'Authorized Officer'}) • Multi-Branch Institutions Live · ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ ਲਾਈਵ
               </span>
             </div>
             <Link href="/dashboard">
@@ -301,7 +301,7 @@ export default function HomePage() {
           </span>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
           <span className="text-[11px] font-bold text-amber-200">
-            49 ਸੰਸਥਾਵਾਂ ਦਾ ਕੇਂਦਰੀ ਵਿੱਤੀ ਦਿਮਾਗ
+            ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ ਦਾ ਕੇਂਦਰੀ ਵਿੱਤੀ ਦਿਮਾਗ
           </span>
         </div>
 
@@ -344,7 +344,7 @@ export default function HomePage() {
 
         {/* Development and Authorship Notice */}
         <div className="mt-6 max-w-3xl rounded-2xl border border-sky-400/25 bg-sky-500/10 px-5 py-3 text-xs sm:text-sm leading-relaxed text-sky-100 text-left sm:text-center">
-          <strong className="text-white">Development & Authorship:</strong> SGPC Ledger is an independently developed software platform by Prabhjot Singh, an SGPC employee. It operates as the central financial brain controlling every amount across all 49 institutions. Prepared for institutional presentation and evaluation.
+          <strong className="text-white">Development & Authorship:</strong> SGPC Ledger is an independently developed software platform by Prabhjot Singh, an SGPC employee. It operates as the central financial brain controlling every amount across the multi-branch institutional network. Prepared for institutional presentation and evaluation.
         </div>
 
         {/* Hero Action CTAs */}
@@ -379,7 +379,7 @@ export default function HomePage() {
             <div className="text-[11px] text-slate-400 mt-0.5">ਕਾਲਜ, ਸਕੂਲ ਤੇ ਇਤਿਹਾਸਕ ਅਦਾਰੇ</div>
           </div>
           <div className="p-4 rounded-2xl bg-slate-900/60 border border-emerald-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">49 ਬ੍ਰਾਂਚਾਂ</div>
+            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Institutional Network</div>
             <div className="text-[11px] text-slate-400 mt-0.5">ਸਾਂਝਾ ਲੇਖਾ ਤੇ ਬਜਟ ਪ੍ਰਬੰਧ</div>
           </div>
@@ -399,7 +399,7 @@ export default function HomePage() {
 
       {/* ========================================================================= */}
       {/* FEATURE SHOWCASE: CENTRAL ACCOUNTING ENGINE (ਕੇਂਦਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ) */}
-      {/* One Financial Brain Controlling Every Amount Across 49 Branches */}
+      {/* One Financial Brain Controlling Every Amount Across a Multi-Branch Network */}
       {/* ========================================================================= */}
       <section id="accounting-engine" className="relative z-10 py-24 bg-gradient-to-b from-[#00171f] via-[#002433] to-[#00171f] border-y-2 border-amber-500/30">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
@@ -411,7 +411,7 @@ export default function HomePage() {
                 <Cpu className="w-3.5 h-3.5 mr-1.5 text-amber-400" /> ਕੇਂਦਰੀ ਲੇਖਾ ਕੰਟਰੋਲ ਇੰਜਣ · CENTRAL ACCOUNTING ENGINE
               </Badge>
               <Badge className="bg-emerald-500/20 border-emerald-500/40 text-emerald-300 uppercase tracking-widest text-xs py-1 px-3 font-bold">
-                49 Branches Integrated
+                Multi-Branch Integration
               </Badge>
               <Badge className="bg-sky-500/20 border-sky-500/40 text-sky-300 uppercase tracking-widest text-xs py-1 px-3 font-bold">
                 Zero Tolerance Audit
@@ -419,7 +419,7 @@ export default function HomePage() {
             </div>
 
             <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black uppercase text-white tracking-tight leading-tight">
-              One Financial Brain Across <span className="text-amber-400">All 49 Branches</span>
+              One Financial Brain Across <span className="text-amber-400">Every Branch</span>
             </h2>
 
             <p className="text-amber-200/90 text-base sm:text-lg lg:text-xl font-bold">
@@ -466,7 +466,7 @@ export default function HomePage() {
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between mb-2">
                     <Badge variant="outline" className="border-amber-500/40 text-amber-400 text-[10px]">TIER 1</Badge>
-                    <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">49 Branches</Badge>
+                    <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">Multi-Branch</Badge>
                   </div>
                   <CardTitle className="text-lg font-black text-white uppercase">All Source Modules</CardTitle>
                   <CardDescription className="text-xs text-slate-400">ਹਰ ਮੌਡਿਊਲ ਦਾ ਵਿੱਤੀ ਪ੍ਰਵੇਸ਼</CardDescription>
@@ -585,7 +585,7 @@ export default function HomePage() {
                       <Landmark className="w-4 h-4" /> 2. Head Office (ਮੁੱਖ ਦਫ਼ਤਰ)
                     </div>
                     <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                      Consolidated trial balance across all 49 institutions, bank positions, and Secretary approvals.
+                      Consolidated trial balance across the multi-branch network, bank positions, and Secretary approvals.
                     </p>
                   </div>
 
@@ -1410,7 +1410,7 @@ export default function HomePage() {
               <h3 className="text-xl font-black text-white">Secretary Portal</h3>
               <p className="text-xs text-teal-300 font-semibold">ਸਕੱਤਰ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Executive Secretariat oversight, 49-branch consolidated reporting, and high-level bill sanctions (&ge; ₹5,000 threshold).
+                Executive Secretariat oversight, multi-branch consolidated reporting, and high-level bill sanctions (&ge; ₹5,000 threshold).
               </p>
             </div>
             <Link href="/login/executive" className="mt-6">
@@ -1431,7 +1431,7 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-400 text-xs leading-relaxed max-w-md mt-4">
-                SGPC Ledger brings institutional finance, administration and education together across 49 Gurdwaras, schools, colleges and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
+                SGPC Ledger brings institutional finance, administration and education together across a multi-branch network of Gurdwaras, schools, colleges and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
