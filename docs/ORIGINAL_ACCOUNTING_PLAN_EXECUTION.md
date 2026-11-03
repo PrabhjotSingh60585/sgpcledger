@@ -31,6 +31,7 @@
 - Hardened the posting endpoint against a source document whose embedded event ID differs from its Firestore document ID.
 - Added a branch-authorized, account-filtered, date-filtered, cursor-paginated General Ledger activity API that reads only posted journal lines. Its response labels debit/credit totals as page totals and explicitly does not claim opening/closing balances or a complete Trial Balance.
 - Tightened Tally staging date validation to reject impossible calendar dates rather than relying on JavaScript date normalization.
+- Tally central staging now preserves the full normalized ledger-line breakdown per voucher (original ledger name, debit/credit side, amount and line number), enforces 2–200 lines, and rejects line totals that do not balance to the voucher amount within ₹0.005.
 - Extended accounting integration tests for the new source-module contract, amount integrity, bill approvals, invalid currency and journal line bounds.
 - Retains the Tally–ERP reconciliation bridge in this branch. Reconciliation mappings suppress only the exact linked mirror in the report; they do not mutate source transactions.
 
