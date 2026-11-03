@@ -59,7 +59,16 @@ export async function POST(req: Request) {
     const codeHash = hashCode(code);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString();
-    await db.collection('principalSignupCodes').doc(codeHash).set({
+    const previousInvites = await db.collection('principalSignupCodes')
+      .where('branchUid', '==', branchUid)
+      .where('status', '==', 'active')
+      .limit(25)
+      .get();
+    const inviteBatch = db.batch();
+    previousInvites.docs.forEach((previous: any) => {
+      inviteBatch.set(previous.ref, { status: 'revoked', revokedAt: now.toISOString(), revokedReason: 'Replaced by a new Principal access code.' }, { merge: true });
+    });
+    inviteBatch.set(db.collection('principalSignupCodes').doc(codeHash), {
       codeHash,
       branchUid,
       branchId: clean(branch.branchId) || branchUid,
@@ -67,6 +76,7 @@ export async function POST(req: Request) {
       branchName: clean(branch.branchName || branch.schoolName || branch.displayName),
       principalEmail,
       principalName: clean(branch.principalName),
+      principalPhone: clean(branch.principalPhone),
       employeeId,
       employeeDocId: matched.id,
       branchMasterDocId,
@@ -75,6 +85,20 @@ export async function POST(req: Request) {
       createdBy: branchUid,
       expiresAt,
     });
+    const auditRef = db.collection('audit_logs').doc();
+    inviteBatch.set(auditRef, {
+      id: auditRef.id,
+      timestamp: now.toISOString(),
+      action: 'PRINCIPAL_ACCESS_CODE_ISSUED',
+      userId: branchUid,
+      userEmail: requester.authEmail,
+      branchId: clean(branch.branchId) || branchUid,
+      resource: 'principalSignupCodes',
+      resourceId: codeHash,
+      success: true,
+      details: { principalEmail, employeeId, expiresAt },
+    });
+    await inviteBatch.commit();
     await branchUserRef.set({ principalRegistrationStatus: 'pending_verification', principalInviteIssuedAt: now.toISOString() }, { merge: true });
     return NextResponse.json({ success: true, accessCode: code, expiresAt, principalEmail, principalName: clean(branch.principalName) });
   } catch (error: any) {
