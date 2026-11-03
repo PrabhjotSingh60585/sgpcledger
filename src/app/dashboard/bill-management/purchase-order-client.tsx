@@ -473,6 +473,10 @@ export function PurchaseOrderClient() {
                                             <div className='flex items-center gap-2 text-[10px] font-black uppercase text-primary tracking-widest'>
                                                 <User className='h-3.5 w-3.5' /> Creator: {getUserName(selectedPO.createdBy)}
                                             </div>
+                                            <Separator orientation='vertical' className='h-4 opacity-20' />
+                                            <div className='flex items-center gap-2 text-[10px] font-black uppercase text-amber-800 dark:text-amber-300 bg-amber-500/10 px-3 py-1 rounded-xl border border-amber-500/30 tracking-widest font-mono'>
+                                                <Fingerprint className='h-3.5 w-3.5' /> Security Key: {selectedPO.physicalVerificationKey || 'Legacy (No Key)'}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

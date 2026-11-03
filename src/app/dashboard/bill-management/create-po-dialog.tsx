@@ -61,7 +61,7 @@ export function CreatePurchaseOrderDialog({
   preselectedBudgetHeadId?: string;
   preselectedBudgetName?: string;
 }) {
-  const { addPurchaseOrder, currentUser, parties } = useData();
+  const { addPurchaseOrder, currentUser, parties, fiscalBudgets } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
@@ -80,14 +80,42 @@ export function CreatePurchaseOrderDialog({
   const [showCamera, setShowCamera] = React.useState(false);
 
   const budgetHeadsAndGrants = React.useMemo(() => {
-    if (!parties) return [];
-    return parties.filter(p => (p.type === 'Budget Head' || p.type === 'Grant' || p.nature === 'Expense') && (p.isActive !== false));
-  }, [parties]);
+    const list: Array<{ id: string; name: string; category?: string }> = [];
+    const seenNames = new Set<string>();
+
+    if (parties) {
+      parties
+        .filter(p => (p.type === 'Budget Head' || p.type === 'Grant' || p.nature === 'Expense') && (p.isActive !== false))
+        .forEach(p => {
+          const key = p.name.toLowerCase().trim();
+          if (!seenNames.has(key)) {
+            seenNames.add(key);
+            list.push({ id: p.id, name: p.name, category: p.type || 'Party' });
+          }
+        });
+    }
+
+    if (fiscalBudgets) {
+      fiscalBudgets.forEach(b => {
+        const bName = b.budgetHeadName || (b as any).budgetHead || (b as any).name;
+        if (bName) {
+          const key = bName.toLowerCase().trim();
+          if (!seenNames.has(key)) {
+            seenNames.add(key);
+            list.push({ id: bName, name: bName, category: 'Fiscal Budget' });
+          }
+        }
+      });
+    }
+
+    return list;
+  }, [parties, fiscalBudgets]);
 
   const filteredBudgets = React.useMemo(() => {
-    if (!search) return budgetHeadsAndGrants;
+    if (!search || !search.trim()) return budgetHeadsAndGrants;
+    const q = search.toLowerCase().trim();
     return budgetHeadsAndGrants.filter(b => 
-        b.name.toLowerCase().includes(search.toLowerCase())
+        b.name.toLowerCase().includes(q)
     );
   }, [budgetHeadsAndGrants, search]);
 
@@ -291,11 +319,12 @@ export function CreatePurchaseOrderDialog({
     
     const data = form.getValues();
     try {
-      await addPurchaseOrder({
+      const res = await addPurchaseOrder({
         purpose: data.purpose,
         items: data.items,
         documents: data.documents || [],
       }, status, data.budgetHeadId);
+      const generatedKey = res?.physicalVerificationKey;
       if (status !== 'Draft') {
         const totalEst = (data.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
         sendPOIndentCreatedNotificationAction({
@@ -306,7 +335,12 @@ export function CreatePurchaseOrderDialog({
           createdBy: (currentUser as any)?.displayName || currentUser?.email || 'Store Incharge',
         }).catch(err => console.warn('[PO Indent Created Notice]:', err));
       }
-      toast({ title: 'Success', description: `Purchase Order ${status === 'Draft' ? 'saved as draft' : 'submitted for approval'}.` });
+      toast({ 
+        title: status === 'Draft' ? 'Draft Saved' : 'Requisition Order Submitted!', 
+        description: generatedKey 
+          ? `Physical Verification Security Key: ${generatedKey}. Please record this 8-digit key on physical bills.`
+          : `Purchase Order ${status === 'Draft' ? 'saved as draft' : 'submitted for approval'}.`
+      });
       setOpen(false);
       form.reset({
         budgetHeadId: '',
@@ -402,7 +436,11 @@ export function CreatePurchaseOrderDialog({
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                            setIsManualBudget(!isManualBudget);
+                            const next = !isManualBudget;
+                            setIsManualBudget(next);
+                            if (next && search.trim() && !form.getValues('budgetHeadId')) {
+                                form.setValue('budgetHeadId', search.trim());
+                            }
                         }}
                         className="h-6 text-[10px] font-bold text-primary hover:bg-primary/10 px-2 rounded-lg"
                     >
@@ -418,12 +456,26 @@ export function CreatePurchaseOrderDialog({
                         <FormItem className="flex flex-col">
                             {isManualBudget ? (
                                 <FormControl>
-                                    <Input
-                                        placeholder="e.g. Gurmat Camp Fund, Solar Panel Grant, Building Maintenance..."
-                                        value={field.value}
-                                        onChange={(e) => field.onChange(e.target.value)}
-                                        className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"
-                                    />
+                                    <div className="relative flex items-center">
+                                        <Input
+                                            placeholder="Type custom budget head (e.g. PRIVATE SECURITY EXP, Lab Repairs)..."
+                                            value={field.value}
+                                            onChange={(e) => field.onChange(e.target.value)}
+                                            className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner pr-10"
+                                            autoFocus
+                                        />
+                                        {field.value && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                onClick={() => field.onChange('')}
+                                                className="absolute right-2 h-7 w-7 text-muted-foreground hover:text-foreground"
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </Button>
+                                        )}
+                                    </div>
                                 </FormControl>
                             ) : (
                                 <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
@@ -433,64 +485,85 @@ export function CreatePurchaseOrderDialog({
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn(
-                                                    "w-full justify-between h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner",
+                                                    "w-full justify-between h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-left",
                                                     !field.value && "text-muted-foreground"
                                                 )}
                                             >
-                                                {selectedBudgetName || "Find allocation..."}
+                                                <span className="truncate">{selectedBudgetName || "Find allocation or enter custom head..."}</span>
                                                 <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
                                         </FormControl>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl shadow-2xl border-none">
-                                        <Command>
-                                            <CommandInput placeholder="Search budget heads..." onValueChange={setSearch} />
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl shadow-2xl border-none" align="start">
+                                        <Command shouldFilter={false}>
+                                            <CommandInput 
+                                                placeholder="Search budget heads or type custom..." 
+                                                value={search}
+                                                onValueChange={setSearch} 
+                                            />
                                             <CommandList>
-                                                <CommandEmpty>
-                                                    <div className="p-3 text-center space-y-2">
-                                                        <p className="text-xs text-muted-foreground font-semibold">No funds identified.</p>
-                                                        <Button
+                                                {search.trim().length > 0 && (
+                                                    <div className="p-2 border-b border-slate-100 dark:border-slate-800">
+                                                        <button
                                                             type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => {
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                const val = search.trim();
+                                                                field.onChange(val);
                                                                 setIsManualBudget(true);
-                                                                if (search) field.onChange(search);
                                                                 setPopoverOpen(false);
                                                             }}
-                                                            className="text-xs font-bold rounded-xl h-8 px-3"
+                                                            className="w-full flex items-center gap-2 p-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-black text-left transition-colors cursor-pointer"
                                                         >
-                                                            Use "{search || 'Custom'}" as Custom Budget
-                                                        </Button>
+                                                            <PlusCircle className="h-4 w-4 shrink-0" />
+                                                            <span className="truncate">Use &ldquo;{search.trim()}&rdquo; as Custom Budget Head</span>
+                                                        </button>
                                                     </div>
-                                                </CommandEmpty>
-                                                <CommandGroup>
-                                                    {filteredBudgets.map((b) => (
-                                                        <CommandItem
-                                                            key={b.id}
-                                                            value={b.name}
-                                                            onSelect={() => {
-                                                                field.onChange(b.id);
-                                                                setPopoverOpen(false);
-                                                            }}
-                                                            className="font-bold cursor-pointer"
-                                                        >
-                                                            <Check className={cn("mr-2 h-4 w-4", b.id === field.value ? "opacity-100" : "opacity-0")} />
-                                                            {b.name}
-                                                        </CommandItem>
-                                                    ))}
-                                                    <CommandItem
-                                                        value="custom_manual_entry"
-                                                        onSelect={() => {
+                                                )}
+                                                {filteredBudgets.length === 0 && search.trim().length === 0 && (
+                                                    <CommandEmpty>
+                                                        <div className="p-4 text-center">
+                                                            <p className="text-xs text-muted-foreground font-semibold">No registered funds identified.</p>
+                                                        </div>
+                                                    </CommandEmpty>
+                                                )}
+                                                {filteredBudgets.length > 0 && (
+                                                    <CommandGroup heading="Registered Funds &amp; Heads">
+                                                        {filteredBudgets.map((b) => (
+                                                            <CommandItem
+                                                                key={b.id}
+                                                                value={b.name}
+                                                                onSelect={() => {
+                                                                    field.onChange(b.id);
+                                                                    setIsManualBudget(false);
+                                                                    setPopoverOpen(false);
+                                                                }}
+                                                                className="font-bold cursor-pointer flex items-center justify-between"
+                                                            >
+                                                                <div className="flex items-center">
+                                                                    <Check className={cn("mr-2 h-4 w-4", (b.id === field.value || b.name === field.value) ? "opacity-100" : "opacity-0")} />
+                                                                    <span>{b.name}</span>
+                                                                </div>
+                                                                {b.category && <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">{b.category}</span>}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                )}
+                                                <div className="p-2 border-t border-slate-100 dark:border-slate-800">
+                                                    <button
+                                                        type="button"
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
                                                             setIsManualBudget(true);
+                                                            if (search.trim()) field.onChange(search.trim());
                                                             setPopoverOpen(false);
                                                         }}
-                                                        className="font-bold cursor-pointer text-primary border-t border-slate-100 mt-1"
+                                                        className="w-full flex items-center gap-2 p-2 rounded-xl text-primary hover:bg-primary/5 text-xs font-bold text-left transition-colors cursor-pointer"
                                                     >
-                                                        <Edit3 className="mr-2 h-4 w-4" />
-                                                        + Type Custom Budget Manually
-                                                    </CommandItem>
-                                                </CommandGroup>
+                                                        <Edit3 className="h-3.5 w-3.5" />
+                                                        <span>+ Type Custom Budget Manually</span>
+                                                    </button>
+                                                </div>
                                             </CommandList>
                                         </Command>
                                     </PopoverContent>

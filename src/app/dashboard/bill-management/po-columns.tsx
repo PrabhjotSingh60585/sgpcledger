@@ -6,7 +6,7 @@ import { useData } from '@/context/data-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
-import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight } from 'lucide-react';
+import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight, Copy, KeyRound } from 'lucide-react';
 import { 
   AlertDialog, 
   AlertDialogAction, 
@@ -241,6 +241,40 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
       accessorKey: 'createdAt',
       header: 'Date',
       cell: ({ row }) => <span className="font-bold text-xs text-slate-500">{format(new Date(row.original.createdAt), 'dd/MM/yyyy')}</span>,
+    },
+    {
+      accessorKey: 'physicalVerificationKey',
+      header: 'Security Key',
+      cell: ({ row }) => {
+        const key = row.original.physicalVerificationKey;
+        if (!key) {
+          return (
+            <span className="text-[10px] font-mono text-muted-foreground/60 italic">
+              Legacy (No Key)
+            </span>
+          );
+        }
+        return (
+          <div className="flex items-center gap-1.5 font-mono">
+            <span className="font-mono text-xs font-black tracking-widest bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-lg shadow-sm">
+              {key}
+            </span>
+            <button
+              type="button"
+              className="h-6 w-6 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  navigator.clipboard.writeText(key);
+                }
+              }}
+              title="Copy 8-digit Security Key"
+            >
+              <Copy className="h-3 w-3" />
+            </button>
+          </div>
+        );
+      },
     },
     {
       accessorKey: 'purpose',

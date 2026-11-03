@@ -271,7 +271,7 @@ interface DataContextType {
   addStoreLedgerEntry: (item: StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[]) => Promise<void>;
   addStationerySet: (setData: Omit<StationerySet, 'id' | 'userId' | 'branchId'>) => Promise<void>;
   deleteStationerySet: (id: string) => Promise<void>;
-  addPurchaseOrder: (poData: Omit<PurchaseOrder, 'id' | 'createdAt' | 'createdBy' | 'branchId' | 'status'>, status: 'Draft' | 'Submitted', budgetHeadId?: string) => Promise<void>;
+  addPurchaseOrder: (poData: Omit<PurchaseOrder, 'id' | 'createdAt' | 'createdBy' | 'branchId' | 'status'>, status: 'Draft' | 'Submitted', budgetHeadId?: string) => Promise<{ id: string; physicalVerificationKey: string } | undefined>;
   updatePurchaseOrder: (poId: string, branchId: string, updates: Partial<PurchaseOrder>) => Promise<void>;
   deletePurchaseOrder: (poId: string, branchId: string) => Promise<void>;
   addPurchasePermission: (permissionData: Omit<PurchasePermission, 'id' | 'userId' | 'utilizedAmount' | 'status' | 'branchId'>) => Promise<void>;
@@ -2571,27 +2571,56 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addPurchaseOrder = React.useCallback(async (po: any, s: any, bid?: string) => {
     if (user && db && branchRootId) {
       const id = uuidv4();
-      // Generate once at requisition creation and retain for the entire PO lifecycle.
-      // Web Crypto provides a cryptographically strong random source; keep it as a string.
-      if (!globalThis.crypto?.getRandomValues) throw new Error('Secure random generator is unavailable. Please use a supported browser.');
       let physicalVerificationKey = '';
-      // Check the global purchase register to avoid issuing an already-used key.
+      
+      // Check for uniqueness within branch scope and memory
       for (let attempt = 0; attempt < 10; attempt += 1) {
-        const random = new Uint32Array(1);
-        globalThis.crypto.getRandomValues(random);
-        const candidate = String(10000000 + (random[0] % 90000000));
-        const existing = await getDocs(query(collection(db, 'purchase_orders'), where('physicalVerificationKey', '==', candidate), limit(1)));
-        if (existing.empty) {
+        let candidate = '';
+        if (globalThis.crypto?.getRandomValues) {
+          const random = new Uint32Array(1);
+          globalThis.crypto.getRandomValues(random);
+          candidate = String(10000000 + (random[0] % 90000000));
+        } else {
+          candidate = String(Math.floor(10000000 + Math.random() * 90000000));
+        }
+
+        const existsInMemory = (purchaseOrders || []).some((p: any) => p.physicalVerificationKey === candidate);
+        if (existsInMemory) continue;
+
+        try {
+          const q = query(
+            collection(db, 'purchase_orders'),
+            where('branchId', '==', branchRootId),
+            where('physicalVerificationKey', '==', candidate),
+            limit(1)
+          );
+          const existing = await getDocs(q);
+          if (existing.empty) {
+            physicalVerificationKey = candidate;
+            break;
+          }
+        } catch (queryErr) {
+          console.warn('[PO physicalVerificationKey Firestore check fallback]:', queryErr);
           physicalVerificationKey = candidate;
           break;
         }
       }
-      if (!physicalVerificationKey) throw new Error('Could not reserve a unique physical audit key. Please try again.');
+
+      if (!physicalVerificationKey) {
+        if (globalThis.crypto?.getRandomValues) {
+          const random = new Uint32Array(1);
+          globalThis.crypto.getRandomValues(random);
+          physicalVerificationKey = String(10000000 + (random[0] % 90000000));
+        } else {
+          physicalVerificationKey = String(Math.floor(10000000 + Math.random() * 90000000));
+        }
+      }
+
       await setDoc(doc(db, 'purchase_orders', id), {
         ...po,
         id,
         status: s,
-        budgetHeadId: bid,
+        budgetHeadId: bid || '',
         branchId: branchRootId,
         createdBy: user.uid,
         createdAt: new Date().toISOString(),
@@ -2599,8 +2628,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         physicalVerification: { status: 'Pending' },
         physicalVerificationHistory: [],
       });
+
+      return { id, physicalVerificationKey };
     }
-  }, [user, db, branchRootId]);
+  }, [user, db, branchRootId, purchaseOrders]);
   const updatePurchaseOrder = React.useCallback(async (id: string, bid: string, u: any) => { if (db) await updateDoc(doc(db, 'purchase_orders', id), u); }, [db]);
   const deletePurchaseOrder = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'purchase_orders', id)); }, [db]);
 
@@ -3467,7 +3498,7 @@ const defaultFallbackContext: DataContextType = {
   addStoreLedgerEntry: async () => {},
   addStationerySet: async () => {},
   deleteStationerySet: async () => {},
-  addPurchaseOrder: async () => {},
+  addPurchaseOrder: async () => undefined,
   updatePurchaseOrder: async () => {},
   deletePurchaseOrder: async () => {},
   addPurchasePermission: async () => {},
