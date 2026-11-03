@@ -104,7 +104,7 @@ export default function TallyIntegrationPage() {
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   
   const { toast } = useToast();
-  const { currentUserProfile, parties, employees, bankDetails } = useData();
+  const { currentUser, currentUserProfile, currentBranchId, parties, employees, bankDetails } = useData();
 
   // Root Navigation Tab
   const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export'>('import');
@@ -181,6 +181,7 @@ export default function TallyIntegrationPage() {
 
   // Posting & Commit state
   const [isPostingBatch, setIsPostingBatch] = useState(false);
+  const [isStagingBatch, setIsStagingBatch] = useState(false);
   const [postedBatchResult, setPostedBatchResult] = useState<{
     batchId: string;
     postedCount: number;
@@ -512,6 +513,68 @@ export default function TallyIntegrationPage() {
       });
     } finally {
       setIsPostingBatch(false);
+    }
+  };
+
+  // Stage normalized Tally vouchers in the central immutable review queue.
+  // This is deliberately separate from the legacy local import action below.
+  const handleStageBatchForCentralReview = async () => {
+    if (!currentUser) {
+      toast({ variant: 'destructive', title: 'Authentication required', description: 'Sign in again before staging Tally vouchers.' });
+      return;
+    }
+    const branchId = String(currentBranchId || currentUserProfile?.branchId || '').trim();
+    if (!branchId) {
+      toast({ variant: 'destructive', title: 'Branch not selected', description: 'A verified branch ID is required for central staging.' });
+      return;
+    }
+    const stageable = validatedVouchers.filter(v =>
+      v.isBalanced && !['Duplicate', 'Unbalanced'].includes(v.validationStatus)
+    );
+    if (!stageable.length) {
+      toast({ variant: 'destructive', title: 'No stageable vouchers', description: 'Resolve balance errors and duplicate vouchers before staging.' });
+      return;
+    }
+    setIsStagingBatch(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const batchId = `tally-${crypto.randomUUID()}`;
+      const vouchers = stageable.map(v => {
+        const type = String(v.voucherType || '').toLowerCase();
+        const direction = /receipt|sales|credit note|income|grant/.test(type)
+          ? 'income'
+          : /payment|purchase|debit note|expense/.test(type)
+            ? 'expenditure'
+            : /contra|transfer/.test(type)
+              ? 'transfer'
+              : 'journal';
+        return {
+          voucherType: v.voucherType,
+          voucherNumber: v.voucherNumber,
+          date: v.date,
+          amount: Number(Math.max(v.totalDebit, v.totalCredit).toFixed(2)),
+          direction,
+          narration: v.narration,
+          partyLedger: v.entries.find(e => !/cash|bank/i.test(e.ledgerName))?.ledgerName || '',
+          debitLedger: v.entries.filter(e => e.isDebit).map(e => e.ledgerName).join(' | ').slice(0, 200),
+          creditLedger: v.entries.filter(e => !e.isDebit).map(e => e.ledgerName).join(' | ').slice(0, 200),
+        };
+      });
+      const response = await fetch('/api/accounting/tally-staging', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ branchId, batchId, vouchers }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Tally staging failed.');
+      toast({
+        title: 'Tally batch staged for review',
+        description: `${result.accepted || 0} accepted, ${result.duplicates || 0} duplicates. No journals were posted.`,
+      });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Staging failed', description: error.message || 'Could not stage Tally vouchers.' });
+    } finally {
+      setIsStagingBatch(false);
     }
   };
 
@@ -2354,6 +2417,15 @@ ${bodyData}
                   <ArrowLeft className="h-4 w-4 mr-2" /> Back to Mapping
                 </Button>
 
+                <Button
+                  onClick={handleStageBatchForCentralReview}
+                  disabled={isStagingBatch || !currentUser || !currentBranchId && !currentUserProfile?.branchId || validatedVouchers.length === 0}
+                  variant="outline"
+                  className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-amber-500 text-amber-800 hover:bg-amber-50"
+                >
+                  {isStagingBatch ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Database className="h-4 w-4 mr-2" />}
+                  Stage for Central Review ({validatedVouchers.filter(v => v.isBalanced && !['Duplicate', 'Unbalanced'].includes(v.validationStatus)).length})
+                </Button>
                 <Button
                   onClick={handleCommitBatch}
                   disabled={
