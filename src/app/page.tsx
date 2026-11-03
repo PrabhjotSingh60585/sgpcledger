@@ -221,6 +221,12 @@ export default function HomePage() {
 
           {/* Right Action Trigger */}
           <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+            <a href="https://desgpc.org/institute/our-schools" target="_blank" rel="noopener noreferrer">
+              <Button variant="outline" size="sm" className="h-9 rounded-xl border-sky-400/40 text-sky-300 hover:bg-sky-500/10 text-xs font-bold gap-1.5">
+                <Building2 className="w-3.5 h-3.5" /> Explore Schools
+                <ExternalLink className="h-3 w-3" />
+              </Button>
+            </a>
             <Link href="/school-enquiry">
               <Button variant="outline" size="sm" className="h-9 rounded-xl border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10 text-xs font-bold gap-1.5">
                 <GraduationCap className="w-3.5 h-3.5" /> School Admission Enquiry
@@ -262,6 +268,7 @@ export default function HomePage() {
               <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 ਬਜਟ ਮਦਾਂ)</a>
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview (ਮੌਡਿਊਲ)</a>
               <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite (ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ)</a>
+              <a href="https://desgpc.org/institute/our-schools" target="_blank" rel="noopener noreferrer" className="hover:text-sky-300 py-1">Explore SGPC Schools / ਸਕੂਲ ਵੇਖੋ</a>
               <a href="/school-enquiry" onClick={() => setMobileMenuOpen(false)} className="hover:text-emerald-300 py-1">School Admission Enquiry / ਸਕੂਲ ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ</a>
               <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals (ਲਾਗਇਨ ਪੋਰਟਲ)</a>
               <Link href="/verify" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center gap-1.5">
