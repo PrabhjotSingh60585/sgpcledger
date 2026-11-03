@@ -1629,14 +1629,11 @@ export default function PermissionsTab() {
                   </SelectTrigger>
                   <SelectContent className="rounded-xl shadow-xl">
                     <SelectItem value="all">All Branches</SelectItem>
-                    {branches.map((b) => {
-                      const branchFilterId = b.branchId || b.id || b.contactEmail;
-                      return (
-                        <SelectItem key={branchFilterId} value={branchFilterId}>
-                          {b.branchName || b.branchId || b.contactEmail || b.id}
-                        </SelectItem>
-                      );
-                    })}
+                    {branchFilterOptions.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.branchName || b.branchId || b.contactEmail || b.id}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
 
