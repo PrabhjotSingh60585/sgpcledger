@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { recordVerifiedFeeAccountingEvent } from '@/lib/verified-fee-accounting';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,12 @@ const errorResponse = (error: string, status: number) =>
 export async function POST(request: Request) {
   const principal = await getRequestPrincipal(request);
   if (!principal) return errorResponse('Authentication required.', 401);
+  if (!(await hasCompletedAccountingTwoFactor(request, principal))) {
+    return errorResponse('Complete two-factor verification before changing accounting mappings.', 403);
+  }
+  if (String(principal.profile?.status || 'active').toLowerCase() !== 'active') {
+    return errorResponse('Your account is not active.', 403);
+  }
 
   const role = String(principal.role || '').toLowerCase();
   if (principal.isSuperAdmin || !['admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(role)) {
