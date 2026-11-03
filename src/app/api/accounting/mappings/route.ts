@@ -55,6 +55,8 @@ export async function POST(request: Request) {
     'professionalTaxPayableAccountId',
     'advanceReceivableAccountId',
     'otherDeductionsPayableAccountId',
+    'expenseAccountId',
+    'accountsPayableAccountId',
   ] as const;
   const payrollMappings: Record<string, string | null> = {};
   for (const field of payrollMappingFields) {
@@ -72,6 +74,7 @@ export async function POST(request: Request) {
     'salaryExpenseAccountId', 'salaryPayableAccountId', 'epfPayableAccountId',
     'esiPayableAccountId', 'tdsPayableAccountId', 'professionalTaxPayableAccountId',
     'advanceReceivableAccountId', 'otherDeductionsPayableAccountId',
+    'expenseAccountId', 'accountsPayableAccountId',
   ].some((field) => Object.prototype.hasOwnProperty.call(body, field) && String(body[field] || '').trim());
   if (!bankClearingAccountId && !hasPayrollMappingInput) {
     return errorResponse('Provide a bank-clearing account or at least one explicit payroll account mapping.', 400);
