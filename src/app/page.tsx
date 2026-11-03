@@ -48,13 +48,95 @@ import {
   Landmark,
   Activity,
   Check,
-  Plus
+  Plus,
+  Cpu,
+  GitMerge,
+  CheckCheck,
+  AlertTriangle,
+  Database,
+  Coins,
+  FileSpreadsheet
 } from 'lucide-react';
 
 export default function HomePage() {
   const { user, loading } = useUser();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeModuleTab, setActiveModuleTab] = useState<'communication' | 'budget' | 'payroll' | 'fee' | 'ledger' | 'verify'>('communication');
+  const [activeLifecycleStage, setActiveLifecycleStage] = useState<number>(1);
+
+  const lifecycleStages = [
+    {
+      num: 1,
+      title: 'Transaction Generated',
+      punjabi: 'ਰਕਮ ਦਰਜ ਹੋਈ',
+      desc: 'Branch records an expense, bill, or fee collection at source. Event payload captures amount, branch, party, payment mode and supporting proof.',
+      icon: Receipt,
+      tag: 'SOURCE STAGE'
+    },
+    {
+      num: 2,
+      title: 'Engine Receives Event',
+      punjabi: 'ਇੰਜਣ ਨੂੰ ਪ੍ਰਾਪਤ',
+      desc: 'Central Accounting Engine validates caller authentication, active financial year, branch authorization, and normalizes the payload.',
+      icon: Cpu,
+      tag: 'NORMALIZATION'
+    },
+    {
+      num: 3,
+      title: 'Validation & Approval',
+      punjabi: 'ਪੜਤਾਲ ਤੇ ਪ੍ਰਵਾਨਗੀ',
+      desc: 'Verifies required workflow thresholds (< ₹5,000 Admin approval vs >= ₹5,000 Secretary Education approval) and verifies the accounting period is open.',
+      icon: ShieldCheck,
+      tag: 'GOVERNANCE'
+    },
+    {
+      num: 4,
+      title: 'Duplicate Detection',
+      punjabi: 'ਦੋਹਰੇ ਇੰਦਰਾਜ਼ ਦੀ ਜਾਂਚ',
+      desc: 'Searches existing ledger and staging records using source module ID, voucher reference, and idempotency key to prevent accidental double-posting.',
+      icon: CheckCheck,
+      tag: 'IDEMPOTENCY'
+    },
+    {
+      num: 5,
+      title: 'Accounting Treatment',
+      punjabi: 'ਲੇਖਾ ਵਰਗੀਕਰਨ',
+      desc: 'Determines whether the event is an income, expense, asset, liability, receivable, payable, advance, or settlement as per institutional accounting standards.',
+      icon: Scale,
+      tag: 'CLASSIFICATION'
+    },
+    {
+      num: 6,
+      title: 'Tally Reconciliation',
+      punjabi: 'ਟੈਲੀ ਮਿਲਾਨ',
+      desc: 'Checks whether an equivalent entry already exists in imported Tally records. Matches identical transactions or flags amount/date discrepancies.',
+      icon: GitMerge,
+      tag: 'CROSS-VERIFICATION'
+    },
+    {
+      num: 7,
+      title: 'Journal Generation',
+      punjabi: 'ਜਰਨਲ ਤਿਆਰੀ',
+      desc: 'Generates balanced debit and credit ledger lines using approved Chart of Accounts. Mathematically verifies Sum(Debits) === Sum(Credits).',
+      icon: FileSpreadsheet,
+      tag: 'BALANCED LINES'
+    },
+    {
+      num: 8,
+      title: 'Official Ledger Posting',
+      punjabi: 'ਵਹੀ-ਖਾਤੇ ਦਰਜ',
+      desc: 'Posts the journal atomically to the Central Financial Ledger. Updates branch financial position, general ledger, day book, and trial balance.',
+      icon: Database,
+      tag: 'ATOMIC POST'
+    },
+    {
+      num: 9,
+      title: 'Cryptographic Audit Trail',
+      punjabi: 'ਆਡਿਟ ਰਿਕਾਰਡ',
+      desc: 'Stores immutable evidence of creator, approvers, timestamp, IP, Tally link, and stamps a public verification QR code on the voucher.',
+      icon: QrCode,
+      tag: 'FORENSIC AUDIT'
+    }
+  ];
 
   return (
     <div className="min-h-screen bg-[#00171f] text-slate-100 flex flex-col selection:bg-amber-500 selection:text-slate-950 font-sans antialiased overflow-x-hidden">
@@ -80,7 +162,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
               <span className="font-semibold text-amber-200">
-                Active Session Detected ({user.email || 'Authorized Officer'})
+                Active Session Detected ({user.email || 'Authorized Officer'}) • 49 ਸੰਸਥਾਵਾਂ ਲਾਈਵ
               </span>
             </div>
             <Link href="/dashboard">
@@ -102,19 +184,30 @@ export default function HomePage() {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden xl:flex items-center gap-4 2xl:gap-6 text-[11px] 2xl:text-xs font-bold uppercase tracking-wider text-slate-300 shrink">
+          <nav className="hidden xl:flex items-center gap-3 2xl:gap-5 text-[11px] 2xl:text-xs font-bold uppercase tracking-wider text-slate-300 shrink">
             <a href="#overview" className="hover:text-amber-400 transition-colors whitespace-nowrap">Overview</a>
+            
+            {/* New Central Accounting Engine Navigation Anchor */}
+            <a href="#accounting-engine" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap text-amber-300 font-extrabold">
+              <Cpu className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+              <span>Accounting Engine</span>
+              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-400/50 text-amber-300 bg-amber-500/15">ਕੇਂਦਰੀ ਲੇਖਾ</Badge>
+            </a>
+
             <a href="#communication-hub" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap">
               <span>DAK & Communication</span>
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-400/40 text-amber-300 bg-amber-500/10">Hub</Badge>
+              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-orange-400/40 text-orange-300 bg-orange-500/10">ਡਾਕ ਹੱਬ</Badge>
             </a>
+            
             <a href="#budget-norms" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap">
               <span>SGPC Norms</span>
               <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-blue-400/40 text-blue-300 bg-blue-500/10">46 Heads</Badge>
             </a>
-            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Overview</a>
-            <a href="#module-directory" className="hover:text-amber-400 transition-colors whitespace-nowrap">Module Guide</a>\n            <a href="#academic" className="hover:text-amber-400 transition-colors whitespace-nowrap">Academic Suite</a>
+            
+            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Suite</a>
+            <a href="#academic" className="hover:text-amber-400 transition-colors whitespace-nowrap">Academic Suite</a>
             <a href="#portals" className="hover:text-amber-400 transition-colors whitespace-nowrap">Clearance Portals</a>
+            
             <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300 whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
               <span>Verify Voucher</span>
@@ -148,16 +241,20 @@ export default function HomePage() {
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-[#00171f] border-b border-amber-500/20 px-6 py-6 space-y-4 animate-in slide-in-from-top-4 duration-300">
+          <div className="xl:hidden bg-[#00171f] border-b border-amber-500/20 px-6 py-6 space-y-4 animate-in slide-in-from-top-4 duration-300">
             <div className="flex flex-col gap-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
-              <a href="#overview" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Overview</a>
-              <a href="#communication-hub" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">DAK & Communication Hub</a>
-              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 Heads)</a>
-              <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview</a>
-              <a href="#module-directory" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Module Guide</a>\n              <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite</a>
-              <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals</a>
+              <a href="#overview" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Overview (ਸੰਖੇਪ)</a>
+              <a href="#accounting-engine" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center justify-between">
+                <span>Accounting Engine (ਕੇਂਦਰੀ ਲੇਖਾ)</span>
+                <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">Core</Badge>
+              </a>
+              <a href="#communication-hub" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">DAK & Communication (ਡਾਕ ਹੱਬ)</a>
+              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 ਬਜਟ ਮਦਾਂ)</a>
+              <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview (ਮੌਡਿਊਲ)</a>
+              <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite (ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ)</a>
+              <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals (ਲਾਗਇਨ ਪੋਰਟਲ)</a>
               <Link href="/verify" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-amber-400" /> Verify Document
+                <ShieldCheck className="w-4 h-4 text-amber-400" /> Verify Document (ਵਾਊਚਰ ਪੜਤਾਲ)
               </Link>
             </div>
             <div className="pt-4 border-t border-white/10 flex flex-col gap-2">
@@ -171,107 +268,577 @@ export default function HomePage() {
         )}
       </header>
 
-      {/* Animated homepage accountability tagline */}
+      {/* Animated Homepage Accountability Tagline with Gurmukhi Punjabi */}
       <div
         className="sgpc-tagline-marquee relative z-20 overflow-hidden border-b border-amber-400/20 bg-gradient-to-r from-[#082a32] via-[#12343a] to-[#082a32] text-amber-100"
         role="region"
         aria-label="SGPC Ledger motto"
       >
-        <div className="sgpc-tagline-track">
+        <div className="sgpc-tagline-track py-2">
           <div className="sgpc-tagline-group">
-            <span className="sgpc-tagline-text">SGPC Ledger — Accountable for Every Rupee, Every Student’s Future.</span>
-            <span className="sgpc-tagline-separator" aria-hidden="true">✦</span>
+            <span className="sgpc-tagline-text font-semibold">
+              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
+            </span>
+            <span className="sgpc-tagline-separator text-amber-400" aria-hidden="true">✦</span>
           </div>
           <div className="sgpc-tagline-group" aria-hidden="true">
-            <span className="sgpc-tagline-text">SGPC Ledger — Accountable for Every Rupee, Every Student’s Future.</span>
-            <span className="sgpc-tagline-separator">✦</span>
+            <span className="sgpc-tagline-text font-semibold">
+              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
+            </span>
+            <span className="sgpc-tagline-separator text-amber-400">✦</span>
           </div>
         </div>
       </div>
 
       {/* Hero Section */}
-      <section id="overview" className="relative z-10 pt-16 pb-20 lg:pt-24 lg:pb-32 px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto flex flex-col items-center text-center">
+      <section id="overview" className="relative z-10 pt-14 pb-20 lg:pt-20 lg:pb-28 px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto flex flex-col items-center text-center">
         
-        {/* Supreme Institutional Header Badge */}
-        <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xl backdrop-blur-md mb-8 animate-in fade-in slide-in-from-bottom-3 duration-700">
+        {/* Supreme Sikh Institutional Header Badge */}
+        <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xl backdrop-blur-md mb-6 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-black uppercase tracking-[0.2em]">
-            INDEPENDENTLY DEVELOPED INSTITUTIONAL ERP · FOR POTENTIAL SGPC EVALUATION
+          <span className="text-xs font-black uppercase tracking-[0.16em]">
+            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਕੇਂਦਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ (SGPC LEDGER)
           </span>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+          <span className="text-[11px] font-bold text-amber-200">
+            49 ਸੰਸਥਾਵਾਂ ਦਾ ਕੇਂਦਰੀ ਵਿੱਤੀ ਦਿਮਾਗ
+          </span>
         </div>
 
         {/* Hero Title */}
-        <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white max-w-5xl leading-[1.08] uppercase">
+        <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black tracking-tight text-white max-w-5xl leading-[1.08] uppercase">
           Centralized Institutional ERP &{' '}
           <span className="bg-gradient-to-r from-amber-200 via-amber-400 to-orange-500 bg-clip-text text-transparent">
-            Communication Hub
+            Accounting Engine
           </span>
         </h1>
 
-        {/* Institutional accountability tagline */}
-        <p className="mt-6 max-w-4xl text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-center" aria-label="Accountable for Every Rupee, Every Student’s Future">
-          <span className="text-amber-300">Accountable for Every Rupee,</span>{' '}
-          <span className="text-white">Every Student’s Future.</span>
-        </p>
-
-        <div className="mt-5 max-w-3xl rounded-2xl border border-sky-400/25 bg-sky-500/10 px-5 py-3 text-sm leading-relaxed text-sky-100">
-          <strong className="text-white">Development and authorship:</strong> SGPC Ledger is an independently developed software project by Prabhjot Singh, an SGPC employee. It is being prepared for institutional presentation and evaluation. Formal SGPC approval, adoption or deployment will be stated only after written institutional confirmation.
+        {/* Gurmukhi Institutional Subtitle */}
+        <div className="mt-4 inline-block px-4 py-1.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-300 font-bold text-base sm:text-xl lg:text-2xl">
+          ਕੇਂਦਰੀ ਸੰਸਥਾਗਤ ਈ.ਆਰ.ਪੀ. ਅਤੇ ਮੁਕੰਮਲ ਲੇਖਾ ਪ੍ਰਣਾਲੀ
         </div>
 
-        {/* Hero Subtitle */}
-        <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl font-medium leading-relaxed">
-          The integrated institutional governance, school ERP and digital learning platform for SGPC offices, Gurdwaras, colleges and schools. Unify double-entry accounting, Tally-ready reports, bank reconciliation, fee collection and payment gateways, payroll and biometric attendance, 46-head budgets, procurement, inventory, multi-branch approvals, DAK correspondence, academic planning, AI-assisted e-learning, homework, examinations, report cards, timetables, digital learning resources and parent communication in one role-based system.
+        {/* Institutional Accountability Tagline */}
+        <p className="mt-5 max-w-4xl text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-center" aria-label="Accountable for Every Rupee, Every Student’s Future">
+          <span className="text-amber-300">ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ,</span>{' '}
+          <span className="text-white">ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ।</span>
+          <span className="block text-sm sm:text-base lg:text-lg text-slate-300 font-medium mt-1">
+            Accountable for Every Rupee, Every Student’s Future.
+          </span>
         </p>
 
+        {/* Core Financial Principle Pill */}
+        <div className="mt-6 inline-flex flex-col sm:flex-row items-center gap-2 sm:gap-4 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-slate-900/90 via-[#00222e] to-slate-900/90 border border-amber-500/40 text-amber-200 shadow-xl">
+          <div className="flex items-center gap-2 font-black text-xs sm:text-sm tracking-wider uppercase text-amber-400">
+            <Cpu className="w-4 h-4 text-amber-400" />
+            <span>UNIVERSAL DIRECTIVE:</span>
+          </div>
+          <div className="text-xs sm:text-sm font-bold text-white tracking-wide">
+            ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
+          </div>
+          <span className="hidden sm:inline text-amber-400/60">•</span>
+          <div className="text-xs sm:text-sm font-medium text-slate-300">
+            One Amount • One Accounting Event • One Official Posting
+          </div>
+        </div>
+
+        {/* Development and Authorship Notice */}
+        <div className="mt-6 max-w-3xl rounded-2xl border border-sky-400/25 bg-sky-500/10 px-5 py-3 text-xs sm:text-sm leading-relaxed text-sky-100 text-left sm:text-center">
+          <strong className="text-white">Development & Authorship:</strong> SGPC Ledger is an independently developed software platform by Prabhjot Singh, an SGPC employee. It operates as the central financial brain controlling every amount across all 49 institutions. Prepared for institutional presentation and evaluation.
+        </div>
+
         {/* Hero Action CTAs */}
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          <a href="#accounting-engine">
+            <Button size="lg" className="h-14 px-8 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-sm uppercase tracking-wider shadow-[0_0_35px_rgba(245,158,11,0.4)] transition-all transform hover:scale-105 gap-2.5">
+              <Cpu className="w-5 h-5 text-slate-950" /> ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Accounting Engine)
+            </Button>
+          </a>
           <Link href="/login">
-            <Button size="lg" className="h-14 px-8 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-sm uppercase tracking-wider shadow-[0_0_35px_rgba(245,158,11,0.4)] transition-all transform hover:scale-105 gap-2">
-              <Building2 className="w-5 h-5" /> Launch ERP Portals
+            <Button size="lg" variant="outline" className="h-14 px-7 rounded-2xl border-amber-500/40 bg-slate-900/80 hover:bg-amber-500/15 text-white font-bold text-sm tracking-wide gap-2 backdrop-blur-md">
+              <Building2 className="w-4 h-4 text-amber-400" /> ਲਾਗਇਨ ਪੋਰਟਲ (Launch Portals)
             </Button>
           </Link>
           <Link href="/dashboard/dispatch">
-            <Button size="lg" variant="outline" className="h-14 px-7 rounded-2xl border-amber-500/40 bg-slate-900/60 hover:bg-amber-500/10 text-white font-bold text-sm tracking-wide gap-2.5 backdrop-blur-md">
-              <Send className="w-4 h-4 text-amber-400" /> Communication & DAK Hub
-            </Button>
-          </Link>
-          <Link href="/dashboard/budgets">
-            <Button size="lg" variant="outline" className="h-14 px-6 rounded-2xl border-blue-500/40 bg-blue-950/30 hover:bg-blue-900/40 text-blue-200 font-bold text-sm tracking-wide gap-2 backdrop-blur-md">
-              <FolderSync className="w-4 h-4 text-blue-400" /> Budget Auto-Sync (46 Heads)
+            <Button size="lg" variant="outline" className="h-14 px-6 rounded-2xl border-orange-500/40 bg-orange-950/20 hover:bg-orange-900/30 text-orange-200 font-bold text-sm tracking-wide gap-2 backdrop-blur-md">
+              <Send className="w-4 h-4 text-orange-400" /> ਡਾਕ ਹੱਬ (DAK Registry)
             </Button>
           </Link>
           <Link href="/verify">
             <Button size="lg" variant="ghost" className="h-14 px-6 rounded-2xl text-slate-300 hover:text-white hover:bg-white/5 font-bold text-sm tracking-wide gap-2 border border-white/10">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" /> Verify Document
+              <ShieldCheck className="w-4 h-4 text-emerald-400" /> ਵਾਊਚਰ ਪੜਤਾਲ (Verify QR)
             </Button>
           </Link>
         </div>
 
-        {/* Core Pillars Metrics Strip */}
-        <div className="mt-16 w-full grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl">
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-amber-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">46+ Heads</div>
+        {/* Core Pillars Metrics Strip with Gurmukhi Subtitles */}
+        <div className="mt-14 w-full grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl">
+          <div className="p-4 rounded-2xl bg-slate-900/60 border border-amber-500/20 backdrop-blur-md text-left">
+            <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">46+ ਮਦਾਂ</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">SGPC Standard Norms</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Educational & Gurdwara Tiers</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">ਕਾਲਜ, ਸਕੂਲ ਤੇ ਇਤਿਹਾਸਕ ਅਦਾਰੇ</div>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-emerald-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">Multi-Branch</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Institutional Architecture</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Role-based operations</div>
+          <div className="p-4 rounded-2xl bg-slate-900/60 border border-emerald-500/20 backdrop-blur-md text-left">
+            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">49 ਬ੍ਰਾਂਚਾਂ</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Institutional Network</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">ਸਾਂਝਾ ਲੇਖਾ ਤੇ ਬਜਟ ਪ੍ਰਬੰਧ</div>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-orange-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-orange-400 tracking-tight">DAK Hub</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Dispatch & Receipt</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Speed Post & Diary Tracking</div>
+          <div className="p-4 rounded-2xl bg-slate-900/60 border border-orange-500/20 backdrop-blur-md text-left">
+            <div className="text-2xl sm:text-3xl font-black text-orange-400 tracking-tight">ਡਾਕ ਰਜਿਸਟਰੀ</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Speed Post & Diary</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">ਆਮਦ ਤੇ ਨਿਕਾਸੀ ਡਾਕ ਟਰੈਕਿੰਗ</div>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-sky-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-sky-400 tracking-tight">Zero-Trust</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Biometric 2FA Engine</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Cryptographic QR Verification</div>
+          <div className="p-4 rounded-2xl bg-slate-900/60 border border-sky-500/20 backdrop-blur-md text-left">
+            <div className="text-2xl sm:text-3xl font-black text-sky-400 tracking-tight">ਬਾਇਓਮੈਟ੍ਰਿਕ 2FA</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Zero-Trust Security</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">ਕ੍ਰਿਪਟੋਗ੍ਰਾਫਿਕ QR ਤਸਦੀਕ</div>
           </div>
         </div>
 
+      </section>
+
+      {/* ========================================================================= */}
+      {/* FEATURE SHOWCASE: CENTRAL ACCOUNTING ENGINE (ਕੇਂਦਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ) */}
+      {/* One Financial Brain Controlling Every Amount Across 49 Branches */}
+      {/* ========================================================================= */}
+      <section id="accounting-engine" className="relative z-10 py-24 bg-gradient-to-b from-[#00171f] via-[#002433] to-[#00171f] border-y-2 border-amber-500/30">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
+          
+          {/* Section Header */}
+          <div className="text-center space-y-4 max-w-4xl mx-auto mb-16">
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <Badge className="bg-amber-500/20 border-amber-500/40 text-amber-300 uppercase tracking-widest text-xs py-1 px-3.5 font-bold">
+                <Cpu className="w-3.5 h-3.5 mr-1.5 text-amber-400" /> ਕੇਂਦਰੀ ਲੇਖਾ ਕੰਟਰੋਲ ਇੰਜਣ · CENTRAL ACCOUNTING ENGINE
+              </Badge>
+              <Badge className="bg-emerald-500/20 border-emerald-500/40 text-emerald-300 uppercase tracking-widest text-xs py-1 px-3 font-bold">
+                49 Branches Integrated
+              </Badge>
+              <Badge className="bg-sky-500/20 border-sky-500/40 text-sky-300 uppercase tracking-widest text-xs py-1 px-3 font-bold">
+                Zero Tolerance Audit
+              </Badge>
+            </div>
+
+            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black uppercase text-white tracking-tight leading-tight">
+              One Financial Brain Across <span className="text-amber-400">All 49 Branches</span>
+            </h2>
+
+            <p className="text-amber-200/90 text-base sm:text-lg lg:text-xl font-bold">
+              ਇਕ ਕੇਂਦਰੀ ਵਿੱਤੀ ਦਿਮਾਗ — ਹਰ ਲੈਣ-ਦੇਣ ਅਤੇ ਹਰ ਜਰਨਲ ਇੰਦਰਾਜ਼ ਉੱਤੇ ਮੁਕੰਮਲ ਸੰਸਥਾਗਤ ਕੰਟਰੋਲ
+            </p>
+
+            {/* Core Architectural Principle Box */}
+            <div className="p-6 sm:p-8 rounded-3xl bg-slate-900/90 border-2 border-amber-500/40 text-left shadow-2xl relative overflow-hidden backdrop-blur-xl mt-6">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-bl-full pointer-events-none" />
+              <div className="flex items-start gap-4">
+                <div className="h-12 w-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-1">
+                  <Scale className="w-6 h-6" />
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
+                      Core Institutional Principle • ਮੂਲ ਸਿਧਾਂਤ
+                    </span>
+                    <span className="text-xs text-slate-400">• Non-Negotiable Financial Rule</span>
+                  </div>
+                  <blockquote className="text-white text-sm sm:text-base lg:text-lg font-bold leading-relaxed border-l-4 border-amber-400 pl-4 py-1 italic">
+                    “No financial amount should independently change the official financial position of a branch. Every financial transaction must pass through the Central Accounting Engine, which validates it, identifies its accounting treatment, checks for duplicates, maps it to the Chart of Accounts, and either posts a journal entry or reconciles it against an existing entry.”
+                  </blockquote>
+                  <p className="text-amber-200/80 text-xs sm:text-sm pl-4 leading-relaxed font-medium">
+                    ਕੋਈ ਵੀ ਵਿੱਤੀ ਰਕਮ ਸੁਤੰਤਰ ਤੌਰ 'ਤੇ ਕਿਸੇ ਬ੍ਰਾਂਚ ਦੀ ਅਧਿਕਾਰਤ ਵਿੱਤੀ ਸਥਿਤੀ ਨੂੰ ਨਹੀਂ ਬਦਲ ਸਕਦੀ। ਹਰ ਲੈਣ-ਦੇਣ ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ ਵਿੱਚੋਂ ਲੰਘਣਾ ਲਾਜ਼ਮੀ ਹੈ, ਜੋ ਇਸਦੀ ਪੜਤਾਲ ਕਰਦਾ ਹੈ, ਲੇਖਾ ਵਰਗੀਕਰਨ ਕਰਦਾ ਹੈ, ਦੋਹਰੇ ਇੰਦਰਾਜ਼ ਦੀ ਜਾਂਚ ਕਰਦਾ ਹੈ, ਚਾਰਟ ਆਫ ਅਕਾਊਂਟਸ ਨਾਲ ਮੈਪ ਕਰਦਾ ਹੈ, ਅਤੇ ਅਧਿਕਾਰਤ ਜਰਨਲ ਪੋਸਟ ਕਰਦਾ ਹੈ ਜਾਂ ਟੈਲੀ ਨਾਲ ਮਿਲਾਨ ਕਰਦਾ ਹੈ।
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 4-TIER ARCHITECTURE PIPELINE */}
+          <div className="space-y-8 my-16">
+            <div className="text-center">
+              <span className="text-xs font-black uppercase tracking-widest text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/30">
+                End-to-End Central Control Flow • ਕੇਂਦਰੀ ਨਿਯੰਤਰਣ ਪ੍ਰਵਾਹ
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
+              
+              {/* Pillar 1: Source Financial Modules */}
+              <Card className="rounded-3xl border-white/10 bg-slate-900/80 backdrop-blur-xl flex flex-col justify-between hover:border-amber-400/50 transition-all p-1">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="border-amber-500/40 text-amber-400 text-[10px]">TIER 1</Badge>
+                    <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">49 Branches</Badge>
+                  </div>
+                  <CardTitle className="text-lg font-black text-white uppercase">All Source Modules</CardTitle>
+                  <CardDescription className="text-xs text-slate-400">ਹਰ ਮੌਡਿਊਲ ਦਾ ਵਿੱਤੀ ਪ੍ਰਵੇਸ਼</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  {[
+                    { name: 'Fee Collection (ਫੀਸ ਵਸੂਲੀ)', sub: 'Online, Cash & Bank' },
+                    { name: 'Salary & Payroll (ਤਨਖਾਹ)', sub: 'Biometric Deductions' },
+                    { name: 'Bills & Purchases (ਬਿਲ ਖਰੀਦ)', sub: 'Vendor Invoices & PO' },
+                    { name: 'Expenses (ਰੋਜ਼ਾਨਾ ਖਰਚੇ)', sub: 'Imprest & Vouchers' },
+                    { name: 'Advances (ਪੇਸ਼ਗੀ ਰਕਮ)', sub: 'Dual Signatory Sanctions' },
+                    { name: 'Bank & Grants (ਬੈਂਕ ਤੇ ਗਰਾਂਟਾਂ)', sub: 'BRS & Inward Cheques' },
+                    { name: 'Tally Import (ਟੈਲੀ ਸਿੰਕ)', sub: 'Staged XML Vouchers' },
+                  ].map((m, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/5">
+                      <span className="font-semibold text-slate-200 text-[11px]">{m.name}</span>
+                      <span className="text-[10px] text-amber-400/80 font-mono">{m.sub}</span>
+                    </div>
+                  ))}
+                  <div className="pt-2 text-[11px] text-amber-300 font-bold text-center">
+                    ⬇ Streams directly to Central Engine
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Pillar 2: Central Accounting Engine */}
+              <Card className="rounded-3xl border-2 border-amber-500/50 bg-gradient-to-b from-amber-950/30 to-slate-900/90 backdrop-blur-xl flex flex-col justify-between shadow-2xl p-1 relative">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] uppercase tracking-wider">
+                  The Central Financial Brain
+                </div>
+                <CardHeader className="pb-3 pt-5">
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="border-amber-400 text-amber-300 text-[10px]">TIER 2</Badge>
+                    <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Active Sentinel</Badge>
+                  </div>
+                  <CardTitle className="text-lg font-black text-white uppercase flex items-center gap-2">
+                    <Cpu className="w-5 h-5 text-amber-400" /> Accounting Engine
+                  </CardTitle>
+                  <CardDescription className="text-xs text-amber-200/80">ਕੇਂਦਰੀ ਲੇਖਾ ਕੰਟਰੋਲ ਇੰਜਣ</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  {[
+                    'Transaction Detection & Provenance',
+                    'Multi-Tier Approvals (< ₹5k vs >= ₹5k)',
+                    'Period Locking & Year-End Bounds',
+                    'Zero Duplicate Tolerance (Hash Match)',
+                    'Chart of Accounts Automatic Mapping',
+                    'Dual-Sided Debit = Credit Guarantee',
+                    'Tally 3-Case Matching Sentinel',
+                    'One-Time Atomic Journal Posting',
+                  ].map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2 p-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-white">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="font-medium">{item}</span>
+                    </div>
+                  ))}
+                  <div className="pt-2 text-[11px] text-emerald-300 font-bold text-center">
+                    ⬇ Writes strictly to Central Ledger
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Pillar 3: Central Financial Ledger */}
+              <Card className="rounded-3xl border-white/10 bg-slate-900/80 backdrop-blur-xl flex flex-col justify-between hover:border-emerald-400/50 transition-all p-1">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 text-[10px]">TIER 3</Badge>
+                    <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Official Record</Badge>
+                  </div>
+                  <CardTitle className="text-lg font-black text-white uppercase">Central Ledger</CardTitle>
+                  <CardDescription className="text-xs text-slate-400">ਕੇਂਦਰੀ ਵਿੱਤੀ ਵਹੀ-ਖਾਤਾ</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  {[
+                    { name: 'General Ledger (ਖਾਤਾ ਵਹੀ)', desc: 'Real-time account balances' },
+                    { name: 'Journal Entries (ਜਰਨਲ ਇੰਦਰਾਜ਼)', desc: 'Balanced Dr/Cr vouchers' },
+                    { name: 'Institutional Day Book (ਰੋਜ਼ਨਾਮਚਾ)', desc: 'Daily chronological register' },
+                    { name: 'Trial Balance (ਕੱਚਾ ਚਿੱਠਾ)', desc: 'Verified arithmetic balance' },
+                    { name: 'Income & Expenditure (ਆਮਦਨ-ਖਰਚ)', desc: 'Statutory surplus/deficit' },
+                    { name: 'Balance Sheet (ਚਿੱਠਾ)', desc: 'Assets & liabilities' },
+                    { name: 'Audit Evidence Trail (ਆਡਿਟ ਸਬੂਤ)', desc: 'Original receipts & QR' },
+                  ].map((item, idx) => (
+                    <div key={idx} className="p-2 rounded-xl bg-white/5 border border-white/5">
+                      <div className="font-bold text-white text-[11px]">{item.name}</div>
+                      <div className="text-[10px] text-slate-400">{item.desc}</div>
+                    </div>
+                  ))}
+                  <div className="pt-2 text-[11px] text-sky-300 font-bold text-center">
+                    ⬇ Real-time institutional reporting
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Pillar 4: Tri-Level Governance Desks */}
+              <Card className="rounded-3xl border-white/10 bg-slate-900/80 backdrop-blur-xl flex flex-col justify-between hover:border-sky-400/50 transition-all p-1">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="border-sky-500/40 text-sky-400 text-[10px]">TIER 4</Badge>
+                    <Badge className="bg-sky-500/20 text-sky-300 text-[10px]">Multi-Level</Badge>
+                  </div>
+                  <CardTitle className="text-lg font-black text-white uppercase">Governance Desks</CardTitle>
+                  <CardDescription className="text-xs text-slate-400">ਤਿੰਨ-ਪੱਧਰੀ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs">
+                  <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-300 text-xs">
+                      <Building2 className="w-4 h-4" /> 1. Branch Desk (ਸਥਾਨਕ ਬ੍ਰਾਂਚ)
+                    </div>
+                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                      Instant financial position, real-time unspent budget ceiling, and daily cash closing.
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-500/20">
+                    <div className="flex items-center gap-1.5 font-bold text-sky-300 text-xs">
+                      <Landmark className="w-4 h-4" /> 2. Head Office (ਮੁੱਖ ਦਫ਼ਤਰ)
+                    </div>
+                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                      Consolidated trial balance across all 49 institutions, bank positions, and Secretary approvals.
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
+                    <div className="flex items-center gap-1.5 font-bold text-indigo-300 text-xs">
+                      <ShieldCheck className="w-4 h-4" /> 3. Auditor Portal (ਆਡੀਟਰ)
+                    </div>
+                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                      Forensic drill-down, Tally reconciliation discrepancy resolver, and formal notice issuance.
+                    </p>
+                  </div>
+
+                  <div className="pt-2 text-center">
+                    <Link href="/dashboard">
+                      <Button size="sm" className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl">
+                        Open Finance Control <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                      </Button>
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+
+            </div>
+          </div>
+
+          {/* 9-STAGE REAL-TIME TRANSACTION LIFECYCLE */}
+          <div className="my-20 space-y-8">
+            <div className="text-center max-w-3xl mx-auto space-y-2">
+              <Badge className="bg-emerald-500/15 border-emerald-500/30 text-emerald-300 uppercase tracking-widest text-xs py-1 px-3.5 font-bold">
+                9-Stage Transaction Lifecycle • 9-ਪੜਾਵੀ ਵਿੱਤੀ ਜੀਵਨ ਚੱਕਰ
+              </Badge>
+              <h3 className="text-2xl sm:text-4xl font-black text-white uppercase tracking-tight">
+                From Raw Source Event to <span className="text-amber-400">Official Ledger Posting</span>
+              </h3>
+              <p className="text-slate-300 text-xs sm:text-sm">
+                Every rupee follows the exact same cryptographic, policy-enforced path. Click any stage to inspect its operational safeguards.
+              </p>
+            </div>
+
+            {/* Lifecycle Stages Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-9 gap-2.5">
+              {lifecycleStages.map((st) => {
+                const IconComponent = st.icon;
+                const isActive = activeLifecycleStage === st.num;
+                return (
+                  <button
+                    key={st.num}
+                    onClick={() => setActiveLifecycleStage(st.num)}
+                    className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between ${
+                      isActive
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.4)] scale-105 z-10'
+                        : 'bg-slate-900/70 text-slate-200 border-white/10 hover:border-amber-400/40 hover:bg-slate-800'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${
+                          isActive ? 'bg-slate-950 text-amber-300' : 'bg-white/10 text-slate-300'
+                        }`}>
+                          STAGE 0{st.num}
+                        </span>
+                        <IconComponent className={`w-4 h-4 ${isActive ? 'text-slate-950' : 'text-amber-400'}`} />
+                      </div>
+                      <div className="font-black text-xs uppercase leading-snug">{st.title}</div>
+                      <div className={`text-[11px] font-semibold mt-0.5 ${isActive ? 'text-slate-900' : 'text-amber-300'}`}>
+                        {st.punjabi}
+                      </div>
+                    </div>
+                    <div className={`text-[9px] mt-2 font-mono uppercase ${isActive ? 'text-slate-950 font-bold' : 'text-slate-400'}`}>
+                      {st.tag}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Stage Detailed Callout */}
+            {(() => {
+              const active = lifecycleStages.find(s => s.num === activeLifecycleStage) || lifecycleStages[0];
+              const IconActive = active.icon;
+              return (
+                <div className="p-6 rounded-3xl bg-slate-900/90 border-2 border-amber-500/40 backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-2xl">
+                  <div className="flex items-start gap-4">
+                    <div className="h-14 w-14 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                      <IconActive className="w-7 h-7" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-amber-500 text-slate-950 font-black text-xs">
+                          STAGE 0{active.num} OF 09
+                        </Badge>
+                        <span className="text-xs font-mono text-slate-400 tracking-wider uppercase">{active.tag}</span>
+                      </div>
+                      <h4 className="text-xl sm:text-2xl font-black text-white">
+                        {active.title} <span className="text-amber-400 font-bold">({active.punjabi})</span>
+                      </h4>
+                      <p className="text-slate-300 text-xs sm:text-sm max-w-3xl leading-relaxed">
+                        {active.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setActiveLifecycleStage(p => (p > 1 ? p - 1 : 9))}
+                      className="border-white/20 text-white hover:bg-white/10 text-xs"
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => setActiveLifecycleStage(p => (p < 9 ? p + 1 : 1))}
+                      className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs"
+                    >
+                      Next Stage <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* TALLY 3-CASE RECONCILIATION SENTINEL SHOWCASE */}
+          <div className="my-20 space-y-8">
+            <div className="text-center max-w-3xl mx-auto space-y-2">
+              <Badge className="bg-blue-500/15 border-blue-500/30 text-blue-300 uppercase tracking-widest text-xs py-1 px-3.5 font-bold">
+                <GitMerge className="w-3.5 h-3.5 mr-1.5 inline text-blue-400" /> Tally ERP Reconciliation Engine • ਟੈਲੀ ਮਿਲਾਨ ਇੰਜਣ
+              </Badge>
+              <h3 className="text-2xl sm:text-4xl font-black text-white uppercase tracking-tight">
+                Intelligent Matching & <span className="text-amber-400">Zero Duplicate Guarantee</span>
+              </h3>
+              <p className="text-slate-300 text-xs sm:text-sm">
+                Imported Tally XML vouchers are staged and cross-checked against ERP entries across three explicit deterministic cases. A second journal entry is strictly blocked for already posted transactions.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              
+              {/* Case A: ERP Only */}
+              <Card className="rounded-3xl border-emerald-500/30 bg-slate-900/80 backdrop-blur-md p-2 hover:border-emerald-400/60 transition-all">
+                <CardHeader>
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 font-mono text-xs">CASE A</Badge>
+                    <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">ERP_ONLY</Badge>
+                  </div>
+                  <CardTitle className="text-base sm:text-lg font-bold text-white">Record Exists in ERP Only</CardTitle>
+                  <CardDescription className="text-xs text-slate-400">ਸਿਰਫ਼ ਈ.ਆਰ.ਪੀ. ਵਿੱਚ ਦਰਜ</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs">
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/5 space-y-1">
+                    <span className="text-slate-400 text-[11px]">System Treatment:</span>
+                    <p className="font-semibold text-emerald-400">
+                      Primary Institutional Record Recognized
+                    </p>
+                    <p className="text-slate-300 text-[11px] leading-relaxed">
+                      Transaction was initiated and approved inside SGPC Ledger. An official journal entry is posted to the central ledger immediately.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 text-emerald-400 text-[11px] font-bold">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Posted Once • Zero Duplicate Risk</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Case B: Matched */}
+              <Card className="rounded-3xl border-blue-500/30 bg-slate-900/80 backdrop-blur-md p-2 hover:border-blue-400/60 transition-all">
+                <CardHeader>
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="border-blue-500/40 text-blue-400 font-mono text-xs">CASE B</Badge>
+                    <Badge className="bg-blue-500/20 text-blue-300 text-[10px]">MATCHED</Badge>
+                  </div>
+                  <CardTitle className="text-base sm:text-lg font-bold text-white">Record Exists in Both</CardTitle>
+                  <CardDescription className="text-xs text-slate-400">ਦੋਹਾਂ ਪਾਸੇ ਮੁਕੰਮਲ ਮਿਲਾਨ</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs">
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/5 space-y-1">
+                    <span className="text-slate-400 text-[11px]">System Treatment:</span>
+                    <p className="font-semibold text-blue-400">
+                      Cross-Reconciled • Duplicate Entry Blocked
+                    </p>
+                    <p className="text-slate-300 text-[11px] leading-relaxed">
+                      Same date, amount, bank account and reference found in both ERP and imported Tally. Linked automatically; second journal is strictly prevented.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 text-blue-400 text-[11px] font-bold">
+                    <CheckCheck className="w-4 h-4 shrink-0" />
+                    <span>Auto-Linked • Single Official Ledger</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Case C: Amount Mismatch */}
+              <Card className="rounded-3xl border-rose-500/30 bg-slate-900/80 backdrop-blur-md p-2 hover:border-rose-400/60 transition-all">
+                <CardHeader>
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline" className="border-rose-500/40 text-rose-400 font-mono text-xs">CASE C</Badge>
+                    <Badge className="bg-rose-500/20 text-rose-300 text-[10px]">AMOUNT_MISMATCH</Badge>
+                  </div>
+                  <CardTitle className="text-base sm:text-lg font-bold text-white">Discrepancy Detected</CardTitle>
+                  <CardDescription className="text-xs text-slate-400">ਰਕਮ ਜਾਂ ਮਿਤੀ ਦਾ ਅੰਤਰ</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs">
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/5 space-y-1">
+                    <span className="text-slate-400 text-[11px]">System Treatment:</span>
+                    <p className="font-semibold text-rose-400">
+                      Flagged & Held for Auditor Resolution
+                    </p>
+                    <p className="text-slate-300 text-[11px] leading-relaxed">
+                      Amount differs (e.g., ERP ₹10,000 vs Tally ₹9,500) or date mismatch occurs. Sent immediately to Financial Reconciliation Centre for manual review.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 text-rose-400 text-[11px] font-bold">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>Held in Quarantine • Forensic Audit Action</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+            </div>
+          </div>
+
+          {/* STATUS DISTINCTION & AUDIT ENFORCEMENT */}
+          <div className="mt-12 p-6 rounded-3xl bg-slate-900/60 border border-white/10 backdrop-blur-md">
+            <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
+              <div className="space-y-2 text-left">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider">
+                  <ShieldCheck className="w-4 h-4" /> Operational Status Integrity Rule
+                </div>
+                <h4 className="text-base sm:text-lg font-bold text-white">
+                  Created ≠ Approved ≠ Posted ≠ Paid ≠ Reconciled
+                </h4>
+                <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
+                  Statuses are non-interchangeable. A voucher created by a branch remains unposted until approved according to policy limits. Once posted, it alters the official general ledger, and only after bank clearing is it marked paid and reconciled.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Link href="/dashboard/general-ledger">
+                  <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl h-10 px-5">
+                    Open General Ledger <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                </Link>
+                <Link href="/dashboard/tally">
+                  <Button variant="outline" className="border-white/20 text-white hover:bg-white/10 text-xs rounded-xl h-10 px-5">
+                    Reconciliation Centre
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+
+        </div>
       </section>
 
       {/* FEATURE SPOTLIGHT: COMMUNICATION & DAK HUB */}
@@ -281,7 +848,7 @@ export default function HomePage() {
             
             <div className="space-y-6 lg:max-w-xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 text-xs font-bold uppercase tracking-widest">
-                <Send className="w-3.5 h-3.5" /> Institutional Official Records
+                <Send className="w-3.5 h-3.5" /> Institutional Official Records • ਦਫ਼ਤਰੀ ਪੱਤਰ-ਵਿਹਾਰ
               </div>
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white uppercase leading-tight">
                 Official Communication & <span className="text-amber-400">DAK Registry Hub</span>
@@ -538,18 +1105,18 @@ export default function HomePage() {
       <section id="modules" className="relative z-10 py-20 bg-slate-950/60 border-t border-white/10">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
           <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
-            <Badge className="bg-orange-500/15 border-orange-500/30 text-orange-300 uppercase tracking-widest text-[10px] py-1 px-3">
-              Complete Institutional Enterprise Stack
+            <Badge className="bg-orange-500/15 border-orange-500/30 text-orange-300 uppercase tracking-widest text-[10px] py-1 px-3 font-bold">
+              Complete Institutional Enterprise Stack • ਮੁਕੰਮਲ ਸੰਸਥਾਗਤ ਈ.ਆਰ.ਪੀ.
             </Badge>
             <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
-              Integrated <span className="text-amber-400">ERP Modules</span>
+              Connected <span className="text-amber-400">ERP Modules</span>
             </h2>
             <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
               One connected ecosystem for finance, school administration, teaching and learning, student services, staff workflows, procurement, institutional governance and verifiable records—with role-based portals and multi-branch oversight.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-4 3xl:grid-cols-8 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-4 gap-6">
             
             {/* 1. Accounts & Ledgers */}
             <div className="p-6 rounded-3xl bg-slate-900/70 border border-white/10 hover:border-amber-400/50 transition-all group">
@@ -557,6 +1124,7 @@ export default function HomePage() {
                 <Scale className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Double-Entry Ledger</h3>
+              <p className="text-xs text-amber-400 font-semibold mt-0.5">ਦੋਹਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ ਤੇ ਵਹੀ-ਖਾਤਾ</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                 Institutional Daybook, Journal Vouchers, Multi-Fund General Ledgers, and exportable Tally XML bridge for audit readiness.
               </p>
@@ -568,6 +1136,7 @@ export default function HomePage() {
                 <Fingerprint className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Biometric Payroll</h3>
+              <p className="text-xs text-emerald-400 font-semibold mt-0.5">ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਤੇ ਤਨਖਾਹ</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                 Direct hardware biometric attendance synchronization, statutory deductions, loan advances, and encrypted salary slips.
               </p>
@@ -579,6 +1148,7 @@ export default function HomePage() {
                 <Receipt className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Student Fee Terminal</h3>
+              <p className="text-xs text-orange-400 font-semibold mt-0.5">ਵਿਦਿਆਰਥੀ ਫੀਸ ਕਾਊਂਟਰ</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                 Academic fee registries, multi-term collection schedules, UPI QR payments, and instant WhatsApp/Email digital receipts.
               </p>
@@ -589,7 +1159,8 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Send className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-white uppercase tracking-wide">Outward Dispatch &amp; Duty Hub</h3>
+              <h3 className="text-base font-bold text-white uppercase tracking-wide">Outward Dispatch & DAK</h3>
+              <p className="text-xs text-sky-400 font-semibold mt-0.5">ਨਿਕਾਸੀ ਡਾਕ ਤੇ ਦਫ਼ਤਰੀ ਪੱਤਰ</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                 Outward Dispatch registry, document uploads, postal Speed Post tracking, Head Office duty tracking, and Raavi letter editor.
               </p>
@@ -600,7 +1171,8 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-purple-500/15 text-purple-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <FileCheck2 className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-white uppercase tracking-wide">Bank Reconciliation</h3>
+              <h3 className="text-base font-bold text-white uppercase tracking-wide">Bank Reconciliation (BRS)</h3>
+              <p className="text-xs text-purple-400 font-semibold mt-0.5">ਬੈਂਕ ਮਿਲਾਨ ਤੇ ਚੈੱਕ ਰਜਿਸਟਰ</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                 Automated bank statement reconciliation (BRS), cheque register, unpresented cheques, and cleared balances.
               </p>
@@ -612,6 +1184,7 @@ export default function HomePage() {
                 <QrCode className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">QR Anti-Counterfeit</h3>
+              <p className="text-xs text-rose-400 font-semibold mt-0.5">ਸੁਰੱਖਿਅਤ QR ਕੋਡ ਤਸਦੀਕ</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                 Tamper-proof cryptographic seals embedded on every voucher, certificate, circular, and receipt for public verification.
               </p>
@@ -623,8 +1196,9 @@ export default function HomePage() {
                 <Warehouse className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Stores & Procurement</h3>
+              <p className="text-xs text-teal-400 font-semibold mt-0.5">ਸਟੋਰ ਤੇ ਖਰੀਦ ਪ੍ਰਬੰਧ (PO)</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Stock indenting, vendor quotation scrutiny, Purchase Order generation, and Langar inventory tracking.
+                8-digit security key POs, 3-member purchase committee, store receipt GRN, and single serial PDF dossier generation.
               </p>
             </div>
 
@@ -634,6 +1208,7 @@ export default function HomePage() {
                 <Truck className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-white uppercase tracking-wide">Fleet & Vehicles</h3>
+              <p className="text-xs text-yellow-400 font-semibold mt-0.5">ਸਕੂਲ ਬੱਸਾਂ ਤੇ ਗੱਡੀਆਂ</p>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                 Institutional vehicle logs, fuel consumption audit, scheduled maintenance, and driver journey rosters.
               </p>
@@ -655,7 +1230,7 @@ export default function HomePage() {
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
           <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
             <Badge className="bg-sky-500/15 border-sky-400/30 text-sky-300 uppercase tracking-widest text-[10px] py-1 px-3">
-              Academic Management & Digital Learning
+              Academic Management & Digital Learning • ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ
             </Badge>
             <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
               From School Office to <span className="text-sky-300">Smart Classroom</span>
@@ -667,24 +1242,25 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {[
-              { icon: CalendarDays, title: 'Academic Planner & Timetable', desc: 'Plan academic sessions, subject schedules, classroom timetables and teaching activities.' },
-              { icon: Sparkles, title: 'AI Learning Assistant', desc: 'Support teachers and learners with guided explanations, study help and learning activities.' },
-              { icon: BookOpen, title: 'Digital Lessons & Resources', desc: 'Organize subject-wise, chapter-wise learning material, notes and reusable lesson resources.' },
-              { icon: Layers, title: 'Bulk Academic Module Creation', desc: 'Structure classes, subjects, chapters and learning modules consistently across the school.' },
-              { icon: Activity, title: 'Homework & Assignments', desc: 'Distribute work, collect student submissions and track completion and teacher feedback.' },
-              { icon: CheckCircle2, title: 'Examinations & Report Cards', desc: 'Manage assessments, marks, academic progress and student report-card workflows.' },
-              { icon: GraduationCap, title: 'Remedial Learning', desc: 'Identify learning gaps and organize follow-up activities and additional practice.' },
-              { icon: Users, title: 'Teacher & Staff Identity', desc: 'Connect subject expertise, staff profiles and assigned academic responsibilities.' },
-              { icon: Sparkles, title: 'AI Video & Lesson Support', desc: 'Support lesson-content preparation and educational video workflows with AI-assisted tools.' },
-              { icon: CalendarDays, title: 'Live Classroom Integration', desc: 'Connect scheduled online classes and remote-learning workflows, including Zoom integration.' },
-              { icon: Receipt, title: 'Student & Parent Services', desc: 'Bring student profiles, fee status, school updates and parent communication into a connected experience.' },
-              { icon: ShieldCheck, title: 'Academic Content Approval', desc: 'Route academic materials through review and approval before publishing to learners.' },
-            ].map(({ icon: Icon, title, desc }) => (
+              { icon: CalendarDays, title: 'Academic Planner & Timetable', punjabi: 'ਟਾਈਮ ਟੇਬਲ ਤੇ ਕੈਲੰਡਰ', desc: 'Plan academic sessions, subject schedules, classroom timetables and teaching activities.' },
+              { icon: Sparkles, title: 'AI Learning Assistant', punjabi: 'ਏ.ਆਈ. ਸਿੱਖਿਆ ਸਹਾਇਕ', desc: 'Support teachers and learners with guided explanations, study help and learning activities.' },
+              { icon: BookOpen, title: 'Digital Lessons & Resources', punjabi: 'ਡਿਜੀਟਲ ਪਾਠ ਤੇ ਨੋਟਸ', desc: 'Organize subject-wise, chapter-wise learning material, notes and reusable lesson resources.' },
+              { icon: Layers, title: 'Bulk Academic Module Creation', punjabi: 'ਜਮਾਤਾਂ ਤੇ ਵਿਸ਼ੇ ਪ੍ਰਬੰਧ', desc: 'Structure classes, subjects, chapters and learning modules consistently across the school.' },
+              { icon: Activity, title: 'Homework & Assignments', punjabi: 'ਹੋਮਵਰਕ ਤੇ ਅਸਾਈਨਮੈਂਟ', desc: 'Distribute work, collect student submissions and track completion and teacher feedback.' },
+              { icon: CheckCircle2, title: 'Examinations & Report Cards', punjabi: 'ਇਮਤਿਹਾਨ ਤੇ ਨਤੀਜਾ ਕਾਰਡ', desc: 'Manage assessments, marks, academic progress and student report-card workflows.' },
+              { icon: GraduationCap, title: 'Remedial Learning', punjabi: 'ਵਾਧੂ ਪੜ੍ਹਾਈ ਸਹਾਇਤਾ', desc: 'Identify learning gaps and organize follow-up activities and additional practice.' },
+              { icon: Users, title: 'Teacher & Staff Identity', punjabi: 'ਅਧਿਆਪਕ ਪ੍ਰੋਫਾਈਲ', desc: 'Connect subject expertise, staff profiles and assigned academic responsibilities.' },
+              { icon: Sparkles, title: 'AI Video & Lesson Support', punjabi: 'ਏ.ਆਈ. ਵੀਡੀਓ ਸਿੱਖਿਆ', desc: 'Support lesson-content preparation and educational video workflows with AI-assisted tools.' },
+              { icon: CalendarDays, title: 'Live Classroom Integration', punjabi: 'ਆਨਲਾਈਨ ਲਾਈਵ ਕਲਾਸ', desc: 'Connect scheduled online classes and remote-learning workflows, including Zoom integration.' },
+              { icon: Receipt, title: 'Student & Parent Services', punjabi: 'ਮਾਪੇ ਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾ', desc: 'Bring student profiles, fee status, school updates and parent communication into a connected experience.' },
+              { icon: ShieldCheck, title: 'Academic Content Approval', punjabi: 'ਸਿੱਖਿਆ ਸਮੱਗਰੀ ਪ੍ਰਵਾਨਗੀ', desc: 'Route academic materials through review and approval before publishing to learners.' },
+            ].map(({ icon: Icon, title, punjabi, desc }) => (
               <div key={title} className="group p-6 rounded-3xl bg-slate-900/70 border border-sky-500/15 hover:border-sky-400/50 transition-all">
                 <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-300 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                   <Icon className="w-6 h-6" />
                 </div>
                 <h3 className="text-sm font-black text-white uppercase tracking-wide">{title}</h3>
+                <p className="text-xs text-sky-400 font-semibold mt-0.5">{punjabi}</p>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">{desc}</p>
               </div>
             ))}
@@ -695,66 +1271,69 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* PORTALS & CLEARANCE ACCESS SECTION */}
+      {/* PORTALS & CLEARANCE ACCESS SECTION (BALANCED 6-COLUMN RESPONSIVE GRID) */}
       <section id="portals" className="relative z-10 py-20 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
-          <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 uppercase tracking-widest text-[10px] py-1 px-3">
-            Role-Based Clearance Engine
+          <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 uppercase tracking-widest text-[10px] py-1 px-3 font-bold">
+            Role-Based Clearance Engine • ਵੱਖੋ-ਵੱਖਰੇ ਲਾਗਇਨ ਪੋਰਟਲ
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
             Institutional <span className="text-amber-400">Login Portals</span>
           </h2>
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Role-separated authentication gates ensure distinct, audit-segregated access for auditors, branch operators, and operational staff.
+            Role-separated authentication gates ensure distinct, audit-segregated access for auditors, branch operators, principals, teachers, students, and executive secretaries.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
+        {/* Responsive Grid with Clean Alignment for all 6 Portals */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6">
           
-          {/* Auditor Portal Card (formerly Admin) */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-indigo-950/40 to-slate-900 border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between shadow-xl">
+          {/* 1. Auditor Portal */}
+          <div className="p-6 rounded-3xl bg-gradient-to-b from-indigo-950/40 to-slate-900 border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <Badge className="bg-indigo-500/20 text-indigo-300 border-indigo-500/40 text-[10px]">
-                CLEARANCE LEVEL 1
+                LEVEL 1 AUDITOR
               </Badge>
-              <h3 className="text-2xl font-black text-white">Auditor Portal</h3>
+              <h3 className="text-xl font-black text-white">Auditor Portal</h3>
+              <p className="text-xs text-indigo-300 font-semibold">ਆਡੀਟਰ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Centralized audit dashboard with the same permissions and modules previously available to Admin, including financial oversight, voucher approvals, salary clearance, budget review, and bank reconciliation.
+                Centralized audit dashboard for financial oversight, voucher approvals, salary clearance, budget review, and bank reconciliation.
               </p>
             </div>
-            <Link href="/login/admin" className="mt-8">
+            <Link href="/login/admin" className="mt-6">
               <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Access Auditor Portal <ArrowRight className="w-4 h-4" />
+                Auditor Login <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
 
-          {/* Branch Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-amber-950/40 to-slate-900 border border-amber-500/30 hover:border-amber-400 transition-all flex flex-col justify-between shadow-xl">
+          {/* 2. Branch Portal */}
+          <div className="p-6 rounded-3xl bg-gradient-to-b from-amber-950/40 to-slate-900 border border-amber-500/30 hover:border-amber-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
                 <Building2 className="w-6 h-6" />
               </div>
               <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px]">
-                INSTITUTIONAL OPERATIONS
+                OPERATIONS DESK
               </Badge>
-              <h3 className="text-2xl font-black text-white">Institution Portal</h3>
+              <h3 className="text-xl font-black text-white">Institution Portal</h3>
+              <p className="text-xs text-amber-300 font-semibold">ਸੰਸਥਾ / ਬ੍ਰਾਂਚ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Sub-offices, Gurdwaras, colleges: Submit salary bills, record fee receipts, request budget advances, and log local DAK.
+                Colleges & schools: Submit salary bills, record fee receipts, request budget advances, and log local DAK.
               </p>
             </div>
-            <Link href="/login/branch" className="mt-8">
+            <Link href="/login/branch" className="mt-6">
               <Button className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Access Branch Portal <ArrowRight className="w-4 h-4" />
+                Branch Login <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
 
-          {/* Principal Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-violet-950/40 to-slate-900 border border-violet-500/30 hover:border-violet-400 transition-all flex flex-col justify-between shadow-xl">
+          {/* 3. Principal Portal */}
+          <div className="p-6 rounded-3xl bg-gradient-to-b from-violet-950/40 to-slate-900 border border-violet-500/30 hover:border-violet-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-violet-500/20 text-violet-400 flex items-center justify-center">
                 <GraduationCap className="w-6 h-6" />
@@ -762,77 +1341,81 @@ export default function HomePage() {
               <Badge className="bg-violet-500/20 text-violet-300 border-violet-500/40 text-[10px]">
                 INSTITUTIONAL REVIEW
               </Badge>
-              <h3 className="text-2xl font-black text-white">Principal Portal</h3>
+              <h3 className="text-xl font-black text-white">Principal Portal</h3>
+              <p className="text-xs text-violet-300 font-semibold">ਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Review branch submissions, bills, salary, advances, purchase orders, and financial reports before Auditor/Admin verification.
+                Review branch submissions, bills, salary, advances, purchase orders, and financial reports before Auditor verification.
               </p>
             </div>
-            <Link href="/login/principal" className="mt-8">
+            <Link href="/login/principal" className="mt-6">
               <Button className="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Open Principal Portal <ArrowRight className="w-4 h-4" />
+                Principal Login <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
 
-          {/* Staff Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-500/30 hover:border-emerald-400 transition-all flex flex-col justify-between shadow-xl">
+          {/* 4. Staff Portal */}
+          <div className="p-6 rounded-3xl bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-500/30 hover:border-emerald-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
                 <Users className="w-6 h-6" />
               </div>
               <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]">
-                STAFF & TEACHER SELF-SERVICE
+                STAFF SELF-SERVICE
               </Badge>
-              <h3 className="text-2xl font-black text-white">Staff Portal</h3>
+              <h3 className="text-xl font-black text-white">Staff Portal</h3>
+              <p className="text-xs text-emerald-300 font-semibold">ਅਮਲਾ ਤੇ ਅਧਿਆਪਕ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                A dedicated workspace for staff and teachers to access assigned duties and authorized modules, submit leave requests, review attendance and salary details, manage staff documents, and support academic activities according to branch permissions.
+                Workspace for staff & teachers to submit leaves, review attendance and salary, manage records, and support academic tasks.
               </p>
             </div>
-            <Link href="/login/staff" className="mt-8">
+            <Link href="/login/staff" className="mt-6">
               <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Access Staff Portal <ArrowRight className="w-4 h-4" />
+                Staff Login <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
 
-          {/* Student Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-blue-950/40 to-slate-900 border border-blue-500/30 hover:border-blue-400 transition-all flex flex-col justify-between shadow-xl">
+          {/* 5. Student Portal */}
+          <div className="p-6 rounded-3xl bg-gradient-to-b from-blue-950/40 to-slate-900 border border-blue-500/30 hover:border-blue-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-blue-500/20 text-blue-400 flex items-center justify-center">
-                <GraduationCap className="w-6 h-6" />
+                <BookOpen className="w-6 h-6" />
               </div>
               <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/40 text-[10px]">
-                STUDENT LEARNING & SERVICES
+                STUDENT HUB
               </Badge>
-              <h3 className="text-2xl font-black text-white">Student Login</h3>
+              <h3 className="text-xl font-black text-white">Student Portal</h3>
+              <p className="text-xs text-blue-300 font-semibold">ਵਿਦਿਆਰਥੀ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                A student learning hub to view timetables and school diaries, access chapter-wise learning resources and assignments, complete assessments, follow academic progress, and review fee details or payment status using the registered login.
+                Access timetables, chapter resources, assignments, exams, progress cards, and review fee dues with parent support.
               </p>
             </div>
-            <Link href="/login/student" className="mt-8">
+            <Link href="/login/student" className="mt-6">
               <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Access Student Portal <ArrowRight className="w-4 h-4" />
+                Student Login <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
 
-          {/* Executive / Secretary Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-500/30 hover:border-emerald-400 transition-all flex flex-col justify-between shadow-xl">
+          {/* 6. Executive / Secretary Portal */}
+          <div className="p-6 rounded-3xl bg-gradient-to-b from-teal-950/40 to-slate-900 border border-teal-500/30 hover:border-teal-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+              <div className="h-12 w-12 rounded-2xl bg-teal-500/20 text-teal-400 flex items-center justify-center">
                 <Landmark className="w-6 h-6" />
               </div>
-              <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]">
+              <Badge className="bg-teal-500/20 text-teal-300 border-teal-500/40 text-[10px]">
                 SECRETARIAT CLEARANCE
               </Badge>
-              <h3 className="text-2xl font-black text-white">Secretary Portal</h3>
+              <h3 className="text-xl font-black text-white">Secretary Portal</h3>
+              <p className="text-xs text-teal-300 font-semibold">ਸਕੱਤਰ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Executive Secretariat oversight, consolidated institutional reporting, and high-level administrative approvals.
+                Executive Secretariat oversight, 49-branch consolidated reporting, and high-level bill sanctions (&ge; ₹5,000 threshold).
               </p>
             </div>
-            <Link href="/login/executive" className="mt-8">
-              <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
-                Access Secretary Portal <ArrowRight className="w-4 h-4" />
+            <Link href="/login/executive" className="mt-6">
+              <Button className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
+                Secretary Login <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
@@ -848,34 +1431,36 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-400 text-xs leading-relaxed max-w-md mt-4">
-                SGPC Ledger brings institutional finance, administration and education together across Gurdwaras, schools, colleges and other organizational units. Its connected workflows cover accounting, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
+                SGPC Ledger brings institutional finance, administration and education together across 49 Gurdwaras, schools, colleges and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Independent software project · India</span>
+                <span>ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · Amritsar, Punjab</span>
               </div>
             </div>
 
             <div>
-              <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Core Systems</h4>
+              <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Core Systems • ਮੁੱਖ ਪ੍ਰਣਾਲੀਆਂ</h4>
               <ul className="space-y-2.5">
-                <li><a href="#communication-hub" className="hover:text-amber-400 transition-colors">DAK & Communication Hub</a></li>
-                <li><a href="#budget-norms" className="hover:text-amber-400 transition-colors">SGPC 46-Head Budget Norms</a></li>
+                <li><a href="#accounting-engine" className="hover:text-amber-400 transition-colors text-amber-300 font-semibold">ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Central Accounting Engine)</a></li>
+                <li><a href="#communication-hub" className="hover:text-amber-400 transition-colors">DAK & Communication Hub (ਡਾਕ ਹੱਬ)</a></li>
+                <li><a href="#budget-norms" className="hover:text-amber-400 transition-colors">SGPC 46-Head Budget Norms (ਬਜਟ ਮਦਾਂ)</a></li>
                 <li><Link href="/dashboard/budgets" className="hover:text-amber-400 transition-colors">Multi-Branch Budget Sync</Link></li>
-                <li><a href="#modules" className="hover:text-amber-400 transition-colors">Double-Entry Accounting</a></li>
+                <li><Link href="/dashboard/general-ledger" className="hover:text-amber-400 transition-colors">Double-Entry General Ledger</Link></li>
                 <li><Link href="/dashboard/salary" className="hover:text-amber-400 transition-colors">Biometric Payroll Engine</Link></li>
                 <li><Link href="/dashboard/fee-management" className="hover:text-amber-400 transition-colors">Student Fee Terminal</Link></li>
               </ul>
             </div>
 
             <div>
-              <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Verification & Security</h4>
+              <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Verification & Security • ਸੁਰੱਖਿਆ</h4>
               <ul className="space-y-2.5">
-                <li><Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 text-amber-400" /> Verify Official Document</Link></li>
-                <li><Link href="/login/admin" className="hover:text-amber-400 transition-colors">Admin Clearance Desk</Link></li>
+                <li><Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 text-amber-400" /> Verify Official Document (ਵਾਊਚਰ ਪੜਤਾਲ)</Link></li>
+                <li><Link href="/login/admin" className="hover:text-indigo-400 transition-colors">Auditor Clearance Desk</Link></li>
                 <li><Link href="/login/branch" className="hover:text-amber-400 transition-colors">Branch Operations Desk</Link></li>
-                <li><Link href="/login/staff" className="hover:text-amber-400 transition-colors">Staff Self-Service</Link></li>
-                <li><Link href="/login/super-admin" className="hover:text-red-400 transition-colors">Command Centre Root</Link></li>
+                <li><Link href="/login/principal" className="hover:text-violet-400 transition-colors">Principal Review Desk</Link></li>
+                <li><Link href="/login/staff" className="hover:text-emerald-400 transition-colors">Staff Self-Service Portal</Link></li>
+                <li><Link href="/login/executive" className="hover:text-teal-400 transition-colors">Secretariat Clearance Portal</Link></li>
               </ul>
             </div>
           </div>
@@ -884,10 +1469,10 @@ export default function HomePage() {
             <div>
               © {new Date().getFullYear()} SGPC Ledger. Developed independently by Prabhjot Singh.
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-wrap">
               <span>Cryptographically Sealed</span>
               <span>•</span>
-              <span>Institutional evaluation status: subject to confirmation</span>
+              <span>ੴ ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ</span>
               <span>•</span>
               <span className="text-amber-400/80">SGPC Ledger ERP v2.6</span>
             </div>
