@@ -558,6 +558,11 @@ export default function TallyIntegrationPage() {
           partyLedger: v.entries.find(e => !/cash|bank/i.test(e.ledgerName))?.ledgerName || '',
           debitLedger: v.entries.filter(e => e.isDebit).map(e => e.ledgerName).join(' | ').slice(0, 200),
           creditLedger: v.entries.filter(e => !e.isDebit).map(e => e.ledgerName).join(' | ').slice(0, 200),
+          ledgerEntries: v.entries.map(e => ({
+            ledgerName: e.ledgerName,
+            amount: Number(Number(e.amount).toFixed(2)),
+            side: e.isDebit ? 'debit' : 'credit',
+          })),
         };
       });
       const response = await fetch('/api/accounting/tally-staging', {
