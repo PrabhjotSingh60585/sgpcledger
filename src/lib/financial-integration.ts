@@ -813,7 +813,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       referenceNo: entry.voucherNumber || entry.chequeOrRefNo || entry.id,
       branchId: entry.branchId || branchId || 'main',
       paymentMode: entry.paymentMode || 'Bank',
-      status: isTallyImport ? 'Imported' : (entry.status || 'Posted'),
+      status: isTallyImport ? 'Imported' : 'Posted',
       linkedEntityId: entry.id,
       rawEntity: entry,
     };
