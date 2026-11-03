@@ -12,6 +12,9 @@ export function isDayBookEntryIncludedInFinancialReports(entry: {
   status?: string;
   particulars?: string;
   narration?: string;
+  voucherNumber?: string;
+  voucherNo?: string;
+  chequeOrRefNo?: string;
 }): boolean {
   if (String(entry.id || '').startsWith('tdb-')) return true;
   const sourceType = String(entry.sourceType || '').trim().toLowerCase();
