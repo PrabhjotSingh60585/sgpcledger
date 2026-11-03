@@ -105,6 +105,17 @@ service cloud.firestore {
         currentProfile().data.get('status', 'active') != 'suspended';
     }
 
+    // Sensitive financial records require the verified second-factor claim
+    // whenever the persisted user profile has 2FA enabled. This protects direct
+    // Firestore listeners as well as server API routes.
+    function hasCompletedTwoFactor() {
+      return isSignedIn() && (
+        !currentProfile().data.get('twoFactorEnabled', false) ||
+        request.auth.token.get('twoFactorVerifiedAt', 0) >=
+          request.auth.token.get('auth_time', 0) - 5
+      );
+    }
+
     function isStudent() {
       return isActiveUser() && currentProfile().data.get('role', '') == 'student' && currentProfile().data.get('studentId', '') != '';
     }
@@ -1070,7 +1081,7 @@ service cloud.firestore {
         ['admin', 'branch', 'branch_manager', 'principal', 'executive', 'assistant_director'];
     }
     match /examination_question_bank/{id} {
-      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
       allow update, delete: if canManageAcademicBranch(resource.data.branchId) && resource.data.status != 'locked';
     }
@@ -1134,7 +1145,7 @@ service cloud.firestore {
     }
 
     match /accounting_posting_mappings/{branchId} {
-      allow read, list: if isSignedIn() && canReadBranch(branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(branchId);
       allow write: if false;
     }
 
