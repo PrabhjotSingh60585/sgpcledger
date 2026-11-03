@@ -32,7 +32,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isPunjabi } = useLanguage();
-  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, branches = [], advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
+  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, allUsers = [], branches = [], advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const branchAccounts = React.useMemo(() => {
     const merged = new Map<string, any>();
     (branches || []).forEach((branch: any) => {
@@ -45,7 +45,8 @@ export default function DashboardPage() {
         email: branch.contactEmail,
       });
     });
-    (safeNonAdminUsers || [])
+    const sourceUsers = allUsers?.length ? allUsers : safeNonAdminUsers;
+    (sourceUsers || [])
       .filter((account: any) => ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
         String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_')
       ))
@@ -56,7 +57,7 @@ export default function DashboardPage() {
     return Array.from(merged.values()).sort((a, b) =>
       String(a.branchName || a.displayName || a.email || a.uid).localeCompare(String(b.branchName || b.displayName || b.email || b.uid))
     );
-  }, [safeNonAdminUsers, branches]);
+  }, [safeNonAdminUsers, allUsers, branches]);
 
   // ── Canonical role resolution (single source of truth) ───────────────────
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
