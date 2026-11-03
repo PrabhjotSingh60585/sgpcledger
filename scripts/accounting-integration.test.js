@@ -294,7 +294,12 @@ test('original financial plan source modules are accepted by the common posting 
     'bank_adjustment', 'tally_import', 'manual_journal',
   ];
   for (const sourceModule of modules) {
-    const result = validateAccountingSourceEvent(balancedEvent({ sourceModule }));
+    const result = validateAccountingSourceEvent(balancedEvent({
+      sourceModule,
+      ...(sourceModule === 'vendor_bill' || sourceModule === 'bill_payment'
+        ? { completedApprovals: ['principal', 'admin'] }
+        : {}),
+    }));
     assert.equal(result.ok, true, sourceModule);
   }
 });
