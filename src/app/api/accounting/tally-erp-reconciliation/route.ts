@@ -53,14 +53,27 @@ export async function GET(request: Request) {
     return errorResponse('You can only view reconciliation links for your own branch.', 403);
   }
   const branchId = isBranchRole ? ownBranch : requestedBranch;
+  const cursor = String(new URL(request.url).searchParams.get('cursor') || '').trim();
+  if (cursor && (cursor.length > 180 || cursor.includes('/'))) {
+    return errorResponse('Invalid reconciliation pagination cursor.', 400);
+  }
   try {
-    let query: any = db.collection('tally_erp_reconciliations');
+    let query: any = db.collection('tally_erp_reconciliations').orderBy('__name__');
     if (branchId) query = query.where('branchId', '==', branchId);
+    if (cursor) {
+      const cursorSnapshot = await db.collection('tally_erp_reconciliations').doc(cursor).get();
+      if (!cursorSnapshot.exists || (branchId && cursorSnapshot.data()?.branchId !== branchId)) {
+        return errorResponse('Reconciliation cursor is outside the requested scope.', 400);
+      }
+      query = query.startAfter(cursorSnapshot);
+    }
     const snapshot = await query.limit(500).get();
     const mappings = snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
-    return NextResponse.json({ success: true, mappings, truncated: snapshot.size === 500 }, {
-      headers: { 'Cache-Control': 'no-store' },
-    });
+    return NextResponse.json({
+      success: true,
+      mappings,
+      nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1]?.id || null : null,
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[Tally ERP reconciliation] Read failed', error);
     return errorResponse('Unable to load institution-wide reconciliation links.', 500);
