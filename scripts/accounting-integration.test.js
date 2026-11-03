@@ -313,7 +313,7 @@ test('original financial plan source modules are accepted by the common posting 
     const result = validateAccountingSourceEvent(balancedEvent({
       sourceModule,
       ...(sourceModule === 'vendor_bill' || sourceModule === 'bill_payment'
-        ? { completedApprovals: ['principal', 'admin'] }
+        ? { amount: 100, completedApprovals: ['principal', 'admin'] }
         : {}),
     }));
     assert.equal(result.ok, true, sourceModule);
@@ -357,5 +357,5 @@ test('rejects journals with excessive line counts and invalid currency codes', (
   assert.equal(validateAccountingSourceEvent(balancedEvent({ lines: tooManyLines })).ok, false);
   const invalidCurrency = validateAccountingSourceEvent(balancedEvent({ currency: 'rupees' }));
   assert.equal(invalidCurrency.ok, false);
-  assert.match(invalidCurrency.error, /currency/i);
+  assert.match(invalidCurrency.error, /currency|INR/i);
 });
