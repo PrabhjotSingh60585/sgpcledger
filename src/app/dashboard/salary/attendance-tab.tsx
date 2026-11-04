@@ -985,7 +985,8 @@ function BiometricUploadCard() {
         method: 'POST',
         headers: await getBiometricAuthHeaders(currentUser, true),
         body: JSON.stringify({
-          action: 'live_pull_sql',
+          action: 'live_pull_universal',
+          sourceMode: 'all',
           startDate: liveStartDate,
           endDate: liveEndDate,
           table: mysqlTable || 'AttendanceLogs',
@@ -1008,7 +1009,7 @@ function BiometricUploadCard() {
         toast({
           variant: 'destructive',
           title: 'No Punches Found',
-          description: `No biometric punches found between ${liveStartDate} and ${liveEndDate} in SQL / machine logs.`,
+          description: `No biometric punches found between ${liveStartDate} and ${liveEndDate} across the configured attendance sources.`,
         });
         return;
       }
@@ -1086,7 +1087,7 @@ function BiometricUploadCard() {
 
       toast({
         title: 'Live Attendance Sheet Compiled 🟢',
-        description: `Loaded ${rawPunches.length} punches from SQL/machine. Generated attendance matrix for ${evalResult.summaries.length} staff members.`,
+        description: `Loaded ${rawPunches.length} punches from all available biometric sources. Generated attendance matrix for ${evalResult.summaries.length} staff members.`,
       });
 
       if (data.unmappedCount > 0) {
@@ -2153,12 +2154,12 @@ function BiometricUploadCard() {
               </div>
             </div>
 
-            {/* Card 2: ⚡ Live Pull from SQL Database & Machine (Date Range Live Pool) */}
+            {/* Card 2: Universal live pull across every configured biometric source */}
             <div className="flex flex-col items-center justify-between p-6 rounded-3xl bg-emerald-50/70 border-2 border-emerald-200 shadow-sm text-center relative overflow-hidden">
               <div className="w-full space-y-3">
                 <div className="flex items-center justify-between gap-1 flex-wrap">
                   <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700 flex items-center gap-1">
-                    <Zap className="h-3 w-3 text-amber-500 fill-amber-500" /> Option 2: Live Database & Machine Pull
+                    <Zap className="h-3 w-3 text-amber-500 fill-amber-500" /> Option 2: Universal Multi-Source Attendance Pull
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Badge variant="outline" className="text-[9px] font-mono border-emerald-300 text-emerald-800 bg-white">
@@ -2170,9 +2171,9 @@ function BiometricUploadCard() {
                       variant="outline"
                       onClick={() => setBiometricApiOpen(true)}
                       className="h-6 px-2 text-[9px] font-black uppercase rounded-lg border-emerald-400 bg-white text-emerald-900 hover:bg-emerald-100 shadow-2xs gap-1"
-                      title="Configure SQL connection, server host, port, credentials & webhook API"
+                      title="Configure all biometric sources: ADMS, LAN machine, SQL, API and local vault"
                     >
-                      <Settings2 className="h-3 w-3 text-emerald-700" /> SQL & API Config
+                      <Settings2 className="h-3 w-3 text-emerald-700" /> Source Settings
                     </Button>
                   </div>
                 </div>
@@ -2182,18 +2183,18 @@ function BiometricUploadCard() {
                 </div>
 
                 <div className="space-y-1">
-                  <p className="font-black text-sm text-emerald-950">Live Pull via SQL / Machine</p>
+                  <p className="font-black text-sm text-emerald-950">Universal Live Pull · All Sources</p>
                   <p className="text-[11px] text-emerald-700/80">
-                    Pull punches directly from connected MySQL / SQL Server table or ZKTeco machine.
+                    Collect attendance punches from every configured source: ADMS cloud push, direct machine/LAN integrations, MySQL or SQL Server, authenticated REST/webhook feeds, and the local offline vault. Available sources are merged and duplicate punches are removed.
                   </p>
                 </div>
 
-                {/* Active SQL & API Status Pill */}
+                {/* Active source configuration summary */}
                 <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/95 border border-emerald-200/90 text-left text-xs shadow-2xs">
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-950 truncate">
                     <Database className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                     <span className="truncate">
-                      Host: <b className="font-mono text-emerald-800">{mysqlHost ? `${mysqlHost}:${mysqlPort}` : 'localhost:3306'}</b> • DB: <b className="font-mono text-emerald-800">{mysqlDatabase || 'attendance_db'}</b>
+                      SQL: <b className="font-mono text-emerald-800">{mysqlHost ? `${mysqlHost}:${mysqlPort}` : 'optional / not required'}</b> • Other sources run independently
                     </span>
                   </div>
                   <button
@@ -2201,7 +2202,7 @@ function BiometricUploadCard() {
                     onClick={() => setBiometricApiOpen(true)}
                     className="text-[9px] font-black uppercase text-emerald-700 hover:text-emerald-900 underline shrink-0 flex items-center gap-0.5 ml-2"
                   >
-                    Edit Config <Settings2 className="h-2.5 w-2.5" />
+                    Configure Sources <Settings2 className="h-2.5 w-2.5" />
                   </button>
                 </div>
 
