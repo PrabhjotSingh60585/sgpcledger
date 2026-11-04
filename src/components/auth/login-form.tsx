@@ -93,7 +93,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { getPortalLandingPath, isRoleAllowedForPortal } from '@/lib/portal-access';
 
-import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
+import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, type RolePortalType } from '@/components/auth/login-constants';
 
 export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const [email, setEmail] = useState('');
@@ -1060,47 +1060,6 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. DETAILED FEATURES & ARCHITECTURE GRID */}
-      <section id="features" className="py-20 lg:py-28 bg-[#08182b] text-white">
-        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 space-y-12">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <Badge variant="outline" className="text-[10px] font-black uppercase tracking-widest text-amber-400 border-amber-400/30 bg-amber-400/10">
-              System Architecture & Capabilities
-            </Badge>
-            <h2 className="text-2xl sm:text-4xl font-black uppercase tracking-tight">
-              Enterprise Features Built for SGPC
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 font-medium">
-              Every tool and ledger module engineered to institutional standards for transparency, audit compliance, and speed.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {EXTENDED_FEATURES.map((feat, idx) => {
-              const FeatIcon = feat.icon;
-              return (
-                <div
-                  key={idx}
-                  className="p-6 rounded-[2rem] bg-white/[0.03] border border-white/10 hover:border-amber-500/40 hover:bg-white/[0.06] transition-all duration-300 space-y-3 flex flex-col justify-between group"
-                >
-                  <div className="space-y-3">
-                    <div className="h-11 w-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
-                      <FeatIcon className="h-5 w-5" />
-                    </div>
-                    <h3 className="text-xs font-black uppercase tracking-wider text-white group-hover:text-amber-300 transition-colors">
-                      {feat.title}
-                    </h3>
-                    <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
-                      {feat.desc}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
       </section>
