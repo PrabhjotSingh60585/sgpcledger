@@ -1,3 +1,4 @@
+import { SpeedInsights } from '@vercel/speed-insights/next';
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -154,7 +155,7 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#00171f] text-slate-900 dark:text-slate-100 flex flex-col selection:bg-amber-500 selection:text-slate-950 font-sans antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#00171f] text-slate-900 dark:text-slate-100 flex flex-col selection:bg-amber-500 selection:text-slate-950 font-sans font-bold antialiased overflow-x-hidden">
       
       {/* Background Decorative Gradients & Grid */}
       <div className="fixed inset-0 pointer-events-none z-0">
@@ -292,7 +293,7 @@ export default function HomePage() {
           {/* Mobile/Compact Menu Button */}
           <button 
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="xl:hidden p-2 rounded-xl text-slate-800 dark:text-slate-300 font-medium hover:text-white hover:bg-white/5 border border-white/10"
+            className="xl:hidden p-2 rounded-xl text-slate-800 dark:text-slate-300 font-bold hover:text-white hover:bg-white/5 border border-white/10"
             aria-label="Toggle menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -311,7 +312,7 @@ export default function HomePage() {
                 {mounted && resolvedTheme === 'dark' ? <><Sun className="w-3.5 h-3.5 text-amber-400" /> Light</> : <><Moon className="w-3.5 h-3.5 text-slate-700" /> Dark</>}
               </button>
             </div>
-            <div className="flex flex-col gap-3 text-sm font-semibold uppercase tracking-wider text-slate-800 dark:text-slate-300 font-medium">
+            <div className="flex flex-col gap-3 text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-300 font-bold">
               <a href="#overview" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Overview (ਸੰਖੇਪ)</a>
               <a href="#accounting-engine" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center justify-between">
                 <span>Accounting Engine (ਕੇਂਦਰੀ ਲੇਖਾ)</span>
@@ -349,19 +350,19 @@ export default function HomePage() {
 
       {/* Animated Homepage Accountability Tagline with Gurmukhi Punjabi */}
       <div
-        className="sgpc-tagline-marquee relative z-20 overflow-hidden border-b border-amber-400/20 bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 border-b border-amber-300 text-amber-950 font-semibold"
+        className="sgpc-tagline-marquee relative z-20 overflow-hidden border-b border-amber-400/20 bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 border-b border-amber-300 text-amber-950 font-bold"
         role="region"
         aria-label="SGPC Ledger motto"
       >
         <div className="sgpc-tagline-track py-2">
           <div className="sgpc-tagline-group">
-            <span className="sgpc-tagline-text font-semibold">
+            <span className="sgpc-tagline-text font-bold">
               ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
             </span>
             <span className="sgpc-tagline-separator text-amber-700 font-bold" aria-hidden="true">✦</span>
           </div>
           <div className="sgpc-tagline-group" aria-hidden="true">
-            <span className="sgpc-tagline-text font-semibold">
+            <span className="sgpc-tagline-text font-bold">
               ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
             </span>
             <span className="sgpc-tagline-separator text-amber-400">✦</span>
@@ -401,7 +402,7 @@ export default function HomePage() {
         <p className="mt-5 max-w-4xl text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-center" aria-label="Accountable for Every Rupee, Every Student’s Future">
           <span className="text-amber-800">ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ,</span>{' '}
           <span className="text-slate-950">ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ।</span>
-          <span className="block text-sm sm:text-base lg:text-lg text-slate-600 font-medium mt-1">
+          <span className="block text-sm sm:text-base lg:text-lg text-slate-600 font-bold mt-1">
             Accountable for Every Rupee, Every Student’s Future.
           </span>
         </p>
@@ -416,7 +417,7 @@ export default function HomePage() {
             ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
           </div>
           <span className="hidden sm:inline text-amber-400/60">•</span>
-          <div className="text-xs sm:text-sm font-medium text-slate-600">
+          <div className="text-xs sm:text-sm font-bold text-slate-600">
             One Amount • One Accounting Event • One Official Posting
           </div>
         </div>
@@ -455,22 +456,22 @@ export default function HomePage() {
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
             <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">46+ ਮਦਾਂ</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">SGPC Standard Norms</div>
-            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-medium mt-0.5">ਕਾਲਜ, ਸਕੂਲ ਤੇ ਇਤਿਹਾਸਕ ਅਦਾਰੇ</div>
+            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਕਾਲਜ, ਸਕੂਲ ਤੇ ਇਤਿਹਾਸਕ ਅਦਾਰੇ</div>
           </div>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
             <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">Institutional Network</div>
-            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-medium mt-0.5">ਸਾਂਝਾ ਲੇਖਾ ਤੇ ਬਜਟ ਪ੍ਰਬੰਧ</div>
+            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਸਾਂਝਾ ਲੇਖਾ ਤੇ ਬਜਟ ਪ੍ਰਬੰਧ</div>
           </div>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
             <div className="text-2xl sm:text-3xl font-black text-orange-400 tracking-tight">ਡਾਕ ਰਜਿਸਟਰੀ</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">Speed Post & Diary</div>
-            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-medium mt-0.5">ਆਮਦ ਤੇ ਨਿਕਾਸੀ ਡਾਕ ਟਰੈਕਿੰਗ</div>
+            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਆਮਦ ਤੇ ਨਿਕਾਸੀ ਡਾਕ ਟਰੈਕਿੰਗ</div>
           </div>
           <div className="p-4 rounded-2xl bg-slate-900/60 border border-sky-500/20 backdrop-blur-md text-left">
             <div className="text-2xl sm:text-3xl font-black text-sky-400 tracking-tight">ਬਾਇਓਮੈਟ੍ਰਿਕ 2FA</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">Zero-Trust Security</div>
-            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-medium mt-0.5">ਕ੍ਰਿਪਟੋਗ੍ਰਾਫਿਕ QR ਤਸਦੀਕ</div>
+            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਕ੍ਰਿਪਟੋਗ੍ਰਾਫਿਕ QR ਤਸਦੀਕ</div>
           </div>
         </div>
 
@@ -489,7 +490,7 @@ export default function HomePage() {
             <h2 className="mt-4 text-3xl font-black uppercase tracking-tight text-slate-950 dark:text-white sm:text-5xl">
               Leadership <span className="text-amber-700"> & Governance</span>
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-semibold font-bold sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-bold font-bold sm:text-base">
               Office bearers of the Shiromani Gurdwara Parbandhak Committee, Sri Amritsar.
             </p>
           </div>
@@ -505,7 +506,7 @@ export default function HomePage() {
                 <div className="mt-3 inline-flex items-center rounded-full bg-[#082f68]/[0.08] dark:bg-sky-950/60 border border-[#082f68]/20 dark:border-sky-500/30 px-5 py-2 text-sm font-black tracking-[0.16em] text-[#082f68] dark:text-sky-300 sm:text-base">
                   PRESIDENT
                 </div>
-                <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-semibold font-bold sm:text-base">
+                <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-bold font-bold sm:text-base">
                   Shiromani Gurdwara Parbandhak Committee,<br />Sri Amritsar
                 </p>
                 <div className="mt-6 h-1 w-16 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-500 group-hover:w-28" />
@@ -522,7 +523,7 @@ export default function HomePage() {
                 <div className="mt-3 inline-flex items-center rounded-full bg-[#082f68]/[0.08] dark:bg-sky-950/60 border border-[#082f68]/20 dark:border-sky-500/30 px-5 py-2 text-sm font-black tracking-[0.16em] text-[#082f68] dark:text-sky-300 sm:text-base">
                   SECRETARY EDUCATION
                 </div>
-                <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-semibold font-bold sm:text-base">
+                <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-bold font-bold sm:text-base">
                   Shiromani Gurdwara Parbandhak Committee,<br />Sri Amritsar
                 </p>
                 <div className="mt-6 h-1 w-16 rounded-full bg-gradient-to-r from-sky-400 to-blue-600 transition-all duration-500 group-hover:w-28" />
@@ -576,12 +577,12 @@ export default function HomePage() {
                     <span className="text-xs font-black uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
                       Core Institutional Principle • ਮੂਲ ਸਿਧਾਂਤ
                     </span>
-                    <span className="text-xs text-slate-700 dark:text-slate-400 font-medium">• Non-Negotiable Financial Rule</span>
+                    <span className="text-xs text-slate-700 dark:text-slate-400 font-bold">• Non-Negotiable Financial Rule</span>
                   </div>
                   <blockquote className="text-slate-900 text-sm sm:text-base lg:text-lg font-bold leading-relaxed border-l-4 border-amber-500 pl-4 py-1 italic">
                     “No financial amount should independently change the official financial position of a branch. Every financial transaction must pass through the Central Accounting Engine, which validates it, identifies its accounting treatment, checks for duplicates, maps it to the Chart of Accounts, and either posts a journal entry or reconciles it against an existing entry.”
                   </blockquote>
-                  <p className="text-slate-700 text-xs sm:text-sm pl-4 leading-relaxed font-medium">
+                  <p className="text-slate-700 text-xs sm:text-sm pl-4 leading-relaxed font-bold">
                     ਕੋਈ ਵੀ ਵਿੱਤੀ ਰਕਮ ਸੁਤੰਤਰ ਤੌਰ 'ਤੇ ਕਿਸੇ ਬ੍ਰਾਂਚ ਦੀ ਅਧਿਕਾਰਤ ਵਿੱਤੀ ਸਥਿਤੀ ਨੂੰ ਨਹੀਂ ਬਦਲ ਸਕਦੀ। ਹਰ ਲੈਣ-ਦੇਣ ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ ਵਿੱਚੋਂ ਲੰਘਣਾ ਲਾਜ਼ਮੀ ਹੈ, ਜੋ ਇਸਦੀ ਪੜਤਾਲ ਕਰਦਾ ਹੈ, ਲੇਖਾ ਵਰਗੀਕਰਨ ਕਰਦਾ ਹੈ, ਦੋਹਰੇ ਇੰਦਰਾਜ਼ ਦੀ ਜਾਂਚ ਕਰਦਾ ਹੈ, ਚਾਰਟ ਆਫ ਅਕਾਊਂਟਸ ਨਾਲ ਮੈਪ ਕਰਦਾ ਹੈ, ਅਤੇ ਅਧਿਕਾਰਤ ਜਰਨਲ ਪੋਸਟ ਕਰਦਾ ਹੈ ਜਾਂ ਟੈਲੀ ਨਾਲ ਮਿਲਾਨ ਕਰਦਾ ਹੈ।
                   </p>
                 </div>
@@ -607,7 +608,7 @@ export default function HomePage() {
                     <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">Multi-Branch</Badge>
                   </div>
                   <CardTitle className="text-lg font-black text-slate-900 uppercase">All Source Modules</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">ਹਰ ਮੌਡਿਊਲ ਦਾ ਵਿੱਤੀ ਪ੍ਰਵੇਸ਼</CardDescription>
+                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਹਰ ਮੌਡਿਊਲ ਦਾ ਵਿੱਤੀ ਪ੍ਰਵੇਸ਼</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs">
                   {[
@@ -620,7 +621,7 @@ export default function HomePage() {
                     { name: 'Tally Import (ਟੈਲੀ ਸਿੰਕ)', sub: 'Staged XML Vouchers' },
                   ].map((m, idx) => (
                     <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <span className="font-semibold text-slate-800 text-[11px]">{m.name}</span>
+                      <span className="font-bold text-slate-800 text-[11px]">{m.name}</span>
                       <span className="text-[10px] text-amber-800 dark:text-amber-400 font-mono font-bold">{m.sub}</span>
                     </div>
                   ))}
@@ -658,7 +659,7 @@ export default function HomePage() {
                   ].map((item, idx) => (
                     <div key={idx} className="flex items-center gap-2 p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-slate-950 dark:text-white">
                       <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <span className="font-medium">{item}</span>
+                      <span className="font-bold">{item}</span>
                     </div>
                   ))}
                   <div className="pt-2 text-[11px] text-emerald-800 dark:text-emerald-300 font-bold text-center">
@@ -675,7 +676,7 @@ export default function HomePage() {
                     <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Official Record</Badge>
                   </div>
                   <CardTitle className="text-lg font-black text-slate-900 uppercase">Central Ledger</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">ਕੇਂਦਰੀ ਵਿੱਤੀ ਵਹੀ-ਖਾਤਾ</CardDescription>
+                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਕੇਂਦਰੀ ਵਿੱਤੀ ਵਹੀ-ਖਾਤਾ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs">
                   {[
@@ -689,7 +690,7 @@ export default function HomePage() {
                   ].map((item, idx) => (
                     <div key={idx} className="p-2 rounded-xl bg-slate-50 border border-slate-200/80">
                       <div className="font-bold text-slate-900 text-[11px]">{item.name}</div>
-                      <div className="text-[10px] text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-medium">{item.desc}</div>
+                      <div className="text-[10px] text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">{item.desc}</div>
                     </div>
                   ))}
                   <div className="pt-2 text-[11px] text-sky-800 dark:text-sky-300 font-bold text-center">
@@ -706,14 +707,14 @@ export default function HomePage() {
                     <Badge className="bg-sky-500/20 text-sky-300 text-[10px]">Multi-Level</Badge>
                   </div>
                   <CardTitle className="text-lg font-black text-slate-900 uppercase">Governance Desks</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">ਤਿੰਨ-ਪੱਧਰੀ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ</CardDescription>
+                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਤਿੰਨ-ਪੱਧਰੀ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20">
                     <div className="flex items-center gap-1.5 font-black text-amber-900 dark:text-amber-300 text-xs">
                       <Building2 className="w-4 h-4" /> 1. Branch Desk (ਸਥਾਨਕ ਬ੍ਰਾਂਚ)
                     </div>
-                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-semibold mt-1 leading-relaxed">
+                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
                       Instant financial position, real-time unspent budget ceiling, and daily cash closing.
                     </p>
                   </div>
@@ -722,7 +723,7 @@ export default function HomePage() {
                     <div className="flex items-center gap-1.5 font-black text-sky-900 dark:text-sky-300 text-xs">
                       <Landmark className="w-4 h-4" /> 2. Head Office (ਮੁੱਖ ਦਫ਼ਤਰ)
                     </div>
-                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-semibold mt-1 leading-relaxed">
+                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
                       Consolidated trial balance across the multi-branch network, bank positions, and Secretary approvals.
                     </p>
                   </div>
@@ -731,7 +732,7 @@ export default function HomePage() {
                     <div className="flex items-center gap-1.5 font-black text-indigo-900 dark:text-indigo-300 text-xs">
                       <ShieldCheck className="w-4 h-4" /> 3. Auditor Portal (ਆਡੀਟਰ)
                     </div>
-                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-semibold mt-1 leading-relaxed">
+                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
                       Forensic drill-down, Tally reconciliation discrepancy resolver, and formal notice issuance.
                     </p>
                   </div>
@@ -781,18 +782,18 @@ export default function HomePage() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${
-                          isActive ? 'bg-slate-950 text-amber-300 font-bold' : 'bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-300 font-semibold font-bold'
+                          isActive ? 'bg-slate-950 text-amber-300 font-bold' : 'bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-300 font-bold font-bold'
                         }`}>
                           STAGE 0{st.num}
                         </span>
                         <IconComponent className={`w-4 h-4 ${isActive ? 'text-slate-950' : 'text-amber-400'}`} />
                       </div>
                       <div className="font-black text-xs uppercase leading-snug">{st.title}</div>
-                      <div className={`text-[11px] font-semibold mt-0.5 ${isActive ? 'text-slate-900 font-bold' : 'text-amber-800 dark:text-amber-300 font-bold'}`}>
+                      <div className={`text-[11px] font-bold mt-0.5 ${isActive ? 'text-slate-900 font-bold' : 'text-amber-800 dark:text-amber-300 font-bold'}`}>
                         {st.punjabi}
                       </div>
                     </div>
-                    <div className={`text-[9px] mt-2 font-mono uppercase ${isActive ? 'text-slate-950 font-bold' : 'text-slate-700 dark:text-slate-700 dark:text-slate-400 font-semibold'}`}>
+                    <div className={`text-[9px] mt-2 font-mono uppercase ${isActive ? 'text-slate-950 font-bold' : 'text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold'}`}>
                       {st.tag}
                     </div>
                   </button>
@@ -815,12 +816,12 @@ export default function HomePage() {
                         <Badge className="bg-amber-500 text-slate-950 font-black text-xs">
                           STAGE 0{active.num} OF 09
                         </Badge>
-                        <span className="text-xs font-mono text-slate-700 dark:text-slate-400 font-medium tracking-wider uppercase">{active.tag}</span>
+                        <span className="text-xs font-mono text-slate-700 dark:text-slate-400 font-bold tracking-wider uppercase">{active.tag}</span>
                       </div>
                       <h4 className="text-xl sm:text-2xl font-black text-slate-950">
                         {active.title} <span className="text-amber-800 dark:text-amber-400 font-bold">({active.punjabi})</span>
                       </h4>
-                      <p className="text-slate-800 dark:text-slate-300 font-semibold text-xs sm:text-sm max-w-3xl leading-relaxed">
+                      <p className="text-slate-800 dark:text-slate-300 font-bold text-xs sm:text-sm max-w-3xl leading-relaxed">
                         {active.desc}
                       </p>
                     </div>
@@ -856,7 +857,7 @@ export default function HomePage() {
               <h3 className="text-2xl sm:text-4xl font-black text-slate-950 dark:text-white uppercase tracking-tight">
                 Intelligent Matching & <span className="text-amber-700 dark:text-amber-400 font-black">Zero Duplicate Guarantee</span>
               </h3>
-              <p className="text-slate-800 dark:text-slate-300 font-semibold text-xs sm:text-sm leading-relaxed">
+              <p className="text-slate-800 dark:text-slate-300 font-bold text-xs sm:text-sm leading-relaxed">
                 Imported Tally XML vouchers are staged and cross-checked against ERP entries across three explicit deterministic cases. A second journal entry is strictly blocked for already posted transactions.
               </p>
             </div>
@@ -871,15 +872,15 @@ export default function HomePage() {
                     <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">ERP_ONLY</Badge>
                   </div>
                   <CardTitle className="text-base sm:text-lg font-black text-slate-950 dark:text-white">Record Exists in ERP Only</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">ਸਿਰਫ਼ ਈ.ਆਰ.ਪੀ. ਵਿੱਚ ਦਰਜ</CardDescription>
+                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਸਿਰਫ਼ ਈ.ਆਰ.ਪੀ. ਵਿੱਚ ਦਰਜ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold text-[11px]">System Treatment:</span>
+                    <span className="text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold text-[11px]">System Treatment:</span>
                     <p className="font-black text-emerald-800 dark:text-emerald-400 text-xs">
                       Primary Institutional Record Recognized
                     </p>
-                    <p className="text-slate-800 dark:text-slate-300 font-semibold font-medium text-[11px] leading-relaxed">
+                    <p className="text-slate-800 dark:text-slate-300 font-bold font-bold text-[11px] leading-relaxed">
                       Transaction was initiated and approved inside SGPC Ledger. An official journal entry is posted to the central ledger immediately.
                     </p>
                   </div>
@@ -898,15 +899,15 @@ export default function HomePage() {
                     <Badge className="bg-blue-500/20 text-blue-300 text-[10px]">MATCHED</Badge>
                   </div>
                   <CardTitle className="text-base sm:text-lg font-black text-slate-950 dark:text-white">Record Exists in Both</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">ਦੋਹਾਂ ਪਾਸੇ ਮੁਕੰਮਲ ਮਿਲਾਨ</CardDescription>
+                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਦੋਹਾਂ ਪਾਸੇ ਮੁਕੰਮਲ ਮਿਲਾਨ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold text-[11px]">System Treatment:</span>
+                    <span className="text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold text-[11px]">System Treatment:</span>
                     <p className="font-black text-blue-800 dark:text-blue-400 text-xs">
                       Cross-Reconciled • Duplicate Entry Blocked
                     </p>
-                    <p className="text-slate-800 dark:text-slate-300 font-semibold font-medium text-[11px] leading-relaxed">
+                    <p className="text-slate-800 dark:text-slate-300 font-bold font-bold text-[11px] leading-relaxed">
                       Same date, amount, bank account and reference found in both ERP and imported Tally. Linked automatically; second journal is strictly prevented.
                     </p>
                   </div>
@@ -925,15 +926,15 @@ export default function HomePage() {
                     <Badge className="bg-rose-500/20 text-rose-300 text-[10px]">AMOUNT_MISMATCH</Badge>
                   </div>
                   <CardTitle className="text-base sm:text-lg font-black text-slate-950 dark:text-white">Discrepancy Detected</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">ਰਕਮ ਜਾਂ ਮਿਤੀ ਦਾ ਅੰਤਰ</CardDescription>
+                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਰਕਮ ਜਾਂ ਮਿਤੀ ਦਾ ਅੰਤਰ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold text-[11px]">System Treatment:</span>
+                    <span className="text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold text-[11px]">System Treatment:</span>
                     <p className="font-black text-rose-800 dark:text-rose-400 text-xs">
                       Flagged & Held for Auditor Resolution
                     </p>
-                    <p className="text-slate-800 dark:text-slate-300 font-semibold font-medium text-[11px] leading-relaxed">
+                    <p className="text-slate-800 dark:text-slate-300 font-bold font-bold text-[11px] leading-relaxed">
                       Amount differs (e.g., ERP ₹10,000 vs Tally ₹9,500) or date mismatch occurs. Sent immediately to Financial Reconciliation Centre for manual review.
                     </p>
                   </div>
@@ -995,7 +996,7 @@ export default function HomePage() {
                 <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white uppercase leading-tight">
                   Official Communication &amp; <span className="text-amber-700 dark:text-amber-400 font-black">DAK Registry Hub</span>
                 </h2>
-                <p className="text-slate-800 dark:text-slate-300 font-semibold text-sm sm:text-base leading-relaxed font-semibold">
+                <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base leading-relaxed font-bold">
                   Dispatch and receipt are not standalone logs. They represent the official institutional nervous system of SGPC. Our unified Communication Hub guarantees complete provenance for all official letters, executive resolutions, Speed Post consignments, and inter-branch DAK.
                 </p>
 
@@ -1006,7 +1007,7 @@ export default function HomePage() {
                     </div>
                     <div>
                       <span className="font-black text-slate-950 dark:text-white text-sm">Outgoing Dispatch Registry (ਨਿਕਾਸੀ ਡਾਕ):</span>{' '}
-                      <span className="text-xs text-slate-800 dark:text-slate-300 font-semibold font-medium">Automated sequential dispatch numbers, Speed Post article barcodes, and recipient acknowledgements.</span>
+                      <span className="text-xs text-slate-800 dark:text-slate-300 font-bold font-bold">Automated sequential dispatch numbers, Speed Post article barcodes, and recipient acknowledgements.</span>
                     </div>
                   </div>
 
@@ -1016,7 +1017,7 @@ export default function HomePage() {
                     </div>
                     <div>
                       <span className="font-black text-slate-950 dark:text-white text-sm">Inward Diary Registry (ਆਮਦ ਡਾਕ):</span>{' '}
-                      <span className="text-xs text-slate-800 dark:text-slate-300 font-semibold font-medium">Instant registration of letters received from government departments, CBSE boards, and Sangat with urgency tagging.</span>
+                      <span className="text-xs text-slate-800 dark:text-slate-300 font-bold font-bold">Instant registration of letters received from government departments, CBSE boards, and Sangat with urgency tagging.</span>
                     </div>
                   </div>
 
@@ -1026,7 +1027,7 @@ export default function HomePage() {
                     </div>
                     <div>
                       <span className="font-black text-slate-950 dark:text-white text-sm">Official Letterhead &amp; Raavi Font Editor:</span>{' '}
-                      <span className="text-xs text-slate-800 dark:text-slate-300 font-semibold font-medium">Draft certified bilingual institutional letters with golden SGPC emblem and tamper-proof verification QR codes.</span>
+                      <span className="text-xs text-slate-800 dark:text-slate-300 font-bold font-bold">Draft certified bilingual institutional letters with golden SGPC emblem and tamper-proof verification QR codes.</span>
                     </div>
                   </div>
                 </div>
@@ -1035,11 +1036,11 @@ export default function HomePage() {
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-md">
                     <div className="text-xl font-black text-amber-800 dark:text-amber-400 font-mono">14,800+</div>
-                    <div className="text-[11px] text-slate-800 dark:text-slate-700 dark:text-slate-400 font-medium uppercase font-black">Tracked Dispatches</div>
+                    <div className="text-[11px] text-slate-800 dark:text-slate-700 dark:text-slate-400 font-bold uppercase font-black">Tracked Dispatches</div>
                   </div>
                   <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-md">
                     <div className="text-xl font-black text-emerald-800 dark:text-emerald-400 font-mono">100%</div>
-                    <div className="text-[11px] text-slate-800 dark:text-slate-700 dark:text-slate-400 font-medium uppercase font-black">QR Provenance Trail</div>
+                    <div className="text-[11px] text-slate-800 dark:text-slate-700 dark:text-slate-400 font-bold uppercase font-black">QR Provenance Trail</div>
                   </div>
                 </div>
               </div>
@@ -1079,8 +1080,8 @@ export default function HomePage() {
                       SPEED POST
                     </Badge>
                   </div>
-                  <p className="text-xs text-amber-400/90 font-semibold">ਡਾਕ ਤੇ ਬਾਰਕੋਡ ਮਿਲਾਨ ਪ੍ਰਣਾਲੀ</p>
-                  <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+                  <p className="text-xs text-amber-400/90 font-bold">ਡਾਕ ਤੇ ਬਾਰਕੋਡ ਮਿਲਾਨ ਪ੍ਰਣਾਲੀ</p>
+                  <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                     Integrated India Post tracking captures tracking numbers, destination pin codes, and delivery confirmation receipts directly into the audit registry.
                   </p>
                 </div>
@@ -1098,8 +1099,8 @@ export default function HomePage() {
                       GURMUKHI
                     </Badge>
                   </div>
-                  <p className="text-xs text-orange-400/90 font-semibold">ਰਾਵੀ ਗੁਰਮੁਖੀ ਤੇ ਅੰਗਰੇਜ਼ੀ ਲੈਟਰਹੈੱਡ</p>
-                  <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+                  <p className="text-xs text-orange-400/90 font-bold">ਰਾਵੀ ਗੁਰਮੁਖੀ ਤੇ ਅੰਗਰੇਜ਼ੀ ਲੈਟਰਹੈੱਡ</p>
+                  <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                     Institutional template editor with golden SGPC emblem, header hierarchy, and certified bilingual formatting for resolutions, memos, and notifications.
                   </p>
                 </div>
@@ -1117,8 +1118,8 @@ export default function HomePage() {
                       INWARD DAK
                     </Badge>
                   </div>
-                  <p className="text-xs text-sky-400/90 font-semibold">ਆਮਦ ਡਾਕ ਤੇ ਤਰਜੀਹੀ ਨਿਪਟਾਰਾ</p>
-                  <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+                  <p className="text-xs text-sky-400/90 font-bold">ਆਮਦ ਡਾਕ ਤੇ ਤਰਜੀਹੀ ਨਿਪਟਾਰਾ</p>
+                  <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                     Immediate diary number assignment with urgency tagging (*Confidential, Urgent, Routine*), digital attachments, and officer duty routing.
                   </p>
                 </div>
@@ -1136,8 +1137,8 @@ export default function HomePage() {
                       VERIFIABLE
                     </Badge>
                   </div>
-                  <p className="text-xs text-emerald-400/90 font-semibold">ਡਿਜੀਟਲ ਤਸਦੀਕੀ ਮੋਹਰ</p>
-                  <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+                  <p className="text-xs text-emerald-400/90 font-bold">ਡਿਜੀਟਲ ਤਸਦੀਕੀ ਮੋਹਰ</p>
+                  <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                     Stamps every outgoing letter with an authenticated verification QR code allowing recipients to confirm authenticity on the public verification portal.
                   </p>
                 </div>
@@ -1155,7 +1156,7 @@ export default function HomePage() {
                         <span className="h-3 w-3 rounded-full bg-rose-500" />
                         <span className="h-3 w-3 rounded-full bg-amber-500" />
                         <span className="h-3 w-3 rounded-full bg-emerald-500" />
-                        <span className="text-[10px] font-mono text-slate-800 dark:text-slate-300 font-medium font-bold ml-2">SGPC-DAK-CORE-v2.6</span>
+                        <span className="text-[10px] font-mono text-slate-800 dark:text-slate-300 font-bold font-bold ml-2">SGPC-DAK-CORE-v2.6</span>
                       </div>
                       <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px] font-mono">
                         LIVE REGISTRY
@@ -1167,49 +1168,49 @@ export default function HomePage() {
                     
                     {/* Live Dossier Item 1 */}
                     <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-amber-400/40 transition-colors">
-                      <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-medium text-[11px]">
-                        <span className="text-slate-800 dark:text-slate-300 font-medium font-bold">DISPATCH: SGPC/GEN/2026/0482</span>
+                      <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
+                        <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">DISPATCH: SGPC/GEN/2026/0482</span>
                         <span className="text-amber-400 font-bold">SPEED POST: SP9482710IN</span>
                       </div>
                       <div className="font-sans font-bold text-white text-sm leading-snug">
                         Re: Kar Seva Sanction for Heritage Sarovar Parikrama &amp; Filtration Plant
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-700 dark:text-slate-400 font-medium pt-0.5">
-                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-800 dark:text-slate-300 font-medium">Kar Seva Directorate</Badge>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-700 dark:text-slate-400 font-bold pt-0.5">
+                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-800 dark:text-slate-300 font-bold">Kar Seva Directorate</Badge>
                         <span>• Recipient: Manager, Sri Darbar Sahib</span>
-                        <span className="text-emerald-400 font-semibold">• Digitally Sealed</span>
+                        <span className="text-emerald-400 font-bold">• Digitally Sealed</span>
                       </div>
                     </div>
 
                     {/* Live Dossier Item 2 */}
                     <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-orange-400/40 transition-colors">
-                      <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-medium text-[11px]">
-                        <span className="text-slate-800 dark:text-slate-300 font-medium font-bold">INWARD: DAK/IN/2026/1190</span>
+                      <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
+                        <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">INWARD: DAK/IN/2026/1190</span>
                         <span className="text-orange-400 font-bold">CONFIDENTIAL / URGENT</span>
                       </div>
                       <div className="font-sans font-bold text-white text-sm leading-snug">
                         Annual Sikh Educational Institutions Grant Utilization &amp; Audit Statement
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-700 dark:text-slate-400 font-medium pt-0.5">
-                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-800 dark:text-slate-300 font-medium">Education Trust</Badge>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-700 dark:text-slate-400 font-bold pt-0.5">
+                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-800 dark:text-slate-300 font-bold">Education Trust</Badge>
                         <span>• Received: Today, 09:30 AM</span>
-                        <span className="text-sky-400 font-semibold">• Scanned PDF Attached</span>
+                        <span className="text-sky-400 font-bold">• Scanned PDF Attached</span>
                       </div>
                     </div>
 
                     {/* Live Dossier Item 3: School Circular */}
                     <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-emerald-400/40 transition-colors">
-                      <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-medium text-[11px]">
-                        <span className="text-slate-800 dark:text-slate-300 font-medium font-bold">CIRCULAR: SGPC/EDN/2026/0894</span>
+                      <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
+                        <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">CIRCULAR: SGPC/EDN/2026/0894</span>
                         <span className="text-emerald-400 font-bold">ALL 53 INSTITUTIONS</span>
                       </div>
                       <div className="font-sans font-bold text-white text-sm leading-snug">
                         Standard Fee Matrix &amp; Biometric Attendance Directives for Academic Session 2026-27
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-700 dark:text-slate-400 font-medium pt-0.5">
-                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-800 dark:text-slate-300 font-medium">Directorate of Education</Badge>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-700 dark:text-slate-400 font-bold pt-0.5">
+                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-800 dark:text-slate-300 font-bold">Directorate of Education</Badge>
                         <span>• Dispatched: 53 Branches</span>
-                        <span className="text-amber-400 font-semibold">• Certified QR</span>
+                        <span className="text-amber-400 font-bold">• Certified QR</span>
                       </div>
                     </div>
 
@@ -1222,7 +1223,7 @@ export default function HomePage() {
                     <QrCode className="w-5 h-5 text-amber-400 shrink-0" />
                     <div>
                       <div className="text-xs text-amber-200 font-bold">Anti-Counterfeit QR Stamping Active</div>
-                      <div className="text-[10px] text-slate-700 dark:text-slate-400 font-medium">Public forensic verification across all 53 institutions</div>
+                      <div className="text-[10px] text-slate-700 dark:text-slate-400 font-bold">Public forensic verification across all 53 institutions</div>
                     </div>
                   </div>
                   <Link href="/verify" className="shrink-0">
@@ -1253,7 +1254,7 @@ export default function HomePage() {
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
             SGPC Standard <span className="text-amber-700 dark:text-amber-400 font-black">Budget Heads & Branch Auto-Sync</span>
           </h2>
-          <p className="text-slate-800 dark:text-slate-300 font-semibold text-sm sm:text-base font-semibold leading-relaxed">
+          <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base font-bold leading-relaxed">
             Eliminate expenditure leakages and unplanned deficits. Fully encoded with all 46 statutory SGPC chart of accounts from official Budget Summary PDF & Report, quarterly phasing distribution (Q1–Q4), automated hard-stop locks, custom head creation, and 1-click branch synchronization.
           </p>
         </div>
@@ -1267,19 +1268,19 @@ export default function HomePage() {
                 <Badge className="bg-blue-500/20 text-blue-300 text-[10px]">Educational Tier</Badge>
               </div>
               <CardTitle className="text-lg font-black text-slate-950 dark:text-white">ਤਨਖਾਹ ਟੀਚਿੰਗ ਸਟਾਫ (ਅਨਕਵਰਡ)</CardTitle>
-              <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">Teaching Faculty & Academic Educators Monthly Payroll</CardDescription>
+              <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">Teaching Faculty & Academic Educators Monthly Payroll</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Approved Norm:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Approved Norm:</span>
                 <span className="font-black text-slate-950 dark:text-white font-mono">₹45,50,000</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Quarterly Limits:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Quarterly Limits:</span>
                 <span className="text-blue-300">25% · 25% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Cap Enforcement:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Cap Enforcement:</span>
                 <span className="text-emerald-400 font-bold">Biometric Synced Payroll</span>
               </div>
             </CardContent>
@@ -1293,19 +1294,19 @@ export default function HomePage() {
                 <Badge className="bg-rose-500/20 text-rose-300 text-[10px]">Hard Stop Cap (100%)</Badge>
               </div>
               <CardTitle className="text-lg font-black text-slate-950 dark:text-white">ਪ੍ਰਾਇਵੇਟ ਬੱਸਾਂ ਦਾ ਖਰਚਾ / ਠੇਕਾ</CardTitle>
-              <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">Dedicated School Bus Route Fleet Subcontracts & Commute</CardDescription>
+              <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">Dedicated School Bus Route Fleet Subcontracts & Commute</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Approved Norm:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Approved Norm:</span>
                 <span className="font-black text-slate-950 dark:text-white font-mono">₹35,00,000</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Quarterly Limits:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Quarterly Limits:</span>
                 <span className="text-amber-800 dark:text-amber-300 font-extrabold">20% · 30% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Fuel & Diesel Add-on:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Fuel & Diesel Add-on:</span>
                 <span className="text-amber-400 font-bold">₹2,00,000 Logbook Tracked</span>
               </div>
             </CardContent>
@@ -1319,19 +1320,19 @@ export default function HomePage() {
                 <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Gurdwara & Shrine Tier</Badge>
               </div>
               <CardTitle className="text-lg font-black text-slate-950 dark:text-white">ਗੁਰੂ ਕਾ ਲੰਗਰ ਰਸਦ ਅਤੇ ਦੁੱਧ</CardTitle>
-              <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-medium font-bold">Flour, Rice, Dairy & Uninterrupted Langar Maryada</CardDescription>
+              <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">Flour, Rice, Dairy & Uninterrupted Langar Maryada</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Approved Norm:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Approved Norm:</span>
                 <span className="font-black text-slate-950 dark:text-white font-mono">₹25,00,000</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Quarterly Limits:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Quarterly Limits:</span>
                 <span className="text-emerald-300">25% · 25% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-700 dark:text-slate-400 font-medium">Reserve Corpus:</span>
+                <span className="text-slate-700 dark:text-slate-400 font-bold">Reserve Corpus:</span>
                 <span className="text-emerald-400 font-bold">Uninterrupted Supply Outlay</span>
               </div>
             </CardContent>
@@ -1344,7 +1345,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2 text-blue-400 font-bold text-xs uppercase mb-1">
               <Plus className="w-4 h-4" /> Option to Add Custom Heads
             </div>
-            <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold">
+            <p className="text-xs text-slate-800 dark:text-slate-300 font-bold">
               Easily configure, save, and persist new budget heads with custom Punjabi/English titles, warning limits, and Q1-Q4 percentages.
             </p>
           </div>
@@ -1352,7 +1353,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase mb-1">
               <FolderSync className="w-4 h-4" /> Auto-Sync to Branch Budgets
             </div>
-            <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold">
+            <p className="text-xs text-slate-800 dark:text-slate-300 font-bold">
               Central finance officers can broadcast all 46 predefined heads directly to registered branches or target schools in 1 click.
             </p>
           </div>
@@ -1360,7 +1361,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase mb-1">
               <FileCheck2 className="w-4 h-4" /> Real-Time Burn Rate Audit
             </div>
-            <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold">
+            <p className="text-xs text-slate-800 dark:text-slate-300 font-bold">
               Track actual expense and advance vouchers against sanctioned limits with live variance audit PDF slips.
             </p>
           </div>
@@ -1385,7 +1386,7 @@ export default function HomePage() {
             <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
               Connected <span className="text-amber-700 dark:text-amber-400 font-black">ERP Modules</span>
             </h2>
-            <p className="text-slate-800 dark:text-slate-300 font-semibold text-sm sm:text-base font-semibold leading-relaxed">
+            <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base font-bold leading-relaxed">
               One connected ecosystem for finance, school administration, teaching and learning, student services, staff workflows, procurement, institutional governance and verifiable records—with role-based portals and multi-branch oversight.
             </p>
           </div>
@@ -1398,8 +1399,8 @@ export default function HomePage() {
                 <Scale className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Double-Entry Ledger</h3>
-              <p className="text-xs text-amber-400 font-semibold mt-0.5">ਦੋਹਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ ਤੇ ਵਹੀ-ਖਾਤਾ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-amber-400 font-bold mt-0.5">ਦੋਹਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ ਤੇ ਵਹੀ-ਖਾਤਾ</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Institutional Daybook, Journal Vouchers, Multi-Fund General Ledgers, and exportable Tally XML bridge for audit readiness.
               </p>
             </div>
@@ -1410,8 +1411,8 @@ export default function HomePage() {
                 <Fingerprint className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Biometric Payroll</h3>
-              <p className="text-xs text-emerald-400 font-semibold mt-0.5">ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਤੇ ਤਨਖਾਹ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-emerald-400 font-bold mt-0.5">ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਤੇ ਤਨਖਾਹ</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Direct hardware biometric attendance synchronization, statutory deductions, loan advances, and encrypted salary slips.
               </p>
             </div>
@@ -1422,8 +1423,8 @@ export default function HomePage() {
                 <Receipt className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Student Fee Terminal</h3>
-              <p className="text-xs text-orange-400 font-semibold mt-0.5">ਵਿਦਿਆਰਥੀ ਫੀਸ ਕਾਊਂਟਰ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-orange-400 font-bold mt-0.5">ਵਿਦਿਆਰਥੀ ਫੀਸ ਕਾਊਂਟਰ</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Academic fee registries, multi-term collection schedules, UPI QR payments, and instant WhatsApp/Email digital receipts.
               </p>
             </div>
@@ -1434,8 +1435,8 @@ export default function HomePage() {
                 <Send className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Outward Dispatch & DAK</h3>
-              <p className="text-xs text-sky-400 font-semibold mt-0.5">ਨਿਕਾਸੀ ਡਾਕ ਤੇ ਦਫ਼ਤਰੀ ਪੱਤਰ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-sky-400 font-bold mt-0.5">ਨਿਕਾਸੀ ਡਾਕ ਤੇ ਦਫ਼ਤਰੀ ਪੱਤਰ</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Outward Dispatch registry, document uploads, postal Speed Post tracking, Head Office duty tracking, and Raavi letter editor.
               </p>
             </div>
@@ -1446,8 +1447,8 @@ export default function HomePage() {
                 <FileCheck2 className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Bank Reconciliation (BRS)</h3>
-              <p className="text-xs text-purple-400 font-semibold mt-0.5">ਬੈਂਕ ਮਿਲਾਨ ਤੇ ਚੈੱਕ ਰਜਿਸਟਰ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-purple-400 font-bold mt-0.5">ਬੈਂਕ ਮਿਲਾਨ ਤੇ ਚੈੱਕ ਰਜਿਸਟਰ</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Automated bank statement reconciliation (BRS), cheque register, unpresented cheques, and cleared balances.
               </p>
             </div>
@@ -1458,8 +1459,8 @@ export default function HomePage() {
                 <QrCode className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">QR Anti-Counterfeit</h3>
-              <p className="text-xs text-rose-400 font-semibold mt-0.5">ਸੁਰੱਖਿਅਤ QR ਕੋਡ ਤਸਦੀਕ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-rose-400 font-bold mt-0.5">ਸੁਰੱਖਿਅਤ QR ਕੋਡ ਤਸਦੀਕ</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Tamper-proof cryptographic seals embedded on every voucher, certificate, circular, and receipt for public verification.
               </p>
             </div>
@@ -1470,8 +1471,8 @@ export default function HomePage() {
                 <Warehouse className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Stores & Procurement</h3>
-              <p className="text-xs text-teal-400 font-semibold mt-0.5">ਸਟੋਰ ਤੇ ਖਰੀਦ ਪ੍ਰਬੰਧ (PO)</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-teal-400 font-bold mt-0.5">ਸਟੋਰ ਤੇ ਖਰੀਦ ਪ੍ਰਬੰਧ (PO)</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 8-digit security key POs, 3-member purchase committee, store receipt GRN, and single serial PDF dossier generation.
               </p>
             </div>
@@ -1482,8 +1483,8 @@ export default function HomePage() {
                 <Truck className="w-6 h-6" />
               </div>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Fleet & Vehicles</h3>
-              <p className="text-xs text-yellow-400 font-semibold mt-0.5">ਸਕੂਲ ਬੱਸਾਂ ਤੇ ਗੱਡੀਆਂ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">
+              <p className="text-xs text-yellow-400 font-bold mt-0.5">ਸਕੂਲ ਬੱਸਾਂ ਤੇ ਗੱਡੀਆਂ</p>
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Institutional vehicle logs, fuel consumption audit, scheduled maintenance, and driver journey rosters.
               </p>
             </div>
@@ -1509,7 +1510,7 @@ export default function HomePage() {
             <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
               From School Office to <span className="text-sky-700 dark:text-sky-300 font-black">Smart Classroom</span>
             </h2>
-            <p className="text-slate-800 dark:text-slate-300 font-semibold text-sm sm:text-base font-semibold leading-relaxed">
+            <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base font-bold leading-relaxed">
               Extend the school ERP beyond accounting with connected academic planning, teacher workflows, student learning, assessment and family communication. AI-powered tools support educators while approval controls keep school content and activities governed.
             </p>
           </div>
@@ -1534,8 +1535,8 @@ export default function HomePage() {
                   <Icon className="w-6 h-6" />
                 </div>
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">{title}</h3>
-                <p className="text-xs text-sky-400 font-semibold mt-0.5">{punjabi}</p>
-                <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold mt-2 leading-relaxed">{desc}</p>
+                <p className="text-xs text-sky-400 font-bold mt-0.5">{punjabi}</p>
+                <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">{desc}</p>
               </div>
             ))}
           </div>
@@ -1554,7 +1555,7 @@ export default function HomePage() {
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
             Institutional <span className="text-amber-700 dark:text-amber-400 font-black">Login Portals</span>
           </h2>
-          <p className="text-slate-800 dark:text-slate-300 font-semibold text-sm sm:text-base font-semibold leading-relaxed">
+          <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base font-bold leading-relaxed">
             Role-separated authentication gates ensure distinct, audit-segregated access for auditors, branch operators, principals, teachers, students, and executive secretaries.
           </p>
         </div>
@@ -1573,7 +1574,7 @@ export default function HomePage() {
               </Badge>
               <h3 className="text-xl font-black text-slate-950 dark:text-white">Auditor Portal</h3>
               <p className="text-xs text-indigo-800 dark:text-indigo-300 font-bold">ਆਡੀਟਰ ਪੋਰਟਲ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                 Centralized audit dashboard for financial oversight, voucher approvals, salary clearance, budget review, and bank reconciliation.
               </p>
             </div>
@@ -1595,7 +1596,7 @@ export default function HomePage() {
               </Badge>
               <h3 className="text-xl font-black text-slate-950 dark:text-white">Institution Portal</h3>
               <p className="text-xs text-amber-800 dark:text-amber-300 font-bold">ਸੰਸਥਾ / ਬ੍ਰਾਂਚ ਪੋਰਟਲ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                 Colleges & schools: Submit salary bills, record fee receipts, request budget advances, and log local DAK.
               </p>
             </div>
@@ -1617,7 +1618,7 @@ export default function HomePage() {
               </Badge>
               <h3 className="text-xl font-black text-slate-950 dark:text-white">Principal Portal</h3>
               <p className="text-xs text-violet-800 dark:text-violet-300 font-bold">ਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                 Review branch submissions, bills, salary, advances, purchase orders, and financial reports before Auditor verification.
               </p>
             </div>
@@ -1639,7 +1640,7 @@ export default function HomePage() {
               </Badge>
               <h3 className="text-xl font-black text-slate-950 dark:text-white">Staff Portal</h3>
               <p className="text-xs text-emerald-800 dark:text-emerald-300 font-bold">ਅਮਲਾ ਤੇ ਅਧਿਆਪਕ ਪੋਰਟਲ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                 Workspace for staff & teachers to submit leaves, review attendance and salary, manage records, and support academic tasks.
               </p>
             </div>
@@ -1661,7 +1662,7 @@ export default function HomePage() {
               </Badge>
               <h3 className="text-xl font-black text-slate-950 dark:text-white">Student Portal</h3>
               <p className="text-xs text-blue-800 dark:text-blue-300 font-bold">ਵਿਦਿਆਰਥੀ ਪੋਰਟਲ</p>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                 Access timetables, chapter resources, assignments, exams, progress cards, and review fee dues with parent support.
               </p>
             </div>
@@ -1693,7 +1694,7 @@ export default function HomePage() {
                   <p className="text-xs text-teal-800 dark:text-teal-300 font-bold">ਸਕੱਤਰ ਪੋਰਟਲ</p>
                 </div>
               </div>
-              <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold leading-relaxed">
+              <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
                 Executive Secretariat oversight, multi-branch consolidated reporting, and high-level bill sanctions (&ge; ₹5,000 threshold).
               </p>
             </div>
@@ -1708,13 +1709,13 @@ export default function HomePage() {
       </section>
 
       {/* INSTITUTIONAL FOOTER */}
-      <footer className="relative z-10 border-t border-amber-500/20 bg-[#001117] pt-16 pb-12 text-slate-700 dark:text-slate-400 font-medium text-xs">
+      <footer className="relative z-10 border-t border-amber-500/20 bg-[#001117] pt-16 pb-12 text-slate-700 dark:text-slate-400 font-bold text-xs">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 space-y-12">
           
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
-              <p className="text-slate-700 dark:text-slate-400 font-medium text-xs leading-relaxed max-w-md mt-4">
+              <p className="text-slate-700 dark:text-slate-400 font-bold text-xs leading-relaxed max-w-md mt-4">
                 SGPC Ledger brings institutional finance, administration and education together across a multi-branch network of Gurdwaras, schools, colleges and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
@@ -1726,14 +1727,14 @@ export default function HomePage() {
             <div>
               <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Core Systems • ਮੁੱਖ ਪ੍ਰਣਾਲੀਆਂ</h4>
               <ul className="space-y-2.5">
-                <li><a href="#accounting-engine" className="hover:text-amber-400 transition-colors text-amber-300 font-semibold">ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Central Accounting Engine)</a></li>
+                <li><a href="#accounting-engine" className="hover:text-amber-400 transition-colors text-amber-300 font-bold">ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Central Accounting Engine)</a></li>
                 <li><a href="#communication-hub" className="hover:text-amber-400 transition-colors">DAK & Communication Hub (ਡਾਕ ਹੱਬ)</a></li>
                 <li><a href="#budget-norms" className="hover:text-amber-400 transition-colors">SGPC 46-Head Budget Norms (ਬਜਟ ਮਦਾਂ)</a></li>
                 <li><Link href="/dashboard/budgets" className="hover:text-amber-400 transition-colors">Multi-Branch Budget Sync</Link></li>
                 <li><Link href="/dashboard/general-ledger" className="hover:text-amber-400 transition-colors">Double-Entry General Ledger</Link></li>
                 <li><Link href="/dashboard/salary" className="hover:text-amber-400 transition-colors">Biometric Payroll Engine</Link></li>
                 <li><a href="#schools-directory" className="hover:text-amber-400 transition-colors text-amber-300 font-bold">ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ (53 Institutions)</a></li>
-                <li><Link href="/pay" className="hover:text-sky-400 transition-colors text-sky-300 font-semibold">Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)</Link></li>
+                <li><Link href="/pay" className="hover:text-sky-400 transition-colors text-sky-300 font-bold">Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)</Link></li>
                 <li><Link href="/school-enquiry" className="hover:text-emerald-400 transition-colors">Admission Enquiry Desk (ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ)</Link></li>
                 <li><Link href="/dashboard/fee-management" className="hover:text-amber-400 transition-colors">Student Fee Terminal</Link></li>
               </ul>
@@ -1767,6 +1768,7 @@ export default function HomePage() {
 
         </div>
       </footer>
+      <SpeedInsights />
 
     </div>
   );
