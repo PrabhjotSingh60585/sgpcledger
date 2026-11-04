@@ -179,6 +179,10 @@ export function AttendanceSettingsPanel() {
 
   // ── Save policy ───────────────────────────────────────────────────────────
   const handleSave = async () => {
+    if (!currentUser) {
+      toast({ variant: 'destructive', title: 'Sign-in Required', description: 'Sign in again before saving attendance settings.' });
+      return;
+    }
     if (!currentBranchId) {
       toast({ variant: 'destructive', title: 'Branch Required', description: 'Select a branch first.' });
       return;
@@ -204,23 +208,35 @@ export function AttendanceSettingsPanel() {
       }
 
       // 3. API route (biometric bridge)
+      let apiSyncError: string | null = null;
       try {
-        await fetch('/api/biometric/config', {
+        const response = await fetch('/api/biometric/config', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${await currentUser.getIdToken()}`,
+          },
           body: JSON.stringify({ branchId: currentBranchId, timeLimits: payload }),
         });
-      } catch (_) {}
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          throw new Error(result?.error || 'Biometric setup could not be synchronized.');
+        }
+      } catch (error) {
+        console.error('Failed to synchronize biometric time-limit settings:', error);
+        apiSyncError = error instanceof Error ? error.message : 'Biometric setup could not be synchronized.';
+      }
 
       savedRef.current = payload;
       setPolicy(payload);
       setHasChanges(false);
 
       toast({
-        title: 'Settings Saved ✅',
-        description: payload.enforceTimeLimits
+        title: apiSyncError ? 'Policy Saved with Setup Warning' : 'Settings Saved ✅',
+        description: apiSyncError || (payload.enforceTimeLimits
           ? `Time limits active — morning cutoff ${payload.maxInTime}, half-day ${payload.halfDayInTimeCutoff}, out by ${payload.minOutTime}.`
-          : 'Settings saved. Time-limit enforcement is currently OFF.',
+          : 'Settings saved. Time-limit enforcement is currently OFF.'),
+        variant: apiSyncError ? 'destructive' : undefined,
       });
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Save Failed', description: e.message });

@@ -384,11 +384,17 @@ export default function IndividualAttendanceTab() {
 
       // 2. Fetch live from SQL Webhook / Machine API
       try {
+        if (!user) throw new Error('Sign in before syncing biometric punches.');
+        const branchId = currentUserProfile?.branchId || user.uid;
         const res = await fetch('/api/biometric/sql-webhook', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${await user.getIdToken()}`,
+          },
           body: JSON.stringify({
             action: 'live_pull_sql',
+            branchId,
             startDate: reportStartDate,
             endDate: reportEndDate,
             limit: 5000,

@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { authenticateBiometricRequest, buildBiometricAuthError } from '@/lib/biometric-auth';
+import { authorizeBiometricSetupRequest } from '@/lib/biometric-setup-auth';
+import { isIP } from 'node:net';
 import fs from 'fs';
 import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
 function isPrivateIp(ip: string): boolean {
-  if (!ip) return false;
+  if (isIP(ip) !== 4) return false;
   return (
     ip.startsWith('192.168.') ||
     ip.startsWith('10.') ||
@@ -16,8 +17,12 @@ function isPrivateIp(ip: string): boolean {
   );
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const { searchParams } = new URL(req.url);
+    const authorization = await authorizeBiometricSetupRequest(req, searchParams.get('branchId'));
+    if (!authorization.authorized) return authorization.response;
+
     let firebaseStatus = 'Unknown';
     let firebaseDetails = '';
 
@@ -65,7 +70,7 @@ export async function GET() {
     let mysqlStatus = 'Not Configured';
     let mysqlDetails = 'No MySQL database configured. Set MYSQL_HOST in environment variables if using MySQL sync.';
 
-    if (mysqlHost && mysqlUser && mysqlDatabase) {
+    if (mysqlHost && mysqlUser && mysqlDatabase && (mysqlHost === 'localhost' || isPrivateIp(mysqlHost))) {
       try {
         const mysql = require('mysql2/promise');
         const connection = await mysql.createConnection({
@@ -98,7 +103,7 @@ export async function GET() {
 
     const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
 
-    if (machineIp) {
+    if (machineIp && isPrivateIp(machineIp)) {
       if (isCloud && isPrivateIp(machineIp)) {
         zklibStatus = 'Webhook Push Mode (Recommended)';
         zklibDetails = `Device IP (${machineIp}) is on a local private LAN. On hosted cloud (Vercel), configure your biometric software to push punches to /api/biometric/sync?apiKey=YOUR_KEY.`;
@@ -134,7 +139,7 @@ export async function GET() {
     });
   } catch (error: any) {
     console.error('API Test Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
@@ -142,10 +147,15 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const { type, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort } = body;
+    const authorization = await authorizeBiometricSetupRequest(req, body.branchId);
+    if (!authorization.authorized) return authorization.response;
 
     if (type === 'tcp') {
-      if (!ip) {
-        return NextResponse.json({ success: false, error: 'IP Address is required for TCP test.' }, { status: 400 });
+      if (typeof ip !== 'string' || !isPrivateIp(ip)) {
+        return NextResponse.json({ success: false, error: 'Use a private IPv4 address for a local biometric device.' }, { status: 400 });
+      }
+      if (port !== undefined && (!Number.isInteger(Number(port)) || Number(port) < 1 || Number(port) > 65535)) {
+        return NextResponse.json({ success: false, error: 'Port must be between 1 and 65535.' }, { status: 400 });
       }
 
       const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
@@ -177,6 +187,9 @@ export async function POST(req: Request) {
       if (!mysqlHost || !mysqlUser || !mysqlDatabase) {
         return NextResponse.json({ success: false, error: 'Host, User, and Database are required for MySQL test.' }, { status: 400 });
       }
+      if (typeof mysqlHost !== 'string' || (mysqlHost !== 'localhost' && !isPrivateIp(mysqlHost))) {
+        return NextResponse.json({ success: false, error: 'Use localhost or a private IPv4 address for the MySQL server.' }, { status: 400 });
+      }
       try {
         const mysql = require('mysql2/promise');
         const connection = await mysql.createConnection({
@@ -197,21 +210,13 @@ export async function POST(req: Request) {
 
     // Default authorization test - uses the same shared resolver as the sync
     // endpoints so ?apiKey=, x-api-key and Bearer all work identically.
-    const auth = await authenticateBiometricRequest(req);
-    if (!auth.authenticated) {
-      return NextResponse.json(buildBiometricAuthError(auth), {
-        status: auth.reason === 'ip_not_allowed' ? 403 : 401,
-      });
-    }
-
     return NextResponse.json({
       success: true,
-      message: 'Test connection successful and API Key is valid!',
-      authenticatedVia: auth.via,
-      branchId: auth.branchId || null,
+      message: 'Biometric setup authorization verified.',
+      branchId: authorization.branchId,
     }, { status: 200 });
   } catch (error: any) {
     console.error('Test API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

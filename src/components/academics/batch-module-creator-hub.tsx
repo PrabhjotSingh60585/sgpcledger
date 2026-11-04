@@ -5,35 +5,72 @@ import { useLanguage } from '@/context/language-context';
 import { useData } from '@/context/data-context';
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
   Zap,
   Upload,
-  FileSpreadsheet,
-  CheckCircle2,
   Clock,
   AlertCircle,
   Play,
-  RotateCcw,
-  Sparkles,
-  Bot,
-  Filter,
+  RefreshCw,
 } from 'lucide-react';
 import { BatchModuleJob } from '@/lib/types';
+import { useAuth } from '@/firebase/provider';
 
-// Production state: Batch jobs created by administrators
-const INITIAL_JOBS: BatchModuleJob[] = [];
+function parseChapterRoster(text: string) {
+  const parseCsvRow = (line: string) => {
+    const fields: string[] = [];
+    let field = '';
+    let insideQuotes = false;
+
+    for (let index = 0; index < line.length; index += 1) {
+      const character = line[index];
+      if (character === '"' && line[index + 1] === '"' && insideQuotes) {
+        field += '"';
+        index += 1;
+      } else if (character === '"') {
+        insideQuotes = !insideQuotes;
+      } else if (character === ',' && !insideQuotes) {
+        fields.push(field.trim());
+        field = '';
+      } else {
+        field += character;
+      }
+    }
+
+    fields.push(field.trim());
+    return fields;
+  };
+
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map(parseCsvRow)
+    .filter((fields) => !/^chapter(?:\s*no)?\.?$/i.test(fields[0] || '') && !/^title$/i.test(fields[0] || ''))
+    .map((fields, index) => {
+      const hasChapterNumber = fields.length > 1 && /^\d+$/.test(fields[0]);
+      const titleIndex = hasChapterNumber ? 1 : 0;
+      const title = fields[titleIndex] || '';
+      const hoursValue = Number(fields[titleIndex + 2]);
+      return {
+        chapterNumber: hasChapterNumber ? Number(fields[0]) : index + 1,
+        title,
+        punjabiTitle: fields[titleIndex + 1] || '',
+        plannedHours: Number.isFinite(hoursValue) && hoursValue > 0 ? hoursValue : 10,
+      };
+    });
+}
 
 export function BatchModuleCreatorHub() {
   const { isPunjabi } = useLanguage();
-  const { currentUserProfile, classFees } = useData();
+  const { currentUserProfile, currentBranchId, classFees } = useData();
+  const auth = useAuth();
 
   // Derived genuine classes
   const availableClasses = React.useMemo(() => {
@@ -54,15 +91,52 @@ export function BatchModuleCreatorHub() {
     'Physical Education & Gatka'
   ], []);
 
-  const [jobs, setJobs] = useState<BatchModuleJob[]>(INITIAL_JOBS);
+  const [jobs, setJobs] = useState<BatchModuleJob[]>([]);
   const [selectedClasses, setSelectedClasses] = useState<string[]>([availableClasses[0] || 'Class 10th']);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([institutionalSubjects[0]]);
   const [rawCsvText, setRawCsvText] = useState('');
-  const [generateAiSummaries, setGenerateAiSummaries] = useState(true);
-  const [generateWorksheets, setGenerateWorksheets] = useState(true);
-  const [generateQuizzes, setGenerateQuizzes] = useState(true);
-  const [generateFlashcards, setGenerateFlashcards] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingJobs, setIsLoadingJobs] = useState(true);
+  const [error, setError] = useState('');
+
+  React.useEffect(() => {
+    let active = true;
+    const loadJobs = async () => {
+      setIsLoadingJobs(true);
+      setError('');
+      try {
+        const user = auth.currentUser;
+        if (!user) throw new Error('Sign in to view batch requests.');
+        const token = await user.getIdToken();
+        const branchId = currentBranchId && currentBranchId !== 'ALL'
+          ? currentBranchId
+          : currentUserProfile?.branchId || '';
+        const params = new URLSearchParams({ module: 'batch_jobs' });
+        if (branchId) params.set('branchId', branchId);
+        const response = await fetch(`/api/academics/records?${params}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || 'Could not load batch requests.');
+        }
+        if (active) {
+          setJobs((result.records || []).sort((a: BatchModuleJob, b: BatchModuleJob) =>
+            String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+          ));
+        }
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Could not load batch requests.');
+      } finally {
+        if (active) setIsLoadingJobs(false);
+      }
+    };
+
+    void loadJobs();
+    return () => {
+      active = false;
+    };
+  }, [auth, currentBranchId, currentUserProfile?.branchId]);
 
   // Sync selectedClasses with availableClasses
   React.useEffect(() => {
@@ -73,55 +147,137 @@ export function BatchModuleCreatorHub() {
 
   const handleLaunchBatch = async () => {
     setIsSubmitting(true);
-    const lines = rawCsvText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const count = lines.length > 0 ? lines.length : 6;
-
-    const newJob: BatchModuleJob = {
-      id: `job-${Date.now()}`,
-      branchId: currentUserProfile?.branchId || 'main_branch',
-      createdBy: currentUserProfile?.displayName || 'Administrator',
-      createdAt: new Date().toISOString(),
-      status: 'processing',
-      totalChapters: count,
-      completedChapters: 0,
-      targetClasses: selectedClasses,
-      targetSubjects: selectedSubjects,
-      failedChapters: [],
-      options: {
-        generateAiSummaries,
-        generateWorksheets,
-        generateQuizzes,
-        generateFlashcards,
-      },
-      log: [
-        `Batch initiated for ${count} chapters across ${selectedClasses.join(', ')}`,
-        'Checking duplicate detection against existing syllabus...',
-        'Queued for asynchronous background module synthesis...',
-      ],
-    };
-
-    setJobs([newJob, ...jobs]);
-    setRawCsvText('');
-
+    setError('');
     try {
-      await fetch('/api/academics/records', {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Sign in again before creating academic chapters.');
+      const token = await user.getIdToken();
+      const roster = parseChapterRoster(rawCsvText);
+      if (roster.length === 0 || roster.some((chapter) => !chapter.title.trim())) {
+        throw new Error('Enter at least one chapter title using the format shown above.');
+      }
+      if (selectedClasses.length === 0 || selectedSubjects.length === 0) {
+        throw new Error('Select at least one class and one subject.');
+      }
+
+      const totalChapters = roster.length * selectedClasses.length;
+      if (totalChapters > 100) {
+        throw new Error('A batch can create up to 100 chapter records at a time.');
+      }
+
+      const createdAt = new Date().toISOString();
+      const branchId = currentBranchId && currentBranchId !== 'ALL'
+        ? currentBranchId
+        : currentUserProfile?.branchId || 'main_branch';
+      const job: BatchModuleJob = {
+        id: `job-${Date.now()}`,
+        branchId,
+        createdBy: currentUserProfile?.displayName || user.uid,
+        createdAt,
+        status: 'processing',
+        totalChapters,
+        completedChapters: 0,
+        targetClasses: selectedClasses,
+        targetSubjects: selectedSubjects,
+        failedChapters: [],
+        options: {
+          generateAiSummaries: false,
+          generateWorksheets: false,
+          generateQuizzes: false,
+          generateFlashcards: false,
+        },
+        log: [`Creating ${totalChapters} draft chapter records.`],
+      };
+      setJobs((current) => [job, ...current]);
+
+      let completedChapters = 0;
+      const failedChapters: BatchModuleJob['failedChapters'] = [];
+      for (const className of selectedClasses) {
+        for (const chapter of roster) {
+          const chapterId = `ch-${Date.now()}-${completedChapters}-${Math.random().toString(36).slice(2, 8)}`;
+          const recordData = {
+            id: chapterId,
+            subjectId: `sub-${selectedSubjects[0].toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+            subjectName: selectedSubjects[0],
+            classId: `cls-${className}`,
+            className,
+            chapterNumber: chapter.chapterNumber,
+            title: chapter.title,
+            punjabiTitle: chapter.punjabiTitle || undefined,
+            learningOutcomes: [],
+            plannedHours: chapter.plannedHours,
+            completedHours: 0,
+            status: 'draft',
+            version: 1,
+            branchId,
+            createdBy: user.uid,
+            createdAt: new Date().toISOString(),
+          };
+
+          try {
+            const response = await fetch('/api/academics/records', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                module: 'chapters',
+                action: 'save',
+                recordId: chapterId,
+                recordData,
+              }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+              throw new Error(result.error || 'Chapter could not be saved.');
+            }
+            completedChapters += 1;
+            setJobs((current) => current.map((item) => item.id === job.id
+              ? { ...item, completedChapters, log: [`Created "${chapter.title}" for ${className}.`] }
+              : item
+            ));
+          } catch (saveError) {
+            failedChapters.push({
+              chapterTitle: `${className}: ${chapter.title}`,
+              reason: saveError instanceof Error ? saveError.message : 'Chapter could not be saved.',
+            });
+          }
+        }
+      }
+
+      const finishedJob: BatchModuleJob = {
+        ...job,
+        completedChapters,
+        failedChapters,
+        status: failedChapters.length > 0 ? 'failed' : 'completed',
+        log: [
+          `Created ${completedChapters} of ${totalChapters} draft chapter records.`,
+          ...(failedChapters.length ? [`${failedChapters.length} chapter records failed. See details below.`] : []),
+        ],
+      };
+      setJobs((current) => current.map((item) => item.id === job.id ? finishedJob : item));
+
+      const historyResponse = await fetch('/api/academics/records', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           module: 'batch_jobs',
           action: 'save',
-          recordId: newJob.id,
-          recordData: newJob,
+          recordId: finishedJob.id,
+          recordData: finishedJob,
         }),
       });
-    } catch {}
-
-    setTimeout(() => {
+      const historyResult = await historyResponse.json();
+      if (!historyResponse.ok || !historyResult.success) {
+        throw new Error(`Chapters were created, but batch history could not be saved: ${historyResult.error || 'Unknown error'}`);
+      }
+      if (failedChapters.length > 0) {
+        setError(`${completedChapters} chapters were created; ${failedChapters.length} could not be saved. Review the failed items in the request history.`);
+      }
+      setRawCsvText('');
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Could not create chapter records.');
+    } finally {
       setIsSubmitting(false);
-    }, 1200);
+    }
   };
 
   return (
@@ -135,21 +291,28 @@ export function BatchModuleCreatorHub() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">
-                {isPunjabi ? 'ਵੱਡੇ ਪੱਧਰ ਤੇ ਮੌਡਿਊਲ ਨਿਰਮਾਣ' : 'One-Click Bulk Module Creation'}
+              {isPunjabi ? 'ਵੱਡੇ ਪੱਧਰ ਤੇ ਮੌਡਿਊਲ ਨਿਰਮਾਣ' : 'Bulk Academic Module Creator'}
               </h1>
               <p className="text-xs text-white/60 font-medium">
                 {isPunjabi
-                  ? 'ਐਕਸਲ ਜਾਂ CSV ਰਾਹੀਂ ਸਮੂਹਿਕ ਅਧਿਆਇ ਮੌਡਿਊਲ ਅਤੇ AI ਡਰਾਫਟ ਤਿਆਰ ਕਰੋ'
-                  : 'Batch-import syllabus rosters, scaffold chapter resources, and auto-synthesize AI drafts'}
+                  ? 'CSV ਰਾਹੀਂ ਜਮਾਤਾਂ ਅਤੇ ਵਿਸ਼ਿਆਂ ਲਈ ਅਧਿਆਇ ਡਰਾਫਟ ਬਣਾਓ'
+                  : 'Create draft chapter records in bulk from a syllabus roster'}
               </p>
             </div>
           </div>
         </div>
 
         <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1.5 text-xs font-bold">
-          Asynchronous Job Worker Active
+          Drafts saved to the Academic Planner
         </Badge>
       </div>
+
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: New Batch Configuration Form */}
@@ -160,7 +323,7 @@ export function BatchModuleCreatorHub() {
               Configure New Batch Job
             </CardTitle>
             <CardDescription className="text-xs text-white/60">
-              Select classes, subjects, and paste chapter rosters to generate chapter environments in bulk.
+              Select classes and a subject, then create draft syllabus chapters from the roster. Review and add learning content in the Academic Planner.
             </CardDescription>
           </CardHeader>
 
@@ -226,56 +389,17 @@ export function BatchModuleCreatorHub() {
               </span>
             </div>
 
-            <div className="pt-2 border-t border-white/5 space-y-2">
-              <label className="text-white/70 font-semibold block">AI Scaffolding Options</label>
-              <label className="flex items-center gap-2 cursor-pointer text-white/80">
-                <input
-                  type="checkbox"
-                  checked={generateAiSummaries}
-                  onChange={(e) => setGenerateAiSummaries(e.target.checked)}
-                  className="rounded text-amber-500"
-                />
-                <span>Generate Bilingual Chapter Summaries</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer text-white/80">
-                <input
-                  type="checkbox"
-                  checked={generateWorksheets}
-                  onChange={(e) => setGenerateWorksheets(e.target.checked)}
-                  className="rounded text-amber-500"
-                />
-                <span>Generate Printable Worksheets</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer text-white/80">
-                <input
-                  type="checkbox"
-                  checked={generateQuizzes}
-                  onChange={(e) => setGenerateQuizzes(e.target.checked)}
-                  className="rounded text-amber-500"
-                />
-                <span>Generate Objective Question Banks</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer text-white/80">
-                <input
-                  type="checkbox"
-                  checked={generateFlashcards}
-                  onChange={(e) => setGenerateFlashcards(e.target.checked)}
-                  className="rounded text-amber-500"
-                />
-                <span>Generate Quick Revision Flashcards</span>
-              </label>
+            <div className="rounded-xl border border-sky-300/15 bg-sky-300/5 p-3 text-[11px] leading-relaxed text-sky-100/80">
+              Batch creation saves draft chapter records only. AI summaries, worksheets, quizzes and flashcards are not generated by this tool.
             </div>
 
             <Button
-              disabled={isSubmitting}
+              disabled={isSubmitting || !rawCsvText.trim()}
               onClick={handleLaunchBatch}
               className="w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/20 mt-2"
             >
-              <Play className="h-4 w-4 mr-1.5" />
-              {isSubmitting ? 'Starting Batch Job...' : 'Execute One-Click Generation'}
+              {isSubmitting ? <RefreshCw className="mr-1.5 h-4 w-4 animate-spin" /> : <Play className="mr-1.5 h-4 w-4" />}
+              {isSubmitting ? 'Creating draft chapters...' : 'Create Draft Chapters'}
             </Button>
           </div>
         </Card>
@@ -284,10 +408,20 @@ export function BatchModuleCreatorHub() {
         <div className="space-y-4 lg:col-span-2">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <Clock className="h-4 w-4 text-amber-400" />
-            Batch Generation Queue & History
+            Batch Requests & History
           </h3>
 
           <div className="space-y-3">
+            {isLoadingJobs && (
+              <div className="rounded-2xl border border-white/10 bg-slate-900/50 px-4 py-8 text-center text-sm text-white/60">
+                Loading saved batch requests...
+              </div>
+            )}
+            {!isLoadingJobs && jobs.length === 0 && (
+              <div className="rounded-2xl border border-dashed border-white/15 bg-slate-900/40 px-4 py-8 text-center text-sm text-white/60">
+                No batch requests found for this branch yet.
+              </div>
+            )}
             {jobs.map((job) => {
               const pct =
                 job.totalChapters > 0
@@ -308,7 +442,9 @@ export function BatchModuleCreatorHub() {
                           className={`text-[10px] font-bold ${
                             job.status === 'completed'
                               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                              : 'bg-amber-500/20 text-amber-300 border-amber-500/30 animate-pulse'
+                              : job.status === 'failed'
+                              ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                              : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                           }`}
                         >
                           {job.status.toUpperCase()}
@@ -329,7 +465,7 @@ export function BatchModuleCreatorHub() {
                   <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
-                        job.status === 'completed' ? 'bg-emerald-400' : 'bg-amber-400'
+                        job.status === 'completed' ? 'bg-emerald-400' : job.status === 'failed' ? 'bg-rose-400' : 'bg-amber-400'
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -342,6 +478,14 @@ export function BatchModuleCreatorHub() {
                           <span className="text-amber-400">›</span>
                           <span>{entry}</span>
                         </div>
+                      ))}
+                    </div>
+                  )}
+                  {job.failedChapters?.length > 0 && (
+                    <div className="rounded-2xl border border-rose-400/20 bg-rose-500/5 p-3 text-[11px] text-rose-200">
+                      <p className="mb-1 font-bold">Items that could not be created</p>
+                      {job.failedChapters.map((failed, idx) => (
+                        <p key={`${failed.chapterTitle}-${idx}`}>{failed.chapterTitle}: {failed.reason}</p>
                       ))}
                     </div>
                   )}

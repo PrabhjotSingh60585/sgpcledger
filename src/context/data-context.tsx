@@ -1762,7 +1762,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     } catch (clientErr: any) {
       console.warn('Client saveBiometricData warning, falling back to server action:', clientErr);
     }
-    await saveBiometricDataAction(targetBranch, user?.uid || 'branch_user', mergedData);
+    if (!user) throw new Error('Sign in again before saving biometric data.');
+    await saveBiometricDataAction(targetBranch, user.uid, mergedData, await user.getIdToken());
   }, [user, db, branchRootId, selectedUserIdForAdmin, currentUserProfile, biometricData]);
   const getEntityName = React.useCallback((pid: string) => parties?.find(x => x.id === pid)?.name || allUsers.find(x => x.uid === pid)?.displayName || pid, [parties, allUsers]);
   const getUserName = React.useCallback((uid: string) => allUsers.find(x => x.uid === uid)?.displayName || uid, [allUsers]);
@@ -2365,9 +2366,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (db) await deleteDoc(doc(db, 'biometricData', branchRootId));
     } catch (clientErr) {
       console.warn('Client clearBiometricData warning, falling back to server action:', clientErr);
-      await clearBiometricDataAction(branchRootId);
+      if (!user) throw new Error('Sign in again before clearing biometric data.');
+      await clearBiometricDataAction(branchRootId, await user.getIdToken());
     }
-  }, [db, branchRootId]);
+  }, [db, branchRootId, user]);
   const updateHolidays = React.useCallback(async (arg: string[] | { holidays: string[]; holidayItems?: HolidayItem[] }) => {
     if (!db || !branchRootId) return;
     let holidaysList: string[] = [];

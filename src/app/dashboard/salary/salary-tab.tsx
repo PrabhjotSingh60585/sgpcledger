@@ -630,7 +630,18 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     
     let rawLogs: any[] = [];
     try {
-      const res = await fetch('/api/biometric/logs');
+      if (!user) {
+        throw new Error('Sign in before syncing biometric logs.');
+      }
+      if (!currentUserProfile?.branchId && !user.uid) {
+        throw new Error('Select a branch before syncing biometric logs.');
+      }
+      const branchId = currentUserProfile?.branchId || user.uid;
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/biometric/logs?branchId=${encodeURIComponent(branchId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data && json.data.length > 0) {

@@ -69,6 +69,7 @@ import {
   simulateAdmsPunchAction,
   getBiometricApiKeysAction,
   generateBiometricApiKeyAction,
+  recordQrAttendanceAction,
 } from '@/app/actions';
 import { parseUniversalAttendanceFile } from '@/lib/attendance-parser';
 
@@ -85,11 +86,28 @@ export function UnifiedBiometricSetupHub({
   const { isPunjabi } = useLanguage();
   const {
     currentBranchId: contextBranchId,
+    currentUser,
+    currentUserProfile,
+    currentUserRole,
     branches = [],
     employees = [],
   } = useData();
 
-  const activeBranchId = propBranchId || contextBranchId || 'central';
+  const [selectedBranchId, setSelectedBranchId] = useState('');
+  const [setupError, setSetupError] = useState<string | null>(null);
+  const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
+  const inheritedBranchId = [propBranchId, contextBranchId, currentUserProfile?.branchId, currentUserProfile?.branchCode]
+    .find((branchId) => Boolean(branchId && branchId !== 'ALL' && branchId !== 'central')) || '';
+  const canChooseBranch = ['superadmin', 'admin', 'executive'].includes(currentUserRole);
+  const activeBranchId = canChooseBranch
+    ? selectedBranchId || inheritedBranchId
+    : inheritedBranchId;
+
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
+    if (!currentUser) throw new Error('Sign in again to manage biometric setup.');
+    const token = await currentUser.getIdToken();
+    return { Authorization: `Bearer ${token}` };
+  };
 
   // Navigation / active section on the single setup page
   const [activeMethod, setActiveMethod] = useState<string>('adms');
@@ -139,6 +157,7 @@ export function UnifiedBiometricSetupHub({
   const [sqlPort, setSqlPort] = useState<string>('3306');
   const [sqlUser, setSqlUser] = useState<string>('root');
   const [sqlPassword, setSqlPassword] = useState<string>('');
+  const [sqlPasswordConfigured, setSqlPasswordConfigured] = useState(false);
   const [sqlDatabase, setSqlDatabase] = useState<string>('Attendance_DB');
   const [sqlTable, setSqlTable] = useState<string>('AttendanceLogs');
   const [colBiometricId, setColBiometricId] = useState<string>('EmployeeCode');
@@ -184,14 +203,19 @@ export function UnifiedBiometricSetupHub({
 
   // Fetch registered ADMS devices
   const loadDevices = async () => {
+    if (!activeBranchId) return;
     setIsLoadingDevices(true);
     try {
-      const res = await getBiometricDevicesAction(activeBranchId);
+      const token = await currentUser?.getIdToken();
+      if (!token) throw new Error('Sign in again to manage biometric setup.');
+      const res = await getBiometricDevicesAction(activeBranchId, token);
       if (res && res.success && res.devices) {
         setDevices(res.devices);
+      } else {
+        throw new Error(res?.error || 'Could not load registered terminals.');
       }
     } catch (err: any) {
-      console.warn('Load devices notice:', err?.message);
+      setSetupError(err?.message || 'Could not load registered terminals.');
     } finally {
       setIsLoadingDevices(false);
     }
@@ -199,23 +223,25 @@ export function UnifiedBiometricSetupHub({
 
   // Fetch SQL & API Key configs
   const loadConfigs = async () => {
+    if (!activeBranchId) return;
     // 1. API Key
     try {
-      const keyRes = await getBiometricApiKeysAction(activeBranchId);
-      if (keyRes && keyRes.success && keyRes.keys && keyRes.keys.length > 0) {
-        const active = keyRes.keys.find((k: any) => k.status === 'active') || keyRes.keys[0];
-        setApiKey(active.key || active.apiKey || '');
-      } else {
-        // Fallback REST endpoint
-        const restKey = await fetch(`/api/biometric/api-key?branchId=${encodeURIComponent(activeBranchId)}`);
-        const json = await restKey.json().catch(() => ({}));
-        if (json?.key) setApiKey(json.key);
-      }
-    } catch (_) {}
+      const token = await currentUser?.getIdToken();
+      if (!token) throw new Error('Sign in again to manage biometric setup.');
+      const keyRes = await getBiometricApiKeysAction(activeBranchId, token);
+      if (!keyRes.success) throw new Error(keyRes.error || 'Could not load API key status.');
+      setApiKeyConfigured(Boolean(keyRes.keys?.some((key: any) => key.status === 'active')));
+      setApiKey('');
+    } catch (err: any) {
+      setSetupError(err?.message || 'Could not load API key status.');
+    }
 
     // 2. SQL config from /api/biometric/sql-webhook
     try {
-      const sqlRes = await fetch(`/api/biometric/sql-webhook?limit=1&branchId=${encodeURIComponent(activeBranchId)}`);
+      const sqlRes = await fetch(`/api/biometric/sql-webhook?limit=1&branchId=${encodeURIComponent(activeBranchId)}`, {
+        headers: await getAuthHeaders(),
+      });
+      if (!sqlRes.ok) throw new Error('Could not load this branch’s biometric settings.');
       const sqlData = await sqlRes.json().catch(() => ({}));
       if (sqlData?.sqlConfig) {
         const c = sqlData.sqlConfig;
@@ -224,6 +250,7 @@ export function UnifiedBiometricSetupHub({
         if (c.user) setSqlUser(c.user);
         if (c.database) setSqlDatabase(c.database);
         if (c.table) setSqlTable(c.table);
+        setSqlPasswordConfigured(Boolean(c.passwordConfigured));
         if (c.columnMapping) {
           if (c.columnMapping.biometricId) setColBiometricId(c.columnMapping.biometricId);
           if (c.columnMapping.staffName) setColStaffName(c.columnMapping.staffName);
@@ -236,13 +263,21 @@ export function UnifiedBiometricSetupHub({
           setSqlStatus('connected');
         }
       }
-    } catch (_) {}
+    } catch (err: any) {
+      setSetupError(err?.message || 'Could not load this branch’s biometric settings.');
+    }
   };
 
   useEffect(() => {
+    if (!activeBranchId) return;
+    setSetupError(null);
     loadDevices();
     loadConfigs();
-  }, [activeBranchId]);
+  }, [activeBranchId, currentUser]);
+
+  useEffect(() => {
+    setSelectedBranchId('');
+  }, [propBranchId, contextBranchId]);
 
   // -------------------------------------------------------------
   // UNIVERSAL LIVE PULL (Fault-Tolerant across all independent methods)
@@ -253,7 +288,7 @@ export function UnifiedBiometricSetupHub({
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
         body: JSON.stringify({
           action: 'live_pull_universal',
           sourceMode: specificSource,
@@ -314,7 +349,7 @@ export function UnifiedBiometricSetupHub({
         name: newDeviceName.trim() || `Terminal ${newDeviceSn.trim()}`,
         branchId: activeBranchId,
         allowlisted: true,
-      });
+      }, (await currentUser?.getIdToken()) || '');
       if (res?.success) {
         toast({ title: 'Device Registered', description: `Terminal ${newDeviceSn} added to allowlist.` });
         setNewDeviceSn('');
@@ -333,7 +368,8 @@ export function UnifiedBiometricSetupHub({
   const handleToggleAllowlist = async (device: BiometricDevice) => {
     try {
       const updatedStatus = !device.allowlisted;
-      const res = await toggleDeviceAllowlistAction(device.serialNumber, updatedStatus);
+      const token = (await currentUser?.getIdToken()) || '';
+      const res = await toggleDeviceAllowlistAction(device.serialNumber, updatedStatus, activeBranchId, token);
       if (res?.success) {
         toast({ title: updatedStatus ? 'Device Authorized' : 'Device Paused' });
         await loadDevices();
@@ -346,7 +382,8 @@ export function UnifiedBiometricSetupHub({
   const handleSyncTime = async (sn: string) => {
     setDeviceActionLoading(sn);
     try {
-      const res = await dispatchDeviceTimeSyncAction(sn, activeBranchId);
+      const token = (await currentUser?.getIdToken()) || '';
+      const res = await dispatchDeviceTimeSyncAction(sn, activeBranchId, token);
       if (res?.success) {
         toast({ title: 'Time Sync Queued', description: 'Terminal clock sync queued for next heartbeat.' });
       }
@@ -364,7 +401,7 @@ export function UnifiedBiometricSetupHub({
         serialNumber: sn,
         branchId: activeBranchId,
         rawAttLogText: `${sn}\t${today.toISOString().split('T')[0]} 09:00:00\t1001\t1\t1\t0\t0\n`,
-      });
+      }, (await currentUser?.getIdToken()) || '');
       if (res?.success) {
         toast({ title: 'Test Punch Dispatched', description: `Simulated check-in logged via terminal ${sn}.` });
         await handleUniversalPull('adms');
@@ -385,9 +422,10 @@ export function UnifiedBiometricSetupHub({
     try {
       const res = await fetch('/api/biometric/test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
         body: JSON.stringify({
           type: 'tcp',
+          branchId: activeBranchId,
           ip: lanIp,
           port: Number(lanPort) || 4370,
         }),
@@ -417,9 +455,10 @@ export function UnifiedBiometricSetupHub({
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
         body: JSON.stringify({
           action: 'test_sql_connection',
+          branchId: activeBranchId,
           host: sqlHost,
           port: Number(sqlPort) || 3306,
           user: sqlUser,
@@ -453,7 +492,7 @@ export function UnifiedBiometricSetupHub({
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
         body: JSON.stringify({
           action: 'save_sql_config',
           branchId: activeBranchId,
@@ -475,6 +514,8 @@ export function UnifiedBiometricSetupHub({
       });
       const data = await res.json();
       if (data?.success) {
+        setSqlPasswordConfigured(Boolean(sqlPassword) || sqlPasswordConfigured);
+        setSqlPassword('');
         toast({ title: 'SQL Config Saved', description: 'Local database configuration persisted for this branch.' });
       } else {
         throw new Error(data?.error || 'Save failed.');
@@ -641,12 +682,19 @@ if __name__ == "__main__":
   // METHOD 5 ACTIONS: API Key Management
   // -------------------------------------------------------------
   const handleGenerateKey = async () => {
+    if (apiKeyConfigured && typeof window !== 'undefined' && !window.confirm('Rotating this key immediately disables the existing key. Continue?')) {
+      return;
+    }
     setIsGeneratingKey(true);
     try {
-      const res = await generateBiometricApiKeyAction(activeBranchId, `Key created on ${new Date().toLocaleDateString()}`);
+      const token = (await currentUser?.getIdToken()) || '';
+      const res = await generateBiometricApiKeyAction(activeBranchId, `Key created on ${new Date().toLocaleDateString()}`, token);
       if (res?.success && res.key) {
         setApiKey(res.key || '');
+        setApiKeyConfigured(true);
         toast({ title: 'New API Key Generated', description: 'Active key updated for external webhooks.' });
+      } else {
+        throw new Error(res?.error || 'Could not generate an API key.');
       }
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Generation Failed', description: e.message });
@@ -674,23 +722,15 @@ if __name__ == "__main__":
     if (!kioskPin.trim()) return;
     setKioskStatus('Registering punch...');
     try {
-      const res = await fetch('/api/attendance/biometric/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          branchId: activeBranchId,
-          punches: [
-            {
-              employeeId: kioskPin.trim(),
-              date: today.toISOString().split('T')[0],
-              time: today.toTimeString().split(' ')[0],
-              type: 'In',
-              device: 'QR_DIGITAL_KIOSK',
-            },
-          ],
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
+      const matchedEmployee = employees.find((employee) =>
+        [employee.id, employee.employeeId, employee.biometricId].some((value) => String(value || '').trim() === kioskPin.trim())
+      );
+      if (!matchedEmployee) throw new Error('No matching employee was found in this branch.');
+      const data = await recordQrAttendanceAction({
+        branchId: activeBranchId,
+        employeeId: matchedEmployee.id,
+        punchType: 'In',
+      }, (await currentUser?.getIdToken()) || '');
       if (data?.success) {
         setKioskStatus(`Punch registered for staff #${kioskPin} at ${today.toLocaleTimeString()}`);
         setKioskPin('');
@@ -706,8 +746,100 @@ if __name__ == "__main__":
   // Compute method status badges
   const onlineAdmsCount = devices.filter((d) => d.status === 'online').length;
 
+  if (!activeBranchId) {
+    return (
+      <Card className="mx-auto max-w-2xl border-amber-200 bg-amber-50">
+        <CardHeader>
+          <CardTitle className="text-amber-950">Choose a branch to begin biometric setup</CardTitle>
+          <CardDescription className="text-amber-800">
+            Biometric configuration is branch-scoped. Select the branch you are responsible for; global configuration is disabled.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {canChooseBranch ? (
+            <Select value={selectedBranchId || undefined} onValueChange={setSelectedBranchId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select branch" />
+              </SelectTrigger>
+              <SelectContent>
+                {branches.map((branch) => (
+                  <SelectItem key={branch.id} value={branch.id}>
+                    {branch.branchName || branch.name || branch.id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <p className="text-sm text-amber-900">Your account is not linked to an assigned branch. Ask an administrator to correct your branch profile.</p>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
+      {canChooseBranch && (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex-1">
+            <p className="text-xs font-black uppercase tracking-wider text-slate-800">Setup scope</p>
+            <p className="text-xs text-slate-500">Choose one branch; terminal settings and API keys are isolated by branch.</p>
+          </div>
+          <Select value={activeBranchId || undefined} onValueChange={setSelectedBranchId}>
+            <SelectTrigger className="w-full sm:w-80">
+              <SelectValue placeholder="Select a branch to configure" />
+            </SelectTrigger>
+            <SelectContent>
+              {branches.map((branch) => (
+                <SelectItem key={branch.id} value={branch.id}>
+                  {branch.branchName || branch.name || branch.id}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {!activeBranchId && (
+        <Card className="border-amber-200 bg-amber-50">
+          <CardContent className="p-5 text-sm text-amber-900">
+            Select a specific branch above before configuring a terminal or importing attendance. No branch-wide setup is allowed.
+          </CardContent>
+        </Card>
+      )}
+      {setupError && (
+        <Card className="border-rose-200 bg-rose-50">
+          <CardContent className="flex items-start justify-between gap-3 p-4 text-sm text-rose-900">
+            <span>{setupError}</span>
+            <Button variant="outline" size="sm" onClick={() => { setSetupError(null); loadDevices(); loadConfigs(); }}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {activeBranchId && (
+        <Card className="border-cyan-100 bg-gradient-to-r from-cyan-50 to-white">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Biometric setup — 4 steps</CardTitle>
+            <CardDescription>Use one setup path per terminal. Start with the cloud push method for hosted deployments.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['1', 'Select branch', 'Confirm the branch scope above before making changes.'],
+              ['2', 'Choose connection', 'Cloud terminals use ADMS; local networks use LAN; database exports use SQL or file import.'],
+              ['3', 'Authorize & test', 'Register the exact terminal serial number, then test the connection before syncing.'],
+              ['4', 'Pull & verify', 'Run a date-limited pull and confirm mapped staff and punch times in Live Logs.'],
+            ].map(([step, title, description]) => (
+              <div key={step} className="rounded-xl border border-cyan-100 bg-white p-3">
+                <div className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-cyan-700 text-xs text-white">{step}</span>
+                  {title}
+                </div>
+                <p className="text-xs leading-relaxed text-slate-600">{description}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       {/* ─── TOP COMMAND HEADER ───────────────────────────────── */}
       <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-6 md:p-8 text-white shadow-xl border border-slate-700/60 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
@@ -1311,10 +1443,12 @@ if __name__ == "__main__":
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-slate-700 uppercase">Password</Label>
+                  <Label className="text-xs font-bold text-slate-700 uppercase">
+                    Password {sqlPasswordConfigured && <span className="text-emerald-700">(saved; blank keeps current)</span>}
+                  </Label>
                   <Input
                     type="password"
-                    placeholder="••••••••"
+                    placeholder={sqlPasswordConfigured ? 'Saved securely; enter only to replace' : 'Enter SQL password'}
                     value={sqlPassword}
                     onChange={(e) => setSqlPassword(e.target.value)}
                     className="h-9 mt-1 font-mono text-xs bg-slate-50 focus:bg-white"
@@ -1563,7 +1697,7 @@ if __name__ == "__main__":
                       disabled={isGeneratingKey}
                       className="text-[10px] font-bold text-cyan-700 hover:underline"
                     >
-                      {isGeneratingKey ? 'Generating...' : 'Rotate Key'}
+                      {isGeneratingKey ? 'Generating...' : apiKeyConfigured ? 'Rotate Key' : 'Generate Key'}
                     </button>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1571,7 +1705,7 @@ if __name__ == "__main__":
                       <Input
                         readOnly
                         type={showApiKey ? 'text' : 'password'}
-                        value={apiKey || 'Generating key...'}
+                        value={apiKey || (apiKeyConfigured ? 'Saved securely. Rotate to reveal a new key.' : 'No API key created yet.')}
                         className="h-9 font-mono text-xs bg-slate-50 pr-9"
                       />
                       <button
@@ -1579,7 +1713,7 @@ if __name__ == "__main__":
                         onClick={() => setShowApiKey(!showApiKey)}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                       >
-                        {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        {apiKey ? (showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />) : <ShieldCheck className="h-4 w-4" />}
                       </button>
                     </div>
                     <Button

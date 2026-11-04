@@ -19,6 +19,7 @@ export type RawBiometricPunch = {
   employeeCode?: string;
   staffName?: string;
   employeeId?: string;
+  branchId?: string;
   direction?: string;
   logDate: string; // YYYY-MM-DD
   logTime: string; // HH:mm:ss

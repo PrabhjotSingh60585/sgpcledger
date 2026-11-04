@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useData } from '@/context/data-context';
 import {
   Server,
   Cpu,
@@ -73,6 +74,11 @@ export default function BiometricAdmsManager({
   onAttendanceUpdated,
 }: BiometricAdmsManagerProps) {
   const { toast } = useToast();
+  const { currentUser } = useData();
+  const getToken = async () => {
+    if (!currentUser) throw new Error('Sign in again to manage biometric setup.');
+    return currentUser.getIdToken();
+  };
 
   const [devices, setDevices] = React.useState<BiometricDevice[]>([]);
   const [commands, setCommands] = React.useState<BiometricCommand[]>([]);
@@ -111,8 +117,8 @@ export default function BiometricAdmsManager({
     setIsLoading(true);
     try {
       const [devRes, cmdRes] = await Promise.all([
-        getBiometricDevicesAction(branchId),
-        getBiometricCommandsAction(branchId),
+        getBiometricDevicesAction(branchId, await getToken()),
+        getBiometricCommandsAction(branchId, undefined, await getToken()),
       ]);
       if (devRes.success && devRes.devices) {
         setDevices(devRes.devices);
@@ -129,7 +135,7 @@ export default function BiometricAdmsManager({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [branchId, simSn]);
+  }, [branchId, simSn, currentUser]);
 
   React.useEffect(() => {
     loadData();
@@ -150,7 +156,7 @@ export default function BiometricAdmsManager({
         ipAddress: newIp.trim(),
         status: 'online',
         allowlisted: true,
-      });
+      }, await getToken());
 
       if (res.success) {
         toast({ title: 'Terminal Registered', description: `Device ${newSn.trim()} is now allowlisted for ADMS sync.` });
@@ -170,7 +176,7 @@ export default function BiometricAdmsManager({
   // Toggle allowlist
   const handleToggleAllowlist = async (deviceId: string, current: boolean) => {
     try {
-      const res = await toggleDeviceAllowlistAction(deviceId, !current);
+      const res = await toggleDeviceAllowlistAction(deviceId, !current, branchId, await getToken());
       if (res.success) {
         setDevices((prev) =>
           prev.map((d) => (d.id === deviceId ? { ...d, allowlisted: !current } : d))
@@ -190,7 +196,7 @@ export default function BiometricAdmsManager({
   // Trigger time sync
   const handleTimeSync = async (sn: string) => {
     try {
-      const res = await dispatchDeviceTimeSyncAction(sn, branchId);
+      const res = await dispatchDeviceTimeSyncAction(sn, branchId, await getToken());
       if (res.success) {
         toast({
           title: 'Time Sync Queued 🕒',
@@ -207,7 +213,7 @@ export default function BiometricAdmsManager({
   const handlePushAllStaff = async (sn: string) => {
     try {
       toast({ title: 'Queuing Staff Sync...', description: 'Generating DATA USER commands for staff...' });
-      const res = await pushAllBranchEmployeesToDeviceAction(branchId, sn);
+      const res = await pushAllBranchEmployeesToDeviceAction(branchId, sn, await getToken());
       if (res.success) {
         toast({
           title: 'Two-Way Staff Sync Active 👥',
@@ -223,7 +229,7 @@ export default function BiometricAdmsManager({
   // Reboot device
   const handleRebootDevice = async (sn: string) => {
     try {
-      const res = await dispatchDeviceSystemAction(sn, branchId, 'REBOOT');
+      const res = await dispatchDeviceSystemAction(sn, branchId, 'REBOOT', await getToken());
       if (res.success) {
         toast({ title: 'Reboot Queued 🔄', description: `Sent REBOOT command to terminal ${sn}.` });
         loadData();
@@ -237,7 +243,7 @@ export default function BiometricAdmsManager({
   const handleDeleteDevice = async (deviceId: string) => {
     if (!confirm('Are you sure you want to remove this device registration?')) return;
     try {
-      const res = await deleteBiometricDeviceAction(deviceId);
+      const res = await deleteBiometricDeviceAction(deviceId, branchId, await getToken());
       if (res.success) {
         toast({ title: 'Device Removed', description: 'Device registration cleared.' });
         loadData();
@@ -251,7 +257,7 @@ export default function BiometricAdmsManager({
   const handleSimulateHandshake = async () => {
     setIsSimulating(true);
     try {
-      const res = await simulateAdmsHandshakeAction(simSn);
+      const res = await simulateAdmsHandshakeAction(simSn, branchId, await getToken());
       setSimHandshakeResult(res);
       toast({ title: 'Handshake Successful 🟢', description: 'Terminal negotiated ADMS wire parameters.' });
     } catch (e: any) {
@@ -269,7 +275,7 @@ export default function BiometricAdmsManager({
         serialNumber: simSn,
         branchId,
         rawAttLogText: simPunchBody,
-      });
+      }, await getToken());
       setSimPunchResult(res);
       if (res.success) {
         toast({
@@ -311,7 +317,7 @@ export default function BiometricAdmsManager({
         employeeId: qrEmployeeId,
         punchType: qrPunchType,
         locationRemarks: 'QR Attendance Station',
-      });
+      }, await getToken());
       if (res.success) {
         toast({
           title: `Attendance Recorded (${qrPunchType}) 🟢`,

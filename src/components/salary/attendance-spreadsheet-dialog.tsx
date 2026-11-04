@@ -1107,7 +1107,12 @@ export function AttendanceSpreadsheetDialog({
     setIsBiometricSyncing(true);
     try {
       let punches: any[] = [];
-      const res = await fetch('/api/biometric/logs');
+      if (!currentUser) throw new Error('Sign in before syncing biometric logs.');
+      const branchId = branchRootId || currentUserProfile?.branchId || currentUser.uid;
+      const res = await fetch(`/api/biometric/logs?branchId=${encodeURIComponent(branchId)}`, {
+        headers: { Authorization: `Bearer ${await currentUser.getIdToken()}` },
+        cache: 'no-store',
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.logs)) {

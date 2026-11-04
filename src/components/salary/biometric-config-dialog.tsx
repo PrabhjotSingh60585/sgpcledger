@@ -15,8 +15,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Settings, Loader2 } from 'lucide-react';
+import { useData } from '@/context/data-context';
 
 export function BiometricConfigDialog() {
+  const { currentUser, currentBranchId, currentUserProfile } = useData();
   const [open, setOpen] = React.useState(false);
   const [ip, setIp] = React.useState('');
   const [port, setPort] = React.useState(4370);
@@ -24,28 +26,46 @@ export function BiometricConfigDialog() {
   const [isTesting, setIsTesting] = React.useState(false);
   const [testResults, setTestResults] = React.useState<any>(null);
   const { toast } = useToast();
+  const getRequestContext = async () => {
+    if (!currentUser) throw new Error('Sign in again to manage biometric setup.');
+    const branchId = currentBranchId || currentUserProfile?.branchId || '';
+    if (!branchId) throw new Error('Select a branch before managing biometric setup.');
+    return {
+      branchId,
+      headers: { Authorization: `Bearer ${await currentUser.getIdToken()}` },
+    };
+  };
 
   React.useEffect(() => {
     if (open) {
-      fetch('/api/biometric/config')
-        .then(res => res.json())
-        .then(json => {
+      void (async () => {
+        try {
+          const { branchId, headers } = await getRequestContext();
+          const response = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(branchId)}`, { headers });
+          if (!response.ok) throw new Error('Could not load biometric configuration.');
+          const json = await response.json();
           if (json.success && json.data) {
             setIp(json.data.ip || '');
             setPort(json.data.port || 4370);
+          } else if (!json.success) {
+            throw new Error(json.error || 'Could not load biometric configuration.');
           }
-        })
-        .catch(console.error);
+        } catch (error) {
+          console.error('Failed to load biometric configuration:', error);
+          toast({ title: 'Unable to load setup', description: error instanceof Error ? error.message : 'Biometric setup could not be loaded.', variant: 'destructive' });
+        }
+      })();
     }
-  }, [open]);
+  }, [open, currentUser, currentBranchId, currentUserProfile, toast]);
 
   const handleSave = async () => {
     setIsLoading(true);
     try {
+      const { branchId, headers } = await getRequestContext();
       const res = await fetch('/api/biometric/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ip, port })
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branchId, ip, port })
       });
       const json = await res.json();
       if (json.success) {
@@ -65,7 +85,8 @@ export function BiometricConfigDialog() {
     setIsTesting(true);
     setTestResults(null);
     try {
-      const res = await fetch('/api/biometric/test');
+      const { branchId, headers } = await getRequestContext();
+      const res = await fetch(`/api/biometric/test?branchId=${encodeURIComponent(branchId)}`, { headers });
       const json = await res.json();
       if (json.success) {
         setTestResults(json.data);

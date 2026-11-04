@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import type { BiometricRecord } from '@/lib/types';
 import type { RawBiometricPunch } from '@/lib/local-biometric-db';
 import { isOutPunch, normalizePunchDate, normalizePunchTime } from '@/lib/biometric-normalize';
+import { authorizeBiometricSetupRequest } from '@/lib/biometric-setup-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,9 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const raw = searchParams.get('raw') === 'true';
     const month = searchParams.get('month'); // YYYY-MM optional filter
-    const branchId = searchParams.get('branchId');
+    const authorization = await authorizeBiometricSetupRequest(req, searchParams.get('branchId'));
+    if (!authorization.authorized) return authorization.response;
+    const { branchId } = authorization;
 
     const combinedPunches: RawBiometricPunch[] = [];
     const punchIdSet = new Set<string>();
@@ -25,9 +28,7 @@ export async function GET(req: Request) {
         if (month) {
           // Primary: indexed monthKey partition written by every sync endpoint.
           let monthQuery: any = db.collection('attendance_logs');
-          if (branchId) {
-            monthQuery = monthQuery.where('branchId', '==', branchId);
-          }
+          monthQuery = monthQuery.where('branchId', '==', branchId);
           snapshot = await monthQuery.where('monthKey', '==', month).limit(10000).get();
 
           // Fallback: legacy rows predating the monthKey field would otherwise be
@@ -37,16 +38,12 @@ export async function GET(req: Request) {
               .collection('attendance_logs')
               .where('punchTime', '>=', `${month}-01`)
               .where('punchTime', '<', `${month}-32`);
-            if (branchId) {
-              rangeQuery = rangeQuery.where('branchId', '==', branchId);
-            }
+            rangeQuery = rangeQuery.where('branchId', '==', branchId);
             snapshot = await rangeQuery.limit(10000).get();
           }
         } else {
           let queryRef: any = db.collection('attendance_logs');
-          if (branchId) {
-            queryRef = queryRef.where('branchId', '==', branchId);
-          }
+          queryRef = queryRef.where('branchId', '==', branchId);
           snapshot = await queryRef.limit(10000).get();
         }
 
@@ -86,7 +83,7 @@ export async function GET(req: Request) {
       const { getLocalPunches } = require('@/lib/local-biometric-db');
       const localPunches: RawBiometricPunch[] = await getLocalPunches();
       for (const lp of localPunches) {
-        if (!punchIdSet.has(lp.id)) {
+        if ((lp as RawBiometricPunch & { branchId?: string }).branchId === branchId && !punchIdSet.has(lp.id)) {
           combinedPunches.push(lp);
           punchIdSet.add(lp.id);
         }
@@ -154,6 +151,6 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     console.error('Failed to get biometric logs:', error);
-    return NextResponse.json({ success: false, data: [], total: 0, error: error.message }, { status: 200 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

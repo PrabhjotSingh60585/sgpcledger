@@ -41,7 +41,7 @@ import {
 
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { checkAccountEligibilityForEmail } from '@/lib/account-eligibility';
-import { canManageUserProfile, getAdminRequestContext } from '@/lib/api-auth';
+import { canManageUserProfile, getAdminRequestContext, getRequestPrincipal } from '@/lib/api-auth';
 import type { UserProfile } from '@/lib/types';
 
 async function hashPasswordWithSaltServer(password: string, salt: string): Promise<string> {
@@ -4935,27 +4935,64 @@ function getSafeBiometricAdminDb() {
   }
 }
 
-export async function generateBiometricApiKeyAction(branchId: string, createdBy: string): Promise<{ success: boolean; key?: string; error?: string }> {
+async function requireBiometricActionBranch(token: string, requestedBranchId: string): Promise<string> {
+  const context = await getAdminRequestContext(new Request('https://localhost', {
+    headers: { authorization: `Bearer ${token}` },
+  }));
+  if (!context) throw new Error('You are not authorized to manage biometric setup.');
+
+  const requested = String(requestedBranchId || '').trim();
+  const assigned = String(context.profile.branchId || context.profile.branchCode || (context.isBranch ? context.uid : '')).trim();
+  if (context.isBranch) {
+    if (!assigned || (requested && requested !== assigned)) {
+      throw new Error('You can only manage biometric setup for your assigned branch.');
+    }
+    return assigned;
+  }
+  if (!requested || requested === 'ALL' || requested === 'central') {
+    throw new Error('Select a specific branch before managing biometric setup.');
+  }
+  return requested;
+}
+
+async function requireBiometricDeviceOwnership(serialNumber: string, branchId: string): Promise<void> {
+  const db = getSafeBiometricAdminDb();
+  if (!db) throw new Error('Biometric device storage is unavailable.');
+  const snapshot = await db.collection('biometric_devices').doc(serialNumber).get();
+  if (!snapshot.exists || snapshot.data()?.branchId !== branchId || snapshot.data()?.allowlisted !== true) {
+    throw new Error('Terminal is not authorized for this branch.');
+  }
+}
+
+export async function generateBiometricApiKeyAction(branchId: string, createdBy: string, token: string): Promise<{ success: boolean; key?: string; error?: string }> {
   try {
-    if (!branchId) return { success: false, error: 'Branch ID is required' };
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const newKey = crypto.randomBytes(16).toString('hex'); // 32 chars
     const db = getSafeBiometricAdminDb();
-    if (db) {
-      try {
-        const docRef = db.collection('api_keys').doc();
-        await docRef.set({
-          id: docRef.id,
-          key: newKey,
-          branchId,
-          status: 'active',
-          createdAt: new Date().toISOString(),
-          createdBy: createdBy || 'branch_user',
-          lastUsedAt: null
-        });
-      } catch (dbErr: any) {
-        console.warn('generateBiometricApiKeyAction DB notice:', dbErr?.message);
-      }
-    }
+    if (!db) throw new Error('Biometric key storage is unavailable.');
+    const now = new Date().toISOString();
+    const activeKeys = await db.collection('api_keys')
+      .where('branchId', '==', authorizedBranchId)
+      .where('status', '==', 'active')
+      .get();
+    const batch = db.batch();
+    activeKeys.docs.forEach((doc: any) => batch.update(doc.ref, { status: 'revoked', revokedAt: now }));
+    const docRef = db.collection('api_keys').doc();
+    batch.set(docRef, {
+      id: docRef.id,
+      key: newKey,
+      branchId: authorizedBranchId,
+      status: 'active',
+      createdAt: now,
+      createdBy: createdBy || 'branch_user',
+      lastUsedAt: null,
+    });
+    batch.set(db.collection('system_settings').doc(`biometric_config_${authorizedBranchId}`), {
+      apiKey: newKey,
+      branchId: authorizedBranchId,
+      updatedAt: now,
+    }, { merge: true });
+    await batch.commit();
 
     return { success: true, key: newKey };
   } catch (error: any) {
@@ -4963,49 +5000,49 @@ export async function generateBiometricApiKeyAction(branchId: string, createdBy:
   }
 }
 
-export async function revokeBiometricApiKeyAction(keyId: string): Promise<{ success: boolean; error?: string }> {
+export async function revokeBiometricApiKeyAction(keyId: string, branchId: string, token: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const db = getSafeBiometricAdminDb();
-    if (db) {
-      await db.collection('api_keys').doc(keyId).update({
-        status: 'revoked',
-        revokedAt: new Date().toISOString()
-      });
+    if (!db) throw new Error('Biometric key storage is unavailable.');
+    const keyRef = db.collection('api_keys').doc(keyId);
+    const keySnapshot = await keyRef.get();
+    if (!keySnapshot.exists || keySnapshot.data()?.branchId !== authorizedBranchId) {
+      throw new Error('Biometric key is not in the authorized branch.');
     }
+    await keyRef.update({ status: 'revoked', revokedAt: new Date().toISOString() });
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error?.message };
   }
 }
 
-export async function getBiometricApiKeysAction(branchId: string): Promise<{ success: boolean; keys?: any[]; error?: string }> {
+export async function getBiometricApiKeysAction(branchId: string, token: string): Promise<{ success: boolean; keys?: any[]; error?: string }> {
   try {
-    if (!branchId) return { success: true, keys: [] };
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const db = getSafeBiometricAdminDb();
-    if (!db) return { success: true, keys: [] };
+    if (!db) throw new Error('Biometric key storage is unavailable.');
     let snapshot;
     try {
       snapshot = await db.collection('api_keys')
-        .where('branchId', '==', branchId)
+        .where('branchId', '==', authorizedBranchId)
         .orderBy('createdAt', 'desc')
         .get();
     } catch (_) {
       // Fallback without orderBy in case composite index is missing
       snapshot = await db.collection('api_keys')
-        .where('branchId', '==', branchId)
+        .where('branchId', '==', authorizedBranchId)
         .get();
     }
       
     const keys = snapshot.docs.map(doc => {
       const data = doc.data();
-      const rawKey = data.key || '';
+      const rawKey = String(data.key || '');
       return {
         id: doc.id,
-        key: rawKey,
-        rawKey,
-        maskedKey: rawKey.length > 8 ? rawKey.substring(0, 8) + '************************' : rawKey,
+        keyPreview: rawKey ? `${rawKey.slice(0, 4)}••••` : '',
         name: data.name || 'Biometric Default Key',
-        branchId: data.branchId || branchId,
+        branchId: data.branchId || authorizedBranchId,
         status: data.status || 'active',
         createdAt: data.createdAt || new Date().toISOString(),
         createdBy: data.createdBy || '',
@@ -5026,38 +5063,37 @@ export async function getBiometricApiKeysAction(branchId: string): Promise<{ suc
 export async function saveBiometricDataAction(
   branchId: string,
   userId: string,
-  data: any[]
+  data: any[],
+  token: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const db = getAdminDb();
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
+    const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Firebase Admin DB unavailable');
-    if (!branchId) throw new Error('Branch ID is required');
 
     // Clean undefined values to prevent Firestore serialization errors
     const cleanData = JSON.parse(JSON.stringify(data || []));
 
     // Fetch existing records to merge so multi-month and previous days are preserved
     let finalData = cleanData;
-    try {
-      const docSnap = await db.collection('biometricData').doc(branchId).get();
-      if (docSnap.exists) {
-        const existing = docSnap.data()?.data;
-        if (Array.isArray(existing) && existing.length > 0) {
-          const map = new Map<string, any>();
-          existing.forEach((r: any) => {
-            if (r.employeeId && r.date) map.set(`${String(r.employeeId).trim()}_${r.date}`, r);
-          });
-          cleanData.forEach((r: any) => {
-            if (r.employeeId && r.date) map.set(`${String(r.employeeId).trim()}_${r.date}`, r);
-          });
-          finalData = Array.from(map.values());
-        }
+    const docSnap = await db.collection('biometricData').doc(authorizedBranchId).get();
+    if (docSnap.exists) {
+      const existing = docSnap.data()?.data;
+      if (Array.isArray(existing) && existing.length > 0) {
+        const map = new Map<string, any>();
+        existing.forEach((r: any) => {
+          if (r.employeeId && r.date) map.set(`${String(r.employeeId).trim()}_${r.date}`, r);
+        });
+        cleanData.forEach((r: any) => {
+          if (r.employeeId && r.date) map.set(`${String(r.employeeId).trim()}_${r.date}`, r);
+        });
+        finalData = Array.from(map.values());
       }
-    } catch (_) {}
+    }
 
-    await db.collection('biometricData').doc(branchId).set({
-      userId: userId || 'system',
-      branchId,
+    await db.collection('biometricData').doc(authorizedBranchId).set({
+      userId: userId || 'branch_user',
+      branchId: authorizedBranchId,
       data: finalData,
       updatedAt: new Date().toISOString(),
     }, { merge: true });
@@ -5070,14 +5106,15 @@ export async function saveBiometricDataAction(
 }
 
 export async function clearBiometricDataAction(
-  branchId: string
+  branchId: string,
+  token: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const db = getAdminDb();
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
+    const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Firebase Admin DB unavailable');
-    if (!branchId) throw new Error('Branch ID is required');
 
-    await db.collection('biometricData').doc(branchId).delete();
+    await db.collection('biometricData').doc(authorizedBranchId).delete();
     return { success: true };
   } catch (error: any) {
     console.error('clearBiometricDataAction error:', error);
@@ -5174,16 +5211,15 @@ import type { BiometricDevice, BiometricCommand, AttendanceLog } from '@/lib/typ
 import { autoProcessAttendance } from '@/lib/attendance-auto-process';
 
 export async function getBiometricDevicesAction(
-  branchId: string
+  branchId: string,
+  token: string
 ): Promise<{ success: boolean; devices?: BiometricDevice[]; error?: string }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const db = getSafeBiometricAdminDb();
-    if (!db) return { success: true, devices: [] };
+    if (!db) throw new Error('Biometric device storage is unavailable.');
 
-    let queryRef: any = db.collection('biometric_devices');
-    if (branchId) {
-      queryRef = queryRef.where('branchId', '==', branchId);
-    }
+    const queryRef = db.collection('biometric_devices').where('branchId', '==', authorizedBranchId);
 
     const snap = await queryRef.get();
     const devices: BiometricDevice[] = [];
@@ -5194,7 +5230,7 @@ export async function getBiometricDevicesAction(
         id: doc.id,
         serialNumber: data.serialNumber || doc.id,
         name: data.name || `Device ${doc.id}`,
-        branchId: data.branchId || branchId,
+        branchId: data.branchId || authorizedBranchId,
         model: data.model || 'ZKTeco 315F+ / eSSL',
         ipAddress: data.ipAddress || '',
         status: data.status || 'online',
@@ -5214,9 +5250,11 @@ export async function getBiometricDevicesAction(
 }
 
 export async function saveBiometricDeviceAction(
-  device: Partial<BiometricDevice> & { serialNumber: string; branchId: string }
+  device: Partial<BiometricDevice> & { serialNumber: string; branchId: string },
+  token: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, device.branchId);
     const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Database unavailable');
     const sn = String(device.serialNumber || '').trim();
@@ -5224,14 +5262,22 @@ export async function saveBiometricDeviceAction(
 
     const docRef = db.collection('biometric_devices').doc(sn);
     const existing = await docRef.get();
+    const existingData = existing.data();
+    const claimablePendingDevice = existing.exists &&
+      !existingData?.branchId &&
+      existingData?.allowlisted === false &&
+      existingData?.status === 'pending_authorization';
+    if (existing.exists && existingData?.branchId !== authorizedBranchId && !claimablePendingDevice) {
+      throw new Error('This terminal is already registered to another branch.');
+    }
 
     const payload: Partial<BiometricDevice> = {
       serialNumber: sn,
       name: device.name || `ZKTeco ${sn}`,
-      branchId: device.branchId,
+      branchId: authorizedBranchId,
       model: device.model || 'ZKTeco 315F+ / eSSL',
       ipAddress: device.ipAddress || '',
-      status: device.status || 'online',
+      status: device.allowlisted === false ? 'pending_authorization' : (device.status || 'online'),
       allowlisted: device.allowlisted !== false,
       updatedAt: new Date().toISOString(),
     };
@@ -5251,12 +5297,20 @@ export async function saveBiometricDeviceAction(
 
 export async function toggleDeviceAllowlistAction(
   deviceId: string,
-  allowlisted: boolean
+  allowlisted: boolean,
+  branchId: string,
+  token: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Database unavailable');
-    await db.collection('biometric_devices').doc(deviceId).update({
+    const deviceRef = db.collection('biometric_devices').doc(deviceId);
+    const device = await deviceRef.get();
+    if (!device.exists || device.data()?.branchId !== authorizedBranchId) {
+      throw new Error('Terminal is not in the authorized branch.');
+    }
+    await deviceRef.update({
       allowlisted,
       updatedAt: new Date().toISOString(),
     });
@@ -5267,12 +5321,20 @@ export async function toggleDeviceAllowlistAction(
 }
 
 export async function deleteBiometricDeviceAction(
-  deviceId: string
+  deviceId: string,
+  branchId: string,
+  token: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Database unavailable');
-    await db.collection('biometric_devices').doc(deviceId).delete();
+    const deviceRef = db.collection('biometric_devices').doc(deviceId);
+    const device = await deviceRef.get();
+    if (!device.exists || device.data()?.branchId !== authorizedBranchId) {
+      throw new Error('Terminal is not in the authorized branch.');
+    }
+    await deviceRef.delete();
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error?.message };
@@ -5281,16 +5343,15 @@ export async function deleteBiometricDeviceAction(
 
 export async function getBiometricCommandsAction(
   branchId: string,
-  serialNumber?: string
+  serialNumber: string | undefined,
+  token: string
 ): Promise<{ success: boolean; commands?: BiometricCommand[]; error?: string }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
     const db = getSafeBiometricAdminDb();
-    if (!db) return { success: true, commands: [] };
+    if (!db) throw new Error('Biometric command storage is unavailable.');
 
-    let q: any = db.collection('biometric_commands');
-    if (branchId) {
-      q = q.where('branchId', '==', branchId);
-    }
+    let q: any = db.collection('biometric_commands').where('branchId', '==', authorizedBranchId);
     if (serialNumber) {
       q = q.where('serialNumber', '==', serialNumber);
     }
@@ -5324,17 +5385,31 @@ export async function getBiometricCommandsAction(
 
 export async function dispatchDeviceTimeSyncAction(
   serialNumber: string,
-  branchId: string
+  branchId: string,
+  token: string
 ): Promise<{ success: boolean; commandId?: string; error?: string }> {
-  return queueTimeSyncCommand({ serialNumber, branchId });
+  try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
+    await requireBiometricDeviceOwnership(serialNumber, authorizedBranchId);
+    return queueTimeSyncCommand({ serialNumber, branchId: authorizedBranchId });
+  } catch (error: any) {
+    return { success: false, error: error?.message || 'Could not queue terminal time sync.' };
+  }
 }
 
 export async function dispatchDeviceSystemAction(
   serialNumber: string,
   branchId: string,
-  action: 'CHECK' | 'INFO' | 'REBOOT' | 'CLEAR_LOG'
+  action: 'CHECK' | 'INFO' | 'REBOOT' | 'CLEAR_LOG',
+  token: string
 ): Promise<{ success: boolean; commandId?: string; error?: string }> {
-  return queueDeviceSystemCommand({ serialNumber, branchId, action });
+  try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
+    await requireBiometricDeviceOwnership(serialNumber, authorizedBranchId);
+    return queueDeviceSystemCommand({ serialNumber, branchId: authorizedBranchId, action });
+  } catch (error: any) {
+    return { success: false, error: error?.message || 'Could not queue terminal command.' };
+  }
 }
 
 export async function pushEmployeeToDeviceAction(params: {
@@ -5343,19 +5418,28 @@ export async function pushEmployeeToDeviceAction(params: {
   biometricId: string;
   name: string;
   card?: string;
-}): Promise<{ success: boolean; commandId?: string; error?: string }> {
-  return queueEmployeePushCommand(params);
+}, token: string): Promise<{ success: boolean; commandId?: string; error?: string }> {
+  try {
+    const branchId = await requireBiometricActionBranch(token, params.branchId);
+    await requireBiometricDeviceOwnership(params.serialNumber, branchId);
+    return queueEmployeePushCommand({ ...params, branchId });
+  } catch (error: any) {
+    return { success: false, error: error?.message || 'Could not queue employee sync.' };
+  }
 }
 
 export async function pushAllBranchEmployeesToDeviceAction(
   branchId: string,
-  serialNumber: string
+  serialNumber: string,
+  token: string
 ): Promise<{ success: boolean; queuedCount: number; error?: string }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
+    await requireBiometricDeviceOwnership(serialNumber, authorizedBranchId);
     const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Database unavailable');
 
-    const empSnap = await db.collection('employees').where('branchId', '==', branchId).get();
+    const empSnap = await db.collection('employees').where('branchId', '==', authorizedBranchId).get();
     let queued = 0;
 
     for (const doc of empSnap.docs) {
@@ -5364,7 +5448,7 @@ export async function pushAllBranchEmployeesToDeviceAction(
       if (bioId) {
         await queueEmployeePushCommand({
           serialNumber,
-          branchId,
+          branchId: authorizedBranchId,
           biometricId: String(bioId),
           name: emp.name || 'Staff Member',
           card: emp.cardNo || '',
@@ -5382,17 +5466,18 @@ export async function pushAllBranchEmployeesToDeviceAction(
 /**
  * API Playground Simulator Action: tests handshake response without physical hardware.
  */
-export async function simulateAdmsHandshakeAction(serialNumber: string): Promise<{
+export async function simulateAdmsHandshakeAction(serialNumber: string, branchId: string, token: string): Promise<{
   success: boolean;
   requestUrl: string;
   responseBody: string;
   deviceRegistered: boolean;
 }> {
   const sn = String(serialNumber || 'ZKT315F_SIMULATOR').trim();
-  const resolution = await resolveOrRegisterDevice(sn, {
-    clientIp: '127.0.0.1 (Simulator)',
-    model: 'ZKTeco 315F+ (Simulated)',
-  });
+  const authorizedBranchId = await requireBiometricActionBranch(token, branchId);
+  await requireBiometricDeviceOwnership(sn, authorizedBranchId);
+  const db = getSafeBiometricAdminDb();
+  if (!db) throw new Error('Biometric device storage is unavailable.');
+  const device = await db.collection('biometric_devices').doc(sn).get();
 
   const responseBody = buildAdmsHandshakeResponse({
     serialNumber: sn,
@@ -5402,10 +5487,10 @@ export async function simulateAdmsHandshakeAction(serialNumber: string): Promise
   });
 
   return {
-    success: resolution.isAllowed,
+    success: device.exists,
     requestUrl: `/iclock/cdata?SN=${sn}&options=all&Language=83&PushVersion=3.1.1`,
     responseBody,
-    deviceRegistered: !!resolution.device,
+    deviceRegistered: device.exists,
   };
 }
 
@@ -5416,7 +5501,7 @@ export async function simulateAdmsPunchAction(params: {
   serialNumber: string;
   branchId: string;
   rawAttLogText: string;
-}): Promise<{
+}, token: string): Promise<{
   success: boolean;
   parsedPunches: number;
   saved: number;
@@ -5425,16 +5510,15 @@ export async function simulateAdmsPunchAction(params: {
   error?: string;
 }> {
   try {
+    const authorizedBranchId = await requireBiometricActionBranch(token, params.branchId);
     const sn = String(params.serialNumber || 'ZKT315F_SIMULATOR').trim();
-    const resolution = await resolveOrRegisterDevice(sn, {
-      clientIp: '127.0.0.1 (Simulator)',
-    });
+    await requireBiometricDeviceOwnership(sn, authorizedBranchId);
 
     const parsed = parseAdmsAttLog(params.rawAttLogText);
     const result = await ingestAdmsPunches(
       sn,
       parsed,
-      params.branchId || resolution.branchId,
+      authorizedBranchId,
       '127.0.0.1 (Simulator)'
     );
 
@@ -5465,14 +5549,29 @@ export async function recordQrAttendanceAction(params: {
   employeeId: string;
   punchType?: 'In' | 'Out';
   locationRemarks?: string;
-}): Promise<{ success: boolean; punchTime?: string; error?: string }> {
+}, token: string): Promise<{ success: boolean; punchTime?: string; error?: string }> {
   try {
+    const principal = await getRequestPrincipal(new Request('https://localhost', {
+      headers: { authorization: `Bearer ${token}` },
+    }));
+    if (!principal) throw new Error('Sign in with your linked staff account to record a kiosk punch.');
+    const authorizedBranchId = String(principal.branchId || principal.profile.branchId || '');
+    if (!authorizedBranchId || authorizedBranchId !== params.branchId) {
+      throw new Error('You can only record attendance for your assigned branch.');
+    }
     const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Database unavailable');
 
     const empDoc = await db.collection('employees').doc(params.employeeId).get();
     if (!empDoc.exists) throw new Error('Employee record not found');
     const empData = empDoc.data() || {};
+    if (empData.branchId !== authorizedBranchId) {
+      throw new Error('Employee is not in the authorized branch.');
+    }
+    const linkedUserIds = [empData.userId, empData.userUid, empData.uid, empData.linkedUserId].filter(Boolean);
+    if (!linkedUserIds.includes(principal.uid) && principal.profile.employeeId !== params.employeeId) {
+      throw new Error('Your account is not linked to this employee record.');
+    }
 
     const now = new Date();
     // Offset for IST (UTC+5:30)
@@ -5483,12 +5582,12 @@ export async function recordQrAttendanceAction(params: {
     const monthKey = logDate.substring(0, 7);
 
     const bId = empData.biometricId || empData.employeeId || params.employeeId;
-    const rawHashKey = `${params.branchId}_${bId}_${logDate}_${logTime}`;
+    const rawHashKey = `${authorizedBranchId}_${bId}_${logDate}_${logTime}`;
     const hashId = crypto.createHash('sha256').update(rawHashKey).digest('hex');
 
     const punchDoc: AttendanceLog = {
       id: hashId,
-      branchId: params.branchId,
+      branchId: authorizedBranchId,
       employeeId: params.employeeId,
       employeeName: empData.name || 'Staff Member',
       biometricId: String(bId),
@@ -5518,4 +5617,3 @@ export async function recordQrAttendanceAction(params: {
     return { success: false, error: error?.message };
   }
 }
-

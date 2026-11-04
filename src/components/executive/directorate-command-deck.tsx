@@ -72,9 +72,15 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 interface DirectorateCommandDeckProps {
   portalRole?: 'secretary_education' | 'assistant_director' | 'head_office' | 'superadmin';
+  initialDeckTab?: 'matrix' | 'queries' | 'notices';
+  taskMode?: boolean;
 }
 
-export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: DirectorateCommandDeckProps) {
+export function DirectorateCommandDeck({
+  portalRole = 'secretary_education',
+  initialDeckTab = 'matrix',
+  taskMode = false,
+}: DirectorateCommandDeckProps) {
   const { toast } = useToast();
   const db = useFirestore();
   const { isPunjabi } = useLanguage();
@@ -100,7 +106,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
   } = useData();
 
   // Active sub-view within command deck
-  const [activeDeckTab, setActiveDeckTab] = useState<'matrix' | 'queries' | 'notices'>('matrix');
+  const [activeDeckTab, setActiveDeckTab] = useState<'matrix' | 'queries' | 'notices'>(initialDeckTab);
 
   // Filter states
   const [searchBranchQuery, setSearchBranchQuery] = useState('');
@@ -154,6 +160,10 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
   const [queryDeadlineDays, setQueryDeadlineDays] = useState<number>(3);
   const [queryPriority, setQueryPriority] = useState<DirectorateQuery['priority']>('Urgent');
   const [isSubmittingQuery, setIsSubmittingQuery] = useState(false);
+
+  useEffect(() => {
+    setActiveDeckTab(initialDeckTab);
+  }, [initialDeckTab]);
 
   // Notice Modal State
   const [serveNoticeModal, setServeNoticeModal] = useState<{
@@ -326,7 +336,13 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
     setIsSubmittingQuery(true);
     try {
       const deadline = new Date();
-      deadline.setDate(deadline.getDate() + queryDeadlineDays);
+      let daysRemaining = queryDeadlineDays;
+      while (daysRemaining > 0) {
+        deadline.setDate(deadline.getDate() + 1);
+        if (queryDeadlineDays !== 3 || (deadline.getDay() !== 0 && deadline.getDay() !== 6)) {
+          daysRemaining -= 1;
+        }
+      }
 
       await submitDirectorateQuery(db, {
         branchId: raiseQueryModal.branchId,
@@ -572,7 +588,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
             </TabsTrigger>
             <TabsTrigger value="queries" className="gap-2 text-xs font-bold rounded-lg py-2">
               <AlertTriangle className="h-4 w-4 text-amber-500" />
-              {isPunjabi ? 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਡਿਟ ਸਵਾਲ' : 'Inquiries & Queries'} ({queriesList.filter((q) => q.status === 'Pending Reply').length})
+              {taskMode ? 'Branch Tasks & Deadlines' : isPunjabi ? 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਡਿਟ ਸਵਾਲ' : 'Inquiries & Queries'} ({queriesList.filter((q) => q.status === 'Pending Reply').length})
             </TabsTrigger>
             <TabsTrigger value="notices" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Send className="h-4 w-4 text-rose-500" />
@@ -775,12 +791,14 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
                 <div>
                   <CardTitle className="text-base font-black uppercase tracking-tight flex items-center gap-2">
                     <AlertTriangle className="h-5 w-5 text-amber-600" />
-                    {isPunjabi ? 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਡਿਟ ਇਤਰਾਜ਼ ਅਤੇ ਸਵਾਲ ਰਜਿਸਟਰ' : 'Directorate Audit Inquiries & Clarifications Ledger'}
+                    {taskMode ? 'Branch Task Assignment & Deadline Tracker' : isPunjabi ? 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਡਿਟ ਇਤਰਾਜ਼ ਅਤੇ ਸਵਾਲ ਰਜਿਸਟਰ' : 'Directorate Audit Inquiries & Clarifications Ledger'}
                   </CardTitle>
                   <CardDescription className="text-xs">
                     {isPunjabi
                       ? 'ਸ਼ਾਖਾਵਾਂ ਤੋਂ ਮੰਗੇ ਗਏ ਵਿੱਤੀ ਤੇ ਅਕਾਦਮਿਕ ਸਪੱਸ਼ਟੀਕਰਨ, ਸਮਾਂ-ਸੀਮਾ ਅਤੇ ਜਵਾਬਾਂ ਦਾ ਲਾਈਵ ਟਰੈਕਰ।'
-                      : 'Formal audit questions and discrepancy inquiries issued by the Directorate with mandatory compliance deadlines.'}
+                      : taskMode
+                        ? 'Assign an official action to any school branch, set a due date, and monitor the branch response in real time.'
+                        : 'Formal audit questions and discrepancy inquiries issued by the Directorate with mandatory compliance deadlines.'}
                   </CardDescription>
                 </div>
                 <Button
@@ -795,7 +813,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
                   className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl h-8 gap-1.5"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  {isPunjabi ? 'ਨਵਾਂ ਸਵਾਲ ਦਰਜ ਕਰੋ' : 'Raise New Query'}
+                  {taskMode ? 'Create Branch Task' : isPunjabi ? 'ਨਵਾਂ ਸਵਾਲ ਦਰਜ ਕਰੋ' : 'Raise New Query'}
                 </Button>
               </div>
             </CardHeader>
@@ -1046,12 +1064,14 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
           <DialogHeader>
             <DialogTitle className="text-base font-black flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-600" />
-              {isPunjabi ? 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਡਿਟ ਇਤਰਾਜ਼ / ਸਵਾਲ ਦਾਇਰ ਕਰੋ' : 'Raise Directorate Clarification & Inquiry'}
+              {taskMode ? 'Create Branch Task & Set Deadline' : isPunjabi ? 'ਡਾਇਰੈਕਟੋਰੇਟ ਆਡਿਟ ਇਤਰਾਜ਼ / ਸਵਾਲ ਦਾਇਰ ਕਰੋ' : 'Raise Directorate Clarification & Inquiry'}
             </DialogTitle>
             <DialogDescription className="text-xs">
               {isPunjabi
                 ? 'ਚੁਣੀ ਗਈ ਸ਼ਾਖਾ ਤੋਂ ਕਿਸੇ ਵੀ ਵਿੱਤੀ ਖਰਚੇ, ਤਨਖਾਹ, ਫੀਸ ਜਾਂ ਅਕਾਦਮਿਕ ਅੰਕੜੇ ਬਾਰੇ ਲਿਖਤੀ ਸਪੱਸ਼ਟੀਕਰਨ ਮੰਗੋ।'
-                : 'Demand an official written explanation and source vouchers from the branch administration.'}
+                : taskMode
+                  ? 'Issue a clear action for the selected branch. The system records the responsible branch, priority, and deadline.'
+                  : 'Demand an official written explanation and source vouchers from the branch administration.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -1147,7 +1167,7 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
               disabled={isSubmittingQuery}
               className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl gap-2"
             >
-              {isSubmittingQuery ? 'Dispatching...' : 'Dispatch Official Query'}
+              {isSubmittingQuery ? 'Dispatching...' : taskMode ? 'Assign Task to Branch' : 'Dispatch Official Query'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -59,8 +59,8 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error('[ADMS getrequest Error]:', err);
-    return new Response('OK\n', {
-      status: 200,
+    return new Response(`ERROR: ${err.message || 'Command polling failed'}\n`, {
+      status: 503,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }

@@ -544,7 +544,7 @@ export default function DetailedAttendanceReport({
     activeTabYear,
     latestParseResult,
 }: DetailedAttendanceReportProps = {}) {
-    const { employees, salaries, currentUserRole, employeeGroups, getGroupName, currentUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, saveBiometricAttendance, saveBiometricData } = useData();
+    const { employees, salaries, currentUser, currentUserRole, employeeGroups, getGroupName, currentUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, saveBiometricAttendance, saveBiometricData } = useData();
     const { toast } = useToast();
     const router = useRouter();
     const today = new Date();
@@ -618,7 +618,12 @@ export default function DetailedAttendanceReport({
         setIsSyncing(true);
         try {
             const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
-            const res = await fetch(`/api/biometric/sql-webhook?branchId=${branchParam}&limit=2000`);
+            if (!currentUser || !branchParam) throw new Error('Sign in and select a branch before syncing biometric punches.');
+            const token = await currentUser.getIdToken();
+            const res = await fetch(`/api/biometric/sql-webhook?branchId=${encodeURIComponent(branchParam)}&limit=2000`, {
+                headers: { Authorization: `Bearer ${token}` },
+                cache: 'no-store',
+            });
             if (res.ok) {
                 const data = await res.json();
                 const list = data.dataTable || data.records || data.punches || [];
@@ -630,20 +635,15 @@ export default function DetailedAttendanceReport({
                     });
                 }
             } else {
-                const fallbackRes = await fetch(`/api/biometric/sync?branchId=${branchParam}&limit=2000`);
-                if (fallbackRes.ok) {
-                    const fallbackData = await fallbackRes.json();
-                    if (Array.isArray(fallbackData.records) && fallbackData.records.length > 0) {
-                        setLivePunches(fallbackData.records);
-                    }
-                }
+                const result = await res.json().catch(() => null);
+                throw new Error(result?.error || 'Could not load biometric punches.');
             }
         } catch (e) {
-            console.warn("Could not sync live punches:", e);
+            console.error('Could not sync live punches:', e);
         } finally {
             setIsSyncing(false);
         }
-    }, [selectedUserIdForAdmin, currentUserProfile, toast]);
+    }, [selectedUserIdForAdmin, currentUserProfile, currentUser, toast]);
 
     React.useEffect(() => {
         syncLivePunches();

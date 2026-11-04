@@ -1,4 +1,4 @@
-import { acknowledgeAdmsCommand } from '@/lib/biometric-adms';
+import { acknowledgeAdmsCommand, resolveOrRegisterDevice } from '@/lib/biometric-adms';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +22,21 @@ export async function POST(req: Request) {
       ''
     ).trim();
 
+    if (!sn) {
+      return new Response('ERROR: Missing Device Serial Number (SN)\n', {
+        status: 400,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
+    const resolution = await resolveOrRegisterDevice(sn);
+    if (!resolution.isAllowed) {
+      return new Response('ERROR: Device Not Authorized\n', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
     const rawBody = await req.text();
     const result = await acknowledgeAdmsCommand(sn, rawBody);
 
@@ -35,8 +50,8 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     console.error('[ADMS devicecmd POST Error]:', err);
-    return new Response('OK\n', {
-      status: 200,
+    return new Response(`ERROR: ${err.message || 'Command acknowledgement failed'}\n`, {
+      status: 503,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }

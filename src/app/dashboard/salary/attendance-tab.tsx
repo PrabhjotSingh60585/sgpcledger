@@ -70,8 +70,6 @@ import DetailedAttendanceReport from './detailed-attendance-report';
 import {
   fetchBiometricLogsAction,
   syncGoogleCalendarHolidaysAction,
-  generateBiometricApiKeyAction,
-  getBiometricApiKeysAction,
 } from '@/app/actions';
 import { Calendar as DayPickerCalendar } from '@/components/ui/calendar';
 import HolidayManagerDialog from '@/components/salary/holiday-manager-dialog';
@@ -104,10 +102,20 @@ import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
-import BiometricAdmsManager from '@/components/salary/biometric-adms-manager';
 import { UnifiedBiometricSetupHub } from '@/components/salary/unified-biometric-setup-hub';
 import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings-panel';
 import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
+
+async function getBiometricAuthHeaders(
+  user: { getIdToken: () => Promise<string> } | null,
+  includeJson = false
+): Promise<Record<string, string>> {
+  if (!user) throw new Error('Sign in again to view or manage biometric data.');
+  return {
+    ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
+    Authorization: `Bearer ${await user.getIdToken()}`,
+  };
+}
 
 function AttendanceSideRibbon({
   totalItems,
@@ -689,7 +697,10 @@ function BiometricUploadCard() {
     // 2. Fetch from /api/biometric/config and Firestore
     const loadPolicy = async () => {
       try {
-        const res = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(currentBranchId)}`);
+        const res = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(currentBranchId)}`, {
+          headers: await getBiometricAuthHeaders(currentUser),
+          cache: 'no-store',
+        });
         const contentType = res.headers.get('content-type') || '';
         if (res.ok && contentType.includes('application/json')) {
           const json = await res.json();
@@ -758,14 +769,16 @@ function BiometricUploadCard() {
 
       // 3. Persist to API route
       try {
-        await fetch('/api/biometric/config', {
+        const response = await fetch('/api/biometric/config', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: await getBiometricAuthHeaders(currentUser, true),
           body: JSON.stringify({
             branchId: currentBranchId,
             timeLimits: policy,
           }),
         });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || 'Could not save attendance time limits.');
       } catch (_) {}
 
       toast({
@@ -791,75 +804,24 @@ function BiometricUploadCard() {
     
     let isMounted = true;
     
-    // Fetch API Key with resilient multi-tier fallback
+    // Retrieve only key metadata; the raw key is returned once at creation.
     const fetchApiKey = async () => {
       try {
-        // Tier 1: Dedicated REST endpoint (JSON guaranteed, no Server Action mask)
-        try {
-          const apiRes = await fetch(`/api/biometric/api-key?branchId=${encodeURIComponent(currentBranchId)}`);
-          const contentType = apiRes.headers.get('content-type') || '';
-          if (apiRes.ok && contentType.includes('application/json')) {
-            const json = await apiRes.json();
-            if (json.success && json.key && isMounted) {
-              setApiKey(json.key);
-              return;
-            }
-          }
-        } catch (_) {}
-
-        // Tier 2: Server action safely wrapped
-        try {
-          const res = await getBiometricApiKeysAction(currentBranchId);
-          if (res?.success && res.keys && res.keys.length > 0) {
-            const activeKey = res.keys.find((k: any) => k.status === 'active') || res.keys[0];
-            if (activeKey && isMounted) {
-              setApiKey(activeKey);
-              return;
-            }
-          }
-        } catch (_) {}
-
-        // Tier 3: Client Firestore query
-        if (db) {
-          try {
-            const q = query(
-              collection(db, 'api_keys'),
-              where('branchId', '==', currentBranchId),
-              where('status', '==', 'active')
-            );
-            const snapshot = await getDocs(q);
-            if (!isMounted) return;
-            
-            if (!snapshot.empty) {
-              setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
-              return;
-            }
-          } catch (_) {}
+        if (!currentUser) throw new Error('Sign in again to manage biometric keys.');
+        const token = await currentUser.getIdToken();
+        const apiRes = await fetch(`/api/biometric/api-key?branchId=${encodeURIComponent(currentBranchId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const json = await apiRes.json();
+        if (!apiRes.ok || !json.success) throw new Error(json.error || 'Could not load key status.');
+        if (isMounted) {
+          const active = json.keys?.find((key: any) => key.status === 'active') || json.key;
+          setApiKey(active ? { ...active, key: '' } : null);
         }
-
-        // Tier 4: System biometric config endpoint
-        try {
-          const cfgRes = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(currentBranchId)}`);
-          const contentType = cfgRes.headers.get('content-type') || '';
-          if (cfgRes.ok && contentType.includes('application/json')) {
-            const json = await cfgRes.json();
-            if (json?.data?.apiKey && isMounted) {
-              setApiKey({
-                id: `config_${currentBranchId}`,
-                key: json.data.apiKey,
-                name: 'Biometric Default Key',
-                branchId: currentBranchId,
-                status: 'active',
-                createdAt: json.data.updatedAt || new Date().toISOString(),
-              });
-              return;
-            }
-          }
-        } catch (_) {}
-
-        if (isMounted) setApiKey(null);
       } catch (err) {
-        console.warn("Failed to fetch API key", err);
+        console.error('Failed to fetch biometric key status:', err);
+        if (isMounted) setApiKey(null);
       }
     };
     
@@ -873,12 +835,14 @@ function BiometricUploadCard() {
 
     // Fetch SQL & Hardware Config from sql-webhook API (branch-aware)
     const branchParam = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}` : '';
-    fetch(`/api/biometric/sql-webhook${branchParam}`)
-      .then(r => {
-        if (!r.ok || !(r.headers.get('content-type') || '').includes('application/json')) return null;
-        return r.json();
-      })
-      .then(res => {
+    const loadSqlConfig = async () => {
+      try {
+        const response = await fetch(`/api/biometric/sql-webhook${branchParam}`, {
+          headers: await getBiometricAuthHeaders(currentUser),
+          cache: 'no-store',
+        });
+        if (!response.ok) throw new Error('Could not load biometric SQL settings.');
+        const res = await response.json();
         if (!isMounted || !res) return;
       if (res.success && res.sqlConfig) {
         if (res.sqlConfig.host) setMysqlHost(res.sqlConfig.host);
@@ -897,19 +861,23 @@ function BiometricUploadCard() {
           if (res.sqlConfig.columnMapping.deviceNo) setColDeviceNo(res.sqlConfig.columnMapping.deviceNo);
         }
       }
-    }).catch(console.error);
+      } catch (error) {
+        console.error('Failed to load biometric SQL settings:', error);
+      }
+    };
+    void loadSqlConfig();
 
     return () => {
       isMounted = false;
     };
-  }, [currentBranchId, db, biometricApiOpen, month, year]);
+  }, [currentBranchId, currentUser, db, biometricApiOpen, month, year]);
 
   const saveLocalConfig = async () => {
     setIsSavingLocal(true);
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getBiometricAuthHeaders(currentUser, true),
         body: JSON.stringify({
           action: 'save_sql_config',
           branchId: currentBranchId,
@@ -954,7 +922,7 @@ function BiometricUploadCard() {
       if (type === 'mysql') {
         const res = await fetch('/api/biometric/sql-webhook', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: await getBiometricAuthHeaders(currentUser, true),
           body: JSON.stringify({
             action: 'test_sql_connection',
             branchId: currentBranchId,
@@ -979,9 +947,10 @@ function BiometricUploadCard() {
       } else {
         const res = await fetch('/api/biometric/test', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: await getBiometricAuthHeaders(currentUser, true),
           body: JSON.stringify({
             type: 'tcp',
+            branchId: currentBranchId,
             ip: localIp,
             port: parseInt(localPort),
           }),
@@ -1014,7 +983,7 @@ function BiometricUploadCard() {
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getBiometricAuthHeaders(currentUser, true),
         body: JSON.stringify({
           action: 'live_pull_sql',
           startDate: liveStartDate,
@@ -1139,94 +1108,27 @@ function BiometricUploadCard() {
 
   const generateApiKey = async () => {
     if (!currentBranchId) return;
+    if (apiKey?.status === 'active' && !window.confirm('Regenerating this key disables the existing key immediately. Continue?')) return;
     setIsGeneratingKey(true);
-    let generatedKey: string | null = null;
-    let keyDocId: string = `key_${Date.now()}`;
-
     try {
-      // 1. Try dedicated REST API route first (immune to server action digest errors & CSRF hash mismatches)
-      try {
-        const apiRes = await fetch('/api/biometric/api-key', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            branchId: currentBranchId,
-            createdBy: currentUser?.uid || 'branch_user',
-            name: 'Biometric Default Key',
-          }),
-        });
-        const contentType = apiRes.headers.get('content-type') || '';
-        if (apiRes.ok && contentType.includes('application/json')) {
-          const json = await apiRes.json();
-          if (json.success && json.key) {
-            generatedKey = json.key;
-            if (json.apiKey?.id) keyDocId = json.apiKey.id;
-          }
-        }
-      } catch (apiErr) {
-        console.warn('[API Key] REST route generation notice:', apiErr);
-      }
-
-      // 2. Try Server Action if REST route didn't return a key
-      if (!generatedKey) {
-        try {
-          const res = await generateBiometricApiKeyAction(currentBranchId, currentUser?.uid || 'branch_user');
-          if (res?.success && res.key) {
-            generatedKey = res.key;
-          }
-        } catch (actionErr) {
-          console.warn('[API Key] Server Action notice:', actionErr);
-        }
-      }
-
-      // 3. Client-side fallback: generate key in browser
-      if (!generatedKey) {
-        const array = new Uint8Array(16);
-        crypto.getRandomValues(array);
-        generatedKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
-      }
-
-      // Persist to Client Firestore if db is ready
-      if (db) {
-        try {
-          const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
-          const snapshot = await getDocs(q);
-          const activeDocs = snapshot.docs.filter(d => d.data().status === 'active');
-          const batchPromises = activeDocs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
-          await Promise.all(batchPromises);
-
-          const newDocRef = await addDoc(collection(db, 'api_keys'), {
-            branchId: currentBranchId,
-            key: generatedKey,
-            name: 'Biometric Default Key',
-            status: 'active',
-            createdAt: new Date().toISOString(),
-            createdBy: currentUser?.uid || 'branch_user',
-          });
-          keyDocId = newDocRef.id;
-        } catch (dbErr: any) {
-          console.warn('[API Key] Client Firestore write notice:', dbErr?.message);
-        }
-      }
-
-      // Sync to /api/biometric/config in background
-      fetch('/api/biometric/config', {
+      if (!currentUser) throw new Error('Sign in again to manage biometric keys.');
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/biometric/api-key', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ branchId: currentBranchId, apiKey: generatedKey }),
-      }).catch(() => {});
-
-      // Update state and notify user
-      setApiKey({
-        id: keyDocId,
-        branchId: currentBranchId,
-        key: generatedKey,
-        name: 'Biometric Default Key',
-        status: 'active',
-        createdAt: new Date().toISOString(),
-        createdBy: currentUser?.uid || 'branch_user',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ branchId: currentBranchId, name: 'Biometric Default Key' }),
       });
-      toast({ title: 'Success', description: 'New API Key generated successfully.' });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.key) {
+        throw new Error(result.error || 'Could not generate an API key.');
+      }
+      setApiKey({
+        ...(result.apiKey || {}),
+        branchId: currentBranchId,
+        key: result.key,
+        status: 'active',
+      });
+      toast({ title: 'API key generated', description: 'Copy and store this key now; it cannot be retrieved again.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error.message || error}` });
     } finally {
@@ -1235,7 +1137,7 @@ function BiometricUploadCard() {
   };
 
   const runLiveTest = async () => {
-    if (!apiKey || !currentBranchId) return;
+    if (!currentBranchId) return;
     setIsTestingKey(true);
     try {
         const res = await fetch('/api/biometric/test', {
@@ -1247,7 +1149,7 @@ function BiometricUploadCard() {
         if (contentType.includes('application/json')) {
             const data = await res.json();
             if (res.ok) {
-                toast({ title: 'Test Successful', description: 'API Endpoint successfully received and processed the test payload.' });
+                toast({ title: 'Setup authorization verified', description: data.message || 'Biometric management access is valid.' });
             } else {
                 toast({ variant: 'destructive', title: 'Test Failed', description: data.error || 'The test request failed.' });
             }
@@ -1446,13 +1348,9 @@ function BiometricUploadCard() {
       try {
         const q = query(collection(firestore, 'attendance_logs'), limit(10000));
         const snapshot = await getDocs(q);
-        cloudData = snapshot.docs.map(doc => doc.data()).filter((d: any) => {
-          if (!branchRootId) return true;
-          return d.branchId === branchRootId ||
-                 d.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
-                 d.branchId === 'babaajapalsingh@gmail.com' ||
-                 !d.branchId;
-        });
+        cloudData = snapshot.docs
+          .map((doc) => doc.data())
+          .filter((record: any) => record.branchId === branchRootId);
       } catch (err) {
         console.warn("Firestore attendance_logs query notice:", err);
       }
@@ -1460,7 +1358,10 @@ function BiometricUploadCard() {
       // 2. Fetch from Local Network API (Machine Direct Pull)
       let localData: any[] = [];
       try {
-        const res = await fetch(`/api/biometric/logs?raw=true&month=${year}-${String(month).padStart(2, '0')}`);
+        const res = await fetch(`/api/biometric/logs?raw=true&month=${year}-${String(month).padStart(2, '0')}&branchId=${encodeURIComponent(branchRootId)}`, {
+          headers: await getBiometricAuthHeaders(currentUser),
+          cache: 'no-store',
+        });
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
           localData = json.data;
@@ -2493,15 +2394,20 @@ function BiometricUploadCard() {
                   {apiKey ? (
                     <div className="space-y-3">
                       <div className="flex gap-2">
-                        <Input readOnly value={apiKey.key} className="font-mono text-xs h-10 bg-emerald-50 text-emerald-900 border-emerald-200" />
+                        <Input
+                          readOnly
+                          value={apiKey.key || `Saved securely (${apiKey.keyPreview || 'active'}); regenerate to reveal a new key`}
+                          className="font-mono text-xs h-10 bg-emerald-50 text-emerald-900 border-emerald-200"
+                        />
                         <Button variant="outline" className="h-10 px-3" onClick={() => {
                           navigator.clipboard.writeText(apiKey.key);
                           toast({ title: 'Copied', description: 'API Key copied to clipboard.' });
-                        }}>
+                        }} disabled={!apiKey.key}>
                           Copy
                         </Button>
                       </div>
                       <div className="flex flex-col gap-2">
+                        {!apiKey.key && <p className="text-xs text-muted-foreground">The existing key is not retrievable. Regenerate only when you can update the terminal or webhook using the new key.</p>}
                         <Button onClick={generateApiKey} disabled={isGeneratingKey} variant="outline" className="w-full">
                           {isGeneratingKey ? 'Regenerating...' : 'Regenerate API Key'}
                         </Button>
@@ -3112,7 +3018,7 @@ function BiometricUploadCard() {
 // DEDICATED TAB: UNMAPPED BIOMETRIC DATA & ID MAPPING CENTER
 // ─────────────────────────────────────────────────────────────
 function UnmappedBiometricTab() {
-  const { currentBranchId, employees, updateEmployee } = useData();
+  const { currentBranchId, employees, currentUser } = useData();
   const { toast } = useToast();
 
   const [isLoading, setIsLoading] = React.useState(true);
@@ -3140,7 +3046,8 @@ function UnmappedBiometricTab() {
     setIsLoading(true);
     try {
       const res = await fetch(
-        `/api/biometric/sql-webhook?branchId=${currentBranchId}&startDate=${startDate}&endDate=${endDate}&limit=1000`
+        `/api/biometric/sql-webhook?branchId=${currentBranchId}&startDate=${startDate}&endDate=${endDate}&limit=1000`,
+        { headers: await getBiometricAuthHeaders(currentUser), cache: 'no-store' }
       );
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
@@ -3163,7 +3070,7 @@ function UnmappedBiometricTab() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentBranchId, startDate, endDate]);
+  }, [currentBranchId, currentUser, startDate, endDate]);
 
   React.useEffect(() => {
     fetchUnmappedData();
@@ -3173,13 +3080,10 @@ function UnmappedBiometricTab() {
     if (!employeeId || !biometricId) return;
     setMappingId(biometricId);
     try {
-      // 1. Update employee in context & firestore
-      await updateEmployee(employeeId, { biometricId });
-
-      // 2. Call backend to update historical logs & local db
+      // Update the employee and historical punches within the authorized backend branch scope.
       const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getBiometricAuthHeaders(currentUser, true),
         body: JSON.stringify({
           action: 'map_unmapped_biometric',
           biometricId,
@@ -3220,7 +3124,7 @@ function UnmappedBiometricTab() {
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getBiometricAuthHeaders(currentUser, true),
         body: JSON.stringify({
           action: 'auto_map_all',
           branchId: currentBranchId,
@@ -3255,16 +3159,17 @@ function UnmappedBiometricTab() {
 
   const handleUnmapEmployee = async (employeeId: string) => {
     try {
-      await updateEmployee(employeeId, { biometricId: '' });
-      await fetch('/api/biometric/sql-webhook', {
+      const response = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getBiometricAuthHeaders(currentUser, true),
         body: JSON.stringify({
           action: 'unmap_biometric',
           employeeId,
           branchId: currentBranchId,
         }),
       });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not unmap this employee.');
       toast({ title: 'Unmapped', description: 'Biometric ID detached from employee.' });
       fetchUnmappedData();
     } catch (err: any) {
@@ -3862,23 +3767,28 @@ function LiveLogsTab() {
 }
 
 export default function AttendanceManagementTab() {
-  const { currentBranchId, employees = [] } = useData();
+  const { currentBranchId, currentUser } = useData();
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
 
   React.useEffect(() => {
     if (!currentBranchId) return;
-    fetch(`/api/biometric/sql-webhook?branchId=${currentBranchId}&limit=500`)
-      .then((r) => {
-        if (!r.ok || !(r.headers.get('content-type') || '').includes('application/json')) return null;
-        return r.json();
-      })
-      .then((res) => {
-        if (res && res.success && res.unmappedCount !== undefined) {
-          setUnmappedBadgeCount(res.unmappedCount);
-        }
-      })
-      .catch(() => {});
-  }, [currentBranchId]);
+    let active = true;
+    const loadUnmappedCount = async () => {
+      try {
+        const response = await fetch(`/api/biometric/sql-webhook?branchId=${encodeURIComponent(currentBranchId)}&limit=500`, {
+          headers: await getBiometricAuthHeaders(currentUser),
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || 'Could not load unmapped punch count.');
+        if (active && result.unmappedCount !== undefined) setUnmappedBadgeCount(result.unmappedCount);
+      } catch (error) {
+        console.error('Failed to load unmapped punch count:', error);
+      }
+    };
+    void loadUnmappedCount();
+    return () => { active = false; };
+  }, [currentBranchId, currentUser]);
 
   return (
     <div className="space-y-10">
@@ -3916,10 +3826,10 @@ export default function AttendanceManagementTab() {
               <FileSpreadsheet className="mr-2 h-3.5 w-3.5" /> Interactive Spreadsheet
             </TabsTrigger>
             <TabsTrigger
-              value="adms-devices"
+              value="biometric-hub"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-800 data-[state=active]:text-emerald-800"
             >
-              <Cpu className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Biometric Terminals (ADMS)
+              <Cpu className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Biometric Setup & Devices
             </TabsTrigger>
             <TabsTrigger
               value="detailed-report"
@@ -3940,17 +3850,6 @@ export default function AttendanceManagementTab() {
           <UnifiedBiometricSetupHub
             currentBranchId={currentBranchId || ''}
             onPunchesPulled={() => {
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
-              }
-            }}
-          />
-        </TabsContent>
-        <TabsContent value="adms-devices">
-          <BiometricAdmsManager
-            branchId={currentBranchId || ''}
-            employees={employees}
-            onAttendanceUpdated={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
               }

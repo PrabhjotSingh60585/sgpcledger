@@ -38,6 +38,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { OfficeNotesPanel } from '@/components/office/office-notes-panel';
 import { DirectorateCommandDeck } from '@/components/executive/directorate-command-deck';
+import { SecretaryStaffAttendance } from '@/components/executive/secretary-staff-attendance';
 import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import {
@@ -158,7 +159,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     };
   }, []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
-  const [activeMainTab, setActiveMainTab] = useState<'directorate' | 'financials' | 'academics' | 'approvals' | 'office-notes' | 'records' | 'notices' | 'compliance'>('directorate');
+  const [activeMainTab, setActiveMainTab] = useState<'directorate' | 'financials' | 'academics' | 'approvals' | 'office-notes' | 'records' | 'notices' | 'compliance' | 'staff-attendance' | 'branch-tasks'>('directorate');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
 
   // Sync tabParam from URL query to corresponding mainTab and subTab
@@ -189,6 +190,10 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       setActiveMainTab('notices');
     } else if (tabParam === 'compliance') {
       setActiveMainTab('compliance');
+    } else if (tabParam === 'staff-attendance') {
+      setActiveMainTab('staff-attendance');
+    } else if (tabParam === 'branch-tasks') {
+      setActiveMainTab('branch-tasks');
     } else if (tabParam === 'dashboard') {
       setActiveMainTab('financials');
       setFinancialSubTab('overview');
@@ -805,6 +810,12 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
           <TabsTrigger value="compliance" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <AlertTriangle className="h-4 w-4 mr-2" /> Compliance & Legal Referrals
           </TabsTrigger>
+          <TabsTrigger value="staff-attendance" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm">
+            <Clock className="h-4 w-4 mr-2" /> School Staff & Attendance
+          </TabsTrigger>
+          <TabsTrigger value="branch-tasks" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-amber-800 data-[state=active]:shadow-sm">
+            <CheckCircle2 className="h-4 w-4 mr-2" /> Branch Tasks & Deadlines
+          </TabsTrigger>
         </TabsList>
 
         {/* ========================================================================= */}
@@ -812,6 +823,12 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
         {/* ========================================================================= */}
         <TabsContent value="directorate" className="space-y-6">
           <DirectorateCommandDeck portalRole={portalRole} />
+        </TabsContent>
+        <TabsContent value="staff-attendance" className="space-y-6">
+          <SecretaryStaffAttendance />
+        </TabsContent>
+        <TabsContent value="branch-tasks" className="space-y-6">
+          <DirectorateCommandDeck portalRole={portalRole} initialDeckTab="queries" taskMode />
         </TabsContent>
         <TabsContent value="financials" className="space-y-6">
           {/* Sub-tab Navigation */}

@@ -197,29 +197,16 @@ export async function resolveOrRegisterDevice(
   serialNumber: string,
   meta?: { clientIp?: string; pushVersion?: string; model?: string }
 ): Promise<{ device: BiometricDevice | null; isAllowed: boolean; branchId: string }> {
-  const db = getAdminDb();
   const cleanSn = String(serialNumber || '').trim();
 
-  if (!cleanSn) {
-    return { device: null, isAllowed: false, branchId: 'central' };
+  if (!/^[A-Za-z0-9._:-]{3,80}$/.test(cleanSn)) {
+    return { device: null, isAllowed: false, branchId: '' };
   }
 
-  let defaultBranchId = process.env.BIOMETRIC_BRANCH_ID || 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
+  const db = getAdminDb();
 
   if (!db) {
-    return {
-      device: {
-        id: cleanSn,
-        serialNumber: cleanSn,
-        name: `ZKTeco ${cleanSn}`,
-        branchId: defaultBranchId,
-        status: 'online',
-        allowlisted: true,
-        createdAt: new Date().toISOString(),
-      },
-      isAllowed: true,
-      branchId: defaultBranchId,
-    };
+    throw new Error('Biometric device registry is unavailable.');
   }
 
   try {
@@ -231,7 +218,7 @@ export async function resolveOrRegisterDevice(
       // Update heartbeat
       await deviceRef.update({
         lastSeenAt: new Date().toISOString(),
-        status: 'online',
+        status: data.allowlisted === true && data.branchId ? 'online' : 'pending_authorization',
         ipAddress: meta?.clientIp || data.ipAddress || '',
         pushVersion: meta?.pushVersion || data.pushVersion || '',
         updatedAt: new Date().toISOString(),
@@ -239,41 +226,33 @@ export async function resolveOrRegisterDevice(
 
       return {
         device: { ...data, id: snap.id },
-        isAllowed: data.allowlisted !== false,
-        branchId: data.branchId || defaultBranchId,
+        isAllowed: data.allowlisted === true && Boolean(data.branchId),
+        branchId: data.branchId || '',
       };
     }
 
-    // Attempt to inherit branch from existing registered devices or first branch
-    try {
-      const branchesSnap = await db.collection('branches').limit(1).get();
-      if (!branchesSnap.empty) {
-        defaultBranchId = branchesSnap.docs[0].id;
-      }
-    } catch (_) {}
-
-    // First time seeing this device: auto-register with default allowlist=true
+    // Unknown serials are recorded for an administrator to explicitly assign.
     const newDevice: BiometricDevice = {
       id: cleanSn,
       serialNumber: cleanSn,
       name: `ZKTeco ${cleanSn}`,
-      branchId: defaultBranchId,
+      branchId: '',
       model: meta?.model || 'ZKTeco 315F+ / eSSL',
       ipAddress: meta?.clientIp || '',
       pushVersion: meta?.pushVersion || '',
-      status: 'online',
-      allowlisted: true,
+      status: 'pending_authorization',
+      allowlisted: false,
       lastSeenAt: new Date().toISOString(),
       totalPunchesReceived: 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
-    await deviceRef.set(newDevice);
-    return { device: newDevice, isAllowed: true, branchId: defaultBranchId };
+    await deviceRef.create(newDevice);
+    return { device: newDevice, isAllowed: false, branchId: '' };
   } catch (err: any) {
-    console.warn('[ADMS Device Resolver Notice]:', err?.message);
-    return { device: null, isAllowed: true, branchId: defaultBranchId };
+    console.error('[ADMS Device Resolver Error]:', err?.message);
+    throw new Error('Biometric device registry could not verify this terminal.');
   }
 }
 
@@ -301,6 +280,9 @@ export async function ingestAdmsPunches(
   }
 
   const db = getAdminDb();
+  if (!db) {
+    throw new Error('Attendance storage is unavailable; the terminal should retry this punch.');
+  }
   let saved = 0;
   let duplicates = 0;
   let invalid = 0;
@@ -481,20 +463,17 @@ export async function pollNextAdmsCommand(
   const cleanSn = String(serialNumber || '').trim();
   const db = getAdminDb();
 
-  if (!db || !cleanSn) {
-    return 'OK\n';
-  }
+  if (!db) throw new Error('Biometric command storage is unavailable.');
+  if (!cleanSn) throw new Error('Device serial number is required.');
 
   try {
     // Update device heartbeat
     const deviceRef = db.collection('biometric_devices').doc(cleanSn);
-    deviceRef
-      .update({
-        lastSeenAt: new Date().toISOString(),
-        ipAddress: clientIp || undefined,
-        status: 'online',
-      })
-      .catch(() => {});
+    await deviceRef.update({
+      lastSeenAt: new Date().toISOString(),
+      ipAddress: clientIp || undefined,
+      status: 'online',
+    });
 
     // Query pending command for this device
     const cmdSnapshot = await db
@@ -521,8 +500,8 @@ export async function pollNextAdmsCommand(
     // Format wire command string: C:<ID>:<PAYLOAD>
     return `C:${doc.id}:${cmd.payload}\n`;
   } catch (err: any) {
-    console.warn('[ADMS Command Polling Notice]:', err?.message);
-    return 'OK\n';
+    console.error('[ADMS Command Polling Error]:', err?.message);
+    throw new Error('Biometric command polling failed.');
   }
 }
 

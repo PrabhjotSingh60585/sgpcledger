@@ -17,8 +17,19 @@ import {
 } from '@/lib/local-biometric-db';
 import { normalizeName, matchEmployee } from '@/lib/attendance-parser';
 import fs from 'fs';
+import { isIP } from 'node:net';
+import { authenticateBiometricRequest, buildBiometricAuthError } from '@/lib/biometric-auth';
+import { authorizeBiometricSetupRequest } from '@/lib/biometric-setup-auth';
 
 export const dynamic = 'force-dynamic';
+
+function isPrivateIpv4(host: string): boolean {
+  if (isIP(host) !== 4) return false;
+  return host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
+    host === '127.0.0.1';
+}
 
 function getSafeAdminDb() {
   try {
@@ -83,7 +94,9 @@ async function getResolvedSqlConfig(branchId?: string) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
+    const authorization = await authorizeBiometricSetupRequest(req, searchParams.get('branchId'));
+    if (!authorization.authorized) return authorization.response;
+    const { branchId } = authorization;
     let sqlConfig = await getResolvedSqlConfig(branchId);
     const limit = Math.min(2000, Math.max(10, Number(searchParams.get('limit')) || 200));
     const startDate = searchParams.get('startDate') || undefined;
@@ -335,6 +348,7 @@ export async function GET(req: Request) {
         database: sqlConfig.database,
         table: targetTable,
         user: sqlConfig.user,
+        passwordConfigured: Boolean(sqlConfig.password),
         columnMapping: sqlConfig.columnMapping,
         apiKey: sqlConfig.apiKey ? `${sqlConfig.apiKey.substring(0, 4)}***` : 'None',
       },
@@ -351,7 +365,7 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, {
-      status: 200, // Return 200 with success: false to prevent reverse-proxies from converting 500 into HTML error page!
+      status: 500,
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -365,68 +379,58 @@ export async function POST(req: Request) {
     }
 
     const { action = 'webhook_push' } = body;
+    if (action !== 'webhook_push') {
+      const authorization = await authorizeBiometricSetupRequest(req, body.branchId);
+      if (!authorization.authorized) return authorization.response;
+      body.branchId = authorization.branchId;
+    }
 
     // ─── ACTION: SAVE SQL CONFIGURATION ───────────────────────────
     if (action === 'save_sql_config') {
       const { host, port, user, password, database, table, apiKey, machineIp, machinePort, columnMapping, branchId } = body;
-      const configPath = getBiometricConfigPath();
-      let currentConfig: any = {};
-
-      if (fs.existsSync(configPath)) {
-        try {
-          currentConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-        } catch (_) {}
-      }
+      const currentConfig = await getResolvedSqlConfig(branchId);
 
       const updated = {
-        ...currentConfig,
-        branchId: branchId || currentConfig.branchId,
-        apiKey: apiKey || currentConfig.apiKey || process.env.BIOMETRIC_API_KEY || '',
+        branchId,
+        apiKey: apiKey || currentConfig.apiKey || '',
         machine: {
-          ip: machineIp || currentConfig.machine?.ip || '192.168.1.201',
-          port: Number(machinePort) || currentConfig.machine?.port || 4370,
+          ip: machineIp || currentConfig.machineIp,
+          port: Number(machinePort) || currentConfig.machinePort,
         },
         mysql: {
-          host: host || currentConfig.mysql?.host || '127.0.0.1',
-          port: Number(port) || currentConfig.mysql?.port || 3306,
-          user: user || currentConfig.mysql?.user || 'root',
-          password: password !== undefined ? password : currentConfig.mysql?.password || '',
-          database: database || currentConfig.mysql?.database || 'Attendance_DB',
-          table: table || currentConfig.mysql?.table || 'AttendanceLogs',
+          host: host || currentConfig.host,
+          port: Number(port) || currentConfig.port,
+          user: user || currentConfig.user,
+          password: password || currentConfig.password,
+          database: database || currentConfig.database,
+          table: table || currentConfig.table,
         },
-        columnMapping: columnMapping || currentConfig.columnMapping || {
-          biometricId: 'EmployeeCode',
-          staffName: 'EmployeeName',
-          logDate: 'LogDate',
-          logTime: 'LogTime',
-          direction: 'Direction',
-          deviceNo: 'DeviceId',
-        },
+        columnMapping: columnMapping || currentConfig.columnMapping,
         updatedAt: new Date().toISOString(),
       };
 
-      try {
-        fs.writeFileSync(configPath, JSON.stringify(updated, null, 2), 'utf-8');
-      } catch (_) {}
-
-      try {
-        const adminDb = getAdminDb();
-        if (adminDb) {
-          await adminDb.collection('system_settings').doc('biometric_config').set(updated, { merge: true });
-          if (branchId) {
-            await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set(updated, { merge: true });
-            await adminDb.collection('biometric_configs').doc(branchId).set(updated, { merge: true });
-            await adminDb.collection('branches').doc(branchId).set({ biometricSqlConfig: updated }, { merge: true });
-          }
-        }
-      } catch (_) {}
+      const adminDb = getAdminDb();
+      if (!adminDb) {
+        return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
+      }
+      await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set(updated, { merge: true });
+      await adminDb.collection('biometric_configs').doc(branchId).set(updated, { merge: true });
 
       return NextResponse.json({
         success: true,
-        message: branchId 
-          ? `Biometric SQL & Column Configuration saved successfully for branch '${branchId}'.`
-          : 'Biometric SQL & Column Configuration saved successfully.',
-        data: updated,
+        message: `Biometric SQL & Column Configuration saved successfully for branch '${branchId}'.`,
+        data: {
+          branchId,
+          host: updated.mysql.host,
+          port: updated.mysql.port,
+          user: updated.mysql.user,
+          passwordConfigured: Boolean(updated.mysql.password),
+          database: updated.mysql.database,
+          table: updated.mysql.table,
+          machine: updated.machine,
+          columnMapping: updated.columnMapping,
+          apiKeyConfigured: Boolean(updated.apiKey),
+        },
       });
     }
 
@@ -436,9 +440,12 @@ export async function POST(req: Request) {
       const host = body.host || sqlConfig.host;
       const port = Number(body.port) || sqlConfig.port;
       const user = body.user || sqlConfig.user;
-      const password = body.password !== undefined ? body.password : sqlConfig.password;
+      const password = body.password || sqlConfig.password;
       const database = body.database || sqlConfig.database;
       const table = body.table || sqlConfig.table;
+      if (host !== 'localhost' && !isPrivateIpv4(String(host || ''))) {
+        return NextResponse.json({ success: false, error: 'Use localhost or a private IPv4 address for the MySQL server.' }, { status: 400 });
+      }
 
       let mysql: any = null;
       try {
@@ -551,9 +558,7 @@ export async function POST(req: Request) {
         if (adminDb) {
           try {
             let logQuery: any = adminDb.collection('attendance_logs');
-            if (branchId) {
-              logQuery = logQuery.where('branchId', '==', branchId);
-            }
+            logQuery = logQuery.where('branchId', '==', branchId);
             if (startDate) {
               logQuery = logQuery.where('logDate', '>=', startDate);
             }
@@ -599,7 +604,8 @@ export async function POST(req: Request) {
       // 3. Independent Method: Local Vault Cache (Offline SQLite / JSON store)
       if (sourceMode === 'all' || sourceMode === 'vault' || action === 'live_pull_vault' || allPunches.length === 0) {
         try {
-          const cached = getLocalBiometricPunches(limit, { startDate, endDate });
+          const cached = getLocalBiometricPunches(limit, { startDate, endDate })
+            .filter((p) => (p as RawBiometricPunch & { branchId?: string }).branchId === branchId);
           if (Array.isArray(cached) && cached.length > 0) {
             cached.forEach((p) => {
               const bId = String(p.biometricId || p.employeeCode || '').trim();
@@ -725,8 +731,13 @@ export async function POST(req: Request) {
       let updatedAttendanceLogs = 0;
 
       if (adminDb) {
-        // 1. Update Employee document with this biometricId
-        await adminDb.collection('employees').doc(employeeId).set(
+        const employeeRef = adminDb.collection('employees').doc(employeeId);
+        const employeeSnapshot = await employeeRef.get();
+        if (!employeeSnapshot.exists || employeeSnapshot.data()?.branchId !== branchId) {
+          return NextResponse.json({ success: false, error: 'Employee is not in the authorized branch.' }, { status: 403 });
+        }
+
+        await employeeRef.set(
           { biometricId: String(biometricId).trim() },
           { merge: true }
         );
@@ -735,6 +746,7 @@ export async function POST(req: Request) {
         try {
           const logsQuery = adminDb
             .collection('attendance_logs')
+            .where('branchId', '==', branchId)
             .where('biometricId', '==', String(biometricId).trim());
 
           const snap = await logsQuery.get();
@@ -779,8 +791,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 200 });
       }
 
-      let empQuery: any = adminDb.collection('employees');
-      if (branchId) empQuery = empQuery.where('branchId', '==', branchId);
+      let empQuery: any = adminDb.collection('employees').where('branchId', '==', branchId);
       const empSnap = await empQuery.get();
       const employees: any[] = [];
       empSnap.forEach((d: any) => employees.push({ id: d.id, ...d.data() }));
@@ -788,6 +799,7 @@ export async function POST(req: Request) {
       // Fetch unmapped attendance logs
       const logsSnap = await adminDb
         .collection('attendance_logs')
+        .where('branchId', '==', branchId)
         .where('employeeId', '==', null)
         .limit(1000)
         .get();
@@ -840,7 +852,12 @@ export async function POST(req: Request) {
 
       const adminDb = getAdminDb();
       if (adminDb) {
-        await adminDb.collection('employees').doc(employeeId).update({ biometricId: null });
+        const employeeRef = adminDb.collection('employees').doc(employeeId);
+        const employeeSnapshot = await employeeRef.get();
+        if (!employeeSnapshot.exists || employeeSnapshot.data()?.branchId !== body.branchId) {
+          return NextResponse.json({ success: false, error: 'Employee is not in the authorized branch.' }, { status: 403 });
+        }
+        await employeeRef.update({ biometricId: null });
       }
 
       return NextResponse.json({
@@ -850,30 +867,20 @@ export async function POST(req: Request) {
     }
 
     // ─── ACTION: WEBHOOK INGESTION (PUSHDATA) ──────────────────────
-    const branchIdForAuth = body?.branchId || new URL(req.url).searchParams.get('branchId') || undefined;
-    const sqlConfig = await getResolvedSqlConfig(branchIdForAuth);
-    const providedApiKey =
-      req.headers.get('x-api-key') ||
-      req.headers.get('authorization')?.replace('Bearer ', '') ||
-      body.apiKey ||
-      new URL(req.url).searchParams.get('apiKey');
-
-    if (!providedApiKey || providedApiKey !== sqlConfig.apiKey) {
-      let authorized = false;
-      try {
-        const adminDb = getAdminDb();
-        if (adminDb && providedApiKey) {
-          const keySnap = await adminDb.collection('api_keys').doc(providedApiKey).get();
-          if (keySnap.exists && keySnap.data()?.active !== false) authorized = true;
-        }
-      } catch (_) {}
-
-      if (!authorized) {
-        return NextResponse.json({
-          success: false,
-          error: 'Unauthorized: Invalid or missing Biometric Webhook API Key.',
-        }, { status: 401 });
-      }
+    const requestUrl = new URL(req.url);
+    const auth = await authenticateBiometricRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json(buildBiometricAuthError(auth), {
+        status: auth.reason === 'ip_not_allowed' ? 403 : 401,
+      });
+    }
+    const requestedBranchId = String(body?.branchId || requestUrl.searchParams.get('branchId') || '').trim();
+    if (auth.branchId && requestedBranchId && auth.branchId !== requestedBranchId) {
+      return NextResponse.json({ success: false, error: 'The API key is not authorized for the requested branch.' }, { status: 403 });
+    }
+    const branchIdForAuth = auth.branchId || requestedBranchId;
+    if (!branchIdForAuth || branchIdForAuth === 'ALL' || branchIdForAuth === 'central') {
+      return NextResponse.json({ success: false, error: 'A branch-scoped biometric API key is required.' }, { status: 403 });
     }
 
     let rawList: any[] = [];
@@ -944,6 +951,7 @@ export async function POST(req: Request) {
       // Save locally
       saveLocalBiometricPunch({
         id: punchId,
+        branchId: branchIdForAuth,
         biometricId: bId,
         employeeCode: bId,
         staffName: staffName || undefined,

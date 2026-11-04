@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { authorizeBiometricSetupRequest } from '@/lib/biometric-setup-auth';
 import fs from 'fs';
 import path from 'path';
 
@@ -113,10 +114,25 @@ function getResolvedConfig() {
   };
 }
 
+function redactConfig(config: ReturnType<typeof getResolvedConfig>) {
+  return {
+    ...config,
+    apiKey: '',
+    apiKeyConfigured: Boolean(config.apiKey),
+    mysql: {
+      ...config.mysql,
+      password: '',
+      passwordConfigured: Boolean(config.mysql.password),
+    },
+  };
+}
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
+    const authorization = await authorizeBiometricSetupRequest(req, searchParams.get('branchId'));
+    if (!authorization.authorized) return authorization.response;
+    const branchId = authorization.branchId;
     const baseConfig = getResolvedConfig();
 
     // Check if cloud settings exist in Firestore (branch-specific or biometric_config)
@@ -172,11 +188,11 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       success: true,
-      data: baseConfig,
+      data: redactConfig(baseConfig),
     });
   } catch (error: any) {
     console.error('Failed to get biometric config:', error);
-    return NextResponse.json({ success: false, data: getResolvedConfig(), error: error.message }, { status: 200 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
@@ -184,12 +200,14 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs, timeLimits } = body;
+    const authorization = await authorizeBiometricSetupRequest(req, branchId);
+    if (!authorization.authorized) return authorization.response;
 
     const baseConfig = getResolvedConfig();
 
     const updatedConfig = {
       ...baseConfig,
-      branchId: branchId || baseConfig.branchId,
+      branchId: authorization.branchId,
       apiKey: apiKey || baseConfig.apiKey,
       allowedIPs: allowedIPs || baseConfig.allowedIPs,
       timeLimits: timeLimits !== undefined ? timeLimits : baseConfig.timeLimits,
@@ -200,7 +218,7 @@ export async function POST(req: Request) {
       mysql: {
         host: mysqlHost !== undefined ? mysqlHost : baseConfig.mysql.host,
         user: mysqlUser !== undefined ? mysqlUser : baseConfig.mysql.user,
-        password: mysqlPassword !== undefined ? mysqlPassword : baseConfig.mysql.password,
+        password: mysqlPassword ? mysqlPassword : baseConfig.mysql.password,
         database: mysqlDatabase !== undefined ? mysqlDatabase : baseConfig.mysql.database,
         port: mysqlPort ? Number(mysqlPort) : baseConfig.mysql.port,
         table: mysqlTable || baseConfig.mysql.table || 'AttendanceLogs',
@@ -208,34 +226,19 @@ export async function POST(req: Request) {
       updatedAt: new Date().toISOString(),
     };
 
-    // 1. Persist to Firestore `system_settings/biometric_config` and per-branch doc
-    try {
-      const db = getAdminDb();
-      if (db) {
-        await db.collection('system_settings').doc('biometric_config').set(updatedConfig, { merge: true });
-        if (branchId) {
-          await db.collection('system_settings').doc(`biometric_config_${branchId}`).set(updatedConfig, { merge: true });
-        }
-      }
-    } catch (dbErr: any) {
-      console.warn('[Biometric Config] Firestore save notice:', dbErr.message);
+    const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
     }
-
-    // 2. Persist to local disk if filesystem is writable (desktop / local mode)
-    try {
-      const configPath = getBiometricConfigPath();
-      fs.writeFileSync(configPath, JSON.stringify(updatedConfig, null, 2), 'utf-8');
-    } catch (_) {
-      // In cloud / read-only filesystem, file write is safely ignored
-    }
+    await db.collection('system_settings').doc(`biometric_config_${authorization.branchId}`).set(updatedConfig, { merge: true });
 
     return NextResponse.json({
       success: true,
       message: 'Biometric configuration saved successfully.',
-      data: updatedConfig,
+      data: redactConfig(updatedConfig),
     });
   } catch (error: any) {
     console.error('Failed to save biometric config:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

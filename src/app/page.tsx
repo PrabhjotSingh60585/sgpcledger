@@ -1486,49 +1486,76 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ACADEMIC MANAGEMENT & AI LEARNING */}
-      <section id="academic" className="relative z-10 py-20 bg-slate-50 dark:bg-[#00141c] border-y border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-slate-100">
-        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
-          <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
-            <Badge className="bg-sky-100 border-sky-300 text-sky-900 dark:bg-sky-500/15 dark:border-sky-400/30 dark:text-sky-300 font-bold uppercase tracking-widest text-[10px] py-1 px-3">
-              Academic Management & Digital Learning • ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ
-            </Badge>
-            <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
-              From School Office to <span className="text-sky-700 dark:text-sky-300 font-black">Smart Classroom</span>
-            </h2>
-            <p className="text-slate-800 dark:text-slate-300 font-bold text-sm sm:text-base font-bold leading-relaxed">
-              Extend the school ERP beyond accounting with connected academic planning, teacher workflows, student learning, assessment and family communication. AI-powered tools support educators while approval controls keep school content and activities governed.
-            </p>
+      {/* ACADEMIC MANAGEMENT & DIGITAL LEARNING */}
+      <section id="academic" className="academic-home-section relative z-10 isolate overflow-hidden py-20 text-slate-100">
+        <div aria-hidden="true" className="academic-home-glow academic-home-glow-one" />
+        <div aria-hidden="true" className="academic-home-glow academic-home-glow-two" />
+        <div className="relative mx-auto w-full max-w-[2560px] px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
+          <div className="mb-12 grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+            <div className="max-w-4xl space-y-5">
+              <Badge className="border border-sky-300/30 bg-sky-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-sky-200">
+                Academic Management &amp; Digital Learning · ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ
+              </Badge>
+              <h2 className="text-3xl font-black leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
+                From school office
+                <br />
+                to <span className="academic-home-title-accent">smart classroom.</span>
+              </h2>
+              <p className="max-w-3xl text-sm font-medium leading-7 text-slate-300 sm:text-base">
+                One connected place for planning, teaching, student support and assessment. Open a workspace to use the tools already available in SGPC Ledger.
+              </p>
+            </div>
+            <div className="academic-home-count-card flex items-center gap-4 self-start rounded-2xl px-5 py-4 lg:self-end">
+              <div className="academic-home-pulse-dot" aria-hidden="true" />
+              <div>
+                <p className="text-2xl font-black text-white">12</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-300">Academic workspaces</p>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[
-              { icon: CalendarDays, title: 'Academic Planner & Timetable', punjabi: 'ਟਾਈਮ ਟੇਬਲ ਤੇ ਕੈਲੰਡਰ', desc: 'Plan academic sessions, subject schedules, classroom timetables and teaching activities.' },
-              { icon: Sparkles, title: 'AI Learning Assistant', punjabi: 'ਏ.ਆਈ. ਸਿੱਖਿਆ ਸਹਾਇਕ', desc: 'Support teachers and learners with guided explanations, study help and learning activities.' },
-              { icon: BookOpen, title: 'Digital Lessons & Resources', punjabi: 'ਡਿਜੀਟਲ ਪਾਠ ਤੇ ਨੋਟਸ', desc: 'Organize subject-wise, chapter-wise learning material, notes and reusable lesson resources.' },
-              { icon: Layers, title: 'Bulk Academic Module Creation', punjabi: 'ਜਮਾਤਾਂ ਤੇ ਵਿਸ਼ੇ ਪ੍ਰਬੰਧ', desc: 'Structure classes, subjects, chapters and learning modules consistently across the school.' },
-              { icon: Activity, title: 'Homework & Assignments', punjabi: 'ਹੋਮਵਰਕ ਤੇ ਅਸਾਈਨਮੈਂਟ', desc: 'Distribute work, collect student submissions and track completion and teacher feedback.' },
-              { icon: CheckCircle2, title: 'Examinations & Report Cards', punjabi: 'ਇਮਤਿਹਾਨ ਤੇ ਨਤੀਜਾ ਕਾਰਡ', desc: 'Manage assessments, marks, academic progress and student report-card workflows.' },
-              { icon: GraduationCap, title: 'Remedial Learning', punjabi: 'ਵਾਧੂ ਪੜ੍ਹਾਈ ਸਹਾਇਤਾ', desc: 'Identify learning gaps and organize follow-up activities and additional practice.' },
-              { icon: Users, title: 'Teacher & Staff Identity', punjabi: 'ਅਧਿਆਪਕ ਪ੍ਰੋਫਾਈਲ', desc: 'Connect subject expertise, staff profiles and assigned academic responsibilities.' },
-              { icon: Sparkles, title: 'AI Video & Lesson Support', punjabi: 'ਏ.ਆਈ. ਵੀਡੀਓ ਸਿੱਖਿਆ', desc: 'Support lesson-content preparation and educational video workflows with AI-assisted tools.' },
-              { icon: CalendarDays, title: 'Live Classroom Integration', punjabi: 'ਆਨਲਾਈਨ ਲਾਈਵ ਕਲਾਸ', desc: 'Connect scheduled online classes and remote-learning workflows, including Zoom integration.' },
-              { icon: Receipt, title: 'Student & Parent Services', punjabi: 'ਮਾਪੇ ਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾ', desc: 'Bring student profiles, fee status, school updates and parent communication into a connected experience.' },
-              { icon: ShieldCheck, title: 'Academic Content Approval', punjabi: 'ਸਿੱਖਿਆ ਸਮੱਗਰੀ ਪ੍ਰਵਾਨਗੀ', desc: 'Route academic materials through review and approval before publishing to learners.' },
-            ].map(({ icon: Icon, title, punjabi, desc }) => (
-              <div key={title} className="group p-6 rounded-3xl bg-white border border-slate-200/90 hover:border-sky-400 shadow-md hover:shadow-xl transition-all text-slate-950 dark:text-white">
-                <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-300 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                  <Icon className="w-6 h-6" />
+              { icon: CalendarDays, title: 'Academic Planner & Timetable', punjabi: 'ਟਾਈਮ ਟੇਬਲ ਤੇ ਕੈਲੰਡਰ', desc: 'Plan syllabus coverage, lesson plans, class timetables and teacher handovers.', href: '/dashboard/academic-planner' },
+              { icon: Sparkles, title: 'AI Learning Assistant', punjabi: 'ਏ.ਆਈ. ਸਿੱਖਿਆ ਸਹਾਇਕ', desc: 'Ask for guided explanations, study support and classroom learning ideas.', href: '/dashboard/ai' },
+              { icon: BookOpen, title: 'Digital Lessons & Resources', punjabi: 'ਡਿਜੀਟਲ ਪਾਠ ਤੇ ਨੋਟਸ', desc: 'Browse chapter lessons, videos, worksheets, notes and quizzes.', href: '/dashboard/academic-planner?tab=chapters' },
+              { icon: Layers, title: 'Bulk Academic Module Creation', punjabi: 'ਜਮਾਤਾਂ ਤੇ ਵਿਸ਼ੇ ਪ੍ਰਬੰਧ', desc: 'Create syllabus chapter records across selected classes and subjects.', href: '/dashboard/batch-modules' },
+              { icon: Activity, title: 'Homework & Assignments', punjabi: 'ਹੋਮਵਰਕ ਤੇ ਅਸਾਈਨਮੈਂਟ', desc: 'Publish class diary entries, homework and submission deadlines.', href: '/dashboard/digital-diary' },
+              { icon: CheckCircle2, title: 'Examinations & Report Cards', punjabi: 'ਇਮਤਿਹਾਨ ਤੇ ਨਤੀਜਾ ਕਾਰਡ', desc: 'Plan examinations, record marks and manage results and report cards.', href: '/dashboard/examinations' },
+              { icon: GraduationCap, title: 'Remedial Learning', punjabi: 'ਵਾਧੂ ਪੜ੍ਹਾਈ ਸਹਾਇਤਾ', desc: 'Organize adaptive practice, learning groups and remedial sessions.', href: '/dashboard/academic-planner?tab=chapters' },
+              { icon: Users, title: 'Teacher & Staff Identity', punjabi: 'ਅਧਿਆਪਕ ਪ੍ਰੋਫਾਈਲ', desc: 'Review staff profiles, records and assigned institutional information.', href: '/dashboard/staff-documents' },
+              { icon: BookOpen, title: 'Video Lessons & Resources', punjabi: 'ਵੀਡੀਓ ਸਿੱਖਿਆ ਸਰੋਤ', desc: 'Open curated video lessons and connect them with chapter resources.', href: '/dashboard/academic-planner?tab=videos' },
+              { icon: CalendarDays, title: 'Live Classroom Integration', punjabi: 'ਆਨਲਾਈਨ ਲਾਈਵ ਕਲਾਸ', desc: 'Schedule and manage remote classes, including supported Zoom sessions.', href: '/dashboard/academic-planner?tab=zoom' },
+              { icon: Send, title: 'Student & Family Communication', punjabi: 'ਮਾਪੇ ਤੇ ਵਿਦਿਆਰਥੀ ਸੰਚਾਰ', desc: 'Use school messaging and communication tools for student and family updates.', href: '/dashboard/communication?tab=messages' },
+              { icon: ShieldCheck, title: 'Approval Workflows', punjabi: 'ਪ੍ਰਵਾਨਗੀ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ', desc: 'Review and process institutional requests through configured approval workflows.', href: '/dashboard/workflows' },
+            ].map(({ icon: Icon, title, punjabi, desc, href }, index) => (
+              <Link
+                key={title}
+                href={href}
+                aria-label={`Open ${title} workspace`}
+                className="academic-module-card group flex min-h-[220px] flex-col rounded-3xl p-5 sm:p-6"
+                style={{ '--academic-card-index': index } as React.CSSProperties}
+              >
+                <div className="mb-5 flex items-start justify-between gap-3">
+                  <div className="academic-module-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <span className="academic-module-link-icon flex h-9 w-9 items-center justify-center rounded-full" aria-hidden="true">
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
                 </div>
-                <h3 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wide">{title}</h3>
-                <p className="text-xs text-sky-400 font-bold mt-0.5">{punjabi}</p>
-                <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">{desc}</p>
-              </div>
+                <h3 className="text-sm font-black uppercase leading-snug tracking-wide text-white">{title}</h3>
+                <p className="mt-1 text-xs font-bold text-sky-200">{punjabi}</p>
+                <p className="mt-3 flex-1 text-xs font-medium leading-relaxed text-slate-300">{desc}</p>
+                <span className="mt-5 inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.15em] text-sky-200">
+                  Open workspace <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                </span>
+              </Link>
             ))}
           </div>
-          <div className="mt-8 rounded-2xl border border-amber-300 bg-white px-5 py-4 text-xs sm:text-sm text-slate-700 shadow-sm leading-relaxed text-center">
-            Academic features are presented through the SGPC Ledger platform vision; availability may depend on the module rollout and each institution’s configuration.
-          </div>
+          <p className="mt-6 text-center text-xs text-slate-400">
+            Available actions are controlled by your assigned role, institution and branch permissions.
+          </p>
         </div>
       </section>
 
