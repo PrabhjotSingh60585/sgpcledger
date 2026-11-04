@@ -174,7 +174,7 @@ export default function HomePage() {
 
       {/* Top Banner for Active User Session */}
       {!loading && user && (
-        <div className="relative z-50 bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 border-b border-amber-300 px-4 py-2.5 text-slate-900 shadow-sm">
+        <div className="relative z-50 bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 border-b border-amber-300 px-4 py-2.5 text-slate-900 dark:text-slate-100 shadow-sm">
           <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
@@ -204,7 +204,7 @@ export default function HomePage() {
           <nav className="hidden xl:flex items-center gap-2.5 2xl:gap-4 text-[11px] 2xl:text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 shrink min-w-0">
             <a href="#overview" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Overview</a>
             
-            <a href="#accounting-engine" className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap text-amber-800 dark:text-amber-400 font-black px-1.5 py-1">
+            <a href="#accounting-engine" className="hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap text-amber-800 dark:text-amber-400 font-black px-1.5 py-1">
               <Cpu className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
               <span>Accounting</span>
             </a>
@@ -276,7 +276,7 @@ export default function HomePage() {
             </Link>
 
             <Link href={user ? '/dashboard' : '/login'}>
-              <Button size="sm" className="h-9 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-xs gap-1.5 px-3 sm:px-4 shadow-md shadow-amber-500/20">
+              <Button size="sm" className="h-9 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 dark:text-white font-black text-xs gap-1.5 px-3 sm:px-4 shadow-md shadow-amber-500/20">
                 {user ? 'Dashboard' : 'Sign In'}
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
@@ -367,78 +367,78 @@ export default function HomePage() {
       <section id="overview" className="relative z-10 pt-14 pb-20 lg:pt-20 lg:pb-28 px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto flex flex-col items-center text-center">
         
         {/* Supreme Sikh Institutional Header Badge */}
-        <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 border border-amber-300 text-amber-950 shadow-md shadow-xl backdrop-blur-md mb-6 animate-in fade-in slide-in-from-bottom-3 duration-700">
+        <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 dark:from-amber-950/70 dark:via-amber-900/50 dark:to-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 shadow-md shadow-xl backdrop-blur-md mb-6 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.16em]">
             ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਕੇਂਦਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ (SGPC LEDGER)
           </span>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-          <span className="text-[11px] font-bold text-amber-200">
+          <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
             ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ ਦਾ ਕੇਂਦਰੀ ਵਿੱਤੀ ਦਿਮਾਗ
           </span>
         </div>
 
         {/* Hero Title */}
-        <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black tracking-tight text-slate-950 max-w-5xl leading-[1.08] uppercase">
+        <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black tracking-tight text-slate-950 dark:text-white max-w-5xl leading-[1.08] uppercase">
           Centralized Institutional ERP &{' '}
-          <span className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-800 bg-clip-text text-transparent">
+          <span className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-800 dark:from-amber-400 dark:via-orange-300 dark:to-amber-300 bg-clip-text text-transparent">
             Accounting Engine
           </span>
         </h1>
 
         {/* Gurmukhi Institutional Subtitle */}
-        <div className="mt-4 inline-block px-4 py-1.5 rounded-2xl bg-amber-100/90 border border-amber-300 text-amber-950 font-bold text-base sm:text-xl lg:text-2xl">
+        <div className="mt-4 inline-block px-4 py-1.5 rounded-2xl bg-amber-100/90 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 font-bold text-base sm:text-xl lg:text-2xl">
           ਕੇਂਦਰੀ ਸੰਸਥਾਗਤ ਈ.ਆਰ.ਪੀ. ਅਤੇ ਮੁਕੰਮਲ ਲੇਖਾ ਪ੍ਰਣਾਲੀ
         </div>
 
         {/* Institutional Accountability Tagline */}
         <p className="mt-5 max-w-4xl text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-center" aria-label="Accountable for Every Rupee, Every Student’s Future">
-          <span className="text-amber-800">ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ,</span>{' '}
-          <span className="text-slate-950">ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ।</span>
-          <span className="block text-sm sm:text-base lg:text-lg text-slate-600 font-bold mt-1">
+          <span className="text-amber-800 dark:text-amber-400">ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ,</span>{' '}
+          <span className="text-slate-950 dark:text-white">ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ।</span>
+          <span className="block text-sm sm:text-base lg:text-lg text-slate-700 dark:text-slate-300 font-bold mt-1">
             Accountable for Every Rupee, Every Student’s Future.
           </span>
         </p>
 
         {/* Core Financial Principle Pill */}
-        <div className="mt-6 inline-flex flex-col sm:flex-row items-center gap-2 sm:gap-4 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-white via-amber-50/50 to-white border-2 border-amber-400 text-slate-900 shadow-xl">
-          <div className="flex items-center gap-2 font-black text-xs sm:text-sm tracking-wider uppercase text-amber-800">
-            <Cpu className="w-4 h-4 text-amber-400" />
+        <div className="mt-6 inline-flex flex-col sm:flex-row items-center gap-2 sm:gap-4 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-white via-amber-50/50 to-white dark:from-slate-900 dark:via-slate-800/80 dark:to-slate-900 border-2 border-amber-400 dark:border-amber-500/60 text-slate-900 dark:text-slate-100 shadow-xl">
+          <div className="flex items-center gap-2 font-black text-xs sm:text-sm tracking-wider uppercase text-amber-800 dark:text-amber-400">
+            <Cpu className="w-4 h-4 text-amber-500 dark:text-amber-400" />
             <span>UNIVERSAL DIRECTIVE:</span>
           </div>
-          <div className="text-xs sm:text-sm font-bold text-slate-950 tracking-wide">
+          <div className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white tracking-wide">
             ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
           </div>
           <span className="hidden sm:inline text-amber-400/60">•</span>
-          <div className="text-xs sm:text-sm font-bold text-slate-600">
+          <div className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">
             One Amount • One Accounting Event • One Official Posting
           </div>
         </div>
 
         {/* Development and Authorship Notice */}
-        <div className="mt-6 max-w-3xl rounded-2xl border border-sky-300 bg-sky-50 px-5 py-3 text-xs sm:text-sm leading-relaxed text-sky-950 shadow-sm text-left sm:text-center">
-          <strong className="text-sky-950 font-black">Development & Authorship:</strong> SGPC Ledger is an independently developed software platform by Prabhjot Singh, an SGPC employee. It operates as the central financial brain controlling every amount across the multi-branch institutional network. Prepared for institutional presentation and evaluation.
+        <div className="mt-6 max-w-3xl rounded-2xl border border-sky-300 dark:border-sky-500/30 bg-sky-50 dark:bg-sky-950/40 px-5 py-3 text-xs sm:text-sm leading-relaxed text-sky-950 dark:text-sky-200 shadow-sm text-left sm:text-center">
+          <strong className="text-sky-950 dark:text-sky-200 font-black">Development & Authorship:</strong> SGPC Ledger is an independently developed software platform by Prabhjot Singh, an SGPC employee. It operates as the central financial brain controlling every amount across the multi-branch institutional network. Prepared for institutional presentation and evaluation.
         </div>
 
         {/* Hero Action CTAs */}
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
           <a href="#accounting-engine">
-            <Button size="lg" className="h-14 px-8 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-sm uppercase tracking-wider shadow-[0_0_35px_rgba(245,158,11,0.4)] transition-all transform hover:scale-105 gap-2.5">
-              <Cpu className="w-5 h-5 text-slate-950" /> ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Accounting Engine)
+            <Button size="lg" className="h-14 px-8 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 dark:text-white font-black text-sm uppercase tracking-wider shadow-[0_0_35px_rgba(245,158,11,0.4)] transition-all transform hover:scale-105 gap-2.5">
+              <Cpu className="w-5 h-5 text-slate-950 dark:text-white" /> ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Accounting Engine)
             </Button>
           </a>
           <Link href="/login">
-            <Button size="lg" variant="outline" className="h-14 px-7 rounded-2xl border-slate-300 bg-white hover:bg-slate-100 text-slate-900 font-bold shadow-sm font-bold text-sm tracking-wide gap-2 backdrop-blur-md">
+            <Button size="lg" variant="outline" className="h-14 px-7 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-bold shadow-sm text-sm tracking-wide gap-2 backdrop-blur-md">
               <Building2 className="w-4 h-4 text-amber-400" /> ਲਾਗਇਨ ਪੋਰਟਲ (Launch Portals)
             </Button>
           </Link>
           <Link href="/dashboard/dispatch">
-            <Button size="lg" variant="outline" className="h-14 px-6 rounded-2xl border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-900 font-bold shadow-sm font-bold text-sm tracking-wide gap-2 backdrop-blur-md">
+            <Button size="lg" variant="outline" className="h-14 px-6 rounded-2xl border-orange-300 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/50 text-orange-900 dark:text-orange-200 font-bold shadow-sm text-sm tracking-wide gap-2 backdrop-blur-md">
               <Send className="w-4 h-4 text-orange-400" /> ਡਾਕ ਹੱਬ (DAK Registry)
             </Button>
           </Link>
           <Link href="/verify">
-            <Button size="lg" variant="ghost" className="h-14 px-6 rounded-2xl text-slate-700 hover:text-slate-950 hover:bg-slate-100 font-bold text-sm tracking-wide gap-2 border border-slate-300 bg-white shadow-sm">
+            <Button size="lg" variant="ghost" className="h-14 px-6 rounded-2xl text-slate-800 hover:text-slate-950 hover:bg-slate-100 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800 font-bold text-sm tracking-wide gap-2 border border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 shadow-sm">
               <ShieldCheck className="w-4 h-4 text-emerald-400" /> ਵਾਊਚਰ ਪੜਤਾਲ (Verify QR)
             </Button>
           </Link>
@@ -447,23 +447,23 @@ export default function HomePage() {
         {/* Core Pillars Metrics Strip with Gurmukhi Subtitles */}
         <div className="mt-14 w-full grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl">
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
-            <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">46+ ਮਦਾਂ</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">SGPC Standard Norms</div>
+            <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 tracking-tight">46+ ਮਦਾਂ</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mt-1">SGPC Standard Norms</div>
             <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਕਾਲਜ, ਸਕੂਲ ਤੇ ਇਤਿਹਾਸਕ ਅਦਾਰੇ</div>
           </div>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">Institutional Network</div>
+            <div className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mt-1">Institutional Network</div>
             <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਸਾਂਝਾ ਲੇਖਾ ਤੇ ਬਜਟ ਪ੍ਰਬੰਧ</div>
           </div>
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
-            <div className="text-2xl sm:text-3xl font-black text-orange-400 tracking-tight">ਡਾਕ ਰਜਿਸਟਰੀ</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">Speed Post & Diary</div>
+            <div className="text-2xl sm:text-3xl font-black text-orange-700 dark:text-orange-400 tracking-tight">ਡਾਕ ਰਜਿਸਟਰੀ</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mt-1">Speed Post & Diary</div>
             <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਆਮਦ ਤੇ ਨਿਕਾਸੀ ਡਾਕ ਟਰੈਕਿੰਗ</div>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-900/60 border border-sky-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-sky-400 tracking-tight">ਬਾਇਓਮੈਟ੍ਰਿਕ 2FA</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 mt-1">Zero-Trust Security</div>
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
+            <div className="text-2xl sm:text-3xl font-black text-sky-700 dark:text-sky-400 tracking-tight">ਬਾਇਓਮੈਟ੍ਰਿਕ 2FA</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mt-1">Zero-Trust Security</div>
             <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਕ੍ਰਿਪਟੋਗ੍ਰਾਫਿਕ QR ਤਸਦੀਕ</div>
           </div>
         </div>
@@ -477,7 +477,7 @@ export default function HomePage() {
         <div className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
         <div className="relative mx-auto w-full max-w-6xl px-4 sm:px-8">
           <div className="mx-auto mb-12 max-w-3xl text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <Badge className="border border-amber-300 bg-amber-100 px-4 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-900 shadow-sm">
+            <Badge className="border border-amber-300 dark:border-amber-700/60 bg-amber-100 dark:bg-amber-950/60 px-4 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-900 dark:text-amber-300 shadow-sm">
               Institutional Leadership • ਸੰਸਥਾਗਤ ਅਗਵਾਈ
             </Badge>
             <h2 className="mt-4 text-3xl font-black uppercase tracking-tight text-slate-950 dark:text-white sm:text-5xl">
@@ -539,22 +539,22 @@ export default function HomePage() {
           {/* Section Header */}
           <div className="text-center space-y-4 max-w-4xl mx-auto mb-16">
             <div className="flex items-center justify-center gap-2 flex-wrap">
-              <Badge className="bg-amber-100 border-amber-300 text-amber-900 uppercase tracking-widest text-xs py-1 px-3.5 font-bold shadow-sm">
+              <Badge className="bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-300 uppercase tracking-widest text-xs py-1 px-3.5 font-bold shadow-sm">
                 <Cpu className="w-3.5 h-3.5 mr-1.5 text-amber-400" /> ਕੇਂਦਰੀ ਲੇਖਾ ਕੰਟਰੋਲ ਇੰਜਣ · CENTRAL ACCOUNTING ENGINE
               </Badge>
-              <Badge className="bg-emerald-100 border-emerald-300 text-emerald-900 uppercase tracking-widest text-xs py-1 px-3 font-bold shadow-sm">
+              <Badge className="bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/60 text-emerald-900 dark:text-emerald-300 uppercase tracking-widest text-xs py-1 px-3 font-bold shadow-sm">
                 Multi-Branch Integration
               </Badge>
-              <Badge className="bg-sky-100 border-sky-300 text-sky-900 uppercase tracking-widest text-xs py-1 px-3 font-bold shadow-sm">
+              <Badge className="bg-sky-100 dark:bg-sky-950/60 border-sky-300 dark:border-sky-700/60 text-sky-900 dark:text-sky-300 uppercase tracking-widest text-xs py-1 px-3 font-bold shadow-sm">
                 Zero Tolerance Audit
               </Badge>
             </div>
 
-            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black uppercase text-slate-950 tracking-tight leading-tight">
+            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black uppercase text-slate-950 dark:text-white tracking-tight leading-tight">
               One Financial Brain Across <span className="text-amber-700 dark:text-amber-400 font-black">Every Branch</span>
             </h2>
 
-            <p className="text-amber-800 text-base sm:text-lg lg:text-xl font-bold">
+            <p className="text-amber-800 dark:text-amber-300 text-base sm:text-lg lg:text-xl font-bold">
               ਇਕ ਕੇਂਦਰੀ ਵਿੱਤੀ ਦਿਮਾਗ — ਹਰ ਲੈਣ-ਦੇਣ ਅਤੇ ਹਰ ਜਰਨਲ ਇੰਦਰਾਜ਼ ਉੱਤੇ ਮੁਕੰਮਲ ਸੰਸਥਾਗਤ ਕੰਟਰੋਲ
             </p>
 
@@ -572,10 +572,10 @@ export default function HomePage() {
                     </span>
                     <span className="text-xs text-slate-700 dark:text-slate-400 font-bold">• Non-Negotiable Financial Rule</span>
                   </div>
-                  <blockquote className="text-slate-900 text-sm sm:text-base lg:text-lg font-bold leading-relaxed border-l-4 border-amber-500 pl-4 py-1 italic">
+                  <blockquote className="text-slate-900 dark:text-slate-100 text-sm sm:text-base lg:text-lg font-bold leading-relaxed border-l-4 border-amber-500 pl-4 py-1 italic">
                     “No financial amount should independently change the official financial position of a branch. Every financial transaction must pass through the Central Accounting Engine, which validates it, identifies its accounting treatment, checks for duplicates, maps it to the Chart of Accounts, and either posts a journal entry or reconciles it against an existing entry.”
                   </blockquote>
-                  <p className="text-slate-700 text-xs sm:text-sm pl-4 leading-relaxed font-bold">
+                  <p className="text-slate-700 dark:text-slate-300 text-xs sm:text-sm pl-4 leading-relaxed font-bold">
                     ਕੋਈ ਵੀ ਵਿੱਤੀ ਰਕਮ ਸੁਤੰਤਰ ਤੌਰ 'ਤੇ ਕਿਸੇ ਬ੍ਰਾਂਚ ਦੀ ਅਧਿਕਾਰਤ ਵਿੱਤੀ ਸਥਿਤੀ ਨੂੰ ਨਹੀਂ ਬਦਲ ਸਕਦੀ। ਹਰ ਲੈਣ-ਦੇਣ ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ ਵਿੱਚੋਂ ਲੰਘਣਾ ਲਾਜ਼ਮੀ ਹੈ, ਜੋ ਇਸਦੀ ਪੜਤਾਲ ਕਰਦਾ ਹੈ, ਲੇਖਾ ਵਰਗੀਕਰਨ ਕਰਦਾ ਹੈ, ਦੋਹਰੇ ਇੰਦਰਾਜ਼ ਦੀ ਜਾਂਚ ਕਰਦਾ ਹੈ, ਚਾਰਟ ਆਫ ਅਕਾਊਂਟਸ ਨਾਲ ਮੈਪ ਕਰਦਾ ਹੈ, ਅਤੇ ਅਧਿਕਾਰਤ ਜਰਨਲ ਪੋਸਟ ਕਰਦਾ ਹੈ ਜਾਂ ਟੈਲੀ ਨਾਲ ਮਿਲਾਨ ਕਰਦਾ ਹੈ।
                   </p>
                 </div>
@@ -600,7 +600,7 @@ export default function HomePage() {
                     <Badge variant="outline" className="border-amber-500/40 text-amber-400 text-[10px]">TIER 1</Badge>
                     <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">Multi-Branch</Badge>
                   </div>
-                  <CardTitle className="text-lg font-black text-slate-900 uppercase">All Source Modules</CardTitle>
+                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase">All Source Modules</CardTitle>
                   <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਹਰ ਮੌਡਿਊਲ ਦਾ ਵਿੱਤੀ ਪ੍ਰਵੇਸ਼</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs">
@@ -614,7 +614,7 @@ export default function HomePage() {
                     { name: 'Tally Import (ਟੈਲੀ ਸਿੰਕ)', sub: 'Staged XML Vouchers' },
                   ].map((m, idx) => (
                     <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <span className="font-bold text-slate-800 text-[11px]">{m.name}</span>
+                      <span className="font-bold text-slate-800 dark:text-slate-200 text-[11px]">{m.name}</span>
                       <span className="text-[10px] text-amber-800 dark:text-amber-400 font-mono font-bold">{m.sub}</span>
                     </div>
                   ))}
@@ -634,7 +634,7 @@ export default function HomePage() {
                     <Badge variant="outline" className="border-amber-400 text-amber-300 text-[10px]">TIER 2</Badge>
                     <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Active Sentinel</Badge>
                   </div>
-                  <CardTitle className="text-lg font-black text-slate-900 uppercase flex items-center gap-2">
+                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase flex items-center gap-2">
                     <Cpu className="w-5 h-5 text-amber-400" /> Accounting Engine
                   </CardTitle>
                   <CardDescription className="text-xs text-amber-200/80">ਕੇਂਦਰੀ ਲੇਖਾ ਕੰਟਰੋਲ ਇੰਜਣ</CardDescription>
@@ -668,7 +668,7 @@ export default function HomePage() {
                     <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 text-[10px]">TIER 3</Badge>
                     <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Official Record</Badge>
                   </div>
-                  <CardTitle className="text-lg font-black text-slate-900 uppercase">Central Ledger</CardTitle>
+                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase">Central Ledger</CardTitle>
                   <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਕੇਂਦਰੀ ਵਿੱਤੀ ਵਹੀ-ਖਾਤਾ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs">
@@ -682,7 +682,7 @@ export default function HomePage() {
                     { name: 'Audit Evidence Trail (ਆਡਿਟ ਸਬੂਤ)', desc: 'Original receipts & QR' },
                   ].map((item, idx) => (
                     <div key={idx} className="p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <div className="font-bold text-slate-900 text-[11px]">{item.name}</div>
+                      <div className="font-bold text-slate-900 dark:text-white text-[11px]">{item.name}</div>
                       <div className="text-[10px] text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">{item.desc}</div>
                     </div>
                   ))}
@@ -699,7 +699,7 @@ export default function HomePage() {
                     <Badge variant="outline" className="border-sky-500/40 text-sky-400 text-[10px]">TIER 4</Badge>
                     <Badge className="bg-sky-500/20 text-sky-300 text-[10px]">Multi-Level</Badge>
                   </div>
-                  <CardTitle className="text-lg font-black text-slate-900 uppercase">Governance Desks</CardTitle>
+                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase">Governance Desks</CardTitle>
                   <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਤਿੰਨ-ਪੱਧਰੀ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
@@ -749,7 +749,7 @@ export default function HomePage() {
               <Badge className="bg-emerald-100 border-emerald-300 text-emerald-900 uppercase tracking-widest text-xs py-1 px-3.5 font-bold shadow-sm">
                 9-Stage Transaction Lifecycle • 9-ਪੜਾਵੀ ਵਿੱਤੀ ਜੀਵਨ ਚੱਕਰ
               </Badge>
-              <h3 className="text-2xl sm:text-4xl font-black text-slate-950 uppercase tracking-tight">
+              <h3 className="text-2xl sm:text-4xl font-black text-slate-950 dark:text-white uppercase tracking-tight">
                 From Raw Source Event to <span className="text-amber-700 dark:text-amber-400 font-black">Official Ledger Posting</span>
               </h3>
               <p className="text-slate-600 text-xs sm:text-sm">
@@ -811,7 +811,7 @@ export default function HomePage() {
                         </Badge>
                         <span className="text-xs font-mono text-slate-700 dark:text-slate-400 font-bold tracking-wider uppercase">{active.tag}</span>
                       </div>
-                      <h4 className="text-xl sm:text-2xl font-black text-slate-950">
+                      <h4 className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white">
                         {active.title} <span className="text-amber-800 dark:text-amber-400 font-bold">({active.punjabi})</span>
                       </h4>
                       <p className="text-slate-800 dark:text-slate-300 font-bold text-xs sm:text-sm max-w-3xl leading-relaxed">
@@ -844,8 +844,8 @@ export default function HomePage() {
           {/* TALLY 3-CASE RECONCILIATION SENTINEL SHOWCASE */}
           <div className="my-20 space-y-8">
             <div className="text-center max-w-3xl mx-auto space-y-2">
-              <Badge className="bg-blue-100 border-blue-300 text-blue-900 uppercase tracking-widest text-xs py-1 px-3.5 font-bold shadow-sm">
-                <GitMerge className="w-3.5 h-3.5 mr-1.5 inline text-blue-400" /> Tally ERP Reconciliation Engine • ਟੈਲੀ ਮਿਲਾਨ ਇੰਜਣ
+              <Badge className="bg-blue-100 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700/60 text-blue-900 dark:text-blue-300 uppercase tracking-widest text-xs py-1 px-3.5 font-bold shadow-sm">
+                <GitMerge className="w-3.5 h-3.5 mr-1.5 inline text-blue-600 dark:text-blue-400" /> Tally ERP Reconciliation Engine • ਟੈਲੀ ਮਿਲਾਨ ਇੰਜਣ
               </Badge>
               <h3 className="text-2xl sm:text-4xl font-black text-slate-950 dark:text-white uppercase tracking-tight">
                 Intelligent Matching & <span className="text-amber-700 dark:text-amber-400 font-black">Zero Duplicate Guarantee</span>
@@ -1068,7 +1068,7 @@ export default function HomePage() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Postal &amp; Speed Post Barcode</h3>
+                    <h3 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wide">Postal &amp; Speed Post Barcode</h3>
                     <Badge className="bg-amber-500/15 text-amber-300 border-amber-400/30 text-[9px] py-0 px-2 font-mono">
                       SPEED POST
                     </Badge>
@@ -1087,7 +1087,7 @@ export default function HomePage() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Bilingual Raavi Letterhead</h3>
+                    <h3 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wide">Bilingual Raavi Letterhead</h3>
                     <Badge className="bg-orange-500/15 text-orange-300 border-orange-400/30 text-[9px] py-0 px-2">
                       GURMUKHI
                     </Badge>
@@ -1100,13 +1100,13 @@ export default function HomePage() {
               </div>
 
               {/* Feature Card 3: Inward Diary Priority & Branch Routing */}
-              <div className="p-5 rounded-3xl bg-slate-900/70 border border-sky-500/20 hover:border-sky-400/40 transition-all flex items-start gap-4 shadow-lg group">
+              <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl hover:border-sky-400/40 transition-all flex items-start gap-4 shadow-lg group">
                 <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                   <Inbox className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Inward Diary &amp; Departmental Routing</h3>
+                    <h3 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wide">Inward Diary &amp; Departmental Routing</h3>
                     <Badge className="bg-sky-500/15 text-sky-300 border-sky-400/30 text-[9px] py-0 px-2">
                       INWARD DAK
                     </Badge>
@@ -1125,7 +1125,7 @@ export default function HomePage() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Tamper-Proof QR Stamping</h3>
+                    <h3 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wide">Tamper-Proof QR Stamping</h3>
                     <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-400/30 text-[9px] py-0 px-2">
                       VERIFIABLE
                     </Badge>
@@ -1141,9 +1141,9 @@ export default function HomePage() {
 
             {/* Column 3: Live DAK Visual Registry Console */}
             <div className="lg:col-span-12 xl:col-span-4 flex flex-col justify-between">
-              <Card className="rounded-3xl border-amber-500/30 bg-slate-900/85 backdrop-blur-xl shadow-2xl overflow-hidden h-full flex flex-col justify-between">
+              <Card className="rounded-3xl border border-slate-200/90 dark:border-amber-500/30 bg-white dark:bg-slate-900/85 backdrop-blur-xl shadow-2xl overflow-hidden h-full flex flex-col justify-between">
                 <div>
-                  <CardHeader className="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 border-b border-white/10 p-5">
+                  <CardHeader className="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 border-b border-slate-200 dark:border-white/10 p-5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="h-3 w-3 rounded-full bg-rose-500" />
@@ -1160,7 +1160,7 @@ export default function HomePage() {
                   <CardContent className="p-5 sm:p-6 space-y-3.5 font-mono text-xs">
                     
                     {/* Live Dossier Item 1 */}
-                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-amber-400/40 transition-colors">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-1.5 hover:border-amber-400/40 transition-colors">
                       <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
                         <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">DISPATCH: SGPC/GEN/2026/0482</span>
                         <span className="text-amber-400 font-bold">SPEED POST: SP9482710IN</span>
@@ -1176,7 +1176,7 @@ export default function HomePage() {
                     </div>
 
                     {/* Live Dossier Item 2 */}
-                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-orange-400/40 transition-colors">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-1.5 hover:border-orange-400/40 transition-colors">
                       <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
                         <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">INWARD: DAK/IN/2026/1190</span>
                         <span className="text-orange-400 font-bold">CONFIDENTIAL / URGENT</span>
@@ -1192,7 +1192,7 @@ export default function HomePage() {
                     </div>
 
                     {/* Live Dossier Item 3: School Circular */}
-                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-emerald-400/40 transition-colors">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-1.5 hover:border-emerald-400/40 transition-colors">
                       <div className="flex items-center justify-between text-slate-700 dark:text-slate-400 font-bold text-[11px]">
                         <span className="text-slate-800 dark:text-slate-300 font-bold font-bold">CIRCULAR: SGPC/EDN/2026/0894</span>
                         <span className="text-emerald-400 font-bold">ALL 53 INSTITUTIONS</span>
@@ -1391,7 +1391,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Scale className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Double-Entry Ledger</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Double-Entry Ledger</h3>
               <p className="text-xs text-amber-400 font-bold mt-0.5">ਦੋਹਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ ਤੇ ਵਹੀ-ਖਾਤਾ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Institutional Daybook, Journal Vouchers, Multi-Fund General Ledgers, and exportable Tally XML bridge for audit readiness.
@@ -1403,7 +1403,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Fingerprint className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Biometric Payroll</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Biometric Payroll</h3>
               <p className="text-xs text-emerald-400 font-bold mt-0.5">ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਤੇ ਤਨਖਾਹ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Direct hardware biometric attendance synchronization, statutory deductions, loan advances, and encrypted salary slips.
@@ -1415,7 +1415,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-orange-500/15 text-orange-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Receipt className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Student Fee Terminal</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Student Fee Terminal</h3>
               <p className="text-xs text-orange-400 font-bold mt-0.5">ਵਿਦਿਆਰਥੀ ਫੀਸ ਕਾਊਂਟਰ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Academic fee registries, multi-term collection schedules, UPI QR payments, and instant WhatsApp/Email digital receipts.
@@ -1427,7 +1427,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Send className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Outward Dispatch & DAK</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Outward Dispatch & DAK</h3>
               <p className="text-xs text-sky-400 font-bold mt-0.5">ਨਿਕਾਸੀ ਡਾਕ ਤੇ ਦਫ਼ਤਰੀ ਪੱਤਰ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Outward Dispatch registry, document uploads, postal Speed Post tracking, Head Office duty tracking, and Raavi letter editor.
@@ -1439,7 +1439,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-purple-500/15 text-purple-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <FileCheck2 className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Bank Reconciliation (BRS)</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Bank Reconciliation (BRS)</h3>
               <p className="text-xs text-purple-400 font-bold mt-0.5">ਬੈਂਕ ਮਿਲਾਨ ਤੇ ਚੈੱਕ ਰਜਿਸਟਰ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Automated bank statement reconciliation (BRS), cheque register, unpresented cheques, and cleared balances.
@@ -1451,7 +1451,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <QrCode className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">QR Anti-Counterfeit</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">QR Anti-Counterfeit</h3>
               <p className="text-xs text-rose-400 font-bold mt-0.5">ਸੁਰੱਖਿਅਤ QR ਕੋਡ ਤਸਦੀਕ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Tamper-proof cryptographic seals embedded on every voucher, certificate, circular, and receipt for public verification.
@@ -1463,7 +1463,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-teal-500/15 text-teal-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Warehouse className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Stores & Procurement</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Stores & Procurement</h3>
               <p className="text-xs text-teal-400 font-bold mt-0.5">ਸਟੋਰ ਤੇ ਖਰੀਦ ਪ੍ਰਬੰਧ (PO)</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 8-digit security key POs, 3-member purchase committee, store receipt GRN, and single serial PDF dossier generation.
@@ -1475,7 +1475,7 @@ export default function HomePage() {
               <div className="h-12 w-12 rounded-2xl bg-yellow-500/15 text-yellow-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                 <Truck className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide">Fleet & Vehicles</h3>
+              <h3 className="text-base font-black text-slate-950 dark:text-white uppercase tracking-wide">Fleet & Vehicles</h3>
               <p className="text-xs text-yellow-400 font-bold mt-0.5">ਸਕੂਲ ਬੱਸਾਂ ਤੇ ਗੱਡੀਆਂ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">
                 Institutional vehicle logs, fuel consumption audit, scheduled maintenance, and driver journey rosters.
@@ -1527,7 +1527,7 @@ export default function HomePage() {
                 <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-300 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                   <Icon className="w-6 h-6" />
                 </div>
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">{title}</h3>
+                <h3 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wide">{title}</h3>
                 <p className="text-xs text-sky-400 font-bold mt-0.5">{punjabi}</p>
                 <p className="text-xs text-slate-800 dark:text-slate-300 font-bold mt-2 leading-relaxed">{desc}</p>
               </div>
@@ -1683,7 +1683,7 @@ export default function HomePage() {
                   <Badge className="bg-teal-500/20 text-teal-300 border-teal-500/40 text-[10px]">
                     SECRETARIAT CLEARANCE
                   </Badge>
-                  <h3 className="text-xl font-black text-slate-900 mt-0.5">Secretary Portal</h3>
+                  <h3 className="text-xl font-black text-slate-950 dark:text-white mt-0.5">Secretary Portal</h3>
                   <p className="text-xs text-teal-800 dark:text-teal-300 font-bold">ਸਕੱਤਰ ਪੋਰਟਲ</p>
                 </div>
               </div>
@@ -1732,31 +1732,31 @@ export default function HomePage() {
                   </a>
                 </li>
                 <li>
-                  <a href="#communication-hub" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                  <a href="#communication-hub" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>DAK & Communication Hub (ਡਾਕ ਹੱਬ)</span>
                   </a>
                 </li>
                 <li>
-                  <a href="#budget-norms" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                  <a href="#budget-norms" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>SGPC 46-Head Budget Norms (ਬਜਟ ਮਦਾਂ)</span>
                   </a>
                 </li>
                 <li>
-                  <Link href="/dashboard/budgets" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/dashboard/budgets" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Multi-Branch Budget Sync</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard/general-ledger" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/dashboard/general-ledger" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Double-Entry General Ledger</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard/salary" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/dashboard/salary" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Biometric Payroll Engine</span>
                   </Link>
@@ -1780,7 +1780,7 @@ export default function HomePage() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard/fee-management" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/dashboard/fee-management" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Student Fee Terminal</span>
                   </Link>
@@ -1803,31 +1803,31 @@ export default function HomePage() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login/admin" className="text-slate-700 hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/login/admin" className="text-slate-700 hover:text-indigo-700 dark:text-slate-200 dark:hover:text-indigo-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Auditor Clearance Desk</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login/branch" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/login/branch" className="text-slate-700 hover:text-amber-700 dark:text-slate-200 dark:hover:text-amber-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Branch Operations Desk</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login/principal" className="text-slate-700 hover:text-violet-700 dark:text-slate-300 dark:hover:text-violet-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/login/principal" className="text-slate-700 hover:text-violet-700 dark:text-slate-200 dark:hover:text-violet-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Principal Review Desk</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login/staff" className="text-slate-700 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/login/staff" className="text-slate-700 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Staff Self-Service Portal</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login/executive" className="text-slate-700 hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-400 font-bold transition-colors flex items-center gap-1.5">
+                  <Link href="/login/executive" className="text-slate-700 hover:text-teal-700 dark:text-slate-200 dark:hover:text-teal-300 font-bold transition-colors flex items-center gap-1.5">
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Secretariat Clearance Portal</span>
                   </Link>

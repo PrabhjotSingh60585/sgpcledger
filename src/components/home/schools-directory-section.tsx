@@ -138,7 +138,7 @@ export function SchoolsDirectorySection() {
                 placeholder="Search school name, principal, city, email or phone..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-11 bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 h-11 text-sm focus-visible:ring-amber-500 rounded-2xl"
+                className="pl-11 bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11 text-sm focus-visible:ring-amber-500 rounded-2xl"
               />
               {searchQuery && (
                 <button
@@ -209,10 +209,10 @@ export function SchoolsDirectorySection() {
 
         {/* Directory Grid (Light Crisp Cards with Deep Dark Typography) */}
         {visibleSchools.length === 0 ? (
-          <div className="text-center py-16 bg-white border border-dashed border-slate-300 rounded-3xl max-w-xl mx-auto space-y-3 shadow-xl text-slate-900">
+          <div className="text-center py-16 bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-white/10 rounded-3xl max-w-xl mx-auto space-y-3 shadow-xl text-slate-900 dark:text-white">
             <Building2 className="h-10 w-10 text-slate-400 mx-auto" />
-            <h3 className="text-lg font-bold text-slate-900">No schools matched your search</h3>
-            <p className="text-xs text-slate-500">Try adjusting your keyword or reset the district filter.</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">No schools matched your search</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Try adjusting your keyword or reset the district filter.</p>
             <Button
               variant="outline"
               size="sm"
@@ -245,14 +245,14 @@ export function SchoolsDirectorySection() {
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <Badge className={`text-[10px] font-bold py-0.5 px-2 truncate max-w-[170px] ${
                         hasActivePortal 
-                          ? 'bg-emerald-50 border border-emerald-300 text-emerald-800' 
-                          : 'bg-amber-50 border border-amber-200 text-amber-800'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700/60 text-emerald-800 dark:text-emerald-300' 
+                          : 'bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-700/60 text-amber-800 dark:text-amber-300'
                       }`}>
                         {hasActivePortal ? 'Live Fee Portal' : (school.badge || 'SGPC Institution')}
                       </Badge>
                       
                       <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                        <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/10">
                           {school.district}
                         </span>
                         {canManage && (
@@ -285,7 +285,7 @@ export function SchoolsDirectorySection() {
                     </div>
 
                     {/* Metadata Compact Rows */}
-                    <div className="mt-4 pt-3 border-t border-slate-100 space-y-2 text-xs">
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-white/10 space-y-2 text-xs">
                       
                       {/* Principal */}
                       <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-bold">
@@ -301,7 +301,7 @@ export function SchoolsDirectorySection() {
                           <Mail className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                           <a
                             href={`mailto:${school.email}`}
-                            className="text-[11px] text-slate-600 hover:text-amber-700 truncate transition-colors font-bold"
+                            className="text-[11px] text-slate-600 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 truncate transition-colors font-bold"
                             title={`Email: ${school.email}`}
                           >
                             {school.email.toLowerCase()}
@@ -315,7 +315,7 @@ export function SchoolsDirectorySection() {
                           <Phone className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                           <a
                             href={`tel:${school.mobile.replace(/[^0-9+]/g, '')}`}
-                            className="text-[11px] text-slate-700 hover:text-emerald-700 font-mono font-bold transition-colors"
+                            className="text-[11px] text-slate-700 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-400 font-mono font-bold transition-colors"
                             title={`Call: ${school.mobile}`}
                           >
                             {school.mobile}
@@ -326,7 +326,7 @@ export function SchoolsDirectorySection() {
                       {/* Branch Setup Status */}
                       <div className="text-[10px] font-mono pt-1">
                         {hasBranchId ? (
-                          <span className="text-emerald-700 font-bold flex items-center gap-1">
+                          <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             Branch ID: {school.branchId}
                           </span>

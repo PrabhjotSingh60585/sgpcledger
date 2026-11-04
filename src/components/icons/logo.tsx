@@ -37,23 +37,23 @@ export function Logo({
     <div
       {...rest}
       className={cn(
-        'group transition-all duration-500 select-none shrink-0',
+        'group transition-all duration-300 select-none shrink-0',
         isVertical
           ? 'inline-flex flex-col items-center text-center gap-2.5 p-3 rounded-3xl'
-          : 'inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl',
+          : 'inline-flex items-center gap-3 px-3 py-1.5 rounded-2xl',
         variant === 'pill' && [
-          'bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-slate-900/40',
-          'border border-amber-500/30 hover:border-amber-400/60 shadow-lg hover:shadow-amber-500/20 backdrop-blur-md',
+          'bg-amber-500/10 hover:bg-amber-500/15 dark:bg-slate-900/60 dark:hover:bg-slate-800/80',
+          'border border-amber-500/30 hover:border-amber-400/60 shadow-sm backdrop-blur-md',
         ],
         variant === 'badge' && [
-          'bg-white/5 border border-white/10 hover:border-amber-500/40 backdrop-blur-xl shadow-xl',
+          'bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-amber-500/40 backdrop-blur-xl shadow-sm',
         ],
         variant === 'clean' && 'bg-transparent border-none shadow-none',
         className
       )}
     >
       {/* SGPC 3D Emblem — full size, crisp rendering */}
-      <div className="relative shrink-0 transition-transform duration-500 group-hover:scale-110 drop-shadow-[0_4px_12px_rgba(217,119,6,0.5)]">
+      <div className="relative shrink-0 transition-transform duration-300 group-hover:scale-105 drop-shadow-[0_2px_8px_rgba(217,119,6,0.35)]">
         <Image
           src="/sgpc-3d-logo.png"
           alt="SGPC Ledger Emblem"
@@ -73,11 +73,10 @@ export function Logo({
       >
         <span
           className={cn(
-            'font-black uppercase bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 bg-clip-text text-transparent whitespace-nowrap',
+            'font-black uppercase whitespace-nowrap text-amber-950 dark:text-transparent dark:bg-clip-text dark:bg-gradient-to-b dark:from-amber-100 dark:via-amber-300 dark:to-amber-500',
             titleClass
           )}
           style={{
-            filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))',
             fontFamily:
               'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           }}
@@ -88,17 +87,16 @@ export function Logo({
           <div className="flex items-center gap-1.5 mt-0.5">
             <span
               className={cn(
-                'font-black uppercase tracking-[0.22em] text-amber-300/90 whitespace-nowrap',
+                'font-black uppercase tracking-[0.22em] text-amber-800 dark:text-amber-300/90 whitespace-nowrap',
                 subtitleClass
               )}
             >
               {subtitleText}
             </span>
-            <span className="h-1 w-1 rounded-full bg-amber-400 animate-pulse" />
+            <span className="h-1 w-1 rounded-full bg-amber-500 animate-pulse" />
           </div>
         )}
       </div>
     </div>
   );
 }
-
