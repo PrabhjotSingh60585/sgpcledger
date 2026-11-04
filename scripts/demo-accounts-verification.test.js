@@ -7,54 +7,33 @@ test('Demo Accounts & Gateway Health Probes Verification Suite', async (t) => {
   const offlineAuthPath = path.resolve(__dirname, '../src/lib/offline-auth.ts');
   const offlineAuthCode = fs.readFileSync(offlineAuthPath, 'utf8');
 
-  await t.test('1. Principal Demo Account exists in OFFICIAL_DEMO_ACCOUNTS', () => {
-    assert.ok(offlineAuthCode.includes('tkaurmahajan@gmail.com'), 'Must contain tkaurmahajan@gmail.com');
-    assert.ok(offlineAuthCode.includes('Tejinder@12345'), 'Must contain Tejinder@12345 password');
-    assert.ok(offlineAuthCode.includes("role: 'principal'"), 'Must have principal role');
-    assert.ok(offlineAuthCode.includes('baba_ajapal_singh') || offlineAuthCode.includes('BAS-NABHA'), 'Must link to Nabha campus');
+  await t.test('1. Official demo login bypass is disabled', () => {
+    assert.ok(!offlineAuthCode.includes('OFFICIAL_DEMO_ACCOUNTS'), 'Must not expose official demo credential map');
+    assert.ok(!offlineAuthCode.includes('passwordPlainText'), 'Must not contain plaintext demo passwords');
+    assert.ok(!offlineAuthCode.includes('Pre-configured official demo accounts check'), 'Must not bypass Firebase auth with demo accounts');
+    assert.ok(offlineAuthCode.includes('Offline login is unavailable for this account'), 'Unknown offline users must be rejected');
   });
 
-  await t.test('2. Secretary Education Demo Account exists with Music@65117', () => {
-    assert.ok(offlineAuthCode.includes('secretary.education@sgpcledger.org'), 'Must contain secretary.education@sgpcledger.org');
-    assert.ok(offlineAuthCode.includes('secretary@sgpc.org'), 'Must contain alias secretary@sgpc.org');
-    assert.ok(offlineAuthCode.includes('Music@65117'), 'Must contain Music@65117 password');
-    assert.ok(offlineAuthCode.includes("role: 'executive'"), 'Must have executive role');
+  await t.test('2. Every supervisory portal login is free of demo autofill', () => {
+    const loginPaths = [
+      '../src/app/login/principal/page.tsx',
+      '../src/app/login/executive/page.tsx',
+      '../src/app/login/assistant-director/page.tsx',
+      '../src/app/login/head-office/page.tsx',
+    ];
+    for (const relativePath of loginPaths) {
+      const code = fs.readFileSync(path.resolve(__dirname, relativePath), 'utf8');
+      assert.ok(!code.includes('Quick Demo Credentials Pill'), relativePath + ' must not render demo credential panel');
+      assert.ok(!code.includes('Quick Fill'), relativePath + ' must not expose demo quick-fill action');
+      assert.ok(!code.includes('Music@65117'), relativePath + ' must not expose demo password');
+      assert.ok(!code.includes('Tejinder@12345'), relativePath + ' must not expose demo password');
+    }
   });
 
-  await t.test('3. Assistant Director Demo Account exists with Music@65117', () => {
-    assert.ok(offlineAuthCode.includes('assistant.director@sgpc.org'), 'Must contain assistant.director@sgpc.org');
-    assert.ok(offlineAuthCode.includes("role: 'assistant_director'"), 'Must have assistant_director role');
-  });
-
-  await t.test('4. Head Office Demo Account exists with Music@65117', () => {
-    assert.ok(offlineAuthCode.includes('headoffice@sgpc.org'), 'Must contain headoffice@sgpc.org');
-    assert.ok(offlineAuthCode.includes("role: 'head_office'"), 'Must have head_office role');
-  });
-
-  await t.test('5. verifyOfflineCredentials handles official demo accounts correctly', () => {
-    assert.ok(offlineAuthCode.includes('// 0. Pre-configured official demo accounts check'), 'Must check demo accounts');
-    assert.ok(offlineAuthCode.includes('OFFICIAL_DEMO_ACCOUNTS[normalizedEmail]'), 'Must look up by normalized email');
-    assert.ok(offlineAuthCode.includes('setActiveOfflineSession(officialDemo.profile)'), 'Must activate session on match');
-  });
-
-  await t.test('6. Principal login page has Quick Demo Fill and Secondary Offline Fallback', () => {
-    const pCode = fs.readFileSync(path.resolve(__dirname, '../src/app/login/principal/page.tsx'), 'utf8');
-    assert.ok(pCode.includes('tkaurmahajan@gmail.com'), 'Must contain demo email');
-    assert.ok(pCode.includes('Tejinder@12345'), 'Must contain demo password');
-    assert.ok(pCode.includes('verifyOfflineCredentials(cleanEmail, password)'), 'Must check offline fallback');
-  });
-
-  await t.test('7. Executive, Assistant Director & Head Office login pages have Quick Demo Fill', () => {
-    const execCode = fs.readFileSync(path.resolve(__dirname, '../src/app/login/executive/page.tsx'), 'utf8');
-    const adCode = fs.readFileSync(path.resolve(__dirname, '../src/app/login/assistant-director/page.tsx'), 'utf8');
-    const hoCode = fs.readFileSync(path.resolve(__dirname, '../src/app/login/head-office/page.tsx'), 'utf8');
-
-    assert.ok(execCode.includes('secretary.education@sgpcledger.org'), 'Executive page has demo email');
-    assert.ok(execCode.includes('Music@65117'), 'Executive page has demo password');
-    assert.ok(adCode.includes('assistant.director@sgpc.org'), 'AD page has demo email');
-    assert.ok(adCode.includes('Music@65117'), 'AD page has demo password');
-    assert.ok(hoCode.includes('headoffice@sgpc.org'), 'HO page has demo email');
-    assert.ok(hoCode.includes('Music@65117'), 'HO page has demo password');
+  await t.test('3. Normal cached offline authentication remains available', () => {
+    assert.ok(offlineAuthCode.includes('cacheOfflineUserCredentials'), 'Must retain caching for genuine users');
+    assert.ok(offlineAuthCode.includes('hashPasswordWithSalt'), 'Must retain hashed offline credential verification');
+    assert.ok(offlineAuthCode.includes('const userRecord = usersMap[normalizedEmail]'), 'Must verify only cached genuine users');
   });
 
   await t.test('8. Payment Gateway Self-Healing (No more 404 connection dropouts)', () => {
