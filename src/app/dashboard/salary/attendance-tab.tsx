@@ -2185,7 +2185,7 @@ function BiometricUploadCard() {
                 <div className="space-y-1">
                   <p className="font-black text-sm text-emerald-950">Universal Live Pull · All Sources</p>
                   <p className="text-[11px] text-emerald-700/80">
-                    Collect attendance punches from every configured source: ADMS cloud push, direct machine/LAN integrations, MySQL or SQL Server, authenticated REST/webhook feeds, and the local offline vault. Available sources are merged and duplicate punches are removed.
+                    Collect and merge punches from all available live sources: MySQL / SQL Server, ADMS cloud and webhook-fed attendance logs, and the local offline vault. Duplicate punches are removed. Configure direct LAN devices, USB/file imports, QR attendance and other device workflows in the Biometric Setup & Devices tab.
                   </p>
                 </div>
 
