@@ -98,18 +98,18 @@ export function SchoolsDirectorySection() {
   const hasMore = filteredSchools.length > displayLimit;
 
   return (
-    <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-[#061f49] via-[#001c26] to-[#00171f] text-slate-100 border-y border-amber-500/25">
+    <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-slate-50 via-white to-slate-50 text-slate-900 border-y border-slate-200/90 shadow-sm">
       <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         
-        {/* Section Header (Seamless Dark Page Canvas) */}
+        {/* Section Header (Light Institutional Theme) */}
         <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
-          <Badge className="bg-amber-500/15 border border-amber-500/30 text-amber-300 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
+          <Badge className="bg-amber-100 border border-amber-300 text-amber-900 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
             SGPC Institutional Network • {schoolsList.length} Schools &amp; Colleges • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
           </Badge>
-          <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
-            Our Educational <span className="text-amber-400">Institutions Directory</span>
+          <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-900 tracking-tight">
+            Our Educational <span className="text-amber-700">Institutions Directory</span>
           </h2>
-          <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
             Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
           </p>
 
