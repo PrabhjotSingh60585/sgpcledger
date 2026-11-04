@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useUser } from '@/firebase';
 import { Logo } from '@/components/icons/logo';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
+import { SchoolsDirectorySection } from '@/components/home/schools-directory-section';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +17,7 @@ import {
   Wallet,
   Users,
   Receipt,
+  CreditCard,
   Scale,
   ShieldCheck,
   CheckCircle2,
@@ -211,7 +213,17 @@ export default function HomePage() {
             
             <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Suite</a>
             <a href="#academic" className="hover:text-amber-400 transition-colors whitespace-nowrap">Academic Suite</a>
+            <a href="#schools-directory" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap text-amber-300 font-extrabold">
+              <Building2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Schools Directory</span>
+              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-400/50 text-amber-300 bg-amber-500/15">53 ਸੰਸਥਾਵਾਂ</Badge>
+            </a>
             <a href="#portals" className="hover:text-amber-400 transition-colors whitespace-nowrap">Clearance Portals</a>
+            
+            <Link href="/pay" className="hover:text-sky-300 transition-colors flex items-center gap-1 text-sky-400 whitespace-nowrap">
+              <CreditCard className="w-3.5 h-3.5 text-sky-400" />
+              <span>Fee Portal</span>
+            </Link>
             
             <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300 whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
@@ -221,15 +233,19 @@ export default function HomePage() {
 
           {/* Right Action Trigger */}
           <div className="hidden sm:flex items-center gap-2.5 shrink-0">
-            <a href="https://desgpc.org/institute/our-schools" target="_blank" rel="noopener noreferrer">
+            <a href="#schools-directory">
               <Button variant="outline" size="sm" className="h-9 rounded-xl border-sky-400/40 text-sky-300 hover:bg-sky-500/10 text-xs font-bold gap-1.5">
-                <Building2 className="w-3.5 h-3.5" /> Explore Schools
-                <ExternalLink className="h-3 w-3" />
+                <Building2 className="w-3.5 h-3.5" /> Schools Directory
               </Button>
             </a>
+            <Link href="/pay">
+              <Button variant="outline" size="sm" className="h-9 rounded-xl border-amber-400/40 text-amber-300 hover:bg-amber-500/10 text-xs font-bold gap-1.5">
+                <CreditCard className="w-3.5 h-3.5" /> Online Fee Portal
+              </Button>
+            </Link>
             <Link href="/school-enquiry">
               <Button variant="outline" size="sm" className="h-9 rounded-xl border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10 text-xs font-bold gap-1.5">
-                <GraduationCap className="w-3.5 h-3.5" /> School Admission Enquiry
+                <GraduationCap className="w-3.5 h-3.5" /> Admission Enquiry
               </Button>
             </Link>
             <Link href="/verify">
@@ -268,8 +284,16 @@ export default function HomePage() {
               <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 ਬਜਟ ਮਦਾਂ)</a>
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview (ਮੌਡਿਊਲ)</a>
               <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite (ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ)</a>
-              <a href="https://desgpc.org/institute/our-schools" target="_blank" rel="noopener noreferrer" className="hover:text-sky-300 py-1">Explore SGPC Schools / ਸਕੂਲ ਵੇਖੋ</a>
-              <a href="/school-enquiry" onClick={() => setMobileMenuOpen(false)} className="hover:text-emerald-300 py-1">School Admission Enquiry / ਸਕੂਲ ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ</a>
+              <a href="#schools-directory" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-300 py-1 text-amber-300 flex items-center justify-between">
+                <span>Schools Directory (53 ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ)</span>
+                <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">53</Badge>
+              </a>
+              <Link href="/pay" onClick={() => setMobileMenuOpen(false)} className="hover:text-sky-300 py-1 text-sky-400 flex items-center gap-1.5">
+                <CreditCard className="w-4 h-4 text-sky-400" /> Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)
+              </Link>
+              <Link href="/school-enquiry" onClick={() => setMobileMenuOpen(false)} className="hover:text-emerald-300 py-1 text-emerald-300 flex items-center gap-1.5">
+                <GraduationCap className="w-4 h-4 text-emerald-400" /> School Admission Enquiry (ਸਕੂਲ ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ)
+              </Link>
               <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals (ਲਾਗਇਨ ਪੋਰਟਲ)</a>
               <Link href="/verify" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-400" /> Verify Document (ਵਾਊਚਰ ਪੜਤਾਲ)
@@ -1345,6 +1369,9 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* SGPC SCHOOLS DIRECTORY (53 INSTITUTIONS) */}
+      <SchoolsDirectorySection />
+
       {/* PORTALS & CLEARANCE ACCESS SECTION (BALANCED 6-COLUMN RESPONSIVE GRID) */}
       <section id="portals" className="relative z-10 py-20 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
@@ -1532,6 +1559,9 @@ export default function HomePage() {
                 <li><Link href="/dashboard/budgets" className="hover:text-amber-400 transition-colors">Multi-Branch Budget Sync</Link></li>
                 <li><Link href="/dashboard/general-ledger" className="hover:text-amber-400 transition-colors">Double-Entry General Ledger</Link></li>
                 <li><Link href="/dashboard/salary" className="hover:text-amber-400 transition-colors">Biometric Payroll Engine</Link></li>
+                <li><a href="#schools-directory" className="hover:text-amber-400 transition-colors text-amber-300 font-bold">ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ (53 Institutions)</a></li>
+                <li><Link href="/pay" className="hover:text-sky-400 transition-colors text-sky-300 font-semibold">Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)</Link></li>
+                <li><Link href="/school-enquiry" className="hover:text-emerald-400 transition-colors">Admission Enquiry Desk (ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ)</Link></li>
                 <li><Link href="/dashboard/fee-management" className="hover:text-amber-400 transition-colors">Student Fee Terminal</Link></li>
               </ul>
             </div>
