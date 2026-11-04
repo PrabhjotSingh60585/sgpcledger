@@ -56,24 +56,24 @@ export function SchoolsDirectorySection() {
   const hasMore = filteredSchools.length > displayLimit;
 
   return (
-    <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-[#f8fafc] via-[#f1f5f9] to-[#ffffff] text-slate-900 border-y-2 border-amber-300/80 shadow-inner">
+    <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-[#061f49] via-[#001c26] to-[#00171f] text-slate-100 border-y border-amber-500/25">
       <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         
-        {/* Section Header (Light Institutional Theme) */}
+        {/* Section Header (Seamless Dark Page Canvas) */}
         <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
-          <Badge className="bg-amber-100 border border-amber-300 text-amber-900 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
+          <Badge className="bg-amber-500/15 border border-amber-500/30 text-amber-300 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
             SGPC Institutional Network • 53 Schools &amp; Colleges • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
           </Badge>
-          <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-900 tracking-tight">
-            Our Educational <span className="text-amber-700">Institutions Directory</span>
+          <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
+            Our Educational <span className="text-amber-400">Institutions Directory</span>
           </h2>
-          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
+          <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
             Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
           </p>
         </div>
 
-        {/* Search & Filter Toolbar (Light White Card) */}
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-7 shadow-xl shadow-slate-200/60 mb-10 max-w-6xl mx-auto">
+        {/* Search & Filter Toolbar (Light Theme Card for Maximum Contrast & Readability) */}
+        <div className="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-7 shadow-2xl mb-10 max-w-6xl mx-auto text-slate-900">
           <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
             
             {/* Search Input */}
@@ -157,9 +157,9 @@ export function SchoolsDirectorySection() {
           </div>
         </div>
 
-        {/* Directory Grid (Light Crisp Cards) */}
+        {/* Directory Grid (Light Crisp Cards with Deep Dark Typography) */}
         {visibleSchools.length === 0 ? (
-          <div className="text-center py-16 bg-white border border-dashed border-slate-300 rounded-3xl max-w-xl mx-auto space-y-3 shadow-sm">
+          <div className="text-center py-16 bg-white border border-dashed border-slate-300 rounded-3xl max-w-xl mx-auto space-y-3 shadow-xl text-slate-900">
             <Building2 className="h-10 w-10 text-slate-400 mx-auto" />
             <h3 className="text-lg font-bold text-slate-900">No schools matched your search</h3>
             <p className="text-xs text-slate-500">Try adjusting your keyword or reset the district filter.</p>
@@ -189,7 +189,7 @@ export function SchoolsDirectorySection() {
               return (
                 <div
                   key={school.id}
-                  className="group relative flex flex-col justify-between rounded-3xl bg-white border border-slate-200/90 hover:border-amber-400 p-5 transition-all duration-300 shadow-md hover:shadow-2xl hover:shadow-slate-300/50 hover:-translate-y-1"
+                  className="group relative flex flex-col justify-between rounded-3xl bg-white border border-slate-200/90 hover:border-amber-400 p-5 transition-all duration-300 shadow-xl hover:shadow-2xl hover:-translate-y-1 text-slate-900"
                 >
                   {/* Top Bar: Badge & District */}
                   <div>
@@ -304,7 +304,7 @@ export function SchoolsDirectorySection() {
                       </Link>
                     ) : (
                       <div 
-                        className="w-full text-center py-2 px-3 text-[11px] font-medium text-slate-400 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed select-none"
+                        className="w-full text-center py-2 px-3 text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200/90 rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed select-none"
                         title="Fee payment portal will be activated when this institution is assigned its branch ID by the Directorate"
                       >
                         <Lock className="h-3 w-3 text-slate-400" />
@@ -323,15 +323,15 @@ export function SchoolsDirectorySection() {
           <div className="mt-12 text-center">
             <Button
               onClick={() => setDisplayLimit((prev) => prev + 16)}
-              className="bg-white border-2 border-amber-500 text-amber-800 hover:bg-amber-600 hover:text-white font-bold px-8 h-12 rounded-2xl shadow-lg transition-all"
+              className="bg-white border-2 border-amber-500 text-amber-800 hover:bg-amber-600 hover:text-white font-bold px-8 h-12 rounded-2xl shadow-xl transition-all"
             >
               Load More Institutions ({filteredSchools.length - displayLimit} remaining)
             </Button>
           </div>
         )}
 
-        {/* Quick Institutional Callout Footer */}
-        <div className="mt-16 bg-gradient-to-r from-amber-50/90 via-white to-amber-50/70 border border-amber-200 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 max-w-5xl mx-auto shadow-md">
+        {/* Quick Institutional Callout Footer (Light Theme Card on Dark Background) */}
+        <div className="mt-16 bg-white border border-amber-300/80 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 max-w-5xl mx-auto shadow-2xl text-slate-900">
           <div className="flex items-center gap-4 text-center sm:text-left">
             <div className="h-14 w-14 rounded-2xl bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0 text-amber-800 shadow-sm">
               <ShieldCheck className="h-7 w-7" />

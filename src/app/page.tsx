@@ -495,6 +495,9 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* SGPC SCHOOLS DIRECTORY (53 INSTITUTIONS) - POSITIONED DIRECTLY BELOW LEADERSHIP */}
+      <SchoolsDirectorySection />
+
       {/* ========================================================================= */}
       {/* FEATURE SHOWCASE: CENTRAL ACCOUNTING ENGINE (ਕੇਂਦਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ) */}
       {/* One Financial Brain Controlling Every Amount Across a Multi-Branch Network */}
@@ -1500,10 +1503,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SGPC SCHOOLS DIRECTORY (53 INSTITUTIONS) */}
-      <SchoolsDirectorySection />
-
-      {/* PORTALS & CLEARANCE ACCESS SECTION (BALANCED 6-COLUMN RESPONSIVE GRID) */}
+            {/* PORTALS & CLEARANCE ACCESS SECTION (BALANCED 6-COLUMN RESPONSIVE GRID) */}
       <section id="portals" className="relative z-10 py-20 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
           <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 uppercase tracking-widest text-[10px] py-1 px-3 font-bold">
