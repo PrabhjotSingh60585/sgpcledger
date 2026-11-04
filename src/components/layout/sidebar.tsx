@@ -745,7 +745,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਸਕੂਲ ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ' : 'School Enquiry Desk',
           icon: GraduationCap,
           color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800',
-          roles: ['admin', 'branch'],
+          roles: ['admin', 'superadmin', 'super-admin', 'developer', 'executive', 'auditor', 'branch', 'principal', 'branch_manager', 'head_office', 'secretary_education', 'assistant_director'],
           featureId: 'reception',
         },
         {
@@ -820,6 +820,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਕੈਂਪਸ ਅਤੇ ਅਕਾਦਮਿਕ ਸੇਵਾਵਾਂ' : 'CAMPUS & ACADEMIC SERVICES',
       items: itemsFor([
         '/dashboard/reception',
+        '/dashboard/school-inquiries',
         '/dashboard/library',
         '/dashboard/student-management',
         '/dashboard/udise-preparation',

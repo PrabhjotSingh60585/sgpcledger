@@ -98,7 +98,7 @@ export function SchoolsDirectorySection() {
   const hasMore = filteredSchools.length > displayLimit;
 
   return (
-    <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-slate-50 via-white to-slate-50 text-slate-900 border-y border-slate-200/90 shadow-sm">
+    <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-[#00141c] dark:via-[#00171f] dark:to-[#00141c] text-slate-900 dark:text-slate-100 border-y border-slate-200/90 dark:border-white/10 shadow-sm">
       <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         
         {/* Section Header (Light Institutional Theme) */}
@@ -106,10 +106,10 @@ export function SchoolsDirectorySection() {
           <Badge className="bg-amber-100 border border-amber-300 text-amber-900 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
             SGPC Institutional Network • {schoolsList.length} Schools &amp; Colleges • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
           </Badge>
-          <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-900 tracking-tight">
+          <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
             Our Educational <span className="text-amber-700">Institutions Directory</span>
           </h2>
-          <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
+          <p className="text-slate-800 dark:text-slate-300 text-sm sm:text-base font-semibold leading-relaxed">
             Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
           </p>
 
@@ -127,7 +127,7 @@ export function SchoolsDirectorySection() {
         </div>
 
         {/* Search & Filter Toolbar (Light Theme Card for Maximum Contrast & Readability) */}
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-7 shadow-2xl mb-10 max-w-6xl mx-auto text-slate-900">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-3xl p-5 sm:p-7 shadow-2xl mb-10 max-w-6xl mx-auto text-slate-900 dark:text-slate-100">
           <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
             
             {/* Search Input */}
@@ -238,7 +238,7 @@ export function SchoolsDirectorySection() {
               return (
                 <div
                   key={school.id}
-                  className="group relative flex flex-col justify-between rounded-3xl bg-white border border-slate-200/90 hover:border-amber-400 p-5 transition-all duration-300 shadow-xl hover:shadow-2xl hover:-translate-y-1 text-slate-900"
+                  className="group relative flex flex-col justify-between rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 hover:border-amber-400 p-5 transition-all duration-300 shadow-xl hover:shadow-2xl hover:-translate-y-1 text-slate-900 dark:text-slate-100"
                 >
                   {/* Top Bar: Badge & District */}
                   <div>
@@ -271,13 +271,13 @@ export function SchoolsDirectorySection() {
                       className="block group-hover:text-amber-700 transition-colors"
                       title={`Click to open Admission Enquiry for ${school.name}`}
                     >
-                      <h3 className="text-sm font-black text-slate-900 leading-snug line-clamp-2">
+                      <h3 className="text-sm font-black text-slate-950 dark:text-white leading-snug line-clamp-2">
                         {school.name}
                       </h3>
                     </Link>
 
                     {/* Address */}
-                    <div className="flex items-start gap-1.5 mt-2 text-slate-600 text-xs">
+                    <div className="flex items-start gap-1.5 mt-2 text-slate-700 dark:text-slate-400 text-xs font-medium">
                       <MapPin className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
                       <span className="line-clamp-2 text-[11px] leading-relaxed">
                         {school.address}
@@ -288,7 +288,7 @@ export function SchoolsDirectorySection() {
                     <div className="mt-4 pt-3 border-t border-slate-100 space-y-2 text-xs">
                       
                       {/* Principal */}
-                      <div className="flex items-center gap-2 text-slate-700">
+                      <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-semibold">
                         <User className="h-3.5 w-3.5 text-sky-600 shrink-0" />
                         <span className="text-[11px] font-semibold truncate" title={school.principal}>
                           {school.principal || 'Principal / Incharge'}
@@ -297,7 +297,7 @@ export function SchoolsDirectorySection() {
 
                       {/* Email */}
                       {school.email && (
-                        <div className="flex items-center gap-2 text-slate-700">
+                        <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-semibold">
                           <Mail className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                           <a
                             href={`mailto:${school.email}`}
@@ -311,7 +311,7 @@ export function SchoolsDirectorySection() {
 
                       {/* Mobile Phone */}
                       {school.mobile && (
-                        <div className="flex items-center gap-2 text-slate-700">
+                        <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-semibold">
                           <Phone className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                           <a
                             href={`tel:${school.mobile.replace(/[^0-9+]/g, '')}`}
@@ -389,16 +389,16 @@ export function SchoolsDirectorySection() {
         )}
 
         {/* Quick Institutional Callout Footer (Light Theme Card on Dark Background) */}
-        <div className="mt-16 bg-white border border-amber-300/80 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 max-w-5xl mx-auto shadow-2xl text-slate-900">
+        <div className="mt-16 bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-amber-500/30 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 max-w-5xl mx-auto shadow-2xl text-slate-900 dark:text-slate-100">
           <div className="flex items-center gap-4 text-center sm:text-left">
             <div className="h-14 w-14 rounded-2xl bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0 text-amber-800 shadow-sm">
               <ShieldCheck className="h-7 w-7" />
             </div>
             <div>
-              <h4 className="text-base font-black text-slate-900">
+              <h4 className="text-base font-black text-slate-950 dark:text-white">
                 Official SGPC Directorate of Education Verification
               </h4>
-              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+              <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 font-medium leading-relaxed">
                 All 53 constituent institutions follow centralized curriculum guidelines, certified staff salary scales, and authorized banking clearance under SGPC Guru Nanak Dev Bhawan, Amritsar.
               </p>
             </div>
