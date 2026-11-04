@@ -72,27 +72,45 @@ export function SchoolsDirectorySection() {
     };
   }, []);
 
+  // Dynamically compute all districts present in directory
+  const availableDistricts = useMemo(() => {
+    const list = Array.from(new Set(schoolsList.map((s) => s.district).filter(Boolean)));
+    return list.sort((a, b) => a.localeCompare(b));
+  }, [schoolsList]);
+
   // Filter schools based on search query and selected district
   const filteredSchools = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
     return schoolsList.filter((school) => {
-      const query = searchQuery.trim().toLowerCase();
-      const matchesSearch = 
+      // 1. Comprehensive multi-field search (including district, name, address, principal, email, mobile, branchId)
+      const matchesSearch =
         !query ||
         school.name.toLowerCase().includes(query) ||
-        school.address.toLowerCase().includes(query) ||
         school.district.toLowerCase().includes(query) ||
+        school.address.toLowerCase().includes(query) ||
+        (school.state && school.state.toLowerCase().includes(query)) ||
         school.principal.toLowerCase().includes(query) ||
         school.email.toLowerCase().includes(query) ||
         school.mobile.toLowerCase().includes(query) ||
         (school.branchId && school.branchId.toLowerCase().includes(query));
 
-      const matchesDistrict = 
-        selectedDistrict === 'ALL' || 
+      // 2. District filter:
+      // If user typed a search query targeting a district, allow it across all districts
+      const queryMatchesAnyKnownDistrict =
+        Boolean(query) &&
+        availableDistricts.some(
+          (d) => d.toLowerCase().includes(query) || query.includes(d.toLowerCase())
+        );
+
+      const matchesDistrict =
+        selectedDistrict === 'ALL' ||
+        queryMatchesAnyKnownDistrict ||
         school.district.toLowerCase() === selectedDistrict.toLowerCase();
 
       return matchesSearch && matchesDistrict;
     });
-  }, [schoolsList, searchQuery, selectedDistrict]);
+  }, [schoolsList, searchQuery, selectedDistrict, availableDistricts]);
 
   const visibleSchools = filteredSchools.slice(0, displayLimit);
   const hasMore = filteredSchools.length > displayLimit;
@@ -126,36 +144,59 @@ export function SchoolsDirectorySection() {
           )}
         </div>
 
-        {/* Search & Filter Toolbar (Light Theme Card for Maximum Contrast & Readability) */}
+        {/* Search & Filter Toolbar (All Districts Clearly Visible with High Contrast) */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-3xl p-5 sm:p-7 shadow-2xl mb-10 max-w-6xl mx-auto text-slate-900 dark:text-slate-100">
-          <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+          <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
             
-            {/* Search Input */}
+            {/* Search Input (Searches District, School Name, City, Principal, Phone, Branch ID) */}
             <div className="relative flex-1">
-              <Search className="absolute left-4 top-3.5 h-4 w-4 text-amber-600" />
+              <Search className="absolute left-4 top-3.5 h-4 w-4 text-amber-600 dark:text-amber-400" />
               <Input
                 type="text"
-                placeholder="Search school name, principal, city, email or phone..."
+                placeholder="Search by district (e.g. Amritsar, Patiala, Ludhiana), school name, city, principal, phone or branch ID..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-11 bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11 text-sm focus-visible:ring-amber-500 rounded-2xl"
+                className="pl-11 pr-10 bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11 text-sm focus-visible:ring-amber-500 rounded-2xl"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label="Clear search"
                 >
                   <X className="h-5 w-5" />
                 </button>
               )}
             </div>
 
-            {/* Quick Count Badge */}
-            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-              <div className="text-xs text-slate-600 font-bold">
-                Showing <strong className="text-amber-700 font-bold">{filteredSchools.length}</strong> of {schoolsList.length} institutions
+            {/* District Quick Dropdown & Count Badge */}
+            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 flex-wrap">
+              {/* Direct District Select Dropdown */}
+              <div className="flex items-center gap-1.5">
+                <Filter className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <select
+                  value={selectedDistrict}
+                  onChange={(e) => setSelectedDistrict(e.target.value)}
+                  className="h-11 px-3 rounded-2xl text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer shadow-sm"
+                  aria-label="Filter by district"
+                >
+                  <option value="ALL">All Districts ({schoolsList.length})</option>
+                  {availableDistricts.map((dist) => {
+                    const count = schoolsList.filter((s) => s.district === dist).length;
+                    return (
+                      <option key={dist} value={dist}>
+                        {dist} ({count})
+                      </option>
+                    );
+                  })}
+                </select>
               </div>
+
+              <div className="text-xs text-slate-600 dark:text-slate-400 font-bold whitespace-nowrap">
+                Showing <strong className="text-amber-700 dark:text-amber-400 font-black">{filteredSchools.length}</strong> of {schoolsList.length}
+              </div>
+
               {(searchQuery || selectedDistrict !== 'ALL') && (
                 <Button
                   variant="ghost"
@@ -164,7 +205,7 @@ export function SchoolsDirectorySection() {
                     setSearchQuery('');
                     setSelectedDistrict('ALL');
                   }}
-                  className="text-xs text-amber-800 hover:text-amber-900 hover:bg-amber-100/60 font-bold h-8"
+                  className="text-xs text-amber-800 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 hover:bg-amber-100/60 dark:hover:bg-amber-950/40 font-bold h-9 px-3 rounded-xl"
                 >
                   Clear Filters
                 </Button>
@@ -172,38 +213,58 @@ export function SchoolsDirectorySection() {
             </div>
           </div>
 
-          {/* District Pill Bar (High-Contrast Buttons) */}
-          <div className="mt-5 pt-4 border-t border-slate-200/80 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-2 shrink-0 flex items-center gap-1">
-              <Filter className="h-3 w-3 text-amber-700" /> Districts:
-            </span>
-            <button
-              onClick={() => setSelectedDistrict('ALL')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 border ${
-                selectedDistrict === 'ALL'
-                  ? 'bg-amber-600 border-amber-600 text-white shadow-md'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
-              }`}
-            >
-              All Regions ({schoolsList.length})
-            </button>
-            {SGPC_DISTRICTS.map((dist) => {
-              const count = schoolsList.filter(s => s.district === dist).length;
-              const isSelected = selectedDistrict.toLowerCase() === dist.toLowerCase();
-              return (
+          {/* District Pill Bar (All Districts Clearly Visible with Responsive Wrap - No Hidden Districts) */}
+          <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                <Building2 className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                All Districts ({availableDistricts.length} Regions):
+              </span>
+              {selectedDistrict !== 'ALL' && (
                 <button
-                  key={dist}
-                  onClick={() => setSelectedDistrict(dist)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 border ${
-                    isSelected
-                      ? 'bg-amber-600 border-amber-600 text-white shadow-md'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
-                  }`}
+                  onClick={() => setSelectedDistrict('ALL')}
+                  className="text-xs font-bold text-amber-800 dark:text-amber-400 hover:underline cursor-pointer"
                 >
-                  {dist} ({count})
+                  Reset to All Districts
                 </button>
-              );
-            })}
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
+              <button
+                onClick={() => setSelectedDistrict('ALL')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all border ${
+                  selectedDistrict === 'ALL'
+                    ? 'bg-amber-600 border-amber-600 text-white shadow-md shadow-amber-600/30 scale-[1.02]'
+                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-white/10'
+                }`}
+              >
+                All Regions ({schoolsList.length})
+              </button>
+              {availableDistricts.map((dist) => {
+                const count = schoolsList.filter((s) => s.district === dist).length;
+                const isSelected = selectedDistrict.toLowerCase() === dist.toLowerCase();
+                const isQueryMatch =
+                  Boolean(searchQuery.trim()) &&
+                  dist.toLowerCase().includes(searchQuery.trim().toLowerCase());
+
+                return (
+                  <button
+                    key={dist}
+                    onClick={() => setSelectedDistrict(dist)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                      isSelected
+                        ? 'bg-amber-600 border-amber-600 text-white shadow-md shadow-amber-600/30 scale-[1.02]'
+                        : isQueryMatch
+                        ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-400 ring-2 ring-amber-400/50'
+                        : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-white/10'
+                    }`}
+                  >
+                    {dist} ({count})
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
