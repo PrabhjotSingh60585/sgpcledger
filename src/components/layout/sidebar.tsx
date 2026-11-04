@@ -833,6 +833,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਭਾਗੀਦਾਰੀ' : 'COMMUNICATION & ENGAGEMENT',
       items: [
         ...itemsFor(['/dashboard/communication', '/dashboard/dispatch']),
+        { href: '/dashboard/schools-directory', label: isPunjabi ? 'ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'Schools Directory & Portals', icon: Building2, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700', roles: ['admin', 'superadmin', 'super-admin', 'developer', 'executive', 'branch'] },
         { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
       ],
     },

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { 
   Building2, 
@@ -18,21 +18,63 @@ import {
   Filter,
   CheckCircle2,
   Lock,
-  X
+  X,
+  Edit,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { SGPC_SCHOOLS_DIRECTORY, SGPC_DISTRICTS, isSchoolPortalActive, SgpcSchoolDirectoryItem } from '@/lib/sgpc-schools-directory';
+import {
+  SGPC_SCHOOLS_DIRECTORY,
+  SGPC_DISTRICTS,
+  isSchoolPortalActive,
+  SgpcSchoolDirectoryItem,
+  fetchLiveSchoolsDirectory,
+} from '@/lib/sgpc-schools-directory';
+import { useData } from '@/context/data-context';
 
 export function SchoolsDirectorySection() {
+  const { currentUser, currentUserProfile, currentUserRole, isSuperAdmin } = useData();
+
+  const userEmail = (currentUser?.email || '').toLowerCase().trim();
+  const isAdmin =
+    currentUserRole === 'admin' ||
+    currentUserProfile?.role === 'admin' ||
+    userEmail === 'iadesgpc@gmail.com';
+
+  const isDeveloper =
+    Boolean(isSuperAdmin) ||
+    String(currentUserProfile?.role || '') === 'developer' ||
+    String(currentUserProfile?.role || '') === 'superadmin' ||
+    userEmail.includes('prabhjot');
+
+  const canManage = isDeveloper || isAdmin;
+
+  const [schoolsList, setSchoolsList] = useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
   const [displayLimit, setDisplayLimit] = useState<number>(12);
 
+  // Load live dynamic schools directory from Firestore / server API
+  useEffect(() => {
+    let cancelled = false;
+    fetchLiveSchoolsDirectory()
+      .then((data) => {
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          setSchoolsList(data);
+        }
+      })
+      .catch((err) => console.warn('[SchoolsDirectorySection] Using fallback baseline:', err));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Filter schools based on search query and selected district
   const filteredSchools = useMemo(() => {
-    return SGPC_SCHOOLS_DIRECTORY.filter((school) => {
+    return schoolsList.filter((school) => {
       const query = searchQuery.trim().toLowerCase();
       const matchesSearch = 
         !query ||
@@ -50,7 +92,7 @@ export function SchoolsDirectorySection() {
 
       return matchesSearch && matchesDistrict;
     });
-  }, [searchQuery, selectedDistrict]);
+  }, [schoolsList, searchQuery, selectedDistrict]);
 
   const visibleSchools = filteredSchools.slice(0, displayLimit);
   const hasMore = filteredSchools.length > displayLimit;
@@ -62,7 +104,7 @@ export function SchoolsDirectorySection() {
         {/* Section Header (Seamless Dark Page Canvas) */}
         <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
           <Badge className="bg-amber-500/15 border border-amber-500/30 text-amber-300 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
-            SGPC Institutional Network • 53 Schools &amp; Colleges • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
+            SGPC Institutional Network • {schoolsList.length} Schools &amp; Colleges • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
             Our Educational <span className="text-amber-400">Institutions Directory</span>
@@ -70,6 +112,18 @@ export function SchoolsDirectorySection() {
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
             Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
           </p>
+
+          {/* Admin & Developer Quick Management Banner */}
+          {canManage && (
+            <div className="pt-2 flex justify-center">
+              <Link href="/dashboard/schools-directory">
+                <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl shadow-xl gap-2 h-10 px-5">
+                  <SlidersHorizontal className="w-4 h-4" />
+                  Admin &amp; Developer: Manage School Directory &amp; Branch IDs
+                </Button>
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Search & Filter Toolbar (Light Theme Card for Maximum Contrast & Readability) */}
@@ -100,7 +154,7 @@ export function SchoolsDirectorySection() {
             {/* Quick Count Badge */}
             <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
               <div className="text-xs text-slate-600 font-medium">
-                Showing <strong className="text-amber-700 font-bold">{filteredSchools.length}</strong> of {SGPC_SCHOOLS_DIRECTORY.length} institutions
+                Showing <strong className="text-amber-700 font-bold">{filteredSchools.length}</strong> of {schoolsList.length} institutions
               </div>
               {(searchQuery || selectedDistrict !== 'ALL') && (
                 <Button
@@ -110,50 +164,46 @@ export function SchoolsDirectorySection() {
                     setSearchQuery('');
                     setSelectedDistrict('ALL');
                   }}
-                  className="text-xs text-slate-500 hover:text-amber-700 h-8 px-2"
+                  className="text-xs text-amber-800 hover:text-amber-900 hover:bg-amber-100/60 font-semibold h-8"
                 >
-                  Reset filters
+                  Clear Filters
                 </Button>
               )}
             </div>
           </div>
 
-          {/* District Filter Badges */}
-          <div className="mt-5 pt-4 border-t border-slate-100">
-            <div className="flex items-center gap-2 mb-2 text-xs font-bold text-slate-700">
-              <Filter className="h-3.5 w-3.5 text-amber-600" />
-              <span>Filter by District / Region:</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-300">
-              <button
-                type="button"
-                onClick={() => setSelectedDistrict('ALL')}
-                className={`text-xs px-3 py-1 rounded-full font-medium transition-all ${
-                  selectedDistrict === 'ALL'
-                    ? 'bg-amber-600 text-white font-bold shadow-md shadow-amber-600/20'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 border border-slate-200'
-                }`}
-              >
-                All Regions ({SGPC_SCHOOLS_DIRECTORY.length})
-              </button>
-              {SGPC_DISTRICTS.map((dist) => {
-                const count = SGPC_SCHOOLS_DIRECTORY.filter(s => s.district === dist).length;
-                return (
-                  <button
-                    key={dist}
-                    type="button"
-                    onClick={() => setSelectedDistrict(dist)}
-                    className={`text-xs px-3 py-1 rounded-full font-medium transition-all ${
-                      selectedDistrict === dist
-                        ? 'bg-amber-600 text-white font-bold shadow-md shadow-amber-600/20'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 border border-slate-200'
-                    }`}
-                  >
-                    {dist} ({count})
-                  </button>
-                );
-              })}
-            </div>
+          {/* District Pill Bar (High-Contrast Buttons) */}
+          <div className="mt-5 pt-4 border-t border-slate-200/80 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-2 shrink-0 flex items-center gap-1">
+              <Filter className="h-3 w-3 text-amber-700" /> Districts:
+            </span>
+            <button
+              onClick={() => setSelectedDistrict('ALL')}
+              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 border ${
+                selectedDistrict === 'ALL'
+                  ? 'bg-amber-600 border-amber-600 text-white shadow-md'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+              }`}
+            >
+              All Regions ({schoolsList.length})
+            </button>
+            {SGPC_DISTRICTS.map((dist) => {
+              const count = schoolsList.filter(s => s.district === dist).length;
+              const isSelected = selectedDistrict.toLowerCase() === dist.toLowerCase();
+              return (
+                <button
+                  key={dist}
+                  onClick={() => setSelectedDistrict(dist)}
+                  className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 border ${
+                    isSelected
+                      ? 'bg-amber-600 border-amber-600 text-white shadow-md'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                  }`}
+                >
+                  {dist} ({count})
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -170,21 +220,20 @@ export function SchoolsDirectorySection() {
                 setSearchQuery('');
                 setSelectedDistrict('ALL');
               }}
-              className="text-amber-700 border-amber-300 hover:bg-amber-50"
+              className="mt-2 text-xs border-amber-400 text-amber-800"
             >
-              Show all 53 institutions
+              Reset Filters
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {visibleSchools.map((school) => {
               const hasActivePortal = isSchoolPortalActive(school);
-              const enquiryUrl = school.branchId 
-                ? `/school-enquiry?school=${encodeURIComponent(school.name)}&branchId=${school.branchId}`
-                : `/school-enquiry?school=${encodeURIComponent(school.name)}`;
-              const feePortalUrl = school.branchId 
-                ? `/pay?branchId=${school.branchId}&school=${encodeURIComponent(school.name)}`
-                : null;
+              const hasBranchId = Boolean(school.branchId && school.branchId.trim().length > 0);
+              const enquiryUrl = `/school-enquiry?school=${encodeURIComponent(school.name)}${
+                school.branchId ? `&branchId=${encodeURIComponent(school.branchId)}` : ''
+              }`;
+              const payUrl = `/pay?branch=${encodeURIComponent(school.branchId || '')}&schoolName=${encodeURIComponent(school.name)}`;
 
               return (
                 <div
@@ -201,9 +250,19 @@ export function SchoolsDirectorySection() {
                       }`}>
                         {hasActivePortal ? 'Live Fee Portal' : (school.badge || 'SGPC Institution')}
                       </Badge>
-                      <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shrink-0">
-                        {school.district}
-                      </span>
+                      
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                          {school.district}
+                        </span>
+                        {canManage && (
+                          <Link href="/dashboard/schools-directory" title="Edit this school record">
+                            <span className="text-[10px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-1.5 py-0.5 rounded-md border border-amber-300 flex items-center gap-0.5 cursor-pointer">
+                              <Edit className="w-2.5 h-2.5" /> Edit
+                            </span>
+                          </Link>
+                        )}
+                      </div>
                     </div>
 
                     {/* School Name with Click to Enquiry */}
@@ -266,7 +325,7 @@ export function SchoolsDirectorySection() {
 
                       {/* Branch Setup Status */}
                       <div className="text-[10px] font-mono pt-1">
-                        {hasActivePortal ? (
+                        {hasBranchId ? (
                           <span className="text-emerald-700 font-bold flex items-center gap-1">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             Branch ID: {school.branchId}
@@ -291,15 +350,14 @@ export function SchoolsDirectorySection() {
                       </Button>
                     </Link>
 
-                    {/* Fee Payment Portal Button: ONLY available if branch has active registered ID */}
-                    {hasActivePortal && feePortalUrl ? (
-                      <Link href={feePortalUrl} className="w-full">
+                    {hasActivePortal ? (
+                      <Link href={payUrl} className="w-full">
                         <Button
                           size="sm"
                           variant="outline"
-                          className="w-full border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 hover:border-emerald-400 text-xs h-8 gap-1.5 font-bold transition-colors"
+                          className="w-full border-emerald-400 text-emerald-900 bg-emerald-50/80 hover:bg-emerald-100 font-bold text-xs h-9 gap-1.5"
                         >
-                          <CreditCard className="h-3.5 w-3.5 text-emerald-600" /> Fee Payment Portal
+                          <CreditCard className="h-3.5 w-3.5 text-emerald-700" /> Pay Fees Online
                         </Button>
                       </Link>
                     ) : (
@@ -308,7 +366,7 @@ export function SchoolsDirectorySection() {
                         title="Fee payment portal will be activated when this institution is assigned its branch ID by the Directorate"
                       >
                         <Lock className="h-3 w-3 text-slate-400" />
-                        <span>Fee Portal Pending Branch ID</span>
+                        Online Fees: Branch Setup Pending
                       </div>
                     )}
                   </div>
@@ -318,7 +376,7 @@ export function SchoolsDirectorySection() {
           </div>
         )}
 
-        {/* Load More or Show All Toggle */}
+        {/* Load More Button */}
         {hasMore && (
           <div className="mt-12 text-center">
             <Button
@@ -337,15 +395,18 @@ export function SchoolsDirectorySection() {
               <ShieldCheck className="h-7 w-7" />
             </div>
             <div>
-              <h4 className="text-base font-bold text-slate-900">Branch Portal Onboarding Architecture</h4>
-              <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
-                Each SGPC school operates an isolated ledger and double-entry fee collection desk under its dedicated branch ID. Institutions without a registered branch ID accept admission enquiries while their branch portal is initialized.
+              <h4 className="text-base font-black text-slate-900">
+                Official SGPC Directorate of Education Verification
+              </h4>
+              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                All 53 constituent institutions follow centralized curriculum guidelines, certified staff salary scales, and authorized banking clearance under SGPC Guru Nanak Dev Bhawan, Amritsar.
               </p>
             </div>
           </div>
-          <Link href="/school-enquiry">
-            <Button className="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase tracking-wider px-6 h-11 shrink-0 shadow-md shadow-amber-600/20">
-              General Admission Desk &rarr;
+
+          <Link href="/dashboard/schools-directory" className="shrink-0">
+            <Button className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-10 px-5 rounded-xl gap-2 shadow-lg shadow-amber-600/20">
+              Manage Directory <ChevronRight className="h-4 w-4" />
             </Button>
           </Link>
         </div>

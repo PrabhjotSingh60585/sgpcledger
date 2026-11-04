@@ -15,6 +15,9 @@ export interface SgpcSchoolDirectoryItem {
   affiliation?: string;
   badge?: string;
   hasActiveFeePortal: boolean; // true ONLY if branch has unique registered portal ID
+  portalUrl?: string;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export function isSchoolPortalActive(school: SgpcSchoolDirectoryItem | null | undefined): boolean {
@@ -665,3 +668,37 @@ export const SGPC_SCHOOLS_DIRECTORY: SgpcSchoolDirectoryItem[] = [
 export const SGPC_DISTRICTS = Array.from(
   new Set(SGPC_SCHOOLS_DIRECTORY.map(s => s.district))
 ).sort();
+
+/**
+ * Resolves whether a school has an active registered branch and portal
+ */
+export function findSchoolByBranchId(
+  schools: SgpcSchoolDirectoryItem[],
+  branchId: string | null | undefined
+): SgpcSchoolDirectoryItem | null {
+  if (!branchId || !schools || schools.length === 0) return null;
+  const cleanId = branchId.trim().toLowerCase();
+  return (
+    schools.find((s) => s.branchId && s.branchId.trim().toLowerCase() === cleanId) ||
+    null
+  );
+}
+
+/**
+ * Fetch dynamic directory from the server/Firestore with fallback to standard 53 institutions.
+ */
+export async function fetchLiveSchoolsDirectory(): Promise<SgpcSchoolDirectoryItem[]> {
+  try {
+    const res = await fetch('/api/schools-directory', { cache: 'no-store' });
+    if (!res.ok) return SGPC_SCHOOLS_DIRECTORY;
+    const data = await res.json();
+    if (data.success && Array.isArray(data.schools) && data.schools.length > 0) {
+      return data.schools;
+    }
+    return SGPC_SCHOOLS_DIRECTORY;
+  } catch (error) {
+    console.warn('[schools-directory] Falling back to static directory:', error);
+    return SGPC_SCHOOLS_DIRECTORY;
+  }
+}
+

@@ -25,7 +25,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { SGPC_SCHOOLS_DIRECTORY, isSchoolPortalActive } from '@/lib/sgpc-schools-directory';
+import { SGPC_SCHOOLS_DIRECTORY, isSchoolPortalActive, fetchLiveSchoolsDirectory, SgpcSchoolDirectoryItem } from '@/lib/sgpc-schools-directory';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +33,14 @@ function SchoolEnquiryForm() {
   const params = useSearchParams();
   const prefilledSchool = params?.get('school') || '';
   const prefilledBranchId = params?.get('branchId') || '';
+
+  const [schools, setSchools] = React.useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
+
+  React.useEffect(() => {
+    fetchLiveSchoolsDirectory().then((list) => {
+      if (Array.isArray(list) && list.length > 0) setSchools(list);
+    });
+  }, []);
 
   const [form, setForm] = React.useState({
     studentName: '',
@@ -54,12 +62,12 @@ function SchoolEnquiryForm() {
   // Find matching school in directory
   const matchedSchool = useMemo(() => {
     if (form.branchId) {
-      const match = SGPC_SCHOOLS_DIRECTORY.find(s => s.branchId === form.branchId);
+      const match = schools.find(s => s.branchId === form.branchId);
       if (match) return match;
     }
     if (form.schoolName) {
       const clean = form.schoolName.trim().toLowerCase();
-      return SGPC_SCHOOLS_DIRECTORY.find(s => s.name.toLowerCase().includes(clean)) || null;
+      return schools.find(s => s.name.toLowerCase().includes(clean)) || null;
     }
     return null;
   }, [form.branchId, form.schoolName]);
@@ -69,7 +77,7 @@ function SchoolEnquiryForm() {
   const update = (key: string, value: string | boolean) => setForm(prev => ({ ...prev, [key]: value }));
 
   const onSelectSchool = (schoolName: string) => {
-    const found = SGPC_SCHOOLS_DIRECTORY.find(s => s.name === schoolName);
+    const found = schools.find(s => s.name === schoolName);
     setForm(prev => ({
       ...prev,
       schoolName: schoolName,
@@ -295,7 +303,7 @@ function SchoolEnquiryForm() {
                     className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-amber-500"
                   >
                     <option value="">-- Select from 53 SGPC Institutions --</option>
-                    {SGPC_SCHOOLS_DIRECTORY.map((s) => (
+                    {schools.map((s) => (
                       <option key={s.id} value={s.name}>
                         {s.name} ({s.district}){s.hasActiveFeePortal ? ' [Portal Active]' : ''}
                       </option>

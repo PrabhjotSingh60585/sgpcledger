@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState, useMemo } from 'react';
+import React, { Suspense, useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { 
@@ -26,7 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { SGPC_SCHOOLS_DIRECTORY, isSchoolPortalActive } from '@/lib/sgpc-schools-directory';
+import { SGPC_SCHOOLS_DIRECTORY, isSchoolPortalActive, fetchLiveSchoolsDirectory, SgpcSchoolDirectoryItem } from '@/lib/sgpc-schools-directory';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,17 +37,24 @@ function FeePortalLookupContent() {
   const initialBranchId = searchParams?.get('branchId') || '';
   const initialSchoolName = searchParams?.get('school') || '';
 
+  const [schools, setSchools] = useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
   const [selectedBranchId, setSelectedBranchId] = useState(initialBranchId);
+
+  useEffect(() => {
+    fetchLiveSchoolsDirectory().then((list) => {
+      if (Array.isArray(list) && list.length > 0) setSchools(list);
+    });
+  }, []);
   const [studentIdInput, setStudentIdInput] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const selectedSchool = useMemo(() => {
     if (selectedBranchId) {
-      return SGPC_SCHOOLS_DIRECTORY.find(s => s.branchId === selectedBranchId) || null;
+      return schools.find(s => s.branchId === selectedBranchId) || null;
     }
     if (initialSchoolName) {
-      return SGPC_SCHOOLS_DIRECTORY.find(s => s.name.toLowerCase().includes(initialSchoolName.toLowerCase())) || null;
+      return schools.find(s => s.name.toLowerCase().includes(initialSchoolName.toLowerCase())) || null;
     }
     return null;
   }, [selectedBranchId, initialSchoolName]);
@@ -197,14 +204,14 @@ function FeePortalLookupContent() {
                 >
                   <option value="">-- Choose Institution --</option>
                   <optgroup label="Active Branch Portals (Live Fee Collection)">
-                    {SGPC_SCHOOLS_DIRECTORY.filter(s => isSchoolPortalActive(s)).map((s) => (
+                    {schools.filter(s => isSchoolPortalActive(s)).map((s) => (
                       <option key={s.id} value={s.branchId}>
                         ✓ {s.name} ({s.district}) - Live Portal
                       </option>
                     ))}
                   </optgroup>
                   <optgroup label="Institutions with Branch Onboarding Pending">
-                    {SGPC_SCHOOLS_DIRECTORY.filter(s => !isSchoolPortalActive(s)).map((s) => (
+                    {schools.filter(s => !isSchoolPortalActive(s)).map((s) => (
                       <option key={s.id} value={s.id}>
                         • {s.name} ({s.district}) - [Portal Pending]
                       </option>

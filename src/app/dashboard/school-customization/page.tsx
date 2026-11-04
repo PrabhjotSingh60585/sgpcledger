@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
@@ -11,7 +12,8 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Palette, Save, RotateCcw, ShieldCheck, Building2, Eye, Sliders, Sparkles, Wand2 } from 'lucide-react';
+import { Palette, Save, RotateCcw, ShieldCheck, Building2, Eye, Sliders, Sparkles, Wand2, School, CreditCard, ExternalLink, CheckCircle2, Lock } from 'lucide-react';
+import { SgpcSchoolDirectoryItem, SGPC_SCHOOLS_DIRECTORY, SGPC_DISTRICTS, fetchLiveSchoolsDirectory, isSchoolPortalActive } from '@/lib/sgpc-schools-directory';
 import { useToast } from '@/hooks/use-toast';
 import { ReportDesignerClient } from './report-designer-client';
 import { applyBrandingToAllTemplates } from '@/lib/report-designer/template-store';
@@ -57,6 +59,77 @@ export default function SchoolCustomizationPage() {
   const [saving, setSaving] = React.useState(false);
   const [propagatingBranding, setPropagatingBranding] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
+  const [directorySchools, setDirectorySchools] = React.useState<SgpcSchoolDirectoryItem[]>([]);
+  const [linkedDirectorySchool, setLinkedDirectorySchool] = React.useState<SgpcSchoolDirectoryItem | null>(null);
+  const [directoryForm, setDirectoryForm] = React.useState({
+    id: '',
+    name: '',
+    principal: '',
+    email: '',
+    mobile: '',
+    district: 'Amritsar',
+    address: '',
+    badge: 'Senior Secondary',
+    hasActiveFeePortal: true,
+  });
+  const [savingDirectory, setSavingDirectory] = React.useState(false);
+
+  // Sync / load directory schools
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchLiveSchoolsDirectory().then((list) => {
+      if (cancelled || !Array.isArray(list) || list.length === 0) return;
+      setDirectorySchools(list);
+      const matched = list.find((s) => s.branchId && String(s.branchId).toLowerCase() === String(branchId).toLowerCase())
+        || (form.schoolName ? list.find((s) => s.name.toLowerCase().includes(form.schoolName.toLowerCase())) : null);
+      if (matched) {
+        setLinkedDirectorySchool(matched);
+        setDirectoryForm({
+          id: matched.id,
+          name: matched.name,
+          principal: matched.principal || '',
+          email: matched.email || '',
+          mobile: matched.mobile || '',
+          district: matched.district || 'Amritsar',
+          address: matched.address || '',
+          badge: matched.badge || 'Senior Secondary',
+          hasActiveFeePortal: true,
+        });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [branchId, form.schoolName]);
+
+  const saveDirectoryEntry = async () => {
+    if (!branchId || !currentUser) return;
+    setSavingDirectory(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/schools-directory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'update_school',
+          school: {
+            ...directoryForm,
+            branchId,
+            hasActiveFeePortal: true,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update directory.');
+      toast({
+        title: 'School Directory Updated 🟢',
+        description: `Public directory listing and fee portal for "${directoryForm.name}" successfully updated.`,
+      });
+      setLinkedDirectorySchool(data.school || null);
+    } catch (err: any) {
+      toast({ title: 'Directory Update Failed', description: err.message, variant: 'destructive' });
+    } finally {
+      setSavingDirectory(false);
+    }
+  };
 
   const role = String(currentUserRole || '').toLowerCase();
   const canEdit =
@@ -300,7 +373,7 @@ export default function SchoolCustomizationPage() {
 
       {/* Main Tabs Container */}
       <Tabs defaultValue="report_designer" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 md:w-auto md:inline-flex">
+        <TabsList className="grid w-full grid-cols-1 sm:grid-cols-4 md:w-auto md:inline-flex">
           <TabsTrigger value="report_designer" className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-primary" /> Report Designer & Export Settings
           </TabsTrigger>
@@ -309,6 +382,9 @@ export default function SchoolCustomizationPage() {
           </TabsTrigger>
           <TabsTrigger value="document_customization" className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-600" /> ID Cards & Certificates
+          </TabsTrigger>
+          <TabsTrigger value="directory_portal" className="flex items-center gap-2">
+            <School className="h-4 w-4 text-amber-600" /> Public Directory & Portal
           </TabsTrigger>
         </TabsList>
 
@@ -548,7 +624,196 @@ export default function SchoolCustomizationPage() {
             </Card>
           </div>
         </TabsContent>
-      </Tabs>
+              {/* TAB 4: PUBLIC DIRECTORY & PORTAL SETUP */}
+        <TabsContent value="directory_portal">
+          <Card className="rounded-3xl border shadow-sm">
+            <CardHeader className="space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <School className="h-5 w-5 text-amber-600" />
+                  <CardTitle>SGPC Master Schools Directory & Public Portal Setup</CardTitle>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-xs font-bold">
+                    Active Branch ID: {branchId || 'Not Bound'}
+                  </Badge>
+                  <Link href="/dashboard/schools-directory" target="_blank">
+                    <Button variant="outline" size="sm" className="h-8 text-xs font-bold gap-1 rounded-xl">
+                      <ExternalLink className="h-3.5 w-3.5" /> Full Master Directory
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+              <CardDescription>
+                When a branch has an active registered ID, its official listing in the SGPC 53 Educational Institutions Directory and online student fee payment gateway can be managed directly from here.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              
+              {/* Portal Status Card */}
+              <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+                    <CreditCard className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900 text-sm">Online Fee Payment Portal Status</span>
+                      <Badge className="bg-emerald-500/15 text-emerald-800 border-emerald-400 text-[10px] font-bold">
+                        <CheckCircle2 className="w-3 h-3 mr-1" /> Active with Branch ID
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Students and parents can select this school from the homepage directory or directly access the online fee desk.
+                    </p>
+                  </div>
+                </div>
+
+                <Link href={`/pay?branch=${encodeURIComponent(branchId)}&schoolName=${encodeURIComponent(directoryForm.name || form.schoolName)}`} target="_blank">
+                  <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl gap-1.5 shadow-sm">
+                    <ExternalLink className="h-3.5 w-3.5" /> Test Fee Portal
+                  </Button>
+                </Link>
+              </div>
+
+              {/* Match Existing School Selector */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <Label className="text-xs font-bold text-slate-700">Link to Existing School in 53 Directory</Label>
+                <select
+                  value={directoryForm.id}
+                  onChange={(e) => {
+                    const selId = e.target.value;
+                    const found = directorySchools.find((s) => s.id === selId);
+                    if (found) {
+                      setLinkedDirectorySchool(found);
+                      setDirectoryForm({
+                        id: found.id,
+                        name: found.name,
+                        principal: found.principal || '',
+                        email: found.email || '',
+                        mobile: found.mobile || '',
+                        district: found.district || 'Amritsar',
+                        address: found.address || '',
+                        badge: found.badge || 'Senior Secondary',
+                        hasActiveFeePortal: true,
+                      });
+                    }
+                  }}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-xs font-medium"
+                >
+                  <option value="">-- Select School from SGPC Directory --</option>
+                  {directorySchools.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.district}) {s.branchId ? `[Assigned ID: ${s.branchId}]` : '[Pending ID]'}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500">
+                  Selecting a school links your active branch ({branchId}) to that directory record.
+                </p>
+              </div>
+
+              {/* Editable Directory Fields */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label className="text-xs font-bold text-slate-700">Official School Name *</Label>
+                  <Input
+                    value={directoryForm.name}
+                    onChange={(e) => setDirectoryForm({ ...directoryForm, name: e.target.value })}
+                    placeholder="e.g. Guru Gobind Singh Khalsa Senior Secondary School"
+                    className="rounded-xl font-bold"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">Principal / Head of School</Label>
+                  <Input
+                    value={directoryForm.principal}
+                    onChange={(e) => setDirectoryForm({ ...directoryForm, principal: e.target.value })}
+                    placeholder="Principal Name"
+                    className="rounded-xl"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">Category Badge</Label>
+                  <select
+                    value={directoryForm.badge}
+                    onChange={(e) => setDirectoryForm({ ...directoryForm, badge: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-xs"
+                  >
+                    <option value="Senior Secondary">Senior Secondary</option>
+                    <option value="Collegiate Sr. Sec.">Collegiate Sr. Sec.</option>
+                    <option value="Girls Collegiate">Girls Collegiate</option>
+                    <option value="Public School">Public School</option>
+                    <option value="High School">High School</option>
+                    <option value="Public High School">Public High School</option>
+                    <option value="Girls Senior Secondary">Girls Senior Secondary</option>
+                    <option value="Academy">Academy</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">Official Mobile / Contact Phone</Label>
+                  <Input
+                    value={directoryForm.mobile}
+                    onChange={(e) => setDirectoryForm({ ...directoryForm, mobile: e.target.value })}
+                    placeholder="e.g. 98140-12345"
+                    className="rounded-xl font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">Official Email</Label>
+                  <Input
+                    value={directoryForm.email}
+                    onChange={(e) => setDirectoryForm({ ...directoryForm, email: e.target.value })}
+                    placeholder="school@yahoo.in"
+                    className="rounded-xl font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">District</Label>
+                  <select
+                    value={directoryForm.district}
+                    onChange={(e) => setDirectoryForm({ ...directoryForm, district: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-xs"
+                  >
+                    {SGPC_DISTRICTS.map((dist) => (
+                      <option key={dist} value={dist}>{dist}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label className="text-xs font-semibold text-slate-700">Physical Campus Address</Label>
+                  <Input
+                    value={directoryForm.address}
+                    onChange={(e) => setDirectoryForm({ ...directoryForm, address: e.target.value })}
+                    placeholder="Campus address"
+                    className="rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between">
+                <Button
+                  onClick={saveDirectoryEntry}
+                  disabled={savingDirectory || !canEdit}
+                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl gap-2 shadow-md"
+                >
+                  {savingDirectory ? 'Publishing Updates…' : 'Publish to SGPC Public Directory'}
+                </Button>
+                <p className="text-[11px] text-muted-foreground">
+                  Saved updates take effect immediately on the homepage directory and fee payment portal.
+                </p>
+              </div>
+
+            </CardContent>
+          </Card>
+        </TabsContent>
+</Tabs>
     </div>
   );
 }
