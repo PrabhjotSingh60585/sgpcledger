@@ -32,14 +32,21 @@ import {
   Workflow,
   HelpCircle,
   Cpu,
-  Mail
+  Mail,
+  ChevronDown,
+  Maximize2,
+  Minimize2,
+  ChevronsUpDown
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface ModuleDescription {
   id: string;
   title: string;
+  titlePunjabi?: string;
   category: 'HR & Payroll' | 'Finance & Banking' | 'Governance & DAK' | 'Procurement & Assets';
   tagline: string;
+  taglinePunjabi?: string;
   description: string;
   keyFeatures: string[];
   workflow: string;
@@ -56,8 +63,10 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
   {
     id: 'surveys',
     title: 'Surveys & Forms System',
+    titlePunjabi: 'ਸਰਵੇਖਣ ਤੇ ਫਾਰਮ ਪ੍ਰਣਾਲੀ',
     category: 'Governance & DAK',
     tagline: 'Institutional data collection and branch infrastructure questionnaires',
+    taglinePunjabi: 'ਸੰਸਥਾਗਤ ਜਾਣਕਾਰੀ ਤੇ ਇਮਾਰਤੀ ਵੇਰਵੇ ਇਕੱਤਰ ਕਰਨਾ',
     description: 'Enables administrators to publish Google Forms-style surveys, mandatory annual infrastructure reports, and inspection audits directly to branches with full deadline tracking, supporting document attachments, and consolidated response analytics.',
     keyFeatures: [
       'Multi-format questions: Text, Number, Date, Yes/No, Multiple Choice, Dropdown, Checkbox, and File/Photo uploads',
@@ -65,7 +74,7 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
       'Branch draft saving and verified submission receipt generation',
       'Consolidated response matrix with branch comparison, completion status, and Excel/PDF export'
     ],
-    workflow: 'Admin Creates Form & Sets Deadlines ➔ Branch Receives & Fills Questionnaire ➔ Admin Audits Returns & Exports Matrix',
+    workflow: 'Admin Creates Form & Sets Deadlines → Branch Receives & Fills Questionnaire → Admin Audits Returns & Exports Matrix',
     primaryHref: '/dashboard/surveys',
     primaryLabel: 'Open Surveys Hub',
     reportHref: '/dashboard/surveys',
@@ -76,252 +85,305 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
   {
     id: 'communication',
     title: 'Communication & Outward Dispatch',
+    titlePunjabi: 'ਸੰਚਾਰ ਤੇ ਨਿਕਾਸੀ ਡਾਕ (DAK)',
     category: 'Governance & DAK',
-    tagline: 'Outward Dispatch workflow with document uploads and Head Office duty tracking',
-    description: 'Consolidated institutional communication terminal managing official outward dispatches, document uploads, postal consignment tracking, Head Office duty assignment, and compliance tracking.',
+    tagline: 'Institutional correspondence, Speed Post tracking, and bi-directional communications',
+    taglinePunjabi: 'ਦਫ਼ਤਰੀ ਪੱਤਰ, ਸਪੀਡ ਪੋਸਟ ਟਰੈਕਿੰਗ ਤੇ ਕੇਂਦਰੀ ਡਾਕ',
+    description: 'Centralized registry for all outward letters, circulars, notifications, and orders issued by the SGPC Directorate. Features built-in document scanning, postal barcode tracking, recipient acknowledgment, and secure Raavi Unicode Gurmukhi text drafting.',
     keyFeatures: [
-      'Outward dispatch register with unique reference generation, speed post tracking, and delivery receipts',
-      'Upload original signed letters and supporting evidence documents',
-      'Head Office duty tracking ensuring required actions remain Pending until explicitly completed',
-      'Immutable audit trail and printable official dispatch compliance slips'
+      'Official dispatch letter generation with auto-incrementing institutional dispatch numbers',
+      'Postal tracking barcode logging, dispatch mode (Hand/Post/Email/WhatsApp), and delivery confirmation',
+      'Built-in Raavi font Gurmukhi rich text editor with standardized Sikh institutional letterheads',
+      'Multi-file attachment support with automatic watermark and anti-tamper QR code stamp'
     ],
-    workflow: 'Letter Uploaded ➔ Outward Dispatch Registered ➔ Head Office Duty Tracked (Pending until Action Recorded) ➔ Formal Completion with Evidence',
-    primaryHref: '/dashboard/dispatch',
-    primaryLabel: 'Open Communication Desk',
-    reportHref: '/dashboard/reports',
+    workflow: 'Draft Letter in Gurmukhi / English → Directorate Sign-off & Number Generation → Dispatch & Tracking → Inward Branch Receipt',
+    primaryHref: '/dashboard/communication',
+    primaryLabel: 'Dispatch Hub',
+    reportHref: '/dashboard/dispatch',
     icon: Send,
-    color: 'from-sky-400 via-indigo-500 to-purple-700',
-    badge: 'Outward Dispatch'
+    color: 'from-sky-500 via-blue-600 to-indigo-700'
   },
   {
     id: 'user_management',
     title: 'User Management & 2FA Security',
+    titlePunjabi: 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧਨ ਤੇ 2FA ਸੁਰੱਖਿਆ',
     category: 'Governance & DAK',
-    tagline: 'RBAC clearance matrix, Two-Factor Authentication, and staff onboarding',
-    description: 'Centralized security governance managing staff user credentials, duty clearance allocations, live Gmail SMTP OTP verification, orphaned auth backend cleanup, and institutional role hierarchies.',
+    tagline: 'Role-based access control, branch segregation, and cryptographic protection',
+    taglinePunjabi: 'ਭੂਮਿਕਾ ਆਧਾਰਿਤ ਪਹੁੰਚ, ਸ਼ਾਖਾ ਅਲੱਗਤਾ ਤੇ ਸੁਰੱਖਿਆ',
+    description: 'Enterprise identity governance managing multi-tier clearance across Super Admin, Auditor, Executive Secretary, Principal, and Branch Staff. Features dual-channel Two-Factor Authentication (Email OTP / Authenticator TOTP) and detailed security audit trails.',
     keyFeatures: [
-      'Role-Based Access Control (Super Admin, Admin, Branch Authority, Staff User)',
-      'Dual Two-Factor Authentication (Email OTP & TOTP) security enforcement across branches',
-      'Single-click bulk user onboarding and designation assignment',
-      'Automated backend orphan cleanup reconciling Firebase Auth with Firestore directory'
+      '6 distinct institutional clearance tiers with strict operational duty segregation',
+      'Mandatory Two-Factor Authentication (2FA) via Gmail Secure Delivery or Google Authenticator',
+      'Session-level action auditing capturing IP address, timestamp, device footprint, and voucher touches',
+      'Real-time branch delegation controls allowing temporary acting-in-charge assignments'
     ],
-    workflow: 'Staff Onboarding ➔ Clearance Matrix Allocation ➔ 2FA Security Enforcement ➔ Active Audit Logging',
+    workflow: 'Identity Provisioning → Role & Branch Scope Binding → 2FA Verification → Live Action Logging',
     primaryHref: '/dashboard/user-management',
-    primaryLabel: 'User Management',
-    reportHref: '/dashboard/reports',
+    primaryLabel: 'Security Center',
     icon: ShieldCheck,
-    color: 'from-blue-600 via-indigo-600 to-slate-900'
+    color: 'from-emerald-500 via-teal-600 to-cyan-700'
   },
 
   // HR & Payroll
   {
     id: 'salary',
     title: 'Salary Management & Audit Desk',
+    titlePunjabi: 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ ਤੇ ਆਡਿਟ ਡੈਸਕ',
     category: 'HR & Payroll',
-    tagline: 'Automated contract calculations, payroll verification, and bank transfers',
-    description: 'Complete institutional payroll engine supporting base rates, contract allowances, extra benefits, PF deductions, TDS, net salary computations, and month-over-month audit comparison against base employment contracts.',
+    tagline: 'Automated payroll calculation, statutory compliance, and multi-tier approval',
+    taglinePunjabi: 'ਆਟੋਮੈਟਿਕ ਤਨਖਾਹ ਗਣਨਾ, ਕਟੌਤੀਆਂ ਤੇ ਬਹੁ-ਪੱਧਰੀ ਮਨਜ਼ੂਰੀ',
+    description: 'Complete payroll engine supporting SGPC standard pay bands, allowances (DA, HRA, Medical, Conveyance), statutory deductions (EPF, ESI, TDS, Professional Tax), salary advances, and direct bank disbursement format generation.',
     keyFeatures: [
-      'Automated calculation of basic salary, allowances, overtime, and statutory deductions',
-      'Group-wise disbursement summaries and historical increment audit journals',
-      'Electronic Bank Submission Sheets formatted for direct banking portal uploads',
-      'Month-to-month variance audit highlighting pay increases and unverified changes'
+      'Automated payroll generation driven directly by biometric attendance records and leave ledger',
+      'Configurable deduction engines for EPF (12%), ESI, Staff Welfare Fund, and Advance recovery',
+      'Multi-tier clearance workflow: Branch Accountant Draft → Principal Review → Central Auditor Clearance',
+      'Encrypted digital salary slips with verification QR code and bank batch disbursement export'
     ],
-    workflow: 'Attendance Finalized ➔ Payroll Generated & Reconciled ➔ HR/Branch Verification ➔ Bank File Disbursed',
+    workflow: 'Attendance Lock → Monthly Salary Draft Run → Branch Principal Review → Central Auditor Final Clearance → Bank Export',
     primaryHref: '/dashboard/salary',
-    primaryLabel: 'Open Salary Hub',
-    reportHref: '/dashboard/reports/salary-bill',
+    primaryLabel: 'Payroll Terminal',
+    reportHref: '/dashboard/reports?tab=salary',
     icon: Wallet,
-    color: 'from-emerald-400 via-emerald-600 to-teal-800'
+    color: 'from-amber-500 via-orange-600 to-red-700'
   },
   {
     id: 'leaves',
     title: 'Leave Management Hub',
+    titlePunjabi: 'ਛੁੱਟੀ ਪ੍ਰਬੰਧਨ ਹੱਬ',
     category: 'HR & Payroll',
-    tagline: 'Multi-tier authorization: Staff Requisition ➔ HR Review ➔ Branch Approval',
-    description: 'Comprehensive leave administration tracking Casual Leave (CL), Medical Leave (ML), Leave Without Pay (LWP), and On-Duty (OD) allocations, automatic quota decrements, and direct payroll synchronization.',
+    tagline: 'Institutional leave policies, balance tracking, and substitute teacher duty allocation',
+    taglinePunjabi: 'ਸੰਸਥਾਗਤ ਛੁੱਟੀ ਨਿਯਮ, ਬੈਲੇਂਸ ਟਰੈਕਿੰਗ ਤੇ ਡਿਊਟੀ ਪ੍ਰਬੰਧ',
+    description: 'Governs institutional leave entitlements including Casual Leave (CL), Earned Leave (EL), Medical Leave (ML), Duty Leave (DL), and Special Sikh Religious Leaves with automated balance deduction and timetable substitution assignment.',
     keyFeatures: [
-      'Two-tier approval workflow: Stage 1 HR Review followed by Stage 2 Branch Final Authorization',
-      'Staff leave balance ledger with real-time balance calculations and rollover rules',
-      'Absence calendar providing bird’s-eye view of departmental staffing across dates',
-      'Single-click synchronization transferring approved leave days directly into payroll sheets'
+      'Dynamic leave balance calculation based on length of service and institutional category',
+      'Paperless leave application with document upload for medical and official duty leaves',
+      'Academic substitution workflow: reassigns classroom teaching periods to available teachers upon leave approval',
+      'Synchronous integration with biometric attendance payroll calculations to prevent unapproved leave deduction errors'
     ],
-    workflow: 'Staff Application ➔ Stage 1 HR Verification ➔ Stage 2 Branch Approval ➔ Synchronized with Payroll',
+    workflow: 'Staff Submits Application → Substitution Arrangement → Principal Sanction → Automated Attendance Adjustment',
     primaryHref: '/dashboard/leaves',
-    primaryLabel: 'Open Leave Hub',
-    reportHref: '/dashboard/reports/leave-data',
+    primaryLabel: 'Leave Desk',
     icon: CalendarDays,
-    color: 'from-sky-400 via-blue-500 to-indigo-700'
+    color: 'from-violet-500 via-purple-600 to-indigo-700'
   },
   {
     id: 'attendance',
     title: 'Biometric Attendance & Live Machine Ingestion',
+    titlePunjabi: 'ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਤੇ ਮਸ਼ੀਨ ਸਿੰਕ',
     category: 'HR & Payroll',
-    tagline: 'Hardware log synchronization, Webhook ingestion, and monthly punch matrix',
-    description: 'Connects institutional biometric time-clocks directly to SGPC Ledger via local SQL databases, direct device APIs, and push webhooks, providing real-time in/out punch tracking, unmapped employee matching, and monthly attendance sheets.',
+    tagline: 'Real-time punch ingestion from physical biometric terminals across all institutions',
+    taglinePunjabi: 'ਸਾਰੇ ਸਕੂਲਾਂ-ਕਾਲਜਾਂ ਤੋਂ ਸਿੱਧਾ ਹਾਜ਼ਰੀ ਮਸ਼ੀਨ ਡਾਟਾ',
+    description: 'Hardware-connected attendance engine that communicates directly with on-premise biometric fingerprint and facial recognition devices via ADMS / push protocols, capturing punches and computing shifts, late marks, and overtime.',
     keyFeatures: [
-      'Multi-brand biometric hardware compatibility (ZKTeco, Realtime, eSSL, local SQLite/SQL Server)',
-      'Dedicated Unmapped Biometric Punch resolver to link unassigned machine IDs to staff roster',
-      'Monthly employee punch matrix detailing daily check-in, check-out, duration, and overtime',
-      'Live synchronization directly populating payroll attendance calculations without manual entry'
+      'Native ADMS machine handshake generator and secure ATTLOG transaction parser',
+      'Cryptographic SHA-256 punch deduplication preventing duplicate records on network retries',
+      'Multi-shift support: Morning, Evening, Gurdwara Seva Shifts, and School Staff timing matrices',
+      'Monthly attendance closing register with grace periods, regularization requests, and Principal sign-off'
     ],
-    workflow: 'Biometric Punch Logged on Device ➔ Pushed via Webhook/SQL ➔ Roster Mapped ➔ Payroll Sheet Auto-Updated',
+    workflow: 'Biometric Terminal Punch → Real-Time Gateway Ingestion → Shift & Late Rule Processing → Monthly Attendance Closure',
     primaryHref: '/dashboard/attendance',
-    primaryLabel: 'Attendance Desk',
-    reportHref: '/dashboard/reports/attendance-sheet',
+    primaryLabel: 'Attendance Console',
+    reportHref: '/dashboard/reports?tab=attendance',
     icon: Fingerprint,
-    color: 'from-cyan-400 via-teal-500 to-emerald-700',
-    badge: 'Hardware Sync'
+    color: 'from-pink-500 via-rose-600 to-red-700'
   },
   {
     id: 'staff_dossiers',
     title: 'Staff Dossier & Credential Archives',
+    titlePunjabi: 'ਸਟਾਫ ਪ੍ਰੋਫਾਈਲ ਤੇ ਦਸਤਾਵੇਜ਼ ਰਜਿਸਟਰ',
     category: 'HR & Payroll',
-    tagline: 'Permanent service record archive, DMC transcripts, and appointment verification',
-    description: 'Institutional staff credential repository for uploading, auditing, and sealing official academic DMCs, joining reports, appointment orders, degree certificates, experience letters, and identity proofs.',
+    tagline: 'Digitized service books, qualification records, increments, and service verification',
+    taglinePunjabi: 'ਡਿਜੀਟਲ ਸਰਵਿਸ ਬੁੱਕ, ਤਰੱਕੀ ਵੇਰਵੇ ਤੇ ਦਸਤਾਵੇਜ਼ ਪੜਤਾਲ',
+    description: 'Comprehensive digital personnel files storing educational qualifications, appointment letters, SGPC service history, annual increments, transfer logs, awards, and mandatory Sikh identity verification credentials.',
     keyFeatures: [
-      'Categorized digital service books for each employee on the institutional roster',
-      'Formal Verification Desk where designated auditors review and officially seal submitted credentials',
-      'Data correction requisition workflow allowing staff to request profile updates with administrative sign-off',
-      'Master credential search across all branches by roll number, issue date, or document category'
+      'Complete digital service record eliminating physical paper file loss and tampering',
+      'Annual increment tracking with grade pay revisions and automated arrear calculations',
+      'Document repository for degrees, B.Ed certificates, police verifications, and character certificates',
+      'Service longevity recognition and retirement gratuity projection calculator'
     ],
-    workflow: 'Staff Submits Credential Document ➔ Verification Queue ➔ Auditor Seals Record ➔ Permanent Dossier Log',
-    primaryHref: '/dashboard/staff-documents',
-    primaryLabel: 'Staff Dossier Hub',
-    reportHref: '/dashboard/reports/employee-list',
+    workflow: 'Staff Onboarding → Document Verification → Service Book Initialization → Lifecycle Increment Logging',
+    primaryHref: '/dashboard/profile',
+    primaryLabel: 'Staff Archive',
     icon: GraduationCap,
-    color: 'from-indigo-400 via-purple-600 to-violet-800'
+    color: 'from-blue-500 via-indigo-600 to-purple-700'
   },
 
   // Finance & Banking
   {
     id: 'advances',
     title: 'Advances & Expense Management',
+    titlePunjabi: 'ਪੇਸ਼ਗੀ ਰਕਮਾਂ ਤੇ ਖਰਚ ਪ੍ਰਬੰਧ',
     category: 'Finance & Banking',
-    tagline: 'Institutional petty cash requisitions, bill adjustments, and liability tracking',
-    description: 'End-to-end advance requisition and expense adjustment engine enforcing strict audit controls on organizational cash disbursements, receipts submission, and monthly financial reconciliations.',
+    tagline: 'Institutional advance disbursement, expense vouchers, and settlement reconciliation',
+    taglinePunjabi: 'ਪੇਸ਼ਗੀ ਅਦਾਇਗੀ, ਵਾਊਚਰ ਤੇ ਬਕਾਇਆ ਮਿਲਾਨ',
+    description: 'Tracks temporary funds disbursed to staff and branch heads for institutional events, sports meets, purchases, or building maintenance. Enforces mandatory bills and GST voucher submission before settling balances.',
     keyFeatures: [
-      'Beneficiary-specific advance disbursement with purpose and repayment schedule tracking',
-      'Expense bill adjustment workflow with image/document upload verification',
-      'Definitive monthly summary statements balancing initial cash, advances, expenses, and closing cash',
-      'Automated liability alerts flagging outstanding advances exceeding institutional grace periods'
+      'Advance requisition workflow with purpose justification and budget head reservation',
+      'Multi-currency / INR disbursement via cheque, bank transfer, or verified cash register',
+      'Line-item expense settlement requiring tax invoice uploads, GST verification, and excess balance return',
+      'Aging analysis of un-settled advances with automated monthly reminder notifications to custodians'
     ],
-    workflow: 'Advance Requisition ➔ Fund Disbursement ➔ Expense Bills Submitted ➔ Monthly Ledger Adjustment',
+    workflow: 'Advance Requisition → Approval & Payment → Expense Incurred & Vouchers Uploaded → Final Settlement & Ledger Posting',
     primaryHref: '/dashboard/advances',
-    primaryLabel: 'Open Advances Hub',
-    reportHref: '/dashboard/reports/outstanding-advances',
+    primaryLabel: 'Advance Register',
+    reportHref: '/dashboard/expenses',
     icon: HandCoins,
-    color: 'from-teal-400 via-emerald-500 to-green-700'
+    color: 'from-emerald-600 via-teal-700 to-slate-800'
   },
   {
     id: 'accounts',
     title: 'Accounts & Day Book Ledger',
+    titlePunjabi: 'ਰੋਜ਼ਨਾਮਚਾ ਤੇ ਖਾਤਾ-ਵਹੀ (Day Book)',
     category: 'Finance & Banking',
-    tagline: 'Double-entry cash book, voucher numbering, and running liquidity',
-    description: 'Comprehensive financial accounting module providing double-entry voucher logging, day book journal registers, debit/credit voucher flows, and institutional balance sheet ledgers.',
+    tagline: 'Double-entry institutional accounting, Day Book, Cash Book, and General Ledger',
+    taglinePunjabi: 'ਦੋਹਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ, ਕੈਸ਼ ਬੁੱਕ ਤੇ ਜਨਰਲ ਲੇਜਰ',
+    description: 'Core accounting backbone ensuring absolute debit-credit equilibrium across all 49 institutions. Automatically transforms module transactions into audit-standard journal entries compliant with Sikh Gurdwara Act financial guidelines.',
     keyFeatures: [
-      'Chronological Day Book recording all cash and banking inflows and outflows',
-      'Voucher sequence generator maintaining sequential audit trails across financial years',
-      'Account head categorization for transparent institutional audit inspections',
-      'Income vs Expenditure statements with real-time liquidity and bank balance summaries'
+      'Real-time automated Day Book aggregating fee income, salaries, bills, advances, and bank transactions',
+      'Standardized SGPC Chart of Accounts with hierarchical head codes for Income, Expense, Assets, and Liabilities',
+      'Periodic accounting closing controls preventing backdated unauthorized modifications to finalized ledgers',
+      'Seamless two-way XML sync and export compatibility with Tally ERP 9 / Tally Prime'
     ],
-    workflow: 'Transaction Occurs ➔ Double-Entry Voucher Generated ➔ Day Book Updated ➔ Monthly Statement Reconciled',
+    workflow: 'Transaction Event → Central Accounting Engine Validation → Journal Generation → Real-Time Ledger Posting',
     primaryHref: '/dashboard/accounts',
-    primaryLabel: 'Open Accounts Desk',
-    reportHref: '/dashboard/reports/monthly-summary',
-    icon: Building2,
-    color: 'from-blue-500 via-indigo-700 to-slate-900'
+    primaryLabel: 'Accounting Hub',
+    reportHref: '/dashboard/reports?tab=ledger',
+    icon: Receipt,
+    color: 'from-amber-600 via-orange-700 to-stone-900'
   },
   {
     id: 'fees',
     title: 'Fee Management & Collections',
+    titlePunjabi: 'ਵਿਦਿਆਰਥੀ ਫੀਸ ਪ੍ਰਬੰਧ ਤੇ ਆਮਦ',
     category: 'Finance & Banking',
-    tagline: 'Student fee receipts, head-wise collection, and concession records',
-    description: 'Manages student fee collections, automated official receipt numbering, installment scheduling, head-wise ledger allocation, and outstanding dues tracking for schools and colleges.',
+    tagline: 'Academic fee structures, installment scheduling, digital payments, and reconciliation',
+    taglinePunjabi: 'ਕਲਾਸ-ਵਾਰ ਫੀਸ ਢਾਂਚਾ, ਕਿਸ਼ਤਾਂ ਤੇ ਡਿਜੀਟਲ ਭੁਗਤਾਨ',
+    description: 'Manages class-wise tuition fees, transport fees, hostel dues, annual charges, and special concession waivers (concessions for Amritdhari students, martyr children, and merit scholars) with direct bank reconciliation.',
     keyFeatures: [
-      'Instant fee receipt generation with multi-payment mode support (Cash, UPI, Cheque, Bank Transfer)',
-      'Custom fee structures with configurable heads (Tuition, Transport, Building Fund, Library)',
-      'Concession and scholarship tracking with administrative verification',
-      'Class-wise and term-wise collection summary reports with outstanding balances'
+      'Multi-tier fee structure matrix by class, stream, quota, and concession category',
+      'Dynamic UPI dynamic QR code generation for instant counter payments and mobile receipts',
+      'Automated late fee rule engine with configurable grace periods and principal waiver authority',
+      'Student ledger showing historical dues, installments, receipts, and outstanding balance statement'
     ],
-    workflow: 'Fee Structure Configured ➔ Student Payment Received ➔ Verified Receipt Issued ➔ Head Allocation Updated',
+    workflow: 'Fee Structure Definition → Term Billing Generation → Counter / Online Collection → Receipt & Bank Auto-Post',
     primaryHref: '/dashboard/fee-management',
-    primaryLabel: 'Fee Management',
-    reportHref: '/dashboard/reports/class-fee-summary',
-    icon: Receipt,
-    color: 'from-rose-400 via-pink-500 to-rose-700'
+    primaryLabel: 'Fee Terminal',
+    reportHref: '/pay',
+    icon: Wallet,
+    color: 'from-sky-600 via-cyan-700 to-blue-900'
   },
   {
     id: 'budgets',
     title: 'Budget Builder & Variance Forecasting',
+    titlePunjabi: 'ਸਾਲਾਨਾ ਬਜਟ ਤੇ ਵਿੱਤੀ ਯੋਜਨਾਬੰਦੀ',
     category: 'Finance & Banking',
-    tagline: 'Quarterly fiscal allotments, utilization tracking, and predictive forecasting',
-    description: 'Fiscal planning workbench allowing central administrators and branch heads to prepare, evaluate, and track departmental budget allocations against actual expenditures.',
+    tagline: 'Annual budget allocation, utilization tracking against 46 SGPC standardized heads',
+    taglinePunjabi: 'ਸਾਲਾਨਾ ਬਜਟ ਵੰਡ ਤੇ 46 ਮੁੱਖ ਮਦਾਂ ਅਧੀਨ ਖਰਚ ਨਿਗਰਾਨੀ',
+    description: 'Empowers institutional principals and central leadership to draft, evaluate, and sanction annual budgets across all 46 mandatory budget heads. Prevents overspending through real-time allocation checks and variance analysis.',
     keyFeatures: [
-      'Head-wise budget formulation with quarterly and annual allocation targets',
-      'Real-time utilization monitoring comparing current expenditures against sanctioned limits',
-      'AI predictive variance modeling alerting leadership of potential budget overruns',
-      'Formal variance reports for SGPC financial oversight committees'
+      'Standardized 46-head SGPC budget catalog spanning academic, infrastructure, religious, and staff heads',
+      'Multi-year historical comparison tracking expenditure trends across past 3 fiscal sessions',
+      'Live budget utilization thermometers alerting branches when head spending approaches 80% and 100% capacity',
+      'Supplementary budget sanction and inter-head virement approval workflows'
     ],
-    workflow: 'Budget Proposal Created ➔ Central Approval ➔ Allotment Activated ➔ Real-Time Variance Monitored',
+    workflow: 'Branch Submits Proposed Budget → Central Directorate Scrutiny → General House Sanction → Real-Time Utilization Lock',
     primaryHref: '/dashboard/budgets',
-    primaryLabel: 'Open Budgets Hub',
-    reportHref: '/dashboard/reports/advance-summary',
+    primaryLabel: 'Budget Matrix',
+    reportHref: '/dashboard/budgets/reports',
     icon: PieChart,
-    color: 'from-violet-400 via-purple-600 to-indigo-800'
+    color: 'from-purple-600 via-violet-700 to-indigo-950'
   },
 
   // Procurement & Assets
   {
     id: 'procurement',
     title: 'Procurement & Bill Workflow',
+    titlePunjabi: 'ਖਰੀਦ ਪ੍ਰਬੰਧ, ਬਿੱਲ ਤੇ ਕਮੇਟੀ ਮਨਜ਼ੂਰੀ',
     category: 'Procurement & Assets',
-    tagline: 'Quotation audits, purchase orders, bill approvals, and vendor ledgers',
-    description: 'Manages institutional purchasing protocols, purchase requisitions, quotation comparative tables, formal purchase orders, delivery inspections, and vendor payment clearances.',
+    tagline: 'Sanctions, 8-digit security keys, 3-member purchase committee, and PDF dossiers',
+    taglinePunjabi: '8-ਅੰਕੀ ਸੁਰੱਖਿਆ ਕੋਡ, 3-ਮੈਂਬਰੀ ਕਮੇਟੀ ਤੇ ਮੁਕੰਮਲ ਬਿੱਲ ਫਾਈਲ',
+    description: 'Re-engineered institutional purchase lifecycle enforcing statutory transparency. Every procurement requires a cryptographic 8-digit security key written on all physical invoices, 3-member committee validation, and branch tax assessment.',
     keyFeatures: [
-      'Multi-quotation comparison matrices ensuring transparent pricing compliance',
-      'Tiered purchase approval workflow based on transaction monetary thresholds',
-      'Vendor management register with GSTIN, PAN, and banking verification',
-      'Digital bill evidence archive storing scanned tax invoices and delivery challans'
+      'Cryptographic 8-digit security key verification generated at PO sanction and required on physical bills',
+      '3-member purchase committee appointment and multi-member bill verification sign-off',
+      'Branch Adat statutory entry calculating GST (CGST, SGST, IGST), TDS Section 194C/194J, and net payable amount',
+      'Single consolidated serial PDF compilation containing Sanction Order, Quotations, PO, Bills, and GRN'
     ],
-    workflow: 'Requisition Filed ➔ Quotations Compared ➔ Purchase Order Issued ➔ Invoice Audited & Cleared',
+    workflow: 'PO Created & 8-Digit Key Assigned → Branch Sanction → 3-Member Committee Verification → Store GRN → Consolidated PDF Dossier',
     primaryHref: '/dashboard/bill-management',
-    primaryLabel: 'Open Purchases',
-    reportHref: '/dashboard/reports/bills',
-    icon: ClipboardCheck,
-    color: 'from-amber-400 via-orange-500 to-amber-700'
+    primaryLabel: 'Procurement Desk',
+    reportHref: '/dashboard/approvals',
+    icon: Building2,
+    color: 'from-amber-600 via-rose-700 to-slate-900',
+    badge: 'Redesigned'
   },
   {
     id: 'inventory',
     title: 'Inventory & Store Ledger',
+    titlePunjabi: 'ਸਟਾਕ, ਗੋਦਾਮ ਤੇ ਫਿਕਸਡ ਐਸੇਟਸ ਰਜਿਸਟਰ',
     category: 'Procurement & Assets',
-    tagline: 'Stock inward/outward records, deadstock classification, and departmental consumption',
-    description: 'Controls institutional physical assets, consumable supplies, and branch store allocations with serial tracking, stock inward registers, departmental issue slips, and stock valuation.',
+    tagline: 'Goods Receipt Notes (GRN), storehouse issuance, reorder alarms, and asset depreciation',
+    taglinePunjabi: 'GRN ਆਮਦ, ਵਸਤੂ ਨਿਕਾਸ, ਮੁੜ-ਆਰਡਰ ਚਿਤਾਵਨੀ ਤੇ ਘਸਾਈ ਖਾਤਾ',
+    description: 'Unified warehouse control managing central provisions, stationery kits, uniform items, building hardware, and fixed assets with QR tagging, depreciation schedules, and automatic low-stock procurement triggers.',
     keyFeatures: [
-      'Inward material inspection logging against purchase orders and vendor challans',
-      'Departmental requisition slips and store issue authorizations',
-      'Deadstock and unserviceable asset registry for periodic board write-offs',
-      'Low-stock threshold alerts preventing supply shortages across branches'
+      'Dedicated Pending Operations Desk tracking awaiting GRN store entries, critical reorders, and workshop repairs',
+      'Physical storekeeper inward intake with condition inspection and 8-digit security key verification',
+      'Outward issuance vouchers with department custodian acknowledgment and real-time ledger reduction',
+      'Fixed asset registry tracking purchase cost, depreciation methods (SLM / WDV), and asset tags'
     ],
-    workflow: 'Goods Received at Store ➔ Inspection & Inward Entry ➔ Departmental Issue Slip ➔ Stock Balance Updated',
+    workflow: 'GRN Physical Store Inward → Rack Storage & Tagging → Department Requisition & Issue → Maintenance & Audit',
     primaryHref: '/dashboard/inventory',
-    primaryLabel: 'Open Inventory',
-    reportHref: '/dashboard/store',
+    primaryLabel: 'Store Terminal',
+    reportHref: '/dashboard/stock',
     icon: Warehouse,
-    color: 'from-orange-400 via-amber-600 to-orange-800'
+    color: 'from-teal-600 via-emerald-700 to-slate-900',
+    badge: 'Updated'
   }
 ];
 
-const CATEGORIES = [
-  'All Modules',
-  'Governance & DAK',
-  'HR & Payroll',
-  'Finance & Banking',
-  'Procurement & Assets'
-] as const;
+const CATEGORIES = ['All Modules', 'Finance & Banking', 'HR & Payroll', 'Governance & DAK', 'Procurement & Assets'] as const;
 
 export function SystemDescriptionHub() {
-  const [selectedCategory, setSelectedCategory] = React.useState<string>('All Modules');
-  const [searchQuery, setSearchQuery] = React.useState<string>('');
+  const [selectedCategory, setSelectedCategory] = React.useState<typeof CATEGORIES[number]>('All Modules');
+  const [searchQuery, setSearchQuery] = React.useState('');
+  
+  // Track open state for each module card (default: all collapsed for compact clean layout)
+  const [expandedCards, setExpandedCards] = React.useState<Record<string, boolean>>({});
+  
+  // Hover timers to enable smooth proximity hover expansion and closing
+  const hoverTimersRef = React.useRef<Record<string, NodeJS.Timeout>>({});
+
+  const toggleCard = (id: string) => {
+    setExpandedCards(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const expandAll = () => {
+    const all: Record<string, boolean> = {};
+    MODULE_DESCRIPTIONS.forEach(m => { all[m.id] = true; });
+    setExpandedCards(all);
+  };
+
+  const collapseAll = () => {
+    setExpandedCards({});
+  };
+
+  // Mouse near/hover interaction: smooth slide toggle
+  const handleMouseEnter = (id: string) => {
+    if (hoverTimersRef.current[id]) {
+      clearTimeout(hoverTimersRef.current[id]);
+      delete hoverTimersRef.current[id];
+    }
+    // Open on hover smoothly
+    setExpandedCards(prev => ({ ...prev, [id]: true }));
+  };
+
+  const handleMouseLeave = (id: string) => {
+    // Delay slightly to prevent jarring jitter when mouse moves between edges
+    hoverTimersRef.current[id] = setTimeout(() => {
+      setExpandedCards(prev => ({ ...prev, [id]: false }));
+      delete hoverTimersRef.current[id];
+    }, 250);
+  };
 
   const filteredModules = React.useMemo(() => {
     return MODULE_DESCRIPTIONS.filter(mod => {
@@ -329,7 +391,9 @@ export function SystemDescriptionHub() {
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = !q || (
         mod.title.toLowerCase().includes(q) ||
+        (mod.titlePunjabi && mod.titlePunjabi.toLowerCase().includes(q)) ||
         mod.tagline.toLowerCase().includes(q) ||
+        (mod.taglinePunjabi && mod.taglinePunjabi.toLowerCase().includes(q)) ||
         mod.description.toLowerCase().includes(q) ||
         mod.keyFeatures.some(f => f.toLowerCase().includes(q))
       );
@@ -337,55 +401,57 @@ export function SystemDescriptionHub() {
     });
   }, [selectedCategory, searchQuery]);
 
+  const allExpanded = filteredModules.length > 0 && filteredModules.every(m => expandedCards[m.id]);
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
       {/* Executive Header Banner */}
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-8 md:p-12 border border-slate-800 shadow-2xl">
+      <div className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-10 border border-slate-800 shadow-2xl">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
           <Layers className="h-64 w-64" />
         </div>
         
-        <div className="relative z-10 max-w-4xl space-y-4">
+        <div className="relative z-10 max-w-4xl space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="bg-primary/20 text-primary-foreground border-primary/30 font-black text-[10px] uppercase tracking-widest px-3 py-1">
               <BookOpen className="h-3 w-3 mr-1.5" />
-              Institutional Architecture Manual
+              Institutional Architecture Manual • ਸੰਸਥਾਗਤ ਮਾਡਿਊਲ ਡਾਇਰੈਕਟਰੀ
             </Badge>
             <Badge variant="outline" className="text-white/80 border-white/20 font-black text-[10px] uppercase tracking-widest px-3 py-1">
               Fiscal Year 2026-27
             </Badge>
           </div>
 
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-white leading-tight">
+          <h2 className="text-2xl md:text-4xl font-black tracking-tight text-white leading-tight uppercase">
             SGPC Ledger System &amp; Module Directory
-          </h1>
-          <p className="text-slate-300 text-sm md:text-base font-medium leading-relaxed max-w-3xl">
-            A comprehensive reference guide for all core modules, workflows, compliance standards, and administrative operations deployed across the SGPC institutional ecosystem.
+          </h2>
+          <p className="text-slate-300 text-xs md:text-sm font-medium leading-relaxed max-w-3xl">
+            Interactive, compact reference directory for all 13 core enterprise modules. Cards stay compact and expand smoothly on hover or click to reveal full operational workflows and capabilities.
           </p>
 
-          <div className="flex flex-wrap items-center gap-6 pt-2 text-xs font-bold text-slate-300">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              <span>13 Detailed Module Guides</span>
+          <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-bold text-slate-300">
+            <div className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+              <span>13 Modules</span>
             </div>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-sky-400" />
-              <span>Multi-Tier Audit Verification</span>
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
+              <span>Audit Clearance</span>
             </div>
-            <div className="flex items-center gap-2">
-              <Fingerprint className="h-4 w-4 text-amber-400" />
-              <span>Live Biometric Hardware Ingestion</span>
+            <div className="flex items-center gap-1.5">
+              <Fingerprint className="h-3.5 w-3.5 text-amber-400" />
+              <span>Biometric Sync</span>
             </div>
-            <div className="flex items-center gap-2">
-              <Mail className="h-4 w-4 text-purple-400" />
-              <span>Automated Communication &amp; DAK</span>
+            <div className="flex items-center gap-1.5">
+              <Mail className="h-3.5 w-3.5 text-purple-400" />
+              <span>DAK &amp; Dispatch</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 dark:bg-slate-900/80 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 backdrop-blur-md shadow-sm">
+      {/* Filter, Search, and Global Compact / Expand Controls */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/90 dark:bg-slate-900/90 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 backdrop-blur-md shadow-sm">
         {/* Category Pills */}
         <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           {CATEGORIES.map(cat => {
@@ -394,7 +460,7 @@ export function SystemDescriptionHub() {
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`h-9 px-3.5 rounded-xl font-black text-xs transition-all whitespace-nowrap ${
+                className={`h-8 px-3 rounded-xl font-black text-[11px] transition-all whitespace-nowrap ${
                   isActive
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'bg-slate-100/80 dark:bg-slate-800/80 text-muted-foreground hover:text-foreground hover:bg-slate-200/60 dark:hover:bg-slate-700/60'
@@ -406,114 +472,182 @@ export function SystemDescriptionHub() {
           })}
         </div>
 
-        {/* Search Input */}
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Search module, feature, or workflow..."
-            className="pl-9 h-9 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-          />
+        {/* Search Input & Expand/Collapse Toggle */}
+        <div className="flex items-center gap-2.5">
+          <div className="relative w-full md:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Search module, feature..."
+              className="pl-8 h-8 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={allExpanded ? collapseAll : expandAll}
+            className="h-8 rounded-xl font-bold text-[11px] px-3 border-slate-200 dark:border-slate-700 shrink-0 gap-1.5 hover:bg-muted"
+          >
+            {allExpanded ? (
+              <>
+                <Minimize2 className="h-3 w-3 text-muted-foreground" />
+                <span>Collapse All</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3 w-3 text-muted-foreground" />
+                <span>Expand All</span>
+              </>
+            )}
+          </Button>
         </div>
       </div>
 
-      {/* Module Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* Module Cards Grid: Compact by default, animated slide toggle on hover/click */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredModules.map((mod) => {
           const Icon = mod.icon;
+          const isExpanded = !!expandedCards[mod.id];
+
           return (
             <Card
               key={mod.id}
-              className="group rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col justify-between"
+              onMouseEnter={() => handleMouseEnter(mod.id)}
+              onMouseLeave={() => handleMouseLeave(mod.id)}
+              className={cn(
+                "group rounded-3xl border transition-all duration-300 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl",
+                isExpanded 
+                  ? "border-amber-400/80 bg-white dark:bg-slate-900 shadow-md ring-1 ring-amber-400/20" 
+                  : "border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700"
+              )}
             >
-              <CardHeader className="p-6 pb-4 space-y-3">
-                <div className="flex items-center justify-between gap-3">
+              {/* Card Header (Always visible & interactive) */}
+              <div 
+                onClick={() => toggleCard(mod.id)}
+                className="p-5 cursor-pointer select-none space-y-2.5 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className={`h-11 w-11 rounded-2xl bg-gradient-to-br ${mod.color} text-white flex items-center justify-center shadow-md`}>
+                    <div className={`h-10 w-10 rounded-2xl bg-gradient-to-br ${mod.color} text-white flex items-center justify-center shadow-md shrink-0 group-hover:scale-105 transition-transform duration-300`}>
                       <Icon className="h-5 w-5" />
                     </div>
                     <div>
-                      <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                        {mod.category}
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                          {mod.category}
+                        </span>
+                        {mod.badge && (
+                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
+                            {mod.badge}
+                          </span>
+                        )}
                       </div>
-                      <CardTitle className="text-xl font-black tracking-tight text-foreground group-hover:text-primary transition-colors">
-                        {mod.title}
+                      <CardTitle className="text-base font-black tracking-tight text-foreground group-hover:text-primary transition-colors flex items-center gap-1.5">
+                        <span>{mod.title}</span>
                       </CardTitle>
+                      {mod.titlePunjabi && (
+                        <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                          {mod.titlePunjabi}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {mod.badge && (
-                    <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black uppercase px-2.5 py-0.5">
-                      {mod.badge}
-                    </Badge>
-                  )}
+                  {/* Slide Toggle Icon Button */}
+                  <div className="flex items-center gap-1 text-muted-foreground pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider hidden sm:inline text-muted-foreground/80">
+                      {isExpanded ? 'Hide Details' : 'View Details'}
+                    </span>
+                    <div className={cn(
+                      "p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-300",
+                      isExpanded && "rotate-180 bg-primary text-primary-foreground"
+                    )}>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </div>
+                  </div>
                 </div>
 
-                <p className="text-xs font-bold text-primary">
-                  {mod.tagline}
+                <p className="text-xs font-bold text-primary line-clamp-1">
+                  {mod.tagline} {mod.taglinePunjabi && `• ${mod.taglinePunjabi}`}
                 </p>
 
-                <CardDescription className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {mod.description}
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent className="p-6 pt-0 space-y-4">
-                {/* Workflow process indicator */}
-                <div className="p-3 rounded-2xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200/50 dark:border-slate-700/50 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                    <Workflow className="h-3 w-3 text-primary" />
-                    <span>Operational Flow</span>
-                  </div>
-                  <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 leading-snug">
-                    {mod.workflow}
+                {/* Short preview when collapsed */}
+                {!isExpanded && (
+                  <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed font-medium">
+                    {mod.description}
                   </p>
-                </div>
+                )}
+              </div>
 
-                {/* Key Features Bullet List */}
-                <div className="space-y-1.5">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                    Key Capabilities
+              {/* Animated Collapsible Body (Slides open smoothly on hover or click) */}
+              <div 
+                className={cn(
+                  "grid transition-all duration-300 ease-in-out px-5",
+                  isExpanded ? "grid-rows-[1fr] opacity-100 pb-5" : "grid-rows-[0fr] opacity-0 pb-0 pointer-events-none"
+                )}
+              >
+                <div className="overflow-hidden space-y-4 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300 leading-relaxed pt-2">
+                    {mod.description}
+                  </p>
+
+                  {/* Workflow process indicator */}
+                  <div className="p-3 rounded-2xl bg-slate-100/70 dark:bg-slate-800/60 border border-slate-200/50 dark:border-slate-700/50 space-y-1">
+                    <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      <Workflow className="h-3 w-3 text-primary" />
+                      <span>Operational Flow • ਕਾਰਜ ਪ੍ਰਣਾਲੀ</span>
+                    </div>
+                    <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 leading-snug">
+                      {mod.workflow}
+                    </p>
                   </div>
-                  <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                    {mod.keyFeatures.map((feat, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
-                        <span className="font-medium text-[11px] leading-tight">{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
 
-                {/* Action Buttons */}
-                <div className="pt-2 flex flex-wrap items-center gap-2.5 border-t border-slate-100 dark:border-slate-800">
-                  <Button
-                    size="sm"
-                    className="flex-1 h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-sm"
-                    asChild
-                  >
-                    <Link href={mod.primaryHref}>
-                      <span>{mod.primaryLabel}</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
+                  {/* Key Features Bullet List */}
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      Key Capabilities • ਮੁੱਖ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ
+                    </div>
+                    <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                      {mod.keyFeatures.map((feat, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
+                          <span className="font-medium text-[11px] leading-tight">{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
 
-                  {mod.reportHref && (
+                  {/* Action Buttons */}
+                  <div className="pt-2 flex flex-wrap items-center gap-2.5 border-t border-slate-100 dark:border-slate-800">
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="h-9 rounded-xl font-bold text-xs border-slate-200 dark:border-slate-700 hover:bg-muted gap-1.5"
+                      className="flex-1 h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-sm"
                       asChild
                     >
-                      <Link href={mod.reportHref}>
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Audit Report</span>
+                      <Link href={mod.primaryHref}>
+                        <span>{mod.primaryLabel}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
                     </Button>
-                  )}
+
+                    {mod.reportHref && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9 rounded-xl font-bold text-xs border-slate-200 dark:border-slate-700 hover:bg-muted gap-1.5"
+                        asChild
+                      >
+                        <Link href={mod.reportHref}>
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>Audit Report</span>
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </CardContent>
+              </div>
             </Card>
           );
         })}

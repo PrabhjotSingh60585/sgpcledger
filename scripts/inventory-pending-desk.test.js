@@ -59,3 +59,4 @@ test('Inventory Pending Operations Desk calculation and queues logic', async (t)
     const totalPendingCount = pendingGRN.length + pendingReorders.length + pendingRepairs.length;
     assert.equal(totalPendingCount, 6, 'Total pending counter should accurately aggregate all 3 sub-queues (2+2+2=6)');
 });
+
