@@ -446,13 +446,13 @@ export default function HomePage() {
         <div className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
         <div className="relative mx-auto w-full max-w-6xl px-4 sm:px-8">
           <div className="mx-auto mb-12 max-w-3xl text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <Badge className="border border-sky-300/30 bg-sky-300/10 px-4 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-100">
+            <Badge className="border border-amber-300 bg-amber-100 px-4 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-900 shadow-sm">
               Institutional Leadership • ਸੰਸਥਾਗਤ ਅਗਵਾਈ
             </Badge>
-            <h2 className="mt-4 text-3xl font-black uppercase tracking-tight text-white sm:text-5xl">
-              Leadership <span className="text-amber-300"> & Governance</span>
+            <h2 className="mt-4 text-3xl font-black uppercase tracking-tight text-slate-950 sm:text-5xl">
+              Leadership <span className="text-amber-700"> & Governance</span>
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-blue-100/80 sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
               Office bearers of the Shiromani Gurdwara Parbandhak Committee, Sri Amritsar.
             </p>
           </div>
