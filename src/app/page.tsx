@@ -942,120 +942,251 @@ export default function HomePage() {
       {/* FEATURE SPOTLIGHT: COMMUNICATION & DAK HUB */}
       <section id="communication-hub" className="relative z-10 py-20 bg-gradient-to-b from-[#00171f] via-[#00222e] to-[#00171f] border-y border-amber-500/20">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-12">
+          
+          {/* 3-Column Responsive Grid Filling All Available Space */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-stretch">
             
-            <div className="space-y-6 lg:max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 text-xs font-bold uppercase tracking-widest">
-                <Send className="w-3.5 h-3.5" /> Institutional Official Records • ਦਫ਼ਤਰੀ ਪੱਤਰ-ਵਿਹਾਰ
+            {/* Column 1: Narrative, Core Capabilities & Action Buttons */}
+            <div className="lg:col-span-5 xl:col-span-4 flex flex-col justify-between space-y-6">
+              <div className="space-y-5">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 text-xs font-bold uppercase tracking-widest">
+                  <Send className="w-3.5 h-3.5" /> Institutional Official Records • ਦਫ਼ਤਰੀ ਪੱਤਰ-ਵਿਹਾਰ
+                </div>
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white uppercase leading-tight">
+                  Official Communication &amp; <span className="text-amber-400">DAK Registry Hub</span>
+                </h2>
+                <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+                  Dispatch and receipt are not standalone logs. They represent the official institutional nervous system of SGPC. Our unified Communication Hub guarantees complete provenance for all official letters, executive resolutions, Speed Post consignments, and inter-branch DAK.
+                </p>
+
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-start gap-3">
+                    <div className="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-white text-sm">Outgoing Dispatch Registry (ਨਿਕਾਸੀ ਡਾਕ):</span>{' '}
+                      <span className="text-xs text-slate-300">Automated sequential dispatch numbers, Speed Post article barcodes, and recipient acknowledgements.</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div className="h-6 w-6 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center shrink-0 mt-0.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-white text-sm">Inward Diary Registry (ਆਮਦ ਡਾਕ):</span>{' '}
+                      <span className="text-xs text-slate-300">Instant registration of letters received from government departments, CBSE boards, and Sangat with urgency tagging.</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div className="h-6 w-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-white text-sm">Official Letterhead &amp; Raavi Font Editor:</span>{' '}
+                      <span className="text-xs text-slate-300">Draft certified bilingual institutional letters with golden SGPC emblem and tamper-proof verification QR codes.</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Key Metrics Counters */}
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                    <div className="text-xl font-black text-amber-400 font-mono">14,800+</div>
+                    <div className="text-[11px] text-slate-400 uppercase font-semibold">Tracked Dispatches</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                    <div className="text-xl font-black text-emerald-400 font-mono">100%</div>
+                    <div className="text-[11px] text-slate-400 uppercase font-semibold">QR Provenance Trail</div>
+                  </div>
+                </div>
               </div>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white uppercase leading-tight">
-                Official Communication & <span className="text-amber-400">DAK Registry Hub</span>
-              </h2>
-              <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-                Dispatch and receipt are not standalone logs. They represent the official institutional nervous system of SGPC. Our unified Communication Hub guarantees complete provenance for all official letters, executive resolutions, Speed Post consignments, and inter-branch DAK.
-              </p>
 
-              <div className="space-y-3 pt-2">
-                <div className="flex items-start gap-3">
-                  <div className="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-white text-sm">Outgoing Dispatch Registry (ਨਿਕਾਸੀ ਡਾਕ):</span>{' '}
-                    <span className="text-xs text-slate-300">Automated sequential dispatch numbers, Speed Post article barcodes, and recipient acknowledgements.</span>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="h-6 w-6 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-white text-sm">Inward Diary Registry (ਆਮਦ ਡਾਕ):</span>{' '}
-                    <span className="text-xs text-slate-300">Instant registration of letters received from government departments, CBSE boards, and Sangat with urgency tagging.</span>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="h-6 w-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-white text-sm">Official Letterhead & Raavi Font Editor:</span>{' '}
-                    <span className="text-xs text-slate-300">Draft certified bilingual institutional letters with golden SGPC emblem and tamper-proof verification QR codes.</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-4 flex items-center gap-3">
+              {/* Call-To-Action Triggers (High-Contrast, Explicit Styling) */}
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Link href="/dashboard/dispatch">
-                  <Button className="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 text-slate-950 font-bold text-xs uppercase tracking-wider gap-2">
+                  <Button className="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 text-slate-950 font-black text-xs uppercase tracking-wider gap-2 shadow-lg shadow-orange-500/25">
                     Open Outward Dispatch <Send className="w-4 h-4" />
                   </Button>
                 </Link>
                 <Link href="/dashboard/dispatch?dutyStatus=HO_PENDING">
-                  <Button variant="outline" className="h-11 px-6 rounded-xl border-white/20 text-white hover:bg-white/5 text-xs font-bold gap-2">
-                    Head Office Duty Desk <FileCheck2 className="w-4 h-4" />
+                  <Button variant="outline" className="h-11 px-6 rounded-xl border-amber-500/40 bg-slate-900/90 text-amber-300 hover:bg-amber-500/10 hover:text-amber-200 text-xs font-bold gap-2">
+                    Head Office Duty Desk <FileCheck2 className="w-4 h-4 text-amber-400" />
                   </Button>
                 </Link>
               </div>
             </div>
 
-            {/* DAK Visual Live Card */}
-            <div className="w-full lg:max-w-md">
-              <Card className="rounded-3xl border-amber-500/30 bg-slate-900/80 backdrop-blur-xl shadow-2xl overflow-hidden">
-                <CardHeader className="bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-b border-white/10 p-5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="h-3 w-3 rounded-full bg-rose-500" />
-                      <span className="h-3 w-3 rounded-full bg-amber-500" />
-                      <span className="h-3 w-3 rounded-full bg-emerald-500" />
-                      <span className="text-[10px] font-mono text-slate-400 ml-2">SGPC-DAK-CORE-v2.6</span>
-                    </div>
-                    <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]">
-                      LIVE REGISTRY
+            {/* Column 2: Core DAK Operational Pillars (Fills Central Space) */}
+            <div className="lg:col-span-7 xl:col-span-4 flex flex-col justify-between gap-4">
+              
+              {/* Feature Card 1: Speed Post & Postal Consignments */}
+              <div className="p-5 rounded-3xl bg-slate-900/70 border border-amber-500/20 hover:border-amber-400/40 transition-all flex items-start gap-4 shadow-lg group">
+                <div className="h-12 w-12 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Truck className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black text-white uppercase tracking-wide">Postal &amp; Speed Post Barcode</h3>
+                    <Badge className="bg-amber-500/15 text-amber-300 border-amber-400/30 text-[9px] py-0 px-2 font-mono">
+                      SPEED POST
                     </Badge>
                   </div>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4 font-mono text-xs">
-                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
-                    <div className="flex items-center justify-between text-slate-400 text-[11px]">
-                      <span>DISPATCH REF: SGPC/GEN/2026/0482</span>
-                      <span className="text-amber-400 font-bold">SPEED POST: SP9482710IN</span>
-                    </div>
-                    <div className="font-sans font-bold text-white text-sm">
-                      Re: Kar Seva Sanction for Heritage Sarovar Parikrama & Filtration Plant
-                    </div>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                      <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-300">Kar Seva Directorate</Badge>
-                      <span>• Recipient: Manager, Sri Darbar Sahib</span>
-                      <span className="text-emerald-400">• Digitally Sealed</span>
-                    </div>
-                  </div>
+                  <p className="text-xs text-amber-400/90 font-semibold">ਡਾਕ ਤੇ ਬਾਰਕੋਡ ਮਿਲਾਨ ਪ੍ਰਣਾਲੀ</p>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Integrated India Post tracking captures tracking numbers, destination pin codes, and delivery confirmation receipts directly into the audit registry.
+                  </p>
+                </div>
+              </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
-                    <div className="flex items-center justify-between text-slate-400 text-[11px]">
-                      <span>INWARD DIARY: DAK/IN/2026/1190</span>
-                      <span className="text-orange-400 font-bold">CONFIDENTIAL / URGENT</span>
-                    </div>
-                    <div className="font-sans font-bold text-white text-sm">
-                      Annual Sikh Educational Institutions Grant Utilization & Audit Statement
-                    </div>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                      <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-300">Education Trust</Badge>
-                      <span>• Received: Today, 09:30 AM</span>
-                      <span className="text-sky-400">• Scanned PDF Attached</span>
-                    </div>
+              {/* Feature Card 2: Raavi Font Bilingual Institutional Drafting */}
+              <div className="p-5 rounded-3xl bg-slate-900/70 border border-orange-500/20 hover:border-orange-400/40 transition-all flex items-start gap-4 shadow-lg group">
+                <div className="h-12 w-12 rounded-2xl bg-orange-500/15 text-orange-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <FileCheck2 className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black text-white uppercase tracking-wide">Bilingual Raavi Letterhead</h3>
+                    <Badge className="bg-orange-500/15 text-orange-300 border-orange-400/30 text-[9px] py-0 px-2">
+                      GURMUKHI
+                    </Badge>
                   </div>
+                  <p className="text-xs text-orange-400/90 font-semibold">ਰਾਵੀ ਗੁਰਮੁਖੀ ਤੇ ਅੰਗਰੇਜ਼ੀ ਲੈਟਰਹੈੱਡ</p>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Institutional template editor with golden SGPC emblem, header hierarchy, and certified bilingual formatting for resolutions, memos, and notifications.
+                  </p>
+                </div>
+              </div>
 
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between font-sans">
-                    <div className="flex items-center gap-2">
-                      <QrCode className="w-5 h-5 text-amber-400" />
-                      <span className="text-xs text-amber-200 font-semibold">Anti-Counterfeit QR Stamping Active</span>
-                    </div>
-                    <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Verifiable Online</span>
+              {/* Feature Card 3: Inward Diary Priority & Branch Routing */}
+              <div className="p-5 rounded-3xl bg-slate-900/70 border border-sky-500/20 hover:border-sky-400/40 transition-all flex items-start gap-4 shadow-lg group">
+                <div className="h-12 w-12 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Inbox className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black text-white uppercase tracking-wide">Inward Diary &amp; Departmental Routing</h3>
+                    <Badge className="bg-sky-500/15 text-sky-300 border-sky-400/30 text-[9px] py-0 px-2">
+                      INWARD DAK
+                    </Badge>
                   </div>
-                </CardContent>
+                  <p className="text-xs text-sky-400/90 font-semibold">ਆਮਦ ਡਾਕ ਤੇ ਤਰਜੀਹੀ ਨਿਪਟਾਰਾ</p>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Immediate diary number assignment with urgency tagging (*Confidential, Urgent, Routine*), digital attachments, and officer duty routing.
+                  </p>
+                </div>
+              </div>
+
+              {/* Feature Card 4: Cryptographic Anti-Tamper QR Seal */}
+              <div className="p-5 rounded-3xl bg-slate-900/70 border border-emerald-500/20 hover:border-emerald-400/40 transition-all flex items-start gap-4 shadow-lg group">
+                <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <QrCode className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black text-white uppercase tracking-wide">Tamper-Proof QR Stamping</h3>
+                    <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-400/30 text-[9px] py-0 px-2">
+                      VERIFIABLE
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-emerald-400/90 font-semibold">ਡਿਜੀਟਲ ਤਸਦੀਕੀ ਮੋਹਰ</p>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Stamps every outgoing letter with an authenticated verification QR code allowing recipients to confirm authenticity on the public verification portal.
+                  </p>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Column 3: Live DAK Visual Registry Console */}
+            <div className="lg:col-span-12 xl:col-span-4 flex flex-col justify-between">
+              <Card className="rounded-3xl border-amber-500/30 bg-slate-900/85 backdrop-blur-xl shadow-2xl overflow-hidden h-full flex flex-col justify-between">
+                <div>
+                  <CardHeader className="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 border-b border-white/10 p-5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="h-3 w-3 rounded-full bg-rose-500" />
+                        <span className="h-3 w-3 rounded-full bg-amber-500" />
+                        <span className="h-3 w-3 rounded-full bg-emerald-500" />
+                        <span className="text-[10px] font-mono text-slate-300 font-bold ml-2">SGPC-DAK-CORE-v2.6</span>
+                      </div>
+                      <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px] font-mono">
+                        LIVE REGISTRY
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  
+                  <CardContent className="p-5 sm:p-6 space-y-3.5 font-mono text-xs">
+                    
+                    {/* Live Dossier Item 1 */}
+                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-amber-400/40 transition-colors">
+                      <div className="flex items-center justify-between text-slate-400 text-[11px]">
+                        <span className="text-slate-300 font-bold">DISPATCH: SGPC/GEN/2026/0482</span>
+                        <span className="text-amber-400 font-bold">SPEED POST: SP9482710IN</span>
+                      </div>
+                      <div className="font-sans font-bold text-white text-sm leading-snug">
+                        Re: Kar Seva Sanction for Heritage Sarovar Parikrama &amp; Filtration Plant
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 pt-0.5">
+                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-300">Kar Seva Directorate</Badge>
+                        <span>• Recipient: Manager, Sri Darbar Sahib</span>
+                        <span className="text-emerald-400 font-semibold">• Digitally Sealed</span>
+                      </div>
+                    </div>
+
+                    {/* Live Dossier Item 2 */}
+                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-orange-400/40 transition-colors">
+                      <div className="flex items-center justify-between text-slate-400 text-[11px]">
+                        <span className="text-slate-300 font-bold">INWARD: DAK/IN/2026/1190</span>
+                        <span className="text-orange-400 font-bold">CONFIDENTIAL / URGENT</span>
+                      </div>
+                      <div className="font-sans font-bold text-white text-sm leading-snug">
+                        Annual Sikh Educational Institutions Grant Utilization &amp; Audit Statement
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 pt-0.5">
+                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-300">Education Trust</Badge>
+                        <span>• Received: Today, 09:30 AM</span>
+                        <span className="text-sky-400 font-semibold">• Scanned PDF Attached</span>
+                      </div>
+                    </div>
+
+                    {/* Live Dossier Item 3: School Circular */}
+                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 hover:border-emerald-400/40 transition-colors">
+                      <div className="flex items-center justify-between text-slate-400 text-[11px]">
+                        <span className="text-slate-300 font-bold">CIRCULAR: SGPC/EDN/2026/0894</span>
+                        <span className="text-emerald-400 font-bold">ALL 53 INSTITUTIONS</span>
+                      </div>
+                      <div className="font-sans font-bold text-white text-sm leading-snug">
+                        Standard Fee Matrix &amp; Biometric Attendance Directives for Academic Session 2026-27
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 pt-0.5">
+                        <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-300">Directorate of Education</Badge>
+                        <span>• Dispatched: 53 Branches</span>
+                        <span className="text-amber-400 font-semibold">• Certified QR</span>
+                      </div>
+                    </div>
+
+                  </CardContent>
+                </div>
+
+                {/* Anti-Counterfeit Verification Footer */}
+                <div className="p-4 m-5 mt-0 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between font-sans">
+                  <div className="flex items-center gap-2.5">
+                    <QrCode className="w-5 h-5 text-amber-400 shrink-0" />
+                    <div>
+                      <div className="text-xs text-amber-200 font-bold">Anti-Counterfeit QR Stamping Active</div>
+                      <div className="text-[10px] text-slate-400">Public forensic verification across all 53 institutions</div>
+                    </div>
+                  </div>
+                  <Link href="/verify" className="shrink-0">
+                    <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] uppercase hover:bg-amber-400">
+                      Verify
+                    </Badge>
+                  </Link>
+                </div>
+
               </Card>
             </div>
 

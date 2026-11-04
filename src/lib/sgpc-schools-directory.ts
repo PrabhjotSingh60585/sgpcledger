@@ -658,3 +658,4 @@ export const SGPC_SCHOOLS_DIRECTORY: SgpcSchoolDirectoryItem[] = [
 export const SGPC_DISTRICTS = Array.from(
   new Set(SGPC_SCHOOLS_DIRECTORY.map(s => s.district))
 ).sort();
+
