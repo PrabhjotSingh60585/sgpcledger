@@ -17,12 +17,13 @@ import {
   ShieldCheck, 
   Filter,
   CheckCircle2,
+  Lock,
   X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { SGPC_SCHOOLS_DIRECTORY, SGPC_DISTRICTS, SgpcSchoolDirectoryItem } from '@/lib/sgpc-schools-directory';
+import { SGPC_SCHOOLS_DIRECTORY, SGPC_DISTRICTS, isSchoolPortalActive, SgpcSchoolDirectoryItem } from '@/lib/sgpc-schools-directory';
 
 export function SchoolsDirectorySection() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -41,7 +42,7 @@ export function SchoolsDirectorySection() {
         school.principal.toLowerCase().includes(query) ||
         school.email.toLowerCase().includes(query) ||
         school.mobile.toLowerCase().includes(query) ||
-        school.branchId.toLowerCase().includes(query);
+        (school.branchId && school.branchId.toLowerCase().includes(query));
 
       const matchesDistrict = 
         selectedDistrict === 'ALL' || 
@@ -67,7 +68,7 @@ export function SchoolsDirectorySection() {
             Our Educational <span className="text-amber-700">Institutions Directory</span>
           </h2>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Click any school to open its direct <span className="text-amber-700 font-bold">Admission Enquiry</span> or access the <span className="text-sky-700 font-bold">Online Fee Payment Portal</span>.
+            Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
           </p>
         </div>
 
@@ -177,8 +178,13 @@ export function SchoolsDirectorySection() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 gap-5">
             {visibleSchools.map((school) => {
-              const enquiryUrl = `/school-enquiry?school=${encodeURIComponent(school.name)}&branchId=${school.branchId}`;
-              const feePortalUrl = `/pay?branchId=${school.branchId}&school=${encodeURIComponent(school.name)}`;
+              const hasActivePortal = isSchoolPortalActive(school);
+              const enquiryUrl = school.branchId 
+                ? `/school-enquiry?school=${encodeURIComponent(school.name)}&branchId=${school.branchId}`
+                : `/school-enquiry?school=${encodeURIComponent(school.name)}`;
+              const feePortalUrl = school.branchId 
+                ? `/pay?branchId=${school.branchId}&school=${encodeURIComponent(school.name)}`
+                : null;
 
               return (
                 <div
@@ -188,8 +194,12 @@ export function SchoolsDirectorySection() {
                   {/* Top Bar: Badge & District */}
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      <Badge className="bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold py-0.5 px-2 truncate max-w-[170px]">
-                        {school.badge || 'SGPC Institution'}
+                      <Badge className={`text-[10px] font-bold py-0.5 px-2 truncate max-w-[170px] ${
+                        hasActivePortal 
+                          ? 'bg-emerald-50 border border-emerald-300 text-emerald-800' 
+                          : 'bg-amber-50 border border-amber-200 text-amber-800'
+                      }`}>
+                        {hasActivePortal ? 'Live Fee Portal' : (school.badge || 'SGPC Institution')}
                       </Badge>
                       <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shrink-0">
                         {school.district}
@@ -254,9 +264,18 @@ export function SchoolsDirectorySection() {
                         </div>
                       )}
 
-                      {/* Branch ID */}
-                      <div className="text-[10px] text-slate-400 font-mono pt-1">
-                        Ref: <span className="text-slate-600 font-semibold">{school.branchId}</span>
+                      {/* Branch Setup Status */}
+                      <div className="text-[10px] font-mono pt-1">
+                        {hasActivePortal ? (
+                          <span className="text-emerald-700 font-bold flex items-center gap-1">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            Branch ID: {school.branchId}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">
+                            Branch ID: <span className="italic">Pending Setup</span>
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -272,15 +291,26 @@ export function SchoolsDirectorySection() {
                       </Button>
                     </Link>
 
-                    <Link href={feePortalUrl} className="w-full">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full border-sky-300 bg-sky-50/50 text-sky-800 hover:bg-sky-100 hover:border-sky-400 text-xs h-8 gap-1.5 font-semibold transition-colors"
+                    {/* Fee Payment Portal Button: ONLY available if branch has active registered ID */}
+                    {hasActivePortal && feePortalUrl ? (
+                      <Link href={feePortalUrl} className="w-full">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 hover:border-emerald-400 text-xs h-8 gap-1.5 font-bold transition-colors"
+                        >
+                          <CreditCard className="h-3.5 w-3.5 text-emerald-600" /> Fee Payment Portal
+                        </Button>
+                      </Link>
+                    ) : (
+                      <div 
+                        className="w-full text-center py-2 px-3 text-[11px] font-medium text-slate-400 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed select-none"
+                        title="Fee payment portal will be activated when this institution is assigned its branch ID by the Directorate"
                       >
-                        <CreditCard className="h-3.5 w-3.5 text-sky-600" /> Fee Payment Portal
-                      </Button>
-                    </Link>
+                        <Lock className="h-3 w-3 text-slate-400" />
+                        <span>Fee Portal Pending Branch ID</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -307,9 +337,9 @@ export function SchoolsDirectorySection() {
               <ShieldCheck className="h-7 w-7" />
             </div>
             <div>
-              <h4 className="text-base font-bold text-slate-900">Central Directorate Oversight</h4>
+              <h4 className="text-base font-bold text-slate-900">Branch Portal Onboarding Architecture</h4>
               <p className="text-xs text-slate-600 mt-1 max-w-xl leading-relaxed">
-                All 53 institutions follow the standardized SGPC curriculum, double-entry financial audit norms, and automated digital fee settlement ledgers.
+                Each SGPC school operates an isolated ledger and double-entry fee collection desk under its dedicated branch ID. Institutions without a registered branch ID accept admission enquiries while their branch portal is initialized.
               </p>
             </div>
           </div>

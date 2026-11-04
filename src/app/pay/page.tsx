@@ -17,6 +17,8 @@ import {
   Sparkles, 
   Loader2,
   FileText,
+  Lock,
+  AlertTriangle,
   HelpCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -24,7 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { SGPC_SCHOOLS_DIRECTORY } from '@/lib/sgpc-schools-directory';
+import { SGPC_SCHOOLS_DIRECTORY, isSchoolPortalActive } from '@/lib/sgpc-schools-directory';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,8 +52,14 @@ function FeePortalLookupContent() {
     return null;
   }, [selectedBranchId, initialSchoolName]);
 
+  const hasPortal = isSchoolPortalActive(selectedSchool);
+
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
+    if (selectedSchool && !hasPortal) {
+      setError('Fee portal features are not available for this school because it does not have an active registered branch ID.');
+      return;
+    }
     const cleanId = studentIdInput.trim();
     if (!cleanId) {
       setError('Please enter your Student Roll Number, Admission No, or Student ID.');
@@ -69,12 +77,12 @@ function FeePortalLookupContent() {
       {/* Top Header */}
       <header className="border-b border-amber-500/20 bg-slate-900/90 backdrop-blur-md sticky top-0 z-50 px-4 py-3 sm:px-8">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2 text-sm text-amber-300 hover:text-amber-200 transition-colors">
-            <ArrowLeft className="h-4 w-4" /> Back to SGPC Portal
+          <Link href="/#schools-directory" className="inline-flex items-center gap-2 text-sm text-amber-300 hover:text-amber-200 transition-colors">
+            <ArrowLeft className="h-4 w-4" /> Back to Schools Directory
           </Link>
           <div className="flex items-center gap-2">
             <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 text-[10px] uppercase font-bold tracking-wider">
-              SGPC Fee Recovery &amp; Payment Desk
+              SGPC Branch Portal Gateway Desk
             </Badge>
           </div>
         </div>
@@ -86,41 +94,81 @@ function FeePortalLookupContent() {
         {/* Hero Title */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full text-xs font-semibold">
-            <QrCode className="h-3.5 w-3.5" /> Zero-Fee Instant Digital Fee Settlement
+            <QrCode className="h-3.5 w-3.5" /> Branch-Authenticated Digital Fee Settlement
           </div>
           <h1 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
             Online <span className="text-amber-400">Fee Payment</span> Portal
           </h1>
           <p className="text-slate-300 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-            Directly pay tuition, transport, and term fees for all SGPC institutions via official UPI QR or instant digital gateway with automated receipt generation.
+            Each SGPC school operates its unique portal setup linked to its branch ID. Online fee features are active for schools with a registered branch ledger.
           </p>
         </div>
 
-        {/* Selected School Banner if passed */}
+        {/* Selected School Banner */}
         {selectedSchool && (
-          <div className="bg-gradient-to-r from-amber-950/40 via-slate-900 to-amber-950/30 border border-amber-500/30 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className={`border rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+            hasPortal 
+              ? 'bg-gradient-to-r from-emerald-950/40 via-slate-900 to-emerald-950/20 border-emerald-500/30' 
+              : 'bg-gradient-to-r from-amber-950/40 via-slate-900 to-amber-950/20 border-amber-500/30'
+          }`}>
             <div className="flex items-start gap-4">
-              <div className="h-12 w-12 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-300">
+              <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 border ${
+                hasPortal 
+                  ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300' 
+                  : 'bg-amber-500/20 border-amber-500/30 text-amber-300'
+              }`}>
                 <Building2 className="h-6 w-6" />
               </div>
               <div>
-                <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/30 text-[10px] font-bold uppercase mb-1">
-                  Selected Institution
-                </Badge>
+                <div className="flex items-center gap-2 mb-1">
+                  <Badge className={`text-[10px] font-bold uppercase ${
+                    hasPortal 
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' 
+                      : 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                  }`}>
+                    {hasPortal ? 'Active Branch Portal' : 'Portal Setup Pending'}
+                  </Badge>
+                  {selectedSchool.branchId && (
+                    <span className="text-[10px] font-mono text-emerald-400">
+                      ID: {selectedSchool.branchId}
+                    </span>
+                  )}
+                </div>
                 <h2 className="text-base sm:text-lg font-bold text-white">{selectedSchool.name}</h2>
                 <p className="text-xs text-slate-300">{selectedSchool.address}</p>
-                <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-amber-200/80">
+                <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-slate-400">
                   <span>Principal: {selectedSchool.principal}</span>
                   {selectedSchool.mobile && <span>• Tel: {selectedSchool.mobile}</span>}
                 </div>
               </div>
             </div>
+
             <Link 
-              href={`/school-enquiry?school=${encodeURIComponent(selectedSchool.name)}&branchId=${selectedSchool.branchId}`}
+              href={`/school-enquiry?school=${encodeURIComponent(selectedSchool.name)}${selectedSchool.branchId ? `&branchId=${selectedSchool.branchId}` : ''}`}
               className="text-xs font-semibold text-sky-400 hover:text-sky-300 underline underline-offset-4 shrink-0"
             >
-              Need New Admission Enquiry? &rarr;
+              Admission Enquiry Desk &rarr;
             </Link>
+          </div>
+        )}
+
+        {/* Warning if school has no branch ID setup */}
+        {selectedSchool && !hasPortal && (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-950/40 p-5 space-y-3">
+            <div className="flex items-center gap-2 text-amber-300 font-bold text-sm">
+              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />
+              <span>Fee Portal Feature Not Yet Active For This Branch</span>
+            </div>
+            <p className="text-xs text-amber-200/90 leading-relaxed">
+              <strong>{selectedSchool.name}</strong> has not yet been assigned an active branch ID in the central SGPC ledger. Digital fee portal features will be activated once the branch onboarding is completed by the Directorate of Education.
+            </p>
+            <div className="pt-1">
+              <Link href={`/school-enquiry?school=${encodeURIComponent(selectedSchool.name)}`}>
+                <Button size="sm" className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs gap-1.5">
+                  <GraduationCap className="h-4 w-4" /> Submit Admission Enquiry Instead
+                </Button>
+              </Link>
+            </div>
           </div>
         )}
 
@@ -147,12 +195,21 @@ function FeePortalLookupContent() {
                   onChange={(e) => setSelectedBranchId(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-amber-400 transition-colors"
                 >
-                  <option value="">-- Choose from 53 SGPC Institutions --</option>
-                  {SGPC_SCHOOLS_DIRECTORY.map((s) => (
-                    <option key={s.id} value={s.branchId}>
-                      {s.name} ({s.district})
-                    </option>
-                  ))}
+                  <option value="">-- Choose Institution --</option>
+                  <optgroup label="Active Branch Portals (Live Fee Collection)">
+                    {SGPC_SCHOOLS_DIRECTORY.filter(s => isSchoolPortalActive(s)).map((s) => (
+                      <option key={s.id} value={s.branchId}>
+                        ✓ {s.name} ({s.district}) - Live Portal
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Institutions with Branch Onboarding Pending">
+                    {SGPC_SCHOOLS_DIRECTORY.filter(s => !isSchoolPortalActive(s)).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        • {s.name} ({s.district}) - [Portal Pending]
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
 
@@ -169,10 +226,11 @@ function FeePortalLookupContent() {
                 <div className="relative">
                   <Input
                     required
+                    disabled={selectedSchool !== null && !hasPortal}
                     value={studentIdInput}
                     onChange={(e) => setStudentIdInput(e.target.value)}
-                    placeholder="Enter Student ID, Roll No, or Admission No"
-                    className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-500 h-12 text-base px-4 pr-12 focus-visible:ring-amber-500"
+                    placeholder={selectedSchool && !hasPortal ? "Portal inactive for this branch" : "Enter Student ID, Roll No, or Admission No"}
+                    className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-500 h-12 text-base px-4 pr-12 focus-visible:ring-amber-500 disabled:opacity-50"
                   />
                   <div className="absolute right-3 top-3 text-slate-500">
                     <GraduationCap className="h-6 w-6" />
@@ -189,8 +247,8 @@ function FeePortalLookupContent() {
               <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
                 <Button 
                   type="submit" 
-                  disabled={loading}
-                  className="w-full sm:w-auto flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black h-12 text-sm uppercase tracking-wider gap-2 shadow-lg shadow-amber-500/20"
+                  disabled={loading || (selectedSchool !== null && !hasPortal)}
+                  className="w-full sm:w-auto flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black h-12 text-sm uppercase tracking-wider gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-40"
                 >
                   {loading ? (
                     <>
@@ -205,7 +263,7 @@ function FeePortalLookupContent() {
 
                 {selectedSchool && (
                   <Link
-                    href={`/school-enquiry?school=${encodeURIComponent(selectedSchool.name)}&branchId=${selectedSchool.branchId}`}
+                    href={`/school-enquiry?school=${encodeURIComponent(selectedSchool.name)}${selectedSchool.branchId ? `&branchId=${selectedSchool.branchId}` : ''}`}
                     className="w-full sm:w-auto"
                   >
                     <Button 
@@ -213,7 +271,7 @@ function FeePortalLookupContent() {
                       variant="outline" 
                       className="w-full sm:w-auto border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white h-12 text-xs font-semibold"
                     >
-                      New Admission Enquiry
+                      Admission Enquiry
                     </Button>
                   </Link>
                 )}
@@ -224,12 +282,13 @@ function FeePortalLookupContent() {
             <div className="mt-8 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
               <div className="flex items-center gap-2">
                 <HelpCircle className="h-4 w-4 text-amber-400 shrink-0" />
-                <span>Example test admission voucher:</span>
+                <span>Active branch portal demo:</span>
                 <button
                   type="button"
                   onClick={() => {
                     setStudentIdInput('BAKS1772713745641');
                     setSelectedBranchId('baba_ajapal_singh');
+                    setError('');
                   }}
                   className="text-amber-300 hover:underline font-mono bg-slate-800 px-2 py-0.5 rounded"
                 >
@@ -286,4 +345,3 @@ export default function FeePortalLookupPage() {
     </Suspense>
   );
 }
-

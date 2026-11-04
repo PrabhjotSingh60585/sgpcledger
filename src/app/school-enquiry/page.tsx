@@ -16,6 +16,7 @@ import {
   MapPin,
   User,
   Mail,
+  Lock,
   ExternalLink
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { SGPC_SCHOOLS_DIRECTORY } from '@/lib/sgpc-schools-directory';
+import { SGPC_SCHOOLS_DIRECTORY, isSchoolPortalActive } from '@/lib/sgpc-schools-directory';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,6 +64,8 @@ function SchoolEnquiryForm() {
     return null;
   }, [form.branchId, form.schoolName]);
 
+  const hasPortal = isSchoolPortalActive(matchedSchool);
+
   const update = (key: string, value: string | boolean) => setForm(prev => ({ ...prev, [key]: value }));
 
   const onSelectSchool = (schoolName: string) => {
@@ -70,7 +73,7 @@ function SchoolEnquiryForm() {
     setForm(prev => ({
       ...prev,
       schoolName: schoolName,
-      branchId: found ? found.branchId : prev.branchId,
+      branchId: (found && found.branchId) ? found.branchId : '',
     }));
   };
 
@@ -103,9 +106,15 @@ function SchoolEnquiryForm() {
           <Link href="/#schools-directory" className="inline-flex items-center gap-2 text-sm text-amber-300 hover:text-amber-200">
             <ArrowLeft className="h-4 w-4" /> Back to Schools Directory
           </Link>
-          <Link href={`/pay?branchId=${form.branchId}&school=${encodeURIComponent(form.schoolName)}`} className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold">
-            <CreditCard className="h-3.5 w-3.5" /> Fee Payment Portal &rarr;
-          </Link>
+          {hasPortal ? (
+            <Link href={`/pay?branchId=${matchedSchool?.branchId}&school=${encodeURIComponent(form.schoolName)}`} className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold">
+              <CreditCard className="h-3.5 w-3.5" /> Fee Payment Portal &rarr;
+            </Link>
+          ) : (
+            <span className="text-xs text-slate-500 flex items-center gap-1">
+              <Lock className="h-3 w-3" /> Fee Portal Pending Branch Setup
+            </span>
+          )}
         </div>
 
         {/* Hero Banner */}
@@ -144,14 +153,23 @@ function SchoolEnquiryForm() {
                 </div>
               </div>
             </div>
-            <Link 
-              href={`/pay?branchId=${matchedSchool.branchId}&school=${encodeURIComponent(matchedSchool.name)}`}
-              className="shrink-0"
-            >
-              <Button size="sm" variant="outline" className="border-sky-500/30 text-sky-300 hover:bg-sky-500/10 text-xs gap-1.5 h-8">
-                <CreditCard className="h-3.5 w-3.5" /> Pay School Fees
-              </Button>
-            </Link>
+
+            {/* Fee portal button ONLY if branch has an active registered ID */}
+            {hasPortal ? (
+              <Link 
+                href={`/pay?branchId=${matchedSchool.branchId}&school=${encodeURIComponent(matchedSchool.name)}`}
+                className="shrink-0"
+              >
+                <Button size="sm" variant="outline" className="border-sky-500/30 text-sky-300 hover:bg-sky-500/10 text-xs gap-1.5 h-8">
+                  <CreditCard className="h-3.5 w-3.5" /> Pay School Fees
+                </Button>
+              </Link>
+            ) : (
+              <div className="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-slate-400 flex items-center gap-1.5">
+                <Lock className="h-3 w-3 text-slate-400" />
+                <span>Portal Pending Branch ID</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -166,11 +184,17 @@ function SchoolEnquiryForm() {
 
               {/* Action buttons following submission */}
               <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Link href={`/pay?branchId=${form.branchId}&school=${encodeURIComponent(form.schoolName)}`}>
-                  <Button className="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider h-11 gap-2 shadow-lg shadow-amber-500/20">
-                    <CreditCard className="h-4 w-4" /> Register &amp; Pay Fees via Portal
-                  </Button>
-                </Link>
+                {hasPortal ? (
+                  <Link href={`/pay?branchId=${matchedSchool?.branchId}&school=${encodeURIComponent(form.schoolName)}`}>
+                    <Button className="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider h-11 gap-2 shadow-lg shadow-amber-500/20">
+                      <CreditCard className="h-4 w-4" /> Register &amp; Pay Fees via Portal
+                    </Button>
+                  </Link>
+                ) : (
+                  <div className="text-xs text-slate-400 italic">
+                    Fee portal features will become available once this branch receives its registered portal ID.
+                  </div>
+                )}
 
                 <Button 
                   onClick={() => {
@@ -273,7 +297,7 @@ function SchoolEnquiryForm() {
                     <option value="">-- Select from 53 SGPC Institutions --</option>
                     {SGPC_SCHOOLS_DIRECTORY.map((s) => (
                       <option key={s.id} value={s.name}>
-                        {s.name} ({s.district})
+                        {s.name} ({s.district}){s.hasActiveFeePortal ? ' [Portal Active]' : ''}
                       </option>
                     ))}
                   </select>
@@ -370,14 +394,20 @@ function SchoolEnquiryForm() {
                     )}
                   </Button>
                   
-                  {/* Secondary Option for Fee Payment */}
-                  <Link 
-                    href={`/pay?branchId=${form.branchId}&school=${encodeURIComponent(form.schoolName)}`}
-                    className="flex items-center gap-1.5 text-xs text-slate-600 hover:text-amber-600 font-medium"
-                  >
-                    <CreditCard className="h-4 w-4 text-amber-500" />
-                    <span>Existing student? <strong>Proceed to Fee Portal &rarr;</strong></span>
-                  </Link>
+                  {/* Secondary Option for Fee Payment: only if branch portal is active */}
+                  {hasPortal ? (
+                    <Link 
+                      href={`/pay?branchId=${matchedSchool?.branchId}&school=${encodeURIComponent(form.schoolName)}`}
+                      className="flex items-center gap-1.5 text-xs text-slate-600 hover:text-amber-600 font-medium"
+                    >
+                      <CreditCard className="h-4 w-4 text-amber-500" />
+                      <span>Existing student? <strong>Proceed to Fee Portal &rarr;</strong></span>
+                    </Link>
+                  ) : (
+                    <span className="text-xs text-slate-400 italic">
+                      Portal setup pending branch ID
+                    </span>
+                  )}
                 </div>
               </form>
             </CardContent>
