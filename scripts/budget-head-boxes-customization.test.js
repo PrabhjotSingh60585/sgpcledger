@@ -216,3 +216,4 @@ test('8. Safety Guard: Prevents hiding all identifying names/code', () => {
     manager.hideBox('punjabiName');
   }, /At least one identifier must remain visible/);
 });
+

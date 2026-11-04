@@ -29,18 +29,35 @@ import StoreLedgerTab from '../store/store-ledger-tab';
 import UpdateStoreStockTab from '../store/update-store-stock-tab';
 
 import { FixedAssetsTab } from './fixed-assets-tab';
+import { PendingInventoryTab } from './pending-inventory-tab';
+import { Badge } from '@/components/ui/badge';
+import { Clock } from 'lucide-react';
 
 export function InventoryClient() {
-  const { stockItems, storeItems, stores, fixedAssets } = useData();
+  const { stockItems, storeItems, stores, fixedAssets, purchaseOrders, currentBranchId, isSuperAdmin, isExecutive, isHeadOffice } = useData();
+  const [activeTab, setActiveTab] = React.useState('pending');
   
   const stats = React.useMemo(() => {
     const allStock = stockItems || [];
     const allStore = storeItems || [];
     const allAssets = fixedAssets || [];
+    const allPOs = purchaseOrders || [];
     
-    const lowStock = [...allStock, ...allStore].filter(i => i.quantity <= i.reorderLevel).length;
+    const lowStock = [...allStock, ...allStore].filter(i => i.quantity <= (i.reorderLevel || 0)).length;
     const totalVolume = [...allStock, ...allStore].reduce((sum, i) => sum + i.quantity, 0);
     const totalAssetValuation = allAssets.reduce((sum, a) => sum + a.purchaseCost, 0);
+
+    const pendingGRN = allPOs.filter(po => {
+        if (!isSuperAdmin && !isExecutive && !isHeadOffice && currentBranchId && po.branchId !== currentBranchId) {
+            return false;
+        }
+        const isApprovedOrActive = ['Approved', 'With Store', 'Approved by Branch', 'Pending Final Branch Verification'].includes(po.status);
+        const hasNoGRN = !po.storeDetails?.grnNumber || !po.storeDetails?.receivedAt;
+        return isApprovedOrActive && hasNoGRN;
+    }).length;
+
+    const pendingRepairs = allAssets.filter(a => a.status === 'Under Maintenance').length;
+    const totalPending = pendingGRN + lowStock + pendingRepairs;
 
     return {
         totalSKUs: allStock.length + allStore.length,
@@ -48,9 +65,12 @@ export function InventoryClient() {
         totalAssetValuation,
         lowStock,
         totalVolume,
-        totalStores: stores?.length || 0
+        totalStores: stores?.length || 0,
+        pendingGRN,
+        pendingRepairs,
+        totalPending
     };
-  }, [stockItems, storeItems, stores, fixedAssets]);
+  }, [stockItems, storeItems, stores, fixedAssets, purchaseOrders, currentBranchId, isSuperAdmin, isExecutive, isHeadOffice]);
 
   return (
     <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100">
@@ -69,7 +89,28 @@ export function InventoryClient() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <Card 
+            onClick={() => setActiveTab('pending')}
+            className={cn(
+                "rounded-[2.5rem] border-none shadow-xl transition-all duration-300 overflow-hidden relative group cursor-pointer",
+                stats.totalPending > 0 ? "bg-rose-900 text-white" : "bg-slate-800 text-white"
+            )}
+        >
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform"><Clock className="h-12 w-12" /></div>
+            <CardHeader className="pb-2">
+                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-rose-300 flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-rose-400 animate-pulse" />
+                    Pending Operations Desk
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="text-3xl font-black tracking-tighter">{stats.totalPending} Pending</div>
+                <p className="text-[10px] font-bold text-white/60 mt-1 uppercase">
+                    {stats.pendingGRN} GRN • {stats.lowStock} Reorder • {stats.pendingRepairs} Repairs
+                </p>
+            </CardContent>
+        </Card>
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden relative group">
             <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform"><Building2 className="h-12 w-12" /></div>
             <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">Fixed Asset Registry</CardTitle></CardHeader>
@@ -93,9 +134,22 @@ export function InventoryClient() {
         </Card>
       </div>
 
-      <Tabs defaultValue="fixed-assets" className="w-full space-y-8">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-8">
         <div className="flex justify-center border-b pb-2">
             <TabsList className="bg-muted/40 p-1.5 rounded-2xl h-12 gap-2 border">
+                <TabsTrigger 
+                  value="pending" 
+                  className="rounded-xl px-5 h-9 font-black uppercase text-xs tracking-wider data-[state=active]:bg-rose-600 data-[state=active]:text-white transition-all flex items-center gap-2 shadow-sm relative"
+                >
+                    <Clock className="h-4 w-4" />
+                    Pending Desk (ਪੈਂਡਿੰਗ ਕਾਰਵਾਈਆਂ)
+                    {stats.totalPending > 0 && (
+                        <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-rose-600">
+                            {stats.totalPending}
+                        </span>
+                    )}
+                </TabsTrigger>
+
                 <TabsTrigger 
                   value="fixed-assets" 
                   className="rounded-xl px-5 h-9 font-black uppercase text-xs tracking-wider data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 transition-all flex items-center gap-2 shadow-sm"
@@ -121,6 +175,11 @@ export function InventoryClient() {
                 </TabsTrigger>
             </TabsList>
         </div>
+
+        {/* 0. PENDING ACTIONS & OPERATIONS LAUNCHPAD */}
+        <TabsContent value="pending" className="m-0 focus-visible:ring-0">
+            <PendingInventoryTab onNavigateTab={(tab) => setActiveTab(tab)} />
+        </TabsContent>
 
         {/* 1. FIXED ASSET & DEPRECIATION TAB */}
         <TabsContent value="fixed-assets" className="m-0 focus-visible:ring-0">
