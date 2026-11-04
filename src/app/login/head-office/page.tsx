@@ -365,28 +365,6 @@ export default function HeadOfficeLoginPage() {
 
             {/* Form */}
             <form onSubmit={handleLogin} className="space-y-4">
-              {/* Quick Demo Credentials Pill */}
-              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-3">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <p className="text-[11px] font-bold text-emerald-300 truncate">Head Office Secretariat Demo Account</p>
-                  </div>
-                  <p className="text-[10px] text-emerald-200/70 font-mono truncate">headoffice@sgpc.org · Music@65117</p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setEmail('headoffice@sgpc.org');
-                    setPassword('Music@65117');
-                  }}
-                  className="h-7 px-2.5 text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-500/30 rounded-xl shrink-0"
-                >
-                  Quick Fill
-                </Button>
-              </div>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/80">
                   Username or Head Office Email
