@@ -190,114 +190,106 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Global Navigation Bar */}
+      {/* Global Navigation Bar (Clean, Responsive & High-Contrast) */}
       <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-white/95 dark:bg-[#00171f]/95 border-b border-slate-200/90 dark:border-white/10 shadow-sm text-slate-900 dark:text-slate-100">
-        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 h-20 flex items-center justify-between gap-4">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 h-20 flex items-center justify-between gap-3">
           
-          {/* Brand Logo with Protected Size and Glow */}
+          {/* Brand Logo */}
           <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
             <Logo size="md" subtitleText="SINCE 2025" />
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden xl:flex items-center gap-3 2xl:gap-5 text-[11px] 2xl:text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200 shrink">
-            <a href="#overview" className="hover:text-amber-700 transition-colors whitespace-nowrap">Overview</a>
+          {/* Streamlined Desktop Navigation Links (Fits cleanly without pushing action triggers) */}
+          <nav className="hidden xl:flex items-center gap-2.5 2xl:gap-4 text-[11px] 2xl:text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 shrink min-w-0">
+            <a href="#overview" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Overview</a>
             
-            {/* New Central Accounting Engine Navigation Anchor */}
-            <a href="#accounting-engine" className="hover:text-amber-900 transition-colors flex items-center gap-1.5 whitespace-nowrap text-amber-800 font-extrabold">
-              <Cpu className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-              <span>Accounting Engine</span>
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-400 text-amber-900 bg-amber-100 font-bold">ਕੇਂਦਰੀ ਲੇਖਾ</Badge>
+            <a href="#accounting-engine" className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap text-amber-800 dark:text-amber-400 font-black px-1.5 py-1">
+              <Cpu className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
+              <span>Accounting</span>
             </a>
 
-            <a href="#communication-hub" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap">
-              <span>DAK & Communication</span>
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-orange-300 text-orange-900 bg-orange-100 font-bold">ਡਾਕ ਹੱਬ</Badge>
+            <a href="#communication-hub" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors flex items-center gap-1 whitespace-nowrap px-1.5 py-1">
+              <Send className="w-3 h-3 text-orange-500" />
+              <span>DAK Hub</span>
             </a>
             
-            <a href="#budget-norms" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap">
+            <a href="#budget-norms" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors flex items-center gap-1 whitespace-nowrap px-1.5 py-1">
               <span>SGPC Norms</span>
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-blue-300 text-blue-900 bg-blue-100 font-bold">46 Heads</Badge>
             </a>
             
-            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Suite</a>
-            <a href="#academic" className="hover:text-amber-400 transition-colors whitespace-nowrap">Academic Suite</a>
-            <a href="#schools-directory" className="hover:text-amber-900 transition-colors flex items-center gap-1.5 whitespace-nowrap text-amber-800 font-extrabold">
+            <a href="#modules" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">ERP Suite</a>
+            <a href="#academic" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Academic</a>
+            
+            <a href="#schools-directory" className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap text-amber-800 dark:text-amber-400 font-black px-1.5 py-1">
               <Building2 className="w-3.5 h-3.5 text-amber-600" />
-              <span>Schools Directory</span>
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-300 text-amber-900 bg-amber-100 font-bold">53 ਸੰਸਥਾਵਾਂ</Badge>
+              <span>Schools (53)</span>
             </a>
-            <a href="#portals" className="hover:text-amber-400 transition-colors whitespace-nowrap">Clearance Portals</a>
-            
-            <Link href="/pay" className="hover:text-sky-300 transition-colors flex items-center gap-1 text-sky-400 whitespace-nowrap">
-              <CreditCard className="w-3.5 h-3.5 text-sky-400" />
-              <span>Fee Portal</span>
-            </Link>
-            
-            <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300 whitespace-nowrap">
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-              <span>Verify Voucher</span>
-            </Link>
+
+            <a href="#portals" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Portals</a>
           </nav>
 
-          {/* Right Action Trigger */}
-          <div className="hidden sm:flex items-center gap-2 shrink-0">
+          {/* Right Action Trigger (Always visible and priority-rendered) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 z-10">
             {/* Light / Dark Mode Toggle */}
             <button
               onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-              className="h-9 px-3 rounded-xl border border-slate-300 dark:border-white/20 bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-amber-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-black flex items-center gap-1.5 transition-all shadow-sm"
+              className="h-9 px-2.5 sm:px-3 rounded-xl border border-slate-300 dark:border-white/20 bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-amber-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-black flex items-center gap-1.5 transition-all shadow-sm"
               title={mounted && resolvedTheme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
               aria-label="Toggle Theme"
             >
               {mounted && resolvedTheme === 'dark' ? (
                 <>
                   <Sun className="w-4 h-4 text-amber-400" />
-                  <span className="font-extrabold text-[11px]">Light</span>
+                  <span className="font-black text-[11px] hidden md:inline">Light</span>
                 </>
               ) : (
                 <>
-                  <Moon className="w-4 h-4 text-slate-700" />
-                  <span className="font-extrabold text-[11px]">Dark</span>
+                  <Moon className="w-4 h-4 text-slate-700 dark:text-amber-400" />
+                  <span className="font-black text-[11px] hidden md:inline">Dark</span>
                 </>
               )}
             </button>
 
-            <a href="#schools-directory">
-              <Button size="sm" className="h-9 rounded-xl border border-sky-600/40 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-black gap-1.5">
+            <a href="#schools-directory" className="hidden lg:inline-flex">
+              <Button size="sm" className="h-9 rounded-xl border border-sky-600/40 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-black gap-1.5 px-3">
                 <Building2 className="w-3.5 h-3.5" /> Schools
               </Button>
             </a>
-            <Link href="/pay">
-              <Button size="sm" className="h-9 rounded-xl border border-amber-600/40 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-black gap-1.5">
+
+            <Link href="/pay" className="hidden sm:inline-flex">
+              <Button size="sm" className="h-9 rounded-xl border border-amber-600/40 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-black gap-1.5 px-3">
                 <CreditCard className="w-3.5 h-3.5" /> Fees
               </Button>
             </Link>
-            <Link href="/school-enquiry">
-              <Button size="sm" className="h-9 rounded-xl border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-black gap-1.5">
+
+            <Link href="/school-enquiry" className="hidden sm:inline-flex">
+              <Button size="sm" className="h-9 rounded-xl border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-black gap-1.5 px-3">
                 <GraduationCap className="w-3.5 h-3.5" /> Enquiry
               </Button>
             </Link>
-            <Link href="/verify">
-              <Button size="sm" className="h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-black gap-1.5">
+
+            <Link href="/verify" className="hidden 2xl:inline-flex">
+              <Button size="sm" className="h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-black gap-1.5 px-3">
                 <QrCode className="w-3.5 h-3.5" /> Verify
               </Button>
             </Link>
+
             <Link href={user ? '/dashboard' : '/login'}>
-              <Button size="sm" className="h-9 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-xs gap-1.5 shadow-[0_0_20px_rgba(245,158,11,0.35)]">
+              <Button size="sm" className="h-9 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-xs gap-1.5 px-3 sm:px-4 shadow-md shadow-amber-500/20">
                 {user ? 'Dashboard' : 'Sign In'}
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </Link>
-          </div>
 
-          {/* Mobile/Compact Menu Button */}
-          <button 
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="xl:hidden p-2 rounded-xl text-slate-800 dark:text-slate-300 font-bold hover:text-white hover:bg-white/5 border border-white/10"
-            aria-label="Toggle menu"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+            {/* Mobile/Compact Menu Button */}
+            <button 
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="xl:hidden p-2 rounded-xl text-slate-800 dark:text-slate-200 font-black hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 ml-1"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Dropdown Menu */}
