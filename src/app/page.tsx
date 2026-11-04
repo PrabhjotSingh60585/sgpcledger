@@ -350,13 +350,13 @@ export default function HomePage() {
         <div className="sgpc-tagline-track py-2">
           <div className="sgpc-tagline-group">
             <span className="sgpc-tagline-text font-bold">
-              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
+              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਪਾਰਦਰਸ਼ੀ ਲੇਖਾ • ਸੱਚਾ ਹਿਸਾਬ • ਨਿਰਪੱਖ ਪੜਤਾਲ
             </span>
             <span className="sgpc-tagline-separator text-amber-700 font-bold" aria-hidden="true">✦</span>
           </div>
           <div className="sgpc-tagline-group" aria-hidden="true">
             <span className="sgpc-tagline-text font-bold">
-              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
+              ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ • ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ — Accountable for Every Rupee, Every Student’s Future • ਪਾਰਦਰਸ਼ੀ ਲੇਖਾ • ਸੱਚਾ ਹਿਸਾਬ • ਨਿਰਪੱਖ ਪੜਤਾਲ
             </span>
             <span className="sgpc-tagline-separator text-amber-400">✦</span>
           </div>
@@ -407,11 +407,11 @@ export default function HomePage() {
             <span>UNIVERSAL DIRECTIVE:</span>
           </div>
           <div className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white tracking-wide">
-            ਇਕ ਰਕਮ • ਇਕ ਵਿੱਤੀ ਘਟਨਾ • ਇਕ ਅਧਿਕਾਰਤ ਇੰਦਰਾਜ਼
+            ਪਾਰਦਰਸ਼ੀ ਲੇਖਾ • ਸੱਚਾ ਹਿਸਾਬ • ਨਿਰਪੱਖ ਪੜਤਾਲ
           </div>
           <span className="hidden sm:inline text-amber-400/60">•</span>
           <div className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">
-            One Amount • One Accounting Event • One Official Posting
+            Zero Discrepancy • Real-Time Integrity • Single Source of Truth
           </div>
         </div>
 
@@ -421,25 +421,15 @@ export default function HomePage() {
         </div>
 
         {/* Hero Action CTAs */}
-        <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
           <a href="#accounting-engine">
             <Button size="lg" className="h-14 px-8 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 dark:text-white font-black text-sm uppercase tracking-wider shadow-[0_0_35px_rgba(245,158,11,0.4)] transition-all transform hover:scale-105 gap-2.5">
               <Cpu className="w-5 h-5 text-slate-950 dark:text-white" /> ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Accounting Engine)
             </Button>
           </a>
           <Link href="/login">
-            <Button size="lg" variant="outline" className="h-14 px-7 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-bold shadow-sm text-sm tracking-wide gap-2 backdrop-blur-md">
-              <Building2 className="w-4 h-4 text-amber-400" /> ਲਾਗਇਨ ਪੋਰਟਲ (Launch Portals)
-            </Button>
-          </Link>
-          <Link href="/dashboard/dispatch">
-            <Button size="lg" variant="outline" className="h-14 px-6 rounded-2xl border-orange-300 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/50 text-orange-900 dark:text-orange-200 font-bold shadow-sm text-sm tracking-wide gap-2 backdrop-blur-md">
-              <Send className="w-4 h-4 text-orange-400" /> ਡਾਕ ਹੱਬ (DAK Registry)
-            </Button>
-          </Link>
-          <Link href="/verify">
-            <Button size="lg" variant="ghost" className="h-14 px-6 rounded-2xl text-slate-800 hover:text-slate-950 hover:bg-slate-100 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800 font-bold text-sm tracking-wide gap-2 border border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 shadow-sm">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" /> ਵਾਊਚਰ ਪੜਤਾਲ (Verify QR)
+            <Button size="lg" variant="outline" className="h-14 px-8 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all hover:border-amber-400">
+              <Building2 className="w-4 h-4 text-amber-500" /> ਲਾਗਇਨ ਪੋਰਟਲ (Launch Portals)
             </Button>
           </Link>
         </div>
