@@ -102,7 +102,7 @@ if (sbiAcc) {
 test('Tally Budget Control: Two account display modes (COA vs Tally) connect to the same approved head', () => {
   saveBudgetHeadMapping(
     'HEAD-ELEC',
-    ['Electricity Charges', 'Power & Fuel'],
+    ['Electricity Utility Charges'],
     'Electricity Utility Charges',
     'expense',
     'SGPC-BUD-04'
@@ -144,16 +144,16 @@ test('Tally Budget Control: Two account display modes (COA vs Tally) connect to 
 
   // Test Mode 2: Tally Account Name
   const tallyMatrix = calculateBudgetMatrixData(mockBudget, mappings, 'tally');
-  assert.equal(tallyMatrix.items[0].displayParticulars.includes('Electricity Charges'), true);
+  assert.equal(tallyMatrix.items[0].displayParticulars, 'Electricity Utility Charges');
   // Both connect to the exact same approved budget
   assert.equal(tallyMatrix.items[0].approvedBudget, coaMatrix.items[0].approvedBudget);
   assert.equal(tallyMatrix.items[0].headId, coaMatrix.items[0].headId);
 });
 
-test('Tally Budget Control: Multiple Tally ledgers map to 1 approved budget head without duplicate heads', () => {
+test('Tally Budget Control: Tally ledger names must exactly match the approved budget head', () => {
   saveBudgetHeadMapping(
     'SGPC-BUD-01',
-    ['Langar Provisions', 'Langar Dairy & Milk', 'Rasad & Kiryana'],
+    ['Guru Ka Langar Provisions'],
     'Guru Ka Langar Provisions',
     'expense',
     'SGPC-BUD-01'
@@ -161,15 +161,32 @@ test('Tally Budget Control: Multiple Tally ledgers map to 1 approved budget head
 
   const mappings = getBudgetHeadMappings();
 
-  // Both distinct Tally ledgers must resolve to the single approved head
-  const resolvedLedger1 = resolveTallyLedgerToBudgetHead('Langar Provisions', mappings);
-  const resolvedLedger2 = resolveTallyLedgerToBudgetHead('Langar Dairy & Milk', mappings);
-  const resolvedLedger3 = resolveTallyLedgerToBudgetHead('Rasad & Kiryana', mappings);
+  const resolvedCanonicalName = resolveTallyLedgerToBudgetHead('Guru Ka Langar Provisions', mappings);
+  const resolvedAlias = resolveTallyLedgerToBudgetHead('Langar Provisions', mappings);
+  const resolvedPartialName = resolveTallyLedgerToBudgetHead('Guru Ka Langar', mappings);
+  assert.throws(
+    () => saveBudgetHeadMapping('SGPC-BUD-02', ['Building Repairs'], 'Building Construction, Civil Works, Renovation & Maintenance'),
+    /exactly match/
+  );
 
-  assert.equal(resolvedLedger1?.headCode, 'SGPC-BUD-01');
-  assert.equal(resolvedLedger2?.headCode, 'SGPC-BUD-01');
-  assert.equal(resolvedLedger3?.headCode, 'SGPC-BUD-01');
-  assert.equal(resolvedLedger1?.tallyLedgerNames.length, 3);
+  assert.equal(resolvedCanonicalName?.headCode, 'SGPC-BUD-01');
+  assert.equal(resolvedAlias, null);
+  assert.equal(resolvedPartialName, null);
+});
+
+test('Tally Budget Control: Canonical mappings remain scoped to their branch', () => {
+  saveBudgetHeadMapping(
+    'BRANCH-HEAD',
+    ['Branch Canonical Head'],
+    'Branch Canonical Head',
+    'expense',
+    'BRANCH-HEAD',
+    undefined,
+    'branch-a'
+  );
+
+  assert.equal(getBudgetHeadMappings('branch-a').some(m => m.budgetHeadId === 'BRANCH-HEAD'), true);
+  assert.equal(getBudgetHeadMappings('branch-b').some(m => m.budgetHeadId === 'BRANCH-HEAD'), false);
 });
 
 test('Tally Budget Control: Bank selection for data fetching preserves unselected bank transactions', () => {

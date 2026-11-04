@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
+const XLSX = require('xlsx');
 
 // Mock localStorage, sessionStorage, and window for headless test environment
 if (typeof global.window === 'undefined') {
@@ -78,27 +79,53 @@ const {
 } = loadTypeScriptModule('src/lib/budget-finance-integration.ts');
 
 const { SEED_SGPC_BUDGET } = loadTypeScriptModule('src/app/dashboard/budgets/seed-sgpc-budget.ts');
-const { createBudgetRevision, registerApprovedBudget } = loadTypeScriptModule('src/lib/budget-storage.ts');
+const { createBudgetRevision, registerApprovedBudget, exportBudgetToExcelFile } = loadTypeScriptModule('src/lib/budget-storage.ts');
 
-test('1. New Budget Management Slide Order: 6 required slides in exact hierarchical sequence', () => {
+test('1. Budget Management prioritizes approved budgets and includes the Tally ledger overview', () => {
   const budgetsClientPath = path.resolve('src/app/dashboard/budgets/budgets-client.tsx');
   const content = fs.readFileSync(budgetsClientPath, 'utf8');
 
   // Verify slide order in TabsList
-  const orderRegex = /value="01_report_export"[\s\S]*value="02_budget_vs_actual"[\s\S]*value="03_budget_customisation"[\s\S]*value="04_budget_builder"[\s\S]*value="05_official_proforma"[\s\S]*value="06_approved_register"/;
+  const orderRegex = /value="06_approved_register"[\s\S]*value="02_budget_vs_actual"[\s\S]*value="01_report_export"[\s\S]*value="03_budget_customisation"[\s\S]*value="04_budget_builder"[\s\S]*value="05_official_proforma"/;
   assert.match(
     content,
     orderRegex,
-    'Tabs must follow the required 6-slide sequence: 01 Report & Export -> 02 Budget vs Actual -> 03 Budget Customisation -> 04 Budget Builder -> 05 Official Proforma -> 06 Approved Register'
+    'Tabs must place Approved Budget first, Budget vs Actual second, then report/export and budget preparation tools'
   );
 
   // Verify slide labels
-  assert(content.includes('01. Report & Export'), 'Slide 01 label present');
+  assert(content.includes('01. Approved Budget'), 'Slide 01 label present');
   assert(content.includes('02. Budget vs Actual'), 'Slide 02 label present');
-  assert(content.includes('03. Budget Customisation'), 'Slide 03 label present');
-  assert(content.includes('04. Budget Builder'), 'Slide 04 label present');
-  assert(content.includes('05. Official Budget Proforma'), 'Slide 05 label present');
-  assert(content.includes('06. Approved Budget Register'), 'Slide 06 label present');
+  assert(content.includes('03. Report & Export'), 'Slide 03 label present');
+  assert(content.includes('04. Budget Customisation'), 'Slide 04 label present');
+  assert(content.includes('05. Budget Builder'), 'Slide 05 label present');
+  assert(content.includes('06. Official Budget Proforma'), 'Slide 06 label present');
+  assert(content.includes('<InstitutionalBudgetControlCentre budget={activeBudget} branchId={currentBranchId || undefined} />'), 'Budget vs Actual contains the live Tally ledger overview');
+});
+
+test('Excel exports contain only the selected language or both languages', () => {
+  const readRows = langMode => {
+    const bytes = exportBudgetToExcelFile(SEED_SGPC_BUDGET, { langMode });
+    const workbook = XLSX.read(bytes, { type: 'array' });
+    return XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+  };
+
+  const englishRows = readRows('en');
+  const punjabiRows = readRows('pa');
+  const bilingualRows = readRows('bilingual');
+
+  assert.equal(englishRows[3][1], 'Account Head');
+  assert.equal(englishRows[4][0], 'INCOME');
+  assert.equal(englishRows[5][1], SEED_SGPC_BUDGET.heads.find(head => head.category === 'income').englishName);
+  assert.equal(punjabiRows[3][1], 'ਨਾਮ ਖਾਤਾ');
+  assert.equal(punjabiRows[4][0], 'ਆਮਦਨ');
+  assert.equal(punjabiRows[5][1], SEED_SGPC_BUDGET.heads.find(head => head.category === 'income').punjabiName);
+  assert.equal(bilingualRows[3][1], 'ਨਾਮ ਖਾਤਾ / Account Head');
+  assert.equal(bilingualRows[4][0], 'ਆਮਦਨ / INCOME');
+  assert.equal(
+    bilingualRows[5][1],
+    `${SEED_SGPC_BUDGET.heads.find(head => head.category === 'income').punjabiName} (${SEED_SGPC_BUDGET.heads.find(head => head.category === 'income').englishName})`
+  );
 });
 
 test('2. Finance Data Integration: Fetches 7 required finance streams without re-entry', () => {

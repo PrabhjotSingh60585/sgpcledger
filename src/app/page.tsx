@@ -682,41 +682,44 @@ export default function HomePage() {
                 </CardContent>
               </Card>
 
-              {/* Pillar 4: Tri-Level Governance Desks */}
+              {/* Pillar 4: Governance and oversight layer */}
               <Card className="rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900 shadow-xl flex flex-col justify-between hover:border-sky-400 transition-all p-1 text-slate-950 dark:text-white">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between mb-2">
-                    <Badge variant="outline" className="border-sky-500/40 text-sky-400 text-[10px]">TIER 4</Badge>
-                    <Badge className="bg-sky-500/20 text-sky-300 text-[10px]">Multi-Level</Badge>
+                    <Badge variant="outline" className="border-sky-500/40 text-sky-700 dark:text-sky-300 text-[10px]">TIER 4 · OVERSIGHT</Badge>
+                    <Badge className="bg-sky-500/20 text-sky-800 dark:text-sky-300 text-[10px]">Governance Layer</Badge>
                   </div>
-                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase">Governance Desks</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-700 dark:text-slate-400 font-bold font-bold">ਤਿੰਨ-ਪੱਧਰੀ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ</CardDescription>
+                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase">Governance &amp; Oversight</CardTitle>
+                  <CardDescription className="text-xs text-slate-700 dark:text-slate-400 font-bold">ਨਿਗਰਾਨੀ ਅਤੇ ਲੇਖਾ-ਜਾਂਚ ਪੱਧਰ</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
+                  <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+                    Tier 4 is the oversight layer above the ledger—not another transaction or accounting tier. Each desk has a distinct review scope:
+                  </p>
                   <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20">
                     <div className="flex items-center gap-1.5 font-black text-amber-900 dark:text-amber-300 text-xs">
-                      <Building2 className="w-4 h-4" /> 1. Branch Desk (ਸਥਾਨਕ ਬ੍ਰਾਂਚ)
+                      <Building2 className="w-4 h-4" /> Branch · Local operations
                     </div>
                     <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
-                      Instant financial position, real-time unspent budget ceiling, and daily cash closing.
+                      Reviews its own budgets, daily cash closing, and branch financial position.
                     </p>
                   </div>
 
                   <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-500/20">
                     <div className="flex items-center gap-1.5 font-black text-sky-900 dark:text-sky-300 text-xs">
-                      <Landmark className="w-4 h-4" /> 2. Head Office (ਮੁੱਖ ਦਫ਼ਤਰ)
+                      <Landmark className="w-4 h-4" /> Head Office · Consolidated view
                     </div>
                     <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
-                      Consolidated trial balance across the multi-branch network, bank positions, and Secretary approvals.
+                      Monitors network-wide balances, bank positions, and routed approvals.
                     </p>
                   </div>
 
                   <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
                     <div className="flex items-center gap-1.5 font-black text-indigo-900 dark:text-indigo-300 text-xs">
-                      <ShieldCheck className="w-4 h-4" /> 3. Auditor Portal (ਆਡੀਟਰ)
+                      <ShieldCheck className="w-4 h-4" /> Auditor · Independent checks
                     </div>
                     <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
-                      Forensic drill-down, Tally reconciliation discrepancy resolver, and formal notice issuance.
+                      Examines supporting records, reconciles Tally discrepancies, and records audit findings.
                     </p>
                   </div>
 

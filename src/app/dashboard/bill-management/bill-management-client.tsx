@@ -48,6 +48,7 @@ export function BillManagementClient() {
   const canAccessDirectExpense = can('canManageBills');
   const canManageSignatureMatrix = can('canManageStaffProfiles');
   const canCreatePurchaseOrders = can('canCreatePurchaseOrders');
+  const canOnboardVendors = can('canManageParties') || canCreatePurchaseOrders;
 
   const dateInterval = React.useMemo(() => ({
     start: startOfDay(parseISO(startDate)),
@@ -224,19 +225,21 @@ export function BillManagementClient() {
             />
           )}
 
-          <AddPartyDialog
-            preselectedType="Vendor"
-            trigger={
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                <span>Onboard Vendor</span>
-              </Button>
-            }
-          />
+          {canOnboardVendors && (
+            <AddPartyDialog
+              preselectedType="Vendor"
+              trigger={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  <span>Onboard Vendor</span>
+                </Button>
+              }
+            />
+          )}
 
           {!isAdmin && canAccessDirectExpense && (
             <AddExpenseDialog />

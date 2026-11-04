@@ -188,7 +188,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     try {
       if (!currentUser) throw new Error('Please sign in again before uploading a bill.');
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Security-key scanning accepts JPG, PNG or WEBP page images. Convert PDF pages to images and upload them individually.');
-      if (file.size > 4 * 1024 * 1024) throw new Error('Each page image must be smaller than 8 MB.');
+      if (file.size > 4 * 1024 * 1024) throw new Error('Each page image must be smaller than 4 MB.');
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the selected file.'));
@@ -196,7 +196,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         reader.readAsDataURL(file);
       });
       const token = await currentUser.getIdToken();
-      await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
+      await verifyPhysicalBillDocument(dataUrl, po.id, token);
       form.setValue('billDocument', { dataUrl, fileType: file.type, fileName: file.name }, { shouldValidate: true, shouldDirty: true });
       toast({ title: 'Security key matched', description: 'The uploaded bill page matches this Purchase Order and is ready to submit.' });
     } catch (error: any) {
@@ -220,7 +220,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
       if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
       const token = await currentUser?.getIdToken();
       if (!token) throw new Error('Please sign in again before scanning a bill.');
-      await verifyPhysicalBillDocument(result.dataUrl, po.physicalVerificationKey, token);
+      await verifyPhysicalBillDocument(result.dataUrl, po.id, token);
       form.setValue('billDocument', {
         dataUrl: result.dataUrl,
         fileType: result.fileType || 'image/jpeg',
@@ -259,7 +259,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
       const dataUrl = canvas.toDataURL('image/jpeg');
       const token = await currentUser?.getIdToken();
       if (!token) throw new Error('Please sign in again before scanning a bill.');
-      await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
+      await verifyPhysicalBillDocument(dataUrl, po.id, token);
       form.setValue('billDocument', { dataUrl, fileType: 'image/jpeg', fileName: `bill-capture-${Date.now()}.jpg` });
       toast({ title: 'Security key matched', description: 'Camera capture accepted for this Purchase Order.' });
       stopCamera();
@@ -279,7 +279,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         if (!currentUser) throw new Error('Please sign in again before submitting the purchase entry.');
         const token = await currentUser.getIdToken();
         // Final server OCR check prevents a bypass between preview and saving the purchase record.
-        await verifyPhysicalBillDocument(data.billDocument.dataUrl, po.physicalVerificationKey, token);
+        await verifyPhysicalBillDocument(data.billDocument.dataUrl, po.id, token);
 
         const newDocument: any = {
             id: `doc_${Date.now()}`,

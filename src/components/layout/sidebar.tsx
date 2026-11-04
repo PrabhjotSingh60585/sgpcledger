@@ -99,14 +99,14 @@ function Icon3D({
   return (
     <div
       className={cn(
-        'relative flex items-center justify-center p-1 rounded-2xl mr-3 shrink-0 transition-all duration-300',
+        'relative flex items-center justify-center p-1 rounded-2xl mr-3 shrink-0 transition-all duration-300 group-data-[collapsible=icon]:mr-0 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:shadow-none',
         'bg-slate-900/40 border border-white/10 shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_2px_6px_rgba(0,0,0,0.3)]',
         isActive ? 'bg-white/20 border-white/30 shadow-[0_0_15px_rgba(255,255,255,0.2)]' : 'hover:bg-white/10'
       )}
     >
       <div
         className={cn(
-          'relative flex items-center justify-center h-9 w-9 rounded-xl shrink-0 transition-all duration-300',
+          'relative flex items-center justify-center h-9 w-9 rounded-xl shrink-0 transition-all duration-300 group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:w-4 group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:shadow-none',
           gradient,
           'shadow-[0_4px_10px_rgba(0,0,0,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.45),inset_0_-2px_4px_rgba(0,0,0,0.35)]',
           isActive
@@ -116,7 +116,7 @@ function Icon3D({
       >
         {/* 3D Glass Light Sheen */}
         <div className="absolute inset-x-1.5 top-0.5 h-2.5 rounded-t-lg bg-white/35 blur-[0.4px] pointer-events-none" />
-        <Icon className="h-5 w-5 text-white drop-shadow-[0_1.5px_2.5px_rgba(0,0,0,0.7)]" />
+        <Icon className="h-5 w-5 text-white drop-shadow-[0_1.5px_2.5px_rgba(0,0,0,0.7)] group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:w-4" />
       </div>
     </div>
   );
@@ -278,7 +278,7 @@ export function AppSidebar() {
     return (
       <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
-          <Link href="/dashboard/super-admin" className="block">
+          <Link href="/dashboard/super-admin" className="block group-data-[collapsible=icon]:hidden">
             <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
           </Link>
         </SidebarHeader>
@@ -306,7 +306,7 @@ export function AppSidebar() {
                           )}
                         >
                           <Icon3D icon={Icon} colorGradient={color} isActive={isCurrent} />
-                          <div className="flex flex-col min-w-0 flex-1">
+                          <div className="flex flex-col min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
                             <span className="text-[11px] font-bold tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
                           </div>
                           {isCurrent && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0" />}
@@ -363,14 +363,14 @@ export function AppSidebar() {
     return (
       <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
-          <Link href="/dashboard/head-office" className="block"><Logo className="w-full" /></Link>
-          <div className="px-2 pt-3 text-xs font-black uppercase tracking-widest text-violet-500">Head Office Portal</div>
+          <Link href="/dashboard/head-office" className="block group-data-[collapsible=icon]:hidden"><Logo className="w-full" /></Link>
+          <div className="px-2 pt-3 text-xs font-black uppercase tracking-widest text-violet-500 group-data-[collapsible=icon]:hidden">Head Office Portal</div>
         </SidebarHeader>
         <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-4 pt-2">
           <SidebarGroup className="p-0">
             <SidebarGroupLabel className="px-4 mb-2 text-[9px] font-black uppercase tracking-[0.3em]">Office Workflow</SidebarGroupLabel>
             <SidebarMenu>{headOfficeItems.map(({ href, tab, label, icon: Icon, color }) => (
-              <SidebarMenuItem key={tab}><SidebarMenuButton asChild isActive={pathname === '/dashboard/head-office' && (searchParams?.get('tab') || 'approvals') === tab} className="h-11 rounded-xl"><Link href={href}><span className={`mr-3 rounded-lg p-2 text-white ${color}`}><Icon className="h-4 w-4" /></span><span>{label}</span></Link></SidebarMenuButton></SidebarMenuItem>
+              <SidebarMenuItem key={tab}><SidebarMenuButton asChild isActive={pathname === '/dashboard/head-office' && (searchParams?.get('tab') || 'approvals') === tab} className="h-11 rounded-xl"><Link href={href}><span className={`mr-3 rounded-lg p-2 text-white group-data-[collapsible=icon]:mr-0 group-data-[collapsible=icon]:p-0 ${color}`}><Icon className="h-4 w-4" /></span><span className="group-data-[collapsible=icon]:hidden">{label}</span></Link></SidebarMenuButton></SidebarMenuItem>
             ))}</SidebarMenu>
           </SidebarGroup>
         </SidebarContent>
@@ -386,7 +386,7 @@ export function AppSidebar() {
     const principalActive = pathname === '/dashboard/principal';
     return (
       <Sidebar className="hidden md:flex border-r-0">
-        <SidebarHeader className="p-6"><Logo /></SidebarHeader>
+        <SidebarHeader className="p-6"><div className="group-data-[collapsible=icon]:hidden"><Logo /></div></SidebarHeader>
         <SidebarContent className="px-3">
           <SidebarGroup>
             <SidebarGroupLabel className="text-white/50 text-[10px] font-black tracking-[0.2em]">PRINCIPAL PORTAL</SidebarGroupLabel>
@@ -395,8 +395,8 @@ export function AppSidebar() {
                 <SidebarMenuButton asChild isActive={principalActive} tooltip="Principal Portal" className={cn('h-11 rounded-2xl px-3', principalActive ? 'bg-white/15 text-white font-black' : 'text-white/70 hover:text-white')}>
                   <Link href="/dashboard/principal">
                     <Icon3D icon={GraduationCap} colorGradient="bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800" isActive={principalActive} />
-                    <span className="text-[11px] font-bold">Branch Approvals</span>
-                    <ChevronRight className="ml-auto h-3.5 w-3.5" />
+                    <span className="text-[11px] font-bold group-data-[collapsible=icon]:hidden">Branch Approvals</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5 group-data-[collapsible=icon]:hidden" />
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -510,7 +510,7 @@ export function AppSidebar() {
     return (
       <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
-          <Link href={executivePortalPath} className="block">
+          <Link href={executivePortalPath} className="block group-data-[collapsible=icon]:hidden">
             <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
           </Link>
         </SidebarHeader>
@@ -539,7 +539,7 @@ export function AppSidebar() {
                       >
                         <Link href={href} aria-current={isCurrent ? 'page' : undefined}>
                           <Icon3D icon={Icon} colorGradient={color} isActive={isCurrent} />
-                          <div className="flex flex-col min-w-0 flex-1">
+                          <div className="flex flex-col min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
                             <span className="text-[11px] font-bold tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
                           </div>
                           {notificationCount !== undefined && notificationCount > 0 && (
@@ -1022,8 +1022,8 @@ export function AppSidebar() {
                 )}
               >
                 <Icon3D icon={Icon} colorGradient={color} isActive={isParentActive} />
-                <div className="flex flex-col min-w-0 flex-1 py-0.5">
-                  <span className="font-bold text-xs md:text-[13px] tracking-wide leading-snug break-words">{label}</span>
+                <div className="flex flex-col min-w-0 flex-1 py-0.5 group-data-[collapsible=icon]:hidden">
+                  <span className="font-bold text-xs md:text-[13px] tracking-wide leading-snug break-words group-data-[collapsible=icon]:hidden">{label}</span>
                 </div>
               </SidebarMenuButton>
             </Link>
@@ -1031,14 +1031,14 @@ export function AppSidebar() {
               variant="ghost"
               size="icon"
               onClick={(e) => toggleExpand(href, e)}
-              className="h-8 w-8 shrink-0 ml-1 rounded-lg text-white/50 hover:bg-white/10 hover:text-white self-center"
+              className="h-8 w-8 shrink-0 ml-1 rounded-lg text-white/50 hover:bg-white/10 hover:text-white self-center group-data-[collapsible=icon]:hidden"
             >
               <ChevronDown className={cn('h-4 w-4 transition-transform duration-200', isExpanded ? 'rotate-180' : '')} />
             </Button>
           </div>
 
           {isExpanded && (
-            <div className="flex flex-col gap-1 pl-11 pr-2 mt-1 animate-in slide-in-from-top-2 fade-in duration-200">
+            <div className="flex flex-col gap-1 pl-11 pr-2 mt-1 animate-in slide-in-from-top-2 fade-in duration-200 group-data-[collapsible=icon]:hidden">
               {subItems.filter((sub: any) => {
                 if (!sub.featureId) return true;
                 const uid = currentUser?.uid || currentUserProfile?.uid;
@@ -1087,10 +1087,11 @@ export function AppSidebar() {
             {notificationCount && notificationCount > 0 && (
               <span className={cn(
                 'h-4 min-w-[16px] px-1 rounded-full text-[8px] font-black flex items-center justify-center shadow-lg shrink-0 ml-1.5',
+                'group-data-[collapsible=icon]:hidden',
                 isActive ? 'bg-slate-900 text-accent' : 'bg-accent text-accent-foreground',
               )}>{notificationCount}</span>
             )}
-            {isActive && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0" />}
+            {isActive && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0 group-data-[collapsible=icon]:hidden" />}
           </SidebarMenuButton>
         </Link>
       </SidebarMenuItem>
@@ -1100,7 +1101,7 @@ export function AppSidebar() {
   return (
     <Sidebar className="hidden md:flex border-r-0">
       <SidebarHeader className="p-6 md:p-8">
-        <Link href="/dashboard" className="block">
+        <Link href="/dashboard" className="block group-data-[collapsible=icon]:hidden">
           <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
         </Link>
       </SidebarHeader>

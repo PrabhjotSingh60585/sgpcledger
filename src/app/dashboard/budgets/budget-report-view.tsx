@@ -25,6 +25,22 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   // Three-mode language support: Punjabi (Gurmukhi), Bilingual (SGPC standard), or English
   const [langMode, setLangMode] = React.useState<ReportLangMode>(isPunjabi ? 'pa' : 'bilingual');
   const [useGurmukhiDigits, setUseGurmukhiDigits] = React.useState(false);
+  const reportLabel = (punjabi: string, english: string) =>
+    langMode === 'pa' ? punjabi : langMode === 'en' ? english : `${punjabi} / ${english}`;
+  const statusLabel = (() => {
+    const punjabiStatus = ({
+      DRAFT: 'ਮਸੌਦਾ',
+      SUBMITTED: 'ਜਮ੍ਹਾਂ',
+      'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ',
+      'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ',
+      APPROVED: 'ਪ੍ਰਵਾਨਿਤ',
+      REGISTERED: 'ਦਰਜ',
+      ACTIVE: 'ਚਾਲੂ',
+      SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ',
+      CLOSED: 'ਬੰਦ',
+    } as const)[budget.status];
+    return reportLabel(punjabiStatus || '', budget.status);
+  })();
 
   // Sync mode if app language changes
   React.useEffect(() => {
@@ -131,8 +147,10 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   // Export handlers
   const handleExportExcel = () => {
     try {
-      const buffer = exportBudgetToExcelFile(budget);
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const buffer = exportBudgetToExcelFile(budget, { langMode });
+      const excelArrayBuffer = new ArrayBuffer(buffer.byteLength);
+      new Uint8Array(excelArrayBuffer).set(buffer);
+      const blob = new Blob([excelArrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -176,15 +194,14 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     if (langMode === 'pa') {
       return (
         <span className="font-semibold text-slate-900">
-          {h.punjabiName || h.englishName}
+          {h.punjabiName}
         </span>
       );
     }
     if (langMode === 'en') {
       return (
         <span>
-          <span className="font-semibold text-slate-900">{h.englishName}</span>{' '}
-          {h.punjabiName && <span className="text-[10px] text-slate-500 font-normal">({h.punjabiName})</span>}
+          <span className="font-semibold text-slate-900">{h.englishName}</span>
         </span>
       );
     }
@@ -288,7 +305,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           {/* Official SGPC Institutional Header */}
           <div className="text-center space-y-2 border-b border-slate-300 pb-6">
             <div className="text-2xl font-serif font-black tracking-wider text-slate-950">
-              ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥
+              {reportLabel('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥', 'IK ONKAR WAHEGURU JI KI FATEH')}
             </div>
             <div className="text-sm font-bold uppercase tracking-widest text-slate-700">
               {langMode === 'pa'
@@ -323,23 +340,23 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-mono font-medium text-slate-600 pt-2">
               <span>
-                {langMode === 'pa' ? 'ਵਿੱਤੀ ਸਾਲ:' : 'FINANCIAL YEAR:'}{' '}
+                {reportLabel('ਵਿੱਤੀ ਸਾਲ:', 'FINANCIAL YEAR:')}{' '}
                 <strong className="text-slate-900">{useGurmukhiDigits ? toGurmukhiDigits(budget.financialYear) : budget.financialYear}</strong>
               </span>
               <span>•</span>
               <span>
-                {langMode === 'pa' ? 'ਬਜਟ ਆਈ.ਡੀ:' : 'BUDGET ID:'}{' '}
+                {reportLabel('ਬਜਟ ਆਈ.ਡੀ:', 'BUDGET ID:')}{' '}
                 <strong className="text-slate-900">{budget.budgetId}</strong>
               </span>
               <span>•</span>
               <span>
-                {langMode === 'pa' ? 'ਵਰਜਨ:' : 'VERSION:'}{' '}
+                {reportLabel('ਵਰਜਨ:', 'VERSION:')}{' '}
                 <strong className="text-slate-900">{budget.version}</strong>
               </span>
               <span>•</span>
               <span>
-                {langMode === 'pa' ? 'ਸਥਿਤੀ:' : 'STATUS:'}{' '}
-                <strong className="uppercase text-amber-800 font-bold">{budget.status}</strong>
+                {reportLabel('ਸਥਿਤੀ:', 'STATUS:')}{' '}
+                <strong className="uppercase text-amber-800 font-bold">{statusLabel}</strong>
               </span>
             </div>
           </div>
@@ -362,44 +379,44 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <th className="border border-slate-400 p-2 text-right w-20">
                     {historicalHeaders[0]}
                     <span className="block text-[9px] font-normal text-slate-600">
-                      {langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}
+                      {reportLabel('ਅਸਲ', 'Actual')}
                     </span>
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-20">
                     {historicalHeaders[1]}
                     <span className="block text-[9px] font-normal text-slate-600">
-                      {langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}
+                      {reportLabel('ਅਸਲ', 'Actual')}
                     </span>
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-20">
                     {historicalHeaders[2]}
                     <span className="block text-[9px] font-normal text-slate-600">
-                      {langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}
+                      {reportLabel('ਅਸਲ', 'Actual')}
                     </span>
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-20">
-                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : 'Q1'}
+                    {reportLabel('ਤਿਮਾਹੀ ੧', 'Q1')}
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-20">
-                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : 'Q2'}
+                    {reportLabel('ਤਿਮਾਹੀ ੨', 'Q2')}
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-20">
-                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : 'Q3'}
+                    {reportLabel('ਤਿਮਾਹੀ ੩', 'Q3')}
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/60">
-                    {langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : 'Q1+Q2+Q3'}
+                    {reportLabel('੯ ਮਹੀਨੇ ਜੋੜ', 'Q1+Q2+Q3')}
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-20">
-                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : 'Q4'}
+                    {reportLabel('ਤਿਮਾਹੀ ੪', 'Q4')}
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/80">
-                    {langMode === 'pa' ? 'ਸਾਲਾਨਾ ਕੁੱਲ' : `${budget.financialYear} Total`}
+                    {reportLabel('ਸਾਲਾਨਾ ਕੁੱਲ', `${budget.financialYear} Total`)}
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-amber-100/50">
-                    {langMode === 'pa' ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : 'Approved Budget'}
+                    {reportLabel('ਪ੍ਰਵਾਨਿਤ ਬਜਟ', 'Approved Budget')}
                   </th>
                   <th className="border border-slate-400 p-2 text-right w-24">
-                    {langMode === 'pa' ? 'ਅਗਲੇ ਸਾਲ ਮੰਗ' : 'Demand Next Year'}
+                    {reportLabel('ਅਗਲੇ ਸਾਲ ਮੰਗ', 'Demand Next Year')}
                   </th>
                 </tr>
               </thead>

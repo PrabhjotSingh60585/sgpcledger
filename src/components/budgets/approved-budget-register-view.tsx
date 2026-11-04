@@ -78,7 +78,7 @@ export function ApprovedBudgetRegisterView({
               <ShieldCheck className="h-5 w-5 text-emerald-600" />
               Approved Budget Register &amp; Historical Directives
             </CardTitle>
-            <Badge className="bg-emerald-600 text-white text-[10px] font-black uppercase">Slide 06</Badge>
+            <Badge className="bg-emerald-600 text-white text-[10px] font-black uppercase">Slide 01</Badge>
           </div>
           <CardDescription className="text-xs text-slate-600 mt-1">
             Authoritative institutional registry of all final sanctioned budgets, executive approval resolutions, and historical versions. Approved figures remain read-only.
@@ -217,4 +217,3 @@ export function ApprovedBudgetRegisterView({
     </Card>
   );
 }
-

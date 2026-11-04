@@ -35,21 +35,13 @@ import {
 import { useData } from '@/context/data-context';
 
 export function SchoolsDirectorySection() {
-  const { currentUser, currentUserProfile, currentUserRole, isSuperAdmin } = useData();
+  const { currentUserProfile, isSuperAdmin } = useData();
 
-  const userEmail = (currentUser?.email || '').toLowerCase().trim();
-  const isAdmin =
-    currentUserRole === 'admin' ||
-    currentUserProfile?.role === 'admin' ||
-    userEmail === 'iadesgpc@gmail.com';
-
-  const isDeveloper =
+  const canManage =
     Boolean(isSuperAdmin) ||
     String(currentUserProfile?.role || '') === 'developer' ||
     String(currentUserProfile?.role || '') === 'superadmin' ||
-    userEmail.includes('prabhjot');
-
-  const canManage = isDeveloper || isAdmin;
+    String(currentUserProfile?.role || '') === 'super_admin';
 
   const [schoolsList, setSchoolsList] = useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
   const [searchQuery, setSearchQuery] = useState('');
@@ -131,13 +123,13 @@ export function SchoolsDirectorySection() {
             Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
           </p>
 
-          {/* Admin & Developer Quick Management Banner */}
+          {/* Developer and Super Admin management access */}
           {canManage && (
             <div className="pt-2 flex justify-center">
               <Link href="/dashboard/schools-directory">
                 <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl shadow-xl gap-2 h-10 px-5">
                   <SlidersHorizontal className="w-4 h-4" />
-                  Admin &amp; Developer: Manage School Directory &amp; Branch IDs
+                  Developer: Manage School Directory &amp; Branch IDs
                 </Button>
               </Link>
             </div>

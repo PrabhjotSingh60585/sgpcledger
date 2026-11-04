@@ -84,14 +84,14 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       for (const file of files) {
         try {
           if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error(`${file.name}: upload JPG, PNG or WEBP page images only; convert PDF pages to images.`);
-          if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name}: page image must be smaller than 8 MB.`);
+          if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name}: page image must be smaller than 4 MB.`);
           const dataUrl = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read file.'));
             reader.onerror = () => reject(new Error('Could not read file.'));
             reader.readAsDataURL(file);
           });
-          await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
+          await verifyPhysicalBillDocument(dataUrl, po.id, token);
           append({
             id: `review_doc_${Date.now()}_${Math.random().toString(36).slice(2)}`,
             url: dataUrl,
@@ -128,7 +128,7 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
       const token = await currentUser?.getIdToken();
       if (!token) throw new Error('Please sign in again before scanning a document.');
-      await verifyPhysicalBillDocument(result.dataUrl, po.physicalVerificationKey, token);
+      await verifyPhysicalBillDocument(result.dataUrl, po.id, token);
       append({
         id: `review_scan_${Date.now()}_${Math.random().toString(36).slice(2)}`,
         url: result.dataUrl,
@@ -173,7 +173,7 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
       const token = await currentUser.getIdToken();
-      await verifyPhysicalBillDocument(dataUrl, po.physicalVerificationKey, token);
+      await verifyPhysicalBillDocument(dataUrl, po.id, token);
       append({
         id: `review_doc_${Date.now()}_${Math.random()}`,
         url: dataUrl,
@@ -201,7 +201,7 @@ export function BillReviewDialog({ po }: { po: PurchaseOrder }) {
       const token = await currentUser.getIdToken();
       // Re-check every document at final submission; never trust client-side upload state alone.
       for (const document of data.documents) {
-        await verifyPhysicalBillDocument(document.url, po.physicalVerificationKey, token);
+        await verifyPhysicalBillDocument(document.url, po.id, token);
       }
       await updatePurchaseOrder(po.id, po.branchId, {
         status: 'Awaiting Final Approval',

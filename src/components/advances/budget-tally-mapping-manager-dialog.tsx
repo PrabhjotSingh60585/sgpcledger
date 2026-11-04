@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -23,22 +22,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Link2,
   Edit3,
   Plus,
-  Trash2,
-  CheckCircle2,
   Search,
-  Sparkles,
   Database,
-  Building2,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -46,7 +34,6 @@ import {
   saveBudgetHeadMapping,
   BudgetHeadMapping,
 } from '@/lib/tally-budget-control-service';
-import { getStoredAccounts } from '@/lib/accounts-store';
 
 interface BudgetTallyMappingManagerDialogProps {
   budgetHeads: { id: string; name: string }[];
@@ -78,46 +65,28 @@ export function BudgetTallyMappingManagerDialog({
     }
   }, [open, loadMappings]);
 
-  // Available Tally Ledgers from Day Book / Stored Accounts
-  const availableTallyLedgers = React.useMemo(() => {
-    const accs = getStoredAccounts();
-    return Array.from(new Set(accs.map(a => a.name))).sort();
-  }, []);
-
   const handleAddLedgerName = (mapping: BudgetHeadMapping, ledgerName: string) => {
-    if (!ledgerName.trim()) return;
     const clean = ledgerName.trim();
-    if (mapping.tallyLedgerNames.includes(clean)) {
-      toast({ title: 'Ledger already mapped', variant: 'destructive' });
+    if (clean.toLowerCase() !== mapping.coaName.trim().toLowerCase()) {
+      toast({
+        title: 'Canonical Name Required',
+        description: `Use the approved name exactly: "${mapping.coaName}".`,
+        variant: 'destructive',
+      });
       return;
     }
-    const updated = [...mapping.tallyLedgerNames, clean];
     saveBudgetHeadMapping(
       mapping.budgetHeadId,
-      updated,
+      [mapping.coaName],
       mapping.coaName,
       mapping.category,
       mapping.headCode,
-      mapping.punjabiName
+      mapping.punjabiName,
+      branchId
     );
     loadMappings();
     setNewLedgerInput('');
-    toast({ title: 'Mapping Updated', description: `Linked "${clean}" to ${mapping.coaName}` });
-    onMappingsChanged?.();
-  };
-
-  const handleRemoveLedgerName = (mapping: BudgetHeadMapping, ledgerName: string) => {
-    const updated = mapping.tallyLedgerNames.filter(n => n !== ledgerName);
-    saveBudgetHeadMapping(
-      mapping.budgetHeadId,
-      updated,
-      mapping.coaName,
-      mapping.category,
-      mapping.headCode,
-      mapping.punjabiName
-    );
-    loadMappings();
-    toast({ title: 'Ledger Unlinked' });
+    toast({ title: 'Canonical Name Confirmed', description: `"${clean}" is the required Tally ledger name.` });
     onMappingsChanged?.();
   };
 
@@ -154,7 +123,7 @@ export function BudgetTallyMappingManagerDialog({
                 Budget Head & Tally Ledger Mapping Center
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-500 font-medium">
-                Map approved budget head names with exact Tally ledger names. Edit or add multiple Tally aliases so bank disbursements match accurately.
+                TallyPrime ledgers must use the exact approved budget-head name. Aliases and partial-name matches are not accepted.
               </DialogDescription>
             </div>
           </div>
@@ -181,26 +150,23 @@ export function BudgetTallyMappingManagerDialog({
               <TableHeader className="bg-slate-50 sticky top-0 z-10">
                 <TableRow>
                   <TableHead className="font-black text-xs text-slate-900 w-[40%]">Advance / Budget Head</TableHead>
-                  <TableHead className="font-black text-xs text-slate-900 w-[45%]">Mapped Tally Ledgers</TableHead>
+                  <TableHead className="font-black text-xs text-slate-900 w-[45%]">Required Tally Ledger Name</TableHead>
                   <TableHead className="font-black text-xs text-slate-900 text-right w-[15%]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredHeads.map(head => {
-                  let mapping = mappings.find(
+                  const storedMapping = mappings.find(
                     m => m.budgetHeadId === head.id || m.headCode === head.id || m.coaName.toLowerCase() === head.name.toLowerCase()
                   );
-
-                  if (!mapping) {
-                    mapping = {
-                      budgetHeadId: head.id,
-                      headCode: head.id,
-                      coaName: head.name,
-                      tallyLedgerNames: [head.name],
-                      category: 'expense',
-                      lastUpdated: new Date().toISOString(),
-                    };
-                  }
+                  const mapping: BudgetHeadMapping = {
+                    budgetHeadId: head.id,
+                    headCode: storedMapping?.headCode || head.id,
+                    coaName: head.name,
+                    tallyLedgerNames: [head.name],
+                    category: storedMapping?.category || 'expense',
+                    lastUpdated: storedMapping?.lastUpdated || '',
+                  };
 
                   const isEditing = editingHeadId === head.id;
 
@@ -221,20 +187,13 @@ export function BudgetTallyMappingManagerDialog({
                               className="bg-indigo-50 text-indigo-900 border border-indigo-200/60 font-medium text-[11px] gap-1 px-2 py-0.5"
                             >
                               <span>{ledger}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveLedgerName(mapping!, ledger)}
-                                className="text-slate-400 hover:text-red-600 transition-colors ml-1"
-                              >
-                                ×
-                              </button>
                             </Badge>
                           ))}
 
                           {isEditing && (
                             <div className="flex items-center gap-1.5 mt-1.5 w-full">
                               <Input
-                                placeholder="Type or paste exact Tally ledger name..."
+                                placeholder="Enter the approved name exactly..."
                                 value={newLedgerInput}
                                 onChange={e => setNewLedgerInput(e.target.value)}
                                 className="h-8 text-xs rounded-lg flex-1 bg-white"
@@ -280,7 +239,7 @@ export function BudgetTallyMappingManagerDialog({
 
         <DialogFooter className="pt-3 border-t flex flex-row items-center justify-between">
           <p className="text-[11px] text-slate-500 font-medium">
-            💡 Changes take effect immediately across all Advance Summary reconciliation tables.
+            Rename mismatched accounts in TallyPrime and reimport them before reconciliation.
           </p>
           <Button
             type="button"
@@ -294,4 +253,3 @@ export function BudgetTallyMappingManagerDialog({
     </Dialog>
   );
 }
-

@@ -30,6 +30,7 @@ type SidebarContext = {
   state: "expanded" | "collapsed"
   open: boolean
   setOpen: (open: boolean) => void
+  setHoverOpen: (open: boolean) => void
   openMobile: boolean
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
@@ -69,14 +70,16 @@ const SidebarProvider = React.forwardRef<
   ) => {
     const isMobile = useIsMobileOrTablet()
     const [openMobile, setOpenMobile] = React.useState(false)
+    const [hoverOpen, setHoverOpen] = React.useState(false)
 
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen)
-    const open = openProp ?? _open
+    const requestedOpen = openProp ?? _open
+    const open = requestedOpen || hoverOpen
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
-        const openState = typeof value === "function" ? value(open) : value
+        const openState = typeof value === "function" ? value(requestedOpen) : value
         if (setOpenProp) {
           setOpenProp(openState)
         } else {
@@ -86,7 +89,7 @@ const SidebarProvider = React.forwardRef<
         // This sets the cookie to keep the sidebar state.
         document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
       },
-      [setOpenProp, open]
+      [setOpenProp, requestedOpen]
     )
 
     // Helper to toggle the sidebar.
@@ -105,12 +108,13 @@ const SidebarProvider = React.forwardRef<
         state,
         open,
         setOpen,
+        setHoverOpen,
         isMobile,
         openMobile,
         setOpenMobile,
         toggleSidebar,
       }),
-      [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+      [state, open, setOpen, setHoverOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
     )
 
     return (
@@ -152,14 +156,36 @@ const Sidebar = React.forwardRef<
     {
       side = "left",
       variant = "sidebar",
-      collapsible = "offcanvas",
+      collapsible = "icon",
       className,
       children,
       ...props
     },
     ref
   ) => {
-    const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+    const { isMobile, state, open, setHoverOpen, openMobile, setOpenMobile } = useSidebar()
+    const hoverExpanded = React.useRef(false)
+
+    const handleMouseEnter = () => {
+      if (!isMobile && collapsible === "icon" && !open) {
+        hoverExpanded.current = true
+        setHoverOpen(true)
+      }
+    }
+
+    const handleMouseLeave = () => {
+      if (hoverExpanded.current) {
+        hoverExpanded.current = false
+        setHoverOpen(false)
+      }
+    }
+
+    const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+      if (!hoverExpanded.current || !(event.target instanceof Element)) return
+      if (!event.target.closest("a[href]")) return
+      hoverExpanded.current = false
+      setHoverOpen(false)
+    }
 
     if (collapsible === "none") {
       return (
@@ -203,6 +229,9 @@ const Sidebar = React.forwardRef<
       <div
         ref={ref}
         className="group peer hidden md:block no-print"
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        onClickCapture={handleClickCapture}
         data-state={state}
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-variant={variant}
@@ -316,7 +345,7 @@ const SidebarHeader = React.forwardRef<
     <div
       ref={ref}
       data-sidebar="header"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      className={cn("flex flex-col gap-2 p-2 group-data-[collapsible=icon]:p-1", className)}
       {...props}
     />
   )
@@ -331,7 +360,7 @@ const SidebarFooter = React.forwardRef<
     <div
       ref={ref}
       data-sidebar="footer"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      className={cn("flex flex-col gap-2 p-2 group-data-[collapsible=icon]:p-1", className)}
       {...props}
     />
   )
@@ -362,7 +391,7 @@ const SidebarContent = React.forwardRef<
       ref={ref}
       data-sidebar="content"
       className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        "no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden group-data-[collapsible=icon]:px-1",
         className
       )}
       {...props}
@@ -379,7 +408,7 @@ const SidebarGroup = React.forwardRef<
     <div
       ref={ref}
       data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+      className={cn("relative flex w-full min-w-0 flex-col p-2 group-data-[collapsible=icon]:p-0", className)}
       {...props}
     />
   )

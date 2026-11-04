@@ -8,7 +8,6 @@ const SETTINGS_COLLECTION = 'system_settings';
 const DEVELOPER_AND_SUPER_EMAILS = [
   'prabhjotsinghmusic@gmail.com',
   'prabhjotsingh60585@gmail.com',
-  'iadesgpc@gmail.com',
 ];
 
 const clean = (val: unknown, max = 250) => String(val || '').trim().slice(0, max);
@@ -72,9 +71,7 @@ export async function GET() {
 
 /**
  * POST /api/schools-directory
- * Allows Administrators, Developers, and Branches to modify the school directory.
- * - Admin/Developer: Full rights to edit any school, assign/unlink branchId, toggle portal, add or delete schools.
- * - Branch: Can update details of their own branch's school entry when branchId matches.
+ * Only Developers and Super Admins may modify the school directory and portal registry.
  */
 export async function POST(req: Request) {
   try {
@@ -113,26 +110,9 @@ export async function POST(req: Request) {
       role === 'super_admin' ||
       role === 'developer';
 
-    const isAdmin =
-      callerEmail === 'iadesgpc@gmail.com' ||
-      role === 'admin' ||
-      role === 'executive' ||
-      role === 'secretary_education' ||
-      role === 'assistant_director' ||
-      role === 'auditor';
-
-    const callerBranchId = clean(profile.branchId || profile.branchCode || '');
-    const isBranch =
-      role === 'branch' ||
-      role === 'branch_manager' ||
-      role === 'branch_admin' ||
-      role === 'principal' ||
-      callerEmail === 'babaajapalsingh@gmail.com' ||
-      Boolean(callerBranchId);
-
-    if (!isDeveloper && !isAdmin && !isBranch) {
+    if (!isDeveloper) {
       return NextResponse.json(
-        { success: false, error: 'Unauthorized. Only Administrators, Developers, and authorized Branches can modify the directory.' },
+        { success: false, error: 'Unauthorized. Only a Developer or Super Admin can configure the school directory and portals.' },
         { status: 403 }
       );
     }
@@ -150,12 +130,8 @@ export async function POST(req: Request) {
       currentSchools = [...SGPC_SCHOOLS_DIRECTORY];
     }
 
-    // 1. Reset directory to initial 53 defaults (Admin/Developer only)
+    // 1. Reset directory to initial 53 defaults (Developer/Super Admin only)
     if (action === 'reset_defaults') {
-      if (!isDeveloper && !isAdmin) {
-        return NextResponse.json({ success: false, error: 'Only Administrators and Developers can reset directory defaults.' }, { status: 403 });
-      }
-
       await docRef.set({
         schools: SGPC_SCHOOLS_DIRECTORY,
         totalCount: SGPC_SCHOOLS_DIRECTORY.length,
@@ -171,12 +147,8 @@ export async function POST(req: Request) {
       });
     }
 
-    // 2. Bulk overwrite (Admin/Developer only)
+    // 2. Bulk overwrite (Developer/Super Admin only)
     if (action === 'bulk_update') {
-      if (!isDeveloper && !isAdmin) {
-        return NextResponse.json({ success: false, error: 'Only Administrators and Developers can perform bulk updates.' }, { status: 403 });
-      }
-
       const newSchoolsList: SgpcSchoolDirectoryItem[] = Array.isArray(body.schools) ? body.schools : [];
       if (newSchoolsList.length === 0) {
         return NextResponse.json({ success: false, error: 'Schools list cannot be empty.' }, { status: 400 });
@@ -196,12 +168,8 @@ export async function POST(req: Request) {
       });
     }
 
-    // 3. Add new institution (Admin/Developer only)
+    // 3. Add new institution (Developer/Super Admin only)
     if (action === 'add_school') {
-      if (!isDeveloper && !isAdmin) {
-        return NextResponse.json({ success: false, error: 'Only Administrators and Developers can add new schools.' }, { status: 403 });
-      }
-
       const schoolData = body.school || {};
       const name = clean(schoolData.name, 180);
       if (!name || name.length < 3) {
@@ -244,12 +212,8 @@ export async function POST(req: Request) {
       });
     }
 
-    // 4. Delete institution (Admin/Developer only)
+    // 4. Delete institution (Developer/Super Admin only)
     if (action === 'delete_school') {
-      if (!isDeveloper && !isAdmin) {
-        return NextResponse.json({ success: false, error: 'Only Administrators and Developers can delete schools.' }, { status: 403 });
-      }
-
       const targetId = clean(body.id || body.schoolId, 100);
       if (!targetId) {
         return NextResponse.json({ success: false, error: 'Target school ID is required.' }, { status: 400 });
@@ -270,7 +234,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // 5. Update single institution (Admin, Developer, or matching Branch)
+    // 5. Update single institution (Developer/Super Admin only)
     const schoolUpdate = body.school || body;
     const targetId = clean(schoolUpdate.id, 100);
     const targetBranchId = clean(schoolUpdate.branchId, 100);
@@ -283,28 +247,6 @@ export async function POST(req: Request) {
       schoolIndex = currentSchools.findIndex((s) => s.branchId === targetBranchId);
     }
 
-    // If caller is a branch (not admin/dev), verify they only edit their own school
-    if (!isDeveloper && !isAdmin) {
-      const allowedBranchMatches = [
-        callerBranchId,
-        callerEmail,
-        profile.branchName,
-      ].filter(Boolean);
-
-      const targetSchool = schoolIndex >= 0 ? currentSchools[schoolIndex] : null;
-      const schoolBelongsToBranch = targetSchool && (
-        allowedBranchMatches.includes(targetSchool.branchId || '') ||
-        allowedBranchMatches.some(m => targetSchool.name.toLowerCase().includes(String(m).toLowerCase()))
-      );
-
-      if (!schoolBelongsToBranch && targetBranchId !== callerBranchId) {
-        return NextResponse.json(
-          { success: false, error: 'Unauthorized: A branch can only update its own institutional directory record.' },
-          { status: 403 }
-        );
-      }
-    }
-
     if (schoolIndex === -1) {
       return NextResponse.json(
         { success: false, error: `Institution not found in directory for id "${targetId}" or branchId "${targetBranchId}".` },
@@ -315,9 +257,9 @@ export async function POST(req: Request) {
     const existing = currentSchools[schoolIndex];
 
     // Prepare updated record
-    const updatedBranchId = isDeveloper || isAdmin
-      ? (schoolUpdate.branchId !== undefined ? clean(schoolUpdate.branchId, 100) : existing.branchId)
-      : (existing.branchId || callerBranchId);
+    const updatedBranchId = schoolUpdate.branchId !== undefined
+      ? clean(schoolUpdate.branchId, 100)
+      : existing.branchId;
 
     // If branchId is present, fee portal can be active
     const hasBranchId = Boolean(updatedBranchId && updatedBranchId.trim().length > 0);
@@ -364,4 +306,3 @@ export async function POST(req: Request) {
     );
   }
 }
-

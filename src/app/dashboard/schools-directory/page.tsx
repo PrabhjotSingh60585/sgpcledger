@@ -58,31 +58,21 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function SchoolsDirectoryManagementPage() {
   const {
-    currentUser,
     currentUserProfile,
-    currentUserRole,
     currentBranchId,
     isSuperAdmin,
-    isExecutive,
     branches,
   } = useData();
   const auth = useAuth();
   const { toast } = useToast();
 
-  const userEmail = (currentUser?.email || '').toLowerCase().trim();
-  const isAdmin =
-    currentUserRole === 'admin' ||
-    currentUserProfile?.role === 'admin' ||
-    userEmail === 'iadesgpc@gmail.com';
-
   const isDeveloper =
     Boolean(isSuperAdmin) ||
     String(currentUserProfile?.role || '') === 'developer' ||
     String(currentUserProfile?.role || '') === 'superadmin' ||
-    String(currentUserProfile?.role || '') === 'super_admin' ||
-    userEmail.includes('prabhjot');
+    String(currentUserProfile?.role || '') === 'super_admin';
 
-  const canManageAll = isDeveloper || isAdmin || isExecutive;
+  const canManageAll = isDeveloper;
   const isBranchUser = !canManageAll && Boolean(currentBranchId || currentUserProfile?.branchId);
 
   // Directory State
@@ -381,11 +371,6 @@ export default function SchoolsDirectoryManagementPage() {
                   Developer Clearance
                 </Badge>
               )}
-              {isAdmin && !isDeveloper && (
-                <Badge className="bg-sky-500/20 text-sky-300 border-sky-500/40 text-[10px] uppercase font-bold px-2.5 py-0.5">
-                  Institutional Administrator
-                </Badge>
-              )}
               {isBranchUser && (
                 <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/40 text-[10px] uppercase font-bold px-2.5 py-0.5">
                   Branch Desk: {currentBranchId || currentUserProfile?.branchId}
@@ -397,7 +382,7 @@ export default function SchoolsDirectoryManagementPage() {
               Educational Institutions <span className="text-amber-400">Directory &amp; Branch Portal Registry</span>
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Administrators and Developers have authoritative rights to update school details, bind official branch IDs, and activate student online fee payment portals. When a branch receives its registered ID, fee portal features become immediately operational.
+              Only Developers and Super Admins can update school details, bind official branch IDs, and activate student online fee payment portals.
             </p>
           </div>
 
@@ -656,14 +641,16 @@ export default function SchoolsDirectoryManagementPage() {
 
                     {/* Operational Action Buttons */}
                     <div className="flex items-center gap-2 pt-2">
-                      <Button
-                        onClick={() => handleOpenEdit(school)}
-                        size="sm"
-                        className="flex-1 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold gap-1.5 shadow-sm"
-                      >
-                        <Edit className="w-3.5 h-3.5 text-amber-400" />
-                        Edit &amp; Configure Portal
-                      </Button>
+                      {canManageAll && (
+                        <Button
+                          onClick={() => handleOpenEdit(school)}
+                          size="sm"
+                          className="flex-1 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold gap-1.5 shadow-sm"
+                        >
+                          <Edit className="w-3.5 h-3.5 text-amber-400" />
+                          Edit &amp; Configure Portal
+                        </Button>
+                      )}
 
                       {hasBranchId && (
                         <Link href={`/pay?branch=${encodeURIComponent(school.branchId || '')}`} target="_blank">

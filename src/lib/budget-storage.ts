@@ -570,8 +570,14 @@ export function calculateBudgetActualsFromLedger(
 // EXCEL EXPORT (Faithful replica of Budget_Report_2025.xlsx)
 // -------------------------------------------------------------
 
-export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
+export type BudgetReportLanguageMode = 'pa' | 'bilingual' | 'en';
+
+export function exportBudgetToExcelFile(
+  rawBudget: BudgetDocument,
+  options: { langMode?: BudgetReportLanguageMode } = {}
+): Uint8Array {
   const budget = normalizeBudgetDocument(rawBudget);
+  const langMode = options.langMode || 'bilingual';
   const wb = XLSX.utils.book_new();
 
   const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
@@ -579,25 +585,37 @@ export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
     : ['2022-23', '2023-24', '2024-25'];
 
   const rows: any[][] = [];
+  const localized = (pa: string, en: string) =>
+    langMode === 'pa' ? pa : langMode === 'en' ? en : `${pa} / ${en}`;
+  const headName = (head: BudgetHeadRow) =>
+    langMode === 'pa' ? head.punjabiName : langMode === 'en' ? head.englishName : `${head.punjabiName} (${head.englishName})`;
+  const punjabiStatus = ({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ' }[budget.status] || '');
+  const statusLabel = langMode === 'pa'
+    ? punjabiStatus
+    : langMode === 'en'
+      ? budget.status
+      : `${punjabiStatus} / ${budget.status}`;
 
   // Header rows
-  rows.push(['ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥']);
-  rows.push([`BUDGET REPORT ${budget.financialYear}`]);
-  rows.push([`${budget.budgetName} — ${budget.budgetHead} [ID: ${budget.budgetId} | Ver: ${budget.version} | Status: ${budget.status}]`]);
+  rows.push([localized('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥', 'IK ONKAR WAHEGURU JI KI FATEH')]);
+  rows.push([`${localized('ਬਜਟ ਰਿਪੋਰਟ', 'BUDGET REPORT')} ${budget.financialYear}`]);
   rows.push([
-    'S.No',
-    'ਨਾਮ ਖਾਤਾ',
+    `${budget.budgetName} — ${budget.budgetHead} [${localized('ਆਈ.ਡੀ.', 'ID')}: ${budget.budgetId} | ${localized('ਵਰਜਨ', 'Version')}: ${budget.version} | ${localized('ਸਥਿਤੀ', 'Status')}: ${statusLabel}]`
+  ]);
+  rows.push([
+    localized('ਲੜੀ', 'S.No'),
+    localized('ਨਾਮ ਖਾਤਾ', 'Account Head'),
     historicalHeaders[0],
     historicalHeaders[1],
     historicalHeaders[2],
-    'Q1',
-    'Q2',
-    'Q3',
-    'Q1+Q2+Q3',
-    'Q4',
-    `${budget.financialYear} Total`,
-    `Approved Budget (${budget.financialYear.slice(-5)})`,
-    `Demand (Proposed)`
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : langMode === 'en' ? 'Q1' : 'ਤਿਮਾਹੀ ੧ / Q1',
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : langMode === 'en' ? 'Q2' : 'ਤਿਮਾਹੀ ੨ / Q2',
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : langMode === 'en' ? 'Q3' : 'ਤਿਮਾਹੀ ੩ / Q3',
+    langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : langMode === 'en' ? 'Q1+Q2+Q3' : '੯ ਮਹੀਨੇ ਜੋੜ / Q1+Q2+Q3',
+    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : langMode === 'en' ? 'Q4' : 'ਤਿਮਾਹੀ ੪ / Q4',
+    langMode === 'pa' ? `${budget.financialYear} ਸਾਲਾਨਾ ਕੁੱਲ` : langMode === 'en' ? `${budget.financialYear} Total` : `${budget.financialYear} ਸਾਲਾਨਾ ਕੁੱਲ / Total`,
+    langMode === 'pa' ? `ਪ੍ਰਵਾਨਿਤ ਬਜਟ (${budget.financialYear.slice(-5)})` : langMode === 'en' ? `Approved Budget (${budget.financialYear.slice(-5)})` : `ਪ੍ਰਵਾਨਿਤ ਬਜਟ / Approved (${budget.financialYear.slice(-5)})`,
+    localized('ਅਗਲੇ ਸਾਲ ਦੀ ਮੰਗ', 'Demand Next FY')
   ]);
 
   // Split into Income, P/L Support, and Expense
@@ -622,9 +640,9 @@ export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
   };
 
   // Section 1: INCOME
-  rows.push(['INCOME']);
+  rows.push([localized('ਆਮਦਨ', 'INCOME')]);
   incomeHeads.forEach(h => {
-    rows.push([h.sortOrder, h.punjabiName, ...computeHeadCols(h)]);
+    rows.push([h.sortOrder, headName(h), ...computeHeadCols(h)]);
   });
 
   // Calculate Income sums
@@ -635,13 +653,13 @@ export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
       incomeSums[idx] += val;
     });
   });
-  rows.push(['', 'ਆਮਦਨ ਜੋੜ', ...incomeSums]);
+  rows.push(['', localized('ਆਮਦਨ ਜੋੜ', 'TOTAL INCOME'), ...incomeSums]);
 
   // Section 2: P/L Support
-  rows.push(['', 'ਘਾਟਾ', ...incomeSums.map(() => '-')]);
-  rows.push(['P/L']);
+  rows.push(['', localized('ਘਾਟਾ', 'DEFICIT'), ...incomeSums.map(() => '-')]);
+  rows.push([localized('ਵਿੱਤੀ ਸਹਾਇਤਾ', 'P/L SUPPORT')]);
   plHeads.forEach(h => {
-    rows.push([h.sortOrder, h.punjabiName, ...computeHeadCols(h)]);
+    rows.push([h.sortOrder, headName(h), ...computeHeadCols(h)]);
   });
 
   const plSums = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -651,16 +669,16 @@ export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
       plSums[idx] += val;
     });
   });
-  rows.push(['', 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋ', ...plSums]);
-  rows.push(['', 'ਸਹਾਇਤਾ ਦੇਣ ਤੋਂ ਬਾਅਦ ਘਾਟਾ', ...plSums.map(() => '-')]);
+  rows.push(['', localized('ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ', 'TOTAL FINANCIAL SUPPORT FROM SGPC'), ...plSums]);
+  rows.push(['', localized('ਸਹਾਇਤਾ ਤੋਂ ਬਾਅਦ ਘਾਟਾ', 'DEFICIT AFTER SUPPORT'), ...plSums.map(() => '-')]);
 
   const totalIncomeAndSupport = incomeSums.map((inc, i) => inc + plSums[i]);
-  rows.push(['', 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)', ...totalIncomeAndSupport]);
+  rows.push(['', localized('ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)', 'TOTAL (INCOME + SUPPORT)'), ...totalIncomeAndSupport]);
 
   // Section 3: EXPENSE
-  rows.push(['EXPENSE']);
+  rows.push([localized('ਖ਼ਰਚੇ', 'EXPENDITURE')]);
   expenseHeads.forEach(h => {
-    rows.push([h.sortOrder, h.punjabiName, ...computeHeadCols(h)]);
+    rows.push([h.sortOrder, headName(h), ...computeHeadCols(h)]);
   });
 
   const expenseSums = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -670,15 +688,15 @@ export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
       expenseSums[idx] += val;
     });
   });
-  rows.push(['', 'ਕੁੱਲ ਖਰਚ ਜੋੜ', ...expenseSums]);
+  rows.push(['', localized('ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ', 'TOTAL EXPENDITURE'), ...expenseSums]);
 
   // Surplus / Deficit
   const surplusSums = totalIncomeAndSupport.map((avail, i) => {
     const diff = avail - expenseSums[i];
     return diff > 0 ? diff : 0;
   });
-  rows.push(['', 'ਬੱਚਤ', ...surplusSums]);
-  rows.push(['', 'ਕੁੱਲ ਜੋੜ', ...expenseSums]);
+  rows.push(['', localized('ਬੱਚਤ / ਘਾਟਾ', 'SURPLUS / DEFICIT'), ...surplusSums]);
+  rows.push(['', localized('ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ', 'GRAND TOTAL BALANCED'), ...expenseSums]);
 
   const ws = XLSX.utils.aoa_to_sheet(rows);
 
@@ -699,7 +717,15 @@ export function exportBudgetToExcelFile(rawBudget: BudgetDocument): Uint8Array {
     { wch: 18 }  // Demand
   ];
 
-  XLSX.utils.book_append_sheet(wb, ws, 'Budget Report');
+  XLSX.utils.book_append_sheet(
+    wb,
+    ws,
+    langMode === 'pa'
+      ? 'ਬਜਟ ਰਿਪੋਰਟ'
+      : langMode === 'en'
+        ? 'Budget Report'
+        : 'ਬਜਟ ਰਿਪੋਰਟ - Budget Report'
+  );
   const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   return new Uint8Array(buffer);
 }
@@ -858,6 +884,10 @@ export async function generateBudgetSummaryPdf(
 
   const langMode = options?.langMode || 'bilingual';
   const useGurmukhiDigits = Boolean(options?.useGurmukhiDigits);
+  const reportLabel = (punjabi: string, english: string) =>
+    langMode === 'pa' ? punjabi : langMode === 'en' ? english : `${punjabi}\n${english}`;
+  const punjabiStatus = ({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ' }[budget.status] || '');
+  const statusLabel = reportLabel(punjabiStatus, budget.status.toUpperCase());
 
   const hasRaavi = await ensureRaaviFont(doc);
   const fontMain = hasRaavi ? getGurmukhiFontName(doc) : 'helvetica';
@@ -893,7 +923,11 @@ export async function generateBudgetSummaryPdf(
   doc.setFontSize(13);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    hasRaavi ? 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥' : 'IK ONKAR WAHEGURU JI KI FATEH',
+    langMode === 'en' || !hasRaavi
+      ? 'IK ONKAR WAHEGURU JI KI FATEH'
+      : langMode === 'bilingual'
+        ? 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥\nIK ONKAR WAHEGURU JI KI FATEH'
+        : 'ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥',
     pageWidth / 2,
     26,
     { align: 'center' }
@@ -905,7 +939,9 @@ export async function generateBudgetSummaryPdf(
   doc.text(
     langMode === 'pa'
       ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
-      : 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)',
+      : langMode === 'en'
+        ? 'Shiromani Gurdwara Parbandhak Committee, Sri Amritsar'
+        : 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)',
     pageWidth / 2,
     38,
     { align: 'center' }
@@ -923,7 +959,9 @@ export async function generateBudgetSummaryPdf(
   doc.text(
     langMode === 'pa'
       ? `ਬਜਟ ਦਾ ਨਾਮ: ${budget.budgetName.toUpperCase()}  •  ਬਜਟ ਮੱਦ: ${budget.budgetHead.toUpperCase()}`
-      : `BUDGET NAME: ${budget.budgetName.toUpperCase()}  •  BUDGET HEAD: ${budget.budgetHead.toUpperCase()}`,
+      : langMode === 'en'
+        ? `BUDGET NAME: ${budget.budgetName.toUpperCase()}  •  BUDGET HEAD: ${budget.budgetHead.toUpperCase()}`
+        : `ਬਜਟ ਦਾ ਨਾਮ / BUDGET NAME: ${budget.budgetName.toUpperCase()}  •  ਬਜਟ ਮੱਦ / BUDGET HEAD: ${budget.budgetHead.toUpperCase()}`,
     pageWidth / 2,
     63,
     { align: 'center' }
@@ -934,7 +972,11 @@ export async function generateBudgetSummaryPdf(
   doc.setTextColor(100, 116, 139);
   const fyFormatted = useGurmukhiDigits ? toGDigits(budget.financialYear) : budget.financialYear;
   doc.text(
-    `FINANCIAL YEAR: ${fyFormatted}  •  BUDGET ID: ${budget.budgetId}  •  VERSION: ${budget.version}  •  STATUS: ${budget.status.toUpperCase()}`,
+    langMode === 'pa'
+      ? `ਵਿੱਤੀ ਸਾਲ: ${fyFormatted}  •  ਬਜਟ ਆਈ.ਡੀ.: ${budget.budgetId}  •  ਵਰਜਨ: ${budget.version}  •  ਸਥਿਤੀ: ${statusLabel}`
+      : langMode === 'en'
+        ? `FINANCIAL YEAR: ${fyFormatted}  •  BUDGET ID: ${budget.budgetId}  •  VERSION: ${budget.version}  •  STATUS: ${statusLabel}`
+        : `ਵਿੱਤੀ ਸਾਲ / FINANCIAL YEAR: ${fyFormatted}  •  ਬਜਟ ਆਈ.ਡੀ. / BUDGET ID: ${budget.budgetId}  •  ਵਰਜਨ / VERSION: ${budget.version}  •  ਸਥਿਤੀ / STATUS: ${statusLabel}`,
     pageWidth / 2,
     73,
     { align: 'center' }
@@ -959,10 +1001,10 @@ export async function generateBudgetSummaryPdf(
 
   const renderHeadTitle = (h: BudgetHeadRow) => {
     if (langMode === 'pa') {
-      return h.punjabiName || h.englishName;
+      return h.punjabiName;
     }
     if (langMode === 'en') {
-      return h.englishName + (h.punjabiName ? ` (${h.punjabiName})` : '');
+      return h.englishName;
     }
     return `${h.punjabiName || h.englishName} (${h.englishName})`;
   };
@@ -1042,7 +1084,7 @@ export async function generateBudgetSummaryPdf(
   // Section 1: Income
   bodyData.push([
     {
-      content: langMode === 'pa' ? '੧. ਆਮਦਨ (INCOME HEADS)' : '1. REVENUE & INCOME HEADS (੧. ਆਮਦਨ)',
+      content: reportLabel('੧. ਆਮਦਨ', '1. INCOME HEADS'),
       colSpan: 13,
       styles: { fontStyle: 'bold', fillColor: [219, 234, 254], textColor: [30, 58, 138], fontSize: 7.5 }
     }
@@ -1061,7 +1103,7 @@ export async function generateBudgetSummaryPdf(
   // Income Subtotal
   bodyData.push([
     { content: '', styles: { halign: 'center' } },
-    { content: langMode === 'pa' ? 'ਆਮਦਨ ਜੋੜ' : 'ਆਮਦਨ ਜੋੜ (TOTAL REVENUE & INCOME)', styles: { fontStyle: 'bold' } },
+    { content: reportLabel('ਆਮਦਨ ਜੋੜ', 'TOTAL INCOME'), styles: { fontStyle: 'bold' } },
     fmt(incomeSum.y1), fmt(incomeSum.y2), fmt(incomeSum.y3), fmt(incomeSum.q1), fmt(incomeSum.q2), fmt(incomeSum.q3),
     fmt(incomeSum.q1q2q3), fmt(incomeSum.q4), fmt(incomeSum.fyTotal), fmt(incomeSum.approved), fmt(incomeSum.demand)
   ]);
@@ -1069,7 +1111,7 @@ export async function generateBudgetSummaryPdf(
   // Section 2: P/L Support
   bodyData.push([
     {
-      content: langMode === 'pa' ? '੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (P/L)' : '2. CENTRAL FINANCIAL ASSISTANCE FROM SGPC FUNDS (੨. ਵਿੱਤੀ ਸਹਾਇਤਾ)',
+      content: reportLabel('੨. ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ ਵਿੱਤੀ ਸਹਾਇਤਾ (P/L)', '2. FINANCIAL SUPPORT FROM SGPC FUNDS (P/L)'),
       colSpan: 13,
       styles: { fontStyle: 'bold', fillColor: [254, 243, 199], textColor: [146, 64, 14], fontSize: 7.5 }
     }
@@ -1088,7 +1130,7 @@ export async function generateBudgetSummaryPdf(
   // P/L Subtotal
   bodyData.push([
     { content: '', styles: { halign: 'center' } },
-    { content: langMode === 'pa' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ (TOTAL P/L SUPPORT)', styles: { fontStyle: 'bold' } },
+    { content: reportLabel('ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ', 'TOTAL FINANCIAL SUPPORT (P/L)'), styles: { fontStyle: 'bold' } },
     fmt(plSum.y1), fmt(plSum.y2), fmt(plSum.y3), fmt(plSum.q1), fmt(plSum.q2), fmt(plSum.q3),
     fmt(plSum.q1q2q3), fmt(plSum.q4), fmt(plSum.fyTotal), fmt(plSum.approved), fmt(plSum.demand)
   ]);
@@ -1096,7 +1138,7 @@ export async function generateBudgetSummaryPdf(
   // Combined Inflow
   bodyData.push([
     { content: '', styles: { halign: 'center' } },
-    { content: langMode === 'pa' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)' : 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL (INCOME + SUPPORT)', styles: { fontStyle: 'bold', textColor: [6, 95, 70] } },
+    { content: reportLabel('ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)', 'TOTAL (INCOME + SUPPORT)'), styles: { fontStyle: 'bold', textColor: [6, 95, 70] } },
     fmt(totalIncomeAndPl.y1), fmt(totalIncomeAndPl.y2), fmt(totalIncomeAndPl.y3), fmt(totalIncomeAndPl.q1), fmt(totalIncomeAndPl.q2), fmt(totalIncomeAndPl.q3),
     fmt(totalIncomeAndPl.q1q2q3), fmt(totalIncomeAndPl.q4), fmt(totalIncomeAndPl.fyTotal), fmt(totalIncomeAndPl.approved), fmt(totalIncomeAndPl.demand)
   ]);
@@ -1104,7 +1146,7 @@ export async function generateBudgetSummaryPdf(
   // Section 3: Operating Expenditure
   bodyData.push([
     {
-      content: langMode === 'pa' ? '੩. ਖ਼ਰਚੇ (EXPENDITURE — ੬੧ ਮੱਦਾਂ)' : '3. INSTITUTIONAL OPERATING EXPENDITURE (੩. ਖ਼ਰਚੇ — 61 HEADS)',
+      content: reportLabel('੩. ਖ਼ਰਚੇ (੬੧ ਮੱਦਾਂ)', '3. INSTITUTIONAL OPERATING EXPENDITURE (61 HEADS)'),
       colSpan: 13,
       styles: { fontStyle: 'bold', fillColor: [254, 226, 226], textColor: [153, 27, 27], fontSize: 7.5 }
     }
@@ -1123,7 +1165,7 @@ export async function generateBudgetSummaryPdf(
   // Expense Subtotal
   bodyData.push([
     { content: '', styles: { halign: 'center' } },
-    { content: langMode === 'pa' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ' : 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)', styles: { fontStyle: 'bold', textColor: [153, 27, 27] } },
+    { content: reportLabel('ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ', 'TOTAL EXPENDITURE'), styles: { fontStyle: 'bold', textColor: [153, 27, 27] } },
     fmt(expenseSum.y1), fmt(expenseSum.y2), fmt(expenseSum.y3), fmt(expenseSum.q1), fmt(expenseSum.q2), fmt(expenseSum.q3),
     fmt(expenseSum.q1q2q3), fmt(expenseSum.q4), fmt(expenseSum.fyTotal), fmt(expenseSum.approved), fmt(expenseSum.demand)
   ]);
@@ -1131,7 +1173,7 @@ export async function generateBudgetSummaryPdf(
   // Surplus / Deficit
   bodyData.push([
     { content: '', styles: { halign: 'center' } },
-    { content: langMode === 'pa' ? 'ਬੱਚਤ (ਕੁੱਲ ਬੱਚਤ)' : 'ਬੱਚਤ (SURPLUS) / ਘਾਟਾ (DEFICIT)', styles: { fontStyle: 'bold', textColor: [146, 64, 14] } },
+    { content: reportLabel('ਬੱਚਤ / ਘਾਟਾ', 'SURPLUS / DEFICIT'), styles: { fontStyle: 'bold', textColor: [146, 64, 14] } },
     fmt(surplus.y1), fmt(surplus.y2), fmt(surplus.y3), fmt(surplus.q1), fmt(surplus.q2), fmt(surplus.q3),
     fmt(surplus.q1q2q3), fmt(surplus.q4), fmt(surplus.fyTotal), fmt(surplus.approved), fmt(surplus.demand)
   ]);
@@ -1139,7 +1181,7 @@ export async function generateBudgetSummaryPdf(
   // Grand Total Balanced
   bodyData.push([
     { content: '', styles: { halign: 'center' } },
-    { content: langMode === 'pa' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ' : 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ (GRAND TOTAL BALANCED)', styles: { fontStyle: 'bold', textColor: [15, 23, 42] } },
+    { content: reportLabel('ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ', 'GRAND TOTAL BALANCED'), styles: { fontStyle: 'bold', textColor: [15, 23, 42] } },
     fmt(totalIncomeAndPl.y1), fmt(totalIncomeAndPl.y2), fmt(totalIncomeAndPl.y3), fmt(totalIncomeAndPl.q1), fmt(totalIncomeAndPl.q2), fmt(totalIncomeAndPl.q3),
     fmt(totalIncomeAndPl.q1q2q3), fmt(totalIncomeAndPl.q4), fmt(totalIncomeAndPl.fyTotal), fmt(totalIncomeAndPl.approved), fmt(totalIncomeAndPl.demand)
   ]);
@@ -1233,9 +1275,19 @@ export async function generateBudgetSummaryPdf(
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(240, 240, 246);
         try {
-          doc.text('DRAFT - PRELIMINARY ESTIMATE', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
+          const draftWatermark = langMode === 'pa'
+            ? 'ਮਸੌਦਾ - ਮੁੱਢਲਾ ਅਨੁਮਾਨ'
+            : langMode === 'en'
+              ? 'DRAFT - PRELIMINARY ESTIMATE'
+              : 'ਮਸੌਦਾ / DRAFT - PRELIMINARY ESTIMATE';
+          doc.text(draftWatermark, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
         } catch {
-          doc.text('DRAFT - PRELIMINARY ESTIMATE', pageWidth / 2, pageHeight / 2, { align: 'center' });
+          const draftWatermark = langMode === 'pa'
+            ? 'ਮਸੌਦਾ - ਮੁੱਢਲਾ ਅਨੁਮਾਨ'
+            : langMode === 'en'
+              ? 'DRAFT - PRELIMINARY ESTIMATE'
+              : 'ਮਸੌਦਾ / DRAFT - PRELIMINARY ESTIMATE';
+          doc.text(draftWatermark, pageWidth / 2, pageHeight / 2, { align: 'center' });
         }
         doc.restoreGraphicsState();
       }
@@ -1245,12 +1297,18 @@ export async function generateBudgetSummaryPdf(
       doc.setFontSize(6.5);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
+        reportLabel(
+          'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਸਿੱਖਿਆ ਡਾਇਰੈਕਟੋਰੇਟ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
+          'Shiromani Gurdwara Parbandhak Committee (Directorate of Education) • Official Budget Report'
+        ),
         24,
         pageHeight - 14
       );
       doc.text(
-        `Page ${data.pageNumber} of ${doc.internal.pages.length - 1}`,
+        reportLabel(
+          `ਪੰਨਾ ${data.pageNumber} ਵਿੱਚੋਂ ${doc.internal.pages.length - 1}`,
+          `Page ${data.pageNumber} of ${doc.internal.pages.length - 1}`
+        ),
         pageWidth - 24,
         pageHeight - 14,
         { align: 'right' }
@@ -1276,7 +1334,11 @@ export async function generateBudgetSummaryPdf(
                 : 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)\nPrepared By (Accountant)'
           },
           {
-            name: langMode === 'pa' ? 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ' : 'Principal / Incharge / Manager',
+            name: langMode === 'pa'
+              ? 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ'
+              : langMode === 'en'
+                ? 'Principal / Incharge / Manager'
+                : 'ਪ੍ਰਿੰਸੀਪਲ / ਇੰਚਾਰਜ / ਮੈਨੇਜਰ\nPrincipal / Incharge / Manager',
             title: langMode === 'pa'
               ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)'
               : langMode === 'en'
@@ -1284,7 +1346,11 @@ export async function generateBudgetSummaryPdf(
                 : 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)\nVerified By (Principal / Manager)'
           },
           {
-            name: langMode === 'pa' ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ' : 'SGPC Internal Audit Wing',
+            name: langMode === 'pa'
+              ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ'
+              : langMode === 'en'
+                ? 'SGPC Internal Audit Wing'
+                : 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅੰਦਰੂਨੀ ਆਡਿਟ ਵਿੰਗ\nSGPC Internal Audit Wing',
             title: langMode === 'pa'
               ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)'
               : langMode === 'en'

@@ -4,7 +4,7 @@
  * Implements the institutional master blueprint:
  * 1. Bank-selected Tally data fetching (preserves unselected accounts).
  * 2. Two display modes (Chart of Accounts Name vs Tally Ledger Name) for budget heads.
- * 3. Multi-ledger mapping: multiple Tally ledgers can map to one approved budget head.
+ * 3. Exact canonical-name matching between Tally ledgers and approved budget heads.
  * 4. Available budget calculation: Approved (read-only) - Actual Utilisation (from Tally expenses).
  * 5. Period Movement: Opening + Disbursements - Settlements - Recoveries = Closing.
  * 6. Bank Movement: Institution-wide monitoring of selected bank accounts.
@@ -48,6 +48,12 @@ export const INSTITUTIONAL_ADVANCE_PAYMENTS_KEY = 'sgpc_institutional_advance_pa
 export const EVENT_BUDGET_SYNC_COMPLETED = 'sgpc:budget-tally-sync-completed';
 export const EVENT_MAPPINGS_UPDATED = 'sgpc:budget-tally-mappings-updated';
 export const EVENT_ADVANCE_PAYMENTS_UPDATED = 'sgpc:institutional-advance-payments-updated';
+
+function getBudgetMappingStorageKey(branchId?: string): string {
+  return branchId
+    ? `${BUDGET_TALLY_MAPPINGS_KEY}:${encodeURIComponent(branchId)}`
+    : BUDGET_TALLY_MAPPINGS_KEY;
+}
 
 // ==========================================
 // DATA STRUCTURES
@@ -234,7 +240,6 @@ export interface TallySyncHistoryEntry {
 
 // ==========================================
 // DEFAULT SEED MAPPINGS (SGPC CHART OF ACCOUNTS <-> TALLY)
-// Multiple Tally ledgers can map to one approved budget head!
 // ==========================================
 const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
   {
@@ -242,7 +247,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-01',
     coaName: 'Guru Ka Langar Provisions, Flour, Rice, Pulses & Dairy',
     punjabiName: 'ਗੁਰੂ ਕਾ ਲੰਗਰ ਰਸਦ ਅਤੇ ਦੁੱਧ',
-    tallyLedgerNames: ['Langar Provisions', 'Langar Dairy & Milk', 'Rasad & Kiryana', 'Ghee & Cooking Oil'],
+    tallyLedgerNames: ['Guru Ka Langar Provisions, Flour, Rice, Pulses & Dairy'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -251,7 +256,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-02',
     coaName: 'Building Construction, Civil Works, Renovation & Maintenance',
     punjabiName: 'ਇਮਾਰਤ ਉਸਾਰੀ, ਨਵੀਨੀਕਰਨ ਅਤੇ ਮੁਰੰਮਤ',
-    tallyLedgerNames: ['Building Repairs', 'Civil Construction Works', 'Repair & Maintenance', 'Building Maintenance'],
+    tallyLedgerNames: ['Building Construction, Civil Works, Renovation & Maintenance'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -260,7 +265,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-03',
     coaName: 'Staff Salaries, Allowances, Gratuity & EPF Welfare',
     punjabiName: 'ਸਟਾਫ਼ ਤਨਖਾਹਾਂ, ਭੱਤੇ ਤੇ ਈ.ਪੀ.ਐਫ.',
-    tallyLedgerNames: ['Salary Expenses', 'Staff Remuneration', 'EPF Employer Contribution', 'Staff Welfare & Allowances'],
+    tallyLedgerNames: ['Staff Salaries, Allowances, Gratuity & EPF Welfare'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -269,7 +274,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-04',
     coaName: 'Electricity, Solar Power, Water & Sewerage Utility Charges',
     punjabiName: 'ਬਿਜਲੀ, ਸੋਲਰ ਪਾਵਰ, ਪਾਣੀ ਤੇ ਸੀਵਰੇਜ ਖਰਚੇ',
-    tallyLedgerNames: ['Electricity Charges', 'Power & Fuel', 'Water Supply Charges', 'Electricity Bill'],
+    tallyLedgerNames: ['Electricity, Solar Power, Water & Sewerage Utility Charges'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -278,7 +283,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-05',
     coaName: 'Printing, Stationery, Office Supplies & Gurmat Publications',
     punjabiName: 'ਛਪਾਈ, ਸਟੇਸ਼ਨਰੀ, ਦਫ਼ਤਰੀ ਸਮਾਨ ਅਤੇ ਗੁਰਮਤਿ ਸਾਹਿਤ',
-    tallyLedgerNames: ['Printing & Stationery', 'Office Stationery', 'Gurmat Literature Publication', 'Stationery Expenses'],
+    tallyLedgerNames: ['Printing, Stationery, Publications & Religious Literature'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -287,7 +292,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-06',
     coaName: 'Vehicles, Transport, School Bus Fuel & Fleet Maintenance',
     punjabiName: 'ਗੱਡੀਆਂ, ਟਰਾਂਸਪੋਰਟ, ਬੱਸਾਂ ਦਾ ਤੇਲ ਤੇ ਰਿਪੇਅਰ',
-    tallyLedgerNames: ['School Bus Expenses', 'Vehicle Fuel (Diesel/Petrol)', 'Fleet Maintenance & Tyres', 'Transport Expenses'],
+    tallyLedgerNames: ['School Bus Fleet, Diesel, Maintenance & Vehicle Expenses'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -296,7 +301,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-07',
     coaName: 'Religious Gurpurab Celebrations, Nagar Kirtan & Diwans',
     punjabiName: 'ਧਾਰਮਿਕ ਗੁਰਪੁਰਬ ਸਮਾਗਮ, ਨਗਰ ਕੀਰਤਨ ਤੇ ਦੀਵਾਨ',
-    tallyLedgerNames: ['Gurpurab Celebration Expenses', 'Dharmic Diwan Expenses', 'Nagar Kirtan Arrangement'],
+    tallyLedgerNames: ['Religious Events, Gurpurabs & Ceremonial Expenses'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -305,7 +310,7 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
     headCode: 'SGPC-BUD-08',
     coaName: 'Educational Scholarships, Needy Student Fee Concessions',
     punjabiName: 'ਵਿੱਦਿਅਕ ਵਜ਼ੀਫ਼ੇ, ਲੋੜਵੰਦ ਵਿਦਿਆਰਥੀਆਂ ਦੀਆਂ ਫ਼ੀਸਾਂ',
-    tallyLedgerNames: ['Student Scholarships', 'Fee Concessions & Aid', 'Education Charity Assistance'],
+    tallyLedgerNames: ['Educational Scholarships, Needy Student Fee Concessions'],
     category: 'expense',
     lastUpdated: '2026-04-01',
   },
@@ -315,18 +320,37 @@ const DEFAULT_MAPPINGS: BudgetHeadMapping[] = [
 // 1. BUDGET-TO-TALLY MAPPING ENGINE
 // ==========================================
 export function getBudgetHeadMappings(branchId?: string): BudgetHeadMapping[] {
-  if (typeof window === 'undefined') return DEFAULT_MAPPINGS;
+  const defaultMappings = () => DEFAULT_MAPPINGS.map(mapping => ({
+    ...mapping,
+    tallyLedgerNames: [...mapping.tallyLedgerNames],
+  }));
+  if (typeof window === 'undefined') return defaultMappings();
   try {
-    const raw = localStorage.getItem(BUDGET_TALLY_MAPPINGS_KEY);
+    const storageKey = getBudgetMappingStorageKey(branchId);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) {
-      localStorage.setItem(BUDGET_TALLY_MAPPINGS_KEY, JSON.stringify(DEFAULT_MAPPINGS));
-      return DEFAULT_MAPPINGS;
+      const legacyRaw = branchId ? localStorage.getItem(BUDGET_TALLY_MAPPINGS_KEY) : null;
+      if (legacyRaw) {
+        const legacyMappings = JSON.parse(legacyRaw);
+        if (Array.isArray(legacyMappings)) {
+          const canonicalMappings = legacyMappings
+            .filter(mapping => typeof mapping?.coaName === 'string' && mapping.coaName.trim())
+            .map(mapping => ({
+              ...mapping,
+              tallyLedgerNames: [mapping.coaName.trim()],
+            }));
+          localStorage.setItem(storageKey, JSON.stringify(canonicalMappings));
+          return canonicalMappings;
+        }
+      }
+      localStorage.setItem(storageKey, JSON.stringify(DEFAULT_MAPPINGS));
+      return defaultMappings();
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_MAPPINGS;
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultMappings();
   } catch (err) {
     console.error('[Tally Budget Service]: Error loading mappings', err);
-    return DEFAULT_MAPPINGS;
+    return defaultMappings();
   }
 }
 
@@ -336,19 +360,24 @@ export function saveBudgetHeadMapping(
   coaName?: string,
   category: 'expense' | 'income' | 'pl_support' = 'expense',
   headCode?: string,
-  punjabiName?: string
+  punjabiName?: string,
+  branchId?: string
 ): void {
   if (typeof window === 'undefined') return;
-  const current = getBudgetHeadMappings();
+  const current = getBudgetHeadMappings(branchId);
   const existingIdx = current.findIndex(m => m.budgetHeadId === budgetHeadId || m.headCode === budgetHeadId);
 
   const cleanNames = Array.from(new Set(tallyLedgerNames.map(s => s.trim()).filter(Boolean)));
+  const canonicalName = coaName?.trim();
+  if (!canonicalName || cleanNames.length !== 1 || cleanNames[0].toLowerCase() !== canonicalName.toLowerCase()) {
+    throw new Error('Tally ledger names must exactly match the approved budget-head name.');
+  }
 
   if (existingIdx >= 0) {
     current[existingIdx] = {
       ...current[existingIdx],
       tallyLedgerNames: cleanNames,
-      coaName: coaName || current[existingIdx].coaName,
+      coaName: canonicalName,
       punjabiName: punjabiName || current[existingIdx].punjabiName,
       category,
       lastUpdated: new Date().toISOString(),
@@ -357,7 +386,7 @@ export function saveBudgetHeadMapping(
     current.push({
       budgetHeadId,
       headCode: headCode || budgetHeadId,
-      coaName: coaName || budgetHeadId,
+      coaName: canonicalName,
       punjabiName,
       tallyLedgerNames: cleanNames,
       category,
@@ -365,7 +394,7 @@ export function saveBudgetHeadMapping(
     });
   }
 
-  localStorage.setItem(BUDGET_TALLY_MAPPINGS_KEY, JSON.stringify(current));
+  localStorage.setItem(getBudgetMappingStorageKey(branchId), JSON.stringify(current));
   window.dispatchEvent(new CustomEvent(EVENT_MAPPINGS_UPDATED));
 }
 
@@ -377,16 +406,8 @@ export function resolveTallyLedgerToBudgetHead(
   const norm = tallyLedgerName.trim().toLowerCase();
 
   for (const m of mappings) {
-    // 1. Direct match in mapped Tally ledger names
-    if (m.tallyLedgerNames.some(t => t.trim().toLowerCase() === norm)) {
-      return m;
-    }
-    // 2. Direct match with SGPC COA name or headCode
-    if (m.coaName.trim().toLowerCase() === norm || m.headCode.toLowerCase() === norm) {
-      return m;
-    }
-    // 3. Substring match
-    if (m.tallyLedgerNames.some(t => norm.includes(t.trim().toLowerCase()) || t.trim().toLowerCase().includes(norm))) {
+    // Tally ledger names must match the approved chart name exactly.
+    if (m.coaName.trim().toLowerCase() === norm) {
       return m;
     }
   }
@@ -677,16 +698,11 @@ export function calculateBudgetMatrixData(
       lastUpdated: '',
     };
 
-    // Find all vouchers matching any of the mapped Tally ledger names
+    // Only the canonical approved budget-head name is accepted as a Tally ledger.
     const matchedVouchers: BudgetMatrixItem['vouchers'] = [];
     const matchedVoucherIds = new Set<string>();
 
-    const searchNames = [
-      ...mapping.tallyLedgerNames,
-      mapping.coaName,
-      head.englishName,
-      head.headCode,
-    ].map(s => s.trim().toLowerCase());
+    const searchNames = [head.englishName.trim().toLowerCase()];
 
     searchNames.forEach(name => {
       const vList = expensesByTallyName.get(name) || [];
@@ -711,8 +727,8 @@ export function calculateBudgetMatrixData(
 
     const netDifference = actualUtilisation - preApproval;
 
-    const displayParticulars = displayMode === 'tally' && mapping.tallyLedgerNames.length > 0
-      ? mapping.tallyLedgerNames.join(', ')
+    const displayParticulars = displayMode === 'tally'
+      ? head.englishName
       : head.englishName || mapping.coaName;
 
     const utilisationPercent = approvedBudget > 0 ? Math.round((actualUtilisation / approvedBudget) * 100) : 0;
@@ -722,7 +738,7 @@ export function calculateBudgetMatrixData(
       headCode: head.headCode,
       coaName: head.englishName || mapping.coaName,
       punjabiName: head.punjabiName || mapping.punjabiName || '',
-      tallyNames: mapping.tallyLedgerNames,
+      tallyNames: [head.englishName],
       displayParticulars,
       category: head.category,
       approvedBudget,

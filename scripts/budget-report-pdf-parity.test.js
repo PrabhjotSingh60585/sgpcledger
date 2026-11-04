@@ -42,24 +42,31 @@ test('Budget PDF Generator Parity Verification', async (t) => {
   });
 
   await t.test('3. PDF generator organizes into 3 distinct official SGPC sections with subtotals', () => {
-    assert.ok(budgetStorageCode.includes('੧. ਆਮਦਨ (INCOME HEADS)'), 'Must include Income Section banner');
+    assert.ok(budgetStorageCode.includes("reportLabel('੧. ਆਮਦਨ', '1. INCOME HEADS')"), 'Must include Income Section banner in all language modes');
     assert.ok(budgetStorageCode.includes('ਆਮਦਨ ਜੋੜ'), 'Must include Income Subtotal');
-    assert.ok(budgetStorageCode.includes('੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ') || budgetStorageCode.includes('ਵਿੱਤੀ ਸਹਾਇਤਾ'), 'Must include P/L Support Section banner');
+    assert.ok(budgetStorageCode.includes('੨. ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ ਵਿੱਤੀ ਸਹਾਇਤਾ'), 'Must include P/L Support Section banner');
     assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ') || budgetStorageCode.includes('ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ'), 'Must include P/L Support Subtotal');
     assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)'), 'Must include Total Available Resources');
-    assert.ok(budgetStorageCode.includes('੩. ਖ਼ਰਚੇ (EXPENDITURE'), 'Must include Operating Expenditure Section banner');
+    assert.ok(budgetStorageCode.includes("reportLabel('੩. ਖ਼ਰਚੇ (੬੧ ਮੱਦਾਂ)', '3. INSTITUTIONAL OPERATING EXPENDITURE (61 HEADS)')"), 'Must include Operating Expenditure Section banner in all language modes');
     assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'), 'Must include Expenditure Subtotal');
-    assert.ok(budgetStorageCode.includes('ਬੱਚਤ (SURPLUS) / ਘਾਟਾ (DEFICIT)'), 'Must include Net Surplus/Deficit');
-    assert.ok(budgetStorageCode.includes('ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ (GRAND TOTAL BALANCED)'), 'Must include Grand Balanced Total');
+    assert.ok(budgetStorageCode.includes("reportLabel('ਬੱਚਤ / ਘਾਟਾ', 'SURPLUS / DEFICIT')"), 'Must include Net Surplus/Deficit in all language modes');
+    assert.ok(budgetStorageCode.includes("reportLabel('ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ', 'GRAND TOTAL BALANCED')"), 'Must include Grand Balanced Total');
   });
 
   await t.test('4. PDF generator includes QR Code, Official Invocation and 4 Statutory Signatories', () => {
     assert.ok(budgetStorageCode.includes('generateQrDataUrl'), 'Must generate QR Code');
-    assert.ok(budgetStorageCode.includes('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥'), 'Must include Gurmukhi invocation');
+    assert.ok(budgetStorageCode.includes('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥'), 'Must include Gurmukhi invocation');
     assert.ok(budgetStorageCode.includes('Prepared By (Accountant)'), 'Must include Accountant signature');
     assert.ok(budgetStorageCode.includes('Verified By (Principal / Manager)'), 'Must include Principal signature');
     assert.ok(budgetStorageCode.includes('Audited By (Internal Audit Wing)'), 'Must include Audit Wing signature');
     assert.ok(budgetStorageCode.includes('Approved By (SGPC Directorate)'), 'Must include Directorate signature');
   });
-});
 
+  await t.test('5. Selected English, Punjabi, or bilingual mode is applied to every budget export', () => {
+    assert.ok(budgetStorageCode.includes("options: { langMode?: BudgetReportLanguageMode }"), 'Excel export must accept the selected language mode');
+    assert.ok(budgetStorageCode.includes("langMode === 'pa' ? head.punjabiName : langMode === 'en' ? head.englishName"), 'Excel head names must follow the selected language');
+    assert.ok(budgetReportViewCode.includes('exportBudgetToExcelFile(budget, { langMode })'), 'Excel export must receive the selected language');
+    assert.ok(budgetStorageCode.includes('return h.englishName;'), 'PDF English mode must not append Punjabi names');
+    assert.ok(budgetStorageCode.includes("langMode === 'en' || !hasRaavi"), 'PDF English mode must use an English invocation');
+  });
+});

@@ -39,6 +39,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import type { Party } from '@/lib/types';
 import Link from 'next/link';
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -48,13 +49,13 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function VendorDirectoryTab() {
-  const { parties, expenses, purchaseOrders, deleteParty, currentUserRole } = useData();
+  const { parties, expenses, purchaseOrders, deleteParty, currentUserRole, currentUserProfile } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [vendorTypeFilter, setVendorTypeFilter] = React.useState<'all' | 'vendors_only' | 'with_purchases'>('all');
 
-  const isAdmin = currentUserRole === 'admin';
-  const isBranch = currentUserRole === 'branch';
+  const canManageVendors = hasPermission('canManageParties', currentUserRole, currentUserProfile?.assignedDuties);
+  const canOnboardVendors = canManageVendors || hasPermission('canCreatePurchaseOrders', currentUserRole, currentUserProfile?.assignedDuties);
 
   // Filter parties that are Vendors, Suppliers, Contractors, or Departments dealing with procurement
   const vendorList = React.useMemo(() => {
@@ -249,18 +250,20 @@ export function VendorDirectoryTab() {
             </button>
           </div>
 
-          <AddPartyDialog
-            preselectedType="Vendor"
-            trigger={
-              <Button
-                size="sm"
-                className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-white gap-1.5 shadow-sm"
-              >
-                <PlusCircle className="h-3.5 w-3.5" />
-                <span>Onboard Vendor</span>
-              </Button>
-            }
-          />
+          {canOnboardVendors && (
+            <AddPartyDialog
+              preselectedType="Vendor"
+              trigger={
+                <Button
+                  size="sm"
+                  className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-white gap-1.5 shadow-sm"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  <span>Onboard Vendor</span>
+                </Button>
+              }
+            />
+          )}
         </div>
       </div>
 
@@ -274,15 +277,17 @@ export function VendorDirectoryTab() {
               No procurement parties found matching your current filter. You can onboard a new supplier using the button above.
             </p>
           </div>
-          <AddPartyDialog
-            preselectedType="Vendor"
-            trigger={
-              <Button variant="outline" size="sm" className="rounded-xl font-bold text-xs gap-1.5 mt-2">
-                <PlusCircle className="h-3.5 w-3.5" />
-                <span>Add Vendor Record</span>
-              </Button>
-            }
-          />
+          {canOnboardVendors && (
+            <AddPartyDialog
+              preselectedType="Vendor"
+              trigger={
+                <Button variant="outline" size="sm" className="rounded-xl font-bold text-xs gap-1.5 mt-2">
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  <span>Add Vendor Record</span>
+                </Button>
+              }
+            />
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -312,37 +317,39 @@ export function VendorDirectoryTab() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      <EditPartyDialog party={vendor} />
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                          <AlertDialogHeader>
-                            <AlertDialogTitle className="text-lg font-black">Delete Vendor Record?</AlertDialogTitle>
-                            <AlertDialogDescription className="text-xs font-medium">
-                              This will permanently remove &quot;{vendor.name}&quot; from the supplier directory.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel className="rounded-xl font-bold">Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => handleDeleteVendor(vendor.id, vendor.userId)}
-                              className="rounded-xl font-bold bg-destructive text-white shadow-lg"
+                    {canManageVendors && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <EditPartyDialog party={vendor} />
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                             >
-                              Confirm Delete
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-lg font-black">Delete Vendor Record?</AlertDialogTitle>
+                              <AlertDialogDescription className="text-xs font-medium">
+                                This will permanently remove &quot;{vendor.name}&quot; from the supplier directory.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="rounded-xl font-bold">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteVendor(vendor.id, vendor.userId)}
+                                className="rounded-xl font-bold bg-destructive text-white shadow-lg"
+                              >
+                                Confirm Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    )}
                   </div>
 
                   {/* Contact Info */}

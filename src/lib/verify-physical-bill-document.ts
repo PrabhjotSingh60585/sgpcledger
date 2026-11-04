@@ -6,11 +6,11 @@ export type PhysicalBillVerificationResult = {
 
 export async function verifyPhysicalBillDocument(
   dataUrl: string,
-  expectedKey: string | undefined,
+  purchaseOrderId: string | undefined,
   idToken: string,
 ): Promise<PhysicalBillVerificationResult> {
-  if (!expectedKey || !/^\d{8}$/.test(expectedKey)) {
-    throw new Error('This purchase order has no valid 8-digit security key. Contact the Internal Auditor before uploading.');
+  if (!purchaseOrderId) {
+    throw new Error('A Purchase Order is required before uploading this document.');
   }
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
   if (!match) {
@@ -21,7 +21,7 @@ export async function verifyPhysicalBillDocument(
   if (imageBlob.size > 4 * 1024 * 1024) throw new Error('Each page image must be smaller than 4 MB for secure scanning.');
   const form = new FormData();
   form.append('image', imageBlob, 'physical-bill-page');
-  form.append('expectedKey', expectedKey);
+  form.append('purchaseOrderId', purchaseOrderId);
   const response = await fetch('/api/bill-verification/ocr', {
     method: 'POST',
     headers: { Authorization: `Bearer ${idToken}` },
@@ -29,7 +29,7 @@ export async function verifyPhysicalBillDocument(
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'Automatic security-key scanning failed. Upload rejected.');
-  if (result.matched !== true || result.extractedKey !== expectedKey) {
+  if (result.matched !== true || typeof result.extractedKey !== 'string' || !/^\d{8}$/.test(result.extractedKey)) {
     throw new Error(result.reason || 'Security key does not match this Purchase Order. Upload rejected.');
   }
   return result as PhysicalBillVerificationResult;
