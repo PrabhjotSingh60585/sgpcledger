@@ -1,5 +1,6 @@
-import { SpeedInsights } from '@vercel/speed-insights/next';
 'use client';
+
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 import React, { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
