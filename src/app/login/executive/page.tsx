@@ -3,6 +3,7 @@
 import { isSession2FaVerified, setSession2FaVerified } from '@/lib/two-factor-session';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -303,20 +304,24 @@ export default function ExecutiveLoginPage() {
           <div className="p-8 pt-7">
             {/* Header */}
             <div className="flex flex-col items-center gap-4 mb-7">
-              {/* Icon badge */}
+              {/* Official Portrait */}
               <div className="relative">
                 <div
                   className="absolute inset-0 rounded-2xl blur-xl opacity-60"
                   style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.7) 0%, transparent 70%)' }}
                 />
-                <div
-                  className="relative w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(20,184,166,0.2) 100%)',
-                    border: '1px solid rgba(16,185,129,0.5)'
-                  }}
-                >
-                  <Landmark className="h-8 w-8 text-emerald-300" />
+                <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-emerald-400/60 shadow-2xl bg-emerald-950/40">
+                  <Image
+                    src="/secretary-education.jpg"
+                    alt="Secretary Education, SGPC"
+                    width={96}
+                    height={96}
+                    className="w-full h-full object-cover object-top"
+                    priority
+                  />
+                </div>
+                <div className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-emerald-600 text-white flex items-center justify-center ring-2 ring-emerald-950 shadow-md" title="Secretary Education Clearance">
+                  <ShieldCheck className="h-3.5 w-3.5" />
                 </div>
               </div>
 

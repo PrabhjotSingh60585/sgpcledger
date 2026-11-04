@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Image from 'next/image';
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
@@ -629,21 +630,33 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       {/* EXECUTIVE HEADER */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-emerald-900/10 pb-5">
         <div>
-          <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-2xl bg-emerald-600/10 border border-emerald-500/20 text-emerald-700 flex items-center justify-center font-black shadow-sm">
-              <Landmark className="h-6 w-6" />
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div className="h-16 w-16 md:h-20 md:w-20 rounded-2xl overflow-hidden border-2 border-emerald-600/30 shadow-lg bg-emerald-950/10">
+                <Image
+                  src="/secretary-education.jpg"
+                  alt="Secretary Education, SGPC"
+                  width={80}
+                  height={80}
+                  className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300"
+                  priority
+                />
+              </div>
+              <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs ring-2 ring-white" title="Secretary Education, SGPC">
+                <ShieldCheck className="h-3 w-3" />
+              </span>
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-2xl lg:text-3xl font-black uppercase tracking-tight text-slate-900">
                   {currentUserProfile?.role === 'assistant_director' ? 'Assistant Director Portal' : 'Secretary Education Portal'}
                 </h1>
-                <Badge className="bg-emerald-600 text-white font-bold text-xs uppercase px-2 py-0.5">
-                  ਸਕੱਤਰੇਤ
+                <Badge className="bg-emerald-700 text-white font-bold text-xs uppercase px-2.5 py-0.5 tracking-wider shadow-xs">
+                  ਸਕੱਤਰੇਤ ਵਿੱਦਿਆ · SECRETARY EDUCATION
                 </Badge>
               </div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mt-0.5">
-                Centralized Governance, Consolidated Multi-School Financials & Administrative Sanctions
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mt-1">
+                SGPC Directorate of Education · Centralized Multi-School Governance & Administrative Sanctions
               </p>
             </div>
           </div>

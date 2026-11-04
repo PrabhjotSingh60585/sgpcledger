@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Image from 'next/image';
 import { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
@@ -445,19 +446,36 @@ export function DirectorateCommandDeck({ portalRole = 'secretary_education' }: D
       {/* EXECUTIVE HERO BANNER */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white p-6 md:p-8 shadow-2xl border border-white/10">
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-black uppercase tracking-widest">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ' : 'SGPC Directorate of Education • Executive Council'}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+            <div className="relative shrink-0">
+              <div className="h-20 w-20 md:h-24 md:w-24 rounded-2xl overflow-hidden border-2 border-indigo-400/40 shadow-xl bg-slate-900/60 ring-2 ring-emerald-400/30">
+                <Image
+                  src="/secretary-education.jpg"
+                  alt="Secretary Education, SGPC"
+                  width={96}
+                  height={96}
+                  className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300"
+                  priority
+                />
+              </div>
+              <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md ring-2 ring-slate-900 font-bold" title="Directorate of Education, SGPC">
+                <ShieldCheck className="h-3.5 w-3.5" />
+              </span>
             </div>
-            <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
-              {isPunjabi ? portalHeadingPunjabi : portalHeading}
-            </h1>
-            <p className="text-xs md:text-sm text-slate-300 max-w-3xl leading-relaxed">
-              {isPunjabi
-                ? 'ਸਾਰੀਆਂ ਸ਼ਾਖਾਵਾਂ ਦੇ ਵਿੱਤੀ ਅਤੇ ਅਕਾਦਮਿਕ ਡਾਟੇ ਦੀ ਇੱਕ ਨਜ਼ਰ \'ਚ ਪੜਤਾਲ, ਆਡਿਟ ਇਤਰਾਜ਼ ਦਰਜ ਕਰਨਾ, ਕਾਰਨ ਦੱਸੋ ਨੋਟਿਸ ਅਤੇ ਅਦਾਇਗੀ ਰੋਕ ਹੁਕਮ ਤਾਮੀਲ ਕਰਨ ਦਾ ਅਧਿਕਾਰਤ ਕੇਂਦਰ।'
-                : 'Central executive intelligence deck to inspect institutional finances and academic vitality at a glance, raise binding clarification queries, and serve legal show-cause notices or disbursement freeze directives across all branches.'}
-            </p>
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-black uppercase tracking-widest">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • ਡਾਇਰੈਕਟੋਰੇਟ ਆਫ਼ ਐਜੂਕੇਸ਼ਨ' : 'SGPC Directorate of Education • Executive Council'}
+              </div>
+              <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
+                {isPunjabi ? portalHeadingPunjabi : portalHeading}
+              </h1>
+              <p className="text-xs md:text-sm text-slate-300 max-w-3xl leading-relaxed">
+                {isPunjabi
+                  ? 'ਸਾਰੀਆਂ ਸ਼ਾਖਾਵਾਂ ਦੇ ਵਿੱਤੀ ਅਤੇ ਅਕਾਦਮਿਕ ਡਾਟੇ ਦੀ ਇੱਕ ਨਜ਼ਰ \'ਚ ਪੜਤਾਲ, ਆਡਿਟ ਇਤਰਾਜ਼ ਦਰਜ ਕਰਨਾ, ਕਾਰਨ ਦੱਸੋ ਨੋਟਿਸ ਅਤੇ ਅਦਾਇਗੀ ਰੋਕ ਹੁਕਮ ਤਾਮੀਲ ਕਰਨ ਦਾ ਅਧਿਕਾਰਤ ਕੇਂਦਰ।'
+                  : 'Central executive intelligence deck to inspect institutional finances and academic vitality at a glance, raise binding clarification queries, and serve legal show-cause notices or disbursement freeze directives across all branches.'}
+              </p>
+            </div>
           </div>
 
           {/* Quick Action Button Pill */}
