@@ -213,14 +213,33 @@ export async function POST(request: Request) {
     // Public payment page: return only the fee structure assigned to this student and this student's receipt history.
     // Never expose branch-wide fee structures or other students' financial records.
     if (body.action === 'payment-fee-ledger') {
-      const studentId = String(body.studentId || '').trim();
-      if (!studentId || studentId.length > 160) {
+      const rawRef = String(body.studentId || '').trim();
+      if (!rawRef || rawRef.length > 160) {
         return NextResponse.json({ error: 'Valid student reference is required.' }, { status: 400 });
       }
-      const studentSnap = await db.collection('students').doc(studentId).get();
+      let studentSnap = await db.collection('students').doc(rawRef).get();
+      if (!studentSnap.exists) {
+        // Try resolving by student access code
+        const byCode = await findStudent(db, cleanCode(rawRef));
+        if (byCode) {
+          studentSnap = byCode;
+        } else {
+          // Try resolving by admission number or roll number
+          const admSnap = await db.collection('students').where('admissionNo', '==', rawRef).limit(1).get();
+          if (!admSnap.empty) {
+            studentSnap = admSnap.docs[0];
+          } else {
+            const rollSnap = await db.collection('students').where('rollNo', '==', rawRef).limit(1).get();
+            if (!rollSnap.empty) {
+              studentSnap = rollSnap.docs[0];
+            }
+          }
+        }
+      }
       if (!studentSnap.exists) {
         return NextResponse.json({ error: 'Student record not found.' }, { status: 404 });
       }
+      const studentId = studentSnap.id;
       const student: any = { id: studentSnap.id, ...(studentSnap.data() || {}) };
       const resolvedPaymentClassName = await resolveClassName(db, student);
       const [structuresSnap, receiptsSnap, onlinePaymentsSnap] = await Promise.all([
@@ -487,12 +506,21 @@ export async function POST(request: Request) {
       const challengeId = randomBytes(24).toString('hex');
       const now = Date.now();
       await db.collection('student_portal_challenges').doc(challengeId).set({ studentId: studentDoc.id, createdAtMs: now, expiresAtMs: now + 5 * 60 * 1000, attempts: 0, verified: true });
-      return NextResponse.json({ success: true, challengeId, student: {
-        name: String(student.name || ''),
-        className: await resolveClassName(db, student),
-        fatherName: String(student.fatherName || ''),
-        admissionNo: String(student.admissionNo || ''),
-      }, passcodeSet: Boolean(secret.passcodeHash && secret.passcodeSalt) });
+      return NextResponse.json({ 
+        success: true, 
+        challengeId, 
+        studentId: studentDoc.id,
+        branchId: String(student.branchId || ''),
+        student: {
+          id: studentDoc.id,
+          name: String(student.name || ''),
+          className: await resolveClassName(db, student),
+          fatherName: String(student.fatherName || ''),
+          admissionNo: String(student.admissionNo || ''),
+          branchId: String(student.branchId || ''),
+        }, 
+        passcodeSet: Boolean(secret.passcodeHash && secret.passcodeSalt) 
+      });
     }
 
     // Parents create their own dashboard passcode on first setup; no separate parent code is issued.

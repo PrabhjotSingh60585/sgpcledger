@@ -888,8 +888,8 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   // Receipt / Success state
   if (submitted && receiptInfo && receiptInfo.isInstantVerified) {
     return (
-      <div className="min-h-screen bg-white text-slate-900 flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-white border border-slate-200 rounded-[2.5rem] p-8 space-y-6 shadow-2xl text-center">
+      <div className="min-h-screen bg-slate-50 dark:bg-[#00171f] text-slate-900 dark:text-slate-100 flex items-center justify-center p-4">
+        <div className="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-[2.5rem] p-8 space-y-6 shadow-2xl text-center">
           <div className="h-20 w-20 rounded-full bg-emerald-500/10 border-2 border-emerald-200 flex items-center justify-center mx-auto animate-in zoom-in-50 duration-300">
             <CheckCircle2 className="h-10 w-10 text-emerald-700" />
           </div>
@@ -898,42 +898,42 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             <Badge className={receiptInfo.isInstantVerified ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-black uppercase" : "bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs font-black uppercase"}>
               {receiptInfo.isInstantVerified ? '⚡ Instant Auto-Verified' : '⏳ Pending Office Verification'}
             </Badge>
-            <h1 className="text-3xl font-black text-slate-900 mt-3">              {receiptInfo.isInstantVerified ? 'Payment Successful!' : 'Payment Logged!'}
+            <h1 className="text-3xl font-black text-slate-950 dark:text-white mt-3">              {receiptInfo.isInstantVerified ? 'Payment Successful!' : 'Payment Logged!'}
             </h1>
-            <p className="text-slate-600 text-xs mt-1.5">
+            <p className="text-slate-600 dark:text-slate-300 font-bold text-xs mt-1.5">
               {receiptInfo.isInstantVerified 
                 ? 'Your fee payment has been officially realized and posted to the student ledger.' 
                 : 'Your payment details have been submitted to the accounts division.'}
             </p>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 text-left space-y-3 font-mono text-xs">
+          <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-2xl p-5 text-left space-y-3 font-mono text-xs">
             <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-              <span className="text-slate-600 font-sans">Official Receipt No:</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans font-bold">Official Receipt No:</span>
               <span className="text-orange-700 font-black text-sm">{receiptInfo.receiptNo}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-600 font-sans">Student:</span>
-              <span className="text-slate-900 font-black">{student?.name}</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans font-bold">Student:</span>
+              <span className="text-slate-950 dark:text-white font-black">{student?.name}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-600 font-sans">Admission ID:</span>
-              <span className="text-slate-900">{student?.admissionNo}</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans font-bold">Admission ID:</span>
+              <span className="text-slate-950 dark:text-white font-bold">{student?.admissionNo}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-600 font-sans">Amount Realized:</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans font-bold">Amount Realized:</span>
               <span className="text-emerald-700 font-black text-base">{INR(receiptInfo.amount)}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-600 font-sans">Gateway / Mode:</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans font-bold">Gateway / Mode:</span>
               <span className="text-slate-700">{receiptInfo.method}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-600 font-sans">Transaction Ref:</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans font-bold">Transaction Ref:</span>
               <span className="text-slate-600 text-[11px] truncate max-w-[200px]">{receiptInfo.transactionId}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-600 font-sans">Date:</span>
+              <span className="text-slate-600 dark:text-slate-400 font-sans font-bold">Date:</span>
               <span className="text-slate-600">{receiptInfo.date}</span>
             </div>
           </div>
@@ -959,17 +959,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-white text-slate-100 selection:bg-orange-500 selection:text-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#00171f] text-slate-900 dark:text-slate-100 selection:bg-orange-500 selection:text-slate-950">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-50 bg-white backdrop-blur-xl border-b border-slate-200">
+      <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#00141c]/95 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 shadow-sm">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-orange-500 flex items-center justify-center shadow-md shadow-orange-500/20">
-              <IndianRupee className="h-5 w-5 text-slate-900" />
+              <IndianRupee className="h-5 w-5 text-slate-950 dark:text-white" />
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-700 leading-tight">{instituteName}</p>
-              <p className="text-sm font-black text-slate-900">Online Fee Collection Gateway</p>
+              <p className="text-sm font-black text-slate-950 dark:text-white">Online Fee Collection Gateway</p>
             </div>
           </div>
           <Badge className="bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 text-[10px] font-black uppercase px-2.5 py-1">
@@ -990,7 +990,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           </div>
         )}
         {/* Student Profile Card */}
-        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl relative overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-3xl p-6 shadow-xl relative overflow-hidden text-slate-900 dark:text-slate-100">
           <div className="absolute top-0 right-0 w-48 h-48 bg-orange-500/5 rounded-full blur-3xl pointer-events-none" />
           <div className="flex items-start gap-4">
             <div className="h-14 w-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center shrink-0">
@@ -998,20 +998,20 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-black text-slate-900 truncate">{student?.name}</h2>
+                <h2 className="text-xl font-black text-slate-950 dark:text-white truncate">{student?.name}</h2>
                 <Badge variant="outline" className="text-[10px] font-black border-slate-300 text-orange-700 bg-orange-500/5">
                   {student?.studentType || 'Student'}
                 </Badge>
               </div>
-              <p className="text-slate-600 text-xs mt-0.5">S/O {student?.fatherName || 'Parent / Guardian'}</p>
+              <p className="text-slate-600 dark:text-slate-300 font-bold text-xs mt-0.5">S/O {student?.fatherName || 'Parent / Guardian'}</p>
               <div className="flex flex-wrap gap-2 mt-3">
-                <Badge variant="outline" className="text-[10px] font-mono border-slate-200 text-slate-700 bg-white/50">
+                <Badge variant="outline" className="text-[10px] font-mono border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 font-bold">
                   <BookOpen className="h-3 w-3 mr-1 text-slate-500" /> Adm No: {student?.admissionNo}
                 </Badge>
-                <Badge variant="outline" className="text-[10px] border-slate-200 text-slate-700 bg-white/50">
+                <Badge variant="outline" className="text-[10px] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 font-bold">
                   <Calendar className="h-3 w-3 mr-1 text-slate-500" /> Cycle: {period}
                 </Badge>
-                <Badge variant="outline" className="text-[10px] border-slate-200 text-slate-700 bg-white/50">
+                <Badge variant="outline" className="text-[10px] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 font-bold">
                   <BookOpen className="h-3 w-3 mr-1 text-slate-500" /> Class: {student?.className || (student as any)?.currentClass || (student as any)?.class || 'N/A'}{student?.section ? '-' + student.section : ''}
                 </Badge>
               </div>
@@ -1022,24 +1022,24 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
 
         {/* Amount & Payer Details Box */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-3 shadow-md">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-2xl p-3 sm:p-4 space-y-3 shadow-md text-slate-900 dark:text-slate-100">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
             <div>
-              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Step 1: Choose Fee Payment Type</Label>
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">Step 1: Choose Fee Payment Type</Label>
               <p className="text-xs text-slate-500">Custom amount entry and fee-head selection appear only for Custom Amount.</p>
             </div>
             {amount && !isNaN(parseFloat(amount)) && <span className="text-xl font-black text-emerald-700">{INR(parseFloat(amount))}</span>}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" onClick={() => { setPaymentMode('full'); setSelectedFeeHeadIds([]); if (annualFeeReport?.hasFeeStructure) { handleAmountChange(String(Math.max(0, Math.round((annualFeeReport.totalBalance || 0) * 100) / 100))); setPeriod(`Full fiscal year (April–March) ${new Date().getFullYear()}`); } }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'full' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
-              <span className="block text-sm font-black text-slate-900">Full-Year Fee</span><span className="block text-xs text-slate-600 mt-1">Pay all outstanding annual dues: {INR(annualFeeReport?.totalBalance ?? 0)}</span>
+            <button type="button" onClick={() => { setPaymentMode('full'); setSelectedFeeHeadIds([]); if (annualFeeReport?.hasFeeStructure) { handleAmountChange(String(Math.max(0, Math.round((annualFeeReport.totalBalance || 0) * 100) / 100))); setPeriod(`Full fiscal year (April–March) ${new Date().getFullYear()}`); } }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'full' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-200' : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
+              <span className="block text-sm font-black text-slate-950 dark:text-white">Full-Year Fee</span><span className="block text-xs text-slate-600 dark:text-slate-400 mt-1 font-bold">Pay all outstanding annual dues: {INR(annualFeeReport?.totalBalance ?? 0)}</span>
             </button>
-            <button type="button" onClick={() => { const ids = (selectedPeriodFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName)); const nextIds = selectedFeeHeadIds.length ? selectedFeeHeadIds.filter(id => ids.includes(id)) : ids; const usableIds = nextIds.length ? nextIds : ids; setPaymentMode('custom'); setSelectedFeeHeadIds(usableIds); const due = (selectedPeriodFeeReport?.heads || []).filter(h => usableIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0); handleAmountChange(String(Math.round(due * 100) / 100)); setPeriod(`April–${tillMonth} ${new Date().getFullYear()}`); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
-              <span className="block text-sm font-black text-slate-900">Custom Amount</span><span className="block text-xs text-slate-600 mt-1">Select fee heads and pay a partial amount</span>
+            <button type="button" onClick={() => { const ids = (selectedPeriodFeeReport?.heads || []).filter(h => h.balanceAmount > 0).map(h => String(h.headId || h.headName)); const nextIds = selectedFeeHeadIds.length ? selectedFeeHeadIds.filter(id => ids.includes(id)) : ids; const usableIds = nextIds.length ? nextIds : ids; setPaymentMode('custom'); setSelectedFeeHeadIds(usableIds); const due = (selectedPeriodFeeReport?.heads || []).filter(h => usableIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0); handleAmountChange(String(Math.round(due * 100) / 100)); setPeriod(`April–${tillMonth} ${new Date().getFullYear()}`); }} className={`rounded-xl border p-3 text-left transition-colors ${paymentMode === 'custom' ? 'border-amber-500 bg-amber-50 ring-1 ring-amber-200' : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
+              <span className="block text-sm font-black text-slate-950 dark:text-white">Custom Amount</span><span className="block text-xs text-slate-600 dark:text-slate-400 mt-1 font-bold">Select fee heads and pay a partial amount</span>
             </button>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white/70 p-3 space-y-2">
+          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800/60 p-3 space-y-2">
             <div className="space-y-1">
               <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Pay fees up to month</Label>
               <p className="text-xs text-slate-500">Choose the last month to include. The total is calculated from the assigned fee structure and recorded receipts.</p>
@@ -1068,7 +1068,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     }
                   }
                 }}
-                className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900"
+                className="h-11 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-bold text-slate-900 dark:text-white"
               >
                 {FISCAL_MONTHS.map(month => <option key={month} value={month}>{month}</option>)}
               </select>
@@ -1078,13 +1078,13 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             </div>
             {computedFeeReport?.hasFeeStructure ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-white p-3">
+                <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-3">
                   <p className="text-[10px] uppercase tracking-wider text-slate-600">Outstanding through {tillMonth}</p>
                   <p className="mt-1 text-xl font-black text-emerald-700">{INR(computedAmountDue)}</p>
                 </div>
                 <div className="rounded-xl bg-white p-3">
                   <p className="text-[10px] uppercase tracking-wider text-slate-600">Payment option</p>
-                  <p className="mt-1 text-sm font-bold text-slate-900">Pay full amount or enter less below</p>
+                  <p className="mt-1 text-sm font-bold text-slate-950 dark:text-white">Pay full amount or enter less below</p>
                 </div>
               </div>
             ) : (
@@ -1110,10 +1110,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                             const selectedTotal = computedFeeReport.heads.filter(h => nextIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + Math.max(0, h.balanceAmount), 0);
                             handleAmountChange(String(Math.round(selectedTotal * 100) / 100));
                           }} className="h-4 w-4 shrink-0 accent-amber-600" />}
-                          <span className={`min-w-0 truncate ${paymentMode === 'custom' && selectable ? 'text-slate-900 font-semibold' : 'text-slate-700'}`}>{head.headName}</span>
+                          <span className={`min-w-0 truncate ${paymentMode === 'custom' && selectable ? 'text-slate-950 dark:text-white font-black' : 'text-slate-700 dark:text-slate-300 font-bold'}`}>{head.headName}</span>
                         </label>
                         <div className="shrink-0 text-right">
-                          <span className="font-bold text-slate-900">{INR(head.dueAmount)}</span>
+                          <span className="font-black text-slate-950 dark:text-white">{INR(head.dueAmount)}</span>
                           {head.paidAmount > 0 && <span className="ml-2 text-[10px] text-emerald-700">Paid {INR(head.paidAmount)}</span>}
                           {paymentMode === 'custom' && selectable && <p className="text-[10px] text-slate-500">Balance {INR(head.balanceAmount)}</p>}
                         </div>
@@ -1123,7 +1123,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs font-black">
                   <span className="text-slate-700">Total fee due</span>
-                  <span className="text-slate-900">{INR(computedFeeReport.totalDue)}</span>
+                  <span className="text-slate-950 dark:text-white font-black">{INR(computedFeeReport.totalDue)}</span>
                 </div>
                 {student?.discountName && Number(student.discountValue) > 0 && (
                   <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
@@ -1146,7 +1146,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           {paymentMode === 'custom' && <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <div className="space-y-1.5 md:col-span-1">
               <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600">Custom Amount (₹) *</Label>
-              <div className="relative"><IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-700"/><Input type="number" min="1" max={eligiblePaymentLimit} step="0.01" placeholder="Enter custom partial amount" value={amount} onChange={e => handleAmountChange(e.target.value)} onBlur={() => { const currentAmount = Number(amount); if (amount.trim() !== '' && Number.isFinite(currentAmount) && currentAmount > eligiblePaymentLimit) setAmount(String(Math.round(eligiblePaymentLimit * 100) / 100)); }} aria-describedby="eligible-payment-limit-help" className="pl-10 h-12 text-lg font-black bg-white border-slate-200 text-slate-900 placeholder:text-slate-500 rounded-2xl focus:border-orange-500"/></div>
+              <div className="relative"><IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-700"/><Input type="number" min="1" max={eligiblePaymentLimit} step="0.01" placeholder="Enter custom partial amount" value={amount} onChange={e => handleAmountChange(e.target.value)} onBlur={() => { const currentAmount = Number(amount); if (amount.trim() !== '' && Number.isFinite(currentAmount) && currentAmount > eligiblePaymentLimit) setAmount(String(Math.round(eligiblePaymentLimit * 100) / 100)); }} aria-describedby="eligible-payment-limit-help" className="pl-10 h-12 text-lg font-black bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-2xl focus:border-orange-500"/></div>
               <p className="text-xs text-slate-600">Selected outstanding balance: {INR(computedFeeReport?.heads.filter(h => selectedFeeHeadIds.includes(String(h.headId || h.headName))).reduce((sum, h) => sum + h.balanceAmount, 0) || computedAmountDue)}. You may pay any smaller amount.</p>
             </div>
           </div>}
@@ -1187,7 +1187,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-black text-slate-900">Official SGPC Branch Payment Gateway</h3>
+                        <h3 className="text-base font-black text-slate-950 dark:text-white">Official SGPC Branch Payment Gateway</h3>
                         <Badge className="bg-amber-500/20 text-amber-700 border border-amber-500/30 text-[9px] font-black uppercase">
                           🏛️ {sgpcConfig.merchantId || 'SGPC_INST'}
                         </Badge>
@@ -1349,8 +1349,8 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
             )}
 
             <TabsContent value="directbank" className="pt-2 focus-visible:ring-0 space-y-3">
-              <div className="bg-white border border-emerald-200 rounded-2xl p-3 sm:p-4 space-y-3 shadow-sm">
-                <div className="flex items-center gap-2 border-b border-slate-200 pb-2"><Landmark className="h-4 w-4 text-emerald-700" /><h3 className="text-xs font-black uppercase tracking-wider text-slate-900">Trust Bank Details</h3></div>
+              <div className="bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-500/30 rounded-2xl p-3 sm:p-4 space-y-3 shadow-sm text-slate-900 dark:text-slate-100">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-2"><Landmark className="h-4 w-4 text-emerald-700" /><h3 className="text-xs font-black uppercase tracking-wider text-slate-950 dark:text-white">Trust Bank Details</h3></div>
                 {/* Trust Bank Account Details Card */}
                       <div className="bg-transparent border-0 rounded-xl p-1 sm:p-3 space-y-2">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -1367,12 +1367,12 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                           {/* Beneficiary Name */}
-                          <div className="sm:col-span-2 bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                          <div className="sm:col-span-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-xl p-2.5 space-y-0.5">
                             <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
                               Beneficiary / Trust Account Name
                             </span>
                             <div className="flex items-center justify-between gap-2">
-                              <p className="font-bold text-slate-900 text-xs sm:text-sm">
+                              <p className="font-black text-slate-950 dark:text-white text-xs sm:text-sm">
                                 {sgpcConfig?.payeeName || 'SGPC Central Office'}
                               </p>
                               <Button
@@ -1394,17 +1394,17 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           </div>
 
                           {/* Bank Name */}
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                          <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-xl p-2.5 space-y-0.5">
                             <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
                               Settlement Bank
                             </span>
-                            <p className="font-bold text-slate-900 text-xs truncate">
+                            <p className="font-black text-slate-950 dark:text-white text-xs truncate">
                               {sgpcConfig?.bankName || 'Punjab & Sind Bank'}
                             </p>
                           </div>
 
                           {/* Account Number */}
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                          <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-xl p-2.5 space-y-0.5">
                             <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
                               Account Number
                             </span>
@@ -1431,7 +1431,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           </div>
 
                           {/* IFSC Code */}
-                          <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-0.5">
+                          <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-xl p-2.5 space-y-0.5">
                             <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
                               IFSC Code
                             </span>
