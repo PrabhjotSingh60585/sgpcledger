@@ -1708,61 +1708,158 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* INSTITUTIONAL FOOTER */}
-      <footer className="relative z-10 border-t border-amber-500/20 bg-[#001117] pt-16 pb-12 text-slate-700 dark:text-slate-400 font-bold text-xs">
+      {/* INSTITUTIONAL FOOTER (CLEAN & THEME-AWARE) */}
+      <footer className="relative z-10 border-t border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#001117] pt-16 pb-12 text-slate-800 dark:text-slate-300 font-bold text-xs transition-colors duration-300">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 space-y-12">
           
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
-              <p className="text-slate-700 dark:text-slate-400 font-bold text-xs leading-relaxed max-w-md mt-4">
+              <p className="text-slate-700 dark:text-slate-300 font-bold text-xs leading-relaxed max-w-md mt-4">
                 SGPC Ledger brings institutional finance, administration and education together across a multi-branch network of Gurdwaras, schools, colleges and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
               </p>
-              <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
-                <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-300 text-xs font-bold shadow-sm">
+                <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · Amritsar, Punjab</span>
               </div>
             </div>
 
             <div>
-              <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Core Systems • ਮੁੱਖ ਪ੍ਰਣਾਲੀਆਂ</h4>
+              <div className="mb-4">
+                <h4 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wider">
+                  Core Systems • ਮੁੱਖ ਪ੍ਰਣਾਲੀਆਂ
+                </h4>
+                <div className="mt-1 h-0.5 w-10 bg-amber-500 rounded-full" />
+              </div>
               <ul className="space-y-2.5">
-                <li><a href="#accounting-engine" className="hover:text-amber-400 transition-colors text-amber-300 font-bold">ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Central Accounting Engine)</a></li>
-                <li><a href="#communication-hub" className="hover:text-amber-400 transition-colors">DAK & Communication Hub (ਡਾਕ ਹੱਬ)</a></li>
-                <li><a href="#budget-norms" className="hover:text-amber-400 transition-colors">SGPC 46-Head Budget Norms (ਬਜਟ ਮਦਾਂ)</a></li>
-                <li><Link href="/dashboard/budgets" className="hover:text-amber-400 transition-colors">Multi-Branch Budget Sync</Link></li>
-                <li><Link href="/dashboard/general-ledger" className="hover:text-amber-400 transition-colors">Double-Entry General Ledger</Link></li>
-                <li><Link href="/dashboard/salary" className="hover:text-amber-400 transition-colors">Biometric Payroll Engine</Link></li>
-                <li><a href="#schools-directory" className="hover:text-amber-400 transition-colors text-amber-300 font-bold">ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ (53 Institutions)</a></li>
-                <li><Link href="/pay" className="hover:text-sky-400 transition-colors text-sky-300 font-bold">Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)</Link></li>
-                <li><Link href="/school-enquiry" className="hover:text-emerald-400 transition-colors">Admission Enquiry Desk (ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ)</Link></li>
-                <li><Link href="/dashboard/fee-management" className="hover:text-amber-400 transition-colors">Student Fee Terminal</Link></li>
+                <li>
+                  <a href="#accounting-engine" className="text-amber-800 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 font-black transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>ਕੇਂਦਰੀ ਲੇਖਾ ਇੰਜਣ (Central Accounting Engine)</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#communication-hub" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>DAK & Communication Hub (ਡਾਕ ਹੱਬ)</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#budget-norms" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>SGPC 46-Head Budget Norms (ਬਜਟ ਮਦਾਂ)</span>
+                  </a>
+                </li>
+                <li>
+                  <Link href="/dashboard/budgets" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Multi-Branch Budget Sync</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/dashboard/general-ledger" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Double-Entry General Ledger</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/dashboard/salary" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Biometric Payroll Engine</span>
+                  </Link>
+                </li>
+                <li>
+                  <a href="#schools-directory" className="text-amber-800 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 font-black transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ (53 Institutions)</span>
+                  </a>
+                </li>
+                <li>
+                  <Link href="/pay" className="text-sky-800 hover:text-sky-900 dark:text-sky-400 dark:hover:text-sky-300 font-black transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    <span>Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/school-enquiry" className="text-emerald-800 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300 font-black transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span>Admission Enquiry Desk (ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ)</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/dashboard/fee-management" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Student Fee Terminal</span>
+                  </Link>
+                </li>
               </ul>
             </div>
 
             <div>
-              <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Verification & Security • ਸੁਰੱਖਿਆ</h4>
+              <div className="mb-4">
+                <h4 className="text-sm font-black text-slate-950 dark:text-white uppercase tracking-wider">
+                  Verification & Security • ਸੁਰੱਖਿਆ
+                </h4>
+                <div className="mt-1 h-0.5 w-10 bg-sky-500 rounded-full" />
+              </div>
               <ul className="space-y-2.5">
-                <li><Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 text-amber-400" /> Verify Official Document (ਵਾਊਚਰ ਪੜਤਾਲ)</Link></li>
-                <li><Link href="/login/admin" className="hover:text-indigo-400 transition-colors">Auditor Clearance Desk</Link></li>
-                <li><Link href="/login/branch" className="hover:text-amber-400 transition-colors">Branch Operations Desk</Link></li>
-                <li><Link href="/login/principal" className="hover:text-violet-400 transition-colors">Principal Review Desk</Link></li>
-                <li><Link href="/login/staff" className="hover:text-emerald-400 transition-colors">Staff Self-Service Portal</Link></li>
-                <li><Link href="/login/executive" className="hover:text-teal-400 transition-colors">Secretariat Clearance Portal</Link></li>
+                <li>
+                  <Link href="/verify" className="text-amber-800 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300 font-black transition-colors flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>Verify Official Document (ਵਾਊਚਰ ਪੜਤਾਲ)</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login/admin" className="text-slate-700 hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Auditor Clearance Desk</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login/branch" className="text-slate-700 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Branch Operations Desk</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login/principal" className="text-slate-700 hover:text-violet-700 dark:text-slate-300 dark:hover:text-violet-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Principal Review Desk</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login/staff" className="text-slate-700 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Staff Self-Service Portal</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login/executive" className="text-slate-700 hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-400 font-bold transition-colors flex items-center gap-1.5">
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>Secretariat Clearance Portal</span>
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
 
-          <div className="pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
+          {/* Bottom Copyright & Security Strip */}
+          <div className="pt-8 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400 font-bold">
             <div>
               © {new Date().getFullYear()} SGPC Ledger. Developed independently by Prabhjot Singh.
             </div>
-            <div className="flex items-center gap-4 flex-wrap">
-              <span>Cryptographically Sealed</span>
+            <div className="flex items-center gap-3 flex-wrap text-[11px]">
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/10 text-slate-800 dark:text-slate-300 font-bold">
+                Cryptographically Sealed
+              </span>
               <span>•</span>
-              <span>ੴ ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ</span>
+              <span className="text-slate-800 dark:text-slate-200 font-bold">
+                ੴ ਹਰ ਰੁਪਏ ਦਾ ਹਿਸਾਬ, ਹਰ ਵਿਦਿਆਰਥੀ ਦਾ ਭਵਿੱਖ
+              </span>
               <span>•</span>
-              <span className="text-amber-400/80">SGPC Ledger ERP v2.6</span>
+              <span className="text-amber-800 dark:text-amber-400 font-black">
+                SGPC Ledger ERP v2.6
+              </span>
             </div>
           </div>
 
