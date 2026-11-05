@@ -98,6 +98,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        source: '/SGPC_Ledger_Complete_Enterprise_User_Manual_English.pdf',
+        destination: '/SGPC_Ledger_Enterprise_User_Manual.pdf',
+        permanent: true,
+      },
+    ];
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
