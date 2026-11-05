@@ -20,6 +20,7 @@ import { FeesHub } from '@/components/fees/fees-hub';
 import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
+import { AdminInstitutionalControlCentre } from '@/components/dashboard/admin-institutional-control-centre';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap, Database } from 'lucide-react';
@@ -245,7 +246,10 @@ export default function DashboardPage() {
     return <StaffSelfServiceDashboard />;
   }
 
-  // 3. Admin & Branch: Dedicated Respective Dashboards
+  // Auditor/Admin receives a dedicated institutional control centre. Branch and other portals retain their existing workflows.
+  if (isAdmin) return <AdminInstitutionalControlCentre />;
+
+  // 3. Branch: Dedicated Branch Dashboard
   return (
     <Tabs value={activeTab} onValueChange={changeDashboardTab} className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
