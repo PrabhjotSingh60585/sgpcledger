@@ -100,7 +100,6 @@ export default function SalaryManagementPage() {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
