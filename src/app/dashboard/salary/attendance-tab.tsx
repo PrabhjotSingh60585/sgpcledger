@@ -3636,16 +3636,16 @@ export default function AttendanceManagementTab() {
         <div className="flex justify-center border-b">
           <TabsList className="bg-transparent h-auto p-0 gap-6 flex-wrap">
             <TabsTrigger
-              value="biometric-hub"
+              value="attendance-settings"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-800 data-[state=active]:text-emerald-800"
             >
-              <Cpu className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Biometric Setup & Devices
+              <SettingsIcon className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Attendance Rules & Settings
             </TabsTrigger>
             <TabsTrigger
               value="biometric-upload"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
             >
-              <Server className="mr-2 h-3.5 w-3.5" /> Processor & Live Pull
+              <Cpu className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Biometric Devices & Setup
             </TabsTrigger>
             <TabsTrigger
               value="unmapped-mapping"
@@ -3679,39 +3679,8 @@ export default function AttendanceManagementTab() {
             </TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent value="biometric-hub">
-          <Tabs defaultValue="device-setup" className="w-full space-y-6">
-            <TabsList className="flex h-auto flex-wrap justify-start gap-2 bg-transparent p-0">
-              <TabsTrigger
-                value="device-setup"
-                className="gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2 text-xs font-bold text-emerald-900 data-[state=active]:border-emerald-600 data-[state=active]:bg-emerald-50"
-              >
-                <Cpu className="h-4 w-4" /> Setup & Devices
-              </TabsTrigger>
-              <TabsTrigger
-                value="attendance-settings"
-                className="gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 data-[state=active]:border-slate-500 data-[state=active]:bg-slate-100"
-              >
-                <SettingsIcon className="h-4 w-4" /> Settings
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="device-setup" className="mt-0">
-              <UnifiedBiometricSetupHub
-                currentBranchId={currentBranchId || ''}
-                attendanceMonth={month}
-                attendanceYear={year}
-                onAttendancePeriodChange={handleAttendancePeriodChange}
-                onPunchesPulled={() => {
-                  if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
-                  }
-                }}
-              />
-            </TabsContent>
-            <TabsContent value="attendance-settings" className="mt-0 pt-2 pb-6 px-1">
-              <AttendanceSettingsPanel />
-            </TabsContent>
-          </Tabs>
+        <TabsContent value="attendance-settings" className="mt-0 pt-2 pb-6 px-1">
+          <AttendanceSettingsPanel />
         </TabsContent>
         <TabsContent value="biometric-upload">
           <BiometricUploadCard
