@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Sparkles, Edit3, CheckCircle2, Copy, KeyRound } from 'lucide-react';
+import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Sparkles, Edit3, CheckCircle2, Copy, KeyRound, Loader2 } from 'lucide-react';
 import { formatSecurityKey } from '@/lib/purchase-security-key';
 import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
@@ -24,6 +24,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { sendPOIndentCreatedNotificationAction } from '@/app/actions';
 import { generateFirebaseAIJson } from '@/lib/firebase-ai';
+import { Checkbox } from '@/components/ui/checkbox';
+import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
 
 const poItemSchema = z.object({
   id: z.string(),
@@ -42,16 +44,33 @@ const poDocumentSchema = z.object({
   stage: z.literal('po'),
   uploadedAt: z.string(),
   uploadedBy: z.string(),
+  fileType: z.string().optional(),
 });
 
 const poFormSchema = z.object({
   budgetHeadId: z.string().min(1, 'Please select or enter a budget head.'),
   purpose: z.string().min(1, 'Purpose is required.'),
   items: z.array(poItemSchema).min(1, 'At least one item is required.'),
-  documents: z.array(poDocumentSchema).optional(),
+  documents: z.array(poDocumentSchema).min(1, 'Upload the completed purchase order form.'),
 });
 
 type POFormValues = z.infer<typeof poFormSchema>;
+type RequisitionOcrResult = {
+  orderNumber?: string;
+  orderDate?: string;
+  applicantName?: string;
+  purpose?: string;
+  budgetHead?: string;
+  items: Array<{
+    namePunjabi?: string;
+    nameEnglish?: string;
+    quantity?: number | null;
+    unit?: string;
+    specifications?: string;
+    estimatedAmount?: number | null;
+  }>;
+  totalAmount?: number | null;
+};
 
 export function CreatePurchaseOrderDialog({ 
   trigger, 
@@ -62,7 +81,7 @@ export function CreatePurchaseOrderDialog({
   preselectedBudgetHeadId?: string;
   preselectedBudgetName?: string;
 }) {
-  const { addPurchaseOrder, currentUser, parties, fiscalBudgets } = useData();
+  const { addPurchaseOrder, currentUser, currentBranchId, parties, fiscalBudgets } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
@@ -80,6 +99,9 @@ export function CreatePurchaseOrderDialog({
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [createdKeyInfo, setCreatedKeyInfo] = React.useState<{ key: string; poId: string } | null>(null);
+  const [requisitionOcr, setRequisitionOcr] = React.useState<RequisitionOcrResult | null>(null);
+  const [isReadingRequisition, setIsReadingRequisition] = React.useState(false);
+  const [requisitionOcrConfirmed, setRequisitionOcrConfirmed] = React.useState(false);
 
   const budgetHeadsAndGrants = React.useMemo(() => {
     const list: Array<{ id: string; name: string; category?: string }> = [];
@@ -157,10 +179,19 @@ export function CreatePurchaseOrderDialog({
     name: 'items',
   });
   
-  const { fields: docFields, append: appendDoc, remove: removeDoc } = useFieldArray({
+  const { fields: docFields, remove: removeDoc } = useFieldArray({
     control: form.control,
     name: 'documents',
   });
+
+  React.useEffect(() => {
+    const subscription = form.watch((_, change) => {
+      if (change.name === 'purpose' || change.name?.startsWith('items')) {
+        setRequisitionOcrConfirmed(false);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
 
   const handleGenerateAISuggestions = async () => {
     const purpose = form.getValues('purpose');
@@ -312,7 +343,87 @@ export function CreatePurchaseOrderDialog({
     setShowCamera(false);
   }, []);
 
+  const processRequisitionDocument = async (dataUrl: string, fileName: string, fileType: string) => {
+    if (!currentUser) throw new Error('Sign in again before uploading the purchase order form.');
+    const type = fileType || 'image/jpeg';
+    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(type)) {
+      throw new Error('Upload the purchase order form as a PDF, JPEG, or PNG.');
+    }
+
+    form.setValue('documents', [{
+      id: `doc_${Date.now()}`,
+      url: dataUrl,
+      fileName,
+      type: 'Requisition Order',
+      stage: 'po',
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: currentUser.uid,
+      fileType: type,
+    }], { shouldValidate: true, shouldDirty: true });
+    setRequisitionOcr(null);
+    setRequisitionOcrConfirmed(false);
+    setIsReadingRequisition(true);
+    try {
+      const parsed = await generateFirebaseAIJson<RequisitionOcrResult>(
+        `Read this completed institutional purchase-order form. It may be handwritten or printed in Punjabi (Gurmukhi), Hindi, or English. Transcribe Punjabi item names in namePunjabi and provide a careful English translation in nameEnglish when possible. Return only the visible information as JSON: orderNumber, orderDate (YYYY-MM-DD if legible), applicantName, purpose, budgetHead, items [{namePunjabi, nameEnglish, quantity, unit, specifications, estimatedAmount}], totalAmount. Use null for unclear numeric values and empty strings for unreadable text. Do not invent missing values, calculate a total, or treat the blank printed template as completed. If the form has no clearly completed item rows, return items: [].`,
+        { mediaUrl: dataUrl },
+      );
+      if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) {
+        throw new Error('No completed purchase-order line items were read. Upload a clear image/PDF of the filled form.');
+      }
+      const storageUrl = await uploadPurchaseDocument(dataUrl, type, currentBranchId || currentUser.uid, currentUser.uid);
+      form.setValue('documents', form.getValues('documents').map(document => ({ ...document, url: storageUrl })), {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+      setRequisitionOcr(parsed);
+      toast({
+        title: 'Punjabi Order Form Read',
+        description: `OCR found ${parsed.items.length} line item(s). Review the extracted text and compare it with the form before applying it.`,
+      });
+    } catch (error) {
+      setRequisitionOcr(null);
+      toast({
+        variant: 'destructive',
+        title: 'Order Form OCR Failed',
+        description: error instanceof Error ? error.message : 'Could not read the uploaded form. Try a clearer image or PDF.',
+      });
+    } finally {
+      setIsReadingRequisition(false);
+    }
+  };
+
+  const applyRequisitionOcr = () => {
+    if (!requisitionOcr) return;
+    if (requisitionOcr.purpose?.trim()) form.setValue('purpose', requisitionOcr.purpose.trim(), { shouldDirty: true });
+    if (requisitionOcr.budgetHead?.trim() && !form.getValues('budgetHeadId')) {
+      const matched = budgetHeadsAndGrants.find(head =>
+        head.name.toLocaleLowerCase().includes(requisitionOcr.budgetHead!.toLocaleLowerCase()) ||
+        requisitionOcr.budgetHead!.toLocaleLowerCase().includes(head.name.toLocaleLowerCase())
+      );
+      if (matched) form.setValue('budgetHeadId', matched.id, { shouldDirty: true });
+    }
+    form.setValue('items', requisitionOcr.items.map(item => ({
+      id: uuidv4(),
+      name: item.nameEnglish?.trim() || item.namePunjabi?.trim() || '',
+      quantity: typeof item.quantity === 'number' && Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 1,
+      weight: item.specifications?.trim() || item.unit?.trim() || '',
+      length: '',
+      estimatedAmount: typeof item.estimatedAmount === 'number' && Number.isFinite(item.estimatedAmount) && item.estimatedAmount >= 0 ? item.estimatedAmount : 0,
+    })), { shouldDirty: true, shouldValidate: true });
+    setRequisitionOcrConfirmed(false);
+    toast({ title: 'OCR Suggestions Applied', description: 'Review and correct the order fields against the uploaded Punjabi form, then confirm the comparison.' });
+  };
+
   const handleSave = async (status: 'Draft' | 'Submitted') => {
+    if (!form.getValues('documents')?.length) {
+      toast({ variant: 'destructive', title: 'Order Form Required', description: 'Upload the completed purchase order form before saving.' });
+      return;
+    }
+    if (!requisitionOcr || !requisitionOcrConfirmed) {
+      toast({ variant: 'destructive', title: 'OCR Review Required', description: 'Wait for Punjabi OCR, apply or review its suggestions, and confirm the entered order matches the uploaded form.' });
+      return;
+    }
     const isValid = await form.trigger();
     if (!isValid) {
       toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please check all fields and try again.' });
@@ -362,25 +473,24 @@ export function CreatePurchaseOrderDialog({
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files && currentUser) {
-      Array.from(files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const dataUrl = e.target?.result as string;
-          appendDoc({
-            id: `doc_${Date.now()}_${Math.random()}`,
-            url: dataUrl,
-            fileName: file.name,
-            type: 'Requisition Order',
-            stage: 'po',
-            uploadedAt: new Date().toISOString(),
-            uploadedBy: currentUser.uid,
-          });
-        };
-        reader.readAsDataURL(file);
-      });
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 6 * 1024 * 1024) {
+      toast({ variant: 'destructive', title: 'File Too Large', description: 'Order form must be 6 MB or smaller.' });
+      return;
     }
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const dataUrl = e.target?.result;
+      if (typeof dataUrl !== 'string') {
+        toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not read the selected order form.' });
+        return;
+      }
+      await processRequisitionDocument(dataUrl, file.name, file.type);
+    };
+    reader.onerror = () => toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not read the selected order form.' });
+    reader.readAsDataURL(file);
   };
 
   const handleCameraOpen = async () => {
@@ -405,17 +515,8 @@ export function CreatePurchaseOrderDialog({
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
       
-      appendDoc({
-        id: `doc_${Date.now()}_${Math.random()}`,
-        url: dataUrl,
-        fileName: `camera-capture-${Date.now()}.jpg`,
-        type: 'Requisition Order',
-        stage: 'po',
-        uploadedAt: new Date().toISOString(),
-        uploadedBy: currentUser.uid,
-      });
-
       stopCamera();
+      void processRequisitionDocument(dataUrl, `camera-capture-${Date.now()}.jpg`, 'image/jpeg');
     }
   };
 
@@ -767,21 +868,90 @@ export function CreatePurchaseOrderDialog({
               </Button>
             </div>
 
-            <div className="space-y-2 border rounded-3xl p-6 bg-muted/20">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Requisition Evidence (Scans)*</Label>
+            <div className="space-y-3 border rounded-3xl p-6 bg-muted/20">
+                <div>
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Completed Purchase Order Form (Punjabi OCR) *</Label>
+                  <p className="text-xs text-slate-600 mt-1">Upload the filled order form shown in the sample. OCR suggests the purpose and line items; check every value against the original before confirming.</p>
+                </div>
                 <div className="flex gap-2 mb-4">
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-4 w-4" /> Open Lens</Button>
                 </div>
-                <Input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,.pdf" onChange={handleFileChange} />
-                <div className="grid grid-cols-4 gap-4">
+                <Input type="file" ref={fileInputRef} className="hidden" accept="image/*,.pdf" onChange={handleFileChange} />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     {docFields.map((doc, index) => (
                         <div key={doc.id} className="relative group aspect-square rounded-2xl overflow-hidden border-2 border-primary/5 shadow-sm bg-white">
-                            <Image src={doc.url} alt={doc.fileName} fill className="object-cover" />
-                            <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeDoc(index)}><Trash2 className="h-4 w-4" /></Button>
+                            {doc.url.startsWith('data:image/') ? (
+                              <Image src={doc.url} alt={doc.fileName} fill className="object-cover" />
+                            ) : (
+                              <div className="h-full flex flex-col items-center justify-center gap-2 p-3 text-center text-slate-600">
+                                <span className="text-2xl font-black">PDF</span>
+                                <span className="text-[10px] break-all">{doc.fileName}</span>
+                              </div>
+                            )}
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="icon"
+                              className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => {
+                                removeDoc(index);
+                                setRequisitionOcr(null);
+                                setRequisitionOcrConfirmed(false);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                         </div>
                     ))}
                 </div>
+                {isReadingRequisition && (
+                  <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold text-blue-900">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Reading Punjabi/English order form. Keep this dialog open.
+                  </div>
+                )}
+                {requisitionOcr && (
+                  <div className="space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-black uppercase text-indigo-950">OCR suggestions — compare with original</p>
+                        <p className="text-[11px] text-indigo-800">OCR can misread handwriting or Punjabi numerals. Nothing is approved until a person checks the source form.</p>
+                      </div>
+                      <Button type="button" size="sm" variant="outline" onClick={applyRequisitionOcr} className="rounded-xl border-indigo-300 bg-white font-bold text-indigo-900">
+                        Apply OCR to form
+                      </Button>
+                    </div>
+                    {(requisitionOcr.orderNumber || requisitionOcr.orderDate || requisitionOcr.applicantName || requisitionOcr.purpose) && (
+                      <div className="grid gap-1 text-xs text-slate-800 sm:grid-cols-2">
+                        {requisitionOcr.orderNumber && <p><b>Order No.:</b> {requisitionOcr.orderNumber}</p>}
+                        {requisitionOcr.orderDate && <p><b>Date:</b> {requisitionOcr.orderDate}</p>}
+                        {requisitionOcr.applicantName && <p><b>Applicant:</b> {requisitionOcr.applicantName}</p>}
+                        {requisitionOcr.purpose && <p><b>Purpose:</b> {requisitionOcr.purpose}</p>}
+                      </div>
+                    )}
+                    <div className="overflow-x-auto rounded-xl border border-indigo-100 bg-white">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-indigo-100/70 text-indigo-950">
+                          <tr><th className="p-2">Punjabi text read</th><th className="p-2">English suggestion</th><th className="p-2">Qty</th><th className="p-2">Amount</th></tr>
+                        </thead>
+                        <tbody>
+                          {requisitionOcr.items.map((item, index) => (
+                            <tr key={`${index}-${item.namePunjabi || item.nameEnglish}`} className="border-t">
+                              <td className="p-2">{item.namePunjabi || 'Unclear'}</td>
+                              <td className="p-2">{item.nameEnglish || 'Unclear'}</td>
+                              <td className="p-2">{item.quantity ?? 'Unclear'} {item.unit || ''}</td>
+                              <td className="p-2">{item.estimatedAmount ?? 'Unclear'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-indigo-200 bg-white p-3 text-xs font-bold text-slate-800">
+                      <Checkbox checked={requisitionOcrConfirmed} onCheckedChange={(checked) => setRequisitionOcrConfirmed(checked === true)} />
+                      <span>I compared the entered purpose, items, quantities, specifications and amounts with the uploaded original form and corrected any OCR errors.</span>
+                    </label>
+                  </div>
+                )}
             </div>
 
             {showCamera && (

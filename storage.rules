@@ -1,0 +1,51 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function userProfileExists() {
+      return request.auth != null &&
+        firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function userProfile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return userProfileExists() &&
+        userProfile().get('status', 'active') != 'deleted' &&
+        userProfile().get('status', 'active') != 'suspended';
+    }
+
+    function canReadBranch(branchId) {
+      return isActiveUser() && (
+        request.auth.uid == branchId ||
+        userProfile().get('branchId', '') == branchId ||
+        userProfile().get('branchCode', '') == branchId ||
+        userProfile().get('role', '') in ['admin', 'executive', 'assistant_director', 'head_office']
+      );
+    }
+
+    function canWriteBranch(branchId) {
+      return isActiveUser() &&
+        userProfile().get('role', '') != 'superadmin' &&
+        userProfile().get('role', '') != 'super-admin' && (
+          request.auth.uid == branchId ||
+          userProfile().get('branchId', '') == branchId ||
+          userProfile().get('branchCode', '') == branchId ||
+          userProfile().get('role', '') == 'admin'
+        );
+    }
+
+    match /purchase-orders/{branchId}/{uploaderId}/{fileName} {
+      allow read: if canReadBranch(branchId);
+      allow create, update: if request.auth != null &&
+        request.auth.uid == uploaderId &&
+        canWriteBranch(branchId) &&
+        request.resource.size <= 15 * 1024 * 1024 &&
+        request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'];
+      allow delete: if request.auth != null &&
+        request.auth.uid == uploaderId &&
+        canWriteBranch(branchId);
+    }
+  }
+}

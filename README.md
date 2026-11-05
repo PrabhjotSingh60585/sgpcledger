@@ -100,6 +100,14 @@ npm run build
 
 ## 5. Deployment
 
+Purchase workflow scans and compiled dossiers use Firebase Storage so Firestore purchase-order records stay below the document-size limit. Create/enable a Firebase Storage bucket, set `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` to that exact bucket name in local/Vercel configuration, and redeploy the app. Then deploy the included branch-scoped Storage rules:
+
+```bash
+firebase deploy --only storage
+```
+
+The Storage bucket must allow browser reads from the deployed app origin so the serial dossier compiler can fetch and embed uploaded originals. Uploads fail explicitly if the bucket is missing or the rules deny access.
+
 Deploy to Firebase App Hosting:
 ```bash
 firebase deploy

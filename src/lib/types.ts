@@ -1194,7 +1194,7 @@ export type PurchaseOrder = {
   status: 'Draft' | 'Submitted' | 'With Branch Manager' | 'Approved by Branch' | 'With Purchase Committee' | 'Pending Branch Tax Entry' | 'With Store' | 'Pending Final Branch Verification' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
   items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
   purpose: string;
-  documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string; securityKeyVerified?: boolean; securityKeyVerifiedAt?: string; securityKeyExtracted?: string }[];
+  documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string; fileType?: string; securityKeyVerified?: boolean; securityKeyVerifiedAt?: string; securityKeyExtracted?: string }[];
   purchaseDetails?: {
     vendorId: string;
     billNumber: string;
@@ -1259,6 +1259,10 @@ export type PurchaseOrder = {
     receivedByName?: string;
     conditionNotes?: string;
     verifiedSecurityKey?: string;
+    receiptOcrReviewedAt?: string;
+    receiptOcrReviewedBy?: string;
+    receiptFrontDocumentId?: string;
+    receiptBackDocumentId?: string;
     items: { poItemId: string; name: string; receivedQuantity: number; notes: string }[] 
   };
   /** Consolidated Single Serial PDF Dossier metadata */
@@ -4228,5 +4232,3 @@ export interface SmsProviderConfig {
   isEnabled: boolean;
   updatedAt: string;
 }
-
-

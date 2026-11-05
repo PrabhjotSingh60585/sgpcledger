@@ -13,6 +13,7 @@
 
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import type { PurchaseOrder } from './types';
 import { formatSecurityKey } from './purchase-security-key';
 import { format } from 'date-fns';
@@ -23,6 +24,21 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
+
+function base64ToBytes(data: string): Uint8Array {
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+async function loadAttachmentBytes(url: string): Promise<Uint8Array> {
+  const dataUrlMatch = url.match(/^data:([^;,]+);base64,([\s\S]+)$/);
+  if (dataUrlMatch) return base64ToBytes(dataUrlMatch[2]);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not download dossier attachment (${response.status}).`);
+  return new Uint8Array(await response.arrayBuffer());
+}
 
 export async function generatePurchaseDossierPdf(
   po: PurchaseOrder,
@@ -665,6 +681,91 @@ export async function generatePurchaseDossierPdf(
   doc.text('Found mathematically sound and compliant with institutional guidelines.', 14, currentY + 10);
 
   addInstitutionalFooter(6);
+
+  const attachmentDocuments = po.documents || [];
+  const storeFront = attachmentDocuments.find(document => document.type === 'Store Receipt - Front');
+  const legacyStoreReceipt = attachmentDocuments.find(document => document.type === 'Store Receipt');
+  const attachments: Array<{ title: string; document: PurchaseOrder['documents'][number] }> = [
+    { title: 'Original Filled Purchase Requisition', document: attachmentDocuments.find(document => document.type === 'Requisition Order') },
+    { title: 'Original Vendor Tax Invoice', document: attachmentDocuments.find(document => document.type === 'Vendor Bill') },
+    { title: 'Original Store Receipt - Front', document: storeFront || legacyStoreReceipt },
+    { title: 'Original Store Receipt - Back', document: attachmentDocuments.find(document => document.type === 'Store Receipt - Back') },
+    ...attachmentDocuments
+      .filter(document => document.type === 'Supporting Document')
+      .map((document, index) => ({ title: `Supporting Document ${index + 1}: ${document.fileName}`, document })),
+    { title: 'Original Final Bill Form', document: attachmentDocuments.find(document => document.type === 'Final Bill Form') },
+  ].filter((attachment): attachment is { title: string; document: PurchaseOrder['documents'][number] } => Boolean(attachment.document));
+
+  if (attachments.length) {
+    const dossier = await PDFDocument.load(doc.output('arraybuffer'));
+    const labelFont = await dossier.embedFont(StandardFonts.HelveticaBold);
+    for (const attachment of attachments) {
+      const attachmentBytes = await loadAttachmentBytes(attachment.document.url);
+      const isPdf = attachment.document.fileType === 'application/pdf' ||
+        attachment.document.url.startsWith('data:application/pdf') ||
+        String.fromCharCode(...attachmentBytes.slice(0, 4)) === '%PDF';
+
+      const labelPage = dossier.addPage([595.28, 841.89]);
+      labelPage.drawText(attachment.title, {
+        x: 42,
+        y: 790,
+        size: 15,
+        font: labelFont,
+        color: rgb(0.06, 0.12, 0.2),
+        maxWidth: 510,
+      });
+      labelPage.drawText(`Original file: ${attachment.document.fileName}`, {
+        x: 42,
+        y: 766,
+        size: 9,
+        font: labelFont,
+        color: rgb(0.35, 0.4, 0.47),
+        maxWidth: 510,
+      });
+      labelPage.drawText(`PO ${poRef} | Security key ${securityKey}`, {
+        x: 42,
+        y: 748,
+        size: 9,
+        font: labelFont,
+        color: rgb(0.35, 0.4, 0.47),
+      });
+
+      if (isPdf) {
+        const source = await PDFDocument.load(attachmentBytes);
+        const copiedPages = await dossier.copyPages(source, source.getPageIndices());
+        copiedPages.forEach(page => dossier.addPage(page));
+        continue;
+      }
+
+      const mimeType = attachment.document.fileType || attachment.document.url.match(/^data:([^;,]+)/)?.[1];
+      const image = mimeType === 'image/png'
+        ? await dossier.embedPng(attachmentBytes)
+        : mimeType === 'image/jpeg' || mimeType === 'image/jpg'
+          ? await dossier.embedJpg(attachmentBytes)
+          : null;
+      if (!image) throw new Error(`Unsupported dossier attachment type for "${attachment.document.fileName}". Upload a PDF, JPEG, or PNG.`);
+
+      const page = dossier.addPage([595.28, 841.89]);
+      page.drawText(attachment.title, {
+        x: 42,
+        y: 810,
+        size: 15,
+        font: labelFont,
+        color: rgb(0.06, 0.12, 0.2),
+        maxWidth: 510,
+      });
+      const dimensions = image.scale(Math.min(510 / image.width, 740 / image.height));
+      page.drawImage(image, {
+        x: (595.28 - dimensions.width) / 2,
+        y: 35 + (740 - dimensions.height) / 2,
+        width: dimensions.width,
+        height: dimensions.height,
+      });
+    }
+    const dataUrl = await dossier.saveAsBase64({ dataUri: true });
+    const fileName = `SGPC_Purchase_Dossier_${poRef}_Key_${securityKey}.pdf`;
+    return { doc, dataUrl, fileName };
+  }
 
   const dataUrl = doc.output('datauristring');
   const fileName = `SGPC_Purchase_Dossier_${poRef}_Key_${securityKey}.pdf`;

@@ -75,7 +75,7 @@ import { parseUniversalAttendanceFile } from '@/lib/attendance-parser';
 
 interface UnifiedBiometricSetupHubProps {
   currentBranchId?: string;
-  onPunchesPulled?: (punches: any[], dataTable: any[]) => void;
+  onPunchesPulled?: (punches: any[], dataTable: any[]) => void | Promise<void>;
 }
 
 export function UnifiedBiometricSetupHub({
@@ -91,6 +91,7 @@ export function UnifiedBiometricSetupHub({
     currentUserRole,
     branches = [],
     employees = [],
+    saveBiometricData,
   } = useData();
 
   const [selectedBranchId, setSelectedBranchId] = useState('');
@@ -176,7 +177,6 @@ export function UnifiedBiometricSetupHub({
   // METHOD 4: Offline File / USB Pen-Drive Import State
   // -------------------------------------------------------------
   const [usbFile, setUsbFile] = useState<File | null>(null);
-  const [usbParsedRows, setUsbParsedRows] = useState<any[]>([]);
   const [isParsingUsb, setIsParsingUsb] = useState<boolean>(false);
   const [usbSummary, setUsbSummary] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -730,25 +730,39 @@ if __name__ == "__main__":
         month: today.getMonth() + 1,
         year: today.getFullYear(),
         employees,
+        includeAllMachineLogDates: true,
       });
 
       if (result && result.records) {
-        setUsbParsedRows(result.records);
+        if (result.records.length === 0) {
+          throw new Error('No punch rows were recognized. This file may use an unsupported Realtime export layout, or it may contain no valid employee IDs, dates, and times.');
+        }
+        if (!activeBranchId) throw new Error('Select the branch that owns this attendance log before importing it.');
+        const matchedRecords = result.records.filter(record =>
+          employees.some(employee => employee.id === record.employeeId)
+        );
+        if (matchedRecords.length === 0) {
+          throw new Error(`Parsed ${result.records.length} punch rows, but none matched this branch's employee IDs. Check each staff member's Biometric ID before importing.`);
+        }
+        await saveBiometricData(matchedRecords, activeBranchId);
+        await onPunchesPulled?.(matchedRecords, []);
+        const matchedEmployees = new Set(matchedRecords.map(record => record.employeeId)).size;
+        const unmatchedCount = result.records.length - matchedRecords.length;
         setUsbSummary(
-          `Parsed ${result.records.length} attendance records across ${result.summaries.length} staff profiles directly from file.`
+          `Automatically synced ${matchedRecords.length} punch-days for ${matchedEmployees} matched employees to the Attendance Matrix.${unmatchedCount ? ` ${unmatchedCount} unmatched rows were not imported.` : ''}`
         );
         toast({
-          title: 'USB File Parsed Successfully',
-          description: `Extracted ${result.records.length} punch days for ${result.summaries.length} employees.`,
+          title: 'Attendance Log Parsed & Synced',
+          description: `${matchedRecords.length} matched punch-days were saved for ${matchedEmployees} employees.${unmatchedCount ? ` ${unmatchedCount} unmatched rows need employee ID mapping and were skipped.` : ''}`,
         });
       } else {
         throw new Error('No punch records recognized in uploaded file.');
       }
-    } catch (err: any) {
+    } catch (err) {
       toast({
         variant: 'destructive',
-        title: 'File Parse Error',
-        description: err?.message || 'Unsupported format or corrupted file.',
+        title: 'Attendance Log Import Failed',
+        description: err instanceof Error ? err.message : 'Unsupported format or corrupted file.',
       });
     } finally {
       setIsParsingUsb(false);
@@ -1689,11 +1703,11 @@ if __name__ == "__main__":
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    100% Offline. Drag and drop biometric logs exported from any thumb drive or USB stick.
+                    Parse a Realtime Log Client or terminal export, then automatically sync matched punch-days to this branch.
                   </CardDescription>
                 </div>
                 <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
-                  Zero Network Required
+                  Auto Sync
                 </Badge>
               </div>
             </CardHeader>
@@ -1707,7 +1721,7 @@ if __name__ == "__main__":
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".dat,.txt,.csv,.xlsx,.xls"
+                  accept=".dat,.txt,.log,.tsv,.csv,.xlsx,.xls"
                   onChange={handleUsbFileChange}
                   className="hidden"
                 />
@@ -1719,29 +1733,21 @@ if __name__ == "__main__":
                     {usbFile ? usbFile.name : 'Click to select or drag & drop USB biometric log file'}
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Supports ZKTeco <code className="text-emerald-700 font-mono font-bold">attlog.dat</code>, Excel <code className="text-emerald-700 font-mono font-bold">.xlsx</code>, CSV, or Tab-separated <code className="text-emerald-700 font-mono font-bold">.txt</code>
+                    Supports ZKTeco <code className="text-emerald-700 font-mono font-bold">attlog.dat</code>, Realtime <code className="text-emerald-700 font-mono font-bold">.txt/.log</code>, Excel <code className="text-emerald-700 font-mono font-bold">.xlsx</code>, CSV, or TSV
+                  </p>
+                  <p className="mt-2 text-[11px] font-medium text-slate-600">
+                    Internet is required to save to the Attendance Matrix. Only punches matched to this branch’s employee Biometric IDs are synced; unmatched rows are skipped.
                   </p>
                 </div>
               </div>
 
-              {/* Parsed Summary & Preview */}
+              {/* Parsed Summary */}
               {usbSummary && (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-4">
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                     <span>{usbSummary}</span>
                   </div>
-                  <Button
-                    onClick={() => {
-                      if (onPunchesPulled && usbParsedRows.length > 0) {
-                        onPunchesPulled(usbParsedRows, []);
-                        toast({ title: 'Punches Delivered to Attendance Matrix' });
-                      }
-                    }}
-                    className="h-8 font-bold text-xs bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl px-4"
-                  >
-                    Sync to Attendance Sheet
-                  </Button>
                 </div>
               )}
             </CardContent>

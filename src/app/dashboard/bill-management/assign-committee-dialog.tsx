@@ -31,6 +31,7 @@ import { Users2, CheckCircle2, ShieldCheck, UserCheck, Sparkles, AlertCircle } f
 import type { PurchaseOrder } from '@/lib/types';
 import { formatSecurityKey } from '@/lib/purchase-security-key';
 import { Badge } from '@/components/ui/badge';
+import { sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
 
 const assignCommitteeSchema = z.object({
   budgetHeadId: z.string().min(1, 'Please select or confirm budget head.'),
@@ -52,7 +53,7 @@ export function AssignCommitteeDialog({
   po: PurchaseOrder;
   trigger?: React.ReactNode;
 }) {
-  const { parties, updatePurchaseOrder, teamMembers, currentUser, currentUserProfile, getUserName } = useData();
+  const { parties, updatePurchaseOrder, teamMembers, allUsers, branches, currentUser, currentUserProfile, getUserName } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -124,6 +125,14 @@ export function AssignCommitteeDialog({
         { userId: data.member2, name: m2Name, role: 'Inspection Member', designation: 'Faculty / Staff Member' },
         { userId: data.member3, name: m3Name, role: 'Accounts & Tax Member', designation: 'Accounts / Office Member' },
       ];
+      const recipients = committeeMembers.map(member => {
+        const profile = allUsers.find(user => user.uid === member.userId || user.id === member.userId);
+        const teamMember = availableMembers.find(candidate => candidate.id === member.userId);
+        return profile?.email || teamMember?.email || '';
+      });
+      if (recipients.some(email => !email.includes('@') || !email.includes('.'))) {
+        throw new Error('Each selected committee member must have a valid email address in their staff profile before assignment.');
+      }
 
       await updatePurchaseOrder(po.id, po.branchId, {
         budgetHeadId: data.budgetHeadId,
@@ -138,10 +147,43 @@ export function AssignCommitteeDialog({
         },
       });
 
-      toast({
-        title: 'Purchase Committee Appointed!',
-        description: `PO approved by Branch. Exactly 3 committee members assigned. PO is now with Purchase Committee.`,
-      });
+      const branchName = branches.find(branch => branch.id === po.branchId)?.name || po.branchId;
+      let notification: Awaited<ReturnType<typeof sendPurchaseOrderStatusNotificationAction>>;
+      try {
+        notification = await sendPurchaseOrderStatusNotificationAction({
+          recipientEmails: recipients,
+          poNumber: `PO-${po.id.slice(0, 8).toUpperCase()}`,
+          purpose: po.purpose,
+          totalAmount: po.items.reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0),
+          status: 'Approved by Branch — committee action required',
+          recordType: 'Purchase Order',
+          branchName,
+          actorName: currentUserProfile?.name || currentUser?.email || 'Branch approval authority',
+          remarks: 'You have been appointed to the purchase committee. Sign in to review the approved requisition and proceed with procurement.',
+        });
+      } catch (error) {
+        console.error('[Purchase committee email notification]:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Committee appointed; email delivery failed',
+          description: error instanceof Error ? `The assignment was saved, but notification failed: ${error.message}` : 'The assignment was saved, but the committee notification failed.',
+        });
+        setOpen(false);
+        return;
+      }
+      if (!notification.success || notification.sentCount !== recipients.length) {
+        console.error('[Purchase committee email notification]:', notification.errors);
+        toast({
+          variant: 'destructive',
+          title: 'Committee appointed; email delivery incomplete',
+          description: `The order was assigned, but only ${notification.sentCount} of ${recipients.length} committee emails were sent. Check the email configuration and re-save the committee assignment to retry.`,
+        });
+      } else {
+        toast({
+          title: 'Purchase Committee Appointed',
+          description: 'Branch-approved order assigned. All three committee members were emailed.',
+        });
+      }
       setOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Assignment Failed', description: e.message || 'Could not appoint committee.' });
@@ -370,4 +412,3 @@ export function AssignCommitteeDialog({
     </Dialog>
   );
 }
-

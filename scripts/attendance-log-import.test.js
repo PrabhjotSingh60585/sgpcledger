@@ -1,0 +1,84 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ts = require('typescript');
+
+function loadTypeScriptModule(relativePath) {
+  if (!require.extensions['.ts']) {
+    require.extensions['.ts'] = (loadedModule, filename) => {
+      const sourceCode = fs.readFileSync(filename, 'utf8');
+      const output = ts.transpileModule(sourceCode, {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+          esModuleInterop: true,
+        },
+      }).outputText;
+      loadedModule._compile(output, filename);
+    };
+  }
+  const absolutePath = path.resolve(__dirname, '..', relativePath);
+  const compiled = ts.transpileModule(fs.readFileSync(absolutePath, 'utf8'), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const loaded = new Module(absolutePath, module);
+  loaded.filename = absolutePath;
+  loaded.paths = Module._nodeModulePaths(path.dirname(absolutePath));
+  loaded._compile(compiled, absolutePath);
+  return loaded.exports;
+}
+
+const { parseRawMachineLines, aggregatePunchesIntoRecords } = loadTypeScriptModule('src/lib/attendance-parser.ts');
+
+test('Realtime and ZKTeco machine logs can import dates outside the currently selected month', () => {
+  const fileText = [
+    '058\t2026-10-28 09:00:00\t0\t1',
+    '058\t2026-10-28 17:00:00\t1\t1',
+  ].join('\n');
+
+  assert.equal(parseRawMachineLines(fileText, 11, 2026).length, 0, 'Legacy month filtering remains the default.');
+  const punches = parseRawMachineLines(fileText, 11, 2026, true);
+  assert.equal(punches.length, 2);
+  assert.equal(punches[0].employeeId, '058');
+  assert.equal(punches[0].date, '2026-10-28');
+  assert.equal(punches[0].time, '09:00:00');
+});
+
+test('machine-log aggregation maps biometric IDs to canonical attendance-matrix employee IDs', () => {
+  const employees = [{ id: 'employee_1', name: 'Kamal Singh', biometricId: '058' }];
+  const punches = parseRawMachineLines([
+    '058\t2026-10-28 09:00:00\t0\t1',
+    '058\t2026-10-28 17:00:00\t1\t1',
+  ].join('\n'), 11, 2026, true);
+  const records = aggregatePunchesIntoRecords(punches, employees, {
+    month: 11,
+    year: 2026,
+    employees,
+  });
+
+  assert.equal(records.length, 1);
+  assert.equal(records[0].employeeId, 'employee_1');
+  assert.equal(records[0].name, 'Kamal Singh');
+  assert.equal(records[0].date, '2026-10-28');
+  assert.equal(records[0].status, 'P');
+  assert.equal(records[0].inTime, '09:00:00');
+  assert.equal(records[0].outTime, '17:00:00');
+});
+
+test('USB log import persists matched rows automatically and reports zero/unmatched parse results explicitly', () => {
+  const component = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/components/salary/unified-biometric-setup-hub.tsx'),
+    'utf8',
+  );
+  assert.match(component, /includeAllMachineLogDates:\s*true/);
+  assert.match(component, /await saveBiometricData\(matchedRecords, activeBranchId\)/);
+  assert.match(component, /await onPunchesPulled\?\.\(matchedRecords, \[\]\)/);
+  assert.match(component, /No punch rows were recognized/);
+  assert.match(component, /none matched this branch's employee IDs/);
+});

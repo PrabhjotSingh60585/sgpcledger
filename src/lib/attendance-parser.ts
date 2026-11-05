@@ -13,6 +13,7 @@ export interface AttendanceParseOptions {
   considerSundaysAsOff?: boolean; // default: true
   includeHolidays?: boolean; // default: true
   timeLimits?: AttendanceTimeLimits;
+  includeAllMachineLogDates?: boolean;
 }
 
 export interface EmployeeAttendanceSummary {
@@ -257,7 +258,7 @@ export function parseDateString(rawDate: string): string | null {
 /**
  * Extracts raw punch transactions from machine text log lines (.dat, .txt, .log, .tsv, .csv).
  */
-export function parseRawMachineLines(text: string, targetMonth: number, targetYear: number): {
+export function parseRawMachineLines(text: string, targetMonth: number, targetYear: number, includeAllDates = false): {
   employeeId: string;
   dateTimeStr: string;
   date: string;
@@ -332,8 +333,7 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
       const y = parseInt(parts[0], 10);
       const m = parseInt(parts[1], 10);
 
-      // Filter for target month and year
-      if (y === targetYear && m === targetMonth) {
+      if (includeAllDates || (y === targetYear && m === targetMonth)) {
         punches.push({
           employeeId: empId,
           dateTimeStr: `${foundDate} ${foundTime}`,
@@ -456,7 +456,7 @@ export function aggregatePunchesIntoRecords(
     const remarks = remarkList.join(' • ');
 
     records.push({
-      employeeId: item.employeeId,
+      employeeId: emp?.id || item.employeeId,
       name: empName,
       date: item.date,
       inTime,
@@ -1007,7 +1007,7 @@ export async function parseUniversalAttendanceFile(
     // Machine logs (.dat, .txt, .log, .tsv)
     fileType = 'machine_log';
     const text = await file.text();
-    const punches = parseRawMachineLines(text, options.month, options.year);
+    const punches = parseRawMachineLines(text, options.month, options.year, options.includeAllMachineLogDates);
     records = aggregatePunchesIntoRecords(punches, options.employees, options);
   }
 

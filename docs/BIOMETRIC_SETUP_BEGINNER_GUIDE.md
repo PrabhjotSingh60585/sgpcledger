@@ -60,16 +60,16 @@ Use this when the attendance logs are in a MySQL database reachable from the ser
 
 If the database is on a private office computer but SGPC Ledger is cloud-hosted, the cloud server usually cannot connect to it directly. The screen offers **Download Python Daemon** for an administrator-approved local sync setup. Have your IT administrator review and install that helper on a trusted always-on computer; do not publish database ports or credentials to the internet.
 
-## Method 4: USB / Offline File Import
+## Method 4: USB / Offline File Import (Realtime Log Client)
 
-Use this when you can export logs from the terminal to a file.
+Use this when Realtime Log Client or the terminal can export punches to a file. The file is parsed in the browser, then matched punches are saved to the selected branch's Attendance Matrix. Internet access is required for the save.
 
-1. On the terminal or its official vendor software, export the attendance log. Supported file types shown in SGPC Ledger include `.dat`, `.txt`, `.csv`, `.xlsx`, and `.xls`.
+1. In Realtime Log Client or the terminal's official software, export the attendance log as `.txt`, `.log`, `.csv`, or `.tsv`. ZKTeco `.dat` and Excel `.xlsx` / `.xls` files are also supported.
 2. Open **4. USB Pen-Drive**.
-3. Select or drag the exported file into the upload area.
-4. Review the parsed summary. If the file is rejected or the summary is unexpected, stop and request a correctly formatted export from the device administrator.
-5. Select **Sync to Attendance Sheet**.
-6. Verify employee IDs, dates, times, and duplicate punches in the attendance sheet before approving payroll.
+3. Confirm that each device user ID is mapped to the correct employee's **Biometric ID** in SGPC Ledger and select the correct branch.
+4. Upload the exported log. SGPC Ledger parses attendance dates across months, groups punches by employee and date, and automatically saves rows matched to branch employees.
+5. Check the result message. Rows without a matching employee ID are skipped; map those IDs and import the file again. If zero punches are recognized, the file layout is not recognized or contains no valid ID/date/time rows. Ask the Realtime administrator for a delimited text/CSV export and provide a sample layout to support if needed.
+6. Open **Attendance Matrix** and verify employees, punch dates/times, and duplicates before payroll approval. Importing the same log again updates the same employee/date row rather than creating duplicate matrix days.
 
 Treat exported files as confidential staff data. Use an approved device and delete local copies according to your organization's retention policy.
 
