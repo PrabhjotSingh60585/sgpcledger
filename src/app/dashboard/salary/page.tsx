@@ -9,7 +9,6 @@ import ManageTab from './manage-tab';
 import { useData } from '@/context/data-context';
 import FullReviewTab from './full-review-tab';
 import ApplyTab from './apply-tab';
-import AttendanceTab from './attendance-tab';
 import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
@@ -53,7 +52,9 @@ export default function SalaryManagementPage() {
   React.useEffect(() => {
       const tabParam = searchParams?.get('tab');
       if (tabParam) {
-        if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
+        if (tabParam === 'attendance') {
+          setActiveTab('process');
+        } else if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
         router.replace('/dashboard/reports/pending-salaries');
       } else {
         setActiveTab(tabParam);
@@ -85,14 +86,13 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: Final Review, Salary Audit & Matching, Staff Data, Salary Setup, Attendance, Calculator, and Drafts
+    // Central administrators: Final Review, Salary Audit & Matching, Staff Data, Salary Setup, Calculator, and Drafts
     if (isAdmin) {
       return [
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
       ];
@@ -110,7 +110,6 @@ export default function SalaryManagementPage() {
       return [
         (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
         (can('canManageSalaryConfig') || can('canApplyBulkSettings')) && { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
@@ -275,9 +274,6 @@ export default function SalaryManagementPage() {
             </TabsContent>
             <TabsContent value="drafts" className="m-0 focus-visible:ring-0">
                 <DraftsTab onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
-            </TabsContent>
-            <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
-                <AttendanceTab />
             </TabsContent>
             <TabsContent value="review" className="m-0 focus-visible:ring-0">
                 <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
