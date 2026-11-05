@@ -87,7 +87,8 @@ async function getResolvedSqlConfig(branchId?: string) {
       logTime: 'LogTime',
       direction: 'Direction',
       deviceNo: 'DeviceId',
-    },
+    },,
+    fkServer: branchConfig.fkServer || diskConfig.fkServer || {}
   };
 }
 
@@ -350,6 +351,12 @@ export async function GET(req: Request) {
         user: sqlConfig.user,
         passwordConfigured: Boolean(sqlConfig.password),
         columnMapping: sqlConfig.columnMapping,
+        fkServer: {
+          baseUrl: sqlConfig.fkServer?.baseUrl || '',
+          attendanceApiUrl: sqlConfig.fkServer?.attendanceApiUrl || '',
+          enabled: Boolean(sqlConfig.fkServer?.enabled),
+          configured: Boolean(sqlConfig.fkServer?.attendanceApiUrl),
+        },
         apiKey: sqlConfig.apiKey ? `${sqlConfig.apiKey.substring(0, 4)}***` : 'None',
       },
       webhookEndpoint,
@@ -383,6 +390,39 @@ export async function POST(req: Request) {
       const authorization = await authorizeBiometricSetupRequest(req, body.branchId);
       if (!authorization.authorized) return authorization.response;
       body.branchId = authorization.branchId;
+    }
+
+    // ─── ACTION: SAVE REALTIME FK SERVER CONFIGURATION ─────────────
+    if (action === 'save_fk_server_config') {
+      const { baseUrl = '', attendanceApiUrl = '', enabled = false, branchId } = body;
+      const normalizeHttpUrl = (value: string, label: string) => {
+        if (!value) return '';
+        let parsed: URL;
+        try { parsed = new URL(value); } catch { throw new Error(`${label} must be a valid URL.`); }
+        if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error(`${label} must use HTTP or HTTPS.`);
+        if (parsed.username || parsed.password) throw new Error(`${label} must not contain embedded credentials.`);
+        return parsed.toString().replace(/\/$/, '');
+      };
+      const safeBaseUrl = normalizeHttpUrl(String(baseUrl).trim(), 'FK Server URL');
+      const safeAttendanceApiUrl = normalizeHttpUrl(String(attendanceApiUrl).trim(), 'Attendance API URL');
+      if (enabled && !safeAttendanceApiUrl) {
+        return NextResponse.json({ success: false, error: 'Enter the Realtime FK Server attendance API URL before enabling this source.' }, { status: 400 });
+      }
+      const adminDb = getAdminDb();
+      if (!adminDb) return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
+      const fkServer = {
+        baseUrl: safeBaseUrl,
+        attendanceApiUrl: safeAttendanceApiUrl,
+        enabled: Boolean(enabled),
+        updatedAt: new Date().toISOString(),
+      };
+      await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set({ branchId, fkServer }, { merge: true });
+      await adminDb.collection('biometric_configs').doc(branchId).set({ branchId, fkServer }, { merge: true });
+      return NextResponse.json({
+        success: true,
+        message: 'Realtime FK Server settings saved for this branch.',
+        data: { baseUrl: fkServer.baseUrl, attendanceApiUrl: fkServer.attendanceApiUrl, enabled: fkServer.enabled, configured: Boolean(fkServer.attendanceApiUrl) },
+      });
     }
 
     // ─── ACTION: SAVE SQL CONFIGURATION ───────────────────────────
