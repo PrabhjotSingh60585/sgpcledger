@@ -20,12 +20,81 @@ function ownBranchId(principal: any): string {
   ).trim();
 }
 
+function validDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function normalizeRows(rows: any[], collectionName: string) {
+  return rows
+    .map((doc: any) => ({ id: doc.id, ...doc.data() }))
+    .filter(Boolean)
+    .map((item: any) => {
+      if (collectionName === 'accounting_source_events') {
+        return {
+          id: item.id || item.eventId,
+          eventId: item.eventId || item.id,
+          sourceModule: String(item.sourceModule || 'unknown'),
+          sourceRecordId: String(item.sourceRecordId || ''),
+          branchId: String(item.branchId || ''),
+          accountingDate: String(item.accountingDate || ''),
+          narration: String(item.narration || ''),
+          amount: Number(item.amount || 0),
+          currency: String(item.currency || 'INR'),
+          sourceStatus: String(item.status || 'unknown'),
+          postingStatus: String(item.postingStatus || item.status || 'pending'),
+          journalEntryId: item.journalEntryId || null,
+          exception: item.exception || null,
+          createdAt: item.createdAt || null,
+          updatedAt: item.updatedAt || null,
+        };
+      }
+
+      if (collectionName === 'accounting_journal_entries') {
+        return {
+          id: item.id || item.journalEntryId,
+          eventId: item.eventId || null,
+          sourceModule: item.sourceModule || 'unknown',
+          sourceRecordId: item.sourceRecordId || '',
+          branchId: item.branchId || '',
+          accountingDate: item.accountingDate || '',
+          narration: item.narration || '',
+          totalDebit: Number(item.totalDebit || 0),
+          totalCredit: Number(item.totalCredit || 0),
+          currency: item.currency || 'INR',
+          postedAt: item.postedAt || item.createdAt || null,
+          status: item.status || 'posted',
+        };
+      }
+
+      if (collectionName === 'accounting_posting_exceptions') {
+        return {
+          id: item.id || item.eventId,
+          eventId: item.eventId || item.id,
+          branchId: item.branchId || '',
+          sourceModule: item.sourceModule || 'unknown',
+          sourceRecordId: item.sourceRecordId || '',
+          reason: item.reason || item.exception || 'Accounting exception requires review.',
+          expectedAmount: Number(item.expectedAmount || 0),
+          actualAmount: Number(item.actualAmount ?? item.breakdownAmount ?? 0),
+          status: item.status || 'open',
+          updatedAt: item.updatedAt || item.createdAt || null,
+        };
+      }
+
+      return item;
+    });
+}
+
 /**
  * Read-only operational view of the central accounting engine.
  *
- * The dashboard deliberately reads the server-side event, journal and
- * exception collections. It does not infer official balances from module
- * screens or browser storage. Only posted journal entries are authoritative.
+ * This endpoint is intended to serve as the authoritative control-centre feed
+ * for the accounting engine while keeping page-size responses bounded. Each
+ * response includes a date-aware pagination block and the summary of the full
+ * filtered result set for the selected branch/date window.
  */
 export async function GET(request: Request) {
   const principal = await getRequestPrincipal(request);
@@ -50,100 +119,114 @@ export async function GET(request: Request) {
     return jsonError('You can only view the Accounting Engine for your own branch.', 403);
   }
 
+  const from = String(params.get('from') || '').trim();
+  const to = String(params.get('to') || '').trim();
+  if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to)) {
+    return jsonError('Use real YYYY-MM-DD dates and ensure from is not after to.', 400);
+  }
+
   const requestedLimit = Number(params.get('limit') || 100);
   const limit = Number.isFinite(requestedLimit)
     ? Math.max(10, Math.min(300, Math.floor(requestedLimit)))
     : 100;
+  const cursor = String(params.get('cursor') || '').trim();
+  if (cursor.length > 180 || cursor.includes('/')) return jsonError('Invalid pagination cursor.', 400);
+
+  const withScope = (query: any, collectionName: string) => {
+    let scopedQuery: any = query;
+    if (branchId) scopedQuery = scopedQuery.where('branchId', '==', branchId);
+    if (collectionName !== 'accounting_posting_exceptions') {
+      if (from) scopedQuery = scopedQuery.where('accountingDate', '>=', from);
+      if (to) scopedQuery = scopedQuery.where('accountingDate', '<=', to);
+    }
+    if (collectionName === 'accounting_posting_exceptions') {
+      if (from) scopedQuery = scopedQuery.where('updatedAt', '>=', `${from}T00:00:00.000Z`);
+      if (to) scopedQuery = scopedQuery.where('updatedAt', '<=', `${to}T23:59:59.999Z`);
+    }
+    return scopedQuery.orderBy(collectionName === 'accounting_posting_exceptions' ? 'updatedAt' : 'accountingDate', 'desc');
+  };
+
+  const readPage = async (collectionName: string) => {
+    let query: any = db.collection(collectionName);
+    query = withScope(query, collectionName);
+    if (cursor) {
+      const cursorDoc = await db.collection(collectionName).doc(cursor).get();
+      if (!cursorDoc.exists) {
+        return { rows: [], hasMore: false, nextCursor: null, total: 0 };
+      }
+      query = query.startAfter(cursorDoc);
+    }
+    const snapshot = await query.limit(limit + 1).get();
+    const rows = normalizeRows(snapshot.docs, collectionName);
+    const nextCursor = rows.length > limit ? rows[limit]?.id ?? null : null;
+    return {
+      rows: rows.slice(0, limit),
+      hasMore: rows.length > limit,
+      nextCursor,
+      total: rows.length,
+    };
+  };
+
+  const readAll = async (collectionName: string) => {
+    let query: any = db.collection(collectionName);
+    query = withScope(query, collectionName);
+    const snapshot = await query.get();
+    return normalizeRows(snapshot.docs, collectionName);
+  };
 
   try {
-    const readCollection = async (name: string) => {
-      let query: any = db.collection(name);
-      if (branchId) query = query.where('branchId', '==', branchId);
-      const snapshot = await query.limit(limit).get();
-      return snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
-    };
-
-    const [events, journals, exceptions] = await Promise.all([
-      readCollection('accounting_source_events'),
-      readCollection('accounting_journal_entries'),
-      readCollection('accounting_posting_exceptions'),
+    const [eventsPage, journalsPage, exceptionsPage] = await Promise.all([
+      readPage('accounting_source_events'),
+      readPage('accounting_journal_entries'),
+      readPage('accounting_posting_exceptions'),
     ]);
 
-    const eventRows = events
-      .map((event: any) => ({
-        id: event.id || event.eventId,
-        eventId: event.eventId || event.id,
-        sourceModule: String(event.sourceModule || 'unknown'),
-        sourceRecordId: String(event.sourceRecordId || ''),
-        branchId: String(event.branchId || ''),
-        accountingDate: String(event.accountingDate || ''),
-        narration: String(event.narration || ''),
-        amount: Number(event.amount || 0),
-        currency: String(event.currency || 'INR'),
-        sourceStatus: String(event.status || 'unknown'),
-        postingStatus: String(event.postingStatus || 'pending'),
-        journalEntryId: event.journalEntryId || null,
-        exception: event.exception || null,
-        createdAt: event.createdAt || null,
-        updatedAt: event.updatedAt || null,
-      }))
-      .sort((a: any, b: any) =>
-        String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
-      );
+    const [eventsAll, journalsAll, exceptionsAll] = await Promise.all([
+      readAll('accounting_source_events'),
+      readAll('accounting_journal_entries'),
+      readAll('accounting_posting_exceptions'),
+    ]);
 
-    const journalRows = journals
+    const eventRows = eventsPage.rows
+      .filter((event: any) => event && typeof event === 'object')
+      .sort((a: any, b: any) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+
+    const journalRows = journalsPage.rows
       .filter((entry: any) => entry.status === 'posted')
-      .map((entry: any) => ({
-        id: entry.id,
-        eventId: entry.eventId || null,
-        sourceModule: entry.sourceModule || 'unknown',
-        sourceRecordId: entry.sourceRecordId || '',
-        branchId: entry.branchId || '',
-        accountingDate: entry.accountingDate || '',
-        narration: entry.narration || '',
-        totalDebit: Number(entry.totalDebit || 0),
-        totalCredit: Number(entry.totalCredit || 0),
-        currency: entry.currency || 'INR',
-        postedAt: entry.postedAt || null,
-      }))
       .sort((a: any, b: any) => String(b.postedAt || '').localeCompare(String(a.postedAt || '')));
 
-    const exceptionRows = exceptions
+    const exceptionRows = exceptionsPage.rows
       .filter((item: any) => String(item.status || 'open') !== 'resolved')
-      .map((item: any) => ({
-        id: item.id || item.eventId,
-        eventId: item.eventId || item.id,
-        branchId: item.branchId || '',
-        sourceModule: item.sourceModule || 'unknown',
-        sourceRecordId: item.sourceRecordId || '',
-        reason: item.reason || item.exception || 'Accounting exception requires review.',
-        expectedAmount: Number(item.expectedAmount || 0),
-        actualAmount: Number(item.actualAmount ?? item.breakdownAmount ?? 0),
-        status: item.status || 'open',
-        updatedAt: item.updatedAt || null,
-      }))
       .sort((a: any, b: any) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
 
-    const counts = {
-      eventsReceived: eventRows.length,
-      posted: eventRows.filter((item: any) => item.postingStatus === 'posted').length,
-      awaitingMapping: eventRows.filter((item: any) => item.postingStatus === 'awaiting_mapping').length,
-      pending: eventRows.filter((item: any) => !['posted', 'awaiting_mapping'].includes(item.postingStatus)).length,
-      postedJournals: journalRows.length,
-      openExceptions: exceptionRows.length,
-      debitTotal: Number(journalRows.reduce((sum: number, item: any) => sum + item.totalDebit, 0).toFixed(2)),
-      creditTotal: Number(journalRows.reduce((sum: number, item: any) => sum + item.totalCredit, 0).toFixed(2)),
+    const summary = {
+      eventsReceived: eventsAll.length,
+      posted: eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() === 'posted').length,
+      awaitingMapping: eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() === 'awaiting_mapping').length,
+      pending: eventsAll.filter((item: any) => !['posted', 'awaiting_mapping'].includes(String(item.postingStatus || item.status || '').toLowerCase())).length,
+      postedJournals: journalsAll.filter((item: any) => String(item.status || '').toLowerCase() === 'posted').length,
+      openExceptions: exceptionsAll.filter((item: any) => String(item.status || 'open') !== 'resolved').length,
+      debitTotal: Number(journalsAll.reduce((sum: number, item: any) => sum + Number(item.totalDebit || 0), 0).toFixed(2)),
+      creditTotal: Number(journalsAll.reduce((sum: number, item: any) => sum + Number(item.totalCredit || 0), 0).toFixed(2)),
     };
+
+    const counts = { ...summary };
 
     return NextResponse.json({
       success: true,
-      scope: { branchId: branchId || 'all' },
+      scope: { branchId: branchId || 'all', from: from || null, to: to || null },
       counts,
+      summary,
+      pagination: {
+        limit,
+        hasMore: eventsPage.hasMore || journalsPage.hasMore || exceptionsPage.hasMore,
+        nextCursor: eventsPage.nextCursor || journalsPage.nextCursor || exceptionsPage.nextCursor || null,
+      },
       events: eventRows,
       journals: journalRows,
       exceptions: exceptionRows,
       generatedAt: new Date().toISOString(),
-      note: 'Counts cover the latest bounded records returned by this endpoint. Official balances must be calculated from the complete posted journal ledger, not these queue counts.',
+      note: 'This endpoint is date-aware and paginated. Summary totals cover the full filtered result set; page rows are bounded for UI responsiveness. Official balances must still be computed from the complete posted journal ledger and verified opening balances.',
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[Accounting engine] Failed to load control-centre data', error);

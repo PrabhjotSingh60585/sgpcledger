@@ -231,20 +231,74 @@ export function FinancialReconciliationCentre() {
   };
 
   // Action: Create Missing Journal
-  const handleCreateMissingJournal = () => {
+  const handleCreateMissingJournal = async () => {
     if (!selectedResult) return;
-    recordAuditLog('CREATE_JOURNAL', selectedResult.importedId, undefined, undefined, {
-      accountHead: manualAccountHead || selectedResult.imported.accountName,
-      amount: selectedResult.imported.amount,
-    });
 
-    toast({
-      title: '📝 Journal Creation Queued',
-      description: `Draft journal voucher created for ₹${selectedResult.imported.amount.toFixed(2)} under ${manualAccountHead || 'Suspense Head'}.`,
-    });
-    setDialogAction(null);
-    setSelectedResult(null);
-    setActionReason('');
+    const selectedAccount = chartOfAccounts.find(
+      (account: any) =>
+        String(account.id || '').trim() === String(manualAccountHead || '').trim() ||
+        String(account.name || '').trim() === String(manualAccountHead || '').trim()
+    );
+
+    if (!selectedAccount && !manualAccountHead) {
+      toast({
+        variant: 'destructive',
+        title: 'Account Required',
+        description: 'Select the account head that should carry the journal before creating it.',
+      });
+      return;
+    }
+
+    try {
+      const accountId = String(selectedAccount?.id || manualAccountHead || selectedResult.imported.accountCode || '').trim();
+      if (!accountId) {
+        throw new Error('No valid account head could be resolved for the missing journal.');
+      }
+
+      const response = await fetch('/api/accounting/manual-journal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branchId: currentBranchId || selectedResult.imported.branchId || 'default',
+          accountId,
+          accountHead: selectedAccount?.name || manualAccountHead || selectedResult.imported.accountName,
+          amount: selectedResult.imported.amount,
+          date: selectedResult.imported.date,
+          importedId: selectedResult.importedId,
+          sourceRecordId: selectedResult.imported.referenceNo || selectedResult.imported.voucherNo,
+          sourceType: selectedResult.imported.sourceType,
+          narration: actionReason.trim() || `Manual journal generated for ${selectedResult.imported.voucherNo}.`,
+          reason: actionReason.trim() || `Manual journal generated for ${selectedResult.imported.voucherNo}.`,
+        }),
+      });
+
+      const payload = await response.json();
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.error || 'The journal could not be posted to the central ledger.');
+      }
+
+      recordAuditLog('CREATE_JOURNAL', selectedResult.importedId, payload.journalEntryId || undefined, undefined, {
+        accountHead: selectedAccount?.name || manualAccountHead || selectedResult.imported.accountName,
+        amount: selectedResult.imported.amount,
+        journalEntryId: payload.journalEntryId || null,
+      });
+
+      toast({
+        title: '✅ Journal Posted to Ledger',
+        description: `Official accounting journal ${payload.journalEntryId || 'created'} posted for ₹${selectedResult.imported.amount.toFixed(2)} via ${selectedAccount?.name || manualAccountHead}.`,
+      });
+      setDialogAction(null);
+      setSelectedResult(null);
+      setActionReason('');
+      setManualAccountHead('');
+    } catch (error) {
+      console.error('[FinancialReconciliationCentre] Could not create missing journal', error);
+      toast({
+        variant: 'destructive',
+        title: 'Journal Creation Failed',
+        description: error instanceof Error ? error.message : 'The server did not confirm the missing journal entry.',
+      });
+    }
   };
 
   // Action: Reject
@@ -714,7 +768,7 @@ export function FinancialReconciliationCentre() {
                   </SelectTrigger>
                   <SelectContent className="max-h-60 rounded-xl">
                     {chartOfAccounts.map((acc: any) => (
-                      <SelectItem key={acc.id} value={acc.name} className="text-xs">
+                      <SelectItem key={acc.id} value={String(acc.id)} className="text-xs">
                         {acc.code} - {acc.name} ({acc.category})
                       </SelectItem>
                     ))}
