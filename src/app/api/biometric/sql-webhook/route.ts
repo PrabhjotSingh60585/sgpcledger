@@ -87,7 +87,7 @@ async function getResolvedSqlConfig(branchId?: string) {
       logTime: 'LogTime',
       direction: 'Direction',
       deviceNo: 'DeviceId',
-    },,
+    },
     fkServer: branchConfig.fkServer || diskConfig.fkServer || {}
   };
 }
