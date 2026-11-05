@@ -606,6 +606,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਡੈਸਕ' : 'Salary Desk', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਪ੍ਰਬੰਧਨ' : 'Attendance Management', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', duty: 'canManageAttendance', featureId: 'salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀ ਪ੍ਰਬੰਧਨ' : 'Leave Management', icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਪ੍ਰਬੰਧਨ' : 'Staff Management', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
@@ -798,7 +799,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
       items: itemsFor([
-        '/dashboard/salary', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
+        '/dashboard/salary', '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
         '/dashboard/user-management', '/dashboard/leaves',
       ]),
     },

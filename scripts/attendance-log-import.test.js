@@ -166,3 +166,17 @@ test('USB log import opens a staff-matching dialog before saving and reports par
   assert.match(component, /await onPunchesPulled\?\.\(recordsToSave, \[\]\)/);
   assert.match(component, /No punch rows were recognized/);
 });
+
+test('attendance management is available as a dedicated Human Resources sidebar slide', () => {
+  const sidebar = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/components/layout/sidebar.tsx'),
+    'utf8',
+  );
+  const attendancePage = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/dashboard/attendance/page.tsx'),
+    'utf8',
+  );
+  assert.match(sidebar, /href: '\/dashboard\/attendance', label: isPunjabi \? 'ਹਾਜ਼ਰੀ ਪ੍ਰਬੰਧਨ' : 'Attendance Management'.*duty: 'canManageAttendance'/);
+  assert.match(sidebar, /itemsFor\(\[[\s\S]*?'\/dashboard\/attendance'/);
+  assert.match(attendancePage, /import AttendanceTab from '@\/app\/dashboard\/salary\/attendance-tab'/);
+});
