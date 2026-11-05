@@ -66,7 +66,7 @@ Use this when Realtime Log Client or the terminal can export punches to a file. 
 
 1. In Realtime Log Client or the terminal's official software, export the attendance log as `.txt`, `.log`, `.csv`, or `.tsv`. ZKTeco `.dat` and Excel `.xlsx` / `.xls` files are also supported.
 2. Open **4. USB Pen-Drive**.
-3. Select the correct branch and attendance period in the Attendance Matrix, then upload the exported log. Only punches dated in the selected month and year are imported; records from other periods in the same file are ignored.
+3. Select the correct branch and attendance period in the Attendance Matrix, then upload the exported log. Only punches dated in the selected month and year are imported. If the file contains other months, the importer shows those detected periods so you can select the right month and continue without uploading the file again.
 4. Review the suggested employee for each device ID. Suggestions use names in the log, staff profiles, and saved biometric attendance records. Correct any suggestion that is wrong; confirming updates the selected staff member's Biometric ID to the device ID.
 5. Choose **Skip this device ID** for rows you cannot identify, then confirm the matches. Only confirmed records are saved to the Attendance Matrix. If zero punches are recognized, ask the Realtime administrator for a delimited text/CSV export and provide a sample layout to support if needed.
 6. Open **Attendance Matrix** and verify employees, punch dates/times, and duplicates before payroll approval. Importing the same log again updates the same employee/date row rather than creating duplicate matrix days.

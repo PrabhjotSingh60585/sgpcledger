@@ -3894,6 +3894,7 @@ export default function AttendanceManagementTab() {
             currentBranchId={currentBranchId || ''}
             attendanceMonth={month}
             attendanceYear={year}
+            onAttendancePeriodChange={handleAttendancePeriodChange}
             onPunchesPulled={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));

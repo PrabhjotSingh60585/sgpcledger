@@ -36,6 +36,7 @@ function loadTypeScriptModule(relativePath) {
 
 const {
   filterBiometricRecordsByPeriod,
+  getBiometricRecordPeriods,
   parseRawMachineLines,
   aggregatePunchesIntoRecords,
 } = loadTypeScriptModule('src/lib/attendance-parser.ts');
@@ -84,6 +85,22 @@ test('USB attendance records are restricted to the selected month and year', () 
   ];
 
   assert.deepEqual(filterBiometricRecordsByPeriod(records, 11, 2026), [records[1]]);
+  assert.deepEqual(getBiometricRecordPeriods(records), [
+    { month: 10, year: 2026 },
+    { month: 11, year: 2026 },
+    { month: 12, year: 2026 },
+  ]);
+});
+
+test('USB import offers periods found in a log when they do not match the selected attendance period', () => {
+  const component = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/components/salary/unified-biometric-setup-hub.tsx'),
+    'utf8',
+  );
+  assert.match(component, /getBiometricRecordPeriods\(result\.records\)/);
+  assert.match(component, /The file contains attendance for other periods/);
+  assert.match(component, /onAttendancePeriodChange\(period\.month,\s*period\.year\)/);
+  assert.match(component, /void importUsbFile\(usbFile,\s*period\.month,\s*period\.year\)/);
 });
 
 test('machine-log import preserves staff names and suggests a canonical employee match', () => {
@@ -120,9 +137,10 @@ test('USB log import opens a staff-matching dialog before saving and reports par
     'utf8',
   );
   assert.match(component, /includeAllMachineLogDates:\s*true/);
-  assert.match(component, /filterBiometricRecordsByPeriod\(result\.records,\s*attendanceMonth,\s*attendanceYear\)/);
+  assert.match(component, /filterBiometricRecordsByPeriod\(result\.records,\s*importMonth,\s*importYear\)/);
   assert.match(attendanceTab, /attendanceMonth=\{month\}/);
   assert.match(attendanceTab, /attendanceYear=\{year\}/);
+  assert.match(attendanceTab, /onAttendancePeriodChange=\{handleAttendancePeriodChange\}/);
   assert.match(attendanceTab, /onPeriodChange=\{handleAttendancePeriodChange\}/);
   assert.match(spreadsheet, /onPeriodChange\?: \(month: number, year: number\) => void/);
   assert.match(component, /setUsbMatchDialogOpen\(true\)/);

@@ -73,6 +73,7 @@ import {
 } from '@/app/actions';
 import {
   filterBiometricRecordsByPeriod,
+  getBiometricRecordPeriods,
   isNameMatch,
   matchEmployee,
   normalizeName,
@@ -86,6 +87,11 @@ interface UsbBiometricMatch {
   employeeId: string;
 }
 
+interface UsbImportPeriod {
+  month: number;
+  year: number;
+}
+
 const SKIP_BIOMETRIC_ID = '__skip__';
 const UNASSIGNED_BIOMETRIC_ID = '__unassigned__';
 
@@ -93,6 +99,7 @@ interface UnifiedBiometricSetupHubProps {
   currentBranchId?: string;
   attendanceMonth: number;
   attendanceYear: number;
+  onAttendancePeriodChange: (month: number, year: number) => void;
   onPunchesPulled?: (punches: any[], dataTable: any[]) => void | Promise<void>;
 }
 
@@ -100,6 +107,7 @@ export function UnifiedBiometricSetupHub({
   currentBranchId: propBranchId,
   attendanceMonth,
   attendanceYear,
+  onAttendancePeriodChange,
   onPunchesPulled,
 }: UnifiedBiometricSetupHubProps) {
   const { toast } = useToast();
@@ -204,6 +212,7 @@ export function UnifiedBiometricSetupHub({
   const [usbMatchDialogOpen, setUsbMatchDialogOpen] = useState(false);
   const [usbMatches, setUsbMatches] = useState<UsbBiometricMatch[]>([]);
   const [pendingUsbRecords, setPendingUsbRecords] = useState<BiometricRecord[]>([]);
+  const [availableUsbPeriods, setAvailableUsbPeriods] = useState<UsbImportPeriod[]>([]);
   const [isSavingUsb, setIsSavingUsb] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -744,18 +753,20 @@ if __name__ == "__main__":
   // -------------------------------------------------------------
   // METHOD 4 ACTIONS: Offline File & USB Import
   // -------------------------------------------------------------
-  const handleUsbFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.currentTarget.value = '';
+  const importUsbFile = async (
+    file: File,
+    importMonth = attendanceMonth,
+    importYear = attendanceYear,
+  ) => {
     setUsbFile(file);
     setIsParsingUsb(true);
     setUsbSummary(null);
+    setAvailableUsbPeriods([]);
 
     try {
       const result = await parseUniversalAttendanceFile(file, {
-        month: attendanceMonth,
-        year: attendanceYear,
+        month: importMonth,
+        year: importYear,
         employees,
         includeAllMachineLogDates: true,
       });
@@ -764,14 +775,16 @@ if __name__ == "__main__":
         if (result.records.length === 0) {
           throw new Error('No punch rows were recognized. This file may use an unsupported Realtime export layout, or it may contain no valid employee IDs, dates, and times.');
         }
-        const periodRecords = filterBiometricRecordsByPeriod(result.records, attendanceMonth, attendanceYear);
+        const periodRecords = filterBiometricRecordsByPeriod(result.records, importMonth, importYear);
         if (periodRecords.length === 0) {
-          const periodLabel = new Date(attendanceYear, attendanceMonth - 1).toLocaleString('en', {
-            month: 'long',
-            year: 'numeric',
-          });
-          throw new Error(`No attendance records were found for ${periodLabel}. Select the correct attendance period or use a file that contains punches from that month.`);
+          const periods = getBiometricRecordPeriods(result.records);
+          if (periods.length > 0) {
+            setAvailableUsbPeriods(periods);
+            return;
+          }
+          throw new Error('The parser found punch records but could not read their dates. Check the log date format or provide a redacted sample to support.');
         }
+        setAvailableUsbPeriods([]);
         if (!activeBranchId) throw new Error('Select the branch that owns this attendance log before importing it.');
         if (result.fileType === 'machine_log') {
           const recordsByBiometricId = new Map<string, BiometricRecord[]>();
@@ -848,6 +861,13 @@ if __name__ == "__main__":
     } finally {
       setIsParsingUsb(false);
     }
+  };
+
+  const handleUsbFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.currentTarget.value = '';
+    void importUsbFile(file);
   };
 
   const handleSaveUsbMappings = async () => {
@@ -1897,6 +1917,36 @@ if __name__ == "__main__":
                   </p>
                 </div>
               </div>
+
+              {availableUsbPeriods.length > 0 && (
+                <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                  <div>
+                    <p className="text-sm font-bold text-amber-950">The file contains attendance for other periods</p>
+                    <p className="mt-1 text-xs text-amber-800">
+                      The selected period is {new Date(attendanceYear, attendanceMonth - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}. Choose the period found in this file to switch the Attendance Matrix and continue importing.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {availableUsbPeriods.map((period) => (
+                      <Button
+                        key={`${period.year}-${period.month}`}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!usbFile || isParsingUsb}
+                        onClick={() => {
+                          if (!usbFile) return;
+                          onAttendancePeriodChange(period.month, period.year);
+                          void importUsbFile(usbFile, period.month, period.year);
+                        }}
+                        className="border-amber-300 bg-white font-bold text-amber-900 hover:bg-amber-100"
+                      >
+                        Import {new Date(period.year, period.month - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Parsed Summary */}
               {usbSummary && (
