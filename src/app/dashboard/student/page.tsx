@@ -54,11 +54,7 @@ import { PrintReceiptDialog } from '@/components/fees/print-receipt-dialog';
 import { StudentGrievancePortal } from '@/components/student/student-grievance-portal';
 import type { Student, StudentReceipt, ClassFee } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
-
-const MONTHS = [
-  'April', 'May', 'June', 'July', 'August', 'September', 
-  'October', 'November', 'December', 'January', 'February', 'March'
-];
+import { calculateStudentFeeSummary } from '@/lib/fee-calculation';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -68,7 +64,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function StudentParentPortalPage() {
   const { user, loading: userLoading } = useUser();
-  const { students, classFees, feeStructures, studentReceipts, transportRoutes, deleteStudentReceipt, currentUserRole } = useData();
+  const { students, classFees, feeStructures, feeDiscounts, studentReceipts, transportRoutes, deleteStudentReceipt, currentUserRole } = useData();
   const { toast } = useToast();
 
   const [userProfile, setUserProfile] = useState<any>(null);
@@ -322,56 +318,12 @@ export default function StudentParentPortalPage() {
       return { totalDemand: 0, totalPaid: 0, totalDues: 0, headBreakdown: [] as any[], transportFare: 0 };
     }
 
-    // 1. Calculate paid amount
-    const totalPaid = currentStudentReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-
-    // 2. Locate applicable fee structure
-    const structure = (currentStudent.feeStructureId && feeStructures?.find(fs => fs.id === currentStudent.feeStructureId))
-      || feeStructures?.find(fs => fs.classId === currentStudent.classId && (fs.section === currentStudent.section || fs.section === 'All' || !fs.section))
-      || feeStructures?.find(fs => fs.classId === currentStudent.classId);
-
-    // Calculate demand up to current month (SGPC academic year starts April)
-    const currentMonthIndex = new Date().getMonth(); // 0 is Jan, 3 is Apr
-    // Map current calendar month to academic months (April = index 0)
-    let academicMonthCount = 12;
-    // Calculate months elapsed in academic session (April -> March)
-    if (currentMonthIndex >= 3) {
-      // April (3) to Dec (11) => 1 to 9 months
-      academicMonthCount = currentMonthIndex - 2;
-    } else {
-      // Jan (0) to March (2) => 10 to 12 months
-      academicMonthCount = currentMonthIndex + 10;
-    }
-    const monthsToCalculate = MONTHS.slice(0, Math.min(12, Math.max(1, academicMonthCount)));
-
-    let totalDemand = 0;
-    const headBreakdown: { name: string; due: number; paid: number }[] = [];
-
-    if (structure && structure.heads) {
-      structure.heads.forEach(head => {
-        let headDue = 0;
-        monthsToCalculate.forEach(m => {
-          headDue += head.monthlyAmounts?.[m] || 0;
-        });
-        totalDemand += headDue;
-
-        // Calculate paid for this head
-        let headPaid = 0;
-        currentStudentReceipts.forEach(rc => {
-          rc.items?.forEach(item => {
-            if (item.headName?.toLowerCase() === head.name?.toLowerCase()) {
-              headPaid += (Number(item.paidAmount) || 0);
-            }
-          });
-        });
-
-        headBreakdown.push({
-          name: head.name,
-          due: headDue,
-          paid: headPaid
-        });
-      });
-    }
+    const feeSummary = calculateStudentFeeSummary({
+      student: currentStudent,
+      studentReceipts: currentStudentReceipts,
+      feeStructures: feeStructures || [],
+      feeDiscounts: feeDiscounts || [],
+    });
 
     // Transport calculation
     let transportMonthly = Number(currentStudent.transportFare) || 0;
@@ -381,47 +333,18 @@ export default function StudentParentPortalPage() {
         transportMonthly = currentStudent.transportTripType === 'One Side' ? route.fareOneSide : route.fareTwoSide;
       }
     }
-    if (transportMonthly > 0) {
-      const transportTotalDue = transportMonthly * monthsToCalculate.length;
-      totalDemand += transportTotalDue;
-
-      let transportPaid = 0;
-      currentStudentReceipts.forEach(rc => {
-        rc.items?.forEach(item => {
-          if (item.headId === 'transport-fee' || item.headName?.toLowerCase().includes('transport') || item.headName?.toLowerCase().includes('fleet')) {
-            transportPaid += (Number(item.paidAmount) || 0);
-          }
-        });
-      });
-
-      headBreakdown.push({
-        name: 'Transport / Bus Fee',
-        due: transportTotalDue,
-        paid: transportPaid
-      });
-    }
-
-    // Apply concession/discount if any
-    let discountDeduction = 0;
-    if (currentStudent.discountValue && currentStudent.discountValue > 0) {
-      if (currentStudent.discountType === 'Percentage') {
-        discountDeduction = (totalDemand * currentStudent.discountValue) / 100;
-      } else {
-        discountDeduction = currentStudent.discountValue;
-      }
-    }
-
-    const netDemand = Math.max(0, totalDemand - discountDeduction);
-    const outstandingDues = Math.max(0, netDemand - totalPaid);
-
     return {
-      totalDemand: netDemand,
-      totalPaid,
-      totalDues: outstandingDues,
-      headBreakdown,
+      totalDemand: Math.max(0, feeSummary.grossDues - feeSummary.approvedDiscount + feeSummary.effectiveFine),
+      totalPaid: feeSummary.paidAmount,
+      totalDues: feeSummary.netOutstanding,
+      headBreakdown: feeSummary.heads.map((head) => ({
+        name: head.headName,
+        due: head.dueAmount,
+        paid: head.paidAmount,
+      })),
       transportFare: transportMonthly
     };
-  }, [currentStudent, currentStudentReceipts, feeStructures, transportRoutes]);
+  }, [currentStudent, currentStudentReceipts, feeStructures, feeDiscounts, transportRoutes]);
 
   const handleOpenPrint = (receipt: StudentReceipt) => {
     setSelectedReceiptForPrint(receipt);

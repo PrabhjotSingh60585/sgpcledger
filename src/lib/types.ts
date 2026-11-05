@@ -1854,6 +1854,7 @@ export type Student = {
   // Fee Structure & Concession Allocation
   feeStructureId?: string;
   feeStructureName?: string;
+  admissionMonthFeePercent?: number;
   discountId?: string;
   discountName?: string;
   discountType?: 'Percentage' | 'Fixed';

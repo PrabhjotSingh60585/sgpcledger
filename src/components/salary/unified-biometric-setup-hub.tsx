@@ -72,6 +72,7 @@ import {
   recordQrAttendanceAction,
 } from '@/app/actions';
 import {
+  filterBiometricRecordsByPeriod,
   isNameMatch,
   matchEmployee,
   normalizeName,
@@ -112,6 +113,10 @@ export function UnifiedBiometricSetupHub({
   } = useData();
 
   const [selectedBranchId, setSelectedBranchId] = useState('');
+  const [attendancePeriod, setAttendancePeriod] = useState(() => {
+    const now = new Date();
+    return { month: now.getMonth() + 1, year: now.getFullYear() };
+  });
   const [setupError, setSetupError] = useState<string | null>(null);
   const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
   const inheritedBranchId = [propBranchId, contextBranchId, currentUserProfile?.branchId, currentUserProfile?.branchCode]
@@ -120,6 +125,20 @@ export function UnifiedBiometricSetupHub({
   const activeBranchId = canChooseBranch
     ? selectedBranchId || inheritedBranchId
     : inheritedBranchId;
+
+  useEffect(() => {
+    const syncAttendancePeriod = () => {
+      const month = Number(localStorage.getItem('sgpc_selected_attendance_month'));
+      const year = Number(localStorage.getItem('sgpc_selected_attendance_year'));
+      if (Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(year) && year >= 2000) {
+        setAttendancePeriod({ month, year });
+      }
+    };
+
+    syncAttendancePeriod();
+    window.addEventListener('sgpc-attendance-period-changed', syncAttendancePeriod);
+    return () => window.removeEventListener('sgpc-attendance-period-changed', syncAttendancePeriod);
+  }, []);
 
   const getAuthHeaders = async (): Promise<Record<string, string>> => {
     if (!currentUser) throw new Error('Sign in again to manage biometric setup.');
@@ -749,8 +768,8 @@ if __name__ == "__main__":
 
     try {
       const result = await parseUniversalAttendanceFile(file, {
-        month: today.getMonth() + 1,
-        year: today.getFullYear(),
+        month: attendancePeriod.month,
+        year: attendancePeriod.year,
         employees,
         includeAllMachineLogDates: true,
       });
@@ -759,10 +778,18 @@ if __name__ == "__main__":
         if (result.records.length === 0) {
           throw new Error('No punch rows were recognized. This file may use an unsupported Realtime export layout, or it may contain no valid employee IDs, dates, and times.');
         }
+        const periodRecords = filterBiometricRecordsByPeriod(result.records, attendancePeriod.month, attendancePeriod.year);
+        if (periodRecords.length === 0) {
+          const periodLabel = new Date(attendancePeriod.year, attendancePeriod.month - 1).toLocaleString('en', {
+            month: 'long',
+            year: 'numeric',
+          });
+          throw new Error(`No attendance records were found for ${periodLabel}. Select the correct attendance period or use a file that contains punches from that month.`);
+        }
         if (!activeBranchId) throw new Error('Select the branch that owns this attendance log before importing it.');
         if (result.fileType === 'machine_log') {
           const recordsByBiometricId = new Map<string, BiometricRecord[]>();
-          for (const record of result.records) {
+          for (const record of periodRecords) {
             const biometricId = String(record.sourceBiometricId || record.employeeId).trim();
             if (!biometricId) continue;
             const idRecords = recordsByBiometricId.get(biometricId) || [];
@@ -800,22 +827,22 @@ if __name__ == "__main__":
             };
           });
 
-          setPendingUsbRecords(result.records);
+          setPendingUsbRecords(periodRecords);
           setUsbMatches(matches);
           setUsbMatchDialogOpen(true);
           return;
         }
 
-        const matchedRecords = result.records.filter(record =>
+        const matchedRecords = periodRecords.filter(record =>
           employees.some(employee => employee.id === record.employeeId)
         );
         if (matchedRecords.length === 0) {
-          throw new Error(`Parsed ${result.records.length} punch rows, but none matched this branch's employee IDs. Check each staff member's Biometric ID before importing.`);
+          throw new Error(`Parsed ${periodRecords.length} punch rows for the selected period, but none matched this branch's employee IDs. Check each staff member's Biometric ID before importing.`);
         }
         await saveBiometricData(matchedRecords, activeBranchId);
         await onPunchesPulled?.(matchedRecords, []);
         const matchedEmployees = new Set(matchedRecords.map(record => record.employeeId)).size;
-        const unmatchedCount = result.records.length - matchedRecords.length;
+        const unmatchedCount = periodRecords.length - matchedRecords.length;
         setUsbSummary(
           `Automatically synced ${matchedRecords.length} punch-days for ${matchedEmployees} matched employees to the Attendance Matrix.${unmatchedCount ? ` ${unmatchedCount} unmatched rows were not imported.` : ''}`
         );
@@ -1847,7 +1874,7 @@ if __name__ == "__main__":
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    Parse a Realtime Log Client or terminal export, then automatically sync matched punch-days to this branch.
+                    Import only punches from {new Date(attendancePeriod.year, attendancePeriod.month - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}, the period selected in Attendance Matrix, then sync matched punch-days to this branch.
                   </CardDescription>
                 </div>
                 <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-bold uppercase tracking-wider">

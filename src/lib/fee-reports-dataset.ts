@@ -7,6 +7,7 @@ import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
+import { calculateStudentFeeSummary } from '@/lib/fee-calculation';
 
 const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'sgpc-comparative-2025-26': 'fee_monthly_collection',
@@ -210,13 +211,14 @@ export function generateLiveDatabaseReport(
   let totalCollected = 0;
   let totalOutstanding = 0;
   const getStudentDemand = (student: Student) => {
-    const structure = structureList.find(fs => fs.classId === student.classId && fs.section === student.section)
-      || structureList.find(fs => fs.classId === student.classId);
-    let gross = 0;
-    if (structure?.heads?.length) {
-      gross = structure.heads.reduce((sum, head) =>
-        sum + Object.values(head.monthlyAmounts || {}).reduce((sub, amount) => sub + (Number(amount) || 0), 0), 0);
-    } else {
+    const feeSummary = calculateStudentFeeSummary({
+      student,
+      studentReceipts: receiptList,
+      feeStructures: structureList,
+      monthsElapsed: 12,
+    });
+    let gross = feeSummary.grossDues;
+    if (!feeSummary.heads.length) {
       const classFee = classList.find(cf => cf.id === student.classId);
       gross = (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
     }
@@ -327,13 +329,17 @@ export function generateLiveDatabaseReport(
     case 'headwise-collection': {
       headers = ['Fee Head', 'Configured Demand', 'Collected Receipts', 'Estimated Balance', 'Recovery Rate'];
       const headMap = new Map<string, { demand: number; collected: number }>();
-      structureList.forEach(structure => {
-        const matched = studentList.filter(student => student.classId === structure.classId && (!structure.section || student.section === structure.section));
-        (structure.heads || []).forEach(head => {
-          const label = head.name || 'Unnamed fee head';
-          const perStudent = Object.values(head.monthlyAmounts || {}).reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+      studentList.forEach(student => {
+        const summary = calculateStudentFeeSummary({
+          student,
+          studentReceipts: receiptList,
+          feeStructures: structureList,
+          monthsElapsed: 12,
+        });
+        summary.heads.forEach(head => {
+          const label = head.headName || 'Unnamed fee head';
           const entry = headMap.get(label) || { demand: 0, collected: 0 };
-          entry.demand += perStudent * matched.length;
+          entry.demand += head.dueAmount;
           headMap.set(label, entry);
         });
       });

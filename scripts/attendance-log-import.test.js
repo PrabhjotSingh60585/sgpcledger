@@ -34,7 +34,11 @@ function loadTypeScriptModule(relativePath) {
   return loaded.exports;
 }
 
-const { parseRawMachineLines, aggregatePunchesIntoRecords } = loadTypeScriptModule('src/lib/attendance-parser.ts');
+const {
+  filterBiometricRecordsByPeriod,
+  parseRawMachineLines,
+  aggregatePunchesIntoRecords,
+} = loadTypeScriptModule('src/lib/attendance-parser.ts');
 
 test('Realtime and ZKTeco machine logs can import dates outside the currently selected month', () => {
   const fileText = [
@@ -72,6 +76,16 @@ test('machine-log aggregation maps biometric IDs to canonical attendance-matrix 
   assert.equal(records[0].sourceBiometricId, '058');
 });
 
+test('USB attendance records are restricted to the selected month and year', () => {
+  const records = [
+    { employeeId: 'employee_1', name: 'Kamal Singh', date: '2026-10-31' },
+    { employeeId: 'employee_1', name: 'Kamal Singh', date: '2026-11-01' },
+    { employeeId: 'employee_1', name: 'Kamal Singh', date: '2026-12-01' },
+  ];
+
+  assert.deepEqual(filterBiometricRecordsByPeriod(records, 11, 2026), [records[1]]);
+});
+
 test('machine-log import preserves staff names and suggests a canonical employee match', () => {
   const employees = [{ id: 'employee_1', name: 'Kamal Singh', biometricId: '' }];
   const punches = parseRawMachineLines(
@@ -98,6 +112,8 @@ test('USB log import opens a staff-matching dialog before saving and reports par
     'utf8',
   );
   assert.match(component, /includeAllMachineLogDates:\s*true/);
+  assert.match(component, /filterBiometricRecordsByPeriod\(result\.records,\s*attendancePeriod\.month,\s*attendancePeriod\.year\)/);
+  assert.match(component, /sgpc-attendance-period-changed/);
   assert.match(component, /setUsbMatchDialogOpen\(true\)/);
   assert.match(component, /Match Log IDs to Staff/);
   assert.match(component, /biometricData\?\.data/);

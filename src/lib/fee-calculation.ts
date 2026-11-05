@@ -20,6 +20,59 @@ export const FISCAL_MONTHS = [
 
 export type FiscalMonth = (typeof FISCAL_MONTHS)[number];
 
+export type AdmissionMonthBillingWindow = {
+  startMonthIndex: number;
+  adjustmentMonthIndex: number | null;
+};
+
+export function getAdmissionMonthBillingWindow(
+  admissionDate: string | undefined,
+  asOfDate: Date = new Date(),
+): AdmissionMonthBillingWindow {
+  if (!admissionDate) return { startMonthIndex: 0, adjustmentMonthIndex: null };
+  const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(admissionDate);
+  if (!parsed) return { startMonthIndex: 0, adjustmentMonthIndex: null };
+
+  const admissionYear = Number(parsed[1]);
+  const admissionMonth = Number(parsed[2]);
+  const admissionDay = Number(parsed[3]);
+  const date = new Date(admissionYear, admissionMonth - 1, admissionDay);
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getFullYear() !== admissionYear ||
+    date.getMonth() !== admissionMonth - 1 ||
+    date.getDate() !== admissionDay
+  ) {
+    return { startMonthIndex: 0, adjustmentMonthIndex: null };
+  }
+
+  const admissionFiscalYear = admissionMonth >= 4 ? admissionYear : admissionYear - 1;
+  const currentFiscalYear = asOfDate.getMonth() >= 3 ? asOfDate.getFullYear() : asOfDate.getFullYear() - 1;
+  if (admissionFiscalYear < currentFiscalYear) return { startMonthIndex: 0, adjustmentMonthIndex: null };
+  if (admissionFiscalYear > currentFiscalYear) return { startMonthIndex: FISCAL_MONTHS.length, adjustmentMonthIndex: null };
+
+  const monthIndex = admissionMonth >= 4 ? admissionMonth - 4 : admissionMonth + 8;
+  return { startMonthIndex: monthIndex, adjustmentMonthIndex: monthIndex };
+}
+
+export function getAdmissionMonthFeePercent(student: Student): number {
+  const value = Number(student.admissionMonthFeePercent);
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 100;
+}
+
+export function getAdmissionAdjustedMonthlyFee(
+  amount: number,
+  monthIndex: number,
+  adjustmentMonthIndex: number | null,
+  admissionMonthFeePercent: number,
+): number {
+  const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  if (adjustmentMonthIndex !== null && monthIndex === adjustmentMonthIndex) {
+    return Math.round(safeAmount * Math.min(100, Math.max(0, admissionMonthFeePercent)) / 100);
+  }
+  return safeAmount;
+}
+
 export type FeeHeadSummary = {
   headId: string;
   headName: string;
@@ -110,12 +163,14 @@ export function calculateStudentFeeSummary({
   feeStructures = [],
   feeDiscounts = [],
   monthsElapsed,
+  asOfDate,
 }: {
   student: Student;
   studentReceipts?: StudentReceipt[];
   feeStructures?: FeeStructure[];
   feeDiscounts?: FeeDiscount[];
   monthsElapsed?: number;
+  asOfDate?: Date;
 }): StudentFeeAccountingSummary {
   if (!student) {
     return {
@@ -170,15 +225,16 @@ export function calculateStudentFeeSummary({
   const structure = resolveStudentFeeStructure(student, feeStructures);
 
   // 3. Determine billable fiscal months
-  const currentMonthName = new Date().toLocaleString('en-US', { month: 'long' });
-  const currentMonthIndex = FISCAL_MONTHS.indexOf(currentMonthName as FiscalMonth);
+  const referenceDate = asOfDate || new Date();
+  const calendarMonthIndex = referenceDate.getMonth();
+  const currentMonthIndex = calendarMonthIndex >= 3 ? calendarMonthIndex - 3 : calendarMonthIndex + 9;
   const billableMonthsCount =
     typeof monthsElapsed === 'number'
       ? Math.max(0, Math.min(FISCAL_MONTHS.length, monthsElapsed))
-      : currentMonthIndex === -1
-        ? FISCAL_MONTHS.length
-        : currentMonthIndex + 1;
-  const billedMonthNames = FISCAL_MONTHS.slice(0, billableMonthsCount);
+      : currentMonthIndex + 1;
+  const admissionWindow = getAdmissionMonthBillingWindow(student.admissionDate, asOfDate);
+  const admissionMonthFeePercent = getAdmissionMonthFeePercent(student);
+  const billedMonthNames = FISCAL_MONTHS.slice(admissionWindow.startMonthIndex, billableMonthsCount);
 
   const heads: FeeHeadSummary[] = [];
 
@@ -186,7 +242,16 @@ export function calculateStudentFeeSummary({
   if (structure?.heads?.length) {
     structure.heads.forEach((head) => {
       const dueAmount = billedMonthNames.reduce(
-        (sum, month) => sum + (Number(head.monthlyAmounts?.[month]) || 0),
+        (sum, month) => {
+          const monthIndex = FISCAL_MONTHS.indexOf(month);
+          const monthlyAmount = Number(head.monthlyAmounts?.[month]) || 0;
+          return sum + getAdmissionAdjustedMonthlyFee(
+            monthlyAmount,
+            monthIndex,
+            admissionWindow.adjustmentMonthIndex,
+            admissionMonthFeePercent,
+          );
+        },
         0
       );
       const paidAmount = paidByHead.get(head.name.trim().toLowerCase()) || 0;
@@ -202,7 +267,7 @@ export function calculateStudentFeeSummary({
   }
 
   // 5. Add custom fee heads attached to student record
-  (student.customFeeHeads || []).forEach((customHead) => {
+  (billableMonthsCount > admissionWindow.startMonthIndex ? student.customFeeHeads || [] : []).forEach((customHead) => {
     const dueAmount = Number(customHead.amount) || 0;
     const paidAmount = paidByHead.get((customHead.headName || '').trim().toLowerCase()) || 0;
     heads.push({
@@ -218,7 +283,15 @@ export function calculateStudentFeeSummary({
   // 6. Add transport fare if student is enrolled in transport
   if (student.transportEnrolled && Number(student.transportFare || 0) > 0) {
     const transportMonthlyRate = Number(student.transportFare) || 0;
-    const transportDue = transportMonthlyRate * billableMonthsCount;
+    const transportDue = billedMonthNames.reduce(
+      (sum, month) => sum + getAdmissionAdjustedMonthlyFee(
+        transportMonthlyRate,
+        FISCAL_MONTHS.indexOf(month),
+        admissionWindow.adjustmentMonthIndex,
+        admissionMonthFeePercent,
+      ),
+      0,
+    );
     const transportPaid = paidByHead.get('transport') || paidByHead.get('bus fee') || 0;
     heads.push({
       headId: 'head-transport',

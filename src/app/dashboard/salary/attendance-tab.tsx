@@ -253,6 +253,7 @@ function BiometricUploadCard() {
       try {
         localStorage.setItem('sgpc_selected_attendance_month', String(month));
         localStorage.setItem('sgpc_selected_attendance_year', String(year));
+        window.dispatchEvent(new CustomEvent('sgpc-attendance-period-changed', { detail: { month, year } }));
       } catch (_) {}
     }
   }, [month, year]);

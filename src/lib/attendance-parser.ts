@@ -64,6 +64,15 @@ export interface AttendanceParseResult {
   };
 }
 
+export function filterBiometricRecordsByPeriod(
+  records: BiometricRecord[],
+  month: number,
+  year: number,
+): BiometricRecord[] {
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
+  return records.filter((record) => record.date.startsWith(monthPrefix));
+}
+
 /**
  * Normalizes strings by removing honorifics and non-alphanumeric characters.
  * Handles common Punjabi/Indian and English honorifics (S., Sardar, Bhai, Giani, Bibi, Dr., etc.)

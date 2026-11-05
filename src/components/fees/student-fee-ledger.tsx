@@ -52,6 +52,12 @@ import { getStoredAccounts } from '@/lib/accounts-store';
 import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 import { OverrideStudentDetailsDialog } from './override-student-details-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import {
+  FISCAL_MONTHS,
+  getAdmissionAdjustedMonthlyFee,
+  getAdmissionMonthBillingWindow,
+  getAdmissionMonthFeePercent,
+} from '@/lib/fee-calculation';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -102,6 +108,8 @@ export function StudentFeeLedger({
   
   const [currentStudent, setCurrentStudent] = React.useState<Student | null>(initialStudent);
   const [selectedMonth, setSelectedMonth] = React.useState('March');
+  const [admissionMonthFeePercent, setAdmissionMonthFeePercent] = React.useState('100');
+  const [isSavingAdmissionFeeAdjustment, setIsSavingAdmissionFeeAdjustment] = React.useState(false);
   const [collectionDate, setSelectedDate] = React.useState(new Date().toISOString().split('T')[0]);
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
@@ -168,6 +176,21 @@ export function StudentFeeLedger({
     }
   }, [initialStudent, students]);
 
+  React.useEffect(() => {
+    if (!currentStudent) return;
+    const feePercent = getAdmissionMonthFeePercent(currentStudent);
+    setAdmissionMonthFeePercent(String(feePercent));
+    const { startMonthIndex } = getAdmissionMonthBillingWindow(currentStudent.admissionDate);
+    if (startMonthIndex < MONTHS.length && MONTHS.indexOf(selectedMonth) < startMonthIndex) {
+      setSelectedMonth(MONTHS[startMonthIndex]);
+    }
+  }, [currentStudent?.id, currentStudent?.admissionDate, currentStudent?.admissionMonthFeePercent]);
+
+  const admissionMonthWindow = React.useMemo(
+    () => getAdmissionMonthBillingWindow(currentStudent?.admissionDate),
+    [currentStudent?.admissionDate],
+  );
+
   const studentClass = React.useMemo(() => 
     currentStudent ? classFees?.find(cf => cf.id === currentStudent.classId) : null,
   [classFees, currentStudent]);
@@ -197,16 +220,25 @@ export function StudentFeeLedger({
   const monthlyFeeBreakdown = React.useMemo(() => {
     if (!studentFeeStructure) return [];
     const remainingByHead = new Map<string, number[]>();
+    const feePercent = currentStudent ? getAdmissionMonthFeePercent(currentStudent) : 100;
     const monthlyRows = MONTHS.map((month, monthIndex) => {
       let due = 0;
       studentFeeStructure.heads.forEach(head => {
-        const amount = Math.max(0, Number(head.monthlyAmounts?.[month]) || 0);
+        const configuredAmount = Math.max(0, Number(head.monthlyAmounts?.[month]) || 0);
+        const amount = monthIndex < admissionMonthWindow.startMonthIndex
+          ? 0
+          : getAdmissionAdjustedMonthlyFee(
+            configuredAmount,
+            monthIndex,
+            admissionMonthWindow.adjustmentMonthIndex,
+            feePercent,
+          );
         due += amount;
         const buckets = remainingByHead.get(head.name) || Array(MONTHS.length).fill(0);
         buckets[monthIndex] = amount;
         remainingByHead.set(head.name, buckets);
       });
-      return { month, due, paid: 0, balance: due };
+      return { month, due, paid: 0, balance: due, beforeAdmission: monthIndex < admissionMonthWindow.startMonthIndex };
     });
     // Allocate itemised receipt payments to the oldest outstanding month for the same fee head.
     // This gives a consistent month-by-month running ledger when receipts store fee heads but
@@ -229,7 +261,7 @@ export function StudentFeeLedger({
       });
     });
     return monthlyRows.map(row => ({ ...row, balance: Math.max(0, row.due - row.paid) }));
-  }, [studentFeeStructure, userReceipts]);
+  }, [studentFeeStructure, userReceipts, currentStudent, admissionMonthWindow]);
 
 
   // Fetch institutional receipt prefix
@@ -334,11 +366,29 @@ export function StudentFeeLedger({
     }
 
     const endMonthIdx = MONTHS.indexOf(selectedMonth);
-    const monthsToCalculate = MONTHS.slice(0, endMonthIdx + 1);
+    const admissionWindow = getAdmissionMonthBillingWindow(currentStudent.admissionDate);
+    const feePercent = getAdmissionMonthFeePercent(currentStudent);
+    const monthsToCalculate = MONTHS.slice(admissionWindow.startMonthIndex, endMonthIdx + 1);
+    if (!monthsToCalculate.length) {
+      toast({
+        variant: 'destructive',
+        title: 'No Billable Months',
+        description: 'The selected end month is before this student’s admission month in the current academic year.',
+      });
+      return;
+    }
     const headMap = new Map<string, number>();
     structure.heads.forEach(head => {
-      let totalDue = 0;
-      monthsToCalculate.forEach(month => { totalDue += head.monthlyAmounts[month] || 0; });
+      const totalDue = monthsToCalculate.reduce((sum, month) => {
+        const monthIndex = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
+        const monthlyAmount = Number(head.monthlyAmounts?.[month]) || 0;
+        return sum + getAdmissionAdjustedMonthlyFee(
+          monthlyAmount,
+          monthIndex,
+          admissionWindow.adjustmentMonthIndex,
+          feePercent,
+        );
+      }, 0);
       headMap.set(head.name, totalDue);
     });
 
@@ -375,7 +425,15 @@ export function StudentFeeLedger({
         }
       }
 
-      grossTransportDemand = monthlyBaseRate * monthsToCalculate.length;
+      grossTransportDemand = monthsToCalculate.reduce((sum, month) => {
+        const monthIndex = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
+        return sum + getAdmissionAdjustedMonthlyFee(
+          monthlyBaseRate,
+          monthIndex,
+          admissionWindow.adjustmentMonthIndex,
+          feePercent,
+        );
+      }, 0);
 
       // Determine active transport concession
       let effectiveDiscountType: 'None' | 'Percentage' | 'Fixed' = 'None';
@@ -409,12 +467,19 @@ export function StudentFeeLedger({
       }
 
       if (effectiveDiscountType === 'Percentage' && effectiveDiscountVal > 0) {
-        const discountPerMonth = Math.round(monthlyBaseRate * (Math.min(100, Math.max(0, effectiveDiscountVal)) / 100));
-        transportConcessionTotal = discountPerMonth * monthsToCalculate.length;
+        transportConcessionTotal = Math.round(grossTransportDemand * (Math.min(100, Math.max(0, effectiveDiscountVal)) / 100));
         transportDiscountNote = `${effectiveDiscountVal}% Concession (${effectiveReason})`;
       } else if (effectiveDiscountType === 'Fixed' && effectiveDiscountVal > 0) {
-        const discountPerMonth = Math.min(monthlyBaseRate, effectiveDiscountVal);
-        transportConcessionTotal = discountPerMonth * monthsToCalculate.length;
+        transportConcessionTotal = monthsToCalculate.reduce((sum, month) => {
+          const monthIndex = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
+          const monthlyDue = getAdmissionAdjustedMonthlyFee(
+            monthlyBaseRate,
+            monthIndex,
+            admissionWindow.adjustmentMonthIndex,
+            feePercent,
+          );
+          return sum + Math.min(monthlyDue, effectiveDiscountVal);
+        }, 0);
         transportDiscountNote = `₹${effectiveDiscountVal}/mo Concession (${effectiveReason})`;
       }
 
@@ -468,6 +533,34 @@ export function StudentFeeLedger({
         : `Computed ${monthsToCalculate.length} month(s) up to ${selectedMonth}.`
     });
   }, [currentStudent, feeStructures, selectedMonth, userReceipts, transportRoutes, transportDiscountMode, customTransportDiscountVal, customTransportDiscountReason, toast]);
+
+  const handleSaveAdmissionMonthAdjustment = async () => {
+    if (!currentStudent) return;
+    const feePercent = Number(admissionMonthFeePercent);
+    if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 100) {
+      toast({ variant: 'destructive', title: 'Invalid Adjustment', description: 'Enter an admission-month fee percentage from 0 to 100.' });
+      return;
+    }
+    setIsSavingAdmissionFeeAdjustment(true);
+    try {
+      await updateStudent(currentStudent.id, { admissionMonthFeePercent: feePercent });
+      setCurrentStudent((student) => student
+        ? { ...student, admissionMonthFeePercent: feePercent }
+        : student);
+      toast({
+        title: 'Admission-Month Adjustment Saved',
+        description: `${feePercent}% of each monthly fee component will be charged in the admission month; later months remain at the full scheduled amount.`,
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Adjustment Save Failed',
+        description: error instanceof Error ? error.message : 'Could not save the admission-month adjustment.',
+      });
+    } finally {
+      setIsSavingAdmissionFeeAdjustment(false);
+    }
+  };
 
   // Subtotal of selected components
   const subtotal = React.useMemo(() => 
@@ -890,7 +983,7 @@ export function StudentFeeLedger({
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-5 space-y-4">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
                     <Label className="text-[10px] font-black uppercase text-slate-500">End Month</Label>
                     <Select value={selectedMonth} onValueChange={setSelectedMonth}>
@@ -898,7 +991,16 @@ export function StudentFeeLedger({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
-                        {MONTHS.map(m => <SelectItem key={m} value={m} className="font-bold text-xs">{m}</SelectItem>)}
+                        {MONTHS.map((month, monthIndex) => (
+                          <SelectItem
+                            key={month}
+                            value={month}
+                            disabled={monthIndex < admissionMonthWindow.startMonthIndex}
+                            className="font-bold text-xs"
+                          >
+                            {month}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -910,6 +1012,37 @@ export function StudentFeeLedger({
                       onChange={e => setSelectedDate(e.target.value)} 
                       className="h-9 bg-white border-slate-200 font-bold text-xs rounded-xl" 
                     />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="admission-month-fee-percent" className="text-[10px] font-black uppercase text-slate-500">
+                      Admission Month Fee %
+                    </Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="admission-month-fee-percent"
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={admissionMonthFeePercent}
+                        onChange={(event) => setAdmissionMonthFeePercent(event.target.value)}
+                        disabled={!canManageReceipts || isSavingAdmissionFeeAdjustment || admissionMonthWindow.adjustmentMonthIndex === null}
+                        className="h-9 bg-white border-slate-200 font-bold text-xs rounded-xl"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleSaveAdmissionMonthAdjustment}
+                        disabled={!canManageReceipts || isSavingAdmissionFeeAdjustment || !currentStudent || admissionMonthWindow.adjustmentMonthIndex === null}
+                        className="h-9 shrink-0 rounded-xl px-3 text-xs font-bold"
+                      >
+                        {isSavingAdmissionFeeAdjustment ? 'Saving…' : 'Save'}
+                      </Button>
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      {admissionMonthWindow.adjustmentMonthIndex === null
+                        ? 'No admission-month adjustment applies in this academic year.'
+                        : `Applies to every monthly component in ${MONTHS[admissionMonthWindow.adjustmentMonthIndex]} only. Save, then recompute dues. Parent payments use the saved adjustment.`}
+                    </p>
                   </div>
                 </div>
 
@@ -1528,7 +1661,10 @@ export function StudentFeeLedger({
               <div className="flex flex-col gap-3">
                 {monthlyFeeBreakdown.map(row => (
                   <div key={row.month} className={cn("grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(100px,1fr)_repeat(3,minmax(90px,1fr))_auto] sm:items-center", row.balance > 0 ? "border-rose-100 bg-rose-50/40" : "border-emerald-100 bg-emerald-50/30")}>
-                    <div className="font-bold text-slate-900">{row.month}</div>
+                    <div className="font-bold text-slate-900">
+                      {row.month}
+                      {row.beforeAdmission && <Badge variant="outline" className="ml-2 text-[9px] text-slate-500">Before admission</Badge>}
+                    </div>
                     <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Fee Due</p><p className="font-mono font-semibold text-slate-900">₹{currencyFormatter.format(row.due)}</p></div>
                     <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Paid</p><button type="button" className="font-mono font-bold text-emerald-700 underline decoration-dotted underline-offset-4 hover:text-emerald-900 disabled:cursor-default disabled:no-underline" onClick={() => setShowReceiptHistory(true)} title="Open payment history" disabled={row.paid <= 0}>₹{currencyFormatter.format(row.paid)}</button></div>
                     <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Balance</p><p className={cn("font-mono font-black", row.balance > 0 ? "text-rose-700" : "text-emerald-700")}>₹{currencyFormatter.format(row.balance)}</p></div>
