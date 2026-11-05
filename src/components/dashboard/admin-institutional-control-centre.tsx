@@ -26,6 +26,8 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
       { title: 'Branch Directory', description: 'Review branch profiles, contact details and operating status.', href: '/dashboard/schools-directory', icon: Building2 },
       { title: 'Users & Access', description: 'Inspect user accounts, portal roles and delegated permissions.', href: '/dashboard/user-management', icon: Users },
       { title: 'Branch Setup', description: 'Review institutional and branch configuration.', href: '/dashboard/settings', icon: Landmark },
+      { title: 'School Enquiries', description: 'Review prospective admissions and branch enquiry follow-ups.', href: '/dashboard/school-inquiries', icon: MessageSquare },
+      { title: 'Institutional Operations', description: 'Review branch operational readiness and institutional tasks.', href: '/dashboard/institutional-operations', icon: Activity },
     ],
   },
   {
@@ -37,6 +39,10 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
       { title: 'Budget Allocation', description: 'Review budgets, allocations and utilization.', href: '/dashboard/budgets', icon: Wallet },
       { title: 'Fee Management', description: 'Review fee operations and collection records.', href: '/dashboard/fee-management', icon: Banknote },
       { title: 'Salary Desk', description: 'Inspect payroll batches and salary processing status.', href: '/dashboard/salary', icon: Banknote },
+      { title: 'Accounts & Ledgers', description: 'Open the central accounting workspace, journals and ledger reports.', href: '/dashboard/accounts', icon: Landmark },
+      { title: 'Advances', description: 'Review staff advances, recovery and settlement workflows.', href: '/dashboard/advances', icon: Wallet },
+      { title: 'Grants', description: 'Review grant records, allocation and utilization.', href: '/dashboard/grant', icon: Banknote },
+      { title: 'Bills & Expenditure', description: 'Inspect bill submissions and expenditure processing.', href: '/dashboard/bill-management', icon: ClipboardCheck },
     ],
   },
   {
@@ -48,6 +54,9 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
       { title: 'Leave Management', description: 'Review leave applications and branch-level status.', href: '/dashboard/leaves', icon: CalendarDays },
       { title: 'Student Information', description: 'Open student and academic administration.', href: '/dashboard/student-management', icon: GraduationCap },
       { title: 'Academic Calendar', description: 'Review academic planning and institutional schedules.', href: '/dashboard/academic-planner', icon: BookOpen },
+      { title: 'Timetable', description: 'Review institutional timetables, workloads and substitutions.', href: '/dashboard/timetable', icon: CalendarDays },
+      { title: 'Examinations & Results', description: 'Review examination planning, marks, report cards and analytics.', href: '/dashboard/examinations', icon: GraduationCap },
+      { title: 'UDISE+ Preparation', description: 'Review student and institutional data preparation for statutory returns.', href: '/dashboard/udise-preparation', icon: FileBarChart },
     ],
   },
   {
@@ -58,6 +67,9 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
       { title: 'Approval Policies', description: 'Inspect configured workflow stages and approval rules.', href: '/dashboard/workflows', icon: ClipboardCheck },
       { title: 'DAK & Dispatch Hub', description: 'Manage institutional correspondence and dispatch tracking.', href: '/dashboard/communication?tab=dispatch', icon: MessageSquare },
       { title: 'Store & Inventory', description: 'Open stock, store and asset operations.', href: '/dashboard/inventory', icon: Package },
+      { title: 'Fleet Management', description: 'Review transport fleet and vehicle operations.', href: '/dashboard/fleet', icon: Package },
+      { title: 'Library Management', description: 'Open institutional library records and circulation.', href: '/dashboard/library', icon: BookOpen },
+      { title: 'Institutional Communication', description: 'Review notices, messages, dispatch and acknowledgements.', href: '/dashboard/communication', icon: MessageSquare },
     ],
   },
   {
