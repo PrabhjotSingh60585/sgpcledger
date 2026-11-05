@@ -11,8 +11,10 @@ import {
   getLocalBiometricPunches,
   saveLocalBiometricPunch,
   saveBiometricMapping,
+  fetchDirectMachinePunches,
   fetchMysqlPunches,
   getBiometricConfigPath,
+  quoteMysqlIdentifier,
   type RawBiometricPunch,
 } from '@/lib/local-biometric-db';
 import { normalizeName, matchEmployee } from '@/lib/attendance-parser';
@@ -29,6 +31,10 @@ function isPrivateIpv4(host: string): boolean {
     host.startsWith('192.168.') ||
     /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
     host === '127.0.0.1';
+}
+
+function isHostedBiometricServer(): boolean {
+  return !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
 }
 
 function getSafeAdminDb() {
@@ -71,14 +77,14 @@ async function getResolvedSqlConfig(branchId?: string) {
   const bMachine = branchConfig.machine || {};
 
   return {
-    host: branchConfig.host || bMysql.host || process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST || diskConfig.mysql?.host || '127.0.0.1',
-    user: branchConfig.user || bMysql.user || process.env.BIOMETRIC_MYSQL_USER || process.env.MYSQL_USER || diskConfig.mysql?.user || 'root',
+    host: branchConfig.host || bMysql.host || process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST || diskConfig.mysql?.host || '',
+    user: branchConfig.user || bMysql.user || process.env.BIOMETRIC_MYSQL_USER || process.env.MYSQL_USER || diskConfig.mysql?.user || '',
     password: branchConfig.password !== undefined ? branchConfig.password : (bMysql.password !== undefined ? bMysql.password : (process.env.BIOMETRIC_MYSQL_PASSWORD || process.env.MYSQL_PASSWORD || diskConfig.mysql?.password || '')),
-    database: branchConfig.database || bMysql.database || process.env.BIOMETRIC_MYSQL_DATABASE || process.env.MYSQL_DATABASE || diskConfig.mysql?.database || 'Attendance_DB',
+    database: branchConfig.database || bMysql.database || process.env.BIOMETRIC_MYSQL_DATABASE || process.env.MYSQL_DATABASE || diskConfig.mysql?.database || '',
     port: Number(branchConfig.port || bMysql.port || process.env.BIOMETRIC_MYSQL_PORT || process.env.MYSQL_PORT) || diskConfig.mysql?.port || 3306,
     table: branchConfig.table || bMysql.table || process.env.BIOMETRIC_MYSQL_TABLE || process.env.MYSQL_TABLE || diskConfig.mysql?.table || 'AttendanceLogs',
     apiKey: branchConfig.apiKey || process.env.BIOMETRIC_API_KEY || diskConfig.apiKey || '',
-    machineIp: branchConfig.machineIp || bMachine.ip || process.env.BIOMETRIC_DEVICE_IP || diskConfig.machine?.ip || '192.168.1.201',
+    machineIp: branchConfig.machineIp || bMachine.ip || process.env.BIOMETRIC_DEVICE_IP || diskConfig.machine?.ip || '',
     machinePort: Number(branchConfig.machinePort || bMachine.port || process.env.BIOMETRIC_DEVICE_PORT) || diskConfig.machine?.port || 4370,
     columnMapping: branchConfig.columnMapping || diskConfig.columnMapping || {
       biometricId: 'EmployeeCode',
@@ -99,7 +105,7 @@ export async function GET(req: Request) {
     if (!authorization.authorized) return authorization.response;
     const { branchId } = authorization;
     let sqlConfig = await getResolvedSqlConfig(branchId);
-    const limit = Math.min(2000, Math.max(10, Number(searchParams.get('limit')) || 200));
+    const limit = Math.min(2000, Math.max(10, Math.trunc(Number(searchParams.get('limit')) || 200)));
     const startDate = searchParams.get('startDate') || undefined;
     const endDate = searchParams.get('endDate') || undefined;
 
@@ -163,6 +169,14 @@ export async function GET(req: Request) {
           endDate,
           table: targetTable,
           limit,
+          config: {
+            host: sqlConfig.host,
+            port: sqlConfig.port,
+            user: sqlConfig.user,
+            password: sqlConfig.password,
+            database: sqlConfig.database,
+            table: targetTable,
+          },
           columnMapping: sqlConfig.columnMapping,
         });
 
@@ -350,6 +364,8 @@ export async function GET(req: Request) {
         table: targetTable,
         user: sqlConfig.user,
         passwordConfigured: Boolean(sqlConfig.password),
+        machineIp: sqlConfig.machineIp,
+        machinePort: sqlConfig.machinePort,
         columnMapping: sqlConfig.columnMapping,
         fkServer: {
           baseUrl: sqlConfig.fkServer?.baseUrl || '',
@@ -358,6 +374,9 @@ export async function GET(req: Request) {
           configured: Boolean(sqlConfig.fkServer?.attendanceApiUrl),
         },
         apiKey: sqlConfig.apiKey ? `${sqlConfig.apiKey.substring(0, 4)}***` : 'None',
+      },
+      runtimeCapabilities: {
+        directLanPull: !isHostedBiometricServer(),
       },
       webhookEndpoint,
       totalRecords: liveRows.length,
@@ -428,39 +447,76 @@ export async function POST(req: Request) {
     // ─── ACTION: SAVE SQL CONFIGURATION ───────────────────────────
     if (action === 'save_sql_config') {
       const { host, port, user, password, database, table, apiKey, machineIp, machinePort, columnMapping, branchId } = body;
-      const currentConfig = await getResolvedSqlConfig(branchId);
+      const configPath = getBiometricConfigPath();
+      const resolvedConfig = await getResolvedSqlConfig(branchId);
+      let diskConfig: any = {};
+
+      if (fs.existsSync(configPath)) {
+        try {
+          diskConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+        } catch (_) {}
+      }
 
       const updated = {
         branchId,
-        apiKey: apiKey || currentConfig.apiKey || '',
+        apiKey: apiKey || resolvedConfig.apiKey || diskConfig.apiKey || '',
         machine: {
-          ip: machineIp || currentConfig.machineIp,
-          port: Number(machinePort) || currentConfig.machinePort,
+          ip: machineIp || resolvedConfig.machineIp || diskConfig.machine?.ip || '',
+          port: Number(machinePort) || resolvedConfig.machinePort || diskConfig.machine?.port || 4370,
         },
         mysql: {
-          host: host || currentConfig.host,
-          port: Number(port) || currentConfig.port,
-          user: user || currentConfig.user,
-          password: password || currentConfig.password,
-          database: database || currentConfig.database,
-          table: table || currentConfig.table,
+          host: host || resolvedConfig.host || diskConfig.mysql?.host || '',
+          port: Number(port) || resolvedConfig.port || diskConfig.mysql?.port || 3306,
+          user: user || resolvedConfig.user || diskConfig.mysql?.user || '',
+          password: password || resolvedConfig.password || diskConfig.mysql?.password || '',
+          database: database || resolvedConfig.database || diskConfig.mysql?.database || '',
+          table: table || resolvedConfig.table || diskConfig.mysql?.table || 'AttendanceLogs',
         },
-        columnMapping: columnMapping || currentConfig.columnMapping,
+        columnMapping: columnMapping || resolvedConfig.columnMapping || diskConfig.columnMapping || {
+          biometricId: 'EmployeeCode',
+          staffName: 'EmployeeName',
+          logDate: 'LogDate',
+          logTime: 'LogTime',
+          direction: 'Direction',
+          deviceNo: 'DeviceId',
+        },
+        fkServer: resolvedConfig.fkServer || diskConfig.fkServer || {},
         updatedAt: new Date().toISOString(),
       };
 
       const adminDb = getAdminDb();
-      if (!adminDb) {
-        return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
+      let diskSaved = false;
+      if (!branchId) {
+        try {
+          fs.writeFileSync(configPath, JSON.stringify(updated, null, 2), 'utf-8');
+          diskSaved = true;
+        } catch (diskError: any) {
+          if (!adminDb) {
+            throw new Error(`Could not persist biometric configuration: ${diskError.message}`);
+          }
+        }
       }
-      await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set(updated, { merge: true });
-      await adminDb.collection('biometric_configs').doc(branchId).set(updated, { merge: true });
+
+      if (adminDb) {
+        if (branchId) {
+          await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set(updated, { merge: true });
+          await adminDb.collection('biometric_configs').doc(branchId).set(updated, { merge: true });
+        } else {
+          await adminDb.collection('system_settings').doc('biometric_config').set(updated, { merge: true });
+        }
+      } else if (branchId) {
+        throw new Error('Biometric settings storage is unavailable.');
+      } else if (!diskSaved) {
+        throw new Error('No persistent storage is available for biometric settings.');
+      }
 
       return NextResponse.json({
         success: true,
-        message: `Biometric SQL & Column Configuration saved successfully for branch '${branchId}'.`,
+        message: branchId
+          ? `Biometric SQL & Column Configuration saved successfully for branch '${branchId}'.`
+          : 'Biometric SQL & Column Configuration saved successfully.',
         data: {
-          branchId,
+          branchId: updated.branchId,
           host: updated.mysql.host,
           port: updated.mysql.port,
           user: updated.mysql.user,
@@ -470,8 +526,57 @@ export async function POST(req: Request) {
           machine: updated.machine,
           columnMapping: updated.columnMapping,
           apiKeyConfigured: Boolean(updated.apiKey),
+          updatedAt: updated.updatedAt,
         },
       });
+    }
+
+    if (action === 'save_device_config') {
+      const branchId = String(body.branchId || '').trim();
+      const machineIp = String(body.machineIp || '').trim();
+      const machinePort = Number(body.machinePort);
+      if (!branchId || !machineIp) {
+        return NextResponse.json({ success: false, error: 'Branch and device IP address are required.' }, { status: 400 });
+      }
+      if (machineIp.length > 253 || /\s/.test(machineIp) || !Number.isInteger(machinePort) || machinePort < 1 || machinePort > 65535) {
+        return NextResponse.json({ success: false, error: 'Enter a valid device host and TCP port (1–65535).' }, { status: 400 });
+      }
+
+      const adminDb = getAdminDb();
+      const isHosted = isHostedBiometricServer();
+      if (!adminDb && isHosted) {
+        throw new Error('Firestore is unavailable. Branch device settings were not saved.');
+      }
+
+      const current = await getResolvedSqlConfig(branchId);
+      const updated = {
+        ...current,
+        branchId,
+        machine: { ip: machineIp, port: machinePort },
+        machineIp,
+        machinePort,
+        updatedAt: new Date().toISOString(),
+      };
+
+      if (adminDb) {
+        await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set(updated, { merge: true });
+        await adminDb.collection('biometric_configs').doc(branchId).set(updated, { merge: true });
+        await adminDb.collection('branches').doc(branchId).set({ biometricSqlConfig: updated }, { merge: true });
+      } else {
+        const configPath = getBiometricConfigPath();
+        let currentConfig: any = {};
+        if (fs.existsSync(configPath)) {
+          currentConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+        }
+        fs.writeFileSync(configPath, JSON.stringify({
+          ...currentConfig,
+          branchId,
+          machine: updated.machine,
+          updatedAt: updated.updatedAt,
+        }, null, 2), 'utf-8');
+      }
+
+      return NextResponse.json({ success: true, message: `Device settings saved for branch '${branchId}'.` });
     }
 
     // ─── ACTION: TEST SQL CONNECTION ──────────────────────────────
@@ -485,6 +590,12 @@ export async function POST(req: Request) {
       const table = body.table || sqlConfig.table;
       if (host !== 'localhost' && !isPrivateIpv4(String(host || ''))) {
         return NextResponse.json({ success: false, error: 'Use localhost or a private IPv4 address for the MySQL server.' }, { status: 400 });
+      }
+      if (!host || !user || !database || !table) {
+        return NextResponse.json({
+          success: false,
+          error: 'MySQL host, user, database, and table must be configured before testing.',
+        }, { status: 400 });
       }
 
       let mysql: any = null;
@@ -508,10 +619,15 @@ export async function POST(req: Request) {
           port,
           connectTimeout: 5000,
         });
-
-        const [rows]: any = await connection.execute(`SELECT * FROM \`${table}\` LIMIT 5`);
-        const [columns]: any = await connection.execute(`SHOW COLUMNS FROM \`${table}\``);
-        await connection.end();
+        let rows: any;
+        let columns: any;
+        try {
+          const tableIdentifier = quoteMysqlIdentifier(String(table));
+          [rows] = await connection.execute(`SELECT * FROM ${tableIdentifier} LIMIT 5`);
+          [columns] = await connection.execute(`SHOW COLUMNS FROM ${tableIdentifier}`);
+        } finally {
+          await connection.end();
+        }
 
         const columnNames = Array.isArray(columns) ? columns.map((c: any) => c.Field) : [];
 
@@ -531,24 +647,28 @@ export async function POST(req: Request) {
     }
 
     // ─── ACTION: RESILIENT INDEPENDENT MULTI-SOURCE LIVE PULL ───────────────
-    // Supports MySQL, ADMS Cloud Push (Firestore attendance_logs), and Local Vault.
+    // Supports MySQL, local TCP/IP devices, ADMS cloud push, and the local vault.
     // Every method operates independently: if MySQL is absent or offline,
     // ADMS and Vault logs are retrieved seamlessly without error.
-    if (action === 'live_pull_sql' || action === 'live_pull_universal' || action === 'live_pull_adms' || action === 'live_pull_vault') {
-      const { startDate, endDate, table, limit = 2000, branchId, sourceMode = 'all' } = body;
+    if (action === 'live_pull_sql' || action === 'live_pull_universal' || action === 'live_pull_adms' || action === 'live_pull_vault' || action === 'live_pull_device') {
+      const { startDate, endDate, table, branchId, sourceMode = 'all' } = body;
+      const limit = Math.min(5000, Math.max(1, Math.trunc(Number(body.limit) || 2000)));
       const branchSqlConfig = await getResolvedSqlConfig(branchId);
 
       const allPunches: any[] = [];
       const punchIdSet = new Set<string>();
       let mysqlCount = 0;
+      let deviceCount = 0;
       let admsCount = 0;
       let vaultCount = 0;
+      let deviceStatus: 'connected' | 'offline' | 'unconfigured' | 'unavailable' = 'unconfigured';
+      let deviceErrorMessage = '';
       let sqlStatus: 'connected' | 'offline' | 'unconfigured' | 'empty' = 'unconfigured';
       let sqlErrorMessage = '';
 
       // 1. Independent Method: Local / Remote MySQL Database
       if (sourceMode === 'all' || sourceMode === 'sql' || action === 'live_pull_sql') {
-        const hasSqlHost = !!(branchSqlConfig.host || process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST);
+        const hasSqlHost = !!(branchSqlConfig.host && branchSqlConfig.user && branchSqlConfig.database);
         if (hasSqlHost) {
           try {
             const sqlPunches = await fetchMysqlPunches({
@@ -588,12 +708,52 @@ export async function POST(req: Request) {
           }
         } else {
           sqlStatus = 'unconfigured';
+          sqlErrorMessage = 'MySQL host, user, and database must all be configured.';
         }
       }
 
-      // 2. Independent Method: ADMS Cloud Protocol & Webhook Push (Firestore attendance_logs)
-      // Runs if sourceMode includes ADMS, or in universal mode, or if SQL yielded 0 records
-      if (sourceMode === 'all' || sourceMode === 'adms' || action === 'live_pull_adms' || allPunches.length === 0) {
+      // 2. Independent Method: Direct TCP/IP biometric terminal
+      if (sourceMode === 'all' || sourceMode === 'device' || action === 'live_pull_device') {
+        if (!branchSqlConfig.machineIp) {
+          deviceStatus = 'unconfigured';
+          deviceErrorMessage = 'No TCP/IP device address is configured for this branch.';
+        } else {
+          const isHosted = isHostedBiometricServer();
+          if (isHosted) {
+            deviceStatus = 'unavailable';
+            deviceErrorMessage = 'Direct TCP/IP terminal pulls are unavailable on hosted web servers. Use ADMS push or the local sync daemon.';
+          } else {
+            try {
+              const devicePunches = await fetchDirectMachinePunches({
+                startDate,
+                endDate,
+                config: {
+                  host: branchSqlConfig.machineIp,
+                  port: branchSqlConfig.machinePort,
+                },
+              });
+
+              devicePunches.forEach((p) => {
+                const bId = String(p.biometricId || p.employeeCode || '').trim();
+                const key = `${bId}_${p.logDate}_${p.logTime}`;
+                if (!punchIdSet.has(key)) {
+                  punchIdSet.add(key);
+                  allPunches.push({ ...p, source: p.source || 'DIRECT_PULL' });
+                  deviceCount++;
+                }
+              });
+              deviceStatus = 'connected';
+            } catch (deviceErr: any) {
+              deviceStatus = 'offline';
+              deviceErrorMessage = deviceErr?.message || 'Could not connect to the configured biometric device.';
+              console.warn('[SQL Webhook] Direct device pull failed:', deviceErrorMessage);
+            }
+          }
+        }
+      }
+
+      // 3. Independent Method: ADMS Cloud Protocol & Webhook Push (Firestore attendance_logs)
+      if (sourceMode === 'all' || sourceMode === 'adms' || action === 'live_pull_adms') {
         const adminDb = getSafeAdminDb();
         if (adminDb) {
           try {
@@ -641,8 +801,8 @@ export async function POST(req: Request) {
         }
       }
 
-      // 3. Independent Method: Local Vault Cache (Offline SQLite / JSON store)
-      if (sourceMode === 'all' || sourceMode === 'vault' || action === 'live_pull_vault' || allPunches.length === 0) {
+      // 4. Independent Method: Local Vault Cache (Offline SQLite / JSON store)
+      if (sourceMode === 'all' || sourceMode === 'vault' || action === 'live_pull_vault') {
         try {
           const cached = getLocalBiometricPunches(limit, { startDate, endDate })
             .filter((p) => (p as RawBiometricPunch & { branchId?: string }).branchId === branchId);
@@ -729,8 +889,13 @@ export async function POST(req: Request) {
 
       const activeSources = [
         mysqlCount > 0 ? `Local MySQL (${mysqlCount})` : null,
+        deviceCount > 0 ? `TCP/IP Device (${deviceCount})` : null,
         admsCount > 0 ? `ADMS Cloud Push (${admsCount})` : null,
         vaultCount > 0 ? `Local Vault Cache (${vaultCount})` : null,
+      ].filter(Boolean);
+      const warnings = [
+        sqlErrorMessage ? `SQL: ${sqlErrorMessage}` : null,
+        deviceErrorMessage ? `Device: ${deviceErrorMessage}` : null,
       ].filter(Boolean);
 
       const sourceSummary = activeSources.length > 0
@@ -748,15 +913,19 @@ export async function POST(req: Request) {
         sourceSummary,
         diagnostics: {
           mysqlCount,
+          deviceCount,
           admsCount,
           vaultCount,
           sqlStatus,
           sqlErrorMessage,
+          deviceStatus,
+          deviceErrorMessage,
+          warnings,
           activeSources,
         },
         message: punches.length > 0
           ? `Successfully pulled ${punches.length} punches via ${sourceSummary}. Independent fallback operational.`
-          : 'No biometric punches found in this date range across active methods.',
+          : `No biometric punches found in this date range across selected sources.${warnings.length ? ` ${warnings.join(' ')}` : ''}`,
       });
     }
 

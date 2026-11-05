@@ -275,6 +275,7 @@ function BiometricUploadCard() {
 
   // Biometric Webhook & SQL Settings State
   const [biometricApiOpen, setBiometricApiOpen] = React.useState(false);
+  const [directLanPullAvailable, setDirectLanPullAvailable] = React.useState(false);
   const [localIp, setLocalIp] = React.useState('');
   const [localPort, setLocalPort] = React.useState('4370');
   const [mysqlHost, setMysqlHost] = React.useState('');
@@ -704,6 +705,9 @@ function BiometricUploadCard() {
         const contentType = res.headers.get('content-type') || '';
         if (res.ok && contentType.includes('application/json')) {
           const json = await res.json();
+          if (isMounted) {
+            setDirectLanPullAvailable(json?.runtimeCapabilities?.directLanPull === true);
+          }
           const limits = json?.data?.timeLimits;
           if (limits && isMounted && typeof limits.enforceTimeLimits === 'boolean') {
             setEnforceTimeLimits(limits.enforceTimeLimits);
@@ -2347,19 +2351,21 @@ function BiometricUploadCard() {
             </div>
             <DialogTitle className="text-2xl font-black">Biometric & SQL Integration</DialogTitle>
             <DialogDescription className="text-slate-300">
-              Configure Webhook API for remote devices, TCP/IP for local devices, or MySQL/ODBC database tables.
+              Configure the cloud webhook, server-reachable MySQL tables, or TCP/IP devices when this app is self-hosted on their network.
             </DialogDescription>
           </DialogHeader>
 
-          <Tabs defaultValue="webhook" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden">
+          <Tabs defaultValue="mysql" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden">
             <div className="px-6 md:px-8 border-b border-slate-100 bg-slate-50/50 pt-2 shrink-0">
               <TabsList className="bg-transparent p-0 gap-4 md:gap-6 h-auto flex-wrap">
                 <TabsTrigger value="webhook" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
                   Cloud Webhook
                 </TabsTrigger>
-                <TabsTrigger value="tcpip" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
-                  TCP/IP (ZKTeco)
-                </TabsTrigger>
+                {directLanPullAvailable && (
+                  <TabsTrigger value="tcpip" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
+                    TCP/IP (ZKTeco)
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="mysql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
                   MySQL & SQL Table
                 </TabsTrigger>
@@ -2428,8 +2434,8 @@ function BiometricUploadCard() {
                 </div>
               </TabsContent>
 
-              {/* TCP/IP Tab */}
-              <TabsContent value="tcpip" className="space-y-6 mt-0">
+              {/* TCP/IP is available only when this server can reach the device LAN. */}
+              {directLanPullAvailable && <TabsContent value="tcpip" className="space-y-6 mt-0">
                 <div className="space-y-4">
                   <div className="space-y-1">
                     <Label className="text-xs font-black uppercase text-slate-500">Machine IP Address</Label>
@@ -2448,7 +2454,7 @@ function BiometricUploadCard() {
                     </Button>
                   </div>
                 </div>
-              </TabsContent>
+              </TabsContent>}
 
               {/* MySQL Tab with Table Name & Column Mapping */}
               <TabsContent value="mysql" className="space-y-6 mt-0">

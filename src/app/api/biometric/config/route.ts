@@ -6,6 +6,10 @@ import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
+function isHostedBiometricServer(): boolean {
+  return !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
+}
+
 function getBiometricConfigPath(): string {
   if (process.env.SGPC_USER_DATA_DIR) {
     const userPath = path.join(process.env.SGPC_USER_DATA_DIR, 'biometric.config.json');
@@ -189,6 +193,9 @@ export async function GET(req: Request) {
     return NextResponse.json({
       success: true,
       data: redactConfig(baseConfig),
+      runtimeCapabilities: {
+        directLanPull: !isHostedBiometricServer(),
+      },
     });
   } catch (error: any) {
     console.error('Failed to get biometric config:', error);

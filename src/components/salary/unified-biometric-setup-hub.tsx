@@ -144,18 +144,20 @@ export function UnifiedBiometricSetupHub({
   // -------------------------------------------------------------
   // METHOD 2: Direct LAN Socket (TCP/IP Port 4370) State
   // -------------------------------------------------------------
-  const [lanIp, setLanIp] = useState<string>('192.168.1.201');
+  const [lanIp, setLanIp] = useState<string>('');
   const [lanPort, setLanPort] = useState<string>('4370');
   const [lanTimeout, setLanTimeout] = useState<string>('5000');
   const [lanStatus, setLanStatus] = useState<'standby' | 'testing' | 'online' | 'offline'>('standby');
   const [lanMessage, setLanMessage] = useState<string>('');
+  const [isSavingLan, setIsSavingLan] = useState<boolean>(false);
+  const [directLanPullAvailable, setDirectLanPullAvailable] = useState<boolean>(false);
 
   // -------------------------------------------------------------
   // METHOD 3: Local SQL Database Connector State
   // -------------------------------------------------------------
-  const [sqlHost, setSqlHost] = useState<string>('127.0.0.1');
+  const [sqlHost, setSqlHost] = useState<string>('');
   const [sqlPort, setSqlPort] = useState<string>('3306');
-  const [sqlUser, setSqlUser] = useState<string>('root');
+  const [sqlUser, setSqlUser] = useState<string>('');
   const [sqlPassword, setSqlPassword] = useState<string>('');
   const [sqlPasswordConfigured, setSqlPasswordConfigured] = useState(false);
   const [sqlDatabase, setSqlDatabase] = useState<string>('Attendance_DB');
@@ -252,6 +254,7 @@ export function UnifiedBiometricSetupHub({
       });
       if (!sqlRes.ok) throw new Error('Could not load this branch’s biometric settings.');
       const sqlData = await sqlRes.json().catch(() => ({}));
+      setDirectLanPullAvailable(sqlData?.runtimeCapabilities?.directLanPull === true);
       if (sqlData?.sqlConfig) {
         const c = sqlData.sqlConfig;
         if (c.host) setSqlHost(c.host);
@@ -266,6 +269,8 @@ export function UnifiedBiometricSetupHub({
           setFkServerEnabled(Boolean(c.fkServer.enabled));
           setFkServerConfigured(Boolean(c.fkServer.configured));
         }
+        if (c.machineIp) setLanIp(c.machineIp);
+        if (c.machinePort) setLanPort(String(c.machinePort));
         if (c.columnMapping) {
           if (c.columnMapping.biometricId) setColBiometricId(c.columnMapping.biometricId);
           if (c.columnMapping.staffName) setColStaffName(c.columnMapping.staffName);
@@ -274,9 +279,7 @@ export function UnifiedBiometricSetupHub({
           if (c.columnMapping.direction) setColDirection(c.columnMapping.direction);
           if (c.columnMapping.deviceNo) setColDeviceNo(c.columnMapping.deviceNo);
         }
-        if (c.host && c.host !== 'localhost' && c.host !== '127.0.0.1') {
-          setSqlStatus('connected');
-        }
+        if (c.host) setSqlMessage('Configuration loaded. Test the connection to verify availability.');
       }
     } catch (err: any) {
       setSetupError(err?.message || 'Could not load this branch’s biometric settings.');
@@ -297,7 +300,7 @@ export function UnifiedBiometricSetupHub({
   // -------------------------------------------------------------
   // UNIVERSAL LIVE PULL (Fault-Tolerant across all independent methods)
   // -------------------------------------------------------------
-  const handleUniversalPull = async (specificSource: 'all' | 'sql' | 'adms' | 'vault' = 'all') => {
+  const handleUniversalPull = async (specificSource: 'all' | 'sql' | 'device' | 'adms' | 'vault' = 'all') => {
     setIsPulling(true);
     setLastPullSummary(null);
     try {
@@ -497,6 +500,31 @@ export function UnifiedBiometricSetupHub({
     }
   };
 
+  const handleSaveLanConfig = async () => {
+    setIsSavingLan(true);
+    try {
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_device_config',
+          branchId: activeBranchId,
+          machineIp: lanIp.trim(),
+          machinePort: Number(lanPort) || 4370,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || 'Could not save terminal settings.');
+      }
+      toast({ title: 'Terminal Settings Saved', description: data.message });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: e.message });
+    } finally {
+      setIsSavingLan(false);
+    }
+  };
+
   // -------------------------------------------------------------
   // METHOD 3 ACTIONS: Local SQL Database Connector
   // -------------------------------------------------------------
@@ -599,17 +627,18 @@ import datetime
 
 # --- CONFIGURATION (EDIT IF NEEDED) ---
 SERVER_URL = "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync"
-BRANCH_ID = "${activeBranchId}"
-API_KEY = "${apiKey || 'YOUR_BRANCH_API_KEY'}"
-MYSQL_HOST = "${sqlHost}"
+BRANCH_ID = ${JSON.stringify(activeBranchId)}
+API_KEY = ${JSON.stringify(apiKey || 'YOUR_BRANCH_API_KEY')}
+MYSQL_HOST = ${JSON.stringify(sqlHost)}
 MYSQL_PORT = ${sqlPort || 3306}
-MYSQL_USER = "${sqlUser}"
-MYSQL_PASSWORD = "${sqlPassword}"
-MYSQL_DATABASE = "${sqlDatabase}"
-MYSQL_TABLE = "${sqlTable}"
+MYSQL_USER = ${JSON.stringify(sqlUser)}
+MYSQL_PASSWORD = ${JSON.stringify(sqlPassword)}
+MYSQL_DATABASE = ${JSON.stringify(sqlDatabase)}
+MYSQL_TABLE = ${JSON.stringify(sqlTable)}
 POLL_INTERVAL_SECONDS = 300  # Poll every 5 minutes
 
 def query_local_punches():
+    conn = None
     try:
         import pymysql
         conn = pymysql.connect(
@@ -621,24 +650,27 @@ def query_local_punches():
             cursorclass=pymysql.cursors.DictCursor
         )
         with conn.cursor() as cursor:
-            # Query last 200 records
+            # Query the most recent records
             sql = f"SELECT * FROM \`{MYSQL_TABLE}\` ORDER BY id DESC LIMIT 200"
             cursor.execute(sql)
             rows = cursor.fetchall()
             punches = []
             for r in rows:
                 punches.append({
-                    "employeeId": str(r.get("${colBiometricId}", "")).strip(),
-                    "name": str(r.get("${colStaffName}", "")).strip(),
-                    "date": str(r.get("${colLogDate}", "")).strip(),
-                    "time": str(r.get("${colLogTime}", "")).strip(),
-                    "type": str(r.get("${colDirection}", "In")).strip(),
-                    "device": str(r.get("${colDeviceNo}", "Local_SQL")).strip(),
+                    "EmployeeCode": str(r.get(${JSON.stringify(colBiometricId)}, "")).strip(),
+                    "EmployeeName": str(r.get(${JSON.stringify(colStaffName)}, "")).strip(),
+                    "LogDate": str(r.get(${JSON.stringify(colLogDate)}, "")).strip(),
+                    "LogTime": str(r.get(${JSON.stringify(colLogTime)}, "")).strip(),
+                    "Direction": str(r.get(${JSON.stringify(colDirection)}, "In")).strip(),
+                    "DeviceId": str(r.get(${JSON.stringify(colDeviceNo)}, "Local_SQL")).strip(),
                 })
             return punches
     except Exception as e:
         print(f"[DAEMON] SQL read notice: {e}")
         return []
+    finally:
+        if conn:
+            conn.close()
 
 def push_punches(punches):
     if not punches:
@@ -650,9 +682,9 @@ def push_punches(punches):
         "source": "PYTHON_LOCAL_DAEMON"
     }
     req = urllib.request.Request(
-        f"{SERVER_URL}?apiKey={API_KEY}",
+        SERVER_URL,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"}
+        headers={"Content-Type": "application/json", "X-API-Key": API_KEY}
     )
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
@@ -771,6 +803,10 @@ if __name__ == "__main__":
   // -------------------------------------------------------------
   const handleKioskPunch = async () => {
     if (!kioskPin.trim()) return;
+    if (!apiKey) {
+      setKioskStatus('Error: Generate or load a biometric API key before recording kiosk punches.');
+      return;
+    }
     setKioskStatus('Registering punch...');
     try {
       const matchedEmployee = employees.find((employee) =>
@@ -977,7 +1013,7 @@ if __name__ == "__main__":
           </button>
 
           {/* Method 2: Direct LAN Socket */}
-          <button
+          {directLanPullAvailable && <button
             type="button"
             onClick={() => setActiveMethod('lan')}
             className={`text-left p-3 rounded-2xl border transition-all ${
@@ -1002,7 +1038,7 @@ if __name__ == "__main__":
             </div>
             <div className="text-[11px] font-black uppercase text-slate-300">2. Direct LAN Socket</div>
             <div className="text-[10px] text-slate-400 font-mono">{lanIp}</div>
-          </button>
+          </button>}
 
           {/* Method 3: Local SQL Database */}
           <button
@@ -1028,8 +1064,8 @@ if __name__ == "__main__":
                 {sqlStatus === 'connected' ? 'Connected' : 'Standby / Opt'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">3. Local SQL Sync</div>
-            <div className="text-[10px] text-slate-400 font-mono">MySQL/eTimeTrack</div>
+            <div className="text-[11px] font-black uppercase text-slate-300">3. SQL Database Sync</div>
+            <div className="text-[10px] text-slate-400 font-mono">MySQL</div>
           </button>
 
           {/* Method 4: Offline File / USB */}
@@ -1054,12 +1090,12 @@ if __name__ == "__main__":
             <div className="text-[10px] text-slate-400 font-mono">.dat, .txt, .xlsx</div>
           </button>
 
-          {/* Method 5: REST API / Webhook */}
+          {/* Method 5: Biometric API Server */}
           <button
             type="button"
-            onClick={() => setActiveMethod('webhook')}
+            onClick={() => setActiveMethod('server')}
             className={`text-left p-3 rounded-2xl border transition-all ${
-              activeMethod === 'webhook'
+              activeMethod === 'server'
                 ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
                 : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
             }`}
@@ -1072,7 +1108,7 @@ if __name__ == "__main__":
                 REST Active
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">5. Cloud Webhook</div>
+            <div className="text-[11px] font-black uppercase text-slate-300">5. Server API</div>
             <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
           </button>
 
@@ -1317,7 +1353,7 @@ if __name__ == "__main__":
         </TabsContent>
 
         {/* Method 2: Direct LAN Socket (Port 4370) */}
-        <TabsContent value="lan" className="space-y-6 mt-0">
+        {directLanPullAvailable && <TabsContent value="lan" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1422,7 +1458,15 @@ if __name__ == "__main__":
                   {lanStatus === 'testing' ? 'Testing Socket...' : 'Test LAN Socket Connection'}
                 </Button>
                 <Button
-                  onClick={() => handleUniversalPull('sql')}
+                  onClick={handleSaveLanConfig}
+                  disabled={isSavingLan || !lanIp.trim()}
+                  variant="outline"
+                  className="h-10 font-bold text-xs rounded-xl gap-2"
+                >
+                  {isSavingLan ? 'Saving...' : 'Save Terminal Settings'}
+                </Button>
+                <Button
+                  onClick={() => handleUniversalPull('device')}
                   disabled={isPulling}
                   variant="outline"
                   className="h-10 font-bold text-xs rounded-xl gap-2"
@@ -1432,7 +1476,7 @@ if __name__ == "__main__":
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
         {/* Method 3: Local SQL Database Connector */}
         <TabsContent value="sql" className="space-y-6 mt-0">
@@ -1445,11 +1489,11 @@ if __name__ == "__main__":
                       <Database className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Method 3: Local SQL Database Connector (MySQL / eTimeTrackLite / BioStar / MS SQL)
+                      Method 3: MySQL Database Connector
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    Pull punches directly from local machine software databases.
+                    Pulls from databases reachable by this server. For a database on a local PC behind a hosted web app, use the Python sync daemon.
                     <span className="text-purple-700 font-semibold ml-1">
                       Independent &amp; Optional: Missing SQL will not block ADMS Cloud or USB imports.
                     </span>
@@ -1710,8 +1754,8 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
-        {/* Method 5: REST API & Cloud Webhook */}
-        <TabsContent value="webhook" className="space-y-6 mt-0">
+        {/* Method 5: Biometric API Server */}
+        <TabsContent value="server" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1721,11 +1765,11 @@ if __name__ == "__main__":
                       <Key className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Method 5: Cloud Webhook &amp; Secure REST API Keys
+                      Method 5: Biometric Server API
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    Push attendance punches from external software, custom scripts, or third-party gateways.
+                    Receive attendance punches from terminals, external software, local sync daemons, and third-party gateways.
                   </CardDescription>
                 </div>
                 <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-[10px] font-bold uppercase tracking-wider">
@@ -1738,7 +1782,7 @@ if __name__ == "__main__":
               {/* Ingestion URL & API Key */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 uppercase">Ingestion Endpoint (POST)</Label>
+                  <Label className="text-xs font-bold text-slate-700 uppercase">Server Sync Endpoint (POST)</Label>
                   <div className="flex items-center gap-2">
                     <Input
                       readOnly
@@ -1812,7 +1856,7 @@ if __name__ == "__main__":
                     type="button"
                     onClick={() =>
                       copyToClipboard(
-                        `curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync?apiKey=${apiKey}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"branchId":"${activeBranchId}","punches":[{"employeeId":"1001","date":"${today.toISOString().split('T')[0]}","time":"09:00:00","type":"In"}]}'`,
+                        `curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync" \\\n  -H "Content-Type: application/json" \\\n  -H "X-API-Key: ${apiKey || 'YOUR_KEY'}" \\\n  -d '{"branchId":"${activeBranchId}","punches":[{"EmployeeCode":"1001","LogDate":"${today.toISOString().split('T')[0]}","LogTime":"09:00:00","Direction":"In","DeviceId":"SYNC_DAEMON"}]}'`,
                         'curl'
                       )
                     }
@@ -1822,12 +1866,13 @@ if __name__ == "__main__":
                   </button>
                 </div>
                 <pre className="text-[11px] font-mono text-slate-300 overflow-x-auto p-2 bg-slate-900 rounded-xl">
-{`curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync?apiKey=${apiKey || 'YOUR_KEY'}" \\
+{`curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync" \\
   -H "Content-Type: application/json" \\
+  -H "X-API-Key: ${apiKey || 'YOUR_KEY'}" \\
   -d '{
     "branchId": "${activeBranchId}",
     "punches": [
-      { "employeeId": "1001", "date": "${today.toISOString().split('T')[0]}", "time": "09:00:00", "type": "In" }
+      { "EmployeeCode": "1001", "LogDate": "${today.toISOString().split('T')[0]}", "LogTime": "09:00:00", "Direction": "In", "DeviceId": "SYNC_DAEMON" }
     ]
   }'`}
                 </pre>

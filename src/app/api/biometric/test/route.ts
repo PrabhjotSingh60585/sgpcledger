@@ -103,11 +103,11 @@ export async function GET(req: Request) {
 
     const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
 
-    if (machineIp && isPrivateIp(machineIp)) {
-      if (isCloud && isPrivateIp(machineIp)) {
-        zklibStatus = 'Webhook Push Mode (Recommended)';
-        zklibDetails = `Device IP (${machineIp}) is on a local private LAN. On hosted cloud (Vercel), configure your biometric software to push punches to /api/biometric/sync?apiKey=YOUR_KEY.`;
-      } else {
+    if (machineIp) {
+      if (isCloud) {
+        zklibStatus = 'Unavailable on Hosted Web';
+        zklibDetails = 'Hosted web servers cannot probe biometric terminals directly. Use ADMS push or the local sync daemon for real-time attendance.';
+      } else if (isPrivateIp(machineIp)) {
         try {
           // @ts-ignore
           const ZKLib = require('node-zklib');
@@ -125,6 +125,9 @@ export async function GET(req: Request) {
           zklibStatus = 'Connection Failed';
           zklibDetails = `Could not connect to biometric machine at ${machineIp}:${machinePort} (${e.message || 'Offline or unreachable'}).`;
         }
+      } else {
+        zklibStatus = 'Unavailable';
+        zklibDetails = 'Direct device tests require a private IPv4 address on the local network.';
       }
     }
 
@@ -159,11 +162,11 @@ export async function POST(req: Request) {
       }
 
       const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
-      if (isCloud && isPrivateIp(ip)) {
+      if (isCloud) {
         return NextResponse.json({
-          success: true,
-          message: `IP ${ip} is a private local network address. In hosted cloud (Vercel), please use the Webhook Sync endpoint (/api/biometric/sync?apiKey=...) from your local desktop software to push punches to cloud.`,
-        });
+          success: false,
+          error: 'Direct TCP/IP tests are unavailable on hosted web servers. Use ADMS push or the local sync daemon.',
+        }, { status: 400 });
       }
 
       try {

@@ -2066,7 +2066,7 @@ export function AttendanceSpreadsheetDialog({
               size="sm"
               onClick={() => setIsSqlConsoleOpen(true)}
               className="h-9 rounded-xl font-bold text-xs gap-1.5 border-cyan-300 text-cyan-800 bg-cyan-50/70 hover:bg-cyan-100/90 shadow-2xs"
-              title="Configure SQL database connection, ODBC, webhooks & API settings"
+              title="Configure MySQL database connection, webhooks & API settings"
             >
               <Database className="h-3.5 w-3.5 text-cyan-600" />
               SQL & API Settings

@@ -171,14 +171,14 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
     title: 'Biometric Attendance & Live Machine Ingestion',
     titlePunjabi: 'ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਤੇ ਮਸ਼ੀਨ ਸਿੰਕ',
     category: 'HR & Payroll',
-    tagline: 'Real-time punch ingestion from physical biometric terminals across all institutions',
+    tagline: 'Hardware log synchronization, webhook ingestion, and live punch processing across all institutions',
     taglinePunjabi: 'ਸਾਰੇ ਸਕੂਲਾਂ-ਕਾਲਜਾਂ ਤੋਂ ਸਿੱਧਾ ਹਾਜ਼ਰੀ ਮਸ਼ੀਨ ਡਾਟਾ',
-    description: 'Hardware-connected attendance engine that communicates directly with on-premise biometric fingerprint and facial recognition devices via ADMS / push protocols, capturing punches and computing shifts, late marks, and overtime.',
+    description: 'Connects institutional biometric time-clocks through ADMS/API push, local sync daemons, reachable MySQL databases, and direct TCP/IP on the device network; attendance is processed into shifts, late marks, and overtime.',
     keyFeatures: [
       'Native ADMS machine handshake generator and secure ATTLOG transaction parser',
       'Cryptographic SHA-256 punch deduplication preventing duplicate records on network retries',
-      'Multi-shift support: Morning, Evening, Gurdwara Seva Shifts, and School Staff timing matrices',
-      'Monthly attendance closing register with grace periods, regularization requests, and Principal sign-off'
+      'Dedicated Unmapped Biometric Punch resolver to link unassigned machine IDs to staff roster',
+      'Multi-shift support, monthly attendance closing, and live payroll synchronization with daily punch and overtime details'
     ],
     workflow: 'Biometric Terminal Punch → Real-Time Gateway Ingestion → Shift & Late Rule Processing → Monthly Attendance Closure',
     primaryHref: '/dashboard/attendance',
