@@ -37,7 +37,6 @@ import {
   Copy,
   Check,
   Play,
-  QrCode,
   ShieldCheck,
   ShieldAlert,
   Clock,
@@ -52,7 +51,6 @@ import {
   HardDrive,
   FileText,
   Key,
-  Smartphone,
   Eye,
   EyeOff,
   Plus,
@@ -69,7 +67,6 @@ import {
   simulateAdmsPunchAction,
   getBiometricApiKeysAction,
   generateBiometricApiKeyAction,
-  recordQrAttendanceAction,
 } from '@/app/actions';
 import {
   filterBiometricRecordsByPeriod,
@@ -1145,12 +1142,12 @@ if __name__ == "__main__":
             onClick={() => setActiveMethod('adms')}
             className={`text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'adms'
-                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
-                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+              <span className="p-1.5 rounded-lg bg-indigo-100 text-indigo-600">
                 <Radio className="h-4 w-4" />
               </span>
               <Badge
@@ -1163,8 +1160,8 @@ if __name__ == "__main__":
                 {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Ready'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">1. ADMS Cloud Push</div>
-            <div className="text-[10px] text-slate-400 font-mono">Port 80/443 Wire</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">1. ADMS Cloud Push</div>
+            <div className="text-[10px] text-slate-500 font-mono">Port 80/443 Wire</div>
           </button>
 
           {/* Method 2: Direct LAN Socket */}
@@ -1173,12 +1170,12 @@ if __name__ == "__main__":
             onClick={() => setActiveMethod('lan')}
             className={`text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'lan'
-                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
-                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400">
+              <span className="p-1.5 rounded-lg bg-sky-100 text-sky-700">
                 <Wifi className="h-4 w-4" />
               </span>
               <Badge
@@ -1191,8 +1188,8 @@ if __name__ == "__main__":
                 {lanStatus === 'online' ? 'Online' : 'Port 4370'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">2. Direct LAN Socket</div>
-            <div className="text-[10px] text-slate-400 font-mono">{lanIp}</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">2. Direct LAN Socket</div>
+            <div className="text-[10px] text-slate-500 font-mono">{lanIp}</div>
           </button>}
 
           {/* Method 3: Local SQL Database */}
@@ -1201,12 +1198,12 @@ if __name__ == "__main__":
             onClick={() => setActiveMethod('sql')}
             className={`text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'sql'
-                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
-                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400">
+              <span className="p-1.5 rounded-lg bg-violet-100 text-violet-700">
                 <Database className="h-4 w-4" />
               </span>
               <Badge
@@ -1219,8 +1216,8 @@ if __name__ == "__main__":
                 {sqlStatus === 'connected' ? 'Connected' : 'Standby / Opt'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">3. SQL Database Sync</div>
-            <div className="text-[10px] text-slate-400 font-mono">MySQL</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">3. SQL Database Sync</div>
+            <div className="text-[10px] text-slate-500 font-mono">MySQL</div>
           </button>
 
           {/* Method 4: Offline File / USB */}
@@ -1229,20 +1226,20 @@ if __name__ == "__main__":
             onClick={() => setActiveMethod('usb')}
             className={`text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'usb'
-                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
-                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
                 <HardDrive className="h-4 w-4" />
               </span>
               <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
                 100% Offline
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">4. USB Pen-Drive</div>
-            <div className="text-[10px] text-slate-400 font-mono">.dat, .txt, .xlsx</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">4. USB Pen-Drive</div>
+            <div className="text-[10px] text-slate-500 font-mono">.dat, .txt, .xlsx</div>
           </button>
 
           {/* Method 5: Biometric API Server */}
@@ -1251,20 +1248,20 @@ if __name__ == "__main__":
             onClick={() => setActiveMethod('server')}
             className={`text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'server'
-                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
-                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
+              <span className="p-1.5 rounded-lg bg-amber-100 text-amber-700">
                 <Key className="h-4 w-4" />
               </span>
               <Badge className="bg-cyan-500/20 text-cyan-300 border-cyan-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
                 REST Active
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">5. Server API</div>
-            <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">5. Server API</div>
+            <div className="text-[10px] text-slate-500 font-mono">/api/biometric/sync</div>
           </button>
 
           {/* Method 6: Realtime FK Server */}
@@ -1273,28 +1270,28 @@ if __name__ == "__main__":
             onClick={() => setActiveMethod('fkserver')}
             className={`text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'fkserver'
-                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
-                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
+              <span className="p-1.5 rounded-lg bg-violet-100 text-violet-700">
                 <Server className="h-4 w-4" />
               </span>
               <Badge className="text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border-amber-500/40">
                 {fkServerConfigured ? 'URLs Saved' : 'Setup'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">6. Realtime FK Server</div>
-            <div className="text-[10px] text-slate-400 font-mono">ASP.NET / IIS API</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">6. Realtime FK Server</div>
+            <div className="text-[10px] text-slate-500 font-mono">ASP.NET / IIS API</div>
           </button>
 
         </div>
 
         {/* Summary Feedback Banner */}
         {lastPullSummary && (
-          <div className="mt-4 p-3 rounded-xl bg-slate-800/90 border border-cyan-500/30 flex items-center gap-2 text-xs text-cyan-200">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+          <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs text-emerald-900">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>{lastPullSummary}</span>
           </div>
         )}
