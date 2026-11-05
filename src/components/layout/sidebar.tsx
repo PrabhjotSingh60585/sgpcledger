@@ -605,6 +605,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
+        { href: '/dashboard/hr-command-centre', label: isPunjabi ? 'ਐਚ.ਆਰ. ਕਮਾਂਡ ਸੈਂਟਰ' : 'HR Command Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800', duty: 'canManageEmployees', featureId: 'salary' },
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਡੈਸਕ' : 'Salary Desk', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਪ੍ਰਬੰਧਨ' : 'Attendance Management', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', duty: 'canManageAttendance', featureId: 'salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀ ਪ੍ਰਬੰਧਨ' : 'Leave Management', icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
