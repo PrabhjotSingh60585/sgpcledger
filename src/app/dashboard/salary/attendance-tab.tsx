@@ -3637,7 +3637,7 @@ export default function AttendanceManagementTab() {
 
   return (
     <div className="space-y-10">
-      <Tabs defaultValue="biometric-hub" className="w-full space-y-10">
+      <Tabs defaultValue="biometric-upload" className="w-full space-y-10">
         <div className="flex justify-center border-b">
           <TabsList className="bg-transparent h-auto p-0 gap-6 flex-wrap">
             <TabsTrigger
