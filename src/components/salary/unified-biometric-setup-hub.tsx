@@ -189,6 +189,15 @@ export function UnifiedBiometricSetupHub({
   const [isGeneratingKey, setIsGeneratingKey] = useState<boolean>(false);
 
   // -------------------------------------------------------------
+  // METHOD 6: Realtime Biometrics FK Server integration
+  // -------------------------------------------------------------
+  const [fkServerBaseUrl, setFkServerBaseUrl] = useState('');
+  const [fkServerAttendanceApiUrl, setFkServerAttendanceApiUrl] = useState('');
+  const [fkServerEnabled, setFkServerEnabled] = useState(false);
+  const [fkServerConfigured, setFkServerConfigured] = useState(false);
+  const [isSavingFkServer, setIsSavingFkServer] = useState(false);
+
+  // -------------------------------------------------------------
   // METHOD 6: Emergency QR Kiosk
   // -------------------------------------------------------------
   const [kioskPin, setKioskPin] = useState<string>('');
@@ -251,6 +260,12 @@ export function UnifiedBiometricSetupHub({
         if (c.database) setSqlDatabase(c.database);
         if (c.table) setSqlTable(c.table);
         setSqlPasswordConfigured(Boolean(c.passwordConfigured));
+        if (c.fkServer) {
+          setFkServerBaseUrl(c.fkServer.baseUrl || '');
+          setFkServerAttendanceApiUrl(c.fkServer.attendanceApiUrl || '');
+          setFkServerEnabled(Boolean(c.fkServer.enabled));
+          setFkServerConfigured(Boolean(c.fkServer.configured));
+        }
         if (c.columnMapping) {
           if (c.columnMapping.biometricId) setColBiometricId(c.columnMapping.biometricId);
           if (c.columnMapping.staffName) setColStaffName(c.columnMapping.staffName);
@@ -331,6 +346,42 @@ export function UnifiedBiometricSetupHub({
       });
     } finally {
       setIsPulling(false);
+    }
+  };
+
+  // -------------------------------------------------------------
+  // REALTIME FK SERVER CONFIGURATION
+  // -------------------------------------------------------------
+  const handleSaveFkServerConfig = async () => {
+    if (!activeBranchId) {
+      toast({ variant: 'destructive', title: 'Branch Required', description: 'Select a branch before configuring the FK Server.' });
+      return;
+    }
+    if (fkServerEnabled && !fkServerAttendanceApiUrl.trim()) {
+      toast({ variant: 'destructive', title: 'Attendance API URL Required', description: 'Enter the exact attendance API endpoint supplied for your Realtime FK Server.' });
+      return;
+    }
+    setIsSavingFkServer(true);
+    try {
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          action: 'save_fk_server_config',
+          branchId: activeBranchId,
+          baseUrl: fkServerBaseUrl.trim(),
+          attendanceApiUrl: fkServerAttendanceApiUrl.trim(),
+          enabled: fkServerEnabled,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not save FK Server settings.');
+      setFkServerConfigured(Boolean(data.data?.configured));
+      toast({ title: 'Realtime FK Server Settings Saved', description: data.message || 'Branch configuration saved.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: error?.message || 'Could not save FK Server settings.' });
+    } finally {
+      setIsSavingFkServer(false);
     }
   };
 
@@ -896,7 +947,7 @@ if __name__ == "__main__":
         </div>
 
         {/* ─── 6 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-6 border-t border-slate-700/60">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3 mt-6 pt-6 border-t border-slate-700/60">
           {/* Method 1: ADMS */}
           <button
             type="button"
@@ -1025,7 +1076,29 @@ if __name__ == "__main__":
             <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
           </button>
 
-          {/* Method 6: Emergency QR Kiosk */}
+          {/* Method 6: Realtime FK Server */}
+          <button
+            type="button"
+            onClick={() => setActiveMethod('fkserver')}
+            className={`text-left p-3 rounded-2xl border transition-all ${
+              activeMethod === 'fkserver'
+                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
+                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
+                <Server className="h-4 w-4" />
+              </span>
+              <Badge className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${fkServerConfigured ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/40'}`}>
+                {fkServerConfigured ? 'Configured' : 'Setup'}
+              </Badge>
+            </div>
+            <div className="text-[11px] font-black uppercase text-slate-300">6. Realtime FK Server</div>
+            <div className="text-[10px] text-slate-400 font-mono">ASP.NET / IIS API</div>
+          </button>
+
+          {/* Method 7: Emergency QR Kiosk */}
           <button
             type="button"
             onClick={() => setActiveMethod('kiosk')}
@@ -1763,7 +1836,61 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
-        {/* Method 6: Emergency QR Kiosk Fallback */}
+        {/* Method 6: Realtime FK Server integration */}
+        <TabsContent value="fkserver" className="space-y-6 mt-0">
+          <Card className="rounded-3xl border shadow-sm overflow-hidden">
+            <CardHeader className="bg-violet-50/70 border-b border-violet-100 p-6">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 rounded-xl bg-violet-100 text-violet-800"><Server className="h-5 w-5" /></span>
+                <div>
+                  <CardTitle className="text-lg font-black text-slate-900">Realtime Biometrics · FK Server</CardTitle>
+                  <CardDescription className="text-xs text-slate-600">Configure the separate Realtime ASP.NET / IIS FK Server as a branch attendance source.</CardDescription>
+                </div>
+                <Badge className="ml-auto" variant={fkServerConfigured ? 'default' : 'outline'}>{fkServerConfigured ? 'Endpoint saved' : 'Not configured'}</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-5">
+              <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 space-y-2 text-xs text-violet-950">
+                <div className="font-black flex items-center gap-2"><Info className="h-4 w-4" /> Separate server deployment required</div>
+                <p>The FK_Server folder in the project is a legacy ASP.NET Web Forms application. It is not hosted by the SGPC Ledger Vercel deployment. Deploy it separately on Windows IIS and enter the reachable server and attendance API URLs below.</p>
+                <p className="font-semibold">The exact attendance API route and response format must be confirmed from the Realtime vendor/API documentation. The project files do not currently identify a verified FK attendance endpoint, so this setup will not guess one or report a false connection.</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>FK Server Base URL</Label>
+                  <Input value={fkServerBaseUrl} onChange={(e) => setFkServerBaseUrl(e.target.value)} placeholder="https://biometric-server.example.com/FK_server" className="h-11 font-mono text-xs" />
+                  <p className="text-[10px] text-slate-500">The externally reachable IIS application URL.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label>Attendance API Endpoint URL</Label>
+                  <Input value={fkServerAttendanceApiUrl} onChange={(e) => setFkServerAttendanceApiUrl(e.target.value)} placeholder="https://.../api/attendance (vendor-confirmed URL)" className="h-11 font-mono text-xs" />
+                  <p className="text-[10px] text-slate-500">Enter the exact API endpoint provided by Realtime; do not use the website home page.</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between rounded-2xl border p-4 gap-4">
+                <div>
+                  <div className="text-sm font-bold text-slate-900">Enable FK Server as an attendance source</div>
+                  <p className="text-[11px] text-slate-500">Stores this branch's source preference. Enable only after the API endpoint is confirmed and deployed.</p>
+                </div>
+                <Switch checked={fkServerEnabled} onCheckedChange={setFkServerEnabled} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={handleSaveFkServerConfig} disabled={isSavingFkServer || !activeBranchId} className="h-10 rounded-xl font-bold">
+                  {isSavingFkServer ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                  Save FK Server Settings
+                </Button>
+                <Button type="button" variant="outline" onClick={() => { setFkServerBaseUrl(''); setFkServerAttendanceApiUrl(''); setFkServerEnabled(false); }} className="h-10 rounded-xl">
+                  Clear Form
+                </Button>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                <b>Security:</b> Do not paste SQL passwords or vendor secrets into these URL fields. Credentials and API authentication will be added only after the vendor's supported authentication method is confirmed. Use HTTPS for internet-facing servers.
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Method 7: Emergency QR Kiosk Fallback */}
         <TabsContent value="kiosk" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
