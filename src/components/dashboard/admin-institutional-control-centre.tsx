@@ -23,7 +23,7 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
     title: 'Institution & Branches',
     description: 'Institution-wide visibility, branch onboarding, identity and operational readiness.',
     items: [
-      { title: 'Branch Directory', description: 'Review branch profiles, contact details and operating status.', href: '/dashboard/branch-directory', icon: Building2 },
+      { title: 'Branch Directory', description: 'Review branch profiles, contact details and operating status.', href: '/dashboard/schools-directory', icon: Building2 },
       { title: 'Users & Access', description: 'Inspect user accounts, portal roles and delegated permissions.', href: '/dashboard/user-management', icon: Users },
       { title: 'Branch Setup', description: 'Review institutional and branch configuration.', href: '/dashboard/settings', icon: Landmark },
     ],
@@ -35,7 +35,7 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
     items: [
       { title: 'Financial Reports', description: 'Open consolidated reports and branch-level statements.', href: '/dashboard/reports', icon: FileBarChart },
       { title: 'Budget Allocation', description: 'Review budgets, allocations and utilization.', href: '/dashboard/budgets', icon: Wallet },
-      { title: 'Fee Management', description: 'Review fee operations and collection records.', href: '/dashboard/fees', icon: Banknote },
+      { title: 'Fee Management', description: 'Review fee operations and collection records.', href: '/dashboard/fee-management', icon: Banknote },
       { title: 'Salary Desk', description: 'Inspect payroll batches and salary processing status.', href: '/dashboard/salary', icon: Banknote },
     ],
   },
@@ -46,7 +46,7 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
     items: [
       { title: 'Staff Management', description: 'Staff dossiers, service records and employee administration.', href: '/dashboard/staff-documents', icon: Users },
       { title: 'Leave Management', description: 'Review leave applications and branch-level status.', href: '/dashboard/leaves', icon: CalendarDays },
-      { title: 'Student Information', description: 'Open student and academic administration.', href: '/dashboard/students', icon: GraduationCap },
+      { title: 'Student Information', description: 'Open student and academic administration.', href: '/dashboard/student-management', icon: GraduationCap },
       { title: 'Academic Calendar', description: 'Review academic planning and institutional schedules.', href: '/dashboard/academic-planner', icon: BookOpen },
     ],
   },
@@ -56,8 +56,8 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
     description: 'Track requests, approvals, dispatches and institutional correspondence.',
     items: [
       { title: 'Approval Policies', description: 'Inspect configured workflow stages and approval rules.', href: '/dashboard/workflows', icon: ClipboardCheck },
-      { title: 'DAK & Dispatch Hub', description: 'Manage institutional correspondence and dispatch tracking.', href: '/dashboard/dispatch', icon: MessageSquare },
-      { title: 'Store & Inventory', description: 'Open stock, store and asset operations.', href: '/dashboard/store', icon: Package },
+      { title: 'DAK & Dispatch Hub', description: 'Manage institutional correspondence and dispatch tracking.', href: '/dashboard/communication?tab=dispatch', icon: MessageSquare },
+      { title: 'Store & Inventory', description: 'Open stock, store and asset operations.', href: '/dashboard/inventory', icon: Package },
     ],
   },
   {
