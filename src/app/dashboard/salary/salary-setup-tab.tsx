@@ -4,10 +4,7 @@ import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import SalaryStructuresTab from './salary-structures-tab';
 import ApplyStructuresTab from './apply-structures-tab';
-import GroupsTab from './groups-tab';
-import ApplyGroupsTab from './apply-groups-tab';
-import RoleManagementTab from '../user-management/role-management-tab';
-import { FileText, Layers, Briefcase, Sparkles, CheckSquare, Settings2, SlidersHorizontal } from 'lucide-react';
+import { FileText, CheckSquare, Settings2, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function SalarySetupTab() {
@@ -22,7 +19,7 @@ export default function SalarySetupTab() {
             Salary Setup & Bulk Assignment
           </h2>
           <p className="text-xs font-semibold text-muted-foreground">
-            Configure salary formulas, allowances, and employee groups, and bulk-assign them across all staff.
+            Configure salary structures, formulas and allowances for payroll.
           </p>
         </div>
       </div>
@@ -52,38 +49,6 @@ export default function SalarySetupTab() {
               Bulk Assign Structure
             </TabsTrigger>
 
-            <TabsTrigger
-              value="groups"
-              className={cn(
-                "rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all",
-                "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-              )}
-            >
-              <Layers className="h-4 w-4" />
-              Employee Groups
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="apply-groups"
-              className={cn(
-                "rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all",
-                "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-              )}
-            >
-              <CheckSquare className="h-4 w-4 text-indigo-600" />
-              Assign Groups
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="designations"
-              className={cn(
-                "rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all",
-                "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-              )}
-            >
-              <Briefcase className="h-4 w-4" />
-              Designations
-            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -95,17 +60,6 @@ export default function SalarySetupTab() {
           <ApplyStructuresTab />
         </TabsContent>
 
-        <TabsContent value="groups" className="m-0 focus-visible:ring-0">
-          <GroupsTab />
-        </TabsContent>
-
-        <TabsContent value="apply-groups" className="m-0 focus-visible:ring-0">
-          <ApplyGroupsTab />
-        </TabsContent>
-
-        <TabsContent value="designations" className="m-0 focus-visible:ring-0">
-          <RoleManagementTab />
-        </TabsContent>
       </Tabs>
     </div>
   );
