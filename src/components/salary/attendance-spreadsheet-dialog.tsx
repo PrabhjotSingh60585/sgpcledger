@@ -228,6 +228,7 @@ interface AttendanceSpreadsheetDialogProps {
   initialYear?: number;
   initialRecords?: BiometricRecord[];
   onSyncComplete?: () => void;
+  onPeriodChange?: (month: number, year: number) => void;
   isEmbedded?: boolean;
 }
 
@@ -239,6 +240,7 @@ export function AttendanceSpreadsheetDialog({
   initialYear,
   initialRecords,
   onSyncComplete,
+  onPeriodChange,
   isEmbedded = false,
 }: AttendanceSpreadsheetDialogProps) {
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -275,6 +277,18 @@ export function AttendanceSpreadsheetDialog({
   const [month, setMonth] = React.useState<number>(initialMonth || today.getMonth() + 1);
   const [year, setYear] = React.useState<number>(initialYear || today.getFullYear());
   const [isFullscreen, setIsFullscreen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (initialMonth && initialMonth !== month) setMonth(initialMonth);
+  }, [initialMonth, month]);
+
+  React.useEffect(() => {
+    if (initialYear && initialYear !== year) setYear(initialYear);
+  }, [initialYear, year]);
+
+  React.useEffect(() => {
+    onPeriodChange?.(month, year);
+  }, [month, year, onPeriodChange]);
 
   // Individual Attendance Record Inspection & Update Modal State
   const [isIndividualModalOpen, setIsIndividualModalOpen] = React.useState(false);

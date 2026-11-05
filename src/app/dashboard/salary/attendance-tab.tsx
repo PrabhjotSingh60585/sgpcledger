@@ -179,7 +179,15 @@ function AttendanceSideRibbon({
   );
 }
 
-function BiometricUploadCard() {
+function BiometricUploadCard({
+  month,
+  year,
+  onPeriodChange,
+}: {
+  month: number;
+  year: number;
+  onPeriodChange: (month: number, year: number) => void;
+}) {
   const {
     saveBiometricData,
     employees,
@@ -242,21 +250,8 @@ function BiometricUploadCard() {
   };
 
   // Target Period Configuration
-  const today = new Date();
-  const [month, setMonth] = React.useState<number>(today.getMonth() + 1);
-  const [year, setYear] = React.useState<number>(today.getFullYear());
   const auditStartDate = `${year}-${String(month).padStart(2, '0')}-01`;
   const auditEndDate = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
-
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sgpc_selected_attendance_month', String(month));
-        localStorage.setItem('sgpc_selected_attendance_year', String(year));
-        window.dispatchEvent(new CustomEvent('sgpc-attendance-period-changed', { detail: { month, year } }));
-      } catch (_) {}
-    }
-  }, [month, year]);
 
   // Attendance & Calculation Rules
   const [halfDayThresholdHours, setHalfDayThresholdHours] = React.useState<number>(4);
@@ -298,6 +293,7 @@ function BiometricUploadCard() {
   const [isTestingKey, setIsTestingKey] = React.useState(false);
 
   // Live Pull Date Range State
+  const today = new Date();
   const [liveStartDate, setLiveStartDate] = React.useState<string>(
     `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
   );
@@ -3012,6 +3008,7 @@ function BiometricUploadCard() {
         onOpenChange={setSpreadsheetDialogOpen}
         initialMonth={month}
         initialYear={year}
+        onPeriodChange={onPeriodChange}
         initialRecords={parseResult?.records}
         onSyncComplete={() => {
           setConfirmOpen(false);
@@ -3777,6 +3774,38 @@ function LiveLogsTab() {
 export default function AttendanceManagementTab() {
   const { currentBranchId, currentUser } = useData();
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
+  const today = new Date();
+  const [month, setMonth] = React.useState(today.getMonth() + 1);
+  const [year, setYear] = React.useState(today.getFullYear());
+  const [periodInitialized, setPeriodInitialized] = React.useState(false);
+
+  const handleAttendancePeriodChange = React.useCallback((nextMonth: number, nextYear: number) => {
+    setMonth(nextMonth);
+    setYear(nextYear);
+  }, []);
+
+  React.useEffect(() => {
+    try {
+      const savedMonth = Number(localStorage.getItem('sgpc_selected_attendance_month'));
+      const savedYear = Number(localStorage.getItem('sgpc_selected_attendance_year'));
+      if (Number.isInteger(savedMonth) && savedMonth >= 1 && savedMonth <= 12) setMonth(savedMonth);
+      if (Number.isInteger(savedYear) && savedYear >= 2000) setYear(savedYear);
+    } catch (error) {
+      console.error('Failed to restore the selected attendance period:', error);
+    } finally {
+      setPeriodInitialized(true);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!periodInitialized) return;
+    try {
+      localStorage.setItem('sgpc_selected_attendance_month', String(month));
+      localStorage.setItem('sgpc_selected_attendance_year', String(year));
+    } catch (error) {
+      console.error('Failed to save the selected attendance period:', error);
+    }
+  }, [month, year, periodInitialized]);
 
   React.useEffect(() => {
     if (!currentBranchId) return;
@@ -3853,10 +3882,18 @@ export default function AttendanceManagementTab() {
             </TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
+        <TabsContent value="biometric-upload">
+          <BiometricUploadCard
+            month={month}
+            year={year}
+            onPeriodChange={handleAttendancePeriodChange}
+          />
+        </TabsContent>
         <TabsContent value="biometric-hub">
           <UnifiedBiometricSetupHub
             currentBranchId={currentBranchId || ''}
+            attendanceMonth={month}
+            attendanceYear={year}
             onPunchesPulled={() => {
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
@@ -3866,7 +3903,14 @@ export default function AttendanceManagementTab() {
         </TabsContent>
         <TabsContent value="unmapped-mapping"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
-        <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
+        <TabsContent value="spreadsheet">
+          <AttendanceSpreadsheetDialog
+            isEmbedded={true}
+            initialMonth={month}
+            initialYear={year}
+            onPeriodChange={handleAttendancePeriodChange}
+          />
+        </TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
         <TabsContent value="settings" className="pt-2 pb-6 px-1">
           <AttendanceSettingsPanel />

@@ -111,9 +111,20 @@ test('USB log import opens a staff-matching dialog before saving and reports par
     path.resolve(__dirname, '..', 'src/components/salary/unified-biometric-setup-hub.tsx'),
     'utf8',
   );
+  const attendanceTab = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/dashboard/salary/attendance-tab.tsx'),
+    'utf8',
+  );
+  const spreadsheet = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/components/salary/attendance-spreadsheet-dialog.tsx'),
+    'utf8',
+  );
   assert.match(component, /includeAllMachineLogDates:\s*true/);
-  assert.match(component, /filterBiometricRecordsByPeriod\(result\.records,\s*attendancePeriod\.month,\s*attendancePeriod\.year\)/);
-  assert.match(component, /sgpc-attendance-period-changed/);
+  assert.match(component, /filterBiometricRecordsByPeriod\(result\.records,\s*attendanceMonth,\s*attendanceYear\)/);
+  assert.match(attendanceTab, /attendanceMonth=\{month\}/);
+  assert.match(attendanceTab, /attendanceYear=\{year\}/);
+  assert.match(attendanceTab, /onPeriodChange=\{handleAttendancePeriodChange\}/);
+  assert.match(spreadsheet, /onPeriodChange\?: \(month: number, year: number\) => void/);
   assert.match(component, /setUsbMatchDialogOpen\(true\)/);
   assert.match(component, /Match Log IDs to Staff/);
   assert.match(component, /biometricData\?\.data/);

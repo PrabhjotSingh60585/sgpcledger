@@ -91,11 +91,15 @@ const UNASSIGNED_BIOMETRIC_ID = '__unassigned__';
 
 interface UnifiedBiometricSetupHubProps {
   currentBranchId?: string;
+  attendanceMonth: number;
+  attendanceYear: number;
   onPunchesPulled?: (punches: any[], dataTable: any[]) => void | Promise<void>;
 }
 
 export function UnifiedBiometricSetupHub({
   currentBranchId: propBranchId,
+  attendanceMonth,
+  attendanceYear,
   onPunchesPulled,
 }: UnifiedBiometricSetupHubProps) {
   const { toast } = useToast();
@@ -113,10 +117,6 @@ export function UnifiedBiometricSetupHub({
   } = useData();
 
   const [selectedBranchId, setSelectedBranchId] = useState('');
-  const [attendancePeriod, setAttendancePeriod] = useState(() => {
-    const now = new Date();
-    return { month: now.getMonth() + 1, year: now.getFullYear() };
-  });
   const [setupError, setSetupError] = useState<string | null>(null);
   const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
   const inheritedBranchId = [propBranchId, contextBranchId, currentUserProfile?.branchId, currentUserProfile?.branchCode]
@@ -125,20 +125,6 @@ export function UnifiedBiometricSetupHub({
   const activeBranchId = canChooseBranch
     ? selectedBranchId || inheritedBranchId
     : inheritedBranchId;
-
-  useEffect(() => {
-    const syncAttendancePeriod = () => {
-      const month = Number(localStorage.getItem('sgpc_selected_attendance_month'));
-      const year = Number(localStorage.getItem('sgpc_selected_attendance_year'));
-      if (Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(year) && year >= 2000) {
-        setAttendancePeriod({ month, year });
-      }
-    };
-
-    syncAttendancePeriod();
-    window.addEventListener('sgpc-attendance-period-changed', syncAttendancePeriod);
-    return () => window.removeEventListener('sgpc-attendance-period-changed', syncAttendancePeriod);
-  }, []);
 
   const getAuthHeaders = async (): Promise<Record<string, string>> => {
     if (!currentUser) throw new Error('Sign in again to manage biometric setup.');
@@ -768,8 +754,8 @@ if __name__ == "__main__":
 
     try {
       const result = await parseUniversalAttendanceFile(file, {
-        month: attendancePeriod.month,
-        year: attendancePeriod.year,
+        month: attendanceMonth,
+        year: attendanceYear,
         employees,
         includeAllMachineLogDates: true,
       });
@@ -778,9 +764,9 @@ if __name__ == "__main__":
         if (result.records.length === 0) {
           throw new Error('No punch rows were recognized. This file may use an unsupported Realtime export layout, or it may contain no valid employee IDs, dates, and times.');
         }
-        const periodRecords = filterBiometricRecordsByPeriod(result.records, attendancePeriod.month, attendancePeriod.year);
+        const periodRecords = filterBiometricRecordsByPeriod(result.records, attendanceMonth, attendanceYear);
         if (periodRecords.length === 0) {
-          const periodLabel = new Date(attendancePeriod.year, attendancePeriod.month - 1).toLocaleString('en', {
+          const periodLabel = new Date(attendanceYear, attendanceMonth - 1).toLocaleString('en', {
             month: 'long',
             year: 'numeric',
           });
@@ -1874,7 +1860,7 @@ if __name__ == "__main__":
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    Import only punches from {new Date(attendancePeriod.year, attendancePeriod.month - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}, the period selected in Attendance Matrix, then sync matched punch-days to this branch.
+                    Import only punches from {new Date(attendanceYear, attendanceMonth - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}, the shared Attendance Matrix period, then sync matched punch-days to this branch.
                   </CardDescription>
                 </div>
                 <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
