@@ -234,12 +234,6 @@ export function UnifiedBiometricSetupHub({
   const [fkServerConfigured, setFkServerConfigured] = useState(false);
   const [isSavingFkServer, setIsSavingFkServer] = useState(false);
 
-  // -------------------------------------------------------------
-  // METHOD 6: Emergency QR Kiosk
-  // -------------------------------------------------------------
-  const [kioskPin, setKioskPin] = useState<string>('');
-  const [kioskStatus, setKioskStatus] = useState<string | null>(null);
-
   // Initialize Host Domain & Fetch configs
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -991,35 +985,6 @@ if __name__ == "__main__":
   // -------------------------------------------------------------
   // METHOD 6 ACTIONS: Emergency QR Kiosk Punch
   // -------------------------------------------------------------
-  const handleKioskPunch = async () => {
-    if (!kioskPin.trim()) return;
-    if (!apiKey) {
-      setKioskStatus('Error: Generate or load a biometric API key before recording kiosk punches.');
-      return;
-    }
-    setKioskStatus('Registering punch...');
-    try {
-      const matchedEmployee = employees.find((employee) =>
-        [employee.id, employee.employeeId, employee.biometricId].some((value) => String(value || '').trim() === kioskPin.trim())
-      );
-      if (!matchedEmployee) throw new Error('No matching employee was found in this branch.');
-      const data = await recordQrAttendanceAction({
-        branchId: activeBranchId,
-        employeeId: matchedEmployee.id,
-        punchType: 'In',
-      }, (await currentUser?.getIdToken()) || '');
-      if (data?.success) {
-        setKioskStatus(`Punch registered for staff #${kioskPin} at ${today.toLocaleTimeString()}`);
-        setKioskPin('');
-        toast({ title: 'Digital Punch Recorded', description: `Check-in recorded for ID ${kioskPin}` });
-      } else {
-        throw new Error(data?.error || 'Failed to record kiosk punch.');
-      }
-    } catch (e: any) {
-      setKioskStatus(`Error: ${e.message}`);
-    }
-  };
-
   // Compute method status badges
   const onlineAdmsCount = devices.filter((d) => d.status === 'online').length;
 
@@ -1118,12 +1083,12 @@ if __name__ == "__main__":
         </Card>
       )}
       {/* ─── TOP COMMAND HEADER ───────────────────────────────── */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-6 md:p-8 text-white shadow-xl border border-slate-700/60 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+      <div className="bg-gradient-to-br from-indigo-50 via-white to-emerald-50 rounded-3xl p-6 md:p-8 text-slate-900 shadow-sm border border-emerald-200 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-300/20 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <span className="p-2.5 bg-cyan-500/20 text-cyan-400 rounded-2xl border border-cyan-500/30">
+              <span className="p-2.5 bg-indigo-100 text-indigo-600 rounded-2xl border border-indigo-200">
                 <Fingerprint className="h-6 w-6" />
               </span>
               <div>
@@ -1133,9 +1098,9 @@ if __name__ == "__main__":
                     Fault-Tolerant Independent Engine
                   </Badge>
                 </h1>
-                <p className="text-xs md:text-sm text-slate-300 max-w-2xl">
+                <p className="text-xs md:text-sm text-slate-600 max-w-2xl">
                   Configure hardware terminals, cloud push machines, local database daemons, and offline logs on one page.
-                  <span className="text-cyan-300 font-semibold ml-1">
+                  <span className="text-emerald-700 font-semibold ml-1">
                     Each method operates 100% independently—if one is missing or offline, the others continue working seamlessly.
                   </span>
                 </p>
@@ -1144,14 +1109,14 @@ if __name__ == "__main__":
           </div>
 
           {/* Quick Date Range & Universal Pull */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-800/80 p-3 rounded-2xl border border-slate-700">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white/90 p-3 rounded-2xl border border-emerald-200 shadow-sm">
             <div className="flex items-center gap-2 text-xs">
               <Calendar className="h-4 w-4 text-slate-400 shrink-0" />
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="bg-slate-900 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-cyan-400"
+                className="bg-white text-slate-900 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-emerald-500"
               />
               <span className="text-slate-500 text-xs font-bold">to</span>
               <input
@@ -1164,7 +1129,7 @@ if __name__ == "__main__":
             <Button
               onClick={() => handleUniversalPull('all')}
               disabled={isPulling}
-              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs tracking-wider uppercase h-9 px-4 rounded-xl shadow-lg shadow-cyan-500/20 gap-2 shrink-0 transition-all"
+              className="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs tracking-wider uppercase h-9 px-4 rounded-xl shadow-sm gap-2 shrink-0 transition-all"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isPulling ? 'animate-spin' : ''}`} />
               {isPulling ? 'Pulling...' : 'Universal Smart Pull'}
@@ -1173,7 +1138,7 @@ if __name__ == "__main__":
         </div>
 
         {/* ─── 6 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3 mt-6 pt-6 border-t border-slate-700/60">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-6 border-t border-emerald-200">
           {/* Method 1: ADMS */}
           <button
             type="button"
@@ -1324,27 +1289,6 @@ if __name__ == "__main__":
             <div className="text-[10px] text-slate-400 font-mono">ASP.NET / IIS API</div>
           </button>
 
-          {/* Method 7: Emergency QR Kiosk */}
-          <button
-            type="button"
-            onClick={() => setActiveMethod('kiosk')}
-            className={`text-left p-3 rounded-2xl border transition-all ${
-              activeMethod === 'kiosk'
-                ? 'bg-slate-800 border-cyan-400 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-400'
-                : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-pink-500/10 text-pink-400">
-                <QrCode className="h-4 w-4" />
-              </span>
-              <Badge className="bg-pink-500/20 text-pink-300 border-pink-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                Emergency Fallback
-              </Badge>
-            </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">7. QR Kiosk Terminal</div>
-            <div className="text-[10px] text-slate-400 font-mono">Mobile / Tablet</div>
-          </button>
         </div>
 
         {/* Summary Feedback Banner */}
@@ -2163,65 +2107,7 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
-        {/* Method 7: Emergency QR Kiosk Fallback */}
-        <TabsContent value="kiosk" className="space-y-6 mt-0">
-          <Card className="rounded-3xl border shadow-sm overflow-hidden">
-            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="p-2 rounded-xl bg-pink-100 text-pink-800">
-                      <QrCode className="h-5 w-5" />
-                    </span>
-                    <CardTitle className="text-lg font-black text-slate-900">
-                      Method 7: Emergency QR Kiosk Fallback Terminal
-                    </CardTitle>
-                  </div>
-                  <CardDescription className="text-xs text-slate-500">
-                    Instant digital terminal for staff attendance if physical biometric hardware loses electricity or internet.
-                  </CardDescription>
-                </div>
-                <Badge className="bg-pink-100 text-pink-800 border-pink-200 text-[10px] font-bold uppercase tracking-wider">
-                  Digital Backup
-                </Badge>
-              </div>
-            </CardHeader>
 
-            <CardContent className="p-6 space-y-6">
-              <div className="max-w-md mx-auto p-6 bg-slate-50 rounded-3xl border border-slate-200 text-center space-y-4">
-                <div className="h-16 w-16 bg-pink-100 text-pink-700 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-                  <Smartphone className="h-8 w-8" />
-                </div>
-                <div>
-                  <h4 className="text-base font-black text-slate-900">Staff Self-Punch Station</h4>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Enter employee Biometric ID or Employee Code to log an immediate punch timestamp.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Input
-                    placeholder="Enter Staff ID (e.g. 1001)"
-                    value={kioskPin}
-                    onChange={(e) => setKioskPin(e.target.value)}
-                    className="h-11 text-center font-mono font-black text-base bg-white"
-                  />
-                  <Button
-                    onClick={handleKioskPunch}
-                    disabled={!kioskPin.trim()}
-                    className="h-11 px-5 font-bold text-xs bg-pink-700 hover:bg-pink-800 text-white rounded-xl"
-                  >
-                    Punch In
-                  </Button>
-                </div>
-                {kioskStatus && (
-                  <p className="text-xs font-bold text-slate-700 bg-white p-2.5 rounded-xl border border-slate-200">
-                    {kioskStatus}
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
       <Dialog open={usbMatchDialogOpen} onOpenChange={setUsbMatchDialogOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
