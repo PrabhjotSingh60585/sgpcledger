@@ -104,6 +104,8 @@ import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spre
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 import { UnifiedBiometricSetupHub } from '@/components/salary/unified-biometric-setup-hub';
 import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings-panel';
+import ShiftsTab from './shifts-tab';
+import ApplyShiftsTab from './apply-shifts-tab';
 import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
 
 async function getBiometricAuthHeaders(
@@ -3667,6 +3669,12 @@ export default function AttendanceManagementTab() {
               <Cpu className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Biometric Devices & Setup
             </TabsTrigger>
             <TabsTrigger
+              value="shift-management"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-800 data-[state=active]:text-emerald-800"
+            >
+              <Clock className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Shift Management
+            </TabsTrigger>
+            <TabsTrigger
               value="unmapped-mapping"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-amber-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-amber-700 data-[state=active]:text-amber-700"
             >
@@ -3704,6 +3712,34 @@ export default function AttendanceManagementTab() {
             year={year}
             onPeriodChange={handleAttendancePeriodChange}
           />
+        </TabsContent>
+        <TabsContent value="shift-management" className="mt-0">
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 p-4">
+              <h2 className="flex items-center gap-2 text-base font-black text-slate-900">
+                <Clock className="h-5 w-5 text-emerald-700" /> Shift Management
+              </h2>
+              <p className="mt-1 text-xs font-medium text-slate-600">
+                Create and manage staff shifts, define working hours and assign shifts to employees for attendance tracking.
+              </p>
+            </div>
+            <Tabs defaultValue="manage-shifts" className="w-full space-y-4">
+              <TabsList className="flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2">
+                <TabsTrigger value="manage-shifts" className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
+                  <Clock className="h-4 w-4" /> Manage Shifts
+                </TabsTrigger>
+                <TabsTrigger value="assign-shifts" className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
+                  <UserCheck className="h-4 w-4" /> Assign Shifts
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="manage-shifts" className="mt-0">
+                <ShiftsTab />
+              </TabsContent>
+              <TabsContent value="assign-shifts" className="mt-0">
+                <ApplyShiftsTab />
+              </TabsContent>
+            </Tabs>
+          </div>
         </TabsContent>
         <TabsContent value="unmapped-mapping"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
