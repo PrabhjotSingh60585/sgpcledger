@@ -980,7 +980,6 @@ if __name__ == "__main__":
   };
 
   // -------------------------------------------------------------
-  // METHOD 6 ACTIONS: Emergency QR Kiosk Punch
   // -------------------------------------------------------------
   // Compute method status badges
   const onlineAdmsCount = devices.filter((d) => d.status === 'online').length;
