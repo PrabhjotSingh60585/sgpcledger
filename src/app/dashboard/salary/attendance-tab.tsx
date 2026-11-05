@@ -2105,6 +2105,11 @@ function BiometricUploadCard({
             attendanceMonth={month}
             attendanceYear={year}
             onAttendancePeriodChange={onPeriodChange}
+            onPunchesPulled={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
+              }
+            }}
           />
         </div>
 
