@@ -17,6 +17,22 @@ import {
 } from 'lucide-react';
 
 type ModuleLink = { title: string; description: string; href: string; icon: React.ElementType; tag?: string };
+type AdminTab = 'overview' | 'institution' | 'finance' | 'people' | 'operations' | 'governance' | 'approvals' | 'records';
+
+const ADMIN_TABS = new Set<string>([
+  'overview',
+  'institution',
+  'finance',
+  'people',
+  'operations',
+  'governance',
+  'approvals',
+  'records',
+]);
+
+function isAdminTab(value: string | null): value is AdminTab {
+  return value !== null && ADMIN_TABS.has(value);
+}
 
 const groups: { id: string; title: string; description: string; items: ModuleLink[] }[] = [
   {
@@ -98,22 +114,18 @@ export function AdminInstitutionalControlCentre() {
   const requests = data.approvalRequests || [];
   const pending = requests.filter((r: any) => String(r.status || '').toLowerCase() === 'pending');
   const activeBranchCount = branches.filter((b: any) => b.status !== 'inactive' && b.isActive !== false).length;
-  const [activeTab, setActiveTab] = React.useState('overview');
+  const [activeTab, setActiveTab] = React.useState<AdminTab>('overview');
   React.useEffect(() => {
     const requested = searchParams.get('tab');
-    if (requested === 'approvals') setActiveTab('approvals');
-    else if (requested === 'data-access') setActiveTab('records');
-    else if (requested === 'institution' || requested === 'finance' || requested === 'people' || requested === 'operations' || requested === 'governance') {
-      setActiveTab(requested);
-    } else {
-      // Unknown or stale query parameters must never leave a previous tab selected.
-      setActiveTab('overview');
-    }
+    const tab = requested === 'data-access' ? 'records' : requested;
+    setActiveTab(isAdminTab(tab) ? tab : 'overview');
   }, [searchParams]);
   const changeTab = (tab: string) => {
-    setActiveTab(tab);
-    const query = tab === 'approvals' ? 'approvals' : tab === 'records' ? 'data-access' : '';
-    router.replace(query ? `/dashboard?tab=${query}` : '/dashboard', { scroll: false });
+    if (!isAdminTab(tab)) return;
+    const selectedTab = tab;
+    setActiveTab(selectedTab);
+    const query = selectedTab === 'records' ? 'data-access' : selectedTab;
+    router.replace(selectedTab === 'overview' ? '/dashboard' : `/dashboard?tab=${query}`, { scroll: false });
   };
 
   return (
@@ -161,7 +173,7 @@ export function AdminInstitutionalControlCentre() {
             <Metric label="Awaiting review" value={pending.length} hint="Requests marked Pending" icon={Activity} />
           </div>
           <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-            <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Institutional workspaces</CardTitle><CardDescription>Choose a function to open its existing module.</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">{groups.map(group => <button key={group.id} onClick={() => setActiveTab(group.id)} className="flex items-center justify-between rounded-xl border p-4 text-left transition hover:border-primary/50 hover:bg-muted/50"><span><span className="block text-sm font-bold">{group.title}</span><span className="mt-1 block text-xs text-muted-foreground">{group.items.length} workspaces</span></span><ArrowUpRight className="h-4 w-4 text-muted-foreground" /></button>)}</CardContent></Card>
+            <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Institutional workspaces</CardTitle><CardDescription>Choose a function to open its existing module.</CardDescription></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">{groups.map(group => <button key={group.id} onClick={() => changeTab(group.id)} className="flex items-center justify-between rounded-xl border p-4 text-left transition hover:border-primary/50 hover:bg-muted/50"><span><span className="block text-sm font-bold">{group.title}</span><span className="mt-1 block text-xs text-muted-foreground">{group.items.length} workspaces</span></span><ArrowUpRight className="h-4 w-4 text-muted-foreground" /></button>)}</CardContent></Card>
             <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Control boundaries</CardTitle><CardDescription>Keep data ownership and institutional authority clear.</CardDescription></CardHeader><CardContent className="space-y-3 text-sm"><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Branch & Principal</p><p className="text-xs text-muted-foreground">Create, verify and submit branch-originated operational records.</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Auditor / Admin</p><p className="text-xs text-muted-foreground">Cross-branch inspection, financial scrutiny and first-stage approval.</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Secretary Education</p><p className="text-xs text-muted-foreground">Final sanction where the configured approval policy requires it.</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="font-bold">Developer</p><p className="text-xs text-muted-foreground">Technical governance only; no operational approval or accounting posting.</p></div></CardContent></Card>
           </div>
           <ModuleGrid items={groups.flatMap(g => g.items).slice(0, 8)} />

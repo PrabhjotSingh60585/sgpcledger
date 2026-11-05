@@ -370,7 +370,7 @@ export async function GET(req: Request) {
         fkServer: {
           baseUrl: sqlConfig.fkServer?.baseUrl || '',
           attendanceApiUrl: sqlConfig.fkServer?.attendanceApiUrl || '',
-          enabled: Boolean(sqlConfig.fkServer?.enabled),
+          enabled: false,
           configured: Boolean(sqlConfig.fkServer?.attendanceApiUrl),
         },
         apiKey: sqlConfig.apiKey ? `${sqlConfig.apiKey.substring(0, 4)}***` : 'None',
@@ -414,6 +414,12 @@ export async function POST(req: Request) {
     // ─── ACTION: SAVE REALTIME FK SERVER CONFIGURATION ─────────────
     if (action === 'save_fk_server_config') {
       const { baseUrl = '', attendanceApiUrl = '', enabled = false, branchId } = body;
+      if (enabled) {
+        return NextResponse.json({
+          success: false,
+          error: 'FK Server attendance cannot be enabled until the vendor-confirmed API route and response format are implemented and verified.',
+        }, { status: 409 });
+      }
       const normalizeHttpUrl = (value: string, label: string) => {
         if (!value) return '';
         let parsed: URL;
@@ -424,22 +430,19 @@ export async function POST(req: Request) {
       };
       const safeBaseUrl = normalizeHttpUrl(String(baseUrl).trim(), 'FK Server URL');
       const safeAttendanceApiUrl = normalizeHttpUrl(String(attendanceApiUrl).trim(), 'Attendance API URL');
-      if (enabled && !safeAttendanceApiUrl) {
-        return NextResponse.json({ success: false, error: 'Enter the Realtime FK Server attendance API URL before enabling this source.' }, { status: 400 });
-      }
       const adminDb = getAdminDb();
       if (!adminDb) return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
       const fkServer = {
         baseUrl: safeBaseUrl,
         attendanceApiUrl: safeAttendanceApiUrl,
-        enabled: Boolean(enabled),
+        enabled: false,
         updatedAt: new Date().toISOString(),
       };
       await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set({ branchId, fkServer }, { merge: true });
       await adminDb.collection('biometric_configs').doc(branchId).set({ branchId, fkServer }, { merge: true });
       return NextResponse.json({
         success: true,
-        message: 'Realtime FK Server settings saved for this branch.',
+        message: 'FK Server URLs saved only. No connection was tested or established.',
         data: { baseUrl: fkServer.baseUrl, attendanceApiUrl: fkServer.attendanceApiUrl, enabled: fkServer.enabled, configured: Boolean(fkServer.attendanceApiUrl) },
       });
     }

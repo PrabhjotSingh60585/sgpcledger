@@ -195,7 +195,6 @@ export function UnifiedBiometricSetupHub({
   // -------------------------------------------------------------
   const [fkServerBaseUrl, setFkServerBaseUrl] = useState('');
   const [fkServerAttendanceApiUrl, setFkServerAttendanceApiUrl] = useState('');
-  const [fkServerEnabled, setFkServerEnabled] = useState(false);
   const [fkServerConfigured, setFkServerConfigured] = useState(false);
   const [isSavingFkServer, setIsSavingFkServer] = useState(false);
 
@@ -266,7 +265,6 @@ export function UnifiedBiometricSetupHub({
         if (c.fkServer) {
           setFkServerBaseUrl(c.fkServer.baseUrl || '');
           setFkServerAttendanceApiUrl(c.fkServer.attendanceApiUrl || '');
-          setFkServerEnabled(Boolean(c.fkServer.enabled));
           setFkServerConfigured(Boolean(c.fkServer.configured));
         }
         if (c.machineIp) setLanIp(c.machineIp);
@@ -360,10 +358,6 @@ export function UnifiedBiometricSetupHub({
       toast({ variant: 'destructive', title: 'Branch Required', description: 'Select a branch before configuring the FK Server.' });
       return;
     }
-    if (fkServerEnabled && !fkServerAttendanceApiUrl.trim()) {
-      toast({ variant: 'destructive', title: 'Attendance API URL Required', description: 'Enter the exact attendance API endpoint supplied for your Realtime FK Server.' });
-      return;
-    }
     setIsSavingFkServer(true);
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
@@ -374,13 +368,13 @@ export function UnifiedBiometricSetupHub({
           branchId: activeBranchId,
           baseUrl: fkServerBaseUrl.trim(),
           attendanceApiUrl: fkServerAttendanceApiUrl.trim(),
-          enabled: fkServerEnabled,
+          enabled: false,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || 'Could not save FK Server settings.');
       setFkServerConfigured(Boolean(data.data?.configured));
-      toast({ title: 'Realtime FK Server Settings Saved', description: data.message || 'Branch configuration saved.' });
+      toast({ title: 'FK Server URLs Saved', description: data.message || 'URLs saved; no connection was tested or established.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Save Failed', description: error?.message || 'Could not save FK Server settings.' });
     } finally {
@@ -1126,8 +1120,8 @@ if __name__ == "__main__":
               <span className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
                 <Server className="h-4 w-4" />
               </span>
-              <Badge className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${fkServerConfigured ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/40'}`}>
-                {fkServerConfigured ? 'Configured' : 'Setup'}
+              <Badge className="text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border-amber-500/40">
+                {fkServerConfigured ? 'URLs Saved' : 'Setup'}
               </Badge>
             </div>
             <div className="text-[11px] font-black uppercase text-slate-300">6. Realtime FK Server</div>
@@ -1152,7 +1146,7 @@ if __name__ == "__main__":
                 Emergency Fallback
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-300">6. QR Kiosk Terminal</div>
+            <div className="text-[11px] font-black uppercase text-slate-300">7. QR Kiosk Terminal</div>
             <div className="text-[10px] text-slate-400 font-mono">Mobile / Tablet</div>
           </button>
         </div>
@@ -1889,9 +1883,9 @@ if __name__ == "__main__":
                 <span className="p-2.5 rounded-xl bg-violet-100 text-violet-800"><Server className="h-5 w-5" /></span>
                 <div>
                   <CardTitle className="text-lg font-black text-slate-900">Realtime Biometrics · FK Server</CardTitle>
-                  <CardDescription className="text-xs text-slate-600">Configure the separate Realtime ASP.NET / IIS FK Server as a branch attendance source.</CardDescription>
+                  <CardDescription className="text-xs text-slate-600">Save the separate Realtime ASP.NET / IIS FK Server URLs. Attendance connection is not active.</CardDescription>
                 </div>
-                <Badge className="ml-auto" variant={fkServerConfigured ? 'default' : 'outline'}>{fkServerConfigured ? 'Endpoint saved' : 'Not configured'}</Badge>
+                <Badge className="ml-auto" variant="outline">{fkServerConfigured ? 'URLs saved · not connected' : 'Not configured'}</Badge>
               </div>
             </CardHeader>
             <CardContent className="p-6 space-y-5">
@@ -1914,17 +1908,17 @@ if __name__ == "__main__":
               </div>
               <div className="flex items-center justify-between rounded-2xl border p-4 gap-4">
                 <div>
-                  <div className="text-sm font-bold text-slate-900">Enable FK Server as an attendance source</div>
-                  <p className="text-[11px] text-slate-500">Stores this branch's source preference. Enable only after the API endpoint is confirmed and deployed.</p>
+                  <div className="text-sm font-bold text-slate-900">Attendance connection unavailable</div>
+                  <p className="text-[11px] text-slate-500">The API route and response format are not verified, and this app does not fetch attendance from FK Server. URLs are saved for setup only; connection cannot be enabled.</p>
                 </div>
-                <Switch checked={fkServerEnabled} onCheckedChange={setFkServerEnabled} />
+                <Badge variant="outline">Not connected</Badge>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={handleSaveFkServerConfig} disabled={isSavingFkServer || !activeBranchId} className="h-10 rounded-xl font-bold">
                   {isSavingFkServer ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                  Save FK Server Settings
+                  Save URLs (not connected)
                 </Button>
-                <Button type="button" variant="outline" onClick={() => { setFkServerBaseUrl(''); setFkServerAttendanceApiUrl(''); setFkServerEnabled(false); }} className="h-10 rounded-xl">
+                <Button type="button" variant="outline" onClick={() => { setFkServerBaseUrl(''); setFkServerAttendanceApiUrl(''); }} className="h-10 rounded-xl">
                   Clear Form
                 </Button>
               </div>
@@ -1946,7 +1940,7 @@ if __name__ == "__main__":
                       <QrCode className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Method 6: Emergency QR Kiosk Fallback Terminal
+                      Method 7: Emergency QR Kiosk Fallback Terminal
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">

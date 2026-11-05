@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 
 // Import pure utility functions from compiled or local modules
 function buildAdmsHandshakeResponse(options) {
@@ -200,4 +202,29 @@ test('7. Command Acknowledgment parsing for non-zero Return (failure)', () => {
 
   assert.equal(params.get('ID'), 'cmd_test_02');
   assert.equal(parseInt(params.get('Return'), 10) === 0, false);
+});
+
+test('8. FK Server URLs remain unconnected until the vendor API contract is verified', () => {
+  const root = path.resolve(__dirname, '..');
+  const route = fs.readFileSync(path.join(root, 'src/app/api/biometric/sql-webhook/route.ts'), 'utf8');
+  const setup = fs.readFileSync(path.join(root, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
+  const guide = fs.readFileSync(path.join(root, 'docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md'), 'utf8');
+
+  assert.match(route, /if \(enabled\)[\s\S]*?status: 409/);
+  assert.match(route, /enabled: false/);
+  assert.match(route, /No connection was tested or established/);
+  assert.match(setup, /The exact attendance API route and response format must be confirmed/);
+  assert.match(setup, /Attendance connection unavailable/);
+  assert.match(setup, /URLs saved · not connected/);
+  for (const method of [
+    'ADMS Cloud Push',
+    'Direct LAN Socket',
+    'MySQL Database Connector',
+    'USB / Offline File Import',
+    'Biometric Server API',
+    'Realtime FK Server',
+    'QR Kiosk',
+  ]) {
+    assert.ok(guide.includes(method), `Beginner guide is missing ${method}`);
+  }
 });

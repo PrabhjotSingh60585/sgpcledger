@@ -30,6 +30,7 @@ const {
   formatSecurityKey,
   validateSecurityKeyMatch,
 } = loadTypeScriptModule('src/lib/purchase-security-key.ts');
+const { validateBillQrPayload } = loadTypeScriptModule('src/lib/bill-qr.ts');
 
 test('1. 8-Digit Security Key Engine: Generates valid collision-resistant 8-digit keys', () => {
   const keys = new Set();
@@ -192,4 +193,51 @@ test('7. End-to-End Serial Order Dossier Checklist & Threshold Routing', () => {
 
   assert.equal(routeSmall, 'Internal Auditor & Central Admin');
   assert.equal(routeLarge, 'Secretary Education (HO)');
+});
+
+test('8. Bill QR Prefill: verifies purchase order key and tax totals before returning bill fields', () => {
+  const billQr = {
+    schema: 'SGPC-BILL-V1',
+    p: 'po_2026_01',
+    k: '58492013',
+    v: ['vendor_1', 'Test Supplier', '03AAAAA0000A1Z5'],
+    b: ['INV-1001', '2026-11-05'],
+    i: [['item_1', 'Paper', 10, 100]],
+    x: [1000, 90, 90, 0, 0, 180],
+    d: [true, '194C', 2, 20],
+    t: [1180, 1160],
+    e: '',
+  };
+  const encoded = JSON.stringify(billQr);
+
+  const verified = validateBillQrPayload(encoded, 'po_2026_01', '58492013');
+  assert.equal(verified.bill.number, 'INV-1001');
+  assert.equal(verified.taxes.totalTax, 180);
+  assert.equal(verified.total.netPayable, 1160);
+  assert.equal(verified.items[0].quantity, 10);
+  assert.equal(validateBillQrPayload(encoded, 'other_po', '58492013'), null);
+  assert.equal(validateBillQrPayload(encoded, 'po_2026_01', '99990000'), null);
+  assert.equal(
+    validateBillQrPayload(JSON.stringify({ ...billQr, x: [1000, 90, 90, 0, 0, 200] }), 'po_2026_01', '58492013'),
+    null,
+  );
+  assert.equal(validateBillQrPayload(JSON.stringify({ ...billQr, t: [1200, 1180] }), 'po_2026_01', '58492013'), null);
+  assert.equal(validateBillQrPayload(JSON.stringify({ ...billQr, b: ['INV-1001', '2026-99-99'] }), 'po_2026_01', '58492013'), null);
+});
+
+test('9. Bill QR print is QR-only and responsive to the selected original paper size', () => {
+  const component = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/app/dashboard/bill-management/create-purchase-entry-dialog.tsx'),
+    'utf8',
+  );
+  const verifier = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/lib/verify-physical-bill-document.ts'),
+    'utf8',
+  );
+  assert.match(component, /@page\{size:auto;margin:0\}/);
+  assert.match(component, /width:clamp\(20mm,11vw,34mm\)/);
+  assert.match(component, /schema: 'SGPC-BILL-V1'/);
+  assert.match(component, /x: \[taxableValue, cgst, sgst, igst, cess, totalTax\]/);
+  assert.match(verifier, /jsQR\(/);
+  assert.match(verifier, /form\.append\('qrPayload', qrPayload\)/);
 });

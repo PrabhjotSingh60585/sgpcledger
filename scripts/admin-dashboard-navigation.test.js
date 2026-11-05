@@ -9,7 +9,7 @@ const component = fs.readFileSync(componentPath, 'utf8');
 const appRoot = path.join(root, 'src/app');
 
 function routeExists(href) {
-  const pathname = href.split('?')[0].replace(/\\/$/, '');
+  const pathname = href.split('?')[0].replace(/\/$/, '');
   if (!pathname.startsWith('/')) return false;
   if (pathname === '/') return fs.existsSync(path.join(appRoot, 'page.tsx'));
   const routeDir = path.join(appRoot, pathname.slice(1));
@@ -29,17 +29,30 @@ test('all dashboard tab groups are represented by both navigation and content pa
   const tabs = ['overview', 'institution', 'finance', 'people', 'operations', 'governance', 'approvals', 'records'];
   for (const tab of tabs) {
     assert.match(component, new RegExp(`TabsTrigger value=["']${tab}["']`), `Missing trigger: ${tab}`);
-    assert.match(component, new RegExp(`TabsContent value=["']${tab}["']`), `Missing panel: ${tab}`);
+    if (['overview', 'approvals', 'records'].includes(tab)) {
+      assert.match(component, new RegExp(`TabsContent value=["']${tab}["']`), `Missing panel: ${tab}`);
+    } else {
+      assert.match(component, new RegExp(`id: '${tab}'`), `Missing group: ${tab}`);
+    }
   }
+  assert.match(component, /groups\.map\(group => <TabsContent key=\{group\.id\} value=\{group\.id\}/);
 });
 
 test('approval and branch-record deep links map to their dedicated tabs', () => {
-  assert.match(component, /requested === 'approvals'[\\s\\S]*setActiveTab\\('approvals'\\)/);
-  assert.match(component, /requested === 'data-access'[\\s\\S]*setActiveTab\\('records'\\)/);
-  assert.match(component, /setActiveTab\\('overview'\\)/);
+  assert.match(component, /requested === 'data-access' \? 'records' : requested/);
+  assert.match(component, /selectedTab === 'records' \? 'data-access' : selectedTab/);
+  assert.match(component, /selectedTab === 'overview' \? '\/dashboard' : `\/dashboard\?tab=\$\{query\}`/);
+  assert.match(component, /setActiveTab\(isAdminTab\(tab\) \? tab : 'overview'\)/);
+});
+
+test('all Admin tabs remain selectable from both tab controls and overview shortcuts', () => {
+  assert.match(component, /const ADMIN_TABS = new Set<string>\(/);
+  assert.match(component, /function isAdminTab\(value: string \| null\): value is AdminTab/);
+  assert.match(component, /onValueChange=\{changeTab\}/);
+  assert.match(component, /onClick=\{\(\) => changeTab\(group\.id\)\}/);
 });
 
 test('institutional read desk remains separate from approval actions', () => {
-  assert.match(component, /<AdminInstitutionalReadDesk\\s*\\/>/);
-  assert.match(component, /<AdminMultiBranchApprovalsHub\\s*\\/>/);
+  assert.match(component, /<AdminInstitutionalReadDesk\s*\/>/);
+  assert.match(component, /<AdminMultiBranchApprovalsHub\s*\/>/);
 });

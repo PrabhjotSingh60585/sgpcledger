@@ -4,6 +4,7 @@ import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { hasPermission } from '@/lib/permission-presets';
 import { isValid8DigitKey } from '@/lib/purchase-security-key';
+import { validateBillQrPayload } from '@/lib/bill-qr';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,9 +31,6 @@ export async function POST(request: NextRequest) {
     if (contentLength > MAX_IMAGE_BYTES + 64 * 1024) {
       return NextResponse.json({ error: 'The scanned page must be smaller than 4 MB.' }, { status: 413 });
     }
-
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: 'Automatic document verification is unavailable. Upload is blocked until OCR is configured.' }, { status: 503 });
 
     const form = await request.formData();
     const file = form.get('image');
@@ -75,10 +73,29 @@ export async function POST(request: NextRequest) {
     if (typeof expectedKey !== 'string' || !isValid8DigitKey(expectedKey)) {
       return NextResponse.json({ error: 'This purchase order does not have a valid 8-digit audit key.' }, { status: 400 });
     }
+
     const bytes = Buffer.from(await file.arrayBuffer());
     if (!matchesImageSignature(file.type, bytes)) {
       return NextResponse.json({ error: 'The uploaded file content does not match its image type. Choose a valid JPG, PNG or WEBP scan.' }, { status: 415 });
     }
+
+    const qrPayload = form.get('qrPayload');
+    if (typeof qrPayload === 'string') {
+      const billData = validateBillQrPayload(qrPayload, purchaseOrderId, expectedKey);
+      if (!billData) {
+        return NextResponse.json({ error: 'The bill QR code is invalid or does not match this Purchase Order and security key.' }, { status: 422 });
+      }
+      return NextResponse.json({
+        matched: true,
+        extractedKey: expectedKey,
+        reason: null,
+        billData,
+      });
+    }
+
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) return NextResponse.json({ error: 'Automatic document verification is unavailable. Upload is blocked until OCR is configured.' }, { status: 503 });
+
     const dataUrl = `data:${file.type};base64,${bytes.toString('base64')}`;
     const openai = new OpenAI({ apiKey });
     const response = await openai.chat.completions.create({

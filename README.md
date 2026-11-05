@@ -91,6 +91,7 @@ npm run build
 ## 4. Key Documentation Links
 
 - [Branch Workflow & Integration Register](file:///c:/sgpcledger-main/docs/BRANCH_WORKFLOW_INTEGRATION_REGISTER.md): Exhaustive operational contracts and state transitions.
+- [Biometric Attendance Beginner Setup Guide](docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md): Step-by-step instructions for all seven attendance setup methods, including Realtime FK Server limitations.
 - [Security Keystore Rotation Guide](file:///c:/sgpcledger-main/docs/security-keystore-rotation.md): Android release key handling and secrets isolation.
 - [Auditor Control Centre Architecture](file:///c:/sgpcledger-main/docs/AUDITOR_CONTROL_CENTRE_IMPLEMENTATION.md): Central audit workflows and voucher controls.
 - [Secretary Education Oversight](file:///c:/sgpcledger-main/docs/SECRETARY_EDUCATION_OVERSIGHT_EXTENSION.md): High-value approval thresholds (>₹5,000) and sanctions.

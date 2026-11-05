@@ -29,12 +29,20 @@ import { useToast } from '@/hooks/use-toast';
 import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 import { useData } from '@/context/data-context';
 import type { PurchaseOrder } from '@/lib/types';
-import { Upload, Camera, ScanLine, Trash2, ShoppingCart, X, Sparkles, Loader2 } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Upload, Camera, ScanLine, Trash2, ShoppingCart, X, Sparkles, Loader2, Printer, QrCode } from 'lucide-react';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AddPartyDialog } from '@/components/parties/add-party-dialog';
 import { verifyPhysicalBillDocument } from '@/lib/verify-physical-bill-document';
+import type { BillQrPrefill } from '@/lib/bill-qr';
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+});
 
 const purchaseItemSchema = z.object({
   poItemId: z.string(),
@@ -81,6 +89,80 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
   const [isExtracting, setIsExtracting] = React.useState(false);
   const [isScanning, setIsScanning] = React.useState(false);
   const [isVerifyingKey, setIsVerifyingKey] = React.useState(false);
+  const [billDocumentVerified, setBillDocumentVerified] = React.useState(false);
+
+  const handlePrintBillQr = async () => {
+    if (!po.physicalVerificationKey || !/^\d{8}$/.test(po.physicalVerificationKey)) {
+      toast({ variant: 'destructive', title: 'Security key unavailable', description: 'This purchase order has no valid 8-digit security key. Contact the Internal Auditor.' });
+      return;
+    }
+
+    const values = form.getValues();
+    const vendor = vendors.find((item) => item.id === values.vendorId);
+    if (!values.billNumber.trim() || !vendor) {
+      toast({ variant: 'destructive', title: 'Bill details required', description: 'Select a vendor and enter the invoice number before printing its QR label.' });
+      return;
+    }
+    const billDate = new Date(`${values.purchaseDate}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(values.purchaseDate) || !Number.isFinite(billDate.getTime()) || billDate.toISOString().slice(0, 10) !== values.purchaseDate) {
+      toast({ variant: 'destructive', title: 'Bill date required', description: 'Enter a valid invoice date before printing its QR label.' });
+      return;
+    }
+
+    const items = (values.items || []).map((item) => ({
+      poItemId: item.poItemId,
+      name: item.name,
+      quantity: Number(item.quantity) || 0,
+      rate: Number(item.rate) || 0,
+      amount: (Number(item.quantity) || 0) * (Number(item.rate) || 0),
+    }));
+    const taxableValue = Number(values.taxableValue) || items.reduce((sum, item) => sum + item.amount, 0);
+    const cgst = Number(values.cgst) || 0;
+    const sgst = Number(values.sgst) || 0;
+    const igst = Number(values.igst) || 0;
+    const cess = Number(values.cess) || 0;
+    const totalTax = cgst + sgst + igst + cess;
+    const grossTotal = Number(values.totalBillAmount) || taxableValue + totalTax;
+    const tdsAmount = Number(values.tdsAmount) || 0;
+    const popup = window.open('', '_blank', 'width=420,height=520');
+
+    if (!popup) {
+      toast({ variant: 'destructive', title: 'Print window blocked', description: 'Allow pop-ups for this site and try printing the QR label again.' });
+      return;
+    }
+
+    try {
+      const payload = JSON.stringify({
+        schema: 'SGPC-BILL-V1',
+          p: po.id,
+          k: po.physicalVerificationKey,
+          v: [vendor.id, vendor.name, values.gstin || vendor.gstin || ''],
+          b: [values.billNumber.trim(), values.purchaseDate],
+          i: items.map((item) => [item.poItemId, item.name, item.quantity, item.rate]),
+          x: [taxableValue, cgst, sgst, igst, cess, totalTax],
+          d: [Boolean(values.tdsApplicable), values.tdsSection || '', Number(values.tdsRate) || 0, tdsAmount],
+          t: [grossTotal, Math.max(0, grossTotal - tdsAmount)],
+          e: values.taxExemptionReason || '',
+      });
+      const qrDataUrl = await QRCode.toDataURL(payload, {
+        errorCorrectionLevel: 'M',
+        margin: 2,
+        width: 360,
+        color: { dark: '#000000', light: '#ffffff' },
+      });
+      popup.document.write(`<!doctype html><html><head><title></title><style>
+        @page{size:auto;margin:0}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+        img{position:fixed;top:4mm;right:4mm;width:clamp(20mm,11vw,34mm);height:clamp(20mm,11vw,34mm);image-rendering:pixelated}
+        @media screen{html,body{width:210mm;height:297mm;background:#f1f5f9}img{outline:1px dashed #64748b}}
+      </style></head><body><img src="${qrDataUrl}" alt="Bill details QR code"><script>window.onload=()=>window.print()</script></body></html>`);
+      popup.document.close();
+      toast({ title: 'QR-only print ready', description: 'In printer settings, select the same paper size as the original bill, load the original bill, and print at 100% scale. Only the QR will be printed at the top-right.' });
+    } catch (error) {
+      popup.close();
+      console.error('[Bill QR] Label generation failed:', error);
+      toast({ variant: 'destructive', title: 'QR generation failed', description: 'Could not create the bill QR label. Please retry.' });
+    }
+  };
 
   const handleAIAutoFill = async () => {
     if (!billDocument?.dataUrl) return;
@@ -90,9 +172,23 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         vendorName?: string;
         billNumber?: string;
         purchaseDate?: string;
-        estimatedRates?: number[];
+        gstin?: string;
+        taxableValue?: number;
+        cgst?: number;
+        sgst?: number;
+        igst?: number;
+        cess?: number;
+        tdsApplicable?: boolean;
+        tdsSection?: string;
+        tdsRate?: number;
+        tdsAmount?: number;
+        totalBillAmount?: number;
+        taxExemptionReason?: string;
+        lineItems?: Array<{ name?: string; quantity?: number; rate?: number }>;
       }>(
-        "Analyze this invoice document and extract billing details. Return vendorName (string matching one of the provided vendors if possible), billNumber (string), purchaseDate (YYYY-MM-DD string), and estimatedRates (array of numbers corresponding to line items).",
+        `Available vendor names: ${vendors.map((vendor) => vendor.name).join(' | ') || 'none'}.
+Approved purchase-order line items in order: ${po.items.map((item) => `${item.name} (ordered quantity ${item.quantity})`).join('; ')}.
+Read this invoice and extract only clearly printed values. Return JSON with vendorName, billNumber, purchaseDate (YYYY-MM-DD), gstin, taxableValue (before tax), cgst, sgst, igst, cess, tdsApplicable, tdsSection, tdsRate, tdsAmount, totalBillAmount (gross invoice total before TDS), taxExemptionReason, and lineItems (name, quantity, rate, mapped to the approved items above in order). Use numbers, not currency-formatted strings. Return null for values that are absent or unclear. Do not invent or calculate values that are not visible.`,
         { mediaUrl: billDocument.dataUrl },
       );
 
@@ -100,8 +196,24 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         form.setValue('billNumber', parsed.billNumber);
       }
       if (parsed.purchaseDate) {
-        form.setValue('purchaseDate', parsed.purchaseDate);
+        const parsedDate = new Date(`${parsed.purchaseDate}T00:00:00Z`);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.purchaseDate) && Number.isFinite(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === parsed.purchaseDate) {
+          form.setValue('purchaseDate', parsed.purchaseDate);
+        }
       }
+      if (parsed.gstin) form.setValue('gstin', parsed.gstin.trim().toUpperCase());
+
+      const numericFields = ['taxableValue', 'cgst', 'sgst', 'igst', 'cess', 'tdsRate', 'tdsAmount', 'totalBillAmount'] as const;
+      for (const field of numericFields) {
+        const extractedValue = parsed[field];
+        const value = Number(extractedValue);
+        if (extractedValue !== null && extractedValue !== undefined && Number.isFinite(value) && value >= 0) {
+          form.setValue(field, value, { shouldDirty: true, shouldValidate: true });
+        }
+      }
+      if (typeof parsed.tdsApplicable === 'boolean') form.setValue('tdsApplicable', parsed.tdsApplicable);
+      if (parsed.tdsSection) form.setValue('tdsSection', parsed.tdsSection);
+      if (parsed.taxExemptionReason) form.setValue('taxExemptionReason', parsed.taxExemptionReason);
       
       if (parsed.vendorName) {
         const vendorName = parsed.vendorName.toLowerCase();
@@ -111,17 +223,37 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         }
       }
 
-      if (Array.isArray(parsed.estimatedRates)) {
+      if (Array.isArray(parsed.lineItems)) {
         const currentItems = form.getValues('items') || [];
-        const estimatedRates = parsed.estimatedRates;
-        const updatedItems = currentItems.map((item, idx) => ({
-          ...item,
-          rate: estimatedRates[idx] !== undefined ? estimatedRates[idx] : item.rate
-        }));
-        form.setValue('items', updatedItems);
+        const updatedItems = currentItems.map((item, idx) => {
+          const extracted = parsed.lineItems?.[idx];
+          if (!extracted) return item;
+          const quantity = Number(extracted.quantity);
+          const rate = Number(extracted.rate);
+          return {
+            ...item,
+            name: typeof extracted.name === 'string' && extracted.name.trim() ? extracted.name.trim() : item.name,
+            quantity: extracted.quantity != null && Number.isFinite(quantity) && quantity >= 0 ? quantity : item.quantity,
+            rate: extracted.rate != null && Number.isFinite(rate) && rate >= 0 ? rate : item.rate,
+          };
+        });
+        form.setValue('items', updatedItems, { shouldDirty: true });
+      }
+      const currentItems = form.getValues('items');
+      const itemsTotal = currentItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0), 0);
+      if (!(Number(form.getValues('taxableValue')) > 0) && itemsTotal > 0) {
+        form.setValue('taxableValue', itemsTotal, { shouldDirty: true });
+      }
+      const computedGross = Number(form.getValues('taxableValue') || itemsTotal) +
+        Number(form.getValues('cgst') || 0) +
+        Number(form.getValues('sgst') || 0) +
+        Number(form.getValues('igst') || 0) +
+        Number(form.getValues('cess') || 0);
+      if (!(Number(form.getValues('totalBillAmount')) > 0) && computedGross > 0) {
+        form.setValue('totalBillAmount', computedGross, { shouldDirty: true });
       }
 
-      toast({ title: "AI Auto-Fill Successful", description: "Invoice details populated from document." });
+      toast({ title: "AI Auto-Fill Complete", description: "Invoice, item rates, GST, TDS and totals were read where visible. Verify every value against the original bill before saving or printing." });
     } catch (err) {
       console.error(err);
       toast({ variant: "destructive", title: "Extraction Failed", description: "Could not read invoice content." });
@@ -161,6 +293,43 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
   });
 
   const billDocument = form.watch('billDocument');
+  const formItemsForSummary = form.watch('items') || [];
+  const itemTotalForSummary = formItemsForSummary.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0), 0);
+  const taxableValueForSummary = Number(form.watch('taxableValue')) || itemTotalForSummary;
+  const taxTotalForSummary = (Number(form.watch('cgst')) || 0) +
+    (Number(form.watch('sgst')) || 0) +
+    (Number(form.watch('igst')) || 0) +
+    (Number(form.watch('cess')) || 0);
+  const grossTotalForSummary = Number(form.watch('totalBillAmount')) || taxableValueForSummary + taxTotalForSummary;
+  const tdsForSummary = Number(form.watch('tdsAmount')) || 0;
+
+  const applyBillQrPrefill = (billData?: BillQrPrefill) => {
+    if (!billData) return false;
+    const matchedVendor = vendors.find((vendor) => vendor.id === billData.vendor.id) ||
+      vendors.find((vendor) => vendor.name.toLowerCase() === billData.vendor.name.toLowerCase());
+    if (matchedVendor) form.setValue('vendorId', matchedVendor.id, { shouldDirty: true });
+    form.setValue('billNumber', billData.bill.number, { shouldDirty: true });
+    form.setValue('purchaseDate', billData.bill.date, { shouldDirty: true });
+    if (billData.vendor.gstin) form.setValue('gstin', billData.vendor.gstin, { shouldDirty: true });
+    form.setValue('taxableValue', billData.taxes.taxableValue, { shouldDirty: true });
+    form.setValue('cgst', billData.taxes.cgst, { shouldDirty: true });
+    form.setValue('sgst', billData.taxes.sgst, { shouldDirty: true });
+    form.setValue('igst', billData.taxes.igst, { shouldDirty: true });
+    form.setValue('cess', billData.taxes.cess, { shouldDirty: true });
+    form.setValue('tdsApplicable', billData.tds.applicable, { shouldDirty: true });
+    form.setValue('tdsSection', billData.tds.section, { shouldDirty: true });
+    form.setValue('tdsRate', billData.tds.rate, { shouldDirty: true });
+    form.setValue('tdsAmount', billData.tds.amount, { shouldDirty: true });
+    form.setValue('totalBillAmount', billData.total.gross, { shouldDirty: true });
+    form.setValue('taxExemptionReason', billData.taxExemptionReason, { shouldDirty: true });
+    form.setValue('items', form.getValues('items').map((item) => {
+      const savedItem = billData.items.find((candidate) => candidate.poItemId === item.poItemId);
+      return savedItem
+        ? { ...item, name: savedItem.name, quantity: savedItem.quantity, rate: savedItem.rate }
+        : item;
+    }), { shouldDirty: true });
+    return true;
+  };
 
   // Auto-fill vendor GSTIN when vendor changes
   const watchedVendorId = form.watch('vendorId');
@@ -181,6 +350,30 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     setShowCamera(false);
   }, []);
 
+  const loadAndVerifyBillDocument = async (dataUrl: string, fileType: string, fileName: string) => {
+    form.setValue('billDocument', { dataUrl, fileType, fileName }, { shouldValidate: true, shouldDirty: true });
+    setBillDocumentVerified(false);
+    try {
+      const token = await currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again before verifying this bill.');
+      const verification = await verifyPhysicalBillDocument(dataUrl, po.id, token);
+      const qrPrefilled = applyBillQrPrefill(verification.billData);
+      setBillDocumentVerified(true);
+      toast({
+        title: qrPrefilled ? 'Bill QR verified and details filled' : 'Security key matched',
+        description: qrPrefilled
+          ? 'Invoice, item, tax, TDS and total fields were populated from the bill QR. Compare them with the original before saving.'
+          : 'The bill page matches this Purchase Order and is ready to submit.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Bill loaded; security key not verified',
+        description: `${error?.message || 'The QR/security key could not be verified.'} You may use AI Auto-Fill, but attach this PO’s QR to the original bill and upload or scan it again before submitting.`,
+      });
+    }
+  };
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -195,12 +388,10 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         reader.onerror = () => reject(new Error('Could not read the selected file.'));
         reader.readAsDataURL(file);
       });
-      const token = await currentUser.getIdToken();
-      await verifyPhysicalBillDocument(dataUrl, po.id, token);
-      form.setValue('billDocument', { dataUrl, fileType: file.type, fileName: file.name }, { shouldValidate: true, shouldDirty: true });
-      toast({ title: 'Security key matched', description: 'The uploaded bill page matches this Purchase Order and is ready to submit.' });
+      await loadAndVerifyBillDocument(dataUrl, file.type, file.name);
     } catch (error: any) {
       form.setValue('billDocument', undefined);
+      setBillDocumentVerified(false);
       toast({ variant: 'destructive', title: 'Bill upload rejected', description: error?.message || 'The security key could not be verified.' });
     } finally {
       setIsVerifyingKey(false);
@@ -218,15 +409,11 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     try {
       const result = await scanDocument();
       if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
-      const token = await currentUser?.getIdToken();
-      if (!token) throw new Error('Please sign in again before scanning a bill.');
-      await verifyPhysicalBillDocument(result.dataUrl, po.id, token);
-      form.setValue('billDocument', {
-        dataUrl: result.dataUrl,
-        fileType: result.fileType || 'image/jpeg',
-        fileName: result.fileName || `scanned-bill-${Date.now()}.jpg`,
-      }, { shouldValidate: true, shouldDirty: true });
-      toast({ title: 'Security key matched', description: 'Scanned bill accepted for this Purchase Order.' });
+      await loadAndVerifyBillDocument(
+        result.dataUrl,
+        result.fileType || 'image/jpeg',
+        result.fileName || `scanned-bill-${Date.now()}.jpg`,
+      );
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Scan Failed', description: error?.message || 'Could not scan from the connected printer/scanner.' });
     } finally {
@@ -257,11 +444,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
       canvas.height = videoRef.current.videoHeight;
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
-      const token = await currentUser?.getIdToken();
-      if (!token) throw new Error('Please sign in again before scanning a bill.');
-      await verifyPhysicalBillDocument(dataUrl, po.id, token);
-      form.setValue('billDocument', { dataUrl, fileType: 'image/jpeg', fileName: `bill-capture-${Date.now()}.jpg` });
-      toast({ title: 'Security key matched', description: 'Camera capture accepted for this Purchase Order.' });
+      await loadAndVerifyBillDocument(dataUrl, 'image/jpeg', `bill-capture-${Date.now()}.jpg`);
       stopCamera();
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Bill capture rejected', description: error?.message || 'The security key could not be verified.' });
@@ -275,6 +458,10 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         if (!data.billDocument) {
             toast({ variant: 'destructive', title: 'Missing Bill', description: 'Please upload or capture the vendor bill.'});
             return;
+        }
+        if (!billDocumentVerified) {
+          toast({ variant: 'destructive', title: 'Bill security key required', description: 'Attach the printed PO QR or write its 8-digit key on the original bill, then upload or scan the bill again.' });
+          return;
         }
         if (!currentUser) throw new Error('Please sign in again before submitting the purchase entry.');
         const token = await currentUser.getIdToken();
@@ -327,6 +514,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
 
         toast({ title: 'Success', description: `Purchase entry with Tax & TDS details recorded.` });
         setOpen(false);
+        setBillDocumentVerified(false);
         form.reset();
     } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error', description: e.message });
@@ -354,10 +542,15 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-2">
                 <div className="flex items-center justify-between gap-3">
                     <Label className="text-[10px] font-black uppercase tracking-widest text-primary">Permanent physical audit key</Label>
-                    <Badge variant="outline">8-digit key</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">8-digit key</Badge>
+                      <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg bg-white" onClick={handlePrintBillQr} title="Print only the bill QR at the top-right of the paper size selected in your printer settings">
+                        <QrCode className="mr-1.5 h-3.5 w-3.5" /><Printer className="mr-1.5 h-3.5 w-3.5" /> Print QR on bill
+                      </Button>
+                    </div>
                 </div>
                 <p className="font-mono text-2xl font-black tracking-[0.25em]">{po.physicalVerificationKey || 'Not available for this legacy request'}</p>
-                <p className="text-xs text-muted-foreground">Before scanning or uploading the final vendor bill, write this exact key clearly on every page of the original bill and each supporting paper. Keep the key unchanged for post-payment Internal Auditor verification.</p>
+                <p className="text-xs text-muted-foreground">Complete or AI-fill the invoice details and verify them against the original. Print outputs only a responsive QR at the top-right; choose the original bill’s paper size and feed that bill into the printer. Scanning the QR verifies the PO key and can refill these fields.</p>
             </div>
 
             <div className='space-y-2 border rounded-3xl p-6 bg-muted/20 relative group'>
@@ -384,8 +577,15 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                 {billDocument && (
                     <div className="relative group w-32 h-32 mt-4 rounded-2xl overflow-hidden border-2 border-primary/5 shadow-sm">
                         <Image src={billDocument.dataUrl} alt="Bill preview" fill className="object-cover" />
-                        <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100" onClick={() => form.setValue('billDocument', undefined)}><Trash2 className="h-4 w-4" /></Button>
+                        <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100" onClick={() => { form.setValue('billDocument', undefined); setBillDocumentVerified(false); }}><Trash2 className="h-4 w-4" /></Button>
                     </div>
+                )}
+                {billDocument && (
+                  <p className={`mt-2 text-xs font-semibold ${billDocumentVerified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                    {billDocumentVerified
+                      ? 'PO security key verified.'
+                      : 'Not verified yet. AI Auto-Fill is available; after printing the QR onto the original bill, upload or scan it again before submitting.'}
+                  </p>
                 )}
             </div>
 
@@ -554,6 +754,12 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                       )}
                     />
                 </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-slate-100 p-3 text-xs">
+                  <p>Taxable value <strong className="block font-mono">{currencyFormatter.format(taxableValueForSummary)}</strong></p>
+                  <p>Total tax <strong className="block font-mono">{currencyFormatter.format(taxTotalForSummary)}</strong></p>
+                  <p>Gross total <strong className="block font-mono">{currencyFormatter.format(grossTotalForSummary)}</strong></p>
+                  <p>Net payable <strong className="block font-mono">{currencyFormatter.format(Math.max(0, grossTotalForSummary - tdsForSummary))}</strong></p>
+                </div>
             </div>
 
             <FormField
@@ -598,7 +804,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
 
             <DialogFooter className="gap-3 pt-4 border-t">
               <Button type="button" variant="ghost" className="rounded-2xl font-bold px-8 h-12" onClick={() => setOpen(false)}>Discard</Button>
-              <Button type="submit" className="rounded-2xl font-black px-12 h-12 shadow-xl bg-primary text-white active:scale-95 transition-all">Submit Entry</Button>
+              <Button type="submit" disabled={!billDocumentVerified || isVerifyingKey} className="rounded-2xl font-black px-12 h-12 shadow-xl bg-primary text-white active:scale-95 transition-all">Submit Entry</Button>
             </DialogFooter>
           </form>
         </Form>
