@@ -212,6 +212,8 @@ function BiometricUploadCard({
   const currentBranchId = branchRootId;
   const { toast } = useToast();
 
+  const [holidaySearch, setHolidaySearch] = React.useState('');
+  const [holidayCategoryFilter, setHolidayCategoryFilter] = React.useState('all');
   const [file, setFile] = React.useState<File | null>(null);
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [isSyncing, setIsSyncing] = React.useState(false);
@@ -1899,6 +1901,27 @@ function BiometricUploadCard({
                   </Button>
                 </div>
   
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_190px_auto] gap-2 mb-3">
+                  <Input value={holidaySearch} onChange={(e) => setHolidaySearch(e.target.value)} placeholder="Search holiday name or details..." className="h-9 text-xs" />
+                  <Select value={holidayCategoryFilter} onValueChange={setHolidayCategoryFilter}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="All categories" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All categories</SelectItem>
+                      <SelectItem value="punjab_govt">Punjab Government</SelectItem>
+                      <SelectItem value="sgpc">SGPC / Gurpurab</SelectItem>
+                      <SelectItem value="national">National</SelectItem>
+                      <SelectItem value="institutional">Institutional</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" size="sm" className="h-9 text-xs" onClick={() => {
+                    const rows = (holidays?.holidayItems || []).filter(h => new Date(h.date + 'T00:00:00').getFullYear() === calendarMonth.getFullYear()).map(h => ({ Date: h.date, Holiday: h.name, Category: h.category || 'institutional', Description: h.description || '' }));
+                    const ws = XLSX.utils.json_to_sheet(rows);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, 'Institutional Holidays');
+                    XLSX.writeFile(wb, `Institutional_Holidays_${calendarMonth.getFullYear()}.xlsx`);
+                    toast({ title: 'Holiday calendar exported', description: `${rows.length} holidays exported for ${calendarMonth.getFullYear()}.` });
+                  }}><Download className="h-3.5 w-3.5 mr-1.5" /> Export Year</Button>
+                </div>
                 <div className="flex-1 overflow-y-auto max-h-[250px] space-y-2">
                   {currentMonthHolidayItems.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-44 text-center text-muted-foreground p-4">
@@ -1909,7 +1932,7 @@ function BiometricUploadCard({
                       </p>
                     </div>
                   ) : (
-                    currentMonthHolidayItems.map(h => {
+                    currentMonthHolidayItems.filter(h => (holidayCategoryFilter === 'all' || (h.category || 'institutional') === holidayCategoryFilter) && `${h.name} ${h.description || ''}`.toLowerCase().includes(holidaySearch.toLowerCase())).map(h => {
                       const d = new Date(h.date + 'T00:00:00');
                       return (
                         <div key={h.id || h.date} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border hover:bg-slate-100/80 transition-colors">
@@ -1957,37 +1980,40 @@ function BiometricUploadCard({
           </Tabs>
         </div>
 
-          {/* Auxiliary Actions */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Button
-              type="button"
-              className="h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-slate-900 hover:bg-slate-800 text-white shadow-md gap-2"
-              onClick={() => setSpreadsheetDialogOpen(true)}
-            >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
-              Open In-App Spreadsheet
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-slate-300 text-slate-700 hover:bg-slate-100 gap-1.5 shadow-xs"
-              onClick={handleDownloadAttendanceTemplate}
-            >
-              <Download className="h-3.5 w-3.5 text-indigo-600" />
-              Download Template (.xlsx)
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-1.5 shadow-xs"
-              onClick={() => setBiometricApiOpen(true)}
-            >
-              <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
-              SQL & Machine Settings
-            </Button>
-          </div>
+          {view !== 'holidays' && view !== 'rules' && (
+            {/* Auxiliary Actions */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Button
+                type="button"
+                className="h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-slate-900 hover:bg-slate-800 text-white shadow-md gap-2"
+                onClick={() => setSpreadsheetDialogOpen(true)}
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+                Open In-App Spreadsheet
+              </Button>
+  
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-slate-300 text-slate-700 hover:bg-slate-100 gap-1.5 shadow-xs"
+                onClick={handleDownloadAttendanceTemplate}
+              >
+                <Download className="h-3.5 w-3.5 text-indigo-600" />
+                Download Template (.xlsx)
+              </Button>
+  
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-1.5 shadow-xs"
+                onClick={() => setBiometricApiOpen(true)}
+              >
+                <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
+                SQL & Machine Settings
+              </Button>
+            </div>
+  
+          )}
       </CardContent>
 
       {/* Biometric Webhook & Hardware Configuration Dialog */}
