@@ -185,10 +185,12 @@ function BiometricUploadCard({
   month,
   year,
   onPeriodChange,
+  view = 'all',
 }: {
   month: number;
   year: number;
   onPeriodChange: (month: number, year: number) => void;
+  view?: 'all' | 'devices' | 'holidays' | 'rules';
 }) {
   const {
     saveBiometricData,
@@ -1754,8 +1756,8 @@ function BiometricUploadCard({
       <CardContent className="p-6 md:p-12 space-y-8">
         {/* Unified biometric devices and configuration replaces the legacy upload/live-pull cards. */}
         <div className="pt-2 w-full">
-          <Tabs defaultValue="devices" className="w-full space-y-4">
-            <TabsList className="inline-flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2">
+          <Tabs defaultValue={view === "all" ? "devices" : view} className="w-full space-y-4">
+            <TabsList className={cn("inline-flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2", view !== "all" && "hidden")}>
               <TabsTrigger
                 value="devices"
                 className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm"
@@ -3484,6 +3486,12 @@ export default function AttendanceManagementTab() {
             <TabsTrigger value="biometric-upload" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
               <Cpu className="h-4 w-4 text-emerald-600" /> Biometric Devices & Setup
             </TabsTrigger>
+            <TabsTrigger value="institutional-holidays" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
+              <CalendarDays className="h-4 w-4 text-purple-600" /> Institutional Holidays
+            </TabsTrigger>
+            <TabsTrigger value="attendance-rules" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
+              <SettingsIcon className="h-4 w-4 text-emerald-600" /> Attendance Rules & Settings
+            </TabsTrigger>
             <TabsTrigger value="shift-management" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
               <Clock className="h-4 w-4 text-emerald-600" /> Shift Management
             </TabsTrigger>
@@ -3507,11 +3515,13 @@ export default function AttendanceManagementTab() {
           </TabsList>
         </div>
         <TabsContent value="biometric-upload" className="m-0 focus-visible:ring-0">
-          <BiometricUploadCard
-            month={month}
-            year={year}
-            onPeriodChange={handleAttendancePeriodChange}
-          />
+          <BiometricUploadCard view="devices" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} />
+        </TabsContent>
+        <TabsContent value="institutional-holidays" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-bottom-2 duration-300">
+          <BiometricUploadCard view="holidays" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} />
+        </TabsContent>
+        <TabsContent value="attendance-rules" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-bottom-2 duration-300">
+          <BiometricUploadCard view="rules" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} />
         </TabsContent>
         <TabsContent value="shift-management" className="mt-0">
           <div className="space-y-5">
