@@ -2144,7 +2144,6 @@ function BiometricUploadCard({
               SQL & Machine Settings
             </Button>
           </div>
-        </div>
       </CardContent>
 
       {/* Biometric Webhook & Hardware Configuration Dialog */}
