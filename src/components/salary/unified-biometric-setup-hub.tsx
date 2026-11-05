@@ -57,7 +57,7 @@ import {
   EyeOff,
   Plus,
 } from 'lucide-react';
-import type { BiometricDevice, Employee } from '@/lib/types';
+import type { BiometricDevice, BiometricRecord, Employee } from '@/lib/types';
 import {
   getBiometricDevicesAction,
   saveBiometricDeviceAction,
@@ -71,7 +71,22 @@ import {
   generateBiometricApiKeyAction,
   recordQrAttendanceAction,
 } from '@/app/actions';
-import { parseUniversalAttendanceFile } from '@/lib/attendance-parser';
+import {
+  isNameMatch,
+  matchEmployee,
+  normalizeName,
+  parseUniversalAttendanceFile,
+} from '@/lib/attendance-parser';
+
+interface UsbBiometricMatch {
+  biometricId: string;
+  staffName: string;
+  punchDays: number;
+  employeeId: string;
+}
+
+const SKIP_BIOMETRIC_ID = '__skip__';
+const UNASSIGNED_BIOMETRIC_ID = '__unassigned__';
 
 interface UnifiedBiometricSetupHubProps {
   currentBranchId?: string;
@@ -91,7 +106,9 @@ export function UnifiedBiometricSetupHub({
     currentUserRole,
     branches = [],
     employees = [],
+    biometricData,
     saveBiometricData,
+    updateEmployee,
   } = useData();
 
   const [selectedBranchId, setSelectedBranchId] = useState('');
@@ -179,6 +196,10 @@ export function UnifiedBiometricSetupHub({
   const [usbFile, setUsbFile] = useState<File | null>(null);
   const [isParsingUsb, setIsParsingUsb] = useState<boolean>(false);
   const [usbSummary, setUsbSummary] = useState<string | null>(null);
+  const [usbMatchDialogOpen, setUsbMatchDialogOpen] = useState(false);
+  const [usbMatches, setUsbMatches] = useState<UsbBiometricMatch[]>([]);
+  const [pendingUsbRecords, setPendingUsbRecords] = useState<BiometricRecord[]>([]);
+  const [isSavingUsb, setIsSavingUsb] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // -------------------------------------------------------------
@@ -721,6 +742,7 @@ if __name__ == "__main__":
   const handleUsbFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.currentTarget.value = '';
     setUsbFile(file);
     setIsParsingUsb(true);
     setUsbSummary(null);
@@ -738,6 +760,52 @@ if __name__ == "__main__":
           throw new Error('No punch rows were recognized. This file may use an unsupported Realtime export layout, or it may contain no valid employee IDs, dates, and times.');
         }
         if (!activeBranchId) throw new Error('Select the branch that owns this attendance log before importing it.');
+        if (result.fileType === 'machine_log') {
+          const recordsByBiometricId = new Map<string, BiometricRecord[]>();
+          for (const record of result.records) {
+            const biometricId = String(record.sourceBiometricId || record.employeeId).trim();
+            if (!biometricId) continue;
+            const idRecords = recordsByBiometricId.get(biometricId) || [];
+            idRecords.push(record);
+            recordsByBiometricId.set(biometricId, idRecords);
+          }
+
+          const matchSuggestions = (name: string): Employee[] => {
+            const normalizedName = normalizeName(name);
+            if (!normalizedName || /^staffid/.test(normalizedName)) return [];
+            return employees.filter((employee) => {
+              const savedNames = (biometricData?.data || [])
+                .filter((record) => record.employeeId === employee.id)
+                .map((record) => record.name);
+              return [employee.name, ...savedNames].some((candidateName) =>
+                normalizeName(candidateName) === normalizedName || isNameMatch(name, candidateName)
+              );
+            });
+          };
+
+          const matches: UsbBiometricMatch[] = Array.from(recordsByBiometricId, ([biometricId, idRecords]) => {
+            const names = Array.from(new Set(idRecords
+              .map((record) => record.name.trim())
+              .filter((name) => name && !/^staff id\s/i.test(name))));
+            const directMatch = matchEmployee(biometricId, undefined, employees);
+            const suggestedIds = new Set(names.flatMap((name) => matchSuggestions(name).map((employee) => employee.id)));
+            const suggestedEmployee = directMatch ||
+              (suggestedIds.size === 1 ? employees.find((employee) => employee.id === Array.from(suggestedIds)[0]) : undefined);
+
+            return {
+              biometricId,
+              staffName: names.join(', ') || 'Name not included in log',
+              punchDays: idRecords.length,
+              employeeId: suggestedEmployee?.id || '',
+            };
+          });
+
+          setPendingUsbRecords(result.records);
+          setUsbMatches(matches);
+          setUsbMatchDialogOpen(true);
+          return;
+        }
+
         const matchedRecords = result.records.filter(record =>
           employees.some(employee => employee.id === record.employeeId)
         );
@@ -766,6 +834,82 @@ if __name__ == "__main__":
       });
     } finally {
       setIsParsingUsb(false);
+    }
+  };
+
+  const handleSaveUsbMappings = async () => {
+    if (!activeBranchId) {
+      toast({ variant: 'destructive', title: 'Branch Required', description: 'Select the branch that owns this attendance log.' });
+      return;
+    }
+
+    const selectedMatches = usbMatches.filter((match) => match.employeeId && match.employeeId !== SKIP_BIOMETRIC_ID);
+    if (selectedMatches.length === 0) {
+      toast({ variant: 'destructive', title: 'No Staff Matched', description: 'Match at least one device ID to a staff profile or choose Cancel.' });
+      return;
+    }
+
+    const duplicateEmployee = selectedMatches.find((match, index) =>
+      selectedMatches.findIndex((candidate) => candidate.employeeId === match.employeeId) !== index
+    );
+    if (duplicateEmployee) {
+      toast({ variant: 'destructive', title: 'Duplicate Staff Selection', description: 'Each device ID must be assigned to a different staff profile.' });
+      return;
+    }
+
+    setIsSavingUsb(true);
+    try {
+      const selectedByBiometricId = new Map(selectedMatches.map((match) => [match.biometricId, match.employeeId]));
+      const recordsToSave = pendingUsbRecords.flatMap((record) => {
+        const biometricId = String(record.sourceBiometricId || record.employeeId).trim();
+        const employeeId = selectedByBiometricId.get(biometricId);
+        const employee = employees.find((candidate) => candidate.id === employeeId);
+        if (!employee) return [];
+        const { sourceBiometricId: _sourceBiometricId, ...savedRecord } = record;
+        return [{ ...savedRecord, employeeId: employee.id, name: employee.name }];
+      });
+
+      if (recordsToSave.length === 0) throw new Error('No attendance records were assigned to staff profiles.');
+
+      for (const match of selectedMatches) {
+        const employee = employees.find((candidate) => candidate.id === match.employeeId);
+        if (!employee) throw new Error('A selected staff profile is no longer available. Review the mappings and try again.');
+        const biometricIdConflict = employees.find((candidate) =>
+          candidate.id !== employee.id &&
+          String(candidate.biometricId || '').trim() === match.biometricId
+        );
+        if (biometricIdConflict) {
+          throw new Error(`Device ID ${match.biometricId} is already assigned to ${biometricIdConflict.name}. Resolve that staff mapping first.`);
+        }
+      }
+
+      await Promise.all(selectedMatches.flatMap((match) => {
+        const employee = employees.find((candidate) => candidate.id === match.employeeId);
+        return employee && String(employee.biometricId || '').trim() !== match.biometricId
+          ? [updateEmployee(employee.id, { biometricId: match.biometricId })]
+          : [];
+      }));
+      await saveBiometricData(recordsToSave, activeBranchId);
+      await onPunchesPulled?.(recordsToSave, []);
+
+      const savedEmployees = new Set(recordsToSave.map((record) => record.employeeId)).size;
+      const skippedCount = pendingUsbRecords.length - recordsToSave.length;
+      setUsbSummary(
+        `Synced ${recordsToSave.length} punch-days for ${savedEmployees} matched employees.${skippedCount ? ` ${skippedCount} unmatched punch-days were skipped.` : ''}`
+      );
+      setUsbMatchDialogOpen(false);
+      toast({
+        title: 'Attendance Log Synced',
+        description: `${recordsToSave.length} punch-days were saved for ${savedEmployees} employees.${skippedCount ? ` ${skippedCount} unmatched punch-days were skipped.` : ''}`,
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Attendance Mapping Failed',
+        description: error instanceof Error ? error.message : 'Could not save biometric ID mappings and attendance.',
+      });
+    } finally {
+      setIsSavingUsb(false);
     }
   };
 
@@ -1736,7 +1880,7 @@ if __name__ == "__main__":
                     Supports ZKTeco <code className="text-emerald-700 font-mono font-bold">attlog.dat</code>, Realtime <code className="text-emerald-700 font-mono font-bold">.txt/.log</code>, Excel <code className="text-emerald-700 font-mono font-bold">.xlsx</code>, CSV, or TSV
                   </p>
                   <p className="mt-2 text-[11px] font-medium text-slate-600">
-                    Internet is required to save to the Attendance Matrix. Only punches matched to this branch’s employee Biometric IDs are synced; unmatched rows are skipped.
+                    Internet is required to save to the Attendance Matrix. After parsing, review suggested staff matches for each device ID before syncing.
                   </p>
                 </div>
               </div>
@@ -1995,6 +2139,68 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
       </Tabs>
+      <Dialog open={usbMatchDialogOpen} onOpenChange={setUsbMatchDialogOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Match Log IDs to Staff</DialogTitle>
+            <DialogDescription>
+              Review the suggested staff matches before attendance is saved. Suggestions use names in staff profiles and existing biometric attendance records. Confirming also updates each selected staff member’s Biometric ID to the device ID.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {usbMatches.map((match) => {
+              const selectedEmployee = employees.find((employee) => employee.id === match.employeeId);
+              return (
+                <div key={match.biometricId} className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">
+                      Device ID <span className="font-mono">{match.biometricId}</span>
+                    </p>
+                    <p className="truncate text-xs text-slate-600">Log name: {match.staffName}</p>
+                    <p className="text-[11px] text-slate-500">{match.punchDays} punch-days</p>
+                    {selectedEmployee?.biometricId && String(selectedEmployee.biometricId).trim() !== match.biometricId && (
+                      <p className="mt-1 text-[11px] font-medium text-amber-700">
+                        Current staff Biometric ID {selectedEmployee.biometricId} will be replaced with {match.biometricId}.
+                      </p>
+                    )}
+                  </div>
+                  <Select
+                    value={match.employeeId || UNASSIGNED_BIOMETRIC_ID}
+                    onValueChange={(employeeId) => setUsbMatches((current) => current.map((item) =>
+                      item.biometricId === match.biometricId
+                        ? { ...item, employeeId: employeeId === UNASSIGNED_BIOMETRIC_ID ? '' : employeeId }
+                        : item
+                    ))}
+                  >
+                    <SelectTrigger aria-label={`Match device ID ${match.biometricId} to staff`}>
+                      <SelectValue placeholder="Select staff member" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={UNASSIGNED_BIOMETRIC_ID}>Select staff member</SelectItem>
+                      <SelectItem value={SKIP_BIOMETRIC_ID}>Skip this device ID</SelectItem>
+                      {employees.map((employee) => (
+                        <SelectItem key={employee.id} value={employee.id}>
+                          {employee.name} {employee.biometricId ? `• Current Bio ID: ${employee.biometricId}` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              );
+            })}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setUsbMatchDialogOpen(false)} disabled={isSavingUsb}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveUsbMappings} disabled={isSavingUsb || usbMatches.length === 0}>
+              {isSavingUsb ? 'Saving mappings and attendance…' : 'Confirm Matches & Sync'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

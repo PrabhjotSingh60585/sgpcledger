@@ -260,6 +260,7 @@ export function parseDateString(rawDate: string): string | null {
  */
 export function parseRawMachineLines(text: string, targetMonth: number, targetYear: number, includeAllDates = false): {
   employeeId: string;
+  staffName?: string;
   dateTimeStr: string;
   date: string;
   time: string;
@@ -268,6 +269,7 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
   const lines = text.split(/\r?\n/);
   const punches: {
     employeeId: string;
+    staffName?: string;
     dateTimeStr: string;
     date: string;
     time: string;
@@ -299,6 +301,7 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
 
     // Look for date in remaining tokens
     let foundDate: string | null = null;
+    let dateTokenIndex = -1;
     let foundTime = '00:00:00';
     let punchType = '';
 
@@ -310,6 +313,7 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
       if (dateTimeMatch) {
         foundDate = parseDateString(dateTimeMatch[1]);
         foundTime = dateTimeMatch[2];
+        dateTokenIndex = i;
         break;
       }
 
@@ -317,6 +321,7 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
       const maybeDate = parseDateString(token);
       if (maybeDate) {
         foundDate = maybeDate;
+        dateTokenIndex = i;
         // Next token might be time
         if (i + 1 < tokens.length) {
           const nextToken = tokens[i + 1];
@@ -334,8 +339,12 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
       const m = parseInt(parts[1], 10);
 
       if (includeAllDates || (y === targetYear && m === targetMonth)) {
+        const staffName = dateTokenIndex > 1
+          ? tokens.slice(1, dateTokenIndex).join(' ').replace(/['"]/g, '').trim()
+          : undefined;
         punches.push({
           employeeId: empId,
+          ...(staffName ? { staffName } : {}),
           dateTimeStr: `${foundDate} ${foundTime}`,
           date: foundDate,
           time: foundTime,
@@ -352,17 +361,18 @@ export function parseRawMachineLines(text: string, targetMonth: number, targetYe
  * Aggregates raw punch logs into daily BiometricRecords (earliest inTime, latest outTime, duration).
  */
 export function aggregatePunchesIntoRecords(
-  punches: { employeeId: string; date: string; time: string }[],
+  punches: { employeeId: string; staffName?: string; date: string; time: string }[],
   employees: Employee[],
   options: AttendanceParseOptions
 ): BiometricRecord[] {
-  const grouped: Record<string, { employeeId: string; date: string; times: string[] }> = {};
+  const grouped: Record<string, { employeeId: string; staffName?: string; date: string; times: string[] }> = {};
 
   for (const p of punches) {
     const key = `${p.employeeId}_${p.date}`;
     if (!grouped[key]) {
-      grouped[key] = { employeeId: p.employeeId, date: p.date, times: [] };
+      grouped[key] = { employeeId: p.employeeId, staffName: p.staffName, date: p.date, times: [] };
     }
+    if (!grouped[key].staffName && p.staffName) grouped[key].staffName = p.staffName;
     grouped[key].times.push(p.time);
   }
 
@@ -384,8 +394,8 @@ export function aggregatePunchesIntoRecords(
       .filter((t): t is { raw: string; mins: number } => t.mins !== null)
       .sort((a, b) => a.mins - b.mins);
 
-    const emp = matchEmployee(item.employeeId, undefined, employees);
-    const empName = emp?.name || `Staff ID ${item.employeeId}`;
+    const emp = matchEmployee(item.employeeId, item.staffName, employees);
+    const empName = emp?.name || item.staffName || `Staff ID ${item.employeeId}`;
 
     if (minutesList.length === 0) continue;
 
@@ -459,6 +469,7 @@ export function aggregatePunchesIntoRecords(
       employeeId: emp?.id || item.employeeId,
       name: empName,
       date: item.date,
+      sourceBiometricId: item.employeeId,
       inTime,
       outTime,
       workHours: minutesToTimeString(duration),

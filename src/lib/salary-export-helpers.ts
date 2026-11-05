@@ -10,6 +10,7 @@ import type { Salary, Employee, EmployeeGroup, SecureDocumentLog } from '@/lib/t
 import { firestore } from '@/firebase/firebase';
 import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
 import { generateChecksum } from '@/lib/secure-export';
+import { getSalaryPdfDensityScale, getSalaryPdfLayoutSettings } from '@/lib/salary-pdf-settings';
 
 export interface SalaryExportOptions {
   title: string;
@@ -459,7 +460,9 @@ export async function exportSalariesToPdf(
 ): Promise<any> {
   const processed = processSalariesForExport(salaries, employees, employeeGroups);
 
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
+  const layoutSettings = getSalaryPdfLayoutSettings();
+  const densityScale = getSalaryPdfDensityScale(layoutSettings.density);
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: layoutSettings.pageSize });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
@@ -632,8 +635,8 @@ export async function exportSalariesToPdf(
     startY: headerH + 4,
     theme: 'grid',
     styles: {
-      fontSize: 7,
-      cellPadding: { top: 3, bottom: 3, left: 2.5, right: 2.5 },
+      fontSize: 7 * densityScale,
+      cellPadding: { top: 3 * densityScale, bottom: 3 * densityScale, left: 2.5 * densityScale, right: 2.5 * densityScale },
       lineWidth: 0.3,
       lineColor: [180, 210, 210],
       textColor: SLATE_DARK,
@@ -643,7 +646,7 @@ export async function exportSalariesToPdf(
       fontStyle: 'bold',
       halign: 'center',
       textColor: SLATE_DARK,
-      fontSize: 7,
+      fontSize: 7 * densityScale,
     },
     columnStyles: {
       0:  { halign: 'center', cellWidth: 22 },     // SR
@@ -704,8 +707,8 @@ export async function exportSalariesToPdf(
       startY: finalY,
       tableWidth: 240,
       theme: 'grid',
-      styles: { fontSize: 7.5, cellPadding: 3, lineColor: [180, 210, 210], lineWidth: 0.3 },
-      headStyles: { fontSize: 7.5 },
+      styles: { fontSize: 7.5 * densityScale, cellPadding: 3 * densityScale, lineColor: [180, 210, 210], lineWidth: 0.3 },
+      headStyles: { fontSize: 7.5 * densityScale },
       columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
     });
 
@@ -722,8 +725,8 @@ export async function exportSalariesToPdf(
       margin: { left: 290 },
       tableWidth: 260,
       theme: 'grid',
-      styles: { fontSize: 7.5, cellPadding: 3, lineColor: [180, 210, 210], lineWidth: 0.3 },
-      headStyles: { fontSize: 7.5 },
+      styles: { fontSize: 7.5 * densityScale, cellPadding: 3 * densityScale, lineColor: [180, 210, 210], lineWidth: 0.3 },
+      headStyles: { fontSize: 7.5 * densityScale },
       columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
     });
   }
@@ -833,7 +836,9 @@ export async function exportSingleSalaryToPdf(
   const r = processed[0];
   if (!r) return null;
 
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const layoutSettings = getSalaryPdfLayoutSettings();
+  const densityScale = getSalaryPdfDensityScale(layoutSettings.density);
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: layoutSettings.pageSize });
   const pageWidth = doc.internal.pageSize.getWidth();
 
   const TEAL: [number, number, number] = [0, 128, 128];
@@ -864,8 +869,8 @@ export async function exportSingleSalaryToPdf(
     margin: { left: 40, right: 40 },
     tableWidth: pageWidth - 80,
     theme: 'grid',
-    styles: { fontSize: 9, cellPadding: 5, textColor: SLATE_DARK, lineColor: [180, 210, 210], lineWidth: 0.4 },
-    head: [[{ content: 'APPROVED SALARY SLIP', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold', fontSize: 10 } }]],
+    styles: { fontSize: 9 * densityScale, cellPadding: 5 * densityScale, textColor: SLATE_DARK, lineColor: [180, 210, 210], lineWidth: 0.4 },
+    head: [[{ content: 'APPROVED SALARY SLIP', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold', fontSize: 10 * densityScale } }]],
     body: [
       ['Employee', `${r.name}  (${r.empSrNo})`],
       ['Designation / Department', `${r.designation} / ${r.department}`],

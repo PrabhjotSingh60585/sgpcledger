@@ -66,9 +66,9 @@ Use this when Realtime Log Client or the terminal can export punches to a file. 
 
 1. In Realtime Log Client or the terminal's official software, export the attendance log as `.txt`, `.log`, `.csv`, or `.tsv`. ZKTeco `.dat` and Excel `.xlsx` / `.xls` files are also supported.
 2. Open **4. USB Pen-Drive**.
-3. Confirm that each device user ID is mapped to the correct employee's **Biometric ID** in SGPC Ledger and select the correct branch.
-4. Upload the exported log. SGPC Ledger parses attendance dates across months, groups punches by employee and date, and automatically saves rows matched to branch employees.
-5. Check the result message. Rows without a matching employee ID are skipped; map those IDs and import the file again. If zero punches are recognized, the file layout is not recognized or contains no valid ID/date/time rows. Ask the Realtime administrator for a delimited text/CSV export and provide a sample layout to support if needed.
+3. Select the correct branch, then upload the exported log. SGPC Ledger parses attendance dates across months and opens a device-ID matching dialog before saving.
+4. Review the suggested employee for each device ID. Suggestions use names in the log, staff profiles, and saved biometric attendance records. Correct any suggestion that is wrong; confirming updates the selected staff member's Biometric ID to the device ID.
+5. Choose **Skip this device ID** for rows you cannot identify, then confirm the matches. Only confirmed records are saved to the Attendance Matrix. If zero punches are recognized, ask the Realtime administrator for a delimited text/CSV export and provide a sample layout to support if needed.
 6. Open **Attendance Matrix** and verify employees, punch dates/times, and duplicates before payroll approval. Importing the same log again updates the same employee/date row rather than creating duplicate matrix days.
 
 Treat exported files as confidential staff data. Use an approved device and delete local copies according to your organization's retention policy.

@@ -971,6 +971,7 @@ export type BiometricRecord = {
   employeeId: string;
   name: string;
   date: string;
+  sourceBiometricId?: string;
   inTime?: string;
   outTime?: string;
   workHours?: string;

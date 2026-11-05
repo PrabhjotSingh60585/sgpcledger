@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Salary, UserProfile, Employee, AdvanceProof } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap, QrCode, Download, Printer, Loader2 } from 'lucide-react';
+import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap, QrCode, Download, Printer, Loader2, Settings2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import * as XLSX from 'xlsx';
@@ -35,10 +35,17 @@ import { DraftSalaryOverrideDialog } from '@/components/salary/draft-salary-over
 import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-dialog';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { generateSecurePdf } from '@/lib/secure-export';
+import {
+  DEFAULT_SALARY_PDF_LAYOUT,
+  getSalaryPdfDensityScale,
+  getSalaryPdfLayoutSettings,
+  saveSalaryPdfLayoutSettings,
+  type SalaryPdfLayoutSettings,
+} from '@/lib/salary-pdf-settings';
 
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 
@@ -54,6 +61,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const [spreadsheetOpen, setSpreadsheetOpen] = React.useState(false);
   const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
+  const [pdfLayoutDialogOpen, setPdfLayoutDialogOpen] = React.useState(false);
+  const [pdfLayoutSettings, setPdfLayoutSettings] = React.useState<SalaryPdfLayoutSettings>(getSalaryPdfLayoutSettings);
   const [isExportingExcel, setIsExportingExcel] = React.useState(false);
   const isAdmin = currentUserRole === 'admin';
 
@@ -221,7 +230,9 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
     }
     setIsGeneratingPdf(true);
     try {
-      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
+      const currentLayout = getSalaryPdfLayoutSettings();
+      const densityScale = getSalaryPdfDensityScale(currentLayout.density);
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
       const reportPeriod = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
@@ -352,8 +363,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         startY: 65,
         theme: 'grid',
         styles: {
-          fontSize: 8,
-          cellPadding: 3,
+          fontSize: 8 * densityScale,
+          cellPadding: 3 * densityScale,
           lineWidth: 0.1,
           lineColor: [0, 0, 0],
           textColor: [0, 0, 0],
@@ -406,6 +417,24 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating PDF.' });
     } finally {
       setIsGeneratingPdf(false);
+    }
+  };
+
+  const handleSavePdfLayout = () => {
+    try {
+      saveSalaryPdfLayoutSettings(pdfLayoutSettings);
+      setPdfLayoutSettings(getSalaryPdfLayoutSettings());
+      setPdfLayoutDialogOpen(false);
+      toast({
+        title: 'PDF Layout Saved',
+        description: 'These preferences apply to draft, submitted, and approved salary-register PDFs in this browser.',
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could Not Save PDF Layout',
+        description: error instanceof Error ? error.message : 'Browser storage is unavailable.',
+      });
     }
   };
 
@@ -496,6 +525,19 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setPdfLayoutSettings(getSalaryPdfLayoutSettings());
+                    setPdfLayoutDialogOpen(true);
+                  }}
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white shadow-xs"
+                >
+                  <Settings2 className="h-4 w-4" />
+                  PDF Layout
+                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -681,6 +723,70 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           onOpenChange={setSpreadsheetOpen}
         />
       )}
+
+      <Dialog open={pdfLayoutDialogOpen} onOpenChange={setPdfLayoutDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Salary PDF Formatting</DialogTitle>
+            <DialogDescription>
+              Choose the page size and table density used for salary-register PDFs. Landscape is retained so the full salary matrix fits; the saved preferences also apply to submitted and approved salary exports.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="salary-pdf-page-size">Paper size</Label>
+              <Select
+                value={pdfLayoutSettings.pageSize}
+                onValueChange={(pageSize: SalaryPdfLayoutSettings['pageSize']) =>
+                  setPdfLayoutSettings((current) => ({ ...current, pageSize }))
+                }
+              >
+                <SelectTrigger id="salary-pdf-page-size">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="legal">Legal — wider register</SelectItem>
+                  <SelectItem value="a4">A4 — standard paper</SelectItem>
+                  <SelectItem value="a3">A3 — larger print</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="salary-pdf-density">Table text size</Label>
+              <Select
+                value={pdfLayoutSettings.density}
+                onValueChange={(density: SalaryPdfLayoutSettings['density']) =>
+                  setPdfLayoutSettings((current) => ({ ...current, density }))
+                }
+              >
+                <SelectTrigger id="salary-pdf-density">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="compact">Compact — fit more rows</SelectItem>
+                  <SelectItem value="standard">Standard</SelectItem>
+                  <SelectItem value="large">Large — easier to read</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Current setting: {pdfLayoutSettings.pageSize.toUpperCase()}, landscape, {pdfLayoutSettings.density} text.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPdfLayoutSettings(DEFAULT_SALARY_PDF_LAYOUT)}
+            >
+              Reset
+            </Button>
+            <Button type="button" onClick={handleSavePdfLayout}>
+              Save Formatting
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if (!o) setPdfPreviewUrl(null); }}>
         <DialogContent className="max-w-7xl w-full h-[92vh] rounded-3xl border-none shadow-2xl p-0 overflow-hidden flex flex-col">

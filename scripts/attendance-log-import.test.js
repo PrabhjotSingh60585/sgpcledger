@@ -69,16 +69,40 @@ test('machine-log aggregation maps biometric IDs to canonical attendance-matrix 
   assert.equal(records[0].status, 'P');
   assert.equal(records[0].inTime, '09:00:00');
   assert.equal(records[0].outTime, '17:00:00');
+  assert.equal(records[0].sourceBiometricId, '058');
 });
 
-test('USB log import persists matched rows automatically and reports zero/unmatched parse results explicitly', () => {
+test('machine-log import preserves staff names and suggests a canonical employee match', () => {
+  const employees = [{ id: 'employee_1', name: 'Kamal Singh', biometricId: '' }];
+  const punches = parseRawMachineLines(
+    '058\tKamal Singh\t2026-10-28 09:00:00\t0\t1',
+    11,
+    2026,
+    true,
+  );
+  const records = aggregatePunchesIntoRecords(punches, employees, {
+    month: 11,
+    year: 2026,
+    employees,
+  });
+
+  assert.equal(punches[0].staffName, 'Kamal Singh');
+  assert.equal(records[0].employeeId, 'employee_1');
+  assert.equal(records[0].name, 'Kamal Singh');
+  assert.equal(records[0].sourceBiometricId, '058');
+});
+
+test('USB log import opens a staff-matching dialog before saving and reports parse failures explicitly', () => {
   const component = fs.readFileSync(
     path.resolve(__dirname, '..', 'src/components/salary/unified-biometric-setup-hub.tsx'),
     'utf8',
   );
   assert.match(component, /includeAllMachineLogDates:\s*true/);
-  assert.match(component, /await saveBiometricData\(matchedRecords, activeBranchId\)/);
-  assert.match(component, /await onPunchesPulled\?\.\(matchedRecords, \[\]\)/);
+  assert.match(component, /setUsbMatchDialogOpen\(true\)/);
+  assert.match(component, /Match Log IDs to Staff/);
+  assert.match(component, /biometricData\?\.data/);
+  assert.match(component, /updateEmployee\(employee\.id, \{ biometricId: match\.biometricId \}\)/);
+  assert.match(component, /await saveBiometricData\(recordsToSave, activeBranchId\)/);
+  assert.match(component, /await onPunchesPulled\?\.\(recordsToSave, \[\]\)/);
   assert.match(component, /No punch rows were recognized/);
-  assert.match(component, /none matched this branch's employee IDs/);
 });
