@@ -7,7 +7,7 @@ import ApplyStructuresTab from './apply-structures-tab';
 import GroupsTab from './groups-tab';
 import ApplyGroupsTab from './apply-groups-tab';
 import RoleManagementTab from '../user-management/role-management-tab';
-import { FileText, Layers, Clock, Briefcase, Sparkles, CheckSquare, Settings2, SlidersHorizontal } from 'lucide-react';
+import { FileText, Layers, Briefcase, Sparkles, CheckSquare, Settings2, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function SalarySetupTab() {
