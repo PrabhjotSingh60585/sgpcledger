@@ -103,7 +103,12 @@ export function AdminInstitutionalControlCentre() {
     const requested = searchParams.get('tab');
     if (requested === 'approvals') setActiveTab('approvals');
     else if (requested === 'data-access') setActiveTab('records');
-    else if (!requested) setActiveTab('overview');
+    else if (requested === 'institution' || requested === 'finance' || requested === 'people' || requested === 'operations' || requested === 'governance') {
+      setActiveTab(requested);
+    } else {
+      // Unknown or stale query parameters must never leave a previous tab selected.
+      setActiveTab('overview');
+    }
   }, [searchParams]);
   const changeTab = (tab: string) => {
     setActiveTab(tab);
