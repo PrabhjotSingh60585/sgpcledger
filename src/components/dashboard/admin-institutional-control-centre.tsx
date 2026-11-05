@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
@@ -90,12 +91,25 @@ function Metric({ label, value, hint, icon: Icon }: { label: string; value: numb
 
 export function AdminInstitutionalControlCentre() {
   const data = useData();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const branches = data.branches || [];
   const users = data.allUsers?.length ? data.allUsers : data.safeNonAdminUsers || [];
   const requests = data.approvalRequests || [];
   const pending = requests.filter((r: any) => String(r.status || '').toLowerCase() === 'pending');
   const activeBranchCount = branches.filter((b: any) => b.status !== 'inactive' && b.isActive !== false).length;
   const [activeTab, setActiveTab] = React.useState('overview');
+  React.useEffect(() => {
+    const requested = searchParams.get('tab');
+    if (requested === 'approvals') setActiveTab('approvals');
+    else if (requested === 'data-access') setActiveTab('records');
+    else if (!requested) setActiveTab('overview');
+  }, [searchParams]);
+  const changeTab = (tab: string) => {
+    setActiveTab(tab);
+    const query = tab === 'approvals' ? 'approvals' : tab === 'records' ? 'data-access' : '';
+    router.replace(query ? `/dashboard?tab=${query}` : '/dashboard', { scroll: false });
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-10">
@@ -120,7 +134,7 @@ export function AdminInstitutionalControlCentre() {
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
+      <Tabs value={activeTab} onValueChange={changeTab} className="space-y-5">
         <div className="overflow-x-auto pb-1">
           <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-2xl border bg-card p-1 md:min-w-0">
             <TabsTrigger value="overview" className="rounded-xl px-4 py-2.5">Overview</TabsTrigger>
