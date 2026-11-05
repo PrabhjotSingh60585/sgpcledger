@@ -88,6 +88,19 @@ export function getBiometricRecordPeriods(
   return Array.from(periods.values()).sort((a, b) => a.year - b.year || a.month - b.month);
 }
 
+export function remapBiometricRecordYear(
+  records: BiometricRecord[],
+  month: number,
+  sourceYear: number,
+  targetYear: number,
+): BiometricRecord[] {
+  const sourcePrefix = `${sourceYear}-${String(month).padStart(2, '0')}-`;
+  const targetPrefix = `${targetYear}-${String(month).padStart(2, '0')}-`;
+  return records.map((record) => record.date.startsWith(sourcePrefix)
+    ? { ...record, date: `${targetPrefix}${record.date.slice(sourcePrefix.length)}` }
+    : record);
+}
+
 /**
  * Normalizes strings by removing honorifics and non-alphanumeric characters.
  * Handles common Punjabi/Indian and English honorifics (S., Sardar, Bhai, Giani, Bibi, Dr., etc.)

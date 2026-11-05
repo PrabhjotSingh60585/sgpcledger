@@ -78,6 +78,7 @@ import {
   matchEmployee,
   normalizeName,
   parseUniversalAttendanceFile,
+  remapBiometricRecordYear,
 } from '@/lib/attendance-parser';
 
 interface UsbBiometricMatch {
@@ -757,6 +758,7 @@ if __name__ == "__main__":
     file: File,
     importMonth = attendanceMonth,
     importYear = attendanceYear,
+    sourceYearToRemap?: number,
   ) => {
     setUsbFile(file);
     setIsParsingUsb(true);
@@ -772,12 +774,15 @@ if __name__ == "__main__":
       });
 
       if (result && result.records) {
-        if (result.records.length === 0) {
+        const parsedRecords = sourceYearToRemap === undefined
+          ? result.records
+          : remapBiometricRecordYear(result.records, importMonth, sourceYearToRemap, importYear);
+        if (parsedRecords.length === 0) {
           throw new Error('No punch rows were recognized. This file may use an unsupported Realtime export layout, or it may contain no valid employee IDs, dates, and times.');
         }
-        const periodRecords = filterBiometricRecordsByPeriod(result.records, importMonth, importYear);
+        const periodRecords = filterBiometricRecordsByPeriod(parsedRecords, importMonth, importYear);
         if (periodRecords.length === 0) {
-          const periods = getBiometricRecordPeriods(result.records);
+          const periods = getBiometricRecordPeriods(parsedRecords);
           if (periods.length > 0) {
             setAvailableUsbPeriods(periods);
             return;
@@ -1928,21 +1933,37 @@ if __name__ == "__main__":
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {availableUsbPeriods.map((period) => (
-                      <Button
-                        key={`${period.year}-${period.month}`}
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={!usbFile || isParsingUsb}
-                        onClick={() => {
-                          if (!usbFile) return;
-                          onAttendancePeriodChange(period.month, period.year);
-                          void importUsbFile(usbFile, period.month, period.year);
-                        }}
-                        className="border-amber-300 bg-white font-bold text-amber-900 hover:bg-amber-100"
-                      >
-                        Import {new Date(period.year, period.month - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}
-                      </Button>
+                      <React.Fragment key={`${period.year}-${period.month}`}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!usbFile || isParsingUsb}
+                          onClick={() => {
+                            if (!usbFile) return;
+                            onAttendancePeriodChange(period.month, period.year);
+                            void importUsbFile(usbFile, period.month, period.year);
+                          }}
+                          className="border-amber-300 bg-white font-bold text-amber-900 hover:bg-amber-100"
+                        >
+                          Import {new Date(period.year, period.month - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}
+                        </Button>
+                        {period.month === attendanceMonth && period.year !== attendanceYear && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!usbFile || isParsingUsb}
+                            onClick={() => {
+                              if (!usbFile) return;
+                              void importUsbFile(usbFile, attendanceMonth, attendanceYear, period.year);
+                            }}
+                            className="border-emerald-300 bg-white font-bold text-emerald-900 hover:bg-emerald-100"
+                          >
+                            Use selected year: {new Date(attendanceYear, attendanceMonth - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}
+                          </Button>
+                        )}
+                      </React.Fragment>
                     ))}
                   </div>
                 </div>

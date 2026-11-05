@@ -39,6 +39,7 @@ const {
   getBiometricRecordPeriods,
   parseRawMachineLines,
   aggregatePunchesIntoRecords,
+  remapBiometricRecordYear,
 } = loadTypeScriptModule('src/lib/attendance-parser.ts');
 
 test('Realtime and ZKTeco machine logs can import dates outside the currently selected month', () => {
@@ -92,15 +93,29 @@ test('USB attendance records are restricted to the selected month and year', () 
   ]);
 });
 
+test('USB import can explicitly remap a misconfigured device-log year to the selected year', () => {
+  const records = [
+    { employeeId: 'employee_1', name: 'Kamal Singh', date: '1958-01-14', inTime: '09:00:00' },
+    { employeeId: 'employee_1', name: 'Kamal Singh', date: '1958-02-01', inTime: '09:00:00' },
+  ];
+
+  const corrected = remapBiometricRecordYear(records, 1, 1958, 2026);
+  assert.equal(corrected[0].date, '2026-01-14');
+  assert.equal(corrected[1].date, '1958-02-01');
+  assert.equal(records[0].date, '1958-01-14', 'Remapping does not mutate parsed source records.');
+});
+
 test('USB import offers periods found in a log when they do not match the selected attendance period', () => {
   const component = fs.readFileSync(
     path.resolve(__dirname, '..', 'src/components/salary/unified-biometric-setup-hub.tsx'),
     'utf8',
   );
-  assert.match(component, /getBiometricRecordPeriods\(result\.records\)/);
+  assert.match(component, /getBiometricRecordPeriods\(parsedRecords\)/);
   assert.match(component, /The file contains attendance for other periods/);
   assert.match(component, /onAttendancePeriodChange\(period\.month,\s*period\.year\)/);
   assert.match(component, /void importUsbFile\(usbFile,\s*period\.month,\s*period\.year\)/);
+  assert.match(component, /Use selected year:/);
+  assert.match(component, /remapBiometricRecordYear\(result\.records/);
 });
 
 test('machine-log import preserves staff names and suggests a canonical employee match', () => {
@@ -137,7 +152,7 @@ test('USB log import opens a staff-matching dialog before saving and reports par
     'utf8',
   );
   assert.match(component, /includeAllMachineLogDates:\s*true/);
-  assert.match(component, /filterBiometricRecordsByPeriod\(result\.records,\s*importMonth,\s*importYear\)/);
+  assert.match(component, /filterBiometricRecordsByPeriod\(parsedRecords,\s*importMonth,\s*importYear\)/);
   assert.match(attendanceTab, /attendanceMonth=\{month\}/);
   assert.match(attendanceTab, /attendanceYear=\{year\}/);
   assert.match(attendanceTab, /onAttendancePeriodChange=\{handleAttendancePeriodChange\}/);
