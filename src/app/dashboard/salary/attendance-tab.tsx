@@ -1752,354 +1752,6 @@ function BiometricUploadCard({
       </CardHeader>
 
       <CardContent className="p-6 md:p-12 space-y-8">
-        {/* Audit Date Range & Condition Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-5 rounded-3xl bg-slate-50 border border-slate-200">
-          <div className="space-y-1.5 md:col-span-2">
-            <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Audit Date Range</Label>
-            <div className="h-10 rounded-xl bg-white border px-3 flex items-center font-black text-xs text-slate-800">
-              {format(new Date(auditStartDate), 'dd-MM-yyyy')} to {format(new Date(auditEndDate), 'dd-MM-yyyy')}
-            </div>
-            <span className="text-[10px] text-muted-foreground">Attendance audit runs for this complete date range.</span>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Half-Day Threshold</Label>
-            <Select value={String(halfDayThresholdHours)} onValueChange={v => setHalfDayThresholdHours(Number(v))}>
-              <SelectTrigger className="h-10 rounded-xl bg-white font-bold text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent className="rounded-xl font-bold">
-                <SelectItem value="3">Min 3 Hours</SelectItem>
-                <SelectItem value="3.5">Min 3.5 Hours</SelectItem>
-                <SelectItem value="4">Min 4 Hours (Standard)</SelectItem>
-                <SelectItem value="4.5">Min 4.5 Hours</SelectItem>
-                <SelectItem value="5">Min 5 Hours</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Single Punch Rule</Label>
-            <Select value={singlePunchPolicy} onValueChange={(v: any) => setSinglePunchPolicy(v)}>
-              <SelectTrigger className="h-10 rounded-xl bg-white font-bold text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent className="rounded-xl font-bold">
-                <SelectItem value="half_day">Mark as Half Day</SelectItem>
-                <SelectItem value="present">Mark as Present</SelectItem>
-                <SelectItem value="absent">Mark as Absent</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Rule Switches */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-          <div className="flex items-center space-x-3 p-3.5 rounded-2xl bg-white border shadow-sm">
-            <Switch id="sunday-off-switch" checked={considerSundaysAsOff} onCheckedChange={setConsiderSundaysAsOff} />
-            <Label htmlFor="sunday-off-switch" className="text-xs font-black cursor-pointer">
-              Sundays are Off (Paid)
-            </Label>
-          </div>
-
-          <div className="flex items-center space-x-3 p-3.5 rounded-2xl bg-white border shadow-sm">
-            <Switch id="holidays-switch" checked={includeHolidays} onCheckedChange={setIncludeHolidays} />
-            <Label htmlFor="holidays-switch" className="text-xs font-black cursor-pointer">
-              Predefined Holidays (Paid)
-            </Label>
-          </div>
-        </div>
-
-        {/* Biometric Punch Time Limits & Shift Cutoffs */}
-        <div className="p-5 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-600">
-                <Timer className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
-                  Biometric Attendance Time Limits & Punch Cutoffs
-                  {enforceTimeLimits && (
-                    <Badge className="bg-amber-500 hover:bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-1.5 py-0">
-                      Active Limits Enforced
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Configure morning arrival cutoffs, half-day cutoffs, minimum departure times, and full-day/half-day work hours.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center space-x-3 bg-white px-3.5 py-2 rounded-xl border shadow-sm shrink-0">
-                <Switch
-                  id="time-limits-switch"
-                  checked={enforceTimeLimits}
-                  onCheckedChange={setEnforceTimeLimits}
-                />
-                <Label htmlFor="time-limits-switch" className="text-xs font-bold cursor-pointer">
-                  Enforce Time Limits
-                </Label>
-              </div>
-              <Button
-                onClick={handleSaveTimeLimits}
-                disabled={isSavingTimeLimits}
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs gap-1.5 h-10 px-4"
-              >
-                {isSavingTimeLimits ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                Save Policy
-              </Button>
-            </div>
-          </div>
-
-          {enforceTimeLimits && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3.5 pt-2 border-t border-slate-200">
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Morning In-Time Cutoff
-                </Label>
-                <Input
-                  type="time"
-                  value={maxInTime}
-                  onChange={(e) => setMaxInTime(e.target.value)}
-                  className="h-9 rounded-xl bg-white font-mono font-bold text-xs"
-                />
-                <span className="text-[10px] text-muted-foreground block">Grace/Late threshold</span>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Half-Day Arrival Cutoff
-                </Label>
-                <Input
-                  type="time"
-                  value={halfDayInTimeCutoff}
-                  onChange={(e) => setHalfDayInTimeCutoff(e.target.value)}
-                  className="h-9 rounded-xl bg-white font-mono font-bold text-xs"
-                />
-                <span className="text-[10px] text-muted-foreground block">Arrivals after = Half Day</span>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Evening Min Out-Time
-                </Label>
-                <Input
-                  type="time"
-                  value={minOutTime}
-                  onChange={(e) => setMinOutTime(e.target.value)}
-                  className="h-9 rounded-xl bg-white font-mono font-bold text-xs"
-                />
-                <span className="text-[10px] text-muted-foreground block">Departure before = Early out</span>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Min Full-Day Hours
-                </Label>
-                <Select value={String(minFullDayHours)} onValueChange={v => setMinFullDayHours(Number(v))}>
-                  <SelectTrigger className="h-9 rounded-xl bg-white font-bold text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent className="rounded-xl font-bold">
-                    <SelectItem value="6">Min 6.0 Hours</SelectItem>
-                    <SelectItem value="6.5">Min 6.5 Hours</SelectItem>
-                    <SelectItem value="7">Min 7.0 Hours</SelectItem>
-                    <SelectItem value="7.5">Min 7.5 Hours</SelectItem>
-                    <SelectItem value="8">Min 8.0 Hours (Standard)</SelectItem>
-                  </SelectContent>
-                </Select>
-                <span className="text-[10px] text-muted-foreground block">Hours for full-day pay</span>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Min Half-Day Hours
-                </Label>
-                <Select value={String(minHalfDayHours)} onValueChange={v => setMinHalfDayHours(Number(v))}>
-                  <SelectTrigger className="h-9 rounded-xl bg-white font-bold text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent className="rounded-xl font-bold">
-                    <SelectItem value="3">Min 3.0 Hours</SelectItem>
-                    <SelectItem value="3.5">Min 3.5 Hours</SelectItem>
-                    <SelectItem value="4">Min 4.0 Hours (Standard)</SelectItem>
-                    <SelectItem value="4.5">Min 4.5 Hours</SelectItem>
-                    <SelectItem value="5">Min 5.0 Hours</SelectItem>
-                  </SelectContent>
-                </Select>
-                <span className="text-[10px] text-muted-foreground block">Below this = Absent</span>
-              </div>
-
-              <div className="col-span-1 sm:col-span-2 md:col-span-5 flex justify-end pt-2">
-                <Button
-                  onClick={handleSaveTimeLimits}
-                  disabled={isSavingTimeLimits}
-                  size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs gap-1.5 h-8 px-4"
-                >
-                  {isSavingTimeLimits ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                  Save Time Limit Settings
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Institutional Holiday Calendar & Punjab Govt / SGPC / Google Sync */}
-        <div className="p-6 rounded-3xl bg-slate-50/80 border border-slate-200 space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b pb-4 border-slate-200">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-2xl bg-purple-500/10 flex items-center justify-center text-purple-700">
-                <CalendarIcon className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
-                  Institutional Holiday Calendar & Sync
-                  <Badge variant="outline" className="bg-purple-100 text-purple-900 border-purple-300 font-bold text-[10px]">
-                    {currentMonthHolidayItems.length} Holiday(s) in {format(new Date(year, month - 1, 1), 'MMMM yyyy')}
-                  </Badge>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Official holidays for Punjab Govt and SGPC Gurpurabs automatically count as paid non-working days.
-                </p>
-              </div>
-            </div>
-
-            {/* Quick 1-Click Sync Buttons & Edit Manager */}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleQuickSyncPunjab}
-                className="h-8 text-xs font-bold border-blue-200 text-blue-900 hover:bg-blue-50 bg-white"
-              >
-                <Landmark className="h-3.5 w-3.5 mr-1.5 text-blue-600" />
-                Punjab Govt ({year})
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleQuickSyncSgpc}
-                className="h-8 text-xs font-bold border-amber-200 text-amber-900 hover:bg-amber-50 bg-white"
-              >
-                <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                SGPC Gurpurabs ({year})
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleQuickSyncGoogle}
-                disabled={isSyncingGoogleHolidays}
-                className="h-8 text-xs font-bold border-emerald-200 text-emerald-900 hover:bg-emerald-50 bg-white"
-              >
-                {isSyncingGoogleHolidays ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CalendarDays className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />}
-                Google Calendar
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setHolidayManagerOpen(true)}
-                className="h-8 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-                Manage / Edit Holidays
-              </Button>
-            </div>
-          </div>
-
-          {/* Inline Calendar + Active Month's Holidays List */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Interactive Month Calendar */}
-            <div className="lg:col-span-5 bg-white p-4 rounded-2xl border shadow-sm flex flex-col items-center justify-center">
-              <div className="w-full flex items-center justify-between pb-2 mb-2 border-b text-xs font-bold text-slate-700">
-                <span className="flex items-center gap-1.5">
-                  <CalendarIcon className="h-3.5 w-3.5 text-primary" />
-                  Click date to toggle holiday
-                </span>
-                <span className="text-[10px] text-muted-foreground">
-                  {format(new Date(year, month - 1, 1), 'MMMM yyyy')}
-                </span>
-              </div>
-              <DayPickerCalendar
-                mode="multiple"
-                selected={selectedHolidayDateObjects}
-                onSelect={handleInlineCalendarSelect}
-                month={calendarMonth}
-                onMonthChange={setCalendarMonth}
-                className="rounded-md"
-              />
-            </div>
-
-            {/* Active Holidays in Current Month */}
-            <div className="lg:col-span-7 flex flex-col bg-white p-5 rounded-2xl border shadow-sm">
-              <div className="flex items-center justify-between border-b pb-3 mb-3">
-                <div className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  Holidays in {format(new Date(year, month - 1, 1), 'MMMM yyyy')} ({currentMonthHolidayItems.length})
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setHolidayManagerOpen(true)}
-                  className="h-7 text-[11px] font-bold text-primary hover:bg-primary/5 p-1"
-                >
-                  <PlusCircle className="h-3 w-3 mr-1" /> Add Holiday
-                </Button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto max-h-[250px] space-y-2">
-                {currentMonthHolidayItems.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-44 text-center text-muted-foreground p-4">
-                    <CalendarIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
-                    <p className="text-xs font-bold">No holidays registered in {format(new Date(year, month - 1, 1), 'MMMM yyyy')}</p>
-                    <p className="text-[11px] mt-1 text-slate-500">
-                      Click the buttons above to load official Punjab Govt or SGPC holidays, or click a date on the calendar.
-                    </p>
-                  </div>
-                ) : (
-                  currentMonthHolidayItems.map(h => {
-                    const d = new Date(h.date + 'T00:00:00');
-                    return (
-                      <div key={h.id || h.date} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border hover:bg-slate-100/80 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <div className="bg-white border rounded-lg px-2.5 py-1 text-center font-mono shadow-xs">
-                            <span className="text-[10px] font-bold text-slate-500 uppercase block">{format(d, 'EEE')}</span>
-                            <span className="text-sm font-black text-slate-900">{format(d, 'dd')}</span>
-                          </div>
-                          <div>
-                            <p className="font-bold text-xs text-slate-900">{h.name}</p>
-                            <span className="text-[10px] text-slate-500 block">{h.description || format(d, 'MMMM d, yyyy')}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {h.category === 'sgpc' ? (
-                            <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] font-bold">SGPC</Badge>
-                          ) : h.category === 'punjab_govt' ? (
-                            <Badge className="bg-blue-100 text-blue-900 border-blue-300 text-[9px] font-bold">Punjab Govt</Badge>
-                          ) : h.category === 'national' ? (
-                            <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300 text-[9px] font-bold">National</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-slate-700 text-[9px] font-bold">Institutional</Badge>
-                          )}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleRemoveHoliday(h.date)}
-                            className="h-6 w-6 text-muted-foreground hover:text-rose-600 rounded-full"
-                            title="Remove Holiday"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* Unified biometric devices and configuration replaces the legacy upload/live-pull cards. */}
         <div className="pt-2 w-full">
           <Tabs defaultValue="devices" className="w-full space-y-4">
@@ -2109,6 +1761,12 @@ function BiometricUploadCard({
                 className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm"
               >
                 <Cpu className="h-4 w-4" /> Biometric Devices
+              </TabsTrigger>
+              <TabsTrigger
+                value="holidays"
+                className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-purple-800 data-[state=active]:shadow-sm"
+              >
+                <CalendarDays className="h-4 w-4" /> Institutional Holidays
               </TabsTrigger>
               <TabsTrigger
                 value="rules"
@@ -2132,6 +1790,167 @@ function BiometricUploadCard({
             </TabsContent>
             <TabsContent value="rules" className="mt-0 pt-2">
               <AttendanceSettingsPanel />
+            </TabsContent>
+            <TabsContent value="holidays" className="mt-0 pt-2 animate-in fade-in-50 slide-in-from-bottom-2 duration-300">
+          <div className="p-6 rounded-3xl bg-slate-50/80 border border-slate-200 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b pb-4 border-slate-200">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-2xl bg-purple-500/10 flex items-center justify-center text-purple-700">
+                  <CalendarIcon className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                    Institutional Holiday Calendar & Sync
+                    <Badge variant="outline" className="bg-purple-100 text-purple-900 border-purple-300 font-bold text-[10px]">
+                      {currentMonthHolidayItems.length} Holiday(s) in {format(new Date(year, month - 1, 1), 'MMMM yyyy')}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Official holidays for Punjab Govt and SGPC Gurpurabs automatically count as paid non-working days.
+                  </p>
+                </div>
+              </div>
+  
+              {/* Quick 1-Click Sync Buttons & Edit Manager */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleQuickSyncPunjab}
+                  className="h-8 text-xs font-bold border-blue-200 text-blue-900 hover:bg-blue-50 bg-white"
+                >
+                  <Landmark className="h-3.5 w-3.5 mr-1.5 text-blue-600" />
+                  Punjab Govt ({year})
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleQuickSyncSgpc}
+                  className="h-8 text-xs font-bold border-amber-200 text-amber-900 hover:bg-amber-50 bg-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
+                  SGPC Gurpurabs ({year})
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleQuickSyncGoogle}
+                  disabled={isSyncingGoogleHolidays}
+                  className="h-8 text-xs font-bold border-emerald-200 text-emerald-900 hover:bg-emerald-50 bg-white"
+                >
+                  {isSyncingGoogleHolidays ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CalendarDays className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />}
+                  Google Calendar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setHolidayManagerOpen(true)}
+                  className="h-8 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Manage / Edit Holidays
+                </Button>
+              </div>
+            </div>
+  
+            {/* Inline Calendar + Active Month's Holidays List */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Interactive Month Calendar */}
+              <div className="lg:col-span-5 bg-white p-4 rounded-2xl border shadow-sm flex flex-col items-center justify-center">
+                <div className="w-full flex items-center justify-between pb-2 mb-2 border-b text-xs font-bold text-slate-700">
+                  <span className="flex items-center gap-1.5">
+                    <CalendarIcon className="h-3.5 w-3.5 text-primary" />
+                    Click date to toggle holiday
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    {format(new Date(year, month - 1, 1), 'MMMM yyyy')}
+                  </span>
+                </div>
+                <DayPickerCalendar
+                  mode="multiple"
+                  selected={selectedHolidayDateObjects}
+                  onSelect={handleInlineCalendarSelect}
+                  month={calendarMonth}
+                  onMonthChange={setCalendarMonth}
+                  className="rounded-md"
+                />
+              </div>
+  
+              {/* Active Holidays in Current Month */}
+              <div className="lg:col-span-7 flex flex-col bg-white p-5 rounded-2xl border shadow-sm">
+                <div className="flex items-center justify-between border-b pb-3 mb-3">
+                  <div className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    Holidays in {format(new Date(year, month - 1, 1), 'MMMM yyyy')} ({currentMonthHolidayItems.length})
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setHolidayManagerOpen(true)}
+                    className="h-7 text-[11px] font-bold text-primary hover:bg-primary/5 p-1"
+                  >
+                    <PlusCircle className="h-3 w-3 mr-1" /> Add Holiday
+                  </Button>
+                </div>
+  
+                <div className="flex-1 overflow-y-auto max-h-[250px] space-y-2">
+                  {currentMonthHolidayItems.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-44 text-center text-muted-foreground p-4">
+                      <CalendarIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
+                      <p className="text-xs font-bold">No holidays registered in {format(new Date(year, month - 1, 1), 'MMMM yyyy')}</p>
+                      <p className="text-[11px] mt-1 text-slate-500">
+                        Click the buttons above to load official Punjab Govt or SGPC holidays, or click a date on the calendar.
+                      </p>
+                    </div>
+                  ) : (
+                    currentMonthHolidayItems.map(h => {
+                      const d = new Date(h.date + 'T00:00:00');
+                      return (
+                        <div key={h.id || h.date} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border hover:bg-slate-100/80 transition-colors">
+                          <div className="flex items-center gap-3">
+                            <div className="bg-white border rounded-lg px-2.5 py-1 text-center font-mono shadow-xs">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase block">{format(d, 'EEE')}</span>
+                              <span className="text-sm font-black text-slate-900">{format(d, 'dd')}</span>
+                            </div>
+                            <div>
+                              <p className="font-bold text-xs text-slate-900">{h.name}</p>
+                              <span className="text-[10px] text-slate-500 block">{h.description || format(d, 'MMMM d, yyyy')}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {h.category === 'sgpc' ? (
+                              <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] font-bold">SGPC</Badge>
+                            ) : h.category === 'punjab_govt' ? (
+                              <Badge className="bg-blue-100 text-blue-900 border-blue-300 text-[9px] font-bold">Punjab Govt</Badge>
+                            ) : h.category === 'national' ? (
+                              <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300 text-[9px] font-bold">National</Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-slate-700 text-[9px] font-bold">Institutional</Badge>
+                            )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveHoliday(h.date)}
+                              className="h-6 w-6 text-muted-foreground hover:text-rose-600 rounded-full"
+                              title="Remove Holiday"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+  
             </TabsContent>
           </Tabs>
         </div>
