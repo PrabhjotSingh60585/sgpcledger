@@ -1809,7 +1809,7 @@ export function AttendanceSpreadsheetDialog({
     }
   };
 
-  // Button to Update Data Directly From Sheet to App
+  // Push calculated attendance and payroll inputs to Salary Desk. Approved/locked periods are immutable.
   const handleUpdateAppDirectlyFromSheet = async () => {
     if (!firestore || !currentUser) {
       toast({
@@ -1852,10 +1852,17 @@ export function AttendanceSpreadsheetDialog({
       // 2. Batch commit Draft Salaries to Firestore `salaries`
       const batch = writeBatch(firestore);
 
+      let protectedSalaryCount = 0;
       calculatedRows.forEach((row) => {
         const existingSalary = (salaries || []).find(
           (s) => s.employeeId === row.employeeId && s.month === month && s.year === year
         );
+        // Attendance can still be refreshed, but a finalized/locked payroll period
+        // must never be silently rewritten by a later biometric pull.
+        if (existingSalary && (existingSalary.status === 'approved' || existingSalary.isLocked)) {
+          protectedSalaryCount += 1;
+          return;
+        }
 
         const sid = existingSalary ? existingSalary.id : uuidv4();
         const docRef = doc(firestore, 'salaries', sid);
@@ -1910,8 +1917,8 @@ export function AttendanceSpreadsheetDialog({
       await batch.commit();
 
       toast({
-        title: 'Attendance & Salary Desk Updated',
-        description: `Sent ${calculatedRows.length} staff attendance calculations to the Salary Desk as draft/review inputs. Final approval remains in Salary Desk.`,
+        title: 'Attendance Pushed to Salary Desk',
+        description: `Updated ${calculatedRows.length - protectedSalaryCount} draft payroll records. ${protectedSalaryCount} approved/locked records were protected from changes. Final approval remains in Salary Desk.`,
       });
 
       if (onSyncComplete) onSyncComplete();
@@ -2186,7 +2193,7 @@ export function AttendanceSpreadsheetDialog({
               </span>
             </div>
 
-            {/* THE CORE BUTTON: Update Data Directly From Sheet to App */}
+            {/* Controlled hand-off: attendance calculations become Salary Desk drafts, never approvals. */}
             <Button
               onClick={handleUpdateAppDirectlyFromSheet}
               disabled={isSyncingToApp}
@@ -2195,12 +2202,12 @@ export function AttendanceSpreadsheetDialog({
               {isSyncingToApp ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin mr-1" />
-                  Syncing App Ledger...
+                  Pushing to Salary Desk...
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-emerald-200" />
-                  Update App Directly From Sheet
+                  Push to Salary Desk
                 </>
               )}
             </Button>
