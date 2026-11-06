@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useUser } from '@/firebase';
 import { useFirestore } from '@/firebase/provider';
 import { collection, doc, onSnapshot, query, where, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -43,6 +44,7 @@ import type { AdmissionEnquiry, VisitorLog, GatePass, CallLog, PostalRecord, Fro
 
 export function ReceptionHub() {
   const db = useFirestore();
+  const { user } = useUser();
   const { currentBranchId, currentUserProfile, currentUserRole, selectedUserIdForAdmin, addStudent, classFees, students = [], employees = [] } = useData();
   const { toast } = useToast();
 
@@ -58,6 +60,9 @@ export function ReceptionHub() {
   const [callLogs, setCallLogs] = React.useState<CallLog[]>([]);
   const [postalRecords, setPostalRecords] = React.useState<PostalRecord[]>([]);
   const [complaints, setComplaints] = React.useState<FrontDeskComplaint[]>([]);
+  const [publicSchoolEnquiries, setPublicSchoolEnquiries] = React.useState<any[]>([]);
+  const [publicEnquiriesLoading, setPublicEnquiriesLoading] = React.useState(false);
+  const [publicEnquiriesError, setPublicEnquiriesError] = React.useState('');
 
   // Search & filter
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -176,6 +181,32 @@ export function ReceptionHub() {
       unsubComp();
     };
   }, [db, branchId, isAdmin, selectedUserIdForAdmin]);
+
+  const loadPublicSchoolEnquiries = React.useCallback(async () => {
+    if (!user) return;
+    setPublicEnquiriesLoading(true); setPublicEnquiriesError('');
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch('/api/school-inquiries', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load school enquiries');
+      setPublicSchoolEnquiries(data.inquiries || []);
+    } catch (error: any) { setPublicEnquiriesError(error?.message || 'Unable to load school enquiries'); }
+    finally { setPublicEnquiriesLoading(false); }
+  }, [user]);
+  React.useEffect(() => { loadPublicSchoolEnquiries(); }, [loadPublicSchoolEnquiries]);
+
+  const updatePublicEnquiryStatus = async (item: any, status: string) => {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch('/api/school-inquiries', { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, status, notes: item.notes || '' }) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to update enquiry');
+      setPublicSchoolEnquiries(rows => rows.map(row => row.id === item.id ? { ...row, status } : row));
+      toast({ title: 'Enquiry updated', description: (item.inquiryNo || item.studentName) + ': ' + status });
+    } catch (error: any) { toast({ variant: 'destructive', title: 'Update failed', description: error?.message || 'Unable to update enquiry' }); }
+  };
 
   // Handle Create Enquiry
   const handleCreateEnquiry = async () => {
@@ -520,6 +551,9 @@ export function ReceptionHub() {
             <TabsTrigger value="enquiries" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-teal-600 data-[state=active]:text-white">
               <UserPlus className="w-4 h-4" /> Enquiries & Leads ({enquiries.length})
             </TabsTrigger>
+            <TabsTrigger value="public_school_enquiries" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-teal-600 data-[state=active]:text-white" onClick={loadPublicSchoolEnquiries}>
+              <Building2 className="w-4 h-4" /> School Website Enquiries ({publicSchoolEnquiries.length})
+            </TabsTrigger>
             <TabsTrigger value="visitors" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-teal-600 data-[state=active]:text-white">
               <Users className="w-4 h-4" /> Visitors ({visitors.filter(v => v.status === 'Checked-In').length} Active)
             </TabsTrigger>
@@ -534,6 +568,30 @@ export function ReceptionHub() {
             </TabsTrigger>
           </TabsList>
         </div>
+
+        <TabsContent value="public_school_enquiries" className="space-y-4 m-0">
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50/80 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between gap-3">
+              <div><CardTitle className="text-base font-black text-slate-900">School Website Enquiry Register</CardTitle><CardDescription className="text-xs text-slate-500">Registered-branch enquiries appear in that branch reception desk. Enquiries for schools without a registered branch account remain visible to central Admin and Secretary Education.</CardDescription></div>
+              <Button size="sm" variant="outline" onClick={loadPublicSchoolEnquiries} disabled={publicEnquiriesLoading} className="gap-2"><Sparkles className={publicEnquiriesLoading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> Refresh</Button>
+            </CardHeader>
+            <CardContent className="p-4 space-y-3">
+              {publicEnquiriesError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{publicEnquiriesError}</div>}
+              {publicEnquiriesLoading ? <div className="py-12 text-center text-sm text-slate-500">Loading website enquiries…</div> : publicSchoolEnquiries.length === 0 ? <div className="py-12 text-center text-sm text-slate-500">No website enquiries are available for this account.</div> : publicSchoolEnquiries.map(item => (
+                <div key={item.id} className="rounded-2xl border border-slate-200 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="min-w-0 space-y-1"><div className="flex flex-wrap items-center gap-2"><span className="font-black text-slate-900">{item.studentName}</span><Badge variant="outline">{item.status || 'New'}</Badge><Badge className="bg-sky-100 text-sky-800">{item.inquiryNo || 'Website enquiry'}</Badge></div>
+                    <p className="text-xs text-slate-600">Parent: <b>{item.parentName}</b> · Class: <b>{item.classApplyingFor}</b> · Phone: <b>{item.phone}</b></p>
+                    <p className="text-xs text-slate-500"><b>{item.schoolName}</b>{item.city ? ' · ' + item.city : ''}{item.branchId ? ' · Branch ' + item.branchId : ''} · {item.createdAt ? new Date(item.createdAt).toLocaleString() : ''}</p>
+                    {item.message && <p className="text-xs text-slate-600 rounded-lg bg-slate-50 p-2">{item.message}</p>}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2"><Button asChild size="sm" className="bg-emerald-600 text-white"><a href={'tel:' + item.phone}><Phone className="mr-1 h-4 w-4" /> Call</a></Button>
+                    <Select value={item.status || 'New'} onValueChange={value => updatePublicEnquiryStatus(item, value)}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{['New', 'Contacted', 'Visit Scheduled', 'Admitted', 'Not Interested', 'Closed'].map(status => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent></Select>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* TAB 1: ENQUIRIES */}
         <TabsContent value="enquiries" className="space-y-4 m-0">
