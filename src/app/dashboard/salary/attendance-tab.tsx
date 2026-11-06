@@ -1086,7 +1086,7 @@ function BiometricUploadCard({
             } catch (_) {}
           }
           const targetBranch = branchRootId || currentUserProfile?.branchId || currentUser?.uid;
-          saveBiometricData(liveRecords, targetBranch).catch((e) => console.warn('Background live attendance matrix sync notice:', e));
+          await saveBiometricData(liveRecords, targetBranch);
         }
       } catch (_) {}
 
@@ -1497,7 +1497,7 @@ function BiometricUploadCard({
             } catch (_) {}
           }
           const targetBranch = branchRootId || currentUserProfile?.branchId || currentUser?.uid;
-          saveBiometricData(fileRecords, targetBranch).catch((e) => console.warn('Background file attendance matrix sync notice:', e));
+          await saveBiometricData(fileRecords, targetBranch);
         }
       } catch (_) {}
 
@@ -3588,7 +3588,7 @@ export default function AttendanceManagementTab() {
             onPeriodChange={handleAttendancePeriodChange}
           />
         </TabsContent>
-        <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport /></TabsContent>
+        <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
       </Tabs>
     </div>
   );
