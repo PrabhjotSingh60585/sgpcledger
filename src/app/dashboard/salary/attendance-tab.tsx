@@ -106,6 +106,7 @@ import { UnifiedBiometricSetupHub } from '@/components/salary/unified-biometric-
 import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings-panel';
 import ShiftsTab from './shifts-tab';
 import ApplyShiftsTab from './apply-shifts-tab';
+import { AttendanceWorkforceOverview } from '@/components/salary/attendance-workforce-overview';
 import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
 
 async function getBiometricAuthHeaders(
@@ -3506,7 +3507,8 @@ export default function AttendanceManagementTab() {
   }, [currentBranchId, currentUser]);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
+      <AttendanceWorkforceOverview unmappedCount={unmappedBadgeCount} />
       <Tabs defaultValue="biometric-upload" className="w-full space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar border-b border-slate-200 pb-2 dark:border-slate-700">
           <TabsList className="bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl h-auto gap-2 flex-nowrap w-max min-w-full sm:w-auto sm:min-w-0">
