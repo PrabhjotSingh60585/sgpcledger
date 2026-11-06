@@ -152,9 +152,33 @@ export async function GET(req: Request) {
     const userBranchCode = clean(profile.branchCode || '', 120).toLowerCase();
     const userSchoolName = clean(profile.schoolName || profile.institutionName || profile.branchName || profile.name || '', 180).toLowerCase();
 
-    const snap = await db.collection('school_inquiries').orderBy('createdAt', 'desc').limit(500).get();
-    
-    const inquiries = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter((item: any) => {
+    // Avoid requiring a Firestore composite/index ordering path for this register.
+    // Fetch a bounded set, normalize Firestore Timestamp/DocumentReference values,
+    // then sort safely in application code.
+    const snap = await db.collection('school_inquiries').limit(500).get();
+
+    const inquiries = snap.docs
+      .map(d => {
+        const raw = d.data() || {};
+        const safe = JSON.parse(JSON.stringify(raw, (_key, value) => {
+          if (value && typeof value === 'object' && typeof value.toDate === 'function') {
+            return value.toDate().toISOString();
+          }
+          if (value && typeof value === 'object' && typeof value.path === 'string' && value.constructor?.name === 'DocumentReference') {
+            return value.path;
+          }
+          return value;
+        }));
+        return { id: d.id, ...safe };
+      })
+      .sort((a: any, b: any) => {
+        const dateValue = (value: any) => {
+          const parsed = value ? new Date(value).getTime() : 0;
+          return Number.isFinite(parsed) ? parsed : 0;
+        };
+        return dateValue(b.createdAt) - dateValue(a.createdAt);
+      })
+      .filter((item: any) => {
       if (isCentral) return true; // Central management sees all inquiries
       
       const itemBranchId = String(item.branchId || '').toLowerCase();
@@ -182,8 +206,13 @@ export async function GET(req: Request) {
       headers: { 'Cache-Control': 'no-store, max-age=0' } 
     });
   } catch (error: any) {
-    console.error('[School enquiry GET] Failed:', error);
-    return NextResponse.json({ success: false, error: 'Could not load enquiries.' }, { status: 500 });
+    console.error('[School enquiry GET] Failed:', error?.stack || error);
+    const detail = String(error?.message || 'Unknown server error').slice(0, 240);
+    return NextResponse.json({
+      success: false,
+      error: 'Could not load enquiries.',
+      diagnostic: process.env.NODE_ENV === 'development' ? detail : undefined,
+    }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   }
 }
 
