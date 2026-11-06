@@ -72,8 +72,9 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   // matrix automatically after processing.
   const matrixRef = db.collection('biometricData').doc(branchId);
   const matrixSnapshot = await matrixRef.get();
-  const existingRecords = matrixSnapshot.exists && Array.isArray(matrixSnapshot.data()?.data)
-    ? matrixSnapshot.data().data as BiometricRecord[]
+  const matrixData = matrixSnapshot.exists ? matrixSnapshot.data() : undefined;
+  const existingRecords: BiometricRecord[] = Array.isArray(matrixData?.data)
+    ? matrixData.data as BiometricRecord[]
     : [];
   const matrixByEmployeeDate = new Map<string, BiometricRecord>();
 
