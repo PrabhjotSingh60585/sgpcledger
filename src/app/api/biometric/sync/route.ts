@@ -242,8 +242,9 @@ export async function POST(req: Request) {
       if (saved > 0 && affectedPeriods.size > 0) {
         for (const period of Array.from(affectedPeriods)) {
           const [y, m] = period.split('-');
-          autoProcessAttendance(branchId, parseInt(m, 10), parseInt(y, 10)).catch((err) => {
+          await autoProcessAttendance(branchId, parseInt(m, 10), parseInt(y, 10)).catch((err) => {
             console.error('[Biometric Sync] Auto processing notice for', period, err.message);
+            throw err;
           });
         }
       }
