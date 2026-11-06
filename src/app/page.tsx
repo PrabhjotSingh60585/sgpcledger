@@ -581,7 +581,7 @@ export default function HomePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
               
               {/* Pillar 1: Source Financial Modules */}
               <Card className="rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900 shadow-xl flex flex-col justify-between hover:border-amber-400 transition-all p-1 text-slate-950 dark:text-white">
@@ -683,7 +683,7 @@ export default function HomePage() {
               </Card>
 
               {/* Pillar 4: Governance and oversight layer */}
-              <Card className="rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900 shadow-xl flex flex-col hover:border-sky-400 transition-all p-1 text-slate-950 dark:text-white">
+              <Card className="rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900 shadow-xl hover:border-sky-400 transition-all p-1 text-slate-950 dark:text-white">
                 <CardHeader className="pb-2 pt-5 px-5">
                   <div className="flex items-center justify-between mb-2">
                     <Badge variant="outline" className="border-sky-500/40 text-sky-700 dark:text-sky-300 text-[10px] font-black">TIER 4</Badge>

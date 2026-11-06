@@ -1,4 +1,5 @@
 'use client';
+import { useRouter } from 'next/navigation';
 
 import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -192,6 +193,9 @@ function BiometricUploadCard({
   onPeriodChange: (month: number, year: number) => void;
   view?: 'all' | 'devices' | 'holidays' | 'rules';
 }) {
+  const router = useRouter();
+  const [isSyncingAll, setIsSyncingAll] = React.useState(false);
+
   const {
     saveBiometricData,
     employees,
@@ -670,6 +674,65 @@ function BiometricUploadCard({
       });
     } finally {
       setIsUpdatingSingleEmp(null);
+    }
+  };
+
+  // =========================================================
+  // SYNC MACHINE LOG → Commit all biometric records + push
+  // salary drafts for all staff → navigate to Calculator tab
+  // =========================================================
+  const syncAllToCalculator = async () => {
+    if (!parseResult || !parseResult.summaries.length) {
+      toast({ variant: 'destructive', title: 'No Data', description: 'Upload and parse a biometric file first.' });
+      return;
+    }
+    if (!firestore || !currentUser) {
+      toast({ variant: 'destructive', title: 'Auth Error', description: 'Please sign in to sync attendance.' });
+      return;
+    }
+    setIsSyncingAll(true);
+    try {
+      const branchId = branchRootId || currentUserProfile?.branchId || currentUser.uid;
+      const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+      let syncedCount = 0;
+
+      // 1. Build all biometric records for all staff
+      const allEmpRecords = parseResult.summaries.flatMap(s => buildBiometricRecordsForSummary(s));
+      // Keep records outside current month untouched
+      const existingOther = (parseResult.records || []).filter(r => !r.date.startsWith(monthPrefix));
+      await saveBiometricData([...existingOther, ...allEmpRecords]);
+
+      // 2. Compute and save draft salaries for all staff
+      for (const summary of parseResult.summaries) {
+        const existing = (salaries || []).find(s => s.employeeId === summary.employee.id && s.month === month && s.year === year);
+        const protectedStatuses = ['approved', 'paid', 'finalized'];
+        if (existing?.isLocked || protectedStatuses.includes(String(existing?.status || '').toLowerCase())) {
+          continue; // Skip locked/approved salaries
+        }
+        try {
+          const { sid, draftSalary } = computeDraftSalaryFromSummary(summary, branchId);
+          await setDoc(doc(firestore, 'salaries', sid), draftSalary, { merge: true });
+          syncedCount++;
+        } catch (e) {
+          console.warn('Sync failed for employee:', summary.employee.name, e);
+        }
+      }
+
+      toast({
+        title: '✅ Machine Log Synced!',
+        description: `${syncedCount} staff attendance committed and salary drafts pushed to Calculator.`,
+      });
+
+      // 3. Navigate to Salary Calculator tab
+      router.push('/dashboard/salary?tab=apply');
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Sync Failed',
+        description: err instanceof Error ? err.message : 'Unknown error during sync.',
+      });
+    } finally {
+      setIsSyncingAll(false);
     }
   };
 
@@ -2255,6 +2318,38 @@ function BiometricUploadCard({
                   <span className="text-[9px] font-black uppercase text-rose-700 block">Net LWP Days</span>
                   <span className="text-lg font-black text-rose-700">{parseResult.stats.totalLwpDays} Days</span>
                 </div>
+              </div>
+
+              {/* ── Sync Machine Log Action Banner ── */}
+              <div className="px-4 py-3 md:px-6 bg-gradient-to-r from-emerald-50 to-green-50 border-b border-emerald-200 dark:from-emerald-950/40 dark:to-green-950/40 dark:border-emerald-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Fingerprint className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-black text-emerald-900 dark:text-emerald-200">ਮਸ਼ੀਨ ਲੌਗ ਸਿੰਕ — Sync Machine Log</div>
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                      {parseResult.summaries.length} staff parsed • Auto-commit to Attendance Matrix &amp; push drafts to Salary Calculator
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => { void syncAllToCalculator(); }}
+                  disabled={isSyncingAll}
+                  className="shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-black shadow-md transition-all"
+                >
+                  {isSyncingAll ? (
+                    <>
+                      <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                      Syncing…
+                    </>
+                  ) : (
+                    <>
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                      Sync to Calculator →
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* Group & Staff Filter Toolbar */}
