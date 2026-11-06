@@ -156,7 +156,7 @@ const Sidebar = React.forwardRef<
     {
       side = "left",
       variant = "sidebar",
-      collapsible = "icon",
+      collapsible = "offcanvas",
       className,
       children,
       ...props
@@ -167,7 +167,10 @@ const Sidebar = React.forwardRef<
     const hoverExpanded = React.useRef(false)
 
     const handleMouseEnter = () => {
-      if (!isMobile && collapsible === "icon" && !open) {
+      // In off-canvas mode, the sidebar is fully removed from the layout.
+      // Hovering the slim edge sensor reveals it temporarily without changing
+      // the user's saved/manual open state.
+      if (!isMobile && collapsible === "offcanvas" && !open) {
         hoverExpanded.current = true
         setHoverOpen(true)
       }
@@ -237,6 +240,14 @@ const Sidebar = React.forwardRef<
         data-variant={variant}
         data-side={side}
       >
+        {/* Invisible edge sensor: the menu is fully hidden until the pointer reaches the left screen edge. */}
+        {collapsible === "offcanvas" && !open && (
+          <div
+            aria-hidden="true"
+            className="fixed inset-y-0 left-0 z-[60] hidden w-2 cursor-e-resize md:block"
+            onMouseEnter={handleMouseEnter}
+          />
+        )}
         {/* This is what handles the sidebar gap on desktop */}
         <div
           className={cn(
