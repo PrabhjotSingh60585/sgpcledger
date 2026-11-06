@@ -23,6 +23,7 @@ import { useLanguage } from '@/context/language-context';
 import { useData } from '@/context/data-context';
 import {
   Fingerprint,
+  BookOpen,
   Database,
   Wifi,
   WifiOff,
@@ -1296,8 +1297,158 @@ if __name__ == "__main__":
         )}
       </div>
 
+      <div className="flex justify-end -mt-3">
+        <Button
+          type="button"
+          onClick={() => setActiveMethod('guide')}
+          variant="outline"
+          className="rounded-xl border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50 gap-2 font-bold text-xs"
+        >
+          <BookOpen className="h-4 w-4" /> Step-by-Step Setup Guide
+        </Button>
+      </div>
+
       {/* ─── UNIFIED METHOD PANELS ON ONE PAGE ────────────────── */}
       <Tabs value={activeMethod} onValueChange={setActiveMethod} className="w-full">
+        {/* Illustrated installation and operating guide */}
+        <TabsContent value="guide" className="space-y-6 mt-0">
+          <Card className="overflow-hidden rounded-3xl border-indigo-200 shadow-sm">
+            <CardHeader className="bg-gradient-to-r from-indigo-50 via-white to-emerald-50 border-b border-indigo-100 p-6">
+              <div className="flex items-center gap-3">
+                <span className="rounded-2xl bg-indigo-100 p-3 text-indigo-700"><BookOpen className="h-6 w-6" /></span>
+                <div>
+                  <CardTitle className="text-xl font-black text-slate-900">Biometric Setup – Step-by-Step Guide</CardTitle>
+                  <CardDescription className="mt-1 text-sm">Illustrated instructions for connecting a branch's biometric terminals, importing punches and validating attendance.</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6 p-5 md:p-7">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <p className="text-sm font-black text-emerald-950">Recommended setup order</p>
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-4">
+                  {[
+                    ['1','Prepare branch & staff IDs'],
+                    ['2','Connect one supported source'],
+                    ['3','Test and map sample punches'],
+                    ['4','Verify Attendance Matrix'],
+                  ].map(([n,label]) => (
+                    <div key={n} className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-white p-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-black text-white">{n}</span>
+                      <span className="text-xs font-bold text-slate-700">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border bg-white p-4 md:p-5">
+                <p className="text-sm font-black text-slate-900">How attendance reaches SGPC Ledger</p>
+                <p className="mt-1 text-xs text-slate-500">Illustrative data-flow image – actual availability depends on the selected hardware, local network and configured integration.</p>
+                <div className="mt-4 grid grid-cols-1 items-center gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
+                    <svg viewBox="0 0 180 105" role="img" aria-label="Biometric terminal illustration" className="mx-auto h-24 w-full max-w-[180px]">
+                      <rect x="57" y="5" width="66" height="94" rx="11" fill="#172554"/><rect x="64" y="12" width="52" height="25" rx="4" fill="#bfdbfe"/><path d="M90 18v13m-8-7a8 8 0 0 1 16 0m-20 3a12 12 0 0 1 24 0m-28 4a16 16 0 0 1 32 0" fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round"/><circle cx="90" cy="55" r="11" fill="#34d399"/><path d="M85 55l4 4 7-9" fill="none" stroke="#064e3b" strokeWidth="2.5" strokeLinecap="round"/><rect x="75" y="75" width="30" height="4" rx="2" fill="#64748b"/>
+                    </svg>
+                    <p className="mt-2 text-xs font-black text-slate-800">Biometric terminal</p>
+                    <p className="text-[10px] text-slate-500">Staff punches in/out</p>
+                  </div>
+                  <div className="hidden text-emerald-600 md:block"><svg viewBox="0 0 40 24" className="h-6 w-10"><path d="M2 12h32m-8-8 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-center">
+                    <svg viewBox="0 0 180 105" role="img" aria-label="Integration sources illustration" className="mx-auto h-24 w-full max-w-[180px]">
+                      <rect x="54" y="8" width="72" height="89" rx="9" fill="#312e81"/><rect x="62" y="17" width="56" height="13" rx="3" fill="#c7d2fe"/><rect x="62" y="38" width="56" height="9" rx="3" fill="#818cf8"/><rect x="62" y="54" width="56" height="9" rx="3" fill="#a5b4fc"/><rect x="62" y="70" width="56" height="9" rx="3" fill="#c7d2fe"/><circle cx="90" cy="87" r="3" fill="#34d399"/>
+                    </svg>
+                    <p className="mt-2 text-xs font-black text-slate-800">Integration source</p>
+                    <p className="text-[10px] text-slate-500">ADMS, local sync, USB or API</p>
+                  </div>
+                  <div className="hidden text-emerald-600 md:block"><svg viewBox="0 0 40 24" className="h-6 w-10"><path d="M2 12h32m-8-8 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-center">
+                    <svg viewBox="0 0 180 105" role="img" aria-label="Attendance records illustration" className="mx-auto h-24 w-full max-w-[180px]">
+                      <rect x="45" y="8" width="90" height="89" rx="9" fill="#065f46"/><rect x="57" y="20" width="66" height="12" rx="3" fill="#a7f3d0"/><path d="M60 48h60M60 60h60M60 72h42" stroke="#d1fae5" strokeWidth="5" strokeLinecap="round"/><circle cx="115" cy="82" r="8" fill="#34d399"/>
+                    </svg>
+                    <p className="mt-2 text-xs font-black text-slate-800">SGPC Attendance Matrix</p>
+                    <p className="text-[10px] text-slate-500">Mapped and verified punches</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 p-5">
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-slate-100 p-2"><Fingerprint className="h-5 w-5 text-slate-700"/></span><h3 className="font-black text-slate-900">Step 1 – Prepare the branch</h3></div>
+                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
+                    <li>Select the correct branch in Setup Scope.</li><li>Ensure staff profiles exist and each employee has a unique Biometric ID.</li><li>Record each terminal's model, serial number, local IP, port and software/database details.</li><li>Set the terminal and attendance computer to the correct date, time and IST time zone.</li><li>Keep a small test group ready to create identifiable test punches.</li>
+                  </ol>
+                  <div className="mt-4 rounded-xl bg-slate-50 p-3">
+                    <svg viewBox="0 0 300 95" role="img" aria-label="Employee biometric ID mapping example" className="h-24 w-full">
+                      <rect x="2" y="2" width="296" height="91" rx="9" fill="#f8fafc" stroke="#cbd5e1"/><text x="15" y="22" fontSize="10" fontWeight="bold" fill="#334155">MACHINE ID</text><text x="112" y="22" fontSize="10" fontWeight="bold" fill="#334155">MATCHED STAFF</text><path d="M15 31h270M15 57h270" stroke="#cbd5e1"/><text x="15" y="48" fontSize="11" fill="#0f172a">1001</text><text x="112" y="48" fontSize="11" fill="#0f172a">Employee A</text><text x="15" y="75" fontSize="11" fill="#0f172a">1002</text><text x="112" y="75" fontSize="11" fill="#0f172a">Employee B</text><path d="M75 44h24m-5-4 5 4-5 4M75 71h24m-5-4 5 4-5 4" stroke="#059669" strokeWidth="1.7" fill="none"/>
+                    </svg>
+                    <p className="text-[10px] text-slate-500">Example only: machine IDs must match the staff Biometric ID stored in SGPC Ledger.</p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-cyan-200 p-5">
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-cyan-50 p-2"><Radio className="h-5 w-5 text-cyan-700"/></span><h3 className="font-black text-slate-900">Step 2 – ADMS Cloud Push</h3></div>
+                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
+                    <li>Register the terminal serial number and a clear device name in the ADMS panel.</li><li>Open the terminal's Communication / Cloud Server / ADMS settings.</li><li>Enter the server host, port and endpoint exactly as displayed by the deployed SGPC Ledger configuration.</li><li>Enable ADMS, save the terminal settings and reconnect the machine to the network.</li><li>Refresh Registered Cloud Terminals and confirm a recent heartbeat before relying on automatic pushes.</li>
+                  </ol>
+                  <div className="mt-4 rounded-xl bg-cyan-50 p-3 text-xs text-cyan-950"><b>Network note:</b> use the exact host, port and path shown in this hub. Do not assume port 80/443 or a device protocol path unless the deployed server and model documentation confirm it. Never expose the machine's admin port directly to the public internet.</div>
+                </div>
+
+                <div className="rounded-2xl border border-violet-200 p-5">
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-violet-50 p-2"><Database className="h-5 w-5 text-violet-700"/></span><h3 className="font-black text-slate-900">Step 3 – SQL Database Sync</h3></div>
+                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
+                    <li>On the computer running the attendance software, identify the database host, port, database, punch table and column names.</li><li>Create a dedicated read-only database account; do not use the database administrator login.</li><li>Enter the connection details and map Employee ID, staff name, punch date, punch time, direction and device ID.</li><li>Click Test SQL Connection, review the result and then Save SQL Settings.</li><li>For a hosted SGPC Ledger deployment, run the local Python sync daemon on the school's LAN computer if the cloud server cannot reach the private database IP.</li>
+                  </ol>
+                  <div className="mt-4 rounded-xl bg-violet-50 p-3">
+                    <svg viewBox="0 0 300 82" role="img" aria-label="SQL connection configuration illustration" className="h-20 w-full">
+                      <rect x="4" y="5" width="88" height="70" rx="8" fill="#ede9fe" stroke="#8b5cf6"/><ellipse cx="48" cy="20" rx="22" ry="7" fill="#7c3aed"/><path d="M26 20v32c0 9 44 9 44 0V20M26 36c0 9 44 9 44 0" stroke="#7c3aed" strokeWidth="2" fill="none"/><rect x="121" y="10" width="174" height="62" rx="8" fill="#fff" stroke="#c4b5fd"/><text x="135" y="28" fontSize="10" fontWeight="bold" fill="#4c1d95">HOST / PORT</text><text x="135" y="43" fontSize="10" fill="#334155">192.168.1.100 : 3306</text><text x="135" y="59" fontSize="9" fill="#64748b">Read-only account · mapped columns</text><path d="M94 40h22m-6-5 6 5-6 5" stroke="#7c3aed" strokeWidth="2" fill="none"/>
+                    </svg>
+                    <p className="text-[10px] text-slate-500">Illustrative values only. Use the actual database and table details provided by the school's attendance software.</p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200 p-5">
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-emerald-50 p-2"><HardDrive className="h-5 w-5 text-emerald-700"/></span><h3 className="font-black text-slate-900">Step 4 – USB Pen Drive Import</h3></div>
+                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
+                    <li>Export attendance records for the required date range from the terminal to a USB drive.</li><li>Open USB Pen-Drive in this hub and select the exported file.</li><li>Check the detected month/year and choose the correct Attendance Matrix period.</li><li>Review every suggested biometric ID-to-staff match; skip unknown IDs.</li><li>Confirm the matches and sync, then verify the imported punch days.</li>
+                  </ol>
+                  <div className="mt-4 flex items-center gap-3 rounded-xl bg-emerald-50 p-3">
+                    <svg viewBox="0 0 90 80" role="img" aria-label="USB flash drive illustration" className="h-16 w-20 shrink-0"><path d="M34 7h22v18h11v39a9 9 0 0 1-9 9H32a9 9 0 0 1-9-9V25h11z" fill="#059669"/><path d="M38 7v12m14-12v12" stroke="#d1fae5" strokeWidth="4"/><rect x="35" y="39" width="20" height="13" rx="3" fill="#a7f3d0"/></svg>
+                    <p className="text-[10px] text-emerald-950">USB import is a manual offline collection method. Internet is needed when the records are saved to the hosted Attendance Matrix.</p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200 p-5">
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-amber-50 p-2"><Key className="h-5 w-5 text-amber-700"/></span><h3 className="font-black text-slate-900">Step 5 – Server API</h3></div>
+                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
+                    <li>Generate a branch-specific API key from the Server API panel.</li><li>Copy the API endpoint and configure the approved local attendance sender or vendor software.</li><li>Send the branch ID, employee biometric ID, punch date/time and device identifier using the documented payload.</li><li>Keep the key secret, use HTTPS and rotate it if exposed.</li><li>Confirm the API response and verify that the punch appears under the correct branch and employee.</li>
+                  </ol>
+                  <div className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-950"><b>Security:</b> never paste API keys into screenshots, shared documents or public support chats. Only authorised systems should send punches.</div>
+                </div>
+
+                <div className="rounded-2xl border border-rose-200 p-5">
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-rose-50 p-2"><Server className="h-5 w-5 text-rose-700"/></span><h3 className="font-black text-slate-900">Step 6 – Realtime FK Server</h3></div>
+                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
+                    <li>Install the Realtime FK Server on a Windows computer on the school's network, following the vendor's instructions.</li><li>Install the required IIS and ASP.NET hosting components for the exact FK Server build.</li><li>Configure its database and publish/start the service in IIS.</li><li>Test that the FK Server is reachable from another authorised computer on the LAN.</li><li>Enter the base URL and attendance API URL in this panel and save them.</li><li>Obtain the vendor's API authentication, endpoint and response documentation before treating FK Server as a live punch source.</li>
+                  </ol>
+                  <div className="mt-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-950"><b>Current limitation:</b> saving the FK Server URLs only stores configuration. It does not itself prove that attendance retrieval is connected; the vendor API adapter must be implemented and tested.</div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 p-5">
+                <div className="flex items-center gap-2"><RefreshCw className="h-5 w-5 text-emerald-700"/><h3 className="font-black text-slate-900">Step 7 – Universal Smart Pull & final verification</h3></div>
+                <ol className="mt-3 grid grid-cols-1 gap-2 pl-5 text-xs leading-relaxed text-slate-600 md:grid-cols-2">
+                  <li className="list-decimal">Choose the start and end dates at the top of the hub.</li><li className="list-decimal">Click Universal Smart Pull to request records from the supported, configured sources.</li><li className="list-decimal">Review the pull summary and source status; an offline or unsupported source must not be reported as successful.</li><li className="list-decimal">Check employee mapping, dates, times, branch ownership and duplicate handling.</li><li className="list-decimal">Compare sample records with the original terminal/software logs.</li><li className="list-decimal">Only after verification, use the Attendance Matrix for monthly review and salary processing.</li>
+                </ol>
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"><b>Important:</b> Universal Smart Pull can only retrieve from methods whose server-side connectors are actually available and configured. A visible setup card or saved URL is not proof of a working connection.</div>
+              </div>
+
+              <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
+                <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Illustrations are explanatory diagrams, not photographs of your specific terminal or screenshots of a particular firmware version. Menu names vary by manufacturer and model.</p>
+                <Button type="button" onClick={() => setActiveMethod('adms')} className="rounded-xl bg-indigo-700 font-bold text-xs text-white hover:bg-indigo-800">Start Setup: ADMS <ExternalLink className="ml-2 h-3.5 w-3.5"/></Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         {/* Method 1: ADMS Cloud Protocol */}
         <TabsContent value="adms" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
