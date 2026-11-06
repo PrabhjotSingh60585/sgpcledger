@@ -2075,6 +2075,16 @@ function BiometricUploadCard({
                   <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
                   SQL & Machine Settings
                 </Button>
+
+                <Button
+                  type="button"
+                  variant="default"
+                  className="h-11 rounded-2xl font-black uppercase text-[9px] tracking-wider bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5 shadow-xs"
+                  onClick={() => syncAllToCalculator()}
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Commit Hub
+                </Button>
               </div>
             </>
           )}

@@ -57,6 +57,8 @@ interface AttendanceRow {
     ml: number;
     lwp: number;
     breakDays: number;
+    od: number;
+    hd: number;
     salaryId?: string;
     hasChanges?: boolean;
 }
@@ -79,7 +81,7 @@ interface IndividualPunchDay {
 const calculateSalaryForEmployee = (
     employee: Employee,
     globalStructure: SalaryStructure | undefined,
-    attendance: { totalDays: number; lwp: number; cl: number; ml: number; breakDays: number },
+    attendance: { totalDays: number; lwp: number; cl: number; ml: number; breakDays: number; od: number; hd: number },
     allStructures: SalaryStructure[],
     isRoundingOn: boolean = true,
     payrollDate: string = new Date().toISOString().split('T')[0]
@@ -87,9 +89,16 @@ const calculateSalaryForEmployee = (
     const totalDays = Math.max(0, Number(attendance.totalDays || 0));
     const lwp = Math.max(0, Number(attendance.lwp || 0));
     const breakDays = Math.max(0, Number(attendance.breakDays || 0));
+    const od = Math.max(0, Number(attendance.od || 0));
+    const hd = Math.max(0, Number(attendance.hd || 0));
     const roundValue = (num: number) => (isRoundingOn ? Math.round(num) : num);
     
-    const payableDays = Math.max(0, totalDays - lwp - breakDays);
+    // Payable days: present + HD*0.5 + OD - LWP - breakDays
+    // OD counts as full working day, HD counts as half day
+    const totalPresent = totalDays - lwp - breakDays - od - hd;
+    const totalHalfDayEquivalent = hd * 0.5;
+    const totalWorking = Math.max(0, totalPresent + totalHalfDayEquivalent);
+    const payableDays = Math.max(0, totalWorking - lwp - breakDays);
     const prorate = (amount: number, isProrated: boolean) => isProrated && totalDays > 0 ? (amount / totalDays) * payableDays : amount;
 
     if (employee.calculationSource === 'Monthly Rent' && (employee.fleet || []).length > 0) {
@@ -243,7 +252,7 @@ const calculateSalaryForEmployee = (
     return { 
         baseAmount, payableDays, basicSalary: calculatedBasic, grossSalary: totalEarnings, netSalary, 
         earnings: calculatedEarnings, deductions: calculatedDeductions, adminCharge: Math.round(epfD / 24),
-        employerEpf, employerEsi, epfDeduction: epfD
+        employerEpf, employerEsi, epfDeduction: epfD, od: od, hd: hd
     };
   };
 
@@ -631,6 +640,8 @@ export default function IndividualAttendanceTab() {
               ml: Number(s?.ml || 0), 
               lwp: Number(s?.lwp || 0), 
               breakDays: Number(s?.breakDays || 0), 
+              od: Number(s?.od || 0), 
+              hd: Number(s?.hd || 0),
               salaryId: s?.id,
               hasChanges: false
             };
@@ -697,13 +708,15 @@ export default function IndividualAttendanceTab() {
             .sort((a, b) => b.fromDate.localeCompare(a.fromDate))
             .find(item => payrollDate >= item.fromDate && (!item.toDate || payrollDate <= item.toDate));
         const structure = salaryStructures.find(s => s.id === (assignment?.salaryStructureId || employee.salaryStructureId));
-        const calculated = calculateSalaryForEmployee(employee, structure, { totalDays: totalDaysInMonth, cl: rowData.cl, ml: rowData.ml, lwp: rowData.lwp, breakDays: rowData.breakDays }, salaryStructures, true, payrollDate);
+        const calculated = calculateSalaryForEmployee(employee, structure, { totalDays: totalDaysInMonth, cl: rowData.cl, ml: rowData.ml, lwp: rowData.lwp, breakDays: rowData.breakDays, od: rowData.od, hd: rowData.hd }, salaryStructures, true, payrollDate);
         
         const updateData: Partial<Salary> = { 
             cl: rowData.cl, 
             ml: rowData.ml, 
             lwp: rowData.lwp, 
-            breakDays: rowData.breakDays, 
+            breakDays: rowData.breakDays,
+            od: rowData.od,
+            hd: rowData.hd,
             ...calculated, 
             branchId 
         };
@@ -735,6 +748,57 @@ export default function IndividualAttendanceTab() {
         toast({ variant: 'destructive', title: 'Error', description: 'Failed to record entries.' }); 
     } finally { 
         setIsSaving(false); 
+    }
+  };
+
+  // Pull attendance from attendance management (attendance_logs)
+  const pullAttendanceFromManagement = async () => {
+    if (!db || !user || !currentUserProfile) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Sign in required to pull attendance.' });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const branchId = currentUserProfile.branchId || user.uid;
+      const start = new Date(year, month - 1, 1).toISOString().split('T')[0];
+      const end = new Date(year, month, 0).toISOString().split('T')[0];
+
+      // Fetch attendance_logs from Firestore
+      const logsRef = collection(db, 'attendance_logs');
+      const q = query(logsRef, where('employeeId', '!=', ''), where('logDate', '>=', start), where('logDate', '<=', end));
+      const snap = await getDocs(q);
+
+      const records: any[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as any;
+        records.push({
+          employeeId: d.employeeId,
+          biometricId: d.biometricId || d.employeeId,
+          date: d.logDate,
+          inTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6)}` : '09:00',
+          outTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6)}` : '17:00',
+          status: 'P',
+          remarks: 'Pulled from attendance management system'
+        });
+      });
+
+      if (records.length > 0) {
+        // Save to biometricData collection
+        await setDoc(doc(db, 'biometricData', branchId), {
+          userId: user.uid,
+          branchId,
+          data: records,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+
+        toast({ title: 'Pulled', description: `Imported ${records.length} attendance records from management system.` });
+      } else {
+        toast({ title: 'No Data', description: 'No attendance records found for this period.' });
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Pull Failed', description: e.message || 'Could not pull attendance.' });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -1252,7 +1316,7 @@ export default function IndividualAttendanceTab() {
           <CardHeader className="bg-primary/5 border-b py-8 px-10 flex flex-row items-center justify-between flex-wrap gap-6 text-slate-900">
             <div>
                 <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Monthly Attendance Audit Matrix</CardTitle>
-                <CardDescription className="font-medium text-sm text-slate-600">Manual leave overrides (CL, ML, LWP, Break Days) for salary payroll calculations.</CardDescription>
+                <CardDescription className="font-medium text-sm text-slate-600">Manual leave overrides (CL, ML, LWP, Break Days, OD, HD) for salary payroll calculations.</CardDescription>
             </div>
             <div className="flex gap-3">
                 <div className="flex gap-2">
@@ -1263,7 +1327,7 @@ export default function IndividualAttendanceTab() {
                         className="rounded-xl font-black h-11 px-6 border-primary/20 text-primary hover:bg-primary/5 shadow-sm gap-2"
                     >
                         {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                        Record Drafts ({selectedIds.size})
+                        Save Attendance ({selectedIds.size})
                     </Button>
                     {isAdmin && (
                         <Button 
@@ -1321,6 +1385,18 @@ export default function IndividualAttendanceTab() {
                     <Input placeholder="Search staff..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="h-11 pl-10 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" />
                 </div>
               </div>
+            </div className="mb-6">
+
+            <div className="flex flex-wrap gap-3 mb-6">
+                <Button
+                    variant="outline"
+                    onClick={pullAttendanceFromManagement}
+                    disabled={isSaving}
+                    className="rounded-xl font-black h-11 px-6 border-emerald-300 text-emerald-800 hover:bg-emerald-50 shadow-sm gap-2"
+                >
+                    <RefreshCw className="h-4 w-4" />
+                    Pull Attendance from Management
+                </Button>
             </div>
 
             <div className="rounded-[2.5rem] border-2 border-dashed overflow-hidden bg-white shadow-sm">
@@ -1333,6 +1409,8 @@ export default function IndividualAttendanceTab() {
                             <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-slate-600">ML</TableHead>
                             <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-red-600">LWP</TableHead>
                             <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-muted-foreground">Break</TableHead>
+                            <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-amber-700">OD</TableHead>
+                            <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-sky-700">HD</TableHead>
                             <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-primary">Payable Days</TableHead>
                             <TableHead className="text-right pr-10 text-[10px] font-black uppercase tracking-widest text-slate-600">Audit Status</TableHead>
                         </TableRow>
@@ -1356,6 +1434,8 @@ export default function IndividualAttendanceTab() {
                                     <TableCell><Input type="number" step="0.5" value={row.ml} onChange={e => handleInputChange(row.employeeId, 'ml', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner" /></TableCell>
                                     <TableCell><Input type="number" step="0.5" value={row.lwp} onChange={e => handleInputChange(row.employeeId, 'lwp', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-red-50 border-none font-black text-red-600 shadow-inner" /></TableCell>
                                     <TableCell><Input type="number" step="0.5" value={row.breakDays} onChange={e => handleInputChange(row.employeeId, 'breakDays', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-muted/50 border-none font-bold shadow-inner" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" value={row.od} onChange={e => handleInputChange(row.employeeId, 'od', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-amber-50 border-none font-black text-amber-700 shadow-inner" /></TableCell>
+                                    <TableCell><Input type="number" step="0.5" value={row.hd} onChange={e => handleInputChange(row.employeeId, 'hd', e.target.value)} className="h-9 w-20 mx-auto text-center rounded-xl bg-sky-50 border-none font-black text-sky-700 shadow-inner" /></TableCell>
                                     <TableCell className="text-center">
                                         <Badge variant="outline" className="h-9 w-20 flex items-center justify-center rounded-xl font-black text-lg bg-primary/5 border-primary/20 text-primary shadow-inner">
                                             {payable}
@@ -1373,6 +1453,26 @@ export default function IndividualAttendanceTab() {
                         })}
                     </TableBody>
                 </Table>
+            </div>
+            <div className="flex flex-wrap gap-3 mt-4">
+              <Button
+                type="button"
+                onClick={handlePullAttendanceFromManagement}
+                disabled={isSaving}
+                className="rounded-xl font-black h-11 px-6 border-emerald-300 text-emerald-800 hover:bg-emerald-50 shadow-sm gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Pull Attendance from Management
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSaveSelected}
+                disabled={isSaving}
+                className="rounded-xl font-black h-11 px-6 bg-primary hover:bg-primary/90 text-white shadow-sm gap-2"
+              >
+                <Save className="h-4 w-4" />
+                Save Attendance
+              </Button>
             </div>
           </CardContent>
         </Card>
