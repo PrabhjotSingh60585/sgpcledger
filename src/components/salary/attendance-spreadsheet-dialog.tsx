@@ -1832,12 +1832,18 @@ export function AttendanceSpreadsheetDialog({
           const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
           const st = row.dailyAttendance[d] || 'P';
 
+          const sourcePunch = biometricRecords.find(
+            (record) => record.employeeId === row.employeeId && record.date === dateStr
+          );
           biometricRecordsToSave.push({
             employeeId: row.employeeId,
             name: row.name,
             date: dateStr,
-            inTime: st === 'P' ? '09:00' : st === 'HD' ? '09:00' : '00:00',
-            outTime: st === 'P' ? '17:00' : st === 'HD' ? '13:00' : '00:00',
+            // Keep actual terminal times when available; never fabricate punch times
+            // from a status cell or a manual attendance correction.
+            ...(sourcePunch?.inTime ? { inTime: sourcePunch.inTime } : {}),
+            ...(sourcePunch?.outTime ? { outTime: sourcePunch.outTime } : {}),
+            ...(sourcePunch?.sourceBiometricId ? { sourceBiometricId: sourcePunch.sourceBiometricId } : {}),
             status: st,
             isHalfDay: st === 'HD',
             isOnDuty: st === 'OD',
