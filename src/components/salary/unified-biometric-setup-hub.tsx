@@ -785,7 +785,7 @@ if __name__ == "__main__":
         if (!activeBranchId) throw new Error('Select the branch that owns this attendance log before importing it.');
         // Every supported format must enter ID matching; spreadsheets may use device IDs
         // that are not yet stored on staff profiles and must not fail before review.
-        {
+        if (result.fileType !== 'unknown') {
           const recordsByBiometricId = new Map<string, BiometricRecord[]>();
           for (const record of periodRecords) {
             const biometricId = String(record.sourceBiometricId || record.employeeId).trim();
