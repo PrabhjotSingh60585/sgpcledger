@@ -2225,9 +2225,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => {
     if (!db) return;
+    const priorSalary = (salaries || []).find(item => item.id === id);
+    const wasAlreadyApproved = priorSalary?.status === 'approved';
     await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
     if (s === 'approved') await syncApprovedSalaryAccrual([id]);
-    if (s === 'approved' && salaries && employees) {
+    // Balance reconciliation is a one-time transition, not a side effect of
+    // every retry/re-open of an already approved salary record.
+    if (s === 'approved' && !wasAlreadyApproved && salaries && employees) {
       const sal = salaries.find(item => item.id === id);
       if (sal) {
         const emp = employees.find(e => e.id === sal.employeeId);
@@ -2340,7 +2344,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const saveBiometricAttendance = React.useCallback(async (eid: string, m: number, y: number, cl: number, ml: number, lwp: number, b: number) => {
     if (!user || !db || !branchRootId) return;
-    const sid = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y)?.id;
+    const existingSalary = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y);
+    if (existingSalary?.status === 'approved' || existingSalary?.isLocked) {
+      throw new Error('This salary period is approved or locked. Use a controlled payroll adjustment instead of changing its attendance totals.');
+    }
+    const sid = existingSalary?.id;
     const data: any = {
       cl,
       ml,
