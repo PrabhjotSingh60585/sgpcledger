@@ -741,14 +741,7 @@ export function AppSidebar() {
           duty: 'canManageEnquiries',
           featureId: 'reception',
         },
-        {
-          href: '/dashboard/school-inquiries',
-          label: isPunjabi ? 'ਸਕੂਲ ਦਾਖਲਾ ਪੁੱਛਗਿੱਛ' : 'School Enquiry Desk',
-          icon: GraduationCap,
-          color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800',
-          roles: ['admin', 'superadmin', 'super-admin', 'developer', 'executive', 'auditor', 'branch', 'principal', 'branch_manager', 'head_office', 'secretary_education', 'assistant_director'],
-          featureId: 'reception',
-        },
+
         {
           href: '/dashboard/library',
           label: isPunjabi ? 'ਕੇਂਦਰੀ ਲਾਇਬ੍ਰੇਰੀ' : 'Central Library',
