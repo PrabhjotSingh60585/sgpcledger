@@ -821,7 +821,6 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਕੈਂਪਸ ਅਤੇ ਅਕਾਦਮਿਕ ਸੇਵਾਵਾਂ' : 'CAMPUS & ACADEMIC SERVICES',
       items: itemsFor([
         '/dashboard/reception',
-        '/dashboard/school-inquiries',
         '/dashboard/library',
         '/dashboard/student-management',
         '/dashboard/udise-preparation',
@@ -1138,7 +1137,7 @@ export function AppSidebar() {
             <SidebarGroup key={group.label} className="p-0">
               <SidebarGroupLabel 
                 onClick={() => toggleGroupCollapse(group.label)}
-                className="cursor-pointer select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-2 mb-1 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+                className="cursor-pointer select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-2 mb-1 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 group-data-[collapsible=icon]:hidden"
               >
                 <span>{group.label}</span>
                 <ChevronDown className={cn(
