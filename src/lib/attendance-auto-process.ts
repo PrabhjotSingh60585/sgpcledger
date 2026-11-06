@@ -1,6 +1,6 @@
 import { getAdminDb } from './firebase-admin';
 import { aggregatePunchesIntoRecords, evaluateAttendanceRules, AttendanceParseOptions } from './attendance-parser';
-import type { Employee, Salary, AttendanceLog } from './types';
+import type { Employee, AttendanceLog, BiometricRecord } from './types';
 import crypto from 'crypto';
 
 export async function autoProcessAttendance(branchId: string, month: number, year: number) {
@@ -65,9 +65,41 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   
   const records = aggregatePunchesIntoRecords(punches, employees, options);
   const { summaries } = evaluateAttendanceRules(records, options);
-  
-  // 5. Removed Salary Updates as requested by user.
-  // Attendance sync only records to `attendance_logs` and does not auto-update draft salaries.
-  // return success
+
+  // 5. Publish the processed month into the same branch-scoped collection used
+  // by Attendance Matrix. Every ingestion path that writes attendance_logs
+  // (ADMS/API/FK and other server-side device feeds) therefore updates the
+  // matrix automatically after processing.
+  const matrixRef = db.collection('biometricData').doc(branchId);
+  const matrixSnapshot = await matrixRef.get();
+  const existingRecords = matrixSnapshot.exists && Array.isArray(matrixSnapshot.data()?.data)
+    ? matrixSnapshot.data().data as BiometricRecord[]
+    : [];
+  const matrixByEmployeeDate = new Map<string, BiometricRecord>();
+
+  existingRecords.forEach((record) => {
+    if (record?.employeeId && record?.date) {
+      matrixByEmployeeDate.set(`${String(record.employeeId).trim()}_${record.date}`, record);
+    }
+  });
+
+  // Rebuild only the month being processed. Other months remain untouched.
+  records.forEach((record) => {
+    if (!record.employeeId || !record.date) return;
+    matrixByEmployeeDate.set(
+      `${String(record.employeeId).trim()}_${record.date}`,
+      { ...record, source: 'biometric_auto_sync' } as BiometricRecord
+    );
+  });
+
+  await matrixRef.set({
+    branchId,
+    data: Array.from(matrixByEmployeeDate.values()),
+    updatedAt: new Date().toISOString(),
+    lastAutoProcessedAt: new Date().toISOString(),
+    lastAutoProcessedPeriod: `${year}-${monthStr}`,
+  }, { merge: true });
+
+  // Attendance sync deliberately does not update draft or approved salaries.
   return;
 }
