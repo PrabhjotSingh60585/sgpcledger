@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import * as React from 'react';
 import { Button } from "@/components/ui/button";
@@ -582,13 +582,13 @@ export default function ReportsPage() {
                         </div>
                         <div className="h-0.5 w-full bg-slate-200/80 dark:bg-slate-800 rounded-full" />
                     </div>
-                    <div
-                        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 xl:gap-5 w-full items-stretch"
+                                        <div
+                        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
                         role="region"
-                        aria-label={`${category} reports`}
+                        aria-label={`\${category} report slider`}
                     >
                         {categoryReports.map(report => (
-                            <div key={report.title} className="min-w-0 h-full">
+                            <div key={report.title} className="min-w-0 overflow-hidden">
                                 <ReportCard
                                     report={report}
                                     header={reportHeader}

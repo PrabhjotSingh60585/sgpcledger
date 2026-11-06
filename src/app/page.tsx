@@ -683,50 +683,54 @@ export default function HomePage() {
               </Card>
 
               {/* Pillar 4: Governance and oversight layer */}
-              <Card className="rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900 shadow-xl flex flex-col justify-between hover:border-sky-400 transition-all p-1 text-slate-950 dark:text-white">
-                <CardHeader className="pb-3">
+              <Card className="rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900 shadow-xl flex flex-col hover:border-sky-400 transition-all p-1 text-slate-950 dark:text-white">
+                <CardHeader className="pb-2 pt-5 px-5">
                   <div className="flex items-center justify-between mb-2">
-                    <Badge variant="outline" className="border-sky-500/40 text-sky-700 dark:text-sky-300 text-[10px]">TIER 4 · OVERSIGHT</Badge>
-                    <Badge className="bg-sky-500/20 text-sky-800 dark:text-sky-300 text-[10px]">Governance Layer</Badge>
+                    <Badge variant="outline" className="border-sky-500/40 text-sky-700 dark:text-sky-300 text-[10px] font-black">TIER 4</Badge>
+                    <Badge className="bg-sky-500/20 text-sky-800 dark:text-sky-300 text-[10px] font-black">Multi-Level</Badge>
                   </div>
-                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase">Governance &amp; Oversight</CardTitle>
-                  <CardDescription className="text-xs text-slate-700 dark:text-slate-400 font-bold">ਨਿਗਰਾਨੀ ਅਤੇ ਲੇਖਾ-ਜਾਂਚ ਪੱਧਰ</CardDescription>
+                  <CardTitle className="text-lg font-black text-slate-950 dark:text-white uppercase tracking-tight">Governance Desks</CardTitle>
+                  <CardDescription className="text-xs text-amber-700 dark:text-amber-400 font-bold mt-0.5">ਤਿੰਨ-ਪੱਧਰੀ ਸੰਸਥਾਗਤ ਨਿਗਰਾਨੀ</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-3 text-xs">
-                  <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
-                    Tier 4 is the oversight layer above the ledger—not another transaction or accounting tier. Each desk has a distinct review scope:
+                <CardContent className="space-y-2.5 text-xs px-5 pb-5">
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400 font-medium">
+                    Three distinct oversight desks — each with a separate review scope, reporting chain, and decision authority.
                   </p>
-                  <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20">
-                    <div className="flex items-center gap-1.5 font-black text-amber-900 dark:text-amber-300 text-xs">
-                      <Building2 className="w-4 h-4" /> Branch · Local operations
+
+                  <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-1">
+                    <div className="flex items-center gap-1.5 font-black text-amber-800 dark:text-amber-300 text-xs">
+                      <Building2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>1. Branch Desk <span className="font-normal text-amber-700 dark:text-amber-400">(ਸ਼ਾਖਾ ਬ੍ਰਾਂਚ)</span></span>
                     </div>
-                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
-                      Reviews its own budgets, daily cash closing, and branch financial position.
+                    <p className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold leading-snug pl-5">
+                      Instant financial position, real-time unspent budget ceiling, and daily cash closing.
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-500/20">
-                    <div className="flex items-center gap-1.5 font-black text-sky-900 dark:text-sky-300 text-xs">
-                      <Landmark className="w-4 h-4" /> Head Office · Consolidated view
+                  <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-500/20 space-y-1">
+                    <div className="flex items-center gap-1.5 font-black text-sky-800 dark:text-sky-300 text-xs">
+                      <Landmark className="w-3.5 h-3.5 shrink-0" />
+                      <span>2. Head Office <span className="font-normal text-sky-700 dark:text-sky-400">(ਮੁੱਖ ਦਫ਼ਤਰ)</span></span>
                     </div>
-                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
-                      Monitors network-wide balances, bank positions, and routed approvals.
+                    <p className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold leading-snug pl-5">
+                      Consolidated trial balance across the multi-branch network, bank positions, and Secretary approvals.
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
-                    <div className="flex items-center gap-1.5 font-black text-indigo-900 dark:text-indigo-300 text-xs">
-                      <ShieldCheck className="w-4 h-4" /> Auditor · Independent checks
+                  <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 space-y-1">
+                    <div className="flex items-center gap-1.5 font-black text-indigo-800 dark:text-indigo-300 text-xs">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>3. Auditor Portal <span className="font-normal text-indigo-700 dark:text-indigo-400">(ਆਡੀਟਰ)</span></span>
                     </div>
-                    <p className="text-[11px] text-slate-800 dark:text-slate-300 font-bold mt-1 leading-relaxed">
-                      Examines supporting records, reconciles Tally discrepancies, and records audit findings.
+                    <p className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold leading-snug pl-5">
+                      Forensic drill-down, Tally reconciliation discrepancy resolver, and formal notice issuance.
                     </p>
                   </div>
 
-                  <div className="pt-2 text-center">
+                  <div className="pt-1">
                     <Link href="/dashboard">
-                      <Button size="sm" className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl">
-                        Open Finance Control <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                      <Button size="sm" className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs rounded-xl h-9">
+                        Open Finance Control <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                       </Button>
                     </Link>
                   </div>

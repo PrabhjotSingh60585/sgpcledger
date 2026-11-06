@@ -354,7 +354,13 @@ export function SystemDescriptionHub() {
   const hoverTimersRef = React.useRef<Record<string, NodeJS.Timeout>>({});
 
   const toggleCard = (id: string) => {
-    setExpandedCards(prev => ({ ...prev, [id]: !prev[id] }));
+    setExpandedCards(prev => {
+      const wasOpen = !!prev[id];
+      // close all, then toggle the clicked one
+      const next: Record<string, boolean> = {};
+      if (!wasOpen) next[id] = true;
+      return next;
+    });
   };
 
   const expandAll = () => {
@@ -373,8 +379,18 @@ export function SystemDescriptionHub() {
       clearTimeout(hoverTimersRef.current[id]);
       delete hoverTimersRef.current[id];
     }
-    // Open on hover smoothly
-    setExpandedCards(prev => ({ ...prev, [id]: true }));
+    // Cancel any pending close for all cards
+    Object.keys(hoverTimersRef.current).forEach(k => {
+      if (k !== id) {
+        clearTimeout(hoverTimersRef.current[k]);
+        delete hoverTimersRef.current[k];
+      }
+    });
+    setExpandedCards(prev => {
+      const next: Record<string, boolean> = {};
+      next[id] = true;
+      return next;
+    });
   };
 
   const handleMouseLeave = (id: string) => {
