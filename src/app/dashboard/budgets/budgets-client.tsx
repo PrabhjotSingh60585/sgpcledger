@@ -940,6 +940,83 @@ export function BudgetsClient() {
               </Button>
             </CardContent>
           </Card>
+
+          {/* Budget Allocation Details Ledger: chronological vendor-wise expenditure with rolling utilization */}
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-indigo-600" />
+                {isPunjabi ? 'ਬਜਟ ਅਲਾਟਮੈਂਟ ਵੇਰਵਾ ਲੇਜ਼ਰ' : 'Budget Allocation Details Ledger'}
+              </CardTitle>
+              <CardDescription>
+                {isPunjabi
+                  ? 'ਹਰ ਦਰਜ ਖਰਚੇ ਤੋਂ ਬਾਅਦ ਚੱਲਦਾ ਕੁੱਲ ਖਰਚਾ ਅਤੇ ਬਾਕੀ ਮਨਜ਼ੂਰਸ਼ੁਦਾ ਬਕਾਇਆ।'
+                  : 'Vendor-wise posted expenditure in date order, with a running utilized total and remaining approved balance after every expense.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {activeBudget.heads.filter(head => (head.approvedAmount || 0) > 0 || (head.actualQ1 || 0) + (head.actualQ2 || 0) + (head.actualQ3 || 0) + (head.actualQ4 || 0) > 0).map(head => {
+                const headTransactions = (allTransactions || [])
+                  .filter(tx => {
+                    if (tx.type !== 'expenditure') return false;
+                    const directId = String(tx.budgetHeadId || '').trim().toLowerCase();
+                    const directName = String(tx.budgetHeadName || '').trim().toLowerCase();
+                    return directId === String(head.headId || '').toLowerCase()
+                      || directId === String(head.headCode || '').toLowerCase()
+                      || directName === String(head.englishName || '').toLowerCase()
+                      || directName === String(head.punjabiName || '').toLowerCase();
+                  })
+                  .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id).localeCompare(String(b.id)));
+                let runningTotal = 0;
+                const approved = Number(head.approvedAmount || 0);
+                const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+                return (
+                  <div key={head.headId} className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{head.headCode} · {head.englishName}</p>
+                        <p className="text-xs text-muted-foreground">{head.punjabiName}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-xs">
+                        <span>Approved: <b>{money(approved)}</b></span>
+                        <span>Posted expenses: <b>{money(headTransactions.reduce((sum, tx) => sum + Number(tx.amount || 0), 0))}</b></span>
+                        <span>Balance: <b>{money(approved - headTransactions.reduce((sum, tx) => sum + Number(tx.amount || 0), 0))}</b></span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader><TableRow>
+                          <TableHead className="whitespace-nowrap">Date / Voucher</TableHead>
+                          <TableHead className="min-w-[190px]">Vendor / Payee</TableHead>
+                          <TableHead className="min-w-[220px]">Particulars</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">Expense</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">Running Total</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">Remaining Balance</TableHead>
+                        </TableRow></TableHeader>
+                        <TableBody>
+                          {headTransactions.length === 0 ? (
+                            <TableRow><TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">No mapped posted expenses for this budget head.</TableCell></TableRow>
+                          ) : headTransactions.map(tx => {
+                            runningTotal += Number(tx.amount || 0);
+                            const raw = tx.rawEntity || {};
+                            const vendor = raw.vendorName || raw.supplierName || raw.partyName || raw.vendor || raw.supplier || raw.party?.name || raw.payeeName || raw.beneficiaryName || tx.creditAccount || tx.debitAccount || 'Not recorded';
+                            return <TableRow key={tx.id}>
+                              <TableCell className="whitespace-nowrap text-xs">{tx.date || '—'}<div className="text-[10px] text-muted-foreground">{tx.voucherNumber || tx.referenceNo || tx.id}</div></TableCell>
+                              <TableCell className="text-xs font-semibold">{String(vendor)}</TableCell>
+                              <TableCell className="text-xs"><div>{tx.particulars || tx.narration || '—'}</div>{tx.accountingSource && <div className="text-[10px] text-muted-foreground">{tx.accountingSource} · {tx.voucherType || tx.source}</div>}</TableCell>
+                              <TableCell className="text-right text-xs tabular-nums">{money(Number(tx.amount || 0))}</TableCell>
+                              <TableCell className="text-right text-xs font-semibold tabular-nums">{money(runningTotal)}</TableCell>
+                              <TableCell className={`text-right text-xs font-semibold tabular-nums ${approved - runningTotal < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{money(approved - runningTotal)}</TableCell>
+                            </TableRow>;
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* SLIDE 03: REPORT AND EXPORT */}
