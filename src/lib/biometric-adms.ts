@@ -428,9 +428,10 @@ export async function ingestAdmsPunches(
   if (saved > 0 && affectedPeriods.size > 0) {
     for (const period of Array.from(affectedPeriods)) {
       const [y, m] = period.split('-');
-      autoProcessAttendance(branchId, parseInt(m, 10), parseInt(y, 10)).catch((e) =>
-        console.warn('[ADMS Auto Process Notice]:', e?.message)
-      );
+      await autoProcessAttendance(branchId, parseInt(m, 10), parseInt(y, 10)).catch((e) => {
+        console.error('[ADMS Auto Process Error]:', e?.message);
+        throw e;
+      });
     }
   }
 
