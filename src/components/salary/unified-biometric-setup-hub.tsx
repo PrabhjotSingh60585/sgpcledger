@@ -783,7 +783,9 @@ if __name__ == "__main__":
         }
         setAvailableUsbPeriods([]);
         if (!activeBranchId) throw new Error('Select the branch that owns this attendance log before importing it.');
-        if (result.fileType === 'machine_log') {
+        // Every supported format must enter ID matching; spreadsheets may use device IDs
+        // that are not yet stored on staff profiles and must not fail before review.
+        {
           const recordsByBiometricId = new Map<string, BiometricRecord[]>();
           for (const record of periodRecords) {
             const biometricId = String(record.sourceBiometricId || record.employeeId).trim();
@@ -904,7 +906,8 @@ if __name__ == "__main__":
       for (const match of selectedMatches) {
         const employee = employees.find((candidate) => candidate.id === match.employeeId);
         if (!employee) throw new Error('A selected staff profile is no longer available. Review the mappings and try again.');
-        const biometricIdConflict = employees.find((candidate) =>
+        const biometricIdIsInternalEmployeeId = employees.some((candidate) => candidate.id === match.biometricId);
+        const biometricIdConflict = biometricIdIsInternalEmployeeId ? undefined : employees.find((candidate) =>
           candidate.id !== employee.id &&
           String(candidate.biometricId || '').trim() === match.biometricId
         );
@@ -915,7 +918,8 @@ if __name__ == "__main__":
 
       await Promise.all(selectedMatches.flatMap((match) => {
         const employee = employees.find((candidate) => candidate.id === match.employeeId);
-        return employee && String(employee.biometricId || '').trim() !== match.biometricId
+        const isInternalEmployeeId = employees.some((candidate) => candidate.id === match.biometricId);
+        return employee && !isInternalEmployeeId && String(employee.biometricId || '').trim() !== match.biometricId
           ? [updateEmployee(employee.id, { biometricId: match.biometricId })]
           : [];
       }));
