@@ -17,14 +17,18 @@ export async function POST(req: Request) {
     const studentName = clean(body.studentName, 120);
     const parentName = clean(body.parentName, 120);
     const phone = clean(body.phone, 20).replace(/[^0-9+\-\s]/g, '');
+    const institutionType = body.institutionType === 'college' ? 'college' : 'school';
     const schoolName = clean(body.schoolName, 180);
-    const classApplyingFor = clean(body.classApplyingFor, 60);
+    const classApplyingFor = clean(body.classApplyingFor, 100);
+    const courseInterest = clean(body.courseInterest || (institutionType === 'college' ? body.classApplyingFor : ''), 100);
+    const previousQualification = clean(body.previousQualification, 120);
+    const universityAffiliation = clean(body.universityAffiliation, 160);
     const email = clean(body.email, 160).toLowerCase();
     const city = clean(body.city, 100);
     const message = clean(body.message, 1500);
 
-    if (studentName.length < 2 || parentName.length < 2 || phone.replace(/\D/g, '').length < 10 || !schoolName || !classApplyingFor) {
-      return NextResponse.json({ success: false, error: 'Please provide student name, parent name, valid phone number, preferred school and class.' }, { status: 400 });
+    if (studentName.length < 2 || parentName.length < 2 || phone.replace(/\D/g, '').length < 10 || !schoolName || (institutionType === 'college' ? (!courseInterest || !previousQualification) : !classApplyingFor)) {
+      return NextResponse.json({ success: false, error: institutionType === 'college' ? 'Please provide student and guardian names, valid phone number, preferred college, course and previous qualification.' : 'Please provide student name, parent name, valid phone number, preferred school and class.' }, { status: 400 });
     }
 
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -93,9 +97,14 @@ export async function POST(req: Request) {
       parentName,
       phone,
       email,
+      institutionType,
       schoolName: resolvedSchoolName,
+      collegeName: institutionType === 'college' ? resolvedSchoolName : '',
       branchId: branchId || null,
-      classApplyingFor,
+      classApplyingFor: institutionType === 'school' ? classApplyingFor : courseInterest,
+      courseInterest: institutionType === 'college' ? courseInterest : '',
+      previousQualification: institutionType === 'college' ? previousQualification : '',
+      universityAffiliation: institutionType === 'college' ? universityAffiliation : '',
       city,
       message,
       status: 'New',
@@ -111,7 +120,7 @@ export async function POST(req: Request) {
       inquiryNo,
       inquiryId: doc.id,
       branchId,
-      message: 'Your enquiry has been submitted. The school office and administration have received your admission enquiry.'
+      message: institutionType === 'college' ? 'Your college enquiry has been submitted to the admissions team.' : 'Your enquiry has been submitted. The school office and administration have received your admission enquiry.'
     });
   } catch (error: any) {
     console.error('[School enquiry] Submission failed:', error);
