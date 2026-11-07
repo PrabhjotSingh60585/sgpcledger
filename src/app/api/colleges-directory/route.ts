@@ -10,7 +10,8 @@ export async function GET() {
       .map((doc) => ({ id: doc.id, ...doc.data() }))
       .filter((branch: any) => {
         const type = String(branch.institutionType || branch.branchType || branch.type || '').trim().toLowerCase();
-        return type === 'college' || type === 'university' || type === 'higher education';
+        const name = String(branch.branchName || branch.name || '').toLowerCase();
+        return type === 'college' || type === 'university' || type === 'higher education' || (type === 'school/college' && /college|university/.test(name));
       })
       .map((branch: any) => ({
         id: String(branch.id || branch.branchId || branch.uid || ''),
