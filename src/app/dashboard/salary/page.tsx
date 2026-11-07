@@ -8,6 +8,7 @@ import SalarySetupTab from './salary-setup-tab';
 import ManageTab from './manage-tab';
 import { useData } from '@/context/data-context';
 import FullReviewTab from './full-review-tab';
+import DetailedAttendanceReport from './detailed-attendance-report';
 import ApplyTab from './apply-tab';
 import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
@@ -93,6 +94,7 @@ export default function SalaryManagementPage() {
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
+        { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
       ];
@@ -268,6 +270,7 @@ export default function SalaryManagementPage() {
             <TabsContent value="employees" className="m-0 focus-visible:ring-0">
                 <EmployeesTab />
             </TabsContent>
+            {isAdmin && <TabsContent value="attendance" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport /></TabsContent>}
             <TabsContent value="process" className="m-0 focus-visible:ring-0">
                 <SalaryTab salaryToEditId={salaryToEditId} setSalaryToEditId={setSalaryToEditId} />
             </TabsContent>
