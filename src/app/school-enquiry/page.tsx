@@ -36,9 +36,27 @@ function SchoolEnquiryForm() {
 
   const [schools, setSchools] = React.useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
 
+  const isCollegeEnquiry = params?.get('institutionType') === 'college';
+
   React.useEffect(() => {
-    fetchLiveSchoolsDirectory().then((list) => {
-      if (Array.isArray(list) && list.length > 0) setSchools(list);
+    Promise.all([
+      fetchLiveSchoolsDirectory(),
+      fetch('/api/colleges-directory', { cache: 'no-store' }).then((response) => response.ok ? response.json() : { colleges: [] }).catch(() => ({ colleges: [] })),
+    ]).then(([schoolList, collegeData]) => {
+      const collegeOptions = (Array.isArray(collegeData?.colleges) ? collegeData.colleges : []).map((college: any) => ({
+        id: college.id,
+        name: college.branchName || college.name || 'SGPC College',
+        branchId: college.id,
+        address: college.address || '',
+        district: college.district || college.city || '',
+        state: 'Punjab',
+        principal: college.principalName || college.headOfBranch || '',
+        email: college.contactEmail || college.email || '',
+        mobile: college.contactPhone || college.phone || '',
+        badge: 'SGPC College',
+        hasActiveFeePortal: false,
+      })) as SgpcSchoolDirectoryItem[];
+      setSchools([...(Array.isArray(schoolList) ? schoolList : []), ...collegeOptions]);
     });
   }, []);
 
@@ -129,11 +147,11 @@ function SchoolEnquiryForm() {
         <div className="rounded-3xl border border-amber-400/20 bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/50 p-6 md:p-9 shadow-xl">
           <div className="flex items-center gap-3 text-amber-300">
             <GraduationCap className="h-8 w-8" />
-            <span className="text-xs font-black uppercase tracking-[.2em]">School Admission Enquiry Desk</span>
+            <span className="text-xs font-black uppercase tracking-[.2em]">{isCollegeEnquiry ? "College Admission Enquiry Desk" : "School Admission Enquiry Desk"}</span>
           </div>
-          <h1 className="mt-4 text-3xl font-black md:text-4xl text-white">Find the right SGPC school</h1>
+          <h1 className="mt-4 text-3xl font-black md:text-4xl text-white">{isCollegeEnquiry ? "Find the right SGPC college" : "Find the right SGPC school"}</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-            Share your contact details and the school you are interested in. The selected school office can follow up with you about admissions, visits, and session schedules.
+            Share your contact details and the institution you are interested in. The selected institution office can follow up with you about admissions, visits, and session schedules.
           </p>
         </div>
 
@@ -147,7 +165,7 @@ function SchoolEnquiryForm() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/30 text-[9px] font-bold uppercase py-0 px-2">
-                    Preselected School
+                    {isCollegeEnquiry ? "Preselected College" : "Preselected School"}
                   </Badge>
                   <span className="text-[10px] text-slate-400">{matchedSchool.district}</span>
                 </div>
