@@ -1092,7 +1092,6 @@ function StaffDirectoryTab() {
     phone: false,
     biometricId: false,
     contractType: false,
-    signupCode: false,
     bankDetails: false,
     joiningDate: false,
     status: false,
@@ -1123,7 +1122,6 @@ function StaffDirectoryTab() {
         String(e.srNo).includes(q) ||
         (e.payScaleName && e.payScaleName.toLowerCase().includes(q)) ||
         (e.grade && e.grade.toLowerCase().includes(q)) ||
-        (e.signupCode && e.signupCode.toLowerCase().includes(q)) ||
         (e.biometricId && e.biometricId.toLowerCase().includes(q)) ||
         (e.phone && e.phone.toLowerCase().includes(q)) ||
         (e.phoneNumber && e.phoneNumber.toLowerCase().includes(q))
@@ -1253,13 +1251,6 @@ function StaffDirectoryTab() {
                   <Briefcase className="h-3.5 w-3.5 mr-2 text-slate-500" /> Tenure / Contract
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
-                  checked={visibleColumns.signupCode}
-                  onCheckedChange={() => toggleColumn('signupCode')}
-                  className="font-bold text-xs rounded-lg py-2"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 mr-2 text-slate-500" /> Signup Code
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
                   checked={visibleColumns.bankDetails}
                   onCheckedChange={() => toggleColumn('bankDetails')}
                   className="font-bold text-xs rounded-lg py-2"
@@ -1311,9 +1302,6 @@ function StaffDirectoryTab() {
               )}
               {visibleColumns.contractType && (
                 <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Contract Type</TableHead>
-              )}
-              {visibleColumns.signupCode && (
-                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Signup Code</TableHead>
               )}
               {visibleColumns.bankDetails && (
                 <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Bank / IFSC</TableHead>
@@ -1445,11 +1433,6 @@ function StaffDirectoryTab() {
                       <Badge variant="outline" className="text-[9px] font-bold uppercase border-slate-300 bg-slate-50 text-slate-700">
                         {employee.contractType || 'Regular'}
                       </Badge>
-                    </TableCell>
-                  )}
-                  {visibleColumns.signupCode && (
-                    <TableCell className="text-xs font-mono font-bold text-indigo-700">
-                      {employee.signupCode || '—'}
                     </TableCell>
                   )}
                   {visibleColumns.bankDetails && (

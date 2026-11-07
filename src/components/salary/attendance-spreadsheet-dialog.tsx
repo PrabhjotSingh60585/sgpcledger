@@ -264,6 +264,7 @@ export function AttendanceSpreadsheetDialog({
     salaryStructures,
     holidays,
     leaveRequests,
+    biometricData,
     saveBiometricData,
     currentUser,
     currentBranchId: branchRootId,
@@ -273,6 +274,20 @@ export function AttendanceSpreadsheetDialog({
 
   const firestore = useFirestore();
   const { toast } = useToast();
+
+  // The spreadsheet reads the canonical branch attendance store, not only the
+  // one-time records passed by its parent. This makes every successful device
+  // pull visible to both the Interactive Sheet and the Attendance Matrix.
+  const biometricRecords = React.useMemo(() => {
+    const storedRecords = biometricData?.data || [];
+    const incomingRecords = initialRecords || [];
+    const byEmployeeDate = new Map<string, BiometricRecord>();
+    [...storedRecords, ...incomingRecords].forEach((record) => {
+      if (!record?.employeeId || !record?.date) return;
+      byEmployeeDate.set(`${String(record.employeeId).trim()}_${record.date}`, record);
+    });
+    return Array.from(byEmployeeDate.values());
+  }, [biometricData?.data, initialRecords]);
 
   const today = new Date();
   const [month, setMonth] = React.useState<number>(initialMonth || today.getMonth() + 1);
@@ -457,7 +472,7 @@ export function AttendanceSpreadsheetDialog({
         const isHoliday = holidaysList.includes(dateStr);
 
         // Check if biometric record passed in or matches
-        const punch = (initialRecords || []).find(
+        const punch = biometricRecords.find(
           (r) =>
             (r.employeeId === emp.id || (r as any).biometricId === emp.biometricId) &&
             r.date === dateStr
@@ -543,6 +558,7 @@ export function AttendanceSpreadsheetDialog({
     salaries,
     holidays,
     initialRecords,
+    biometricRecords,
     leaveRequests,
     salaryStructures,
     activeEarnings,
@@ -1148,8 +1164,8 @@ export function AttendanceSpreadsheetDialog({
         }
       }
 
-      if (punches.length === 0 && initialRecords && initialRecords.length > 0) {
-        punches = initialRecords;
+      if (punches.length === 0 && biometricRecords.length > 0) {
+        punches = biometricRecords;
       }
 
       let matchedCount = 0;
@@ -1815,7 +1831,7 @@ export function AttendanceSpreadsheetDialog({
     }
   };
 
-  // Button to Update Data Directly From Sheet to App
+  // Push calculated attendance and payroll inputs to Salary Desk. Approved/locked periods are immutable.
   const handleUpdateAppDirectlyFromSheet = async () => {
     if (!firestore || !currentUser) {
       toast({
@@ -1838,12 +1854,18 @@ export function AttendanceSpreadsheetDialog({
           const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
           const st = row.dailyAttendance[d] || 'P';
 
+          const sourcePunch = biometricRecords.find(
+            (record) => record.employeeId === row.employeeId && record.date === dateStr
+          );
           biometricRecordsToSave.push({
             employeeId: row.employeeId,
             name: row.name,
             date: dateStr,
-            inTime: st === 'P' ? '09:00' : st === 'HD' ? '09:00' : '00:00',
-            outTime: st === 'P' ? '17:00' : st === 'HD' ? '13:00' : '00:00',
+            // Keep actual terminal times when available; never fabricate punch times
+            // from a status cell or a manual attendance correction.
+            ...(sourcePunch?.inTime ? { inTime: sourcePunch.inTime } : {}),
+            ...(sourcePunch?.outTime ? { outTime: sourcePunch.outTime } : {}),
+            ...(sourcePunch?.sourceBiometricId ? { sourceBiometricId: sourcePunch.sourceBiometricId } : {}),
             status: st,
             isHalfDay: st === 'HD',
             isOnDuty: st === 'OD',
@@ -1858,10 +1880,17 @@ export function AttendanceSpreadsheetDialog({
       // 2. Batch commit Draft Salaries to Firestore `salaries`
       const batch = writeBatch(firestore);
 
+      let protectedSalaryCount = 0;
       calculatedRows.forEach((row) => {
         const existingSalary = (salaries || []).find(
           (s) => s.employeeId === row.employeeId && s.month === month && s.year === year
         );
+        // Attendance can still be refreshed, but a finalized/locked payroll period
+        // must never be silently rewritten by a later biometric pull.
+        if (existingSalary && (existingSalary.status === 'approved' || existingSalary.isLocked)) {
+          protectedSalaryCount += 1;
+          return;
+        }
 
         const sid = existingSalary ? existingSalary.id : uuidv4();
         const docRef = doc(firestore, 'salaries', sid);
@@ -1917,8 +1946,8 @@ export function AttendanceSpreadsheetDialog({
       await batch.commit();
 
       toast({
-        title: 'App Updated Directly From Sheet!',
-        description: `Successfully synchronized ${calculatedRows.length} staff attendance records and draft salaries into the application ledger.`,
+        title: 'Attendance Pushed to Salary Desk',
+        description: `Updated ${calculatedRows.length - protectedSalaryCount} draft payroll records. ${protectedSalaryCount} approved/locked records were protected from changes. Final approval remains in Salary Desk.`,
       });
 
       if (onSyncComplete) onSyncComplete();
@@ -1972,13 +2001,13 @@ export function AttendanceSpreadsheetDialog({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-black tracking-tight">Interactive Attendance & Salary Spreadsheet</h2>
+              <h2 className="text-xl font-black tracking-tight">Interactive Attendance & Salary Control Sheet</h2>
               <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-black text-[9px] uppercase px-2 py-0.5">
                 Formula Engine Active
               </Badge>
             </div>
             <p className="text-xs text-slate-400 font-medium">
-              Editable Attendance Matrix • Biometric & Excel Sync • Applied Salary Structure Formulas (EPF @ 24%, ESI, HRA, DA)
+              Live biometric attendance • Shift and rule-based calculations • Controlled push to Salary Desk
             </p>
           </div>
         </div>
@@ -2193,7 +2222,7 @@ export function AttendanceSpreadsheetDialog({
               </span>
             </div>
 
-            {/* THE CORE BUTTON: Update Data Directly From Sheet to App */}
+            {/* Controlled hand-off: attendance calculations become Salary Desk drafts, never approvals. */}
             <Button
               onClick={handleUpdateAppDirectlyFromSheet}
               disabled={isSyncingToApp}
@@ -2202,12 +2231,12 @@ export function AttendanceSpreadsheetDialog({
               {isSyncingToApp ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin mr-1" />
-                  Syncing App Ledger...
+                  Pushing to Salary Desk...
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-emerald-200" />
-                  Update App Directly From Sheet
+                  Push to Salary Desk
                 </>
               )}
             </Button>
