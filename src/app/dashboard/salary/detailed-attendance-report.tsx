@@ -291,7 +291,7 @@ function ConfirmAttendanceDialog({
     );
 }
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, lwp: number) => Promise<void> }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, lwp: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void> }) => {
     const router = useRouter();
     const totalDaysInMonth = getDaysInMonth(new Date(year, month - 1));
     const daysArray = Array.from({ length: totalDaysInMonth }, (_, i) => i + 1);
@@ -531,7 +531,24 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
             </div>
             <CardFooter className="p-6 bg-slate-50/50 border-t flex flex-wrap justify-end gap-3">
                 {!employee ? <LinkEmployeeDialog biometricId={String(biometricData[0]?.employeeId)} nameFromFile={biometricData[0]?.name || 'Unknown'} /> : <>
-                    <Button type="button" variant="outline" className="h-9 rounded-xl font-black text-[10px] uppercase border-emerald-300 text-emerald-800 gap-1.5" onClick={() => onConfirm(employee.id, cl, lwp)}>
+                    <Button type="button" variant="outline" className="h-9 rounded-xl font-black text-[10px] uppercase border-emerald-300 text-emerald-800 gap-1.5" onClick={async () => {
+                        const records: BiometricRecord[] = dailyData.map((day, index) => {
+                            const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`;
+                            return {
+                                employeeId: employee.id,
+                                name: employee.name,
+                                date,
+                                inTime: day.inTime,
+                                outTime: day.outTime,
+                                status: day.status,
+                                isHalfDay: day.status === 'HD',
+                                isOnDuty: day.status === 'OD',
+                                remarks: dayOverrides[index + 1] ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
+                            };
+                        });
+                        await onSaveAttendance(records);
+                        await onConfirm(employee.id, cl, lwp);
+                    }}>
                         <ShieldCheck className="h-4 w-4" /> Save Attendance
                     </Button>
                     <Button type="button" className="h-9 rounded-xl font-black text-[10px] uppercase bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5" onClick={() => router.push('/dashboard/salary?tab=process&attendanceEmployeeId=' + encodeURIComponent(employee.id) + '&month=' + month + '&year=' + year + '&totalDays=' + totalDaysInMonth + '&cl=' + cl + '&ml=' + ml + '&lwp=' + lwp + '&breakDays=' + Number(salaryRecord?.breakDays || 0) + '&od=' + odCount + '&hd=' + hdCount)}>
@@ -887,6 +904,8 @@ export default function DetailedAttendanceReport({
         }
     };
 
+    const handleSaveMatrixAttendance = async (records: BiometricRecord[]) => { await saveBiometricData(records); };
+
     const handleCommit = async (eid: string, cl: number, lwp: number) => {
         const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
         await saveBiometricAttendance(eid, activeMonth, year, cl, existing?.ml || 0, lwp, existing?.breakDays || 0);
@@ -1131,6 +1150,7 @@ export default function DetailedAttendanceReport({
                                 getGroupName={getGroupName}
                                 getShiftName={getShiftName}
                                 onConfirm={handleCommit}
+                                onSaveAttendance={handleSaveMatrixAttendance}
                             />
                         </div>
                     ))
