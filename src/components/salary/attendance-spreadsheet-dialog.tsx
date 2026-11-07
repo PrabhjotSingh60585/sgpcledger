@@ -3628,7 +3628,35 @@ export function AttendanceSpreadsheetDialog({
                       Close / Done
                     </Button>
 
-                    {/* Single Employee Update Option */}
+                    {/* Send this employee's reviewed sheet values to the salary calculator */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        const dayValues = Object.values(currentIndivRow.dailyAttendance || {});
+                        const od = dayValues.filter((status) => status === 'OD').length;
+                        const hd = dayValues.filter((status) => status === 'HD').length;
+                        const ml = 0;
+                        const params = new URLSearchParams({
+                          tab: 'process',
+                          attendanceEmployeeId: currentIndivRow.employeeId,
+                          month: String(month),
+                          year: String(year),
+                          totalDays: String(totalDays),
+                          cl: String(currentIndivRow.clCount || 0),
+                          ml: String(ml),
+                          lwp: String(currentIndivRow.totalLwp || 0),
+                          breakDays: String(currentIndivRow.breakDays || 0),
+                          od: String(od),
+                          hd: String(hd),
+                        });
+                        window.location.assign('/dashboard/salary?' + params.toString());
+                      }}
+                      className="h-10 px-4 rounded-xl font-black text-xs border-indigo-300 text-indigo-700 hover:bg-indigo-50 gap-1.5"
+                    >
+                      <Calculator className="h-4 w-4" /> Send to Salary Calculator
+                    </Button>
+                    {/* Save this employee's edited attendance */}
                     <Button
                       onClick={() => handleUpdateSingleIndividualAttendance(currentIndivRow.employeeId)}
                       disabled={isUpdatingIndividual}
@@ -3637,12 +3665,12 @@ export function AttendanceSpreadsheetDialog({
                       {isUpdatingIndividual ? (
                         <>
                           <RefreshCw className="h-4 w-4 animate-spin mr-1" />
-                          Updating Employee...
+                          Saving Attendance...
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="h-4 w-4" />
-                          Update Attendance in Individual Record
+                          <Save className="h-4 w-4" />
+                          Save Attendance
                         </>
                       )}
                     </Button>
