@@ -56,3 +56,21 @@ test('institutional read desk remains separate from approval actions', () => {
   assert.match(component, /<AdminInstitutionalReadDesk\s*\/>/);
   assert.match(component, /<AdminMultiBranchApprovalsHub\s*\/>/);
 });
+
+
+test('institutional Admin role is not blocked by Internal Auditor display-name heuristics', () => {
+  const layout = fs.readFileSync(path.join(appRoot, 'dashboard/layout.tsx'), 'utf8');
+  assert.match(layout, /if \(currentUserRole === 'admin'\) return false;/);
+  assert.doesNotMatch(layout, /isAuditorAdmin/);
+});
+
+test('demo seed records are excluded from the live Admin-wide view but remain available in an explicitly selected branch', () => {
+  const dataContext = fs.readFileSync(path.join(root, 'src/context/data-context.tsx'), 'utf8');
+  assert.match(dataContext, /function filterAdminDemoRows/);
+  assert.match(dataContext, /item\?\.demoRecord !== true/);
+  assert.match(dataContext, /item\?\.demoAccount !== true/);
+  assert.match(dataContext, /branchCode\.startsWith\('DEMO-'\)/);
+  assert.match(dataContext, /isAdmin && !isSuperAdmin && !selectedUserIdForAdmin/);
+  assert.match(dataContext, /filterAdminDemoRows\(students, excludeDemoRecordsFromAdmin\)/);
+  assert.match(dataContext, /filterAdminDemoRows\(expenses, excludeDemoRecordsFromAdmin\)/);
+});
