@@ -107,6 +107,7 @@ import { AttendanceSettingsPanel } from '@/components/salary/attendance-settings
 import ShiftsTab from './shifts-tab';
 import ApplyShiftsTab from './apply-shifts-tab';
 import { AttendanceWorkforceOverview } from '@/components/salary/attendance-workforce-overview';
+import { LeaveHubClient } from '@/app/dashboard/leaves/leave-hub-client';
 import { Cpu, SlidersHorizontal as SettingsIcon } from 'lucide-react';
 
 async function getBiometricAuthHeaders(
@@ -3451,7 +3452,8 @@ function LiveLogsTab() {
 }
 
 export default function AttendanceManagementTab() {
-  const { currentBranchId, currentUser } = useData();
+  const { currentBranchId, currentUser, leaveRequests = [] } = useData();
+  const pendingLeavesCount = React.useMemo(() => (leaveRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length, [leaveRequests]);
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
   const today = new Date();
   const [month, setMonth] = React.useState(today.getMonth() + 1);
@@ -3541,6 +3543,14 @@ export default function AttendanceManagementTab() {
             <TabsTrigger value="detailed-report" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
               <LayoutGrid className="h-4 w-4 text-indigo-600" /> Attendance Matrix
             </TabsTrigger>
+            <TabsTrigger value="leave-desk" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
+              <CalendarDays className="h-4 w-4 text-sky-600" /> Leave Management
+              {pendingLeavesCount > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-sky-500 text-white shadow-xs animate-pulse">
+                  {pendingLeavesCount}
+                </span>
+              )}
+            </TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="biometric-upload" className="m-0 focus-visible:ring-0">
@@ -3591,6 +3601,7 @@ export default function AttendanceManagementTab() {
           />
         </TabsContent>
         <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
+        <TabsContent value="leave-desk" className="m-0 focus-visible:ring-0"><LeaveHubClient /></TabsContent>
       </Tabs>
     </div>
   );

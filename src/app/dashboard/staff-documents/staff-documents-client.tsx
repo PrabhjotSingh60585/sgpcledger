@@ -461,7 +461,7 @@ export function StaffDocumentsClient() {
                       try {
                         await verifyStaffDocument(doc.id, 'Verified', 'Batch verified via Dossier Hub.');
                         count++;
-                      } catch (_) {}
+                      } catch (_) { }
                     }
                     setIsBulkVerifying(false);
                     toast({
@@ -995,11 +995,10 @@ export function StaffDocumentsClient() {
                         {emp.contractType || 'Regular'}
                       </Badge>
                       <Badge
-                        className={`text-[9px] font-black uppercase ${
-                          verified > 0
+                        className={`text-[9px] font-black uppercase ${verified > 0
                             ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
                             : 'bg-muted text-muted-foreground'
-                        }`}
+                          }`}
                       >
                         {empDocs.length} Docs ({verified} Verified)
                       </Badge>
@@ -1042,17 +1041,15 @@ export function StaffDocumentsClient() {
                   <CardContent className="p-5 pt-0 space-y-3">
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
                       <div
-                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                          hasDmc ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-muted/30 border-dashed opacity-70'
-                        }`}
+                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${hasDmc ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-muted/30 border-dashed opacity-70'
+                          }`}
                       >
                         <GraduationCap className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <span className="font-bold">DMC: {hasDmc ? 'Present' : 'Missing'}</span>
                       </div>
                       <div
-                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                          hasJoining ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-muted/30 border-dashed opacity-70'
-                        }`}
+                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${hasJoining ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-muted/30 border-dashed opacity-70'
+                          }`}
                       >
                         <FileCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <span className="font-bold">Joining: {hasJoining ? 'Present' : 'Missing'}</span>
