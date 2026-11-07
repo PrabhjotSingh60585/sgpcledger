@@ -169,6 +169,8 @@ export function StaffDocumentsClient() {
     }).filter(({ employee, docs, verifiedCount, pendingCount, requiredDocsPresent }) => {
       const matchesSearch = !query || [
         employee.name,
+      const matchesSearch = !query || [
+        employee.name,
         employee.staffId,
         employee.employeeId,
         employee.id,
