@@ -220,7 +220,7 @@ interface DataContextType {
   unlockAllEmployees: () => Promise<void>;
   deleteSalary: (salaryId: string) => Promise<void>;
   updateSalaryStatus: (salaryId: string, status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending', updates?: Partial<Salary>) => Promise<void>;
-  lockSalary: (salaryId: string) => Promise<void>;
+  lockSalary: (salaryId: string, locked?: boolean) => Promise<void>;
   approveAllSalaries: () => Promise<void>;
   submitAllDraftsForApproval: () => Promise<void>;
   deleteAllApprovedSalariesForAllUsers: () => Promise<void>;
@@ -2259,7 +2259,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
     }
   }, [db, salaries, employees, syncApprovedSalaryAccrual]);
-  const lockSalary = React.useCallback(async (id: string) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: true }); }, [db]);
+  const lockSalary = React.useCallback(async (id: string, locked = true) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: locked }); }, [db]);
   const approveAllSalaries = React.useCallback(async () => {
     if (db && salaries) {
       const batch = writeBatch(db);
