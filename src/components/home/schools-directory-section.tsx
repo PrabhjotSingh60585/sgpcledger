@@ -33,6 +33,7 @@ import {
   fetchLiveSchoolsDirectory,
 } from '@/lib/sgpc-schools-directory';
 import { useData } from '@/context/data-context';
+import { CollegesDirectorySection } from '@/components/home/colleges-directory-section';
 
 export function SchoolsDirectorySection() {
   const { currentUserProfile, isSuperAdmin } = useData();
@@ -47,6 +48,7 @@ export function SchoolsDirectorySection() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
   const [displayLimit, setDisplayLimit] = useState<number>(12);
+  const [activeInstitutionTab, setActiveInstitutionTab] = useState<'schools' | 'colleges'>('schools');
 
   // Load live dynamic schools directory from Firestore / server API
   useEffect(() => {
@@ -110,7 +112,11 @@ export function SchoolsDirectorySection() {
   return (
     <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-[#00141c] dark:via-[#00171f] dark:to-[#00141c] text-slate-900 dark:text-slate-100 border-y border-slate-200/90 dark:border-white/10 shadow-sm">
       <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
-        
+        <div className="mx-auto mb-10 flex w-fit items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-white/10 dark:bg-slate-900" role="tablist" aria-label="Institution directory type">
+          <button type="button" role="tab" aria-selected={activeInstitutionTab === 'schools'} onClick={() => setActiveInstitutionTab('schools')} className={`rounded-xl px-6 py-3 text-sm font-black transition ${activeInstitutionTab === 'schools' ? 'bg-amber-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}><Building2 className="mr-2 inline h-4 w-4" />Schools</button>
+          <button type="button" role="tab" aria-selected={activeInstitutionTab === 'colleges'} onClick={() => setActiveInstitutionTab('colleges')} className={`rounded-xl px-6 py-3 text-sm font-black transition ${activeInstitutionTab === 'colleges' ? 'bg-sky-700 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}><GraduationCap className="mr-2 inline h-4 w-4" />Colleges</button>
+        </div>
+        {activeInstitutionTab === 'colleges' ? <CollegesDirectorySection /> : <>
         {/* Section Header (Light Institutional Theme) */}
         <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
           <Badge className="bg-amber-100 border border-amber-300 text-amber-900 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
@@ -441,29 +447,9 @@ export function SchoolsDirectorySection() {
           </div>
         )}
 
-        {/* Quick Institutional Callout Footer (Light Theme Card on Dark Background) */}
-        <div className="mt-16 bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-amber-500/30 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 max-w-5xl mx-auto shadow-2xl text-slate-900 dark:text-slate-100">
-          <div className="flex items-center gap-4 text-center sm:text-left">
-            <div className="h-14 w-14 rounded-2xl bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0 text-amber-800 shadow-sm">
-              <ShieldCheck className="h-7 w-7" />
-            </div>
-            <div>
-              <h4 className="text-base font-black text-slate-950 dark:text-white">
-                Official SGPC Directorate of Education Verification
-              </h4>
-              <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 font-bold leading-relaxed">
-                All 53 constituent institutions follow centralized curriculum guidelines, certified staff salary scales, and authorized banking clearance under SGPC Guru Nanak Dev Bhawan, Amritsar.
-              </p>
-            </div>
-          </div>
 
-          <Link href="/dashboard/schools-directory" className="shrink-0">
-            <Button className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-10 px-5 rounded-xl gap-2 shadow-lg shadow-amber-600/20">
-              Manage Directory <ChevronRight className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
 
+        </>}
       </div>
     </section>
   );
