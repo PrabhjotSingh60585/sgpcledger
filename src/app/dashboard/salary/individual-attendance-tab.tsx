@@ -694,8 +694,8 @@ export default function IndividualAttendanceTab() {
       }
   };
 
-  const handleSaveSelected = async (targetStatus: 'draft' | 'approved' = 'draft') => {
-    if (!db || !user || !currentUserProfile || selectedIds.size === 0) return;
+  const handleSaveSelected = async (targetStatus: 'draft' | 'approved' = 'draft', employeeIds: string[] = Array.from(selectedIds)) => {
+    if (!db || !user || !currentUserProfile || employeeIds.length === 0) return;
     setIsSaving(true);
     const batch = writeBatch(db);
     const branchId = currentUserProfile.branchId || user.uid;
