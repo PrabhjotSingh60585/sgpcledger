@@ -344,6 +344,16 @@ interface DataContextType {
   lastCloudSyncTime: string | null;
 }
 
+function filterAdminDemoRows<T>(rows: T[] | undefined, excludeDemo: boolean): T[] {
+  const records = rows || [];
+  if (!excludeDemo) return records;
+  return records.filter((record) => {
+    const item = record as any;
+    const branchCode = String(item?.branchCode || '').trim().toUpperCase();
+    return item?.demoRecord !== true && item?.demoAccount !== true && !branchCode.startsWith('DEMO-');
+  });
+}
+
 const DataContext = React.createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children, user }: { children: React.ReactNode; user: User | null }) {
@@ -3292,15 +3302,19 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [user]);
 
+  // Demo seed records stay isolated from the live institutional Admin overview.
+  // Selecting a specific branch (including a demo branch) explicitly restores that branch's records.
+  const excludeDemoRecordsFromAdmin = isAdmin && !isSuperAdmin && !selectedUserIdForAdmin;
+
   const contextValue: DataContextType = React.useMemo(() => ({
-    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
-    branches: branches || [], activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
-    donations: donations || [], golakCounts: golakCounts || [], addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
-    rooms: rooms || [], guests: guests || [], bookings: bookings || [], addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
-    vehicles: vehicles || [], fuelLogs: fuelLogs || [], vehicleMaintenances: vehicleMaintenances || [], transportRoutes: transportRoutes || [], addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance, addTransportRoute, updateTransportRoute, deleteTransportRoute, assignStudentTransport,
-    fiscalBudgets: fiscalBudgets || [], addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
-    workflowDefinitions: workflowDefinitions || [], approvalRequests: approvalRequests || [], addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction, deleteApprovalRequest,
-    parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [],
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers: filterAdminDemoRows(allUsers, excludeDemoRecordsFromAdmin), safeUsers: filterAdminDemoRows(safeUsers, excludeDemoRecordsFromAdmin), safeNonAdminUsers: filterAdminDemoRows(safeNonAdminUsers, excludeDemoRecordsFromAdmin), selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    branches: filterAdminDemoRows(branches, excludeDemoRecordsFromAdmin), activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
+    donations: filterAdminDemoRows(donations, excludeDemoRecordsFromAdmin), golakCounts: filterAdminDemoRows(golakCounts, excludeDemoRecordsFromAdmin), addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
+    rooms: filterAdminDemoRows(rooms, excludeDemoRecordsFromAdmin), guests: filterAdminDemoRows(guests, excludeDemoRecordsFromAdmin), bookings: filterAdminDemoRows(bookings, excludeDemoRecordsFromAdmin), addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
+    vehicles: filterAdminDemoRows(vehicles, excludeDemoRecordsFromAdmin), fuelLogs: filterAdminDemoRows(fuelLogs, excludeDemoRecordsFromAdmin), vehicleMaintenances: filterAdminDemoRows(vehicleMaintenances, excludeDemoRecordsFromAdmin), transportRoutes: filterAdminDemoRows(transportRoutes, excludeDemoRecordsFromAdmin), addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance, addTransportRoute, updateTransportRoute, deleteTransportRoute, assignStudentTransport,
+    fiscalBudgets: filterAdminDemoRows(fiscalBudgets, excludeDemoRecordsFromAdmin), addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
+    workflowDefinitions: filterAdminDemoRows(workflowDefinitions, excludeDemoRecordsFromAdmin), approvalRequests: filterAdminDemoRows(approvalRequests, excludeDemoRecordsFromAdmin), addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction, deleteApprovalRequest,
+    parties: filterAdminDemoRows(parties, excludeDemoRecordsFromAdmin), advances: filterAdminDemoRows(advances, excludeDemoRecordsFromAdmin), expenses: filterAdminDemoRows(expenses, excludeDemoRecordsFromAdmin), bills: filterAdminDemoRows(bills, excludeDemoRecordsFromAdmin), purchaseOrders: filterAdminDemoRows(purchaseOrders, excludeDemoRecordsFromAdmin), bankDetails: filterAdminDemoRows(bankDetails, excludeDemoRecordsFromAdmin),
     accounts: masterAccountsState,
     activeAccounts: masterAccountsState.filter(a => a.status === 'Active' || a.isActive !== false),
     masterBankAccounts: getMasterBankAccounts(branchRootId || undefined),
@@ -3311,14 +3325,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     masterSalaryPayableLedgers: getMasterSalaryPayableLedgers(branchRootId || undefined),
     refreshAccounts, 
     canApproveSalaryAdvances, 
-    salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
-    teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 
-    fixedAssets: fixedAssets || [],
-    stationerySets: stationerySets || [], purchasePermissions: purchasePermissions || [], 
+    salaries: filterAdminDemoRows(salaries, excludeDemoRecordsFromAdmin), employees: filterAdminDemoRows(employees, excludeDemoRecordsFromAdmin), salaryStructures: filterAdminDemoRows(salaryStructures, excludeDemoRecordsFromAdmin), employeeGroups: filterAdminDemoRows(employeeGroups, excludeDemoRecordsFromAdmin), shifts: filterAdminDemoRows(shifts, excludeDemoRecordsFromAdmin), 
+    teamMembers: filterAdminDemoRows(teamMembers, excludeDemoRecordsFromAdmin), roles: filterAdminDemoRows(roles, excludeDemoRecordsFromAdmin), contractTypes: filterAdminDemoRows(contractTypes, excludeDemoRecordsFromAdmin), stockItems: filterAdminDemoRows(stockItems, excludeDemoRecordsFromAdmin), stockCategories: filterAdminDemoRows(stockCategories, excludeDemoRecordsFromAdmin), stockLedgerEntries: filterAdminDemoRows(stockLedgerEntries, excludeDemoRecordsFromAdmin), stores: filterAdminDemoRows(stores, excludeDemoRecordsFromAdmin), storeItems: filterAdminDemoRows(storeItems, excludeDemoRecordsFromAdmin), storeLedgerEntries: filterAdminDemoRows(storeLedgerEntries, excludeDemoRecordsFromAdmin), 
+    fixedAssets: filterAdminDemoRows(fixedAssets, excludeDemoRecordsFromAdmin),
+    stationerySets: filterAdminDemoRows(stationerySets, excludeDemoRecordsFromAdmin), purchasePermissions: filterAdminDemoRows(purchasePermissions, excludeDemoRecordsFromAdmin), 
     keyboardShortcuts, 
     biometricData: biometricData || null, holidays: holidays || null, 
-    bankStatementUploads: bankStatementUploads || [], bankStatementTransactions: bankStatementTransactions || [], cashBookEntries: cashBookEntries || [], reconciliationEntries: reconciliationEntries || [], reconciliationItems: reconciliationItems || [],
-    notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], communications: communications || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [], dailyClosings: dailyClosings || [],
+    bankStatementUploads: filterAdminDemoRows(bankStatementUploads, excludeDemoRecordsFromAdmin), bankStatementTransactions: filterAdminDemoRows(bankStatementTransactions, excludeDemoRecordsFromAdmin), cashBookEntries: filterAdminDemoRows(cashBookEntries, excludeDemoRecordsFromAdmin), reconciliationEntries: filterAdminDemoRows(reconciliationEntries, excludeDemoRecordsFromAdmin), reconciliationItems: filterAdminDemoRows(reconciliationItems, excludeDemoRecordsFromAdmin),
+    notifications: filterAdminDemoRows(notifications, excludeDemoRecordsFromAdmin), cheques: filterAdminDemoRows(cheques, excludeDemoRecordsFromAdmin), leaveRequests: filterAdminDemoRows(leaveRequests, excludeDemoRecordsFromAdmin), staffProfileUpdateRequests: filterAdminDemoRows(staffProfileUpdateRequests, excludeDemoRecordsFromAdmin), dispatchLetters: filterAdminDemoRows(dispatchLetters, excludeDemoRecordsFromAdmin), receiptLetters: filterAdminDemoRows(receiptLetters, excludeDemoRecordsFromAdmin), communications: filterAdminDemoRows(communications, excludeDemoRecordsFromAdmin), staffDocuments: filterAdminDemoRows(staffDocuments, excludeDemoRecordsFromAdmin), students: filterAdminDemoRows(students, excludeDemoRecordsFromAdmin), classFees: filterAdminDemoRows(classFees, excludeDemoRecordsFromAdmin), feeStructures: filterAdminDemoRows(feeStructures, excludeDemoRecordsFromAdmin), feeDiscounts: filterAdminDemoRows(feeDiscounts, excludeDemoRecordsFromAdmin), studentReceipts: filterAdminDemoRows(studentReceipts, excludeDemoRecordsFromAdmin), dailyClosings: filterAdminDemoRows(dailyClosings, excludeDemoRecordsFromAdmin),
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
     saveDailyClosing,
     addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addPurchaseStoreLedgerEntries, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, updateDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument,
@@ -3336,7 +3350,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     setUserPermissionOverridesBatch,
     saveUserDutyPermissions,
   }), [
-    updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, excludeDemoRecordsFromAdmin, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches, activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations, golakCounts, addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms, guests, bookings, addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
