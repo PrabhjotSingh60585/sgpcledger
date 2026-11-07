@@ -20,9 +20,20 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Unlock, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode } from 'lucide-react';
+import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Unlock, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode, Printer, Settings2, CalendarDays } from 'lucide-react';
 import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr } from '@/lib/salary-export-helpers';
 import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { generateSecurePdf } from '@/lib/secure-export';
+import {
+  DEFAULT_SALARY_PDF_LAYOUT,
+  getSalaryPdfDensityScale,
+  getSalaryPdfLayoutSettings,
+  saveSalaryPdfLayoutSettings,
+  type SalaryPdfLayoutSettings,
+} from '@/lib/salary-pdf-settings';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -359,46 +370,46 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                     <div className={cn("h-2.5 w-2.5 rounded-full shadow-sm", auditState.dotColor)} />
                 </div>
             </PopoverTrigger>
-            <PopoverContent className="w-[1100px] max-w-[95vw] rounded-[3rem] shadow-2xl border-none p-0 overflow-hidden bg-white" align="end" onClick={(e) => e.stopPropagation()}>
-                <div className={cn("p-10 pb-8 text-white", auditState.bgHeader)}>
-                    <div className="flex items-center justify-between">
+            <PopoverContent className="w-[96vw] max-w-5xl max-h-[88vh] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 overflow-hidden bg-white dark:bg-slate-900 flex flex-col" align="end" onClick={(e) => e.stopPropagation()}>
+                <div className={cn("p-5 md:p-6 text-white shrink-0", auditState.bgHeader)}>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="space-y-1">
-                            <h4 className="text-2xl font-black uppercase tracking-[0.2em] flex items-center gap-4">
-                                {auditState.icon === 'alert' && <AlertCircle className="h-8 w-8" />}
-                                {auditState.icon === 'warning' && <ShieldAlert className="h-8 w-8" />}
-                                {auditState.icon === 'check' && <CheckCircle2 className="h-8 w-8" />}
+                            <h4 className="text-xl md:text-2xl font-black uppercase tracking-[0.15em] flex items-center gap-3">
+                                {auditState.icon === 'alert' && <AlertCircle className="h-6 w-6 md:h-7 md:w-7" />}
+                                {auditState.icon === 'warning' && <ShieldAlert className="h-6 w-6 md:h-7 md:w-7" />}
+                                {auditState.icon === 'check' && <CheckCircle2 className="h-6 w-6 md:h-7 md:w-7" />}
                                 {auditState.label}
                             </h4>
-                            <p className="text-[10px] font-black text-white/50 uppercase tracking-[0.3em] mt-2">Comparison Matrix: 31D Expected (Full Rate) | Previously Authorized | Current Audit Cycle</p>
+                            <p className="text-[10px] md:text-xs font-black text-white/70 uppercase tracking-[0.2em]">Comparison Matrix: 31D Expected (Full Rate) | Previously Authorized | Current Audit Cycle</p>
                         </div>
-                        <Badge className="bg-white/20 border-white/20 text-white font-black uppercase px-4 h-8 text-[11px] tracking-widest">
+                        <Badge className="bg-white/20 border-white/20 text-white font-black uppercase px-3 py-1 text-[11px] tracking-wider self-start sm:self-auto">
                             {employee?.name}
                         </Badge>
                     </div>
                 </div>
-                <div className="max-h-[700px] overflow-y-auto custom-scrollbar text-slate-900">
-                    <Table>
-                        <TableHeader className="bg-muted/50 sticky top-0 z-10 shadow-sm text-slate-900">
+                <div className="flex-1 overflow-auto custom-scrollbar text-slate-900 min-h-0">
+                    <Table className="min-w-[620px] w-full">
+                        <TableHeader className="bg-muted/60 sticky top-0 z-10 shadow-xs text-slate-900 backdrop-blur-xs">
                             <TableRow className="border-none text-slate-900">
-                                <TableHead className="text-xs font-black uppercase h-16 pl-12 text-slate-900">Component Parameter</TableHead>
-                                <TableHead className='text-right text-xs font-black uppercase h-16 text-primary'>31D Expected (Full Rate)</TableHead>
-                                <TableHead className='text-right text-xs font-black uppercase h-16 text-slate-900'>Previously Authorized</TableHead>
-                                <TableHead className='text-right text-xs font-black uppercase h-16 pr-12 text-slate-900'>Current Audit State</TableHead>
+                                <TableHead className="text-xs font-black uppercase h-11 pl-4 md:pl-6 text-slate-900">Component Parameter</TableHead>
+                                <TableHead className='text-right text-xs font-black uppercase h-11 text-primary'>31D Expected (Full Rate)</TableHead>
+                                <TableHead className='text-right text-xs font-black uppercase h-11 text-slate-900'>Previously Authorized</TableHead>
+                                <TableHead className='text-right text-xs font-black uppercase h-11 pr-4 md:pr-6 text-slate-900'>Current Audit State</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody className="text-slate-900">
                             {rows.map((row, i) => (
                                 <TableRow key={i} className={cn("border-muted/30 transition-colors text-slate-900", row.isHeader ? "bg-primary/5 font-black" : "hover:bg-primary/5")}>
-                                    <TableCell className={cn("text-[13px] pl-12 py-4", row.isHeader ? "text-primary uppercase tracking-tight" : "text-slate-600 font-bold")}>{row.label}</TableCell>
-                                    <TableCell className="text-right text-[13px] font-black text-primary/60">{row.expected}</TableCell>
-                                    <TableCell className="text-right text-[13px] font-bold text-muted-foreground italic">{row.prev}</TableCell>
-                                    <TableCell className={cn("text-right text-base font-black pr-12", row.isMismatch ? "text-red-600 bg-red-50/50" : "text-slate-900")}>{row.current}</TableCell>
+                                    <TableCell className={cn("text-xs md:text-[13px] pl-4 md:pl-6 py-2.5 md:py-3", row.isHeader ? "text-primary uppercase tracking-tight" : "text-slate-600 font-bold")}>{row.label}</TableCell>
+                                    <TableCell className="text-right text-xs md:text-[13px] font-black text-primary/60">{row.expected}</TableCell>
+                                    <TableCell className="text-right text-xs md:text-[13px] font-bold text-muted-foreground italic">{row.prev}</TableCell>
+                                    <TableCell className={cn("text-right text-xs md:text-sm font-black pr-4 md:pr-6", row.isMismatch ? "text-red-600 bg-red-50/60 font-black" : "text-slate-900")}>{row.current}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
                     </Table>
                 </div>
-                <div className="p-6 bg-muted/20 border-t flex justify-center text-slate-900">
+                <div className="p-3 md:p-4 bg-muted/20 border-t flex justify-center text-slate-900 shrink-0">
                     <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground italic">Institutional Audit Verification System v1.0</p>
                 </div>
             </PopoverContent>
@@ -620,6 +631,7 @@ import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 export default function FullReviewTab({ selectedUser, onEdit, onRowClick, selectedRowId }: { selectedUser: UserProfile | null; onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
   const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, lockSalary, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();
   const { toast } = useToast();
+  const db = useFirestore();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
   const [groupFilter, setGroupFilter] = React.useState('all');
@@ -635,6 +647,12 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const [implementationFilter, setImplementationFilter] = React.useState<'All' | 'Pending' | 'In Progress' | 'Completed' | 'Blocked' | 'Needs Review'>('All');
   const [allMonths, setAllMonths] = React.useState(false);
   const [isExportingQr, setIsExportingQr] = React.useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
+  const [pdfPreviewTitle, setPdfPreviewTitle] = React.useState<string>('Consolidated Salary Bill');
+  const [pdfPreviewFilename, setPdfPreviewFilename] = React.useState<string>('Salary_Bill.pdf');
+  const [pdfLayoutDialogOpen, setPdfLayoutDialogOpen] = React.useState(false);
+  const [pdfLayoutSettings, setPdfLayoutSettings] = React.useState<SalaryPdfLayoutSettings>(() => getSalaryPdfLayoutSettings());
 
   // Status mapping to accordion item key
   const statusToAccordionKey: Record<string, string> = {
@@ -834,6 +852,204 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         }
     } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error', description: e.message });
+    }
+  };
+
+  const handleSavePdfLayout = () => {
+    try {
+      saveSalaryPdfLayoutSettings(pdfLayoutSettings);
+      setPdfLayoutSettings(getSalaryPdfLayoutSettings());
+      setPdfLayoutDialogOpen(false);
+      toast({
+        title: 'PDF Layout Saved',
+        description: 'These preferences apply to draft, review, and salary register PDF exports.',
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could Not Save PDF Layout',
+        description: error instanceof Error ? error.message : 'Browser storage is unavailable.',
+      });
+    }
+  };
+
+  const handlePreviewConsolidatedSalaryPdf = async (withQr: boolean = true) => {
+    const records = approvedSalaries.length > 0 ? approvedSalaries : filteredSalaries;
+    if (!records.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No salary records available for the selected cycle.' });
+      return;
+    }
+    setIsGeneratingPdf(true);
+    try {
+      const periodText = allMonths 
+        ? `Full Year ${year}`
+        : `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+      const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || (selectedUser?.displayName) || 'Payroll Desk';
+      const filename = `Consolidated_Salary_Bill_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}.pdf`;
+
+      const doc = await exportSalariesToPdf(records, employees, employeeGroups, {
+        title: 'Consolidated Salary Disbursement Register',
+        filename,
+        periodText,
+        branchName,
+        statusType: approvedSalaries.length > 0 ? 'Approved' : 'Submitted',
+        includeQrCode: withQr,
+        userId: currentUser?.uid,
+        branchId: currentUserProfile?.branchId || selectedUser?.uid,
+      });
+
+      const dataUri = doc.output('datauristring');
+      setPdfPreviewUrl(dataUri);
+      setPdfPreviewTitle(withQr ? 'Consolidated Salary Bill (Official QR Sanctioned)' : 'Consolidated Salary Bill');
+      setPdfPreviewFilename(filename);
+      toast({
+        title: 'Consolidated Salary Bill Generated',
+        description: 'Document generated with institutional layout and opened in live preview.',
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Preview Generation Failed', description: e.message || 'Error occurred while creating PDF.' });
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handlePreviewAttendanceBillPdf = async () => {
+    const records = filteredSalaries;
+    if (!records.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No attendance records match your current filters.' });
+      return;
+    }
+    setIsGeneratingPdf(true);
+    try {
+      const currentLayout = getSalaryPdfLayoutSettings();
+      const densityScale = getSalaryPdfDensityScale(currentLayout.density);
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const reportPeriod = allMonths
+        ? `Full Year ${year}`
+        : `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+
+      const branchName = (currentUserProfile?.displayName || currentUserProfile?.branchName || selectedUser?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase();
+
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.text(branchName, pageWidth / 2, 28, { align: 'center' });
+
+      doc.setFontSize(11);
+      doc.setTextColor(15, 118, 110);
+      doc.text('MONTHLY ATTENDANCE BILL & MUSTER AUDIT REGISTER', pageWidth / 2, 43, { align: 'center' });
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`OFFICIAL ATTENDANCE MATRIX  |  PERIOD: ${reportPeriod}  |  STATUS: [VERIFIED ATTENDANCE RECORD]`, pageWidth / 2, 55, { align: 'center' });
+      doc.setTextColor(0, 0, 0);
+
+      const head = [
+        [{ content: 'STAFF IDENTITY & DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: [220, 220, 220], fontStyle: 'bold' } }, { content: 'ATTENDANCE AUDIT LOG', colSpan: 7, styles: { halign: 'center', fillColor: [240, 240, 240], fontStyle: 'bold' } }],
+        ['SR.', 'STAFF NAME', 'DESIGNATION', 'SERVICE / CONTRACT', 'DAYS', 'PRESENT', 'CL', 'ML', 'LWP', 'BREAK', 'PAYABLE DAYS']
+      ];
+
+      const body: any[] = records.map((s, idx) => {
+        const emp = getEmployee(s.employeeId);
+        const totalDaysVal = Number(s.totalDays) || getDaysInMonth(new Date(s.year, s.month - 1));
+        const clVal = Number(s.cl || 0);
+        const mlVal = Number(s.ml || 0);
+        const lwpVal = Number(s.lwp || 0);
+        const brVal = Number(s.breakDays || 0);
+        const presentDays = totalDaysVal - (clVal + mlVal + lwpVal + brVal);
+        const payableDaysVal = Number(s.payableDays) || Math.max(0, totalDaysVal - lwpVal - brVal);
+
+        return [
+          emp?.srNo || (idx + 1),
+          (emp?.name || 'Staff').toUpperCase(),
+          (emp?.designation || 'Staff').toUpperCase(),
+          (emp?.contractType || 'Regular').toUpperCase(),
+          totalDaysVal,
+          presentDays,
+          clVal,
+          mlVal,
+          lwpVal,
+          brVal,
+          payableDaysVal
+        ];
+      });
+
+      const totalDaysSum = body.reduce((sum, r) => sum + (Number(r[4]) || 0), 0);
+      const totalPresentSum = body.reduce((sum, r) => sum + (Number(r[5]) || 0), 0);
+      const totalClSum = body.reduce((sum, r) => sum + (Number(r[6]) || 0), 0);
+      const totalMlSum = body.reduce((sum, r) => sum + (Number(r[7]) || 0), 0);
+      const totalLwpSum = body.reduce((sum, r) => sum + (Number(r[8]) || 0), 0);
+      const totalBreakSum = body.reduce((sum, r) => sum + (Number(r[9]) || 0), 0);
+      const totalPayableSum = body.reduce((sum, r) => sum + (Number(r[10]) || 0), 0);
+
+      body.push([
+        { content: 'TOTAL', colSpan: 4, styles: { fontStyle: 'bold', halign: 'left' } },
+        totalDaysSum,
+        totalPresentSum,
+        totalClSum,
+        totalMlSum,
+        totalLwpSum,
+        totalBreakSum,
+        totalPayableSum
+      ]);
+
+      (doc as any).autoTable({
+        head,
+        body,
+        startY: 65,
+        theme: 'grid',
+        styles: {
+          fontSize: 8 * densityScale,
+          cellPadding: 3 * densityScale,
+          lineWidth: 0.1,
+          lineColor: [0, 0, 0],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold',
+          halign: 'center',
+          valign: 'middle',
+        },
+        headStyles: {
+          fontStyle: 'bold',
+          halign: 'center',
+          textColor: [0, 0, 0],
+        },
+        columnStyles: {
+          1: { halign: 'left' },
+          2: { halign: 'left' },
+          3: { halign: 'left' },
+        }
+      });
+
+      await generateSecurePdf(
+        db,
+        doc,
+        `Monthly Attendance Bill - ${reportPeriod}`,
+        currentUserProfile?.uid || currentUser?.uid || 'authorized-user',
+        currentUserProfile?.branchId || currentUserProfile?.email || 'central',
+        {
+          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
+          creatorEmail: currentUserProfile?.email || currentUser?.email || '',
+          branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+          institutionName: (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+          approvalStatus: 'Approved',
+          isApproved: true,
+          signatoryAuthority: 'Institutional Attendance Desk',
+          approvalRemarks: 'Official Monthly Attendance Bill verified with encrypted QR code.'
+        }
+      );
+
+      const dataUri = doc.output('datauristring');
+      const filename = `Monthly_Attendance_Bill_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}.pdf`;
+      setPdfPreviewUrl(dataUri);
+      setPdfPreviewTitle('Monthly Attendance Bill (Verified with QR Code)');
+      setPdfPreviewFilename(filename);
+      toast({
+        title: 'Monthly Attendance Bill PDF Generated',
+        description: 'Document generated with encrypted verification QR code and opened in preview.',
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating Attendance Bill.' });
+    } finally {
+      setIsGeneratingPdf(false);
     }
   };
 
@@ -1072,7 +1288,52 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                         <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Institutional Review & Audit Console</CardTitle>
                         <p className="text-sm font-semibold text-muted-foreground mt-1">Review drafts, authorize pending payroll, inspect hold records, and export official QR-verified registers.</p>
                     </div>
-                    <SalaryPdfLayoutControl />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setPdfLayoutSettings(getSalaryPdfLayoutSettings());
+                            setPdfLayoutDialogOpen(true);
+                          }}
+                          className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white shadow-xs"
+                        >
+                          <Settings2 className="h-4 w-4" />
+                          PDF Layout
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handlePreviewAttendanceBillPdf}
+                          disabled={isGeneratingPdf || filteredSalaries.length === 0}
+                          className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-teal-300 text-teal-800 bg-teal-50 hover:bg-teal-100 shadow-xs active:scale-95 transition-all"
+                        >
+                          {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarDays className="h-4 w-4 text-teal-600" />}
+                          Attendance Bill (Live PDF)
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handlePreviewConsolidatedSalaryPdf(true)}
+                          disabled={isGeneratingPdf || filteredSalaries.length === 0}
+                          className="h-10 rounded-2xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600 via-teal-700 to-slate-900 hover:from-emerald-700 hover:to-teal-800 text-white shadow-md active:scale-95 transition-all"
+                        >
+                          {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4 text-emerald-300" />}
+                          Consolidated Salary Bill (QR)
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleExportApproved('excel')}
+                          disabled={approvedSalaries.length === 0 && filteredSalaries.length === 0}
+                          className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
+                        >
+                          <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                          Excel (.xlsx)
+                        </Button>
+                    </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4 text-slate-900">
                     <div className="grid gap-2 lg:col-span-2 text-slate-900">
@@ -1393,12 +1654,22 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                                     <div className="mr-8 flex items-center gap-2">
                                         <Button
                                           size="sm"
+                                          variant="outline"
+                                          onClick={(e) => { e.stopPropagation(); handlePreviewConsolidatedSalaryPdf(true); }}
+                                          disabled={isGeneratingPdf}
+                                          className="h-9 rounded-xl font-bold text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-xs"
+                                        >
+                                          <QrCode className="h-3.5 w-3.5 text-emerald-600" />
+                                          Live Preview (QR)
+                                        </Button>
+                                        <Button
+                                          size="sm"
                                           onClick={(e) => { e.stopPropagation(); handleExportApproved('pdf-qr'); }}
                                           disabled={isExportingQr}
                                           className="h-9 rounded-xl font-bold text-[10px] uppercase gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
                                         >
-                                          {isExportingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <QrCode className="h-3.5 w-3.5" />}
-                                          Download with QR Code
+                                          {isExportingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                                          Download QR PDF
                                         </Button>
                                     </div>
                                 )}
@@ -1411,6 +1682,139 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 </Accordion>
             </CardContent>
         </Card>
+
+      {/* PDF Formatting Dialog */}
+      <Dialog open={pdfLayoutDialogOpen} onOpenChange={setPdfLayoutDialogOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl text-slate-900">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black flex items-center gap-2">
+              <Settings2 className="h-5 w-5 text-primary" />
+              Salary & Attendance PDF Formatting
+            </DialogTitle>
+            <DialogDescription className="text-xs font-semibold text-slate-500">
+              Choose the page size and table density used for live PDF review and official exports. Landscape is retained so all matrices fit completely on screen.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="salary-pdf-page-size" className="text-xs font-black uppercase text-slate-600">Paper Size</Label>
+              <Select
+                value={pdfLayoutSettings.pageSize}
+                onValueChange={(pageSize: SalaryPdfLayoutSettings['pageSize']) =>
+                  setPdfLayoutSettings((current) => ({ ...current, pageSize }))
+                }
+              >
+                <SelectTrigger id="salary-pdf-page-size" className="h-10 rounded-xl font-bold text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="legal" className="font-bold">Legal — wider register (Standard)</SelectItem>
+                  <SelectItem value="a4" className="font-bold">A4 — standard office paper</SelectItem>
+                  <SelectItem value="a3" className="font-bold">A3 — large ledger print</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="salary-pdf-density" className="text-xs font-black uppercase text-slate-600">Table Density</Label>
+              <Select
+                value={pdfLayoutSettings.density}
+                onValueChange={(density: SalaryPdfLayoutSettings['density']) =>
+                  setPdfLayoutSettings((current) => ({ ...current, density }))
+                }
+              >
+                <SelectTrigger id="salary-pdf-density" className="h-10 rounded-xl font-bold text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="compact" className="font-bold">Compact — fit more staff rows</SelectItem>
+                  <SelectItem value="standard" className="font-bold">Standard density</SelectItem>
+                  <SelectItem value="large" className="font-bold">Large — maximum legibility</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-xs text-muted-foreground font-medium">
+              Current setting: {pdfLayoutSettings.pageSize.toUpperCase()}, landscape, {pdfLayoutSettings.density} text.
+            </p>
+            <div className="rounded-2xl border bg-slate-100 p-4">
+              <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-slate-500">Live preview geometry · {pdfLayoutSettings.pageSize.toUpperCase()} landscape</p>
+              <div className="mx-auto rounded-xl bg-white p-3 shadow-xs border" style={{ maxWidth: pdfLayoutSettings.pageSize === 'a3' ? 440 : pdfLayoutSettings.pageSize === 'legal' ? 390 : 330 }}>
+                <div className="mb-2 rounded-lg bg-teal-700 px-2 py-1.5 text-center text-[9px] font-bold text-white uppercase tracking-wider">CONSOLIDATED SALARY REGISTER</div>
+                <div className="grid grid-cols-5 border bg-teal-50 font-bold" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Staff</span><span className="p-1">Basic</span><span className="p-1">Days</span><span className="p-1">Deductions</span><span className="p-1">Net Pay</span></div>
+                {[1, 2, 3].map((row) => <div key={row} className="grid grid-cols-5 border-x border-b text-slate-700" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Employee {row}</span><span className="p-1">32,000</span><span className="p-1">26</span><span className="p-1">3,200</span><span className="p-1">28,800</span></div>)}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-xl font-bold"
+              onClick={() => setPdfLayoutSettings(DEFAULT_SALARY_PDF_LAYOUT)}
+            >
+              Reset to Default
+            </Button>
+            <Button type="button" className="rounded-xl font-black bg-primary text-white" onClick={handleSavePdfLayout}>
+              Save Formatting
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Live PDF Preview Dialog with Zoom, Print & Download */}
+      <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if (!o) setPdfPreviewUrl(null); }}>
+        <DialogContent className="max-w-7xl w-full h-[92vh] rounded-3xl border-none shadow-2xl p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="p-4 border-b bg-white dark:bg-slate-900 shrink-0 flex flex-row items-center justify-between pr-12">
+            <div className="flex flex-col text-left space-y-1">
+              <DialogTitle className="text-lg font-black flex items-center gap-2 text-slate-900">
+                <QrCode className="h-5 w-5 text-emerald-600" />
+                {pdfPreviewTitle}
+              </DialogTitle>
+              <DialogDescription className="text-xs font-semibold text-slate-500">
+                Official document live review with encrypted verification QR code for SGPC audit compliance.
+              </DialogDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-xl font-bold text-xs gap-1.5 shadow-sm text-slate-800"
+                onClick={() => {
+                  if (!pdfPreviewUrl) return;
+                  const iframe = document.getElementById('full-review-pdf-iframe') as HTMLIFrameElement;
+                  iframe?.contentWindow?.print();
+                }}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print
+              </Button>
+              <Button
+                size="sm"
+                className="rounded-xl font-bold text-xs gap-1.5 shadow-sm bg-primary text-white"
+                onClick={() => {
+                  if (!pdfPreviewUrl) return;
+                  const a = document.createElement('a');
+                  a.href = pdfPreviewUrl;
+                  a.download = pdfPreviewFilename;
+                  a.click();
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download PDF
+              </Button>
+            </div>
+          </DialogHeader>
+          <div className="w-full h-full flex-1 bg-slate-100 dark:bg-slate-800">
+            {pdfPreviewUrl && (
+              <iframe
+                id="full-review-pdf-iframe"
+                src={pdfPreviewUrl}
+                className="w-full h-full border-0"
+                title="Salary & Attendance PDF Live Preview"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
