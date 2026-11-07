@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 import QRCode from 'qrcode';
 import { v4 as uuidv4 } from 'uuid';
 import { format, parseISO, isValid, getDaysInMonth } from 'date-fns';
-import type { Salary, Employee, EmployeeGroup, SecureDocumentLog } from '@/lib/types';
+import type { Salary, Employee, EmployeeGroup, SecureDocumentLog, PdfSettings } from '@/lib/types';
 import { firestore } from '@/firebase/firebase';
 import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
 import { generateChecksum } from '@/lib/secure-export';
@@ -23,6 +23,7 @@ export interface SalaryExportOptions {
   includeQrCode?: boolean;
   userId?: string;
   branchId?: string;
+  pdfSettings?: PdfSettings;
 }
 
 const getActualAmount = (s: Salary, name: string, isEarning: boolean): number => {
@@ -462,6 +463,15 @@ export async function exportSalariesToPdf(
 
   const layoutSettings = getSalaryPdfLayoutSettings();
   const densityScale = getSalaryPdfDensityScale(layoutSettings.density);
+  const userPdfSettings = options.pdfSettings;
+  const effectiveFontSize = userPdfSettings?.fontSize || (7 * densityScale);
+  const effectiveCellPadding = userPdfSettings?.cellPadding !== undefined 
+    ? { top: userPdfSettings.cellPadding, bottom: userPdfSettings.cellPadding, left: Math.max(1.5, userPdfSettings.cellPadding * 0.8), right: Math.max(1.5, userPdfSettings.cellPadding * 0.8) }
+    : { top: 3 * densityScale, bottom: 3 * densityScale, left: 2.5 * densityScale, right: 2.5 * densityScale };
+  const effectiveLineWidth = userPdfSettings?.lineWidth !== undefined ? userPdfSettings.lineWidth : 0.3;
+  const isHeaderBold = userPdfSettings?.isHeaderBold !== false;
+  const isAllTextBold = !!userPdfSettings?.isAllTextBold;
+
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: layoutSettings.pageSize });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -627,18 +637,20 @@ export async function exportSalariesToPdf(
     startY: headerH + 4,
     theme: 'grid',
     styles: {
-      fontSize: 7 * densityScale,
-      cellPadding: { top: 3 * densityScale, bottom: 3 * densityScale, left: 2.5 * densityScale, right: 2.5 * densityScale },
-      lineWidth: 0.3,
+      fontSize: effectiveFontSize,
+      cellPadding: effectiveCellPadding,
+      lineWidth: effectiveLineWidth,
       lineColor: [180, 210, 210],
       textColor: SLATE_DARK,
       font: 'helvetica',
+      fontStyle: isAllTextBold ? 'bold' : 'normal',
+      minCellHeight: userPdfSettings?.minCellHeight || 0,
     },
     headStyles: {
-      fontStyle: 'bold',
+      fontStyle: isHeaderBold ? 'bold' : 'normal',
       halign: 'center',
       textColor: SLATE_DARK,
-      fontSize: 7 * densityScale,
+      fontSize: effectiveFontSize,
     },
     columnStyles: {
       0:  { halign: 'center', cellWidth: 22 },     // SR

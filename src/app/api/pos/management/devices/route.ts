@@ -11,6 +11,9 @@ const deviceSchema = z.object({
   name: z.string().trim().min(1).max(80),
   type: z.enum(['billing-counter', 'kiosk', 'mobile']).default('billing-counter'),
   branchId: z.string().trim().min(1).max(160),
+  printerWidth: z.enum(['80mm', '58mm', 'standard']).default('80mm'),
+  autoPrintReceipt: z.boolean().default(true),
+  terminalModel: z.string().trim().max(100).optional(),
 });
 
 const statusSchema = z.object({
@@ -74,6 +77,9 @@ export async function POST(request: Request) {
       branchId,
       apiKey,
       status: 'active',
+      printerWidth: parsed.data.printerWidth,
+      autoPrintReceipt: parsed.data.autoPrintReceipt,
+      terminalModel: parsed.data.terminalModel || '',
       registeredAt: new Date().toISOString(),
       registeredBy: context.uid,
       ipWhitelist: [],

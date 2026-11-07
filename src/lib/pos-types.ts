@@ -11,6 +11,8 @@ export type PosSessionStatus = 'open' | 'closed' | 'voided';
 export type PosTransactionType = 'sale' | 'return' | 'void';
 export type PosPaymentMethod = 'cash' | 'card' | 'upi' | 'cheque' | 'online';
 
+export type PosPrinterWidth = '80mm' | '58mm' | 'standard';
+
 export type PosDevice = {
   deviceId: string;
   name: string;
@@ -21,6 +23,9 @@ export type PosDevice = {
   ipWhitelist?: string[]; // opt-in allow-list
   enforceIpWhitelist?: boolean;
   status: PosDeviceStatus;
+  printerWidth?: PosPrinterWidth;
+  autoPrintReceipt?: boolean;
+  terminalModel?: string;
   registeredAt: string;
   lastSeenAt?: string;
   registeredBy?: string;
@@ -35,6 +40,9 @@ export type PosDeviceRegisterInput = {
   ipWhitelist?: string[];
   enforceIpWhitelist?: boolean;
   status?: PosDeviceStatus;
+  printerWidth?: PosPrinterWidth;
+  autoPrintReceipt?: boolean;
+  terminalModel?: string;
   notes?: string;
 };
 
@@ -47,6 +55,9 @@ export type PosDeviceUpdateInput = Partial<{
   ipWhitelist: string[];
   enforceIpWhitelist: boolean;
   status: PosDeviceStatus;
+  printerWidth: PosPrinterWidth;
+  autoPrintReceipt: boolean;
+  terminalModel: string;
   notes: string;
 }>;
 

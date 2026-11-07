@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { SalaryPdfFormattingDialog } from '@/components/salary/salary-pdf-formatting-dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SalaryPreviewDialog } from '@/components/salary/salary-preview-dialog';
@@ -896,6 +897,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         includeQrCode: withQr,
         userId: currentUser?.uid,
         branchId: currentUserProfile?.branchId || selectedUser?.uid,
+        pdfSettings: currentUserProfile?.salaryPdfSettings,
       });
 
       const dataUri = doc.output('datauristring');
@@ -923,6 +925,13 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     try {
       const currentLayout = getSalaryPdfLayoutSettings();
       const densityScale = getSalaryPdfDensityScale(currentLayout.density);
+      const userPdfSettings = currentUserProfile?.salaryPdfSettings;
+      const effectiveFontSize = userPdfSettings?.fontSize || (8 * densityScale);
+      const effectiveCellPadding = userPdfSettings?.cellPadding !== undefined ? userPdfSettings.cellPadding : (3 * densityScale);
+      const effectiveLineWidth = userPdfSettings?.lineWidth !== undefined ? userPdfSettings.lineWidth : 0.1;
+      const isHeaderBold = userPdfSettings?.isHeaderBold !== false;
+      const isAllTextBold = userPdfSettings?.isAllTextBold !== undefined ? userPdfSettings.isAllTextBold : true;
+
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
       const pageWidth = doc.internal.pageSize.getWidth();
       const reportPeriod = allMonths
@@ -998,17 +1007,18 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         startY: 65,
         theme: 'grid',
         styles: {
-          fontSize: 8 * densityScale,
-          cellPadding: 3 * densityScale,
-          lineWidth: 0.1,
+          fontSize: effectiveFontSize,
+          cellPadding: effectiveCellPadding,
+          lineWidth: effectiveLineWidth,
           lineColor: [0, 0, 0],
           textColor: [0, 0, 0],
-          fontStyle: 'bold',
+          fontStyle: isAllTextBold ? 'bold' : 'normal',
           halign: 'center',
           valign: 'middle',
+          minCellHeight: userPdfSettings?.minCellHeight || 0,
         },
         headStyles: {
-          fontStyle: 'bold',
+          fontStyle: isHeaderBold ? 'bold' : 'normal',
           halign: 'center',
           textColor: [0, 0, 0],
         },
@@ -1096,6 +1106,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         branchName,
         statusType: 'Approved',
         includeQrCode: false,
+        pdfSettings: currentUserProfile?.salaryPdfSettings,
       });
       toast({ title: 'PDF Exported', description: 'Approved salary PDF order downloaded successfully.' });
     }
@@ -1684,81 +1695,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         </Card>
 
       {/* PDF Formatting Dialog */}
-      <Dialog open={pdfLayoutDialogOpen} onOpenChange={setPdfLayoutDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black flex items-center gap-2">
-              <Settings2 className="h-5 w-5 text-primary" />
-              Salary & Attendance PDF Formatting
-            </DialogTitle>
-            <DialogDescription className="text-xs font-semibold text-slate-500">
-              Choose the page size and table density used for live PDF review and official exports. Landscape is retained so all matrices fit completely on screen.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="salary-pdf-page-size" className="text-xs font-black uppercase text-slate-600">Paper Size</Label>
-              <Select
-                value={pdfLayoutSettings.pageSize}
-                onValueChange={(pageSize: SalaryPdfLayoutSettings['pageSize']) =>
-                  setPdfLayoutSettings((current) => ({ ...current, pageSize }))
-                }
-              >
-                <SelectTrigger id="salary-pdf-page-size" className="h-10 rounded-xl font-bold text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="legal" className="font-bold">Legal — wider register (Standard)</SelectItem>
-                  <SelectItem value="a4" className="font-bold">A4 — standard office paper</SelectItem>
-                  <SelectItem value="a3" className="font-bold">A3 — large ledger print</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="salary-pdf-density" className="text-xs font-black uppercase text-slate-600">Table Density</Label>
-              <Select
-                value={pdfLayoutSettings.density}
-                onValueChange={(density: SalaryPdfLayoutSettings['density']) =>
-                  setPdfLayoutSettings((current) => ({ ...current, density }))
-                }
-              >
-                <SelectTrigger id="salary-pdf-density" className="h-10 rounded-xl font-bold text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="compact" className="font-bold">Compact — fit more staff rows</SelectItem>
-                  <SelectItem value="standard" className="font-bold">Standard density</SelectItem>
-                  <SelectItem value="large" className="font-bold">Large — maximum legibility</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <p className="text-xs text-muted-foreground font-medium">
-              Current setting: {pdfLayoutSettings.pageSize.toUpperCase()}, landscape, {pdfLayoutSettings.density} text.
-            </p>
-            <div className="rounded-2xl border bg-slate-100 p-4">
-              <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-slate-500">Live preview geometry · {pdfLayoutSettings.pageSize.toUpperCase()} landscape</p>
-              <div className="mx-auto rounded-xl bg-white p-3 shadow-xs border" style={{ maxWidth: pdfLayoutSettings.pageSize === 'a3' ? 440 : pdfLayoutSettings.pageSize === 'legal' ? 390 : 330 }}>
-                <div className="mb-2 rounded-lg bg-teal-700 px-2 py-1.5 text-center text-[9px] font-bold text-white uppercase tracking-wider">CONSOLIDATED SALARY REGISTER</div>
-                <div className="grid grid-cols-5 border bg-teal-50 font-bold" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Staff</span><span className="p-1">Basic</span><span className="p-1">Days</span><span className="p-1">Deductions</span><span className="p-1">Net Pay</span></div>
-                {[1, 2, 3].map((row) => <div key={row} className="grid grid-cols-5 border-x border-b text-slate-700" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Employee {row}</span><span className="p-1">32,000</span><span className="p-1">26</span><span className="p-1">3,200</span><span className="p-1">28,800</span></div>)}
-              </div>
-            </div>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-xl font-bold"
-              onClick={() => setPdfLayoutSettings(DEFAULT_SALARY_PDF_LAYOUT)}
-            >
-              Reset to Default
-            </Button>
-            <Button type="button" className="rounded-xl font-black bg-primary text-white" onClick={handleSavePdfLayout}>
-              Save Formatting
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SalaryPdfFormattingDialog
+        open={pdfLayoutDialogOpen}
+        onOpenChange={setPdfLayoutDialogOpen}
+      />
 
       {/* Live PDF Preview Dialog with Zoom, Print & Download */}
       <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if (!o) setPdfPreviewUrl(null); }}>

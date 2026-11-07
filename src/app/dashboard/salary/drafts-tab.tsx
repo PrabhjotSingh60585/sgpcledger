@@ -36,6 +36,7 @@ import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-di
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { SalaryPdfFormattingDialog } from '@/components/salary/salary-pdf-formatting-dialog';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { generateSecurePdf } from '@/lib/secure-export';
@@ -145,6 +146,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       periodText,
       branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk',
       statusType: 'Draft',
+      pdfSettings: currentUserProfile?.salaryPdfSettings,
     });
     toast({ title: 'PDF Exported', description: 'Draft salary PDF bill downloaded successfully.' });
   };
@@ -232,6 +234,13 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
     try {
       const currentLayout = getSalaryPdfLayoutSettings();
       const densityScale = getSalaryPdfDensityScale(currentLayout.density);
+      const userPdfSettings = currentUserProfile?.salaryPdfSettings;
+      const effectiveFontSize = userPdfSettings?.fontSize || (8 * densityScale);
+      const effectiveCellPadding = userPdfSettings?.cellPadding !== undefined ? userPdfSettings.cellPadding : (3 * densityScale);
+      const effectiveLineWidth = userPdfSettings?.lineWidth !== undefined ? userPdfSettings.lineWidth : 0.1;
+      const isHeaderBold = userPdfSettings?.isHeaderBold !== false;
+      const isAllTextBold = userPdfSettings?.isAllTextBold !== undefined ? userPdfSettings.isAllTextBold : true;
+
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
       const pageWidth = doc.internal.pageSize.getWidth();
       const reportPeriod = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
@@ -357,15 +366,16 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         startY: 65,
         theme: 'grid',
         styles: {
-          fontSize: 8 * densityScale,
-          cellPadding: 3 * densityScale,
-          lineWidth: 0.1,
+          fontSize: effectiveFontSize,
+          cellPadding: effectiveCellPadding,
+          lineWidth: effectiveLineWidth,
           lineColor: [0, 0, 0],
           textColor: [0, 0, 0],
-          fontStyle: 'bold',
+          fontStyle: isAllTextBold ? 'bold' : 'normal',
+          minCellHeight: userPdfSettings?.minCellHeight || 0,
         },
         headStyles: {
-          fontStyle: 'bold',
+          fontStyle: isHeaderBold ? 'bold' : 'normal',
           halign: 'center',
           textColor: [0, 0, 0],
         },
@@ -706,77 +716,10 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         />
       )}
 
-      <Dialog open={pdfLayoutDialogOpen} onOpenChange={setPdfLayoutDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Salary PDF Formatting</DialogTitle>
-            <DialogDescription>
-              Choose the page size and table density used for salary-register PDFs. Landscape is retained so the full salary matrix fits; the saved preferences also apply to submitted and approved salary exports.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="salary-pdf-page-size">Paper size</Label>
-              <Select
-                value={pdfLayoutSettings.pageSize}
-                onValueChange={(pageSize: SalaryPdfLayoutSettings['pageSize']) =>
-                  setPdfLayoutSettings((current) => ({ ...current, pageSize }))
-                }
-              >
-                <SelectTrigger id="salary-pdf-page-size">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="legal">Legal — wider register</SelectItem>
-                  <SelectItem value="a4">A4 — standard paper</SelectItem>
-                  <SelectItem value="a3">A3 — larger print</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="salary-pdf-density">Table text size</Label>
-              <Select
-                value={pdfLayoutSettings.density}
-                onValueChange={(density: SalaryPdfLayoutSettings['density']) =>
-                  setPdfLayoutSettings((current) => ({ ...current, density }))
-                }
-              >
-                <SelectTrigger id="salary-pdf-density">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="compact">Compact — fit more rows</SelectItem>
-                  <SelectItem value="standard">Standard</SelectItem>
-                  <SelectItem value="large">Large — easier to read</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Current setting: {pdfLayoutSettings.pageSize.toUpperCase()}, landscape, {pdfLayoutSettings.density} text.
-            </p>
-            <div className="rounded-xl border bg-slate-100 p-4">
-              <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-slate-500">Live preview · {pdfLayoutSettings.pageSize.toUpperCase()} landscape</p>
-              <div className="mx-auto rounded bg-white p-3 shadow-sm" style={{ maxWidth: pdfLayoutSettings.pageSize === 'a3' ? 440 : pdfLayoutSettings.pageSize === 'legal' ? 390 : 330 }}>
-                <div className="mb-2 rounded bg-teal-700 px-2 py-1.5 text-center text-[9px] font-bold text-white">DRAFT SALARY REGISTER</div>
-                <div className="grid grid-cols-5 border bg-teal-50 font-bold" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Staff</span><span className="p-1">Basic</span><span className="p-1">Days</span><span className="p-1">Deductions</span><span className="p-1">Net Pay</span></div>
-                {[1, 2, 3].map((row) => <div key={row} className="grid grid-cols-5 border-x border-b text-slate-700" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Employee {row}</span><span className="p-1">32,000</span><span className="p-1">26</span><span className="p-1">3,200</span><span className="p-1">28,800</span></div>)}
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setPdfLayoutSettings(DEFAULT_SALARY_PDF_LAYOUT)}
-            >
-              Reset
-            </Button>
-            <Button type="button" onClick={handleSavePdfLayout}>
-              Save Formatting
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SalaryPdfFormattingDialog
+        open={pdfLayoutDialogOpen}
+        onOpenChange={setPdfLayoutDialogOpen}
+      />
 
       <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if (!o) setPdfPreviewUrl(null); }}>
         <DialogContent className="max-w-7xl w-full h-[92vh] rounded-3xl border-none shadow-2xl p-0 overflow-hidden flex flex-col">

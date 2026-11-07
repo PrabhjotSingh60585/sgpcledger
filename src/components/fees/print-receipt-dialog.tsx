@@ -149,6 +149,73 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
             ? `<div style="position:absolute; inset:20%; display:flex; align-items:center; justify-content:center; opacity:0.05; pointer-events:none; z-index:0;"><img src="${receiptSettings.logoUrl || ''}" alt="" style="max-width:100%; max-height:100%; object-fit:contain;" /></div>`
             : '';
 
+        const isThermal = pageSize === 'Thermal';
+
+        const getThermalReceiptHtml = (copyType: string) => `
+            <div style="width: 72mm; max-width: 80mm; margin: 0 auto; padding: 4px 2px 14px 2px; font-family: 'Courier New', Courier, monospace; font-size: 8.5pt; color: #000; line-height: 1.25; border-bottom: 2px dashed #000; box-sizing: border-box;">
+                <div style="text-align: center; font-weight: bold; font-size: 9pt; border-bottom: 1px dashed #000; padding-bottom: 3px; margin-bottom: 5px;">
+                    *** ${copyType} ***
+                </div>
+                ${logoHtml}
+                <div style="text-align: center; margin-bottom: 6px;">
+                    <div style="font-size: 10pt; font-weight: bold; text-transform: uppercase;">${receiptSettings.customHeader || 'Institution Fee Receipt'}</div>
+                    ${receiptSettings.schoolAddress ? `<div style="font-size: 7.5pt;">${receiptSettings.schoolAddress}</div>` : ''}
+                    ${receiptSettings.schoolPhone ? `<div style="font-size: 7.5pt;">Tel: ${receiptSettings.schoolPhone}</div>` : ''}
+                </div>
+                <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin-bottom: 6px; font-size: 8pt;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span><b>Rcpt#:</b> ${receipt.receiptNo}</span>
+                        <span><b>Date:</b> ${format(new Date(receipt.receivedOn), 'dd/MM/yy')}</span>
+                    </div>
+                    <div><b>Student:</b> ${student.name}</div>
+                    ${receiptSettings.showGuardian && student.fatherName ? `<div><b>Guardian:</b> ${student.fatherName}</div>` : ''}
+                    <div style="display: flex; justify-content: space-between;">
+                        <span><b>Class:</b> ${studentClass?.name || 'N/A'}</span>
+                        ${receiptSettings.showAdmissionNo ? `<span><b>Adm:</b> ${student.admissionNo}</span>` : ''}
+                    </div>
+                    ${receiptSettings.showPaymentMode ? `<div><b>Mode:</b> ${receipt.paymentMode || 'Cash'}</div>` : ''}
+                </div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 6px;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid #000; text-align: left;">
+                            <th style="padding: 2px 0;">Item</th>
+                            <th style="text-align: right; padding: 2px 0;">Amt (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${regularItems.map(it => `
+                            <tr>
+                                <td style="padding: 2px 0; word-break: break-word;">${it.headName}</td>
+                                <td style="text-align: right; padding: 2px 0;">${it.paidAmount.toFixed(0)}</td>
+                            </tr>
+                        `).join('')}
+                        ${discountItems.map(it => `
+                            <tr>
+                                <td style="padding: 2px 0; font-style: italic;">Concession: ${it.headName}</td>
+                                <td style="text-align: right; padding: 2px 0;">-${Math.abs(it.paidAmount).toFixed(0)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr style="border-top: 1px solid #000; font-weight: bold;">
+                            <td style="padding: 3px 0;">TOTAL PAID:</td>
+                            <td style="text-align: right; padding: 3px 0;">${currencyFormatter.format(receipt.amount)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+                ${receiptSettings.showAmountInWords ? `<div style="font-size: 7.5pt; font-style: italic; margin-bottom: 4px;">Words: ${numberToWords(receipt.amount)}</div>` : ''}
+                ${receiptSettings.showArrears && Number(receipt.balanceAmount || 0) > 0 ? `<div style="font-size: 7.5pt; font-weight: bold; margin-bottom: 4px;">Balance Due: ${currencyFormatter.format(Number(receipt.balanceAmount))}</div>` : ''}
+                <div style="text-align: center; margin-top: 8px; font-size: 7pt; color: #333;">
+                    ${receiptSettings.customFooter || 'Thank you for your payment.'}
+                </div>
+                ${receiptSettings.showSignature ? `
+                    <div style="margin-top: 14px; text-align: right; font-size: 7.5pt;">
+                        <span style="border-top: 1px solid #000; padding-top: 2px; display: inline-block;">Auth Signatory</span>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+
         const getCopyHtml = (copyType: string) => `
             <div style="flex: 1; border: 1px solid #e2e8f0; padding: 20px; position: relative; min-width: 400px; box-sizing: border-box; background: white; border-radius: 8px;">
                 <div style="background: #334155; color: white; text-align: center; font-weight: bold; padding: 6px; margin-bottom: 15px; font-size: 10pt; border-radius: 4px;">
@@ -220,16 +287,16 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
         } else if (pageSize === 'A5 Landscape') {
             pageStyle = '@page { size: A5 landscape; margin: 5mm; }';
         } else if (pageSize === 'Thermal') {
-            pageStyle = '@page { size: 80mm auto; margin: 0; }';
+            pageStyle = '@page { size: 80mm auto; margin: 0; } @media print { body { width: 78mm; margin: 0; } }';
         }
 
         const containerStyle = pageSize === 'Thermal' 
-            ? `display: flex; flex-direction: column; gap: 20px; font-family: monospace; font-size: 9pt; color: #000; padding: 10px;`
+            ? `display: flex; flex-direction: column; gap: 8px; width: 78mm; max-width: 80mm; margin: 0 auto; padding: 2px; background: white;`
             : `display: flex; flex-direction: ${flexDirection}; gap: 30px; padding: 20px; font-family: sans-serif; font-size: 10pt; color: #1e293b;`;
 
         const receiptHtml = `
             <div style="${containerStyle}">
-                ${copyLabels.map(getCopyHtml).join('')}
+                ${copyLabels.map(label => isThermal ? getThermalReceiptHtml(label) : getCopyHtml(label)).join('')}
             </div>
         `;
 
@@ -279,7 +346,7 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                             <SelectContent className="rounded-xl">
                                 <SelectItem value="A4">A4 Portrait</SelectItem>
                                 <SelectItem value="A5 Landscape">A5 Landscape (Side-by-side)</SelectItem>
-                                <SelectItem value="Thermal">Thermal (80mm)</SelectItem>
+                                <SelectItem value="Thermal">Thermal (80mm POS)</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
