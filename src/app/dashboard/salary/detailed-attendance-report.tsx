@@ -292,6 +292,7 @@ function ConfirmAttendanceDialog({
 }
 
 const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, lwp: number) => Promise<void> }) => {
+    const router = useRouter();
     const totalDaysInMonth = getDaysInMonth(new Date(year, month - 1));
     const daysArray = Array.from({ length: totalDaysInMonth }, (_, i) => i + 1);
     const salaryRecord = employee ? salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year) : null;
@@ -528,7 +529,17 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                     </div>
                 </ScrollArea>
             </div>
-            <CardFooter className="p-6 bg-slate-50/50 border-t flex justify-end gap-3">{!employee ? (<LinkEmployeeDialog biometricId={String(biometricData[0]?.employeeId)} nameFromFile={biometricData[0]?.name || 'Unknown'} />) : (<ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, l)} />)}</CardFooter>
+            <CardFooter className="p-6 bg-slate-50/50 border-t flex flex-wrap justify-end gap-3">
+                {!employee ? <LinkEmployeeDialog biometricId={String(biometricData[0]?.employeeId)} nameFromFile={biometricData[0]?.name || 'Unknown'} /> : <>
+                    <Button type="button" variant="outline" className="h-9 rounded-xl font-black text-[10px] uppercase border-emerald-300 text-emerald-800 gap-1.5" onClick={() => onConfirm(employee.id, cl, lwp)}>
+                        <ShieldCheck className="h-4 w-4" /> Save Attendance
+                    </Button>
+                    <Button type="button" className="h-9 rounded-xl font-black text-[10px] uppercase bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5" onClick={() => router.push('/dashboard/salary?tab=process&attendanceEmployeeId=' + encodeURIComponent(employee.id) + '&month=' + month + '&year=' + year + '&totalDays=' + totalDaysInMonth + '&cl=' + cl + '&ml=' + ml + '&lwp=' + lwp + '&breakDays=' + Number(salaryRecord?.breakDays || 0) + '&od=' + odCount + '&hd=' + hdCount)}>
+                        <Calculator className="h-4 w-4" /> Send to Salary Calculator
+                    </Button>
+                    <ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, l)} />
+                </>}
+            </CardFooter>
         </Card>
     );
 };
