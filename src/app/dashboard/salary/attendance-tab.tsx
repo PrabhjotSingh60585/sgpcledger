@@ -3455,6 +3455,7 @@ export default function AttendanceManagementTab() {
   const { currentBranchId, currentUser, leaveRequests = [] } = useData();
   const pendingLeavesCount = React.useMemo(() => (leaveRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length, [leaveRequests]);
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
+  const [activeTab, setActiveTab] = React.useState<string>("biometric-upload");
   const today = new Date();
   const [month, setMonth] = React.useState(today.getMonth() + 1);
   const [year, setYear] = React.useState(today.getFullYear());
@@ -3510,43 +3511,46 @@ export default function AttendanceManagementTab() {
 
   return (
     <div className="space-y-6">
-      <AttendanceWorkforceOverview unmappedCount={unmappedBadgeCount} />
-      <Tabs defaultValue="biometric-upload" className="w-full space-y-6">
-        <div className="w-full overflow-x-auto no-scrollbar border-b border-slate-200 pb-2 dark:border-slate-700">
-          <TabsList className="bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl h-auto gap-2 flex-nowrap w-max min-w-full sm:w-auto sm:min-w-0">
-            <TabsTrigger value="biometric-upload" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Cpu className="h-4 w-4 text-emerald-600" /> Biometric Devices & Setup
+      <AttendanceWorkforceOverview 
+        unmappedCount={unmappedBadgeCount} 
+        onNavigateTab={(tab) => setActiveTab(tab)}
+      />
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+        <div className="bg-white border border-slate-200/80 p-2 rounded-3xl shadow-xs overflow-x-auto sticky top-4 z-40 backdrop-blur-md bg-white/95">
+          <TabsList className="bg-transparent h-auto min-w-full w-max flex justify-start gap-1 p-0">
+            <TabsTrigger value="biometric-upload" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-teal-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <Cpu className="h-4 w-4" /> Biometric Devices & Setup
             </TabsTrigger>
-            <TabsTrigger value="institutional-holidays" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <CalendarDays className="h-4 w-4 text-purple-600" /> Institutional Holidays
+            <TabsTrigger value="institutional-holidays" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-purple-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <CalendarDays className="h-4 w-4" /> Institutional Holidays
             </TabsTrigger>
-            <TabsTrigger value="attendance-rules" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <SettingsIcon className="h-4 w-4 text-emerald-600" /> Attendance Rules & Settings
+            <TabsTrigger value="attendance-rules" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-emerald-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <SettingsIcon className="h-4 w-4" /> Rules & Cutoffs
             </TabsTrigger>
-            <TabsTrigger value="shift-management" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Clock className="h-4 w-4 text-emerald-600" /> Shift Management
+            <TabsTrigger value="shift-management" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <Clock className="h-4 w-4" /> Shifts
             </TabsTrigger>
-            <TabsTrigger value="unmapped-mapping" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Fingerprint className="h-4 w-4 text-amber-600" /> Unmapped Biometric Data
+            <TabsTrigger value="unmapped-mapping" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-amber-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <Fingerprint className="h-4 w-4" /> Unmapped Punches
               {unmappedBadgeCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white shadow-xs animate-pulse">
+                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-white text-slate-900 shadow-xs animate-pulse">
                   {unmappedBadgeCount}
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="live-logs" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Activity className="h-4 w-4" /> Live Logs Feed
+            <TabsTrigger value="live-logs" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <Activity className="h-4 w-4" /> Live Punch Stream
             </TabsTrigger>
-            <TabsTrigger value="spreadsheet" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Interactive Spreadsheet
+            <TabsTrigger value="spreadsheet" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-emerald-700 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <FileSpreadsheet className="h-4 w-4" /> Spreadsheet Mode
             </TabsTrigger>
-            <TabsTrigger value="detailed-report" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <LayoutGrid className="h-4 w-4 text-indigo-600" /> Attendance Matrix
+            <TabsTrigger value="detailed-report" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <LayoutGrid className="h-4 w-4" /> Attendance Matrix
             </TabsTrigger>
-            <TabsTrigger value="leave-desk" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <CalendarDays className="h-4 w-4 text-sky-600" /> Leave Management
+            <TabsTrigger value="leave-desk" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-sky-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
+              <CalendarDays className="h-4 w-4" /> Leave Management
               {pendingLeavesCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-sky-500 text-white shadow-xs animate-pulse">
+                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-white text-slate-900 shadow-xs animate-pulse">
                   {pendingLeavesCount}
                 </span>
               )}
