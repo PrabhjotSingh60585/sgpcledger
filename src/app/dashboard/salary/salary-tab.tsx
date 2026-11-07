@@ -50,6 +50,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useSearchParams } from 'next/navigation';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -116,6 +117,7 @@ type SalaryFormValues = z.infer<typeof salaryFormSchema>;
 export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salaryToEditId: string | null, setSalaryToEditId: (id: string | null) => void }) {
   const { user } = useUser();
   const firestore = useFirestore();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const { employees, salaries, isLoading: employeesLoading, salaryStructures, employeeGroups, updateSalaryStatus, currentUserProfile, currentUserRole, biometricData, holidays, addEmployeeIncrement, leaveRequests } = useData();
   const [isProcessing, setIsProcessing] = React.useState(false);
@@ -772,6 +774,34 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         handleEmployeeChange(selectedEmployee.id);
     }
   }, [selectedEmployeeId, selectedMonth, selectedYear, salaries, setValue, selectedEmployee, handleEmployeeChange, isManualEdit]);
+
+  // Attendance Matrix / Interactive Sheet deep-link handoff.
+  const attendanceEmployeeId = searchParams?.get('attendanceEmployeeId') || '';
+  const attendanceMonth = Number(searchParams?.get('month') || 0);
+  const attendanceYear = Number(searchParams?.get('year') || 0);
+  const attendanceTotalDays = Number(searchParams?.get('totalDays') || 0);
+  const attendanceCl = Number(searchParams?.get('cl') || 0);
+  const attendanceMl = Number(searchParams?.get('ml') || 0);
+  const attendanceLwp = Number(searchParams?.get('lwp') || 0);
+  const attendanceBreakDays = Number(searchParams?.get('breakDays') || 0);
+
+  React.useEffect(() => {
+    if (!attendanceEmployeeId || !employees?.some(employee => employee.id === attendanceEmployeeId)) return;
+    if (attendanceMonth < 1 || attendanceMonth > 12 || attendanceYear < 2000) return;
+
+    if (selectedEmployeeId !== attendanceEmployeeId || selectedMonth !== attendanceMonth || selectedYear !== attendanceYear) {
+      setValue('month', attendanceMonth);
+      setValue('year', attendanceYear);
+      setValue('employeeId', attendanceEmployeeId);
+      return;
+    }
+
+    setValue('totalDays', attendanceTotalDays || new Date(attendanceYear, attendanceMonth, 0).getDate());
+    setValue('cl', attendanceCl);
+    setValue('ml', attendanceMl);
+    setValue('lwp', attendanceLwp);
+    setValue('breakDays', attendanceBreakDays);
+  }, [attendanceEmployeeId, attendanceMonth, attendanceYear, attendanceTotalDays, attendanceCl, attendanceMl, attendanceLwp, attendanceBreakDays, employees, selectedEmployeeId, selectedMonth, selectedYear, setValue]);
 
   async function saveSalary(status: 'draft' | 'approved') {
     if (!user || !selectedEmployee || !firestore || !currentUserProfile) return;
