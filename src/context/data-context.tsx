@@ -344,7 +344,7 @@ interface DataContextType {
   lastCloudSyncTime: string | null;
 }
 
-function filterAdminDemoRows<T>(rows: T[] | undefined, excludeDemo: boolean): T[] {
+function filterAdminDemoRows<T>(rows: T[] | null | undefined, excludeDemo: boolean): T[] {
   const records = rows || [];
   if (!excludeDemo) return records;
   return records.filter((record) => {
