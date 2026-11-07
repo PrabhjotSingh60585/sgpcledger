@@ -158,6 +158,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const selectedYear = watchedValues.year;
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [contractTypeFilter, setContractTypeFilter] = React.useState('all');
+  const [staffSearchQuery, setStaffSearchQuery] = React.useState('');
 
   const totalDaysInMonth = React.useMemo(() => {
     if (selectedMonth && selectedYear) return new Date(selectedYear, selectedMonth, 0).getDate();
@@ -184,6 +185,12 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     if (contractTypeFilter !== 'all') filtered = filtered.filter(emp => String(emp.contractType || '').trim() === contractTypeFilter);
     return [...filtered].sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
   }, [employees, groupFilter, contractTypeFilter]);
+
+  const searchedEmployees = React.useMemo(() => {
+    const query = staffSearchQuery.trim().toLowerCase();
+    if (!query) return filteredEmployees;
+    return filteredEmployees.filter(emp => emp.name?.toLowerCase().includes(query) || emp.designation?.toLowerCase().includes(query) || String(emp.srNo || '').includes(query));
+  }, [filteredEmployees, staffSearchQuery]);
 
   React.useEffect(() => {
     if (selectedEmployeeId && !filteredEmployees.some(emp => emp.id === selectedEmployeeId)) {
@@ -932,6 +939,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                         <Switch id="lock-salary-employee" checked={isEmployeeLocked} onCheckedChange={setIsEmployeeLocked} disabled={!field.value} className="scale-75 origin-right" />
                                     </div>
                                 </div>
+                                <Input value={staffSearchQuery} onChange={(event) => setStaffSearchQuery(event.target.value)} placeholder="Search staff by name, designation or serial number..." disabled={isEmployeeLocked} className="mb-2 h-10 rounded-xl md:rounded-2xl bg-muted/50 border-none font-medium shadow-inner text-slate-900" />
                                 <div className="flex gap-2">
                                     <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('prev')} disabled={isEmployeeLocked}><ChevronLeft className="h-5 w-5" /></Button>
                                     <Select onValueChange={handleEmployeeChange} value={field.value} disabled={isEmployeeLocked}>
@@ -941,12 +949,16 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                            {employeesLoading ? <SelectItem value="loading" disabled>Loading...</SelectItem> : filteredEmployees?.map(emp => (
+                                            {employeesLoading ? <SelectItem value="loading" disabled>Loading...</SelectItem> : searchedEmployees?.map(emp => (
                                                 <SelectItem key={emp.id} value={emp.id} className="font-bold">{emp.srNo}. {emp.name}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
                                     <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('next')} disabled={isEmployeeLocked}><ChevronRight className="h-5 w-5" /></Button>
+                                </div>
+                                <div className="mt-2 flex items-center justify-between rounded-xl bg-primary/5 px-3 py-2">
+                                    <Label className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Contract Type</Label>
+                                    <Badge variant="outline" className="border-primary/20 bg-white font-bold text-primary">{selectedEmployee?.contractType || 'Not specified'}</Badge>
                                 </div>
                                 <FormMessage />
                             </FormItem>

@@ -68,11 +68,12 @@ const allReports: Report[] = [
     // Salary & Staff
     { 
         title: "Monthly Attendance Bill", 
-        description: "Detailed attendance summary for verified institutional payroll calculations.", 
-        format: "PDF", 
+        description: "Live attendance report with an on-screen review, print-ready layout, and formatted PDF export.", 
+        format: "PDF / LIVE REVIEW", 
         href: "/dashboard/reports/attendance-sheet", 
         icon: CalendarDays, 
-        category: 'Salary & Staff' 
+        category: 'Salary & Staff',
+        badge: "Live Preview"
     },
     { 
         title: "Biometric Punch & Machine Sync", 
@@ -111,11 +112,12 @@ const allReports: Report[] = [
     },
     { 
         title: "Consolidated Salary Bill", 
-        description: "Audit-ready salary disbursement summary categorized by staff employee groups.", 
-        format: "PDF", 
+        description: "Live salary register with staff-group review, editable PDF layout settings, and formatted PDF preview/export.", 
+        format: "PDF / LIVE REVIEW", 
         href: "/dashboard/reports/salary-bill", 
         icon: Brush, 
-        category: 'Salary & Staff' 
+        category: 'Salary & Staff',
+        badge: "Live Preview"
     },
     { 
         title: "Staff Dossier & Service Book", 
