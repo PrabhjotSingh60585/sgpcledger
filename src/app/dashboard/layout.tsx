@@ -203,17 +203,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const isStaffSlideHidden = React.useMemo(() => {
     if (!staffSlideForRoute || isProfileLoading || isSuperAdmin || isExecutive) return false;
 
-    const cleanEmail = String(currentUser?.email || currentUserProfile?.email || '').trim().toLowerCase();
-    const isAuditorAdmin = currentUserRole === 'admin' && (
-      String(currentUserProfile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
-      String(currentUserProfile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR')
-    );
-    if (isAuditorAdmin) {
-      // Internal Auditor accounts are restricted to User & Access unless
-      // specifically granted another slide. Regular Admin accounts retain audit
-      // and approval routes, including Salary Audit and Bills Approval.
-      return staffSlideForRoute !== 'user_permissions';
-    }
+    // The institutional Admin/Auditor portal is a central oversight role.
+    // Do not infer a one-slide restriction from a display name or designation:
+    // that previously hid every mapped operational slide and redirected users
+    // back to the dashboard, even when the account role was Admin.
     if (currentUserRole === 'admin') return false;
 
     const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
