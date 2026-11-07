@@ -518,7 +518,6 @@ export default function HomePage() {
 
       {/* SGPC SCHOOLS DIRECTORY (53 INSTITUTIONS) - POSITIONED DIRECTLY BELOW LEADERSHIP */}
       <SchoolsDirectorySection />
-      <CollegesDirectorySection />
 
       {/* ========================================================================= */}
       {/* FEATURE SHOWCASE: CENTRAL ACCOUNTING ENGINE (ਕੇਂਦਰੀ ਲੇਖਾ ਪ੍ਰਣਾਲੀ) */}
