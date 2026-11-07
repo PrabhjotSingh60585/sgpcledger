@@ -29,14 +29,14 @@ import { SGPC_SCHOOLS_DIRECTORY, isSchoolPortalActive, fetchLiveSchoolsDirectory
 
 export const dynamic = 'force-dynamic';
 
-function SchoolEnquiryForm() {
+function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean }) {
   const params = useSearchParams();
   const prefilledSchool = params?.get('school') || '';
   const prefilledBranchId = params?.get('branchId') || '';
 
   const [schools, setSchools] = React.useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
 
-  const isCollegeEnquiry = params?.get('institutionType') === 'college';
+  const isCollegeEnquiry = forceCollege || params?.get('institutionType') === 'college';
 
   React.useEffect(() => {
     Promise.all([
@@ -56,9 +56,9 @@ function SchoolEnquiryForm() {
         badge: 'SGPC College',
         hasActiveFeePortal: false,
       })) as SgpcSchoolDirectoryItem[];
-      setSchools([...(Array.isArray(schoolList) ? schoolList : []), ...collegeOptions]);
+      setSchools(isCollegeEnquiry ? collegeOptions : (Array.isArray(schoolList) ? schoolList : []));
     });
-  }, []);
+  }, [isCollegeEnquiry]);
 
   const [form, setForm] = React.useState({
     studentName: '',
@@ -68,6 +68,9 @@ function SchoolEnquiryForm() {
     schoolName: prefilledSchool,
     branchId: prefilledBranchId,
     classApplyingFor: '',
+    previousQualification: '',
+    universityAffiliation: '',
+    institutionType: isCollegeEnquiry ? 'college' : 'school',
     city: '',
     message: '',
     consentToContact: true,
@@ -111,7 +114,7 @@ function SchoolEnquiryForm() {
       const response = await fetch('/api/school-inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, institutionType: isCollegeEnquiry ? 'college' : 'school', courseInterest: isCollegeEnquiry ? form.classApplyingFor : '' }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Submission failed.');
@@ -253,9 +256,9 @@ function SchoolEnquiryForm() {
         ) : (
           <Card className="border-white/10 bg-white text-slate-900 shadow-2xl">
             <CardHeader className="border-b border-slate-100 pb-4">
-              <CardTitle className="text-xl font-bold">Student &amp; Parent Details</CardTitle>
+              <CardTitle className="text-xl font-bold">{isCollegeEnquiry ? 'Student &amp; Guardian Details' : 'Student &amp; Parent Details'}</CardTitle>
               <CardDescription>
-                Fields marked * are required. The school office will contact you using the details provided.
+                Fields marked * are required. The {isCollegeEnquiry ? 'college' : 'school'} office will contact you using the details provided.
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
@@ -312,15 +315,15 @@ function SchoolEnquiryForm() {
                 {/* School of Interest with Dropdown selection & text fallback */}
                 <div className="space-y-2 sm:col-span-2">
                   <Label className="text-xs font-bold uppercase text-slate-700 flex items-center justify-between">
-                    <span>School of interest *</span>
-                    <span className="text-[11px] font-normal text-slate-500">Choose from 53 institutions</span>
+                    <span>{isCollegeEnquiry ? 'College of interest *' : 'School of interest *'}</span>
+                    <span className="text-[11px] font-normal text-slate-500">{isCollegeEnquiry ? 'Choose from SGPC colleges' : 'Choose from SGPC schools'}</span>
                   </Label>
                   <select
                     value={form.schoolName}
                     onChange={(e) => onSelectSchool(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-amber-500"
                   >
-                    <option value="">-- Select from 53 SGPC Institutions --</option>
+                    <option value="">{isCollegeEnquiry ? '-- Select an SGPC College --' : '-- Select an SGPC School --'}</option>
                     {schools.map((s) => (
                       <option key={s.id} value={s.name}>
                         {s.name} ({s.district}){s.hasActiveFeePortal ? ' [Portal Active]' : ''}
@@ -333,22 +336,32 @@ function SchoolEnquiryForm() {
                     maxLength={180}
                     value={form.schoolName}
                     onChange={e => update('schoolName', e.target.value)}
-                    placeholder="Or type custom school name"
+                    placeholder={isCollegeEnquiry ? 'Or type college name' : 'Or type custom school name'}
                     className="h-10 text-sm mt-1"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase text-slate-700">Class applying for *</Label>
+                  <Label className="text-xs font-bold uppercase text-slate-700">{isCollegeEnquiry ? 'Course / Programme interested in *' : 'Class applying for *'}</Label>
                   <Input
                     required
                     maxLength={60}
                     value={form.classApplyingFor}
                     onChange={e => update('classApplyingFor', e.target.value)}
-                    placeholder="e.g. Nursery, Class 1, Class 11 (Commerce)"
+                    placeholder={isCollegeEnquiry ? 'e.g. B.A., B.Com, B.Ed, B.Sc, M.A., Diploma' : 'e.g. Nursery, Class 1, Class 11 (Commerce)'}
                     className="h-10 text-sm"
                   />
                 </div>
+                {isCollegeEnquiry && <>
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold uppercase text-slate-700">Previous qualification *</Label>
+                    <Input required maxLength={120} value={form.previousQualification} onChange={e => update('previousQualification', e.target.value)} placeholder="e.g. Class 12 (Arts), Graduation, Diploma" className="h-10 text-sm" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold uppercase text-slate-700">University / Affiliation (if known)</Label>
+                    <Input maxLength={160} value={form.universityAffiliation} onChange={e => update('universityAffiliation', e.target.value)} placeholder="Preferred university or affiliation" className="h-10 text-sm" />
+                  </div>
+                </>}
                 <div className="space-y-2">
                   <Label className="text-xs font-bold uppercase text-slate-700">City / Village / District</Label>
                   <Input
@@ -367,7 +380,7 @@ function SchoolEnquiryForm() {
                     rows={3}
                     value={form.message}
                     onChange={e => update('message', e.target.value)}
-                    placeholder="e.g. Inquiring about transport facility, science stream subjects, hostel or fee schedule..."
+                    placeholder={isCollegeEnquiry ? 'e.g. Course details, eligibility, hostel, fee structure, scholarship or admission process...' : 'e.g. Inquiring about transport facility, science stream subjects, hostel or fee schedule...'}
                     className="text-sm"
                   />
                 </div>
@@ -393,7 +406,7 @@ function SchoolEnquiryForm() {
                     className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
                   />
                   <label htmlFor="consent">
-                    I agree to be contacted by the SGPC school administration regarding this enquiry.
+                    I agree to be contacted by the SGPC {isCollegeEnquiry ? 'college' : 'school'} administration regarding this enquiry.
                   </label>
                 </div>
 
@@ -415,7 +428,7 @@ function SchoolEnquiryForm() {
                       </>
                     ) : (
                       <>
-                        <Send className="h-4 w-4" /> Submit Admission Enquiry
+                        <Send className="h-4 w-4" /> Submit {isCollegeEnquiry ? 'College' : 'School'} Admission Enquiry
                       </>
                     )}
                   </Button>
@@ -446,6 +459,10 @@ function SchoolEnquiryForm() {
       </div>
     </main>
   );
+}
+
+export function CollegeEnquiryPage() {
+  return <Suspense fallback={<main className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100 flex items-center justify-center"><div className="flex items-center gap-3 text-sky-300"><Loader2 className="h-6 w-6 animate-spin" /><span className="text-sm font-bold">Loading college admission enquiry desk...</span></div></main>}><SchoolEnquiryForm forceCollege /></Suspense>;
 }
 
 export default function SchoolEnquiryPage() {
