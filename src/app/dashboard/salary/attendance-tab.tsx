@@ -3625,7 +3625,7 @@ export default function AttendanceManagementTab() {
         </div>
       </header>
 
-      <Tabs defaultValue="policies" className="w-full space-y-5">
+      <Tabs defaultValue="attendance-workspace" className="w-full space-y-5">
         <TabsList className="grid h-auto w-full grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-3">
           <TabsTrigger value="policies" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm">
             <SettingsIcon className="h-5 w-5 text-cyan-700" /><span className="text-left"><span className="block">Policies & Scheduling</span><span className="block text-xs font-medium text-slate-500">Holidays, rules, and shifts</span></span>
@@ -3634,7 +3634,7 @@ export default function AttendanceManagementTab() {
             <Cpu className="h-5 w-5 text-emerald-700" /><span className="text-left"><span className="block">Devices & Imports</span><span className="block text-xs font-medium text-slate-500">Connect and load attendance</span></span>
           </TabsTrigger>
           <TabsTrigger value="attendance-workspace" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm">
-            <LayoutGrid className="h-5 w-5 text-indigo-700" /><span className="text-left"><span className="block">Review & Reports</span><span className="block text-xs font-medium text-slate-500">Matrix, exceptions, and logs</span></span>
+            <LayoutGrid className="h-5 w-5 text-indigo-700" /><span className="text-left"><span className="block">Attendance Sheet & Reports</span><span className="block text-xs font-medium text-slate-500">Editable sheet, matrix, exceptions, and logs</span></span>
             {unmappedBadgeCount > 0 && <span className="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-xs font-black text-white">{unmappedBadgeCount}</span>}
           </TabsTrigger>
         </TabsList>
@@ -3644,10 +3644,10 @@ export default function AttendanceManagementTab() {
         </TabsContent>
 
         <TabsContent value="attendance-workspace" className="m-0 focus-visible:ring-0">
-          <Tabs defaultValue="detailed-report" className="w-full space-y-4">
+          <Tabs defaultValue="spreadsheet" className="w-full space-y-4">
             <TabsList className="flex h-auto w-full flex-wrap justify-start gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-2">
               <TabsTrigger value="detailed-report" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><LayoutGrid className="h-4 w-4" />Attendance Matrix</TabsTrigger>
-              <TabsTrigger value="spreadsheet" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><FileSpreadsheet className="h-4 w-4" />Spreadsheet</TabsTrigger>
+              <TabsTrigger value="spreadsheet" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><FileSpreadsheet className="h-4 w-4" />Attendance Sheet</TabsTrigger>
               <TabsTrigger value="unmapped-mapping" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><Fingerprint className="h-4 w-4" />Unmapped IDs{unmappedBadgeCount > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-black text-white">{unmappedBadgeCount}</span>}</TabsTrigger>
               <TabsTrigger value="live-logs" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><Activity className="h-4 w-4" />Live logs</TabsTrigger>
             </TabsList>

@@ -251,7 +251,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
 
       const headCol1: any[] = [
         { content: 'EMPLOYEE DETAILS', colSpan: 3, styles: { halign: 'center', fillColor: [220, 220, 220] } },
-        { content: 'SALARY MATRIX', colSpan: 4, styles: { halign: 'center', fillColor: [240, 240, 240] } },
+        { content: 'SALARY MATRIX', colSpan: 3, styles: { halign: 'center', fillColor: [240, 240, 240] } },
         { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: [220, 220, 220] } },
         { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } },
         { content: 'DEDUCTIONS', colSpan: 3, styles: { halign: 'center', fillColor: [220, 220, 220] } },
@@ -265,7 +265,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       );
 
       const headCol2: string[] = [
-        'SR.', 'NAME', 'DESIG', 'BASIC', 'DAYS', 'PRORATED', 'INCREMENT', 'EPF', 'ESI', 'GROSS', 'EPF', 'ESI', hasTds ? 'TDS/ADV' : 'ADV', 'TOTAL DED', 'NET PAY'
+        'SR.', 'NAME', 'DESIG', 'BASIC', 'DAYS', 'PRORATED', 'EPF', 'ESI', 'GROSS', 'EPF', 'ESI', hasTds ? 'TDS / OTHER' : 'OTHER DED.', 'TOTAL DED', 'NET PAY'
       ];
 
       const head = [headCol1, headCol2];
@@ -273,7 +273,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       let totalBase = 0;
       let totalDays = 0;
       let totalPro = 0;
-      let totalInc = 0;
       let totalEmployerEpf = 0;
       let totalEmployerEsi = 0;
       let totalGross = 0;
@@ -288,7 +287,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         const baseAmount = Math.round(Number(s.baseAmount || s.basicSalary) || 0);
         const payableDays = s.payableDays || s.totalDays || 0;
         const prorated = Math.round(Number(s.basicSalary) || 0);
-        const inc = Math.round(Number(s.salaryAdjustment?.amount) || 0);
         const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
         const empEsi = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
         const itemizedTds = s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value;
@@ -311,7 +309,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         totalBase += baseAmount;
         totalDays += payableDays;
         totalPro += prorated;
-        totalInc += inc;
         totalEmployerEpf += employerEpf;
         totalEmployerEsi += employerEsi;
         totalGross += gross;
@@ -328,7 +325,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           baseAmount,
           payableDays,
           prorated,
-          inc,
           employerEpf,
           employerEsi,
           gross,
@@ -345,7 +341,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         totalBase,
         '',
         totalPro,
-        totalInc,
         totalEmployerEpf,
         totalEmployerEsi,
         totalGross,
@@ -725,7 +720,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       )}
 
       <Dialog open={pdfLayoutDialogOpen} onOpenChange={setPdfLayoutDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Salary PDF Formatting</DialogTitle>
             <DialogDescription>
@@ -772,6 +767,14 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
             <p className="text-xs text-muted-foreground">
               Current setting: {pdfLayoutSettings.pageSize.toUpperCase()}, landscape, {pdfLayoutSettings.density} text.
             </p>
+            <div className="rounded-xl border bg-slate-100 p-4">
+              <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-slate-500">Live preview · {pdfLayoutSettings.pageSize.toUpperCase()} landscape</p>
+              <div className="mx-auto rounded bg-white p-3 shadow-sm" style={{ maxWidth: pdfLayoutSettings.pageSize === 'a3' ? 440 : pdfLayoutSettings.pageSize === 'legal' ? 390 : 330 }}>
+                <div className="mb-2 rounded bg-teal-700 px-2 py-1.5 text-center text-[9px] font-bold text-white">DRAFT SALARY REGISTER</div>
+                <div className="grid grid-cols-5 border bg-teal-50 font-bold" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Staff</span><span className="p-1">Basic</span><span className="p-1">Days</span><span className="p-1">Deductions</span><span className="p-1">Net Pay</span></div>
+                {[1, 2, 3].map((row) => <div key={row} className="grid grid-cols-5 border-x border-b text-slate-700" style={{ fontSize: `${7 * getSalaryPdfDensityScale(pdfLayoutSettings.density)}px` }}><span className="p-1">Employee {row}</span><span className="p-1">32,000</span><span className="p-1">26</span><span className="p-1">3,200</span><span className="p-1">28,800</span></div>)}
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button

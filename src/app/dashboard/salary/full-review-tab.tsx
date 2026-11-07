@@ -39,6 +39,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SalaryPreviewDialog } from '@/components/salary/salary-preview-dialog';
+import { SalaryPdfLayoutControl } from '@/components/salary/salary-pdf-layout-control';
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -1067,6 +1068,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                         <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Institutional Review & Audit Console</CardTitle>
                         <p className="text-sm font-semibold text-muted-foreground mt-1">Review drafts, authorize pending payroll, inspect hold records, and export official QR-verified registers.</p>
                     </div>
+                    <SalaryPdfLayoutControl />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4 text-slate-900">
                     <div className="grid gap-2 lg:col-span-2 text-slate-900">

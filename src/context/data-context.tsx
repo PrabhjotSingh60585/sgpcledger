@@ -226,7 +226,7 @@ interface DataContextType {
   deleteAllApprovedSalariesForAllUsers: () => Promise<void>;
   updateAllDraftsToReview: () => Promise<void>;
   deleteAllDraftSalaries: (userId: string) => Promise<void>;
-  saveBiometricAttendance: (employeeId: string, month: number, year: number, cl: number, ml: number, lwp: number, breakDays: number) => void;
+  saveBiometricAttendance: (employeeId: string, month: number, year: number, cl: number, ml: number, lwp: number, breakDays: number, branchIdOverride?: string) => Promise<void>;
   clearBiometricData: () => void;
   updateHolidays: (holidays: string[] | { holidays: string[]; holidayItems?: HolidayItem[] }) => Promise<void>;
   addSalaryStructure: (structureData: Omit<SalaryStructure, 'id' | 'branchId'>) => Promise<void>;
@@ -1764,7 +1764,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       console.warn('Client saveBiometricData warning, falling back to server action:', clientErr);
     }
     if (!user) throw new Error('Sign in again before saving biometric data.');
-    await saveBiometricDataAction(targetBranch, user.uid, mergedData, await user.getIdToken());
+    const result = await saveBiometricDataAction(targetBranch, user.uid, mergedData, await user.getIdToken());
+    if (!result.success) throw new Error(result.error || 'Could not save biometric attendance data.');
   }, [user, db, branchRootId, selectedUserIdForAdmin, currentUserProfile, biometricData]);
   const getEntityName = React.useCallback((pid: string) => parties?.find(x => x.id === pid)?.name || allUsers.find(x => x.uid === pid)?.displayName || pid, [parties, allUsers]);
   const getUserName = React.useCallback((uid: string) => allUsers.find(x => x.uid === uid)?.displayName || uid, [allUsers]);
@@ -2338,9 +2339,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [db, salaries, branchRootId]);
 
-  const saveBiometricAttendance = React.useCallback(async (eid: string, m: number, y: number, cl: number, ml: number, lwp: number, b: number) => {
-    if (!user || !db || !branchRootId) return;
-    const sid = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y)?.id;
+  const saveBiometricAttendance = React.useCallback(async (eid: string, m: number, y: number, cl: number, ml: number, lwp: number, b: number, branchIdOverride?: string) => {
+    if (!user) throw new Error('Sign in again before saving attendance.');
+    if (!db) throw new Error('Attendance storage is unavailable. Refresh the page and try again.');
+    const targetBranch = branchIdOverride || branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || (isBranch ? user.uid : null);
+    if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
+    const sid = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y && s.branchId === targetBranch)?.id;
     const data: any = {
       cl,
       ml,
@@ -2353,14 +2357,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       employeeId: eid,
       totalDays: new Date(y, m, 0).getDate(),
       createdBy: user.uid,
-      branchId: branchRootId
+      branchId: targetBranch
     };
     if (sid) await updateDoc(doc(db, 'salaries', sid), data);
     else {
       const id = uuidv4();
       await setDoc(doc(db, 'salaries', id), { ...data, id });
     }
-  }, [user, db, branchRootId, salaries]);
+  }, [user, db, branchRootId, selectedUserIdForAdmin, currentUserProfile?.branchId, isBranch, salaries]);
 
   const clearBiometricData = React.useCallback(async () => {
     if (!branchRootId) return;

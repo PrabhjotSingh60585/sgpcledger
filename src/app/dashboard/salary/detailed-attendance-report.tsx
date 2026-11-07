@@ -254,6 +254,7 @@ function ConfirmAttendanceDialog({
     const [open, setOpen] = React.useState(false);
     const [isProcessing, setIsProcessing] = React.useState(false);
     const [onDuty, setOnDuty] = React.useState(0);
+    const { toast } = useToast();
     
     const stats = React.useMemo(() => {
         const totalDays = new Date(year, month, 0).getDate();
@@ -274,7 +275,7 @@ function ConfirmAttendanceDialog({
         }
         const rawAbsenceCount = absents + (halfDays * 0.5);
         const effectiveAbsences = Math.max(0, rawAbsenceCount - onDuty);
-        const lwp = Math.max(0, effectiveAbsences - (employee.allowedLeavesPerMonth || 0));
+        const lwp = Math.max(0, effectiveAbsences);
         const existing = salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year);
         const salaryDays = totalDays - lwp - (employee.contractType === '89 Days' ? (existing?.breakDays || 0) : 0);
         return { lwp, salaryDays, halfDays, autoOnDuty, absents };
@@ -282,7 +283,9 @@ function ConfirmAttendanceDialog({
 
     const handleConfirm = async () => {
         setIsProcessing(true);
-        try { await onConfirm(0, stats.lwp); setOpen(false); } finally { setIsProcessing(false); }
+        try { await onConfirm(0, stats.lwp); setOpen(false); } catch (error: any) {
+            toast({ title: 'Could not save attendance', description: error?.message || 'Please retry the save.', variant: 'destructive' });
+        } finally { setIsProcessing(false); }
     };
 
     return (
@@ -295,7 +298,7 @@ function ConfirmAttendanceDialog({
                         <div><span className="text-xs uppercase font-bold text-muted-foreground block">Full Absents</span><span className="font-black text-red-600">{stats.absents} days</span></div>
                         <div><span className="text-xs uppercase font-bold text-muted-foreground block">Half Days</span><span className="font-black text-amber-600">{stats.halfDays} ({stats.halfDays * 0.5} day ded.)</span></div>
                         <div><span className="text-xs uppercase font-bold text-muted-foreground block">Auto On-Duty</span><span className="font-black text-sky-600">{stats.autoOnDuty} days</span></div>
-                        <div><span className="text-xs uppercase font-bold text-muted-foreground block">Allowed Leave</span><span className="font-black text-slate-700">{employee.allowedLeavesPerMonth || 0} days</span></div>
+            <div><span className="text-xs uppercase font-bold text-muted-foreground block">CL / ML allowance</span><span className="font-black text-slate-700">Set in the attendance matrix</span></div>
                     </div>
                     <div className="grid gap-2"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Additional Manual On-Duty/Compensated Days</Label><Input type="number" value={onDuty} onChange={e => setOnDuty(Number(e.target.value))} className="h-12 rounded-2xl bg-muted/50 border-none font-black text-xl text-center shadow-inner" /></div>
                     <div className="grid grid-cols-2 gap-4 text-slate-900">
@@ -324,22 +327,10 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     React.useEffect(() => setDayOverrides({}), [employee?.id, month, year]);
 
     const cycleDayStatus = (day: number, currentStatus: string) => {
-        const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'CL', 'ML'];
+        const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP', 'CL', 'ML'];
         const active = dayOverrides[day] || currentStatus;
         const currentIdx = cycle.indexOf(active);
         const nextStatus = cycle[(currentIdx + 1) % cycle.length];
-        if (employee && (nextStatus === 'CL' || nextStatus === 'ML')) {
-            const currentCount = dailyData.filter((item, index) => index + 1 !== day && item.status === nextStatus).length;
-            const priorCount = salaries.filter(record => record.employeeId === employee.id && record.year === year && record.month < month)
-                .reduce((sum, record) => sum + Number(nextStatus === 'CL' ? record.cl || 0 : record.ml || 0), 0);
-            const annualLimit = Number(nextStatus === 'CL' ? employee.allowedCL ?? 12 : employee.allowedML ?? 10);
-            const remainingAnnual = Math.max(0, annualLimit + (nextStatus === 'CL' ? Number(employee.carriedForwardLeaves || 0) : 0) - priorCount);
-            const monthlyLimit = nextStatus === 'CL' ? Math.min(Number(employee.allowedLeavesPerMonth ?? 3), remainingAnnual) : remainingAnnual;
-            if (currentCount >= monthlyLimit) {
-                toast({ title: `${nextStatus} limit reached`, description: `This attendance period allows up to ${monthlyLimit} ${nextStatus} day(s) for ${employee.name}.`, variant: 'destructive' });
-                return;
-            }
-        }
         setDayOverrides(prev => ({ ...prev, [day]: nextStatus }));
     };
 
@@ -434,7 +425,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const cl = Math.min(overridesActive || rawCl > 0 ? rawCl : Number(salaryRecord?.cl || 0), clLimit);
     const ml = Math.min(overridesActive || rawMl > 0 ? rawMl : Number(salaryRecord?.ml || 0), mlLimit);
     const leaveOverflow = Math.max(0, rawCl - cl) + Math.max(0, rawMl - ml);
-    const absentLwp = dailyData.filter(day => day.status === 'LWP').length + Math.max(0, dailyData.filter(day => day.status === 'A').length + (dailyData.filter(day => day.status === 'HD').length * 0.5) - Number(employee?.allowedLeavesPerMonth ?? 3));
+    const absentLwp = dailyData.filter(day => day.status === 'LWP').length + dailyData.filter(day => day.status === 'A').length + (dailyData.filter(day => day.status === 'HD').length * 0.5);
     const matrixLwp = Math.max(Number(salaryRecord?.lwp || 0), absentLwp + leaveOverflow);
     const paidDays = pCount + hCount + wCount + cl + ml - breakDays;
 
@@ -541,13 +532,13 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                         <button
                                                             type="button"
                                                             onClick={() => cycleDayStatus(i + 1, val)}
-                                                            title={`Day ${i + 1} (${val}): Click to cycle (P -> HD -> OD -> WO -> H -> A -> CL -> ML)`}
+                                                            title={`Day ${i + 1} (${val}): Click to cycle status. CL/ML above the remaining allowance count as LWP.`}
                                                             className={cn(
                                                                 "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform active:scale-90 hover:ring-2 hover:ring-primary/40 flex items-center justify-center shadow-xs",
                                                                 val === 'P' && "text-emerald-800 bg-emerald-100/90 border border-emerald-300",
                                                                 val === 'HD' && "text-amber-950 bg-amber-300 font-black border-2 border-amber-500 shadow-xs ring-1 ring-amber-400",
                                                                 val === 'OD' && "text-sky-900 bg-sky-200 font-black border border-sky-400",
-                                                                val === 'A' && "text-white bg-red-600 font-black border-2 border-red-700 shadow-md ring-1 ring-red-400",
+                                                                (val === 'A' || val === 'LWP') && "text-white bg-red-600 font-black border-2 border-red-700 shadow-md ring-1 ring-red-400",
                                                                 (val === 'WO' || val === 'H') && "text-indigo-900 bg-indigo-100 font-black border border-indigo-300",
                                                                 (val === 'CL' || val === 'ML') && "text-teal-900 bg-teal-200 font-black border border-teal-400",
                                                                 dayOverrides[i + 1] && "ring-2 ring-amber-500 shadow-sm"
@@ -624,6 +615,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                             <Input id={`break-days-${employee.id}`} type="number" min="0" max={totalDaysInMonth} step="0.5" value={breakDays} onChange={event => setBreakDays(Math.max(0, Math.min(totalDaysInMonth, Number(event.target.value) || 0)))} className="h-10 w-28 rounded-xl border-orange-200 bg-white text-center text-base font-bold text-slate-900" />
                         </div>
                         <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900">CL {cl}/{clLimit} · ML {ml}/{mlLimit} · LWP {matrixLwp}</div>
+                        {leaveOverflow > 0 && <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{leaveOverflow} CL/ML day(s) exceed the remaining allowance and will be counted as LWP.</div>}
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
                         <Button type="button" variant="outline" disabled={isSavingAttendance} className="h-10 rounded-xl border-emerald-300 px-4 text-sm font-bold text-emerald-800" onClick={() => void saveEmployeeAttendance()}>
@@ -1033,21 +1025,34 @@ export default function DetailedAttendanceReport({
         }
     };
 
-    const handleSaveMatrixAttendance = async (records: BiometricRecord[]) => { await saveBiometricData(records); };
+    const getAttendanceBranchId = (employeeId: string) => {
+        const employee = employees.find(item => item.id === employeeId);
+        return currentBranchId || selectedUserIdForAdmin || currentUserProfile?.branchId || employee?.branchId || (currentUserRole === 'branch' ? currentUser?.uid : undefined);
+    };
+
+    const handleSaveMatrixAttendance = async (records: BiometricRecord[]) => {
+        const targetBranch = records[0]?.employeeId ? getAttendanceBranchId(records[0].employeeId) : undefined;
+        if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
+        await saveBiometricData(records, targetBranch);
+    };
 
     const handleCommit = async (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => {
         const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
-        await saveBiometricAttendance(eid, activeMonth, year, cl, ml, lwp, breakDays);
+        const targetBranch = getAttendanceBranchId(eid);
+        if (!targetBranch) throw new Error('Select a branch before saving attendance records.');
+        await saveBiometricAttendance(eid, activeMonth, year, cl, ml, lwp, breakDays, targetBranch);
     };
 
     const handleMassCommit = async () => {
         setIsMassProcessing(true);
         try {
-            const allRecords: BiometricRecord[] = [];
+            const recordsByBranch = new Map<string, BiometricRecord[]>();
             let count = 0;
             for (const emp of employeesInReport) {
                 const records = getMatrixRecordsForEmployee(emp);
-                allRecords.push(...records);
+                const targetBranch = getAttendanceBranchId(emp.id);
+                if (!targetBranch) throw new Error(`Select a branch before saving ${emp.name}'s attendance.`);
+                recordsByBranch.set(targetBranch, [...(recordsByBranch.get(targetBranch) || []), ...records]);
                 const countStatus = (status: string) => records.filter(record => record.status === status).length;
                 const existing = salaries.find(s => s.employeeId === emp.id && s.month === activeMonth && s.year === year);
                 const prior = salaries.filter(record => record.employeeId === emp.id && record.year === year && record.month < activeMonth);
@@ -1058,13 +1063,14 @@ export default function DetailedAttendanceReport({
                 const cl = Math.min(rawCl, clLimit);
                 const ml = Math.min(rawMl, mlLimit);
                 const overflow = Math.max(0, rawCl - cl) + Math.max(0, rawMl - ml);
-                const absentLwp = countStatus('LWP') + Math.max(0, countStatus('A') + countStatus('HD') * 0.5 - Number(emp.allowedLeavesPerMonth ?? 3));
+                const absentLwp = countStatus('LWP') + countStatus('A') + countStatus('HD') * 0.5;
                 const lwp = Math.max(Number(existing?.lwp || 0), absentLwp + overflow);
                 await handleCommit(emp.id, cl, ml, lwp, Number(existing?.breakDays || 0));
                 count++;
             }
-            await saveBiometricData(allRecords);
-            toast({ title: 'Attendance saved and sent', description: `Saved ${allRecords.length.toLocaleString()} daily records for ${count} staff. Salary records are ready for the salary report.` });
+            const totalRecords = Array.from(recordsByBranch.values()).reduce((sum, records) => sum + records.length, 0);
+            for (const [branchId, records] of recordsByBranch) await saveBiometricData(records, branchId);
+            toast({ title: 'Attendance saved and sent', description: `Saved ${totalRecords.toLocaleString()} daily records for ${count} staff. Salary records are ready for the salary report.` });
         } catch (error) {
             toast({ title: 'Could not save all attendance', description: error instanceof Error ? error.message : 'Please retry the save.', variant: 'destructive' });
         } finally { setIsMassProcessing(false); }
@@ -1102,7 +1108,7 @@ export default function DetailedAttendanceReport({
             const mlLimit = Math.max(0, Number(emp.allowedML ?? 10) - prior.reduce((sum, record) => sum + Number(record.ml || 0), 0));
             const clCount = Math.min(counts('CL') || Number(existing?.cl || 0), clLimit);
             const mlCount = Math.min(counts('ML') || Number(existing?.ml || 0), mlLimit);
-            const lwp = Math.max(Number(existing?.lwp || 0), counts('LWP') + Math.max(0, counts('A') + counts('HD') * 0.5 - Number(emp.allowedLeavesPerMonth ?? 3)) + Math.max(0, counts('CL') - clCount) + Math.max(0, counts('ML') - mlCount));
+            const lwp = Math.max(Number(existing?.lwp || 0), counts('LWP') + counts('A') + counts('HD') * 0.5 + Math.max(0, counts('CL') - clCount) + Math.max(0, counts('ML') - mlCount));
             const breakDays = Number(existing?.breakDays || 0);
             const payableDays = Math.max(0, totalDays - lwp - breakDays);
             const dailyColumns = records.flatMap(record => [record.status, record.inTime, record.outTime]);

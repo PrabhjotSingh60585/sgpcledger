@@ -549,7 +549,7 @@ export async function exportSalariesToPdf(
 
   const headCol1: any[] = [
     { content: 'EMPLOYEE DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
-    { content: 'SALARY MATRIX', colSpan: 5, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
+    { content: 'SALARY MATRIX', colSpan: 4, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
     { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
     { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
     { content: 'DEDUCTIONS', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
@@ -559,7 +559,7 @@ export async function exportSalariesToPdf(
 
   const headCol2: string[] = [
     'SR.', 'NAME', 'DESIG', 'CONTRACT',
-    'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED',
+    'BASIC', 'REVISED', 'DAYS', 'PRORATED',
     'EPF', 'ESI',
     'GROSS',
     'EPF', hasTds ? 'ESI/TDS' : 'ESI',
@@ -575,7 +575,6 @@ export async function exportSalariesToPdf(
     r.designation,
     r.contract,
     r.baseAmount || 0,
-    r.increment || 0,
     r.revisedBase || r.baseAmount || 0,
     r.payableDays,
     r.basicSalary,
@@ -590,7 +589,6 @@ export async function exportSalariesToPdf(
 
   // Totals
   const totalBase  = processed.reduce((s, r) => s + r.baseAmount, 0);
-  const totalInc   = processed.reduce((s, r) => s + r.increment, 0);
   const totalRev   = processed.reduce((s, r) => s + (r.revisedBase || r.baseAmount), 0);
   const totalBasic = processed.reduce((s, r) => s + r.basicSalary, 0);
   const totalEEpf  = processed.reduce((s, r) => s + r.employerEpf, 0);
@@ -610,7 +608,6 @@ export async function exportSalariesToPdf(
     { content: `TOTAL`, colSpan: 1, styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
     { content: '', colSpan: 3, styles: { fontStyle: 'bold', halign: 'left', fillColor: SLATE_LIGHT } },
     { content: totalBase, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalInc,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: totalRev,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: '',        styles: { fillColor: SLATE_LIGHT } },
     { content: totalBasic,styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
@@ -888,7 +885,6 @@ export async function exportSingleSalaryToPdf(
       ...(r.tdsDeduction > 0 ? [['TDS Deduction', r.tdsDeduction.toLocaleString('en-IN')]] : []),
       ...(r.profTax > 0 ? [['Professional Tax', r.profTax.toLocaleString('en-IN')]] : []),
       ...(r.recovery > 0 ? [['Recovery', r.recovery.toLocaleString('en-IN')]] : []),
-      ...(r.advance > 0 ? [['Advance', r.advance.toLocaleString('en-IN')]] : []),
       ['Total Deductions', r.totalDeductions.toLocaleString('en-IN')],
       [{ content: 'Net Payable Salary', styles: { fontStyle: 'bold' } }, { content: r.netSalary.toLocaleString('en-IN'), styles: { fontStyle: 'bold', textColor: GREEN_DARK } }],
       ['Payment Mode / Bank', `${r.paymentMode} / ${r.bankAccount}`],
