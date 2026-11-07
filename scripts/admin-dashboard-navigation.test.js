@@ -74,3 +74,21 @@ test('demo seed records are excluded from the live Admin-wide view but remain av
   assert.match(dataContext, /filterAdminDemoRows\(students, excludeDemoRecordsFromAdmin\)/);
   assert.match(dataContext, /filterAdminDemoRows\(expenses, excludeDemoRecordsFromAdmin\)/);
 });
+
+
+test('Admin Salary Desk exposes attendance matrix, salary locks, and structure locks', () => {
+  const salaryPage = fs.readFileSync(path.join(appRoot, 'dashboard/salary/page.tsx'), 'utf8');
+  const salaryTable = fs.readFileSync(path.join(appRoot, 'dashboard/salary/full-review-tab.tsx'), 'utf8');
+  const structures = fs.readFileSync(path.join(appRoot, 'dashboard/salary/salary-structures-tab.tsx'), 'utf8');
+  const dataContext = fs.readFileSync(path.join(root, 'src/context/data-context.tsx'), 'utf8');
+  assert.match(salaryPage, /value: 'attendance', label: 'Attendance Matrix'/);
+  assert.match(salaryPage, /<DetailedAttendanceReport \/>/);
+  assert.match(salaryTable, /actions\.includes\('lock'\)/);
+  assert.match(salaryTable, /actions\.includes\('unlock'\)/);
+  assert.match(salaryTable, /action === 'lock' && isAdmin/);
+  assert.match(salaryTable, /action === 'unlock' && isAdmin/);
+  assert.match(structures, /isSuperAdmin \|\| currentUserRole === 'admin'/);
+  assert.match(structures, /canLockStructures &&/);
+  assert.match(dataContext, /lockSalary: \(salaryId: string, locked\?: boolean\)/);
+  assert.match(dataContext, /isLocked: locked/);
+});
