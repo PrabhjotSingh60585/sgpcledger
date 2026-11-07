@@ -479,6 +479,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
 function AddStructureDialog() {
     const { user } = useUser();
     const { toast } = useToast();
+    const canLockStructures = isSuperAdmin || currentUserRole === 'admin';
     const { addSalaryStructure } = useData();
     const [open, setOpen] = React.useState(false);
 
@@ -548,7 +549,7 @@ function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
 }
 
 export default function SalaryStructuresTab() {
-    const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin } = useData();
+    const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin, currentUserRole } = useData();
     const { toast } = useToast();
 
     const handleToggleActive = async (structureId: string, isActive: boolean) => {
@@ -581,7 +582,7 @@ export default function SalaryStructuresTab() {
                         </CardDescription>
                     </div>
                     <div className='flex items-center gap-2 mt-4 sm:mt-0'>
-                        {isSuperAdmin && (
+                        {canLockStructures && (
                             <>
                                 <Button size="sm" variant="destructive" onClick={lockAllSalaryStructures}><Lock className="mr-2 h-4 w-4" /> Lock All</Button>
                                 <Button size="sm" variant="outline" onClick={unlockAllSalaryStructures}><Unlock className="mr-2 h-4 w-4" /> Unlock All</Button>
@@ -645,7 +646,7 @@ export default function SalaryStructuresTab() {
                                                 {(structure.isActive ?? true) ? 'Enabled' : 'Disabled'}
                                             </Label>
                                         </div>
-                                        {isSuperAdmin && (
+                                        {canLockStructures && (
                                             structure.isLocked ? (
                                                 <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, false)}><Unlock className="h-4 w-4" /></Button>
                                             ) : (
