@@ -129,8 +129,8 @@ function SchoolEnquiryForm() {
         
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
-          <Link href="/#schools-directory" className="inline-flex items-center gap-2 text-sm text-amber-300 hover:text-amber-200">
-            <ArrowLeft className="h-4 w-4" /> Back to Schools Directory
+          <Link href={isCollegeEnquiry ? "/#colleges-directory" : "/#schools-directory"} className="inline-flex items-center gap-2 text-sm text-amber-300 hover:text-amber-200">
+            <ArrowLeft className="h-4 w-4" /> Back to {isCollegeEnquiry ? "Colleges" : "Schools"} Directory
           </Link>
           {hasPortal ? (
             <Link href={`/pay?branchId=${matchedSchool?.branchId}&school=${encodeURIComponent(form.schoolName)}`} className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold">
@@ -245,7 +245,7 @@ function SchoolEnquiryForm() {
 
               <div className="pt-2">
                 <Link href="/#schools-directory" className="text-xs text-amber-300 hover:underline">
-                  &larr; Back to all 53 institutions directory
+                  &larr; Back to {isCollegeEnquiry ? "colleges" : "all 53 schools"} directory
                 </Link>
               </div>
             </CardContent>
