@@ -888,10 +888,6 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         body.push(totalRow);
 
-        const watermarkText = docState === 'Draft' 
-            ? 'DRAFT - PRELIMINARY PREVIEW ONLY' 
-            : (docState === 'Submitted' ? 'SUBMITTED FOR APPROVAL - PENDING SANCTION' : '');
-
         (doc as any).autoTable({
             head, body, startY: 65, theme: 'grid',
             styles: { 
@@ -904,20 +900,6 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 minCellHeight: pdfSettings.minCellHeight
             },
             headStyles: { fontStyle: pdfSettings.isHeaderBold ? 'bold' : 'normal', halign: 'center', textColor: [0, 0, 0] },
-            didDrawPage: () => {
-                if (watermarkText) {
-                    doc.saveGraphicsState();
-                    doc.setFontSize(36);
-                    doc.setFont('helvetica', 'bold');
-                    doc.setTextColor(230, 230, 235);
-                    try {
-                        doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
-                    } catch (e) {
-                        doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center' });
-                    }
-                    doc.restoreGraphicsState();
-                }
-            }
         });
 
         const finalY = (doc as any).lastAutoTable.finalY + 25;

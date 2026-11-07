@@ -621,11 +621,6 @@ export async function exportSalariesToPdf(
   ];
   body.push(totalRow);
 
-  // Watermark for non-approved
-  const watermarkText = options.statusType === 'Draft'
-    ? 'DRAFT - PRELIMINARY ESTIMATE'
-    : (options.statusType === 'Submitted' ? 'SUBMITTED - PENDING SANCTION' : '');
-
   (doc as any).autoTable({
     head,
     body,
@@ -651,17 +646,16 @@ export async function exportSalariesToPdf(
       2:  { halign: 'left',   cellWidth: 70 },     // DESIG
       3:  { halign: 'left',   cellWidth: 88 },     // CONTRACT
       4:  { halign: 'right',  cellWidth: 42 },     // BASIC
-      5:  { halign: 'right',  cellWidth: 24 },     // INC
-      6:  { halign: 'right',  cellWidth: 42 },     // REVISED
-      7:  { halign: 'center', cellWidth: 28 },     // DAYS
-      8:  { halign: 'right',  cellWidth: 42 },     // PRORATED
-      9:  { halign: 'right',  cellWidth: 32 },     // E-EPF
-      10: { halign: 'right',  cellWidth: 28 },     // E-ESI
-      11: { halign: 'right',  cellWidth: 42, fontStyle: 'bold' }, // GROSS
-      12: { halign: 'right',  cellWidth: 28 },     // EPF
-      13: { halign: 'right',  cellWidth: 32 },     // ESI/TDS
-      14: { halign: 'right',  cellWidth: 36, fontStyle: 'bold' }, // TOT DED
-      15: { halign: 'right',  cellWidth: 38, fontStyle: 'bold', textColor: GREEN_DARK }, // NET PAY
+      5:  { halign: 'right',  cellWidth: 42 },     // REVISED
+      6:  { halign: 'center', cellWidth: 28 },     // DAYS
+      7:  { halign: 'right',  cellWidth: 42 },     // PRORATED
+      8:  { halign: 'right',  cellWidth: 32 },     // E-EPF
+      9:  { halign: 'right',  cellWidth: 28 },     // E-ESI
+      10: { halign: 'right',  cellWidth: 42, fontStyle: 'bold' }, // GROSS
+      11: { halign: 'right',  cellWidth: 28 },     // EPF
+      12: { halign: 'right',  cellWidth: 32 },     // ESI/TDS
+      13: { halign: 'right',  cellWidth: 36, fontStyle: 'bold' }, // TOT DED
+      14: { halign: 'right',  cellWidth: 38, fontStyle: 'bold', textColor: GREEN_DARK }, // NET PAY
     },
     didParseCell: (data: any) => {
       // Alternate row tinting
@@ -673,17 +667,6 @@ export async function exportSalariesToPdf(
         }
       }
     },
-    didDrawPage: () => {
-      if (watermarkText) {
-        doc.saveGraphicsState();
-        doc.setFontSize(36);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(240, 240, 245);
-        try { doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 }); }
-        catch { doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center' }); }
-        doc.restoreGraphicsState();
-      }
-    }
   });
 
   const finalY = (doc as any).lastAutoTable.finalY + 14;

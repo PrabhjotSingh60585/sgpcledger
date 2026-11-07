@@ -234,7 +234,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       const densityScale = getSalaryPdfDensityScale(currentLayout.density);
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
       const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
       const reportPeriod = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
 
       doc.setFontSize(14);
@@ -370,18 +369,6 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           halign: 'center',
           textColor: [0, 0, 0],
         },
-        didDrawPage: () => {
-          doc.saveGraphicsState();
-          doc.setFontSize(36);
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(230, 230, 235);
-          try {
-            doc.text('DRAFT - PRELIMINARY PREVIEW ONLY', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
-          } catch {
-            doc.text('DRAFT - PRELIMINARY PREVIEW ONLY', pageWidth / 2, pageHeight / 2, { align: 'center' });
-          }
-          doc.restoreGraphicsState();
-        }
       });
 
       await generateSecurePdf(
