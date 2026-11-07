@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, Increment, ContractType } from '@/lib/types';
-import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, RefreshCw, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download } from 'lucide-react';
+import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
@@ -625,71 +625,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       }
       handleEmployeeChange(filteredEmployees[nextIndex].id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleSyncMachineLogs = async () => {
-    if (!selectedEmployee) return;
-    
-    let rawLogs: any[] = [];
-    try {
-      if (!user) {
-        throw new Error('Sign in before syncing biometric logs.');
-      }
-      if (!currentUserProfile?.branchId && !user.uid) {
-        throw new Error('Select a branch before syncing biometric logs.');
-      }
-      const branchId = currentUserProfile?.branchId || user.uid;
-      const token = await user.getIdToken();
-      const res = await fetch(`/api/biometric/logs?branchId=${encodeURIComponent(branchId)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: 'no-store',
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data && json.data.length > 0) {
-          rawLogs = json.data;
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to fetch local biometric logs", e);
-    }
-
-    if (rawLogs.length === 0 && biometricData) {
-      rawLogs = biometricData.data;
-    }
-
-    const logs = rawLogs.filter(r => {
-        try {
-            const d = new Date(r.date.replace(/-/g, '/'));
-            return d.getFullYear() === selectedYear && d.getMonth() + 1 === selectedMonth;
-        } catch (e) { return false; }
-    });
-    const biometricId = String(selectedEmployee.biometricId);
-    const employeeLogs = logs.filter(l => String(l.employeeId) === biometricId);
-    const holidayList = holidays?.holidays || [];
-    let absents = 0;
-    let halfDays = 0;
-    let onDuty = 0;
-    for (let d = 1; d <= totalDaysInMonth; d++) {
-        const dateStr = `${selectedYear}-${selectedMonth.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
-        const dateObj = new Date(dateStr.replace(/-/g, '/'));
-        if (dateObj.getDay() === 0 || holidayList.includes(dateStr)) continue;
-        const rec = employeeLogs.find(l => l.date === dateStr);
-        if (!rec) {
-            absents++;
-        } else if (rec.isHalfDay || rec.status === 'HD') {
-            halfDays += 1;
-        } else if (rec.isOnDuty || rec.status === 'OD') {
-            onDuty += 1;
-        }
-    }
-    const rawAbsenceUnits = absents + (halfDays * 0.5);
-    const lwp = Math.max(0, rawAbsenceUnits - (selectedEmployee.allowedLeavesPerMonth || 0));
-    setValue('lwp', lwp);
-    toast({ 
-      title: "Machine Logs Synced", 
-      description: `Computed ${lwp} LWP days (${absents} absent, ${halfDays} half-days [0.5 day deduction each], ${onDuty} on-duty) based on punch data.` 
-    });
   };
 
   const handleSyncSavedAttendance = () => {
