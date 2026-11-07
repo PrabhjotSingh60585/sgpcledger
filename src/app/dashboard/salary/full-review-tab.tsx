@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode } from 'lucide-react';
+import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Unlock, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode } from 'lucide-react';
 import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr } from '@/lib/salary-export-helpers';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -583,6 +583,8 @@ export const SalaryTable = ({
                         <TableCell className="text-right pr-6" onClick={(e) => e.stopPropagation()}>
                             <div className="flex justify-end gap-2 text-slate-900">
                                 {actions.includes('preview') && employee && <SalaryPreviewDialog salary={salary} employee={employee} />}
+                                {actions.includes('lock') && !salary.isLocked && <Button variant="outline" size="sm" className="h-8 rounded-lg border-amber-300 text-amber-700" onClick={() => onAction(salary.id, 'lock')}><Lock className="mr-1.5 h-3.5 w-3.5" />Lock</Button>}
+                                {actions.includes('unlock') && salary.isLocked && <Button variant="outline" size="sm" className="h-8 rounded-lg border-emerald-300 text-emerald-700" onClick={() => onAction(salary.id, 'unlock')}><Unlock className="mr-1.5 h-3.5 w-3.5" />Unlock</Button>}
                                 {actions.includes('approve') && <Button variant="default" size="sm" className="h-8 rounded-xl font-black text-[9px] uppercase shadow-md active:scale-95 bg-primary text-white" onClick={() => onAction(salary.id, 'approve')}><Check className="mr-2 h-3.5 w-3.5" /> Approve</Button>}
                                 {actions.includes('submit') && <Button variant="outline" size="sm" className="h-8 rounded-xl font-black text-[10px] uppercase border-primary/20 text-primary hover:bg-primary/5" onClick={() => onAction(salary.id, 'submit')}><Send className="mr-2 h-3.5 w-3.5" /> Submit</Button>}
                                 {actions.includes('reject') && <Button variant="destructive" size="sm" className="h-8 rounded-xl font-black text-[10px] uppercase shadow-md" onClick={() => onAction(salary.id, 'reject')}><X className="mr-2 h-3.5 w-3.5" /> Reject</Button>}
@@ -616,7 +618,7 @@ export const SalaryTable = ({
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 
 export default function FullReviewTab({ selectedUser, onEdit, onRowClick, selectedRowId }: { selectedUser: UserProfile | null; onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();
+  const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, lockSalary, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -739,6 +741,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
       if (action === 'edit' && onEdit) onEdit(salaryId);
       else if (action === 'submit') await updateSalaryStatus(salaryId, 'submitted');
       else if (action === 'delete') await deleteSalary(salaryId);
+      else if (action === 'lock' && isAdmin) await lockSalary(salaryId, true);
+      else if (action === 'unlock' && isAdmin) await lockSalary(salaryId, false);
       else if (action === 'retract') await updateSalaryStatus(salaryId, 'draft');
       else if (action === 'hold' && reason) { const salary = salaries.find(s => s.id === salaryId); if (salary) await updateSalaryStatus(salaryId, 'pending', { pendingReason: reason, lwp: salary.totalDays }); }
       else if (action === 'approve') {
@@ -884,14 +888,14 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const sortedGroups = React.useMemo(() => [...(employeeGroups || [])].sort((a,b) => (Number(a.srNo) || 999) - (Number(b.srNo) || 999)), [employeeGroups]);
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
-  const draftActions = ['preview', 'submit', 'edit', 'delete'];
+  const draftActions = isAdmin ? ['preview', 'submit', 'edit', 'delete', 'lock', 'unlock'] : ['preview', 'submit', 'edit', 'delete'];
 
   const approvalActions = isAdmin 
-    ? ['preview', 'approve', 'reject', 'edit', 'hold'] 
+    ? ['preview', 'approve', 'reject', 'edit', 'hold', 'lock', 'unlock'] 
     : (isBranch ? ['preview', 'edit', 'retract'] : ['retract']);
 
   const onHoldActions = isAdmin 
-    ? ['preview', 'approve', 'retract', 'edit', 'delete'] 
+    ? ['preview', 'approve', 'retract', 'edit', 'delete', 'lock', 'unlock'] 
     : ['preview', 'retract', 'edit', 'delete'];
 
   // Metric computations for the top bigger cards
@@ -1400,7 +1404,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                                 )}
                             </div>
                             <AccordionContent className="p-8 text-slate-900">
-                                <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={isAdmin ? ['preview', 'delete'] : ['preview']} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
+                                <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={isAdmin ? ['preview', 'delete', 'lock', 'unlock'] : ['preview']} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
                             </AccordionContent>
                         </AccordionItem>
                     )}
