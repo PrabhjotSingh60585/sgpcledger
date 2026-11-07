@@ -827,6 +827,8 @@ export type Salary = {
   cl: number;
   ml: number;
   lwp: number;
+  od?: number;
+  hd?: number;
   breakDays?: number;
   payableDays: number;
   baseAmount: number;

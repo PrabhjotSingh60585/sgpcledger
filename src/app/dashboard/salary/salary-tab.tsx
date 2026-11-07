@@ -1014,9 +1014,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                 <Button type="button" variant="outline" size="sm" onClick={handleSyncSavedAttendance} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-emerald-300 text-emerald-800 bg-emerald-50/60 hover:bg-emerald-100 shadow-sm" disabled={!selectedEmployee}>
                                     <Download className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5" /> Sync from Attendance
                                 </Button>
-                                <Button type="button" variant="outline" size="sm" onClick={handleSyncMachineLogs} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-primary/20 text-primary shadow-sm" disabled={!selectedEmployee || !biometricData}>
-                                    <RefreshCw className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5" /> Sync Machine Logs
-                                </Button>
                             </div>
                         </CardHeader>
                         <CardContent className="p-4 md:p-8 space-y-4 text-slate-900">

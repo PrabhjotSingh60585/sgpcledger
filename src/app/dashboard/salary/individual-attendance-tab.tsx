@@ -28,6 +28,7 @@ import {
     AlertCircle,
     CheckCircle2,
     FileSpreadsheet,
+    Save,
     Zap,
     Users,
     Activity,
@@ -37,7 +38,7 @@ import {
 } from 'lucide-react';
 import { format, parseISO, eachDayOfInterval, isSunday, isValid } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { doc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, where, getDocs } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { v4 as uuidv4 } from 'uuid';
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, AttendanceLog } from '@/lib/types';
@@ -777,8 +778,8 @@ export default function IndividualAttendanceTab() {
           employeeId: d.employeeId,
           biometricId: d.biometricId || d.employeeId,
           date: d.logDate,
-          inTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6)}` : '09:00',
-          outTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6)}` : '17:00',
+          inTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6) : ''}` : '09:00',
+          outTime: d.logTime ? `${d.logTime.substring(0, 5)}:${d.logTime.length > 5 ? d.logTime.substring(6) : ''}` : '17:00',
           status: 'P',
           remarks: 'Pulled from attendance management system'
         });
@@ -1387,7 +1388,7 @@ export default function IndividualAttendanceTab() {
                     <Input placeholder="Search staff..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="h-11 pl-10 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" />
                 </div>
               </div>
-            </div className="mb-6">
+            </div>
 
             <div className="flex flex-wrap gap-3 mb-6">
                 <Button
@@ -1455,26 +1456,6 @@ export default function IndividualAttendanceTab() {
                         })}
                     </TableBody>
                 </Table>
-            </div>
-            <div className="flex flex-wrap gap-3 mt-4">
-              <Button
-                type="button"
-                onClick={handlePullAttendanceFromManagement}
-                disabled={isSaving}
-                className="rounded-xl font-black h-11 px-6 border-emerald-300 text-emerald-800 hover:bg-emerald-50 shadow-sm gap-2"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Pull Attendance from Management
-              </Button>
-              <Button
-                type="button"
-                onClick={handleSaveSelected}
-                disabled={isSaving}
-                className="rounded-xl font-black h-11 px-6 bg-primary hover:bg-primary/90 text-white shadow-sm gap-2"
-              >
-                <Save className="h-4 w-4" />
-                Save Attendance
-              </Button>
             </div>
           </CardContent>
         </Card>
