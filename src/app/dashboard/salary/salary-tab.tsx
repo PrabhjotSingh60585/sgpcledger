@@ -692,6 +692,31 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     });
   };
 
+  const handleSyncSavedAttendance = () => {
+    if (!selectedEmployee) {
+      toast({ variant: 'destructive', title: 'Select Staff', description: 'Select an employee before syncing saved attendance.' });
+      return;
+    }
+    const savedAttendance = (salaries || []).find(record =>
+      record.employeeId === selectedEmployee.id &&
+      record.month === selectedMonth &&
+      record.year === selectedYear
+    );
+    if (!savedAttendance) {
+      toast({ variant: 'destructive', title: 'No Saved Attendance', description: 'Save this employee from the Attendance Matrix or Interactive Spreadsheet first.' });
+      return;
+    }
+    setValue('totalDays', Number(savedAttendance.totalDays) || totalDaysInMonth);
+    setValue('cl', Number(savedAttendance.cl) || 0);
+    setValue('ml', Number(savedAttendance.ml) || 0);
+    setValue('lwp', Number(savedAttendance.lwp) || 0);
+    setValue('breakDays', Number(savedAttendance.breakDays) || 0);
+    toast({
+      title: 'Saved Attendance Synced',
+      description: `Loaded ${selectedEmployee.name}'s saved attendance for ${selectedMonth}/${selectedYear} into the salary calculator.`,
+    });
+  };
+
   const handleManualEditToggle = (checked: boolean) => {
     if (checked) {
         const totals = calculatedTotals;
@@ -1050,6 +1075,9 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                             <div className="flex items-center gap-2">
                                 <Button type="button" variant="outline" size="sm" onClick={handleSyncLeavesFromHub} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-blue-200 text-blue-700 bg-blue-50/60 hover:bg-blue-100 shadow-sm" disabled={!selectedEmployee}>
                                     <Calendar className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5 text-blue-600" /> Sync Leaves from Hub
+                                </Button>
+                                <Button type="button" variant="outline" size="sm" onClick={handleSyncSavedAttendance} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-emerald-300 text-emerald-800 bg-emerald-50/60 hover:bg-emerald-100 shadow-sm" disabled={!selectedEmployee}>
+                                    <Download className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5" /> Sync from Attendance
                                 </Button>
                                 <Button type="button" variant="outline" size="sm" onClick={handleSyncMachineLogs} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-primary/20 text-primary shadow-sm" disabled={!selectedEmployee || !biometricData}>
                                     <RefreshCw className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5" /> Sync Machine Logs
