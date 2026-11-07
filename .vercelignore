@@ -65,3 +65,7 @@ scripts/build-ota-patch.js
 scripts/sign-executables.ps1
 scripts/sign-setup.bat
 scripts/start-mysql.bat
+
+.hotswan/
+scripts/__pycache__/
+scripts/manual_parts/__pycache__/

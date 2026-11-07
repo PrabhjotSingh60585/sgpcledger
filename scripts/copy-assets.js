@@ -96,10 +96,10 @@ if (fs.existsSync(path.join(rootDir, 'android'))) {
   const verJson = path.join(rootDir, 'version.json');
   if (fs.existsSync(verJson)) fs.copyFileSync(verJson, path.join(androidAssetsDir, 'version.json'));
 
-  const xlsx1 = path.join(rootDir, 'Budget_Report_2025.xlsx');
+  const xlsx1 = path.join(rootDir, 'public', 'Budget_Report_2025.xlsx');
   if (fs.existsSync(xlsx1)) fs.copyFileSync(xlsx1, path.join(androidAssetsDir, 'Budget_Report_2025.xlsx'));
 
-  const xlsx2 = path.join(rootDir, 'MnPerformance_1.xlsx');
+  const xlsx2 = path.join(rootDir, 'docs', 'MnPerformance_1.xlsx');
   if (fs.existsSync(xlsx2)) fs.copyFileSync(xlsx2, path.join(androidAssetsDir, 'MnPerformance_1.xlsx'));
 
   const attDir = path.join(rootDir, 'Attendance.in');
