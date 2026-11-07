@@ -10,7 +10,6 @@ import { useUser } from '@/firebase';
 import { Logo } from '@/components/icons/logo';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { SchoolsDirectorySection } from '@/components/home/schools-directory-section';
-import { CollegesDirectorySection } from '@/components/home/colleges-directory-section';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -224,9 +223,8 @@ export default function HomePage() {
             
             <a href="#schools-directory" className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap text-amber-800 dark:text-amber-400 font-black px-1.5 py-1">
               <Building2 className="w-3.5 h-3.5 text-amber-600" />
-              <span>Schools (53)</span>
+              <span>Schools &amp; Colleges</span>
             </a>
-            <a href="#colleges-directory" className="hover:text-sky-700 dark:hover:text-sky-300 transition-colors flex items-center gap-1 whitespace-nowrap text-sky-800 dark:text-sky-300 font-black px-1.5 py-1"><GraduationCap className="w-3.5 h-3.5 text-sky-600" /><span>Our Colleges</span></a>
 
             <a href="#portals" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Portals</a>
           </nav>
@@ -258,7 +256,6 @@ export default function HomePage() {
                 <Building2 className="w-3.5 h-3.5" /> Schools
               </Button>
             </a>
-            <a href="#colleges-directory" className="hidden 2xl:inline-flex"><Button size="sm" className="h-9 rounded-xl border border-indigo-600/40 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 text-xs font-black gap-1.5 px-3"><GraduationCap className="w-3.5 h-3.5" /> Colleges</Button></a>
 
             <Link href="/pay" className="hidden sm:inline-flex">
               <Button size="sm" className="h-9 rounded-xl border border-amber-600/40 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-black gap-1.5 px-3">
@@ -319,10 +316,9 @@ export default function HomePage() {
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview (ਮੌਡਿਊਲ)</a>
               <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite (ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ)</a>
               <a href="#schools-directory" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-300 py-1 text-amber-300 flex items-center justify-between">
-                <span>Schools Directory (53 ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ)</span>
+                <span>Schools &amp; Colleges Directory</span>
                 <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">53</Badge>
               </a>
-              <a href="#colleges-directory" onClick={() => setMobileMenuOpen(false)} className="hover:text-sky-300 py-1 text-sky-300 flex items-center gap-2"><GraduationCap className="w-4 h-4" /> Our Colleges</a>
               <Link href="/pay" onClick={() => setMobileMenuOpen(false)} className="hover:text-sky-300 py-1 text-sky-400 flex items-center gap-1.5">
                 <CreditCard className="w-4 h-4 text-sky-400" /> Online Fee Payment Portal (ਫੀਸ ਪੋਰਟਲ)
               </Link>
