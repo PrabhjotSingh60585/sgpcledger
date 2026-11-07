@@ -479,8 +479,8 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
 function AddStructureDialog() {
     const { user } = useUser();
     const { toast } = useToast();
+    const { addSalaryStructure, isSuperAdmin, currentUserRole } = useData();
     const canLockStructures = isSuperAdmin || currentUserRole === 'admin';
-    const { addSalaryStructure } = useData();
     const [open, setOpen] = React.useState(false);
 
     async function onSubmit(data: StructureFormValues) {
@@ -517,7 +517,7 @@ function AddStructureDialog() {
 
 function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
     const { toast } = useToast();
-    const { updateSalaryStructure } = useData();
+    const { updateSalaryStructure, isSuperAdmin, currentUserRole } = useData();
     const [open, setOpen] = React.useState(false);
 
     async function onSubmit(data: StructureFormValues) {
@@ -551,6 +551,7 @@ function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
 export default function SalaryStructuresTab() {
     const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin, currentUserRole } = useData();
     const { toast } = useToast();
+    const canLockStructures = isSuperAdmin || currentUserRole === 'admin';
 
     const handleToggleActive = async (structureId: string, isActive: boolean) => {
         try {

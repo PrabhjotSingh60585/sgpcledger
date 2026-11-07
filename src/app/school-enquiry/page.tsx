@@ -461,10 +461,6 @@ function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean })
   );
 }
 
-export function CollegeEnquiryPage() {
-  return <Suspense fallback={<main className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100 flex items-center justify-center"><div className="flex items-center gap-3 text-sky-300"><Loader2 className="h-6 w-6 animate-spin" /><span className="text-sm font-bold">Loading college admission enquiry desk...</span></div></main>}><SchoolEnquiryForm forceCollege /></Suspense>;
-}
-
 export default function SchoolEnquiryPage() {
   return (
     <Suspense
