@@ -3611,89 +3611,77 @@ export default function AttendanceManagementTab() {
   }, [currentBranchId, currentUser]);
 
   return (
-    <div className="space-y-10">
-      <Tabs defaultValue="biometric-upload" className="w-full space-y-6">
-        <div className="w-full overflow-x-auto no-scrollbar border-b border-slate-200 pb-2 dark:border-slate-700">
-          <TabsList className="bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl h-auto gap-2 flex-nowrap w-max min-w-full sm:w-auto sm:min-w-0">
-            <TabsTrigger value="biometric-upload" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Cpu className="h-4 w-4 text-emerald-600" /> Biometric Devices & Setup
-            </TabsTrigger>
-            <TabsTrigger value="institutional-holidays" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <CalendarDays className="h-4 w-4 text-purple-600" /> Institutional Holidays
-            </TabsTrigger>
-            <TabsTrigger value="attendance-rules" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <SettingsIcon className="h-4 w-4 text-emerald-600" /> Attendance Rules & Settings
-            </TabsTrigger>
-            <TabsTrigger value="shift-management" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Clock className="h-4 w-4 text-emerald-600" /> Shift Management
-            </TabsTrigger>
-            <TabsTrigger value="unmapped-mapping" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Fingerprint className="h-4 w-4 text-amber-600" /> Unmapped Biometric Data
-              {unmappedBadgeCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white shadow-xs animate-pulse">
-                  {unmappedBadgeCount}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="live-logs" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <Activity className="h-4 w-4" /> Live Logs Feed
-            </TabsTrigger>
-            <TabsTrigger value="spreadsheet" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Interactive Spreadsheet
-            </TabsTrigger>
-            <TabsTrigger value="detailed-report" className="rounded-xl px-4 py-2 font-black text-xs uppercase tracking-wider flex items-center gap-2 whitespace-nowrap transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm">
-              <LayoutGrid className="h-4 w-4 text-indigo-600" /> Attendance Matrix
-            </TabsTrigger>
-          </TabsList>
+    <div className="space-y-6">
+      <header className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-gradient-to-r from-white via-emerald-50/70 to-cyan-50/70 p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-800">Workforce operations</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Attendance Management</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Connect attendance sources, review staff records, and manage the rules used for payroll.</p>
         </div>
-        <TabsContent value="biometric-upload" className="m-0 focus-visible:ring-0">
+        <div className="inline-flex w-fit items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <CalendarDays className="h-5 w-5 text-emerald-700" />
+          <div><div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Payroll period</div><div className="text-base font-black text-slate-900">{format(new Date(year, month - 1, 1), 'MMMM yyyy')}</div></div>
+        </div>
+      </header>
+
+      <Tabs defaultValue="devices" className="w-full space-y-5">
+        <TabsList className="grid h-auto w-full grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-3">
+          <TabsTrigger value="devices" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
+            <Cpu className="h-5 w-5 text-emerald-700" /><span className="text-left"><span className="block">Devices & Imports</span><span className="block text-xs font-medium text-slate-500">Connect and load attendance</span></span>
+          </TabsTrigger>
+          <TabsTrigger value="attendance-workspace" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm">
+            <LayoutGrid className="h-5 w-5 text-indigo-700" /><span className="text-left"><span className="block">Review & Reports</span><span className="block text-xs font-medium text-slate-500">Matrix, exceptions, and logs</span></span>
+            {unmappedBadgeCount > 0 && <span className="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-xs font-black text-white">{unmappedBadgeCount}</span>}
+          </TabsTrigger>
+          <TabsTrigger value="policies" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm">
+            <SettingsIcon className="h-5 w-5 text-cyan-700" /><span className="text-left"><span className="block">Policies & Scheduling</span><span className="block text-xs font-medium text-slate-500">Holidays, rules, and shifts</span></span>
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="devices" className="m-0 focus-visible:ring-0">
           <BiometricUploadCard view="devices" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} />
         </TabsContent>
-        <TabsContent value="institutional-holidays" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-bottom-2 duration-300">
-          <BiometricUploadCard view="holidays" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} />
+
+        <TabsContent value="attendance-workspace" className="m-0 focus-visible:ring-0">
+          <Tabs defaultValue="detailed-report" className="w-full space-y-4">
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-2">
+              <TabsTrigger value="detailed-report" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><LayoutGrid className="h-4 w-4" />Attendance Matrix</TabsTrigger>
+              <TabsTrigger value="spreadsheet" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><FileSpreadsheet className="h-4 w-4" />Spreadsheet</TabsTrigger>
+              <TabsTrigger value="unmapped-mapping" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><Fingerprint className="h-4 w-4" />Unmapped IDs{unmappedBadgeCount > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-black text-white">{unmappedBadgeCount}</span>}</TabsTrigger>
+              <TabsTrigger value="live-logs" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm"><Activity className="h-4 w-4" />Live logs</TabsTrigger>
+            </TabsList>
+            <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
+            <TabsContent value="spreadsheet" className="m-0 focus-visible:ring-0"><AttendanceSpreadsheetDialog isEmbedded={true} initialMonth={month} initialYear={year} onPeriodChange={handleAttendancePeriodChange} /></TabsContent>
+            <TabsContent value="unmapped-mapping" className="m-0 focus-visible:ring-0"><UnmappedBiometricTab /></TabsContent>
+            <TabsContent value="live-logs" className="m-0 focus-visible:ring-0"><LiveLogsTab /></TabsContent>
+          </Tabs>
         </TabsContent>
-        <TabsContent value="attendance-rules" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-bottom-2 duration-300">
-          <BiometricUploadCard view="rules" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} />
+
+        <TabsContent value="policies" className="m-0 focus-visible:ring-0">
+          <Tabs defaultValue="attendance-rules" className="w-full space-y-4">
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-2 rounded-2xl border border-cyan-100 bg-cyan-50/60 p-2">
+              <TabsTrigger value="attendance-rules" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm"><SettingsIcon className="h-4 w-4" />Attendance rules</TabsTrigger>
+              <TabsTrigger value="institutional-holidays" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm"><CalendarDays className="h-4 w-4" />Holidays</TabsTrigger>
+              <TabsTrigger value="shift-management" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm"><Clock className="h-4 w-4" />Shift management</TabsTrigger>
+            </TabsList>
+            <TabsContent value="attendance-rules" className="m-0 focus-visible:ring-0"><BiometricUploadCard view="rules" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} /></TabsContent>
+            <TabsContent value="institutional-holidays" className="m-0 focus-visible:ring-0"><BiometricUploadCard view="holidays" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} /></TabsContent>
+            <TabsContent value="shift-management" className="m-0 focus-visible:ring-0">
+              <div className="mb-4 rounded-2xl border border-cyan-100 bg-gradient-to-r from-white to-cyan-50 p-5">
+                <h2 className="flex items-center gap-2 text-lg font-black text-slate-900"><Clock className="h-5 w-5 text-cyan-700" />Shift Management</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">Define working hours and assign shifts so attendance records use the right schedule.</p>
+              </div>
+              <Tabs defaultValue="manage-shifts" className="w-full space-y-4">
+                <TabsList className="flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2">
+                  <TabsTrigger value="manage-shifts" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm"><Clock className="h-4 w-4" />Manage shifts</TabsTrigger>
+                  <TabsTrigger value="assign-shifts" className="gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm"><UserCheck className="h-4 w-4" />Assign shifts</TabsTrigger>
+                </TabsList>
+                <TabsContent value="manage-shifts" className="mt-0"><ShiftsTab /></TabsContent>
+                <TabsContent value="assign-shifts" className="mt-0"><ApplyShiftsTab /></TabsContent>
+              </Tabs>
+            </TabsContent>
+          </Tabs>
         </TabsContent>
-        <TabsContent value="shift-management" className="mt-0">
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 p-4">
-              <h2 className="flex items-center gap-2 text-base font-black text-slate-900">
-                <Clock className="h-5 w-5 text-emerald-700" /> Shift Management
-              </h2>
-              <p className="mt-1 text-xs font-medium text-slate-600">
-                Create and manage staff shifts, define working hours and assign shifts to employees for attendance tracking.
-              </p>
-            </div>
-            <Tabs defaultValue="manage-shifts" className="w-full space-y-4">
-              <TabsList className="flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2">
-                <TabsTrigger value="manage-shifts" className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
-                  <Clock className="h-4 w-4" /> Manage Shifts
-                </TabsTrigger>
-                <TabsTrigger value="assign-shifts" className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
-                  <UserCheck className="h-4 w-4" /> Assign Shifts
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="manage-shifts" className="mt-0">
-                <ShiftsTab />
-              </TabsContent>
-              <TabsContent value="assign-shifts" className="mt-0">
-                <ApplyShiftsTab />
-              </TabsContent>
-            </Tabs>
-          </div>
-        </TabsContent>
-        <TabsContent value="unmapped-mapping" className="m-0 focus-visible:ring-0"><UnmappedBiometricTab /></TabsContent>
-        <TabsContent value="live-logs" className="m-0 focus-visible:ring-0"><LiveLogsTab /></TabsContent>
-        <TabsContent value="spreadsheet" className="m-0 focus-visible:ring-0">
-          <AttendanceSpreadsheetDialog
-            isEmbedded={true}
-            initialMonth={month}
-            initialYear={year}
-            onPeriodChange={handleAttendancePeriodChange}
-          />
-        </TabsContent>
-        <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
       </Tabs>
     </div>
   );

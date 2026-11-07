@@ -1063,12 +1063,12 @@ if __name__ == "__main__":
         <Card className="border-cyan-100 bg-gradient-to-r from-cyan-50 to-white">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Biometric setup — 4 steps</CardTitle>
-            <CardDescription>Use one setup path per terminal. Start with the cloud push method for hosted deployments.</CardDescription>
+          <CardDescription>Use one setup path per terminal. Choose an integration method from the simplest offline upload to the more technical connections.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['1', 'Select branch', 'Confirm the branch scope above before making changes.'],
-              ['2', 'Choose connection', 'Cloud terminals use ADMS; local networks use LAN; database exports use SQL or file import.'],
+              ['2', 'Choose connection', 'Start with Offline Upload, then ADMS, SQL Database Sync, or Direct LAN as needed.'],
               ['3', 'Authorize & test', 'Register the exact terminal serial number, then test the connection before syncing.'],
               ['4', 'Pull & verify', 'Run a date-limited pull and confirm mapped staff and punch times in Live Logs.'],
             ].map(([step, title, description]) => (
@@ -1144,7 +1144,7 @@ if __name__ == "__main__":
           <button
             type="button"
             onClick={() => setActiveMethod('adms')}
-            className={`text-left p-3 rounded-2xl border transition-all ${
+            className={`order-2 text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'adms'
                 ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
                 : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
@@ -1164,7 +1164,8 @@ if __name__ == "__main__":
                 {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Ready'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">1. ADMS Cloud Push</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">2. ADMS Cloud Push</div>
+            <div className="text-[10px] text-indigo-600 font-bold">EASY · automatic cloud connection</div>
             <div className="text-[10px] text-slate-500 font-mono">Port 80/443 Wire</div>
           </button>
 
@@ -1172,7 +1173,7 @@ if __name__ == "__main__":
           {directLanPullAvailable && <button
             type="button"
             onClick={() => setActiveMethod('lan')}
-            className={`text-left p-3 rounded-2xl border transition-all ${
+            className={`order-4 text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'lan'
                 ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
                 : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
@@ -1192,7 +1193,8 @@ if __name__ == "__main__":
                 {lanStatus === 'online' ? 'Online' : 'Port 4370'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">2. Direct LAN Socket</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">4. Direct LAN Socket</div>
+            <div className="text-[10px] text-sky-700 font-bold">TECHNICAL · local network setup</div>
             <div className="text-[10px] text-slate-500 font-mono">{lanIp}</div>
           </button>}
 
@@ -1200,7 +1202,7 @@ if __name__ == "__main__":
           <button
             type="button"
             onClick={() => setActiveMethod('sql')}
-            className={`text-left p-3 rounded-2xl border transition-all ${
+            className={`order-3 text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'sql'
                 ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
                 : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
@@ -1221,6 +1223,7 @@ if __name__ == "__main__":
               </Badge>
             </div>
             <div className="text-[11px] font-black uppercase text-slate-900">3. SQL Database Sync</div>
+            <div className="text-[10px] text-violet-700 font-bold">ADVANCED · database access needed</div>
             <div className="text-[10px] text-slate-500 font-mono">MySQL</div>
           </button>
 
@@ -1228,7 +1231,7 @@ if __name__ == "__main__":
           <button
             type="button"
             onClick={() => setActiveMethod('usb')}
-            className={`text-left p-3 rounded-2xl border transition-all ${
+            className={`order-1 text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'usb'
                 ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
                 : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
@@ -1242,7 +1245,8 @@ if __name__ == "__main__":
                 100% Offline
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">4. USB Pen-Drive</div>
+            <div className="text-[11px] font-black uppercase text-slate-900">1. Offline Upload</div>
+            <div className="text-[10px] text-emerald-700 font-bold">EASIEST · import a file from USB</div>
             <div className="text-[10px] text-slate-500 font-mono">.dat, .txt, .xlsx</div>
           </button>
 
@@ -1389,7 +1393,7 @@ if __name__ == "__main__":
                 </div>
 
                 <div className="rounded-2xl border border-cyan-200 p-5">
-                  <div className="flex items-center gap-2"><span className="rounded-lg bg-cyan-50 p-2"><Radio className="h-5 w-5 text-cyan-700"/></span><h3 className="font-black text-slate-900">Step 2 – ADMS Cloud Push</h3></div>
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-cyan-50 p-2"><Radio className="h-5 w-5 text-cyan-700"/></span><h3 className="font-black text-slate-900">Option 2 – ADMS Cloud Push</h3></div>
                   <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
                     <li>Register the terminal serial number and a clear device name in the ADMS panel.</li><li>Open the terminal's Communication / Cloud Server / ADMS settings.</li><li>Enter the server host, port and endpoint exactly as displayed by the deployed SGPC Ledger configuration.</li><li>Enable ADMS, save the terminal settings and reconnect the machine to the network.</li><li>Refresh Registered Cloud Terminals and confirm a recent heartbeat before relying on automatic pushes.</li>
                   </ol>
@@ -1397,7 +1401,7 @@ if __name__ == "__main__":
                 </div>
 
                 <div className="rounded-2xl border border-violet-200 p-5">
-                  <div className="flex items-center gap-2"><span className="rounded-lg bg-violet-50 p-2"><Database className="h-5 w-5 text-violet-700"/></span><h3 className="font-black text-slate-900">Step 3 – SQL Database Sync</h3></div>
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-violet-50 p-2"><Database className="h-5 w-5 text-violet-700"/></span><h3 className="font-black text-slate-900">Option 3 – SQL Database Sync</h3></div>
                   <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
                     <li>On the computer running the attendance software, identify the database host, port, database, punch table and column names.</li><li>Create a dedicated read-only database account; do not use the database administrator login.</li><li>Enter the connection details and map Employee ID, staff name, punch date, punch time, direction and device ID.</li><li>Click Test SQL Connection, review the result and then Save SQL Settings.</li><li>For a hosted SGPC Ledger deployment, run the local Python sync daemon on the school's LAN computer if the cloud server cannot reach the private database IP.</li>
                   </ol>
@@ -1410,9 +1414,9 @@ if __name__ == "__main__":
                 </div>
 
                 <div className="rounded-2xl border border-emerald-200 p-5">
-                  <div className="flex items-center gap-2"><span className="rounded-lg bg-emerald-50 p-2"><HardDrive className="h-5 w-5 text-emerald-700"/></span><h3 className="font-black text-slate-900">Step 4 – USB Pen Drive Import</h3></div>
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-emerald-50 p-2"><HardDrive className="h-5 w-5 text-emerald-700"/></span><h3 className="font-black text-slate-900">Option 1 – Offline Upload</h3></div>
                   <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
-                    <li>Export attendance records for the required date range from the terminal to a USB drive.</li><li>Open USB Pen-Drive in this hub and select the exported file.</li><li>Check the detected month/year and choose the correct Attendance Matrix period.</li><li>Review every suggested biometric ID-to-staff match; skip unknown IDs.</li><li>Confirm the matches and sync, then verify the imported punch days.</li>
+                    <li>Export attendance records for the required date range from the terminal to a USB drive.</li><li>Open Offline Upload in this hub and select the exported file.</li><li>Check the detected month/year and choose the correct Attendance Matrix period.</li><li>Review every suggested biometric ID-to-staff match; skip unknown IDs.</li><li>Confirm the matches and sync, then verify the imported punch days.</li>
                   </ol>
                   <div className="mt-4 flex items-center gap-3 rounded-xl bg-emerald-50 p-3">
                     <svg viewBox="0 0 90 80" role="img" aria-label="USB flash drive illustration" className="h-16 w-20 shrink-0"><path d="M34 7h22v18h11v39a9 9 0 0 1-9 9H32a9 9 0 0 1-9-9V25h11z" fill="#059669"/><path d="M38 7v12m14-12v12" stroke="#d1fae5" strokeWidth="4"/><rect x="35" y="39" width="20" height="13" rx="3" fill="#a7f3d0"/></svg>
@@ -1447,13 +1451,13 @@ if __name__ == "__main__":
 
               <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
                 <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Illustrations are explanatory diagrams, not photographs of your specific terminal or screenshots of a particular firmware version. Menu names vary by manufacturer and model.</p>
-                <Button type="button" onClick={() => setActiveMethod('adms')} className="rounded-xl bg-indigo-700 font-bold text-xs text-white hover:bg-indigo-800">Start Setup: ADMS <ExternalLink className="ml-2 h-3.5 w-3.5"/></Button>
+                <Button type="button" onClick={() => setActiveMethod('usb')} className="rounded-xl bg-indigo-700 font-bold text-xs text-white hover:bg-indigo-800">Start with Offline Upload <ExternalLink className="ml-2 h-3.5 w-3.5"/></Button>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Method 1: ADMS Cloud Protocol */}
+        {/* Option 2: ADMS Cloud Protocol */}
         <TabsContent value="adms" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
@@ -1464,7 +1468,7 @@ if __name__ == "__main__":
                       <Radio className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Method 1: ADMS Cloud Push Protocol (ZKTeco / eSSL / Realtime)
+                      Option 2: ADMS Cloud Push Protocol (ZKTeco / eSSL / Realtime)
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
@@ -1637,7 +1641,7 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
-        {/* Method 2: Direct LAN Socket (Port 4370) */}
+        {/* Option 4: Direct LAN Socket (Port 4370) */}
         {directLanPullAvailable && <TabsContent value="lan" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
@@ -1648,7 +1652,7 @@ if __name__ == "__main__":
                       <Wifi className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Method 2: Direct LAN Socket (TCP/IP Port 4370)
+                      Option 4: Direct LAN Socket (TCP/IP Port 4370)
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
@@ -1728,7 +1732,7 @@ if __name__ == "__main__":
                 </div>
                 <p>
                   If this app is deployed on cloud (Vercel / Firebase), private LAN IPs (such as 192.168.x.x) cannot be reached directly from the cloud.
-                  In that scenario, use <strong>Method 1 (ADMS Cloud Push)</strong> or run the <strong>Python Auto-Sync Daemon</strong> from Method 3 on a local computer.
+                  In that scenario, use <strong>Option 2 (ADMS Cloud Push)</strong> or run the <strong>Python Auto-Sync Daemon</strong> from Option 3 on a local computer.
                   Neither requires public static IP or router port forwarding.
                 </p>
               </div>
@@ -1763,7 +1767,7 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>}
 
-        {/* Method 3: Local SQL Database Connector */}
+        {/* Option 3: Local SQL Database Connector */}
         <TabsContent value="sql" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
@@ -1774,7 +1778,7 @@ if __name__ == "__main__":
                       <Database className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Method 3: MySQL Database Connector
+                      Option 3: MySQL Database Connector
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
@@ -1965,7 +1969,7 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
-        {/* Method 4: Offline File / USB Pen-Drive Import */}
+        {/* Option 1: Offline File Upload */}
         <TabsContent value="usb" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
@@ -1976,7 +1980,7 @@ if __name__ == "__main__":
                       <HardDrive className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Method 4: Offline File &amp; USB Pen-Drive Import
+                      Option 1: Offline Upload (USB File Import)
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
