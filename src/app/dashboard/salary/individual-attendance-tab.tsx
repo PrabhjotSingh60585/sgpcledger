@@ -43,6 +43,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, AttendanceLog } from '@/lib/types';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -260,6 +261,7 @@ export default function IndividualAttendanceTab() {
   const { employees, salaries, currentUser: user, employeeGroups, salaryStructures, currentUserProfile, getGroupName, currentUserRole, holidays } = useData();
   const db = useFirestore();
   const { toast } = useToast();
+  const router = useRouter();
 
   const [mainView, setMainView] = React.useState<'biometric-report' | 'salary-matrix'>('biometric-report');
 
@@ -699,7 +701,7 @@ export default function IndividualAttendanceTab() {
     const branchId = currentUserProfile.branchId || user.uid;
     
     let processedCount = 0;
-    attendanceData.filter(r => selectedIds.has(r.employeeId)).forEach(rowData => {
+    attendanceData.filter(r => employeeIds.includes(r.employeeId)).forEach(rowData => {
         const employee = (employees || []).find(e => e.id === rowData.employeeId);
         if (!employee) return;
         
@@ -1412,7 +1414,7 @@ export default function IndividualAttendanceTab() {
                             <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-amber-700">OD</TableHead>
                             <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-sky-700">HD</TableHead>
                             <TableHead className="text-center text-[10px] font-black uppercase tracking-widest text-primary">Payable Days</TableHead>
-                            <TableHead className="text-right pr-10 text-[10px] font-black uppercase tracking-widest text-slate-600">Audit Status</TableHead>
+                            <TableHead className="text-right pr-6 text-[10px] font-black uppercase tracking-widest text-slate-600">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1441,12 +1443,12 @@ export default function IndividualAttendanceTab() {
                                             {payable}
                                         </Badge>
                                     </TableCell>
-                                    <TableCell className="text-right pr-10">
-                                        {hasSalary ? (
-                                            <Badge className="bg-green-600 text-white font-black text-[9px] uppercase h-6 px-3 shadow-md border-none tracking-widest animate-in zoom-in">Audit Logged</Badge>
-                                        ) : (
-                                            <Badge variant="outline" className="text-[9px] font-black uppercase opacity-20 border-dashed h-6 px-3">Pending Init</Badge>
-                                        )}
+                                    <TableCell className="text-right pr-4">
+                                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                            {hasSalary ? <Badge className="bg-green-600 text-white font-black text-[9px] uppercase h-6 px-2">Saved</Badge> : <Badge variant="outline" className="text-[9px] font-black uppercase opacity-70 border-dashed h-6 px-2">Not saved</Badge>}
+                                            <Button type="button" size="sm" variant="outline" disabled={isSaving} onClick={() => handleSaveSelected('draft', [row.employeeId])} className="h-8 rounded-lg px-2 text-[10px] font-black gap-1 border-emerald-300 text-emerald-800 hover:bg-emerald-50"><Save className="h-3 w-3" /> Save</Button>
+                                            <Button type="button" size="sm" disabled={isSaving} onClick={() => router.push('/dashboard/salary?tab=process&attendanceEmployeeId=' + encodeURIComponent(row.employeeId) + '&month=' + month + '&year=' + year + '&totalDays=' + totalDaysInMonth + '&cl=' + row.cl + '&ml=' + row.ml + '&lwp=' + row.lwp + '&breakDays=' + row.breakDays + '&od=' + row.od + '&hd=' + row.hd)} className="h-8 rounded-lg px-2 text-[10px] font-black gap-1 bg-indigo-600 hover:bg-indigo-700 text-white"><Calculator className="h-3 w-3" /> Send to Calculator</Button>
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             );
