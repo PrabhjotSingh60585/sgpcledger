@@ -2346,6 +2346,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       ml,
       lwp,
       breakDays: b,
+      attendanceSavedAt: new Date().toISOString(),
       status: 'draft',
       month: m,
       year: y,

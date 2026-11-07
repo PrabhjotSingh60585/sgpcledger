@@ -1610,10 +1610,11 @@ function TypographyCard() {
     const { currentUserProfile, updateUserProfile } = useData();
     const { toast } = useToast();
     const [selected, setSelected] = React.useState(currentUserProfile?.selectedFont || 'font-sans');
+    const [selectedSize, setSelectedSize] = React.useState(currentUserProfile?.selectedFontSize || 'standard');
     const [isSaving, setIsSaving] = React.useState(false);
     const handleSave = async () => {
         setIsSaving(true);
-        try { await updateUserProfile({ selectedFont: selected }); toast({ title: 'Typography Updated' }); } finally { setIsSaving(false); }
+        try { await updateUserProfile({ selectedFont: selected, selectedFontSize: selectedSize }); toast({ title: 'Typography Updated', description: 'Font family and app-wide text size have been applied.' }); } finally { setIsSaving(false); }
     };
     return (
         <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
@@ -1624,6 +1625,24 @@ function TypographyCard() {
                         <p className={cn("text-lg font-black tracking-tight", opt.class)}>{opt.name}</p>
                     </div>
                 ))}
+                <div className="sm:col-span-2 mt-2 space-y-3 rounded-2xl border bg-white p-4">
+                    <div>
+                        <p className="text-base font-black">App-wide text size</p>
+                        <p className="text-sm text-muted-foreground">Changes readable text across the whole dashboard, including attendance, salary, and fee screens.</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {([
+                            ['small', 'Small', 'text-sm'],
+                            ['standard', 'Standard', 'text-base'],
+                            ['large', 'Large', 'text-lg'],
+                            ['extra-large', 'Extra large', 'text-xl'],
+                        ] as const).map(([value, label, sampleClass]) => (
+                            <Button key={value} type="button" variant={selectedSize === value ? 'default' : 'outline'} onClick={() => setSelectedSize(value)} className="h-12 rounded-xl">
+                                <span className={sampleClass}>{label}</span>
+                            </Button>
+                        ))}
+                    </div>
+                </div>
             </CardContent>
             <CardFooter className="p-8 pt-0"><Button size="lg" className="w-full h-14 rounded-2xl font-black shadow-xl bg-primary text-white" onClick={handleSave} disabled={isSaving}>Apply Typography</Button></CardFooter>
         </Card>

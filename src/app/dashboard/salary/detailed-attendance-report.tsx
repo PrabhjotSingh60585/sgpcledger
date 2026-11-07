@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -20,6 +20,24 @@ import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { matchEmployee, timeStringToMinutes, type AttendanceParseResult } from '@/lib/attendance-parser';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+
+const defaultAttendancePdfSettings: PdfSettings = {
+    fontSize: 8,
+    cellPadding: 3,
+    minCellHeight: 17,
+    isHeaderBold: true,
+    nameColumnWidth: 120,
+    designationColumnWidth: 80,
+    contractColumnWidth: 75,
+    balanceColumnWidth: 32,
+    isAllTextBold: false,
+    isAllTextCentered: false,
+    pageSize: 'legal',
+    orientation: 'landscape',
+};
 
 function normalizeDateStr(d: string): string {
     if (!d) return '';
@@ -100,7 +118,7 @@ function AttendanceMatrixSideRibbon({
                         key={idx}
                         type="button"
                         onClick={() => onJumpToIndex(idx - 1)}
-                        className="w-8 h-5 rounded text-[9px] font-black font-mono bg-slate-800/90 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 transition-all flex items-center justify-center shadow-xs"
+                        className="w-8 h-5 rounded text-xs font-black font-mono bg-slate-800/90 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 transition-all flex items-center justify-center shadow-xs"
                         title={`Jump to Staff #${idx}`}
                     >
                         #{idx}
@@ -196,7 +214,7 @@ function LinkEmployeeDialog({ biometricId, nameFromFile }: { biometricId: string
     return (
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <button type="button" className="h-8 rounded-xl font-black text-[10px] uppercase gap-2 border border-primary/20 text-primary hover:bg-primary/5 flex items-center px-4">
+          <button type="button" className="h-8 rounded-xl font-black text-xs uppercase gap-2 border border-primary/20 text-primary hover:bg-primary/5 flex items-center px-4">
             <LinkIcon className="mr-1.5 h-3 w-3" /> Link Identity
           </button>
         </DialogTrigger>
@@ -214,9 +232,9 @@ function LinkEmployeeDialog({ biometricId, nameFromFile }: { biometricId: string
                         <div key={emp.id} className="flex justify-between items-center p-4 bg-muted/20 border-2 border-dashed rounded-2xl hover:bg-primary/5 transition-colors">
                         <div>
                             <p className="font-black text-sm uppercase tracking-tight">{emp.name}</p>
-                            <p className="text-[10px] uppercase font-black text-muted-foreground/60">{emp.srNo} • {emp.designation}</p>
+                            <p className="text-xs uppercase font-black text-muted-foreground/60">{emp.srNo} • {emp.designation}</p>
                         </div>
-                        <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-8 shadow-md" onClick={() => handleLink(emp.id)}>Link</Button>
+                        <Button size="sm" className="rounded-xl font-black text-xs uppercase h-8 shadow-md" onClick={() => handleLink(emp.id)}>Link</Button>
                         </div>
                     ))
                     ) : <div className="py-10 text-center opacity-40"><Search className="h-8 w-8 mx-auto mb-2" /><p className="text-xs font-black uppercase">No staff found</p></div>}
@@ -269,20 +287,20 @@ function ConfirmAttendanceDialog({
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild><Button size="sm" className="h-8 rounded-xl font-black text-[10px] uppercase shadow-md bg-primary text-white">Commit Hub</Button></DialogTrigger>
+            <DialogTrigger asChild><Button size="sm" className="h-8 rounded-xl font-black text-xs uppercase shadow-md bg-primary text-white">Commit Hub</Button></DialogTrigger>
             <DialogContent className="rounded-[2.5rem] border-none shadow-2xl text-slate-900">
                 <DialogHeader><DialogTitle className="text-xl font-black">Audit Confirmation: {employee.name}</DialogTitle></DialogHeader>
                 <div className="space-y-6 py-6 border-y-2 border-dashed text-slate-900">
                     <div className="grid grid-cols-2 gap-3 text-xs bg-muted/30 p-3 rounded-2xl">
-                        <div><span className="text-[10px] uppercase font-bold text-muted-foreground block">Full Absents</span><span className="font-black text-red-600">{stats.absents} days</span></div>
-                        <div><span className="text-[10px] uppercase font-bold text-muted-foreground block">Half Days</span><span className="font-black text-amber-600">{stats.halfDays} ({stats.halfDays * 0.5} day ded.)</span></div>
-                        <div><span className="text-[10px] uppercase font-bold text-muted-foreground block">Auto On-Duty</span><span className="font-black text-sky-600">{stats.autoOnDuty} days</span></div>
-                        <div><span className="text-[10px] uppercase font-bold text-muted-foreground block">Allowed Leave</span><span className="font-black text-slate-700">{employee.allowedLeavesPerMonth || 0} days</span></div>
+                        <div><span className="text-xs uppercase font-bold text-muted-foreground block">Full Absents</span><span className="font-black text-red-600">{stats.absents} days</span></div>
+                        <div><span className="text-xs uppercase font-bold text-muted-foreground block">Half Days</span><span className="font-black text-amber-600">{stats.halfDays} ({stats.halfDays * 0.5} day ded.)</span></div>
+                        <div><span className="text-xs uppercase font-bold text-muted-foreground block">Auto On-Duty</span><span className="font-black text-sky-600">{stats.autoOnDuty} days</span></div>
+                        <div><span className="text-xs uppercase font-bold text-muted-foreground block">Allowed Leave</span><span className="font-black text-slate-700">{employee.allowedLeavesPerMonth || 0} days</span></div>
                     </div>
-                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Additional Manual On-Duty/Compensated Days</Label><Input type="number" value={onDuty} onChange={e => setOnDuty(Number(e.target.value))} className="h-12 rounded-2xl bg-muted/50 border-none font-black text-xl text-center shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Additional Manual On-Duty/Compensated Days</Label><Input type="number" value={onDuty} onChange={e => setOnDuty(Number(e.target.value))} className="h-12 rounded-2xl bg-muted/50 border-none font-black text-xl text-center shadow-inner" /></div>
                     <div className="grid grid-cols-2 gap-4 text-slate-900">
-                        <div className="p-4 rounded-2xl bg-primary/5 text-center shadow-inner"><Label className="text-[10px] font-black uppercase text-primary/60 block mb-1">Payable Days</Label><p className="text-3xl font-black tracking-tighter text-primary">{stats.salaryDays}</p></div>
-                        <div className="p-4 rounded-2xl bg-red-50 text-center shadow-inner"><Label className="text-[10px] font-black uppercase text-red-600/60 block mb-1">LWP Deductions</Label><p className="text-3xl font-black tracking-tighter text-red-600">{stats.lwp}</p></div>
+                        <div className="p-4 rounded-2xl bg-primary/5 text-center shadow-inner"><Label className="text-xs font-black uppercase text-primary/60 block mb-1">Payable Days</Label><p className="text-3xl font-black tracking-tighter text-primary">{stats.salaryDays}</p></div>
+                        <div className="p-4 rounded-2xl bg-red-50 text-center shadow-inner"><Label className="text-xs font-black uppercase text-red-600/60 block mb-1">LWP Deductions</Label><p className="text-3xl font-black tracking-tighter text-red-600">{stats.lwp}</p></div>
                     </div>
                 </div>
                 <DialogFooter className="pt-4"><Button variant="ghost" className="rounded-xl font-bold h-12 px-8" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={handleConfirm} disabled={isProcessing} className="rounded-xl font-black h-12 px-10 shadow-lg active:scale-95 transition-all text-white">{isProcessing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2 text-amber-400" />}Record to Ledger</Button></DialogFooter>
@@ -291,19 +309,37 @@ function ConfirmAttendanceDialog({
     );
 }
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, lwp: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void> }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void> }) => {
     const router = useRouter();
+    const { toast } = useToast();
     const totalDaysInMonth = getDaysInMonth(new Date(year, month - 1));
     const daysArray = Array.from({ length: totalDaysInMonth }, (_, i) => i + 1);
     const salaryRecord = employee ? salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year) : null;
     
     const [dayOverrides, setDayOverrides] = React.useState<Record<number, string>>({});
+    const [breakDays, setBreakDays] = React.useState(Number(salaryRecord?.breakDays || 0));
+    const [isSavingAttendance, setIsSavingAttendance] = React.useState(false);
+
+    React.useEffect(() => setBreakDays(Number(salaryRecord?.breakDays || 0)), [salaryRecord?.breakDays, employee?.id, month, year]);
+    React.useEffect(() => setDayOverrides({}), [employee?.id, month, year]);
 
     const cycleDayStatus = (day: number, currentStatus: string) => {
         const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'CL', 'ML'];
         const active = dayOverrides[day] || currentStatus;
         const currentIdx = cycle.indexOf(active);
         const nextStatus = cycle[(currentIdx + 1) % cycle.length];
+        if (employee && (nextStatus === 'CL' || nextStatus === 'ML')) {
+            const currentCount = dailyData.filter((item, index) => index + 1 !== day && item.status === nextStatus).length;
+            const priorCount = salaries.filter(record => record.employeeId === employee.id && record.year === year && record.month < month)
+                .reduce((sum, record) => sum + Number(nextStatus === 'CL' ? record.cl || 0 : record.ml || 0), 0);
+            const annualLimit = Number(nextStatus === 'CL' ? employee.allowedCL ?? 12 : employee.allowedML ?? 10);
+            const remainingAnnual = Math.max(0, annualLimit + (nextStatus === 'CL' ? Number(employee.carriedForwardLeaves || 0) : 0) - priorCount);
+            const monthlyLimit = nextStatus === 'CL' ? Math.min(Number(employee.allowedLeavesPerMonth ?? 3), remainingAnnual) : remainingAnnual;
+            if (currentCount >= monthlyLimit) {
+                toast({ title: `${nextStatus} limit reached`, description: `This attendance period allows up to ${monthlyLimit} ${nextStatus} day(s) for ${employee.name}.`, variant: 'destructive' });
+                return;
+            }
+        }
         setDayOverrides(prev => ({ ...prev, [day]: nextStatus }));
     };
 
@@ -317,6 +353,12 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
     const dailyData = daysArray.map(day => {
         const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
         const record = biometricData.find(r => normalizeDateStr(r.date) === dateStr);
+        const approvedLeave = leaveRequests.find(request => {
+            if (request.employeeId !== employee?.id || request.status !== 'Approved') return false;
+            const start = normalizeDateStr(String(request.startDate || '').slice(0, 10));
+            const end = normalizeDateStr(String(request.endDate || request.startDate || '').slice(0, 10));
+            return ['CL', 'ML', 'LWP', 'OD'].includes(request.type) && dateStr >= start && dateStr <= end;
+        });
         const isH = (holidays?.holidays || []).includes(dateStr);
         const isW = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
         let s = dayOverrides[day] || 'A';
@@ -336,6 +378,8 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                 } else {
                     s = record.status || 'P';
                 }
+            } else if (approvedLeave) {
+                s = approvedLeave.type;
             }
         }
 
@@ -378,11 +422,51 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
         };
     });
 
-    const cl = Number(salaryRecord?.cl || 0), ml = Number(salaryRecord?.ml || 0), lwp = Number(salaryRecord?.lwp || 0);
-    const matrixLwp = Object.keys(dayOverrides).length > 0
-        ? Math.max(0, dailyData.filter(day => day.status === 'A').length + (dailyData.filter(day => day.status === 'HD').length * 0.5) - Number(employee?.allowedLeavesPerMonth || 0))
-        : lwp;
-    const paidDays = pCount + hCount + wCount + cl + ml;
+    const overridesActive = Object.keys(dayOverrides).length > 0;
+    const rawCl = dailyData.filter(day => day.status === 'CL').length;
+    const rawMl = dailyData.filter(day => day.status === 'ML').length;
+    const priorYearCl = employee ? salaries.filter(record => record.employeeId === employee.id && record.year === year && record.month < month).reduce((sum, record) => sum + Number(record.cl || 0), 0) : 0;
+    const priorYearMl = employee ? salaries.filter(record => record.employeeId === employee.id && record.year === year && record.month < month).reduce((sum, record) => sum + Number(record.ml || 0), 0) : 0;
+    const annualClLimit = employee ? Number(employee.allowedCL ?? 12) + Number(employee.carriedForwardLeaves || 0) : 0;
+    const annualMlLimit = employee ? Number(employee.allowedML ?? 10) : 0;
+    const clLimit = employee ? Math.max(0, Math.min(Number(employee.allowedLeavesPerMonth ?? 3), annualClLimit - priorYearCl)) : 0;
+    const mlLimit = employee ? Math.max(0, annualMlLimit - priorYearMl) : 0;
+    const cl = Math.min(overridesActive || rawCl > 0 ? rawCl : Number(salaryRecord?.cl || 0), clLimit);
+    const ml = Math.min(overridesActive || rawMl > 0 ? rawMl : Number(salaryRecord?.ml || 0), mlLimit);
+    const leaveOverflow = Math.max(0, rawCl - cl) + Math.max(0, rawMl - ml);
+    const absentLwp = dailyData.filter(day => day.status === 'LWP').length + Math.max(0, dailyData.filter(day => day.status === 'A').length + (dailyData.filter(day => day.status === 'HD').length * 0.5) - Number(employee?.allowedLeavesPerMonth ?? 3));
+    const matrixLwp = Math.max(Number(salaryRecord?.lwp || 0), absentLwp + leaveOverflow);
+    const paidDays = pCount + hCount + wCount + cl + ml - breakDays;
+
+    const saveEmployeeAttendance = async () => {
+        if (!employee) return false;
+        setIsSavingAttendance(true);
+        try {
+            const records: BiometricRecord[] = dailyData.map((day, index) => {
+                const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`;
+                return {
+                    employeeId: employee.id,
+                    name: employee.name,
+                    date,
+                    inTime: day.inTime,
+                    outTime: day.outTime,
+                    status: day.status,
+                    isHalfDay: day.status === 'HD',
+                    isOnDuty: day.status === 'OD',
+                    remarks: dayOverrides[index + 1] ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
+                };
+            });
+            await onSaveAttendance(records);
+            await onConfirm(employee.id, cl, ml, matrixLwp, breakDays);
+            toast({ title: 'Attendance saved', description: `${employee.name}'s ${format(new Date(year, month - 1, 1), 'MMMM yyyy')} attendance and leave totals are ready in the salary record.` });
+            return true;
+        } catch (error) {
+            toast({ title: 'Could not save attendance', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+            return false;
+        } finally {
+            setIsSavingAttendance(false);
+        }
+    };
     
     return (
         <Card className={cn("mb-10 overflow-hidden border-2 shadow-xl rounded-[2.5rem] bg-white text-slate-900", !employee && 'border-destructive/30 bg-destructive/5')}>
@@ -392,7 +476,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
                             <h3 className="font-black text-2xl uppercase tracking-tighter text-slate-900">{employee?.name || (biometricData[0]?.name || 'Unrecognized ID')}</h3>
-                            {!employee && <Badge variant="destructive" className='h-5 font-black uppercase text-[8px]'>Mapping Missing</Badge>}
+                            {!employee && <Badge variant="destructive" className='h-5 font-black uppercase text-xs'>Mapping Missing</Badge>}
                         </div>
                         <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-muted-foreground uppercase tracking-widest">
                             <span className="flex items-center gap-1.5 text-slate-600"><LayoutGrid className="h-3 w-3" /> Dept: {getGroupName(employee?.groupId)}</span>
@@ -408,7 +492,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                         { label: 'On Duty', val: odCount, color: 'text-sky-600' },
                         { label: 'HL', val: hCount, color: 'text-blue-600' }, 
                         { label: 'WO', val: wCount, color: 'text-indigo-600' },
-                        { label: 'Absent', val: lwp, color: 'text-red-600' }, 
+                        { label: 'Absent / LWP', val: matrixLwp, color: 'text-red-600' },
                         { label: 'Leave', val: cl + ml, color: 'text-orange-600' }, 
                         { label: 'PaidDays', val: paidDays, color: 'text-primary' },
                         { label: 'LateHrs', val: formatDuration(lateMins), color: 'text-slate-500' }, 
@@ -416,7 +500,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                         { label: 'OvTim', val: formatDuration(overMins), color: 'text-amber-600' },
                     ].map(stat => (
                         <div key={stat.label} className="flex flex-col items-center p-3 rounded-2xl bg-muted/30 min-w-[65px] border shadow-inner">
-                            <span className="text-[8px] font-black uppercase opacity-50 mb-1 text-slate-900">{stat.label}</span>
+                            <span className="text-xs font-black uppercase opacity-50 mb-1 text-slate-900">{stat.label}</span>
                             <span className={cn("font-black text-xs", stat.color)}>{stat.val}</span>
                         </div>
                     ))}
@@ -444,7 +528,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                                     { label: 'Shift', data: dailyData.map(d => d.shift) }
                                 ].map((row, rIdx) => (
                                     <TableRow key={rIdx} className="hover:bg-primary/5 border-muted/50">
-                                        <TableCell className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 font-black text-[10px] uppercase py-3 border-r shadow-md text-slate-900 dark:text-slate-100">{row.label}</TableCell>
+                                        <TableCell className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 font-black text-xs uppercase py-3 border-r shadow-md text-slate-900 dark:text-slate-100">{row.label}</TableCell>
                                         {row.data.map((val, i) => {
                                             const dayInfo = dailyData[i];
                                             const isAbsent = dayInfo.status === 'A';
@@ -475,52 +559,52 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                                                         isLateComer ? (
                                                             <span 
                                                                 title={`Late arrival: ${val} (Shift start: ${employeeShift?.timing ? employeeShift.timing.split('-')[0] : '9:00 AM'}, late by ${Math.round(dayInfo.lateMinutes)} mins)`}
-                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full border-2 border-red-500 bg-red-100 text-red-700 font-black ring-1 ring-red-400 shadow-xs text-[10px]"
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full border-2 border-red-500 bg-red-100 text-red-700 font-black ring-1 ring-red-400 shadow-xs text-xs"
                                                             >
                                                                 {val}
                                                             </span>
                                                         ) : isHalfDay ? (
                                                             <span 
                                                                 title="Half Day Arrival"
-                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-[10px]"
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
                                                             >
                                                                 {val}
                                                             </span>
                                                         ) : isAbsent ? (
-                                                            <span className="text-red-500 font-black text-[10px]">{val === '00:00' ? '---' : val}</span>
+                                                            <span className="text-red-500 font-black text-xs">{val === '00:00' ? '---' : val}</span>
                                                         ) : (
-                                                            <span className="text-emerald-700 font-black text-[10px]">{val}</span>
+                                                            <span className="text-emerald-700 font-black text-xs">{val}</span>
                                                         )
                                                     ) : row.label === 'Dept. Time' ? (
                                                         isHalfDay ? (
                                                             <span 
                                                                 title="Half Day Departure"
-                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-[10px]"
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
                                                             >
                                                                 {val}
                                                             </span>
                                                         ) : isAbsent ? (
-                                                            <span className="text-red-500 font-black text-[10px]">{val === '00:00' ? '---' : val}</span>
+                                                            <span className="text-red-500 font-black text-xs">{val === '00:00' ? '---' : val}</span>
                                                         ) : (
-                                                            <span className="text-slate-800 font-black text-[10px]">{val}</span>
+                                                            <span className="text-slate-800 font-black text-xs">{val}</span>
                                                         )
                                                     ) : row.label === 'Working Hrs.' ? (
                                                         isHalfDay ? (
                                                             <span 
                                                                 title="Half Day Working Hours"
-                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-[10px]"
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-xs"
                                                             >
                                                                 {val}
                                                             </span>
                                                         ) : isAbsent ? (
-                                                            <span className="text-red-500 font-black text-[10px]">{val === '00:00' ? '---' : val}</span>
+                                                            <span className="text-red-500 font-black text-xs">{val === '00:00' ? '---' : val}</span>
                                                         ) : (
-                                                            <span className="text-slate-900 font-black text-[10px]">{val}</span>
+                                                            <span className="text-slate-900 font-black text-xs">{val}</span>
                                                         )
                                                     ) : row.label === 'O. Times Hrs.' ? (
-                                                        <span className="text-amber-600 font-black text-[10px]">{val}</span>
+                                                        <span className="text-amber-600 font-black text-xs">{val}</span>
                                                     ) : (
-                                                        <span className="text-slate-700 font-black text-[10px]">{val}</span>
+                                                        <span className="text-slate-700 font-black text-xs">{val}</span>
                                                     )}
                                                 </TableCell>
                                             );
@@ -532,32 +616,24 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                     </div>
                 </ScrollArea>
             </div>
-            <CardFooter className="p-6 bg-slate-50/50 border-t flex flex-wrap justify-end gap-3">
+            <CardFooter className="p-6 bg-slate-50/50 border-t flex flex-wrap items-end justify-between gap-3">
                 {!employee ? <LinkEmployeeDialog biometricId={String(biometricData[0]?.employeeId)} nameFromFile={biometricData[0]?.name || 'Unknown'} /> : <>
-                    <Button type="button" variant="outline" className="h-9 rounded-xl font-black text-[10px] uppercase border-emerald-300 text-emerald-800 gap-1.5" onClick={async () => {
-                        const records: BiometricRecord[] = dailyData.map((day, index) => {
-                            const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`;
-                            return {
-                                employeeId: employee.id,
-                                name: employee.name,
-                                date,
-                                inTime: day.inTime,
-                                outTime: day.outTime,
-                                status: day.status,
-                                isHalfDay: day.status === 'HD',
-                                isOnDuty: day.status === 'OD',
-                                remarks: dayOverrides[index + 1] ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
-                            };
-                        });
-                        await onSaveAttendance(records);
-                        await onConfirm(employee.id, cl, matrixLwp);
-                    }}>
-                        <ShieldCheck className="h-4 w-4" /> Save Attendance
-                    </Button>
-                    <Button type="button" className="h-9 rounded-xl font-black text-[10px] uppercase bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5" onClick={() => router.push('/dashboard/salary?tab=process&attendanceEmployeeId=' + encodeURIComponent(employee.id) + '&month=' + month + '&year=' + year + '&totalDays=' + totalDaysInMonth + '&cl=' + cl + '&ml=' + ml + '&lwp=' + matrixLwp + '&breakDays=' + Number(salaryRecord?.breakDays || 0) + '&od=' + odCount + '&hd=' + hdCount)}>
-                        <Calculator className="h-4 w-4" /> Send to Salary Calculator
-                    </Button>
-                    <ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, l)} />
+                    <div className="flex flex-wrap items-end gap-3">
+                        <div className="grid gap-1">
+                            <Label htmlFor={`break-days-${employee.id}`} className="text-xs font-bold text-slate-700">Break days</Label>
+                            <Input id={`break-days-${employee.id}`} type="number" min="0" max={totalDaysInMonth} step="0.5" value={breakDays} onChange={event => setBreakDays(Math.max(0, Math.min(totalDaysInMonth, Number(event.target.value) || 0)))} className="h-10 w-28 rounded-xl border-orange-200 bg-white text-center text-base font-bold text-slate-900" />
+                        </div>
+                        <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900">CL {cl}/{clLimit} · ML {ml}/{mlLimit} · LWP {matrixLwp}</div>
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <Button type="button" variant="outline" disabled={isSavingAttendance} className="h-10 rounded-xl border-emerald-300 px-4 text-sm font-bold text-emerald-800" onClick={() => void saveEmployeeAttendance()}>
+                            {isSavingAttendance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}Save Attendance
+                        </Button>
+                        <Button type="button" disabled={isSavingAttendance} className="h-10 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700" onClick={() => void saveEmployeeAttendance()}>
+                            <Calculator className="mr-2 h-4 w-4" />Save & Send to Salary
+                        </Button>
+                        <ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, ml, l, breakDays)} />
+                    </div>
                 </>}
             </CardFooter>
         </Card>
@@ -575,10 +651,26 @@ export default function DetailedAttendanceReport({
     activeTabYear,
     latestParseResult,
 }: DetailedAttendanceReportProps = {}) {
-    const { employees, salaries, currentUser, currentUserRole, employeeGroups, getGroupName, currentUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, saveBiometricAttendance, saveBiometricData } = useData();
+    const { employees, salaries, leaveRequests = [], currentUser, currentUserRole, employeeGroups, getGroupName, currentUserProfile, updateUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, saveBiometricAttendance, saveBiometricData } = useData();
     const { toast } = useToast();
     const router = useRouter();
     const today = new Date();
+    const [pdfSettings, setPdfSettings] = React.useState<PdfSettings>(() => ({ ...defaultAttendancePdfSettings, ...(currentUserProfile?.salaryPdfSettings || {}) }));
+    const [isPdfSettingsOpen, setIsPdfSettingsOpen] = React.useState(false);
+
+    React.useEffect(() => {
+        if (currentUserProfile?.salaryPdfSettings) setPdfSettings(current => ({ ...defaultAttendancePdfSettings, ...currentUserProfile.salaryPdfSettings }));
+    }, [currentUserProfile?.salaryPdfSettings]);
+
+    const handleSavePdfSettings = async () => {
+        try {
+            await updateUserProfile({ salaryPdfSettings: pdfSettings });
+            toast({ title: 'PDF settings saved', description: 'Attendance PDF layout preferences are shared with your app PDF settings.' });
+            setIsPdfSettingsOpen(false);
+        } catch (error) {
+            toast({ title: 'Could not save PDF settings', description: error instanceof Error ? error.message : 'Try again.', variant: 'destructive' });
+        }
+    };
 
     const getInitialMonth = () => {
         if (activeTabMonth && activeTabMonth >= 1 && activeTabMonth <= 12) return activeTabMonth;
@@ -892,6 +984,40 @@ export default function DetailedAttendanceReport({
         return Array.from(logsMap.values());
     }, [machineDataGrouped]);
 
+    const getMatrixRecordsForEmployee = React.useCallback((emp: Employee): BiometricRecord[] => {
+        const logs = getLogsForEmployee(emp);
+        const totalDays = new Date(year, activeMonth, 0).getDate();
+        return Array.from({ length: totalDays }, (_, index) => {
+            const day = index + 1;
+            const date = `${year}-${String(activeMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const isSunday = new Date(date.replace(/-/g, '/')).getDay() === 0;
+            const isHoliday = (holidays?.holidays || []).includes(date);
+            const punch = logs.find(record => normalizeDateStr(record.date) === date);
+            const approvedLeave = leaveRequests.find(request => {
+                if (request.employeeId !== emp.id || request.status !== 'Approved') return false;
+                const start = normalizeDateStr(String(request.startDate || '').slice(0, 10));
+                const end = normalizeDateStr(String(request.endDate || request.startDate || '').slice(0, 10));
+                return date >= start && date <= end && ['CL', 'ML', 'LWP', 'OD'].includes(request.type);
+            });
+            let status: string;
+            if (isSunday) status = 'WO';
+            else if (isHoliday) status = 'H';
+            else if (punch) status = punch.isOnDuty || punch.status === 'OD' ? 'OD' : punch.isHalfDay || punch.status === 'HD' ? 'HD' : punch.status || 'P';
+            else status = approvedLeave?.type || 'A';
+            return {
+                employeeId: emp.id,
+                name: emp.name,
+                date,
+                inTime: punch?.inTime || (status === 'P' || status === 'HD' ? '09:00' : '00:00'),
+                outTime: punch?.outTime || (status === 'P' ? '17:00' : status === 'HD' ? '13:00' : '00:00'),
+                status,
+                isHalfDay: status === 'HD',
+                isOnDuty: status === 'OD',
+                remarks: punch?.remarks || approvedLeave?.reason || `Attendance matrix (${status})`,
+            };
+        });
+    }, [getLogsForEmployee, year, activeMonth, holidays, leaveRequests]);
+
     const handleScrollMatrixTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -909,99 +1035,151 @@ export default function DetailedAttendanceReport({
 
     const handleSaveMatrixAttendance = async (records: BiometricRecord[]) => { await saveBiometricData(records); };
 
-    const handleCommit = async (eid: string, cl: number, lwp: number) => {
+    const handleCommit = async (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => {
         const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
-        await saveBiometricAttendance(eid, activeMonth, year, cl, existing?.ml || 0, lwp, existing?.breakDays || 0);
+        await saveBiometricAttendance(eid, activeMonth, year, cl, ml, lwp, breakDays);
     };
 
     const handleMassCommit = async () => {
         setIsMassProcessing(true);
         try {
-            let count = 0; const holidaysList = holidays?.holidays || []; const totalDays = new Date(year, activeMonth, 0).getDate();
+            const allRecords: BiometricRecord[] = [];
+            let count = 0;
             for (const emp of employeesInReport) {
-                const logs = getLogsForEmployee(emp);
-                let absents = 0;
-                let halfDays = 0;
-                for (let d = 1; d <= totalDays; d++) {
-                    const dStr = `${year}-${activeMonth.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
-                    if (new Date(dStr.replace(/-/g, '/')).getDay() === 0 || holidaysList.includes(dStr)) continue;
-                    const r = logs.find(l => l.date === dStr);
-                    if (!r) {
-                        absents++;
-                    } else if (r.isHalfDay || r.status === 'HD') {
-                        halfDays += 1;
-                    }
-                }
-                const effectiveAbsences = Math.max(0, absents + (halfDays * 0.5));
-                const lwp = Math.max(0, effectiveAbsences - (emp.allowedLeavesPerMonth || 0));
-                await handleCommit(emp.id, 0, lwp); count++;
+                const records = getMatrixRecordsForEmployee(emp);
+                allRecords.push(...records);
+                const countStatus = (status: string) => records.filter(record => record.status === status).length;
+                const existing = salaries.find(s => s.employeeId === emp.id && s.month === activeMonth && s.year === year);
+                const prior = salaries.filter(record => record.employeeId === emp.id && record.year === year && record.month < activeMonth);
+                const clLimit = Math.max(0, Math.min(Number(emp.allowedLeavesPerMonth ?? 3), Number(emp.allowedCL ?? 12) + Number(emp.carriedForwardLeaves || 0) - prior.reduce((sum, record) => sum + Number(record.cl || 0), 0)));
+                const mlLimit = Math.max(0, Number(emp.allowedML ?? 10) - prior.reduce((sum, record) => sum + Number(record.ml || 0), 0));
+                const rawCl = countStatus('CL') || Number(existing?.cl || 0);
+                const rawMl = countStatus('ML') || Number(existing?.ml || 0);
+                const cl = Math.min(rawCl, clLimit);
+                const ml = Math.min(rawMl, mlLimit);
+                const overflow = Math.max(0, rawCl - cl) + Math.max(0, rawMl - ml);
+                const absentLwp = countStatus('LWP') + Math.max(0, countStatus('A') + countStatus('HD') * 0.5 - Number(emp.allowedLeavesPerMonth ?? 3));
+                const lwp = Math.max(Number(existing?.lwp || 0), absentLwp + overflow);
+                await handleCommit(emp.id, cl, ml, lwp, Number(existing?.breakDays || 0));
+                count++;
             }
-            toast({ title: "Mass Audit Complete", description: `${count} staff processed with half-day and holiday deductions accounted for.` });
+            await saveBiometricData(allRecords);
+            toast({ title: 'Attendance saved and sent', description: `Saved ${allRecords.length.toLocaleString()} daily records for ${count} staff. Salary records are ready for the salary report.` });
+        } catch (error) {
+            toast({ title: 'Could not save all attendance', description: error instanceof Error ? error.message : 'Please retry the save.', variant: 'destructive' });
         } finally { setIsMassProcessing(false); }
     };
 
-    // Export entire attendance matrix to CSV
-    const handleExportMatrixCSV = () => {
+    const handleExportMatrixExcel = () => {
         const totalDays = new Date(year, activeMonth, 0).getDate();
-        const daysHeader = Array.from({ length: totalDays }, (_, i) => `Day ${i + 1}`);
-        const headers = ['SR No', 'Employee Name', 'Biometric ID', 'Department', 'Designation', ...daysHeader, 'Present', 'Half Days', 'Absents', 'LWP', 'Paid Days'];
-        
-        const rows = employeesInReport.map(emp => {
-            const logs = getLogsForEmployee(emp);
-            const holidaysList = holidays?.holidays || [];
-            let pCount = 0, hdCount = 0, absCount = 0;
-            
-            const dayStatuses = Array.from({ length: totalDays }, (_, i) => {
-                const d = i + 1;
-                const dateStr = `${year}-${activeMonth.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
-                const isW = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
-                const isH = holidaysList.includes(dateStr);
-                if (isW) return 'WO';
-                if (isH) return 'H';
-                const r = logs.find(l => normalizeDateStr(l.date) === dateStr);
-                if (!r) {
-                    absCount++;
-                    return 'A';
-                }
-                if (r.isHalfDay || r.status === 'HD') {
-                    hdCount++;
-                    pCount += 0.5;
-                    return 'HD';
-                }
-                if (r.isOnDuty || r.status === 'OD') {
-                    pCount++;
-                    return 'OD';
-                }
-                pCount++;
-                return r.status || 'P';
+        const summaryRows: any[][] = [];
+        const detailRows: any[][] = [];
+        for (const emp of employeesInReport) {
+            const records = getMatrixRecordsForEmployee(emp);
+            const existing = salaries.find(record => record.employeeId === emp.id && record.month === activeMonth && record.year === year);
+            const counts = (status: string) => records.filter(record => record.status === status).length;
+            const lateShift = shifts.find(shift => shift.id === emp.shiftId);
+            const shiftStart = lateShift ? timeStringToMinutes(lateShift.timing.split('-')[0]) : null;
+            let totalMinutes = 0;
+            let totalLate = 0;
+            let totalOvertime = 0;
+            records.forEach(record => {
+                const inMinutes = timeStringToMinutes(record.inTime || '');
+                const outMinutes = timeStringToMinutes(record.outTime || '');
+                let worked = inMinutes !== null && outMinutes !== null ? outMinutes - inMinutes : 0;
+                if (worked < 0) worked += 1440;
+                if (record.status === 'P' || record.status === 'HD' || record.status === 'OD') totalMinutes += worked;
+                const late = shiftStart !== null && inMinutes !== null ? Math.max(0, inMinutes - shiftStart) : 0;
+                const shiftEnd = lateShift ? timeStringToMinutes(lateShift.timing.split('-')[1]) : null;
+                const standardShiftMinutes = shiftStart !== null && shiftEnd !== null ? (shiftEnd - shiftStart + 1440) % 1440 : 420;
+                const overtime = Math.max(0, worked - standardShiftMinutes);
+                totalLate += late;
+                totalOvertime += overtime;
+                detailRows.push([emp.srNo || '', emp.name, emp.biometricId || '', getGroupName(emp.groupId), emp.designation || '', record.date, format(new Date(`${record.date}T00:00:00`), 'EEE'), record.status, record.inTime, record.outTime, worked ? `${Math.floor(worked / 60)}h ${worked % 60}m` : '', late, overtime, getShiftName(emp.shiftId), record.remarks || '']);
             });
+            const prior = salaries.filter(record => record.employeeId === emp.id && record.year === year && record.month < activeMonth);
+            const clLimit = Math.max(0, Math.min(Number(emp.allowedLeavesPerMonth ?? 3), Number(emp.allowedCL ?? 12) + Number(emp.carriedForwardLeaves || 0) - prior.reduce((sum, record) => sum + Number(record.cl || 0), 0)));
+            const mlLimit = Math.max(0, Number(emp.allowedML ?? 10) - prior.reduce((sum, record) => sum + Number(record.ml || 0), 0));
+            const clCount = Math.min(counts('CL') || Number(existing?.cl || 0), clLimit);
+            const mlCount = Math.min(counts('ML') || Number(existing?.ml || 0), mlLimit);
+            const lwp = Math.max(Number(existing?.lwp || 0), counts('LWP') + Math.max(0, counts('A') + counts('HD') * 0.5 - Number(emp.allowedLeavesPerMonth ?? 3)) + Math.max(0, counts('CL') - clCount) + Math.max(0, counts('ML') - mlCount));
+            const breakDays = Number(existing?.breakDays || 0);
+            const payableDays = Math.max(0, totalDays - lwp - breakDays);
+            const dailyColumns = records.flatMap(record => [record.status, record.inTime, record.outTime]);
+            summaryRows.push([emp.srNo || '', emp.name, emp.biometricId || '', getGroupName(emp.groupId), emp.designation || '', emp.contractType || 'Regular', counts('P'), counts('HD'), counts('OD'), counts('WO'), counts('H'), clCount, mlCount, lwp, breakDays, payableDays, `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`, totalLate, totalOvertime, ...dailyColumns]);
+        }
+        const summaryHeaders: any[] = ['SR No', 'Employee', 'Biometric ID', 'Department', 'Designation', 'Contract', 'Present', 'Half Days', 'On Duty', 'Week Off', 'Holidays', 'CL', 'ML', 'LWP', 'Break Days', 'Payable Days', 'Worked Time', 'Late Minutes', 'Overtime Minutes'];
+        for (let day = 1; day <= totalDays; day++) summaryHeaders.push(`D${String(day).padStart(2, '0')} Status`, `D${String(day).padStart(2, '0')} In`, `D${String(day).padStart(2, '0')} Out`);
+        const workbook = XLSX.utils.book_new();
+        const summarySheet = XLSX.utils.aoa_to_sheet([summaryHeaders, ...summaryRows]);
+        summarySheet['!freeze'] = { xSplit: 6, ySplit: 1 };
+        summarySheet['!cols'] = summaryHeaders.map((_, index) => ({ wch: index < 6 ? (index === 1 ? 28 : 18) : 13 }));
+        XLSX.utils.book_append_sheet(workbook, summarySheet, 'Monthly Summary');
+        const detailHeaders = ['SR No', 'Employee', 'Biometric ID', 'Department', 'Designation', 'Date', 'Day', 'Status', 'First In', 'Last Out', 'Worked', 'Late Minutes', 'Overtime Minutes', 'Shift', 'Remarks'];
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([detailHeaders, ...detailRows]), 'Punch Details');
+        XLSX.writeFile(workbook, `Attendance_Matrix_${year}_${String(activeMonth).padStart(2, '0')}.xlsx`);
+        toast({ title: 'Excel attendance workbook exported', description: 'Includes monthly totals and a dated punch detail sheet with in/out times, late minutes, overtime, shifts, and remarks.' });
+    };
 
-            const effectiveAbs = Math.max(0, absCount + (hdCount * 0.5));
-            const lwp = Math.max(0, effectiveAbs - (emp.allowedLeavesPerMonth || 0));
-            const paidDays = totalDays - lwp;
-
-            return [
-                emp.srNo || '',
-                `"${emp.name.replace(/"/g, '""')}"`,
-                emp.biometricId || '',
-                `"${getGroupName(emp.groupId).replace(/"/g, '""')}"`,
-                `"${(emp.designation || '').replace(/"/g, '""')}"`,
-                ...dayStatuses,
-                pCount,
-                hdCount,
-                absCount,
-                lwp,
-                paidDays
-            ].join(',');
+    const handleExportMatrixPdf = () => {
+        const doc = new jsPDF({ orientation: pdfSettings.orientation || 'landscape', unit: 'pt', format: pdfSettings.pageSize || 'legal' });
+        const rows: any[][] = [];
+        const toMinutes = (value: string) => timeStringToMinutes(value || '');
+        for (const emp of employeesInReport) {
+            const shift = shifts.find(item => item.id === emp.shiftId);
+            const shiftStart = shift ? toMinutes(shift.timing.split('-')[0]) : null;
+            const shiftEnd = shift ? toMinutes(shift.timing.split('-')[1]) : null;
+            const shiftMinutes = shiftStart !== null && shiftEnd !== null ? (shiftEnd - shiftStart + 1440) % 1440 : 420;
+            getMatrixRecordsForEmployee(emp).forEach(record => {
+                const input = toMinutes(record.inTime || '');
+                const output = toMinutes(record.outTime || '');
+                let worked = input !== null && output !== null ? output - input : 0;
+                if (worked < 0) worked += 1440;
+                const late = shiftStart !== null && input !== null ? Math.max(0, input - shiftStart) : 0;
+                const overtime = Math.max(0, worked - shiftMinutes);
+                rows.push([
+                    emp.srNo || '', emp.name, emp.biometricId || '', getGroupName(emp.groupId),
+                    format(new Date(`${record.date}T00:00:00`), 'dd MMM yyyy'),
+                    format(new Date(`${record.date}T00:00:00`), 'EEE'), record.status,
+                    record.inTime, record.outTime,
+                    worked ? `${Math.floor(worked / 60)}h ${worked % 60}m` : '', late, overtime,
+                    getShiftName(emp.shiftId), record.remarks || '',
+                ]);
+            });
+        }
+        const branchLabel = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Institutional Attendance';
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(Math.max(14, pdfSettings.fontSize + 7));
+        doc.text('Attendance Matrix & Punch Detail', 32, 30);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(Math.max(9, pdfSettings.fontSize));
+        doc.text(`${branchLabel} · ${format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy')} · ${employeesInReport.length} staff`, 32, 45);
+        (doc as any).autoTable({
+            startY: 56,
+            head: [['SR', 'Employee', 'Bio ID', 'Department', 'Date', 'Day', 'Status', 'First In', 'Last Out', 'Worked', 'Late min', 'OT min', 'Shift', 'Remarks']],
+            body: rows,
+            theme: 'grid',
+            margin: { left: 24, right: 24, top: 28, bottom: 28 },
+            styles: {
+                font: 'helvetica',
+                fontSize: pdfSettings.fontSize,
+                cellPadding: pdfSettings.cellPadding,
+                minCellHeight: pdfSettings.minCellHeight,
+                fontStyle: pdfSettings.isAllTextBold ? 'bold' : 'normal',
+                halign: pdfSettings.isAllTextCentered ? 'center' : 'left',
+                overflow: 'linebreak',
+                valign: 'middle',
+            },
+            headStyles: { fillColor: [15, 43, 61], textColor: [255, 255, 255], fontStyle: pdfSettings.isHeaderBold ? 'bold' : 'normal', halign: 'center' },
+            columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 92 }, 2: { cellWidth: 48 }, 3: { cellWidth: 70 }, 4: { cellWidth: 58 }, 5: { cellWidth: 28 }, 6: { cellWidth: 36 }, 7: { cellWidth: 43 }, 8: { cellWidth: 43 }, 9: { cellWidth: 43 }, 10: { cellWidth: 40 }, 11: { cellWidth: 40 }, 12: { cellWidth: 62 }, 13: { cellWidth: 'auto' } },
+            didDrawPage: () => {
+                const page = doc.getNumberOfPages();
+                doc.setFontSize(8);
+                doc.text(`Generated ${format(new Date(), 'dd MMM yyyy HH:mm')} · Page ${page}`, doc.internal.pageSize.getWidth() - 225, doc.internal.pageSize.getHeight() - 12);
+            },
         });
-
-        const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
-        const link = document.createElement('a');
-        link.setAttribute('href', encodeURI(csvContent));
-        link.setAttribute('download', `Attendance_Matrix_${year}_${activeMonth.toString().padStart(2, '0')}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        doc.save(`Attendance_Matrix_${year}_${String(activeMonth).padStart(2, '0')}.pdf`);
+        toast({ title: 'Attendance PDF exported', description: 'The PDF uses your saved page, font, and spacing preferences.' });
     };
 
     return (
@@ -1011,7 +1189,7 @@ export default function DetailedAttendanceReport({
                     <div>
                         <div className="flex items-center gap-2">
                             <CardTitle className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Attendance Matrix</CardTitle>
-                            <Badge className="bg-indigo-600 text-white font-extrabold text-[10px] uppercase">
+                            <Badge className="bg-indigo-600 text-white font-extrabold text-xs uppercase">
                                 {format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy')}
                             </Badge>
                         </div>
@@ -1034,10 +1212,24 @@ export default function DetailedAttendanceReport({
                             variant="outline" 
                             size="sm"
                             className="rounded-2xl font-bold h-11 border-emerald-500/30 text-emerald-700 hover:bg-emerald-50 shadow-sm gap-1.5" 
-                            onClick={handleExportMatrixCSV}
+                            onClick={handleExportMatrixExcel}
                         >
-                            <Download className="h-4 w-4 text-emerald-600" /> Export CSV
+                            <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Export Excel
                         </Button>
+                        <Dialog open={isPdfSettingsOpen} onOpenChange={setIsPdfSettingsOpen}>
+                            <DialogTrigger asChild><Button variant="outline" className="h-11 rounded-2xl gap-2 font-bold"><Settings2 className="h-4 w-4" /> PDF Format</Button></DialogTrigger>
+                            <DialogContent className="max-w-lg">
+                                <DialogHeader><DialogTitle>Attendance PDF formatting</DialogTitle><DialogDescription>Choose the page layout and readable table spacing for this export.</DialogDescription></DialogHeader>
+                                <div className="grid grid-cols-2 gap-4 py-3">
+                                    <div className="grid gap-2"><Label>Paper size</Label><Select value={pdfSettings.pageSize || 'legal'} onValueChange={value => setPdfSettings(current => ({ ...current, pageSize: value as PdfSettings['pageSize'] }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="a4">A4</SelectItem><SelectItem value="legal">Legal</SelectItem><SelectItem value="a3">A3</SelectItem></SelectContent></Select></div>
+                                    <div className="grid gap-2"><Label>Orientation</Label><Select value={pdfSettings.orientation || 'landscape'} onValueChange={value => setPdfSettings(current => ({ ...current, orientation: value as PdfSettings['orientation'] }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="landscape">Landscape</SelectItem><SelectItem value="portrait">Portrait</SelectItem></SelectContent></Select></div>
+                                    <div className="grid gap-2"><Label>Font size (6–14 pt)</Label><Input type="number" min="6" max="14" value={pdfSettings.fontSize} onChange={event => setPdfSettings(current => ({ ...current, fontSize: Math.max(6, Math.min(14, Number(event.target.value) || 8)) }))} /></div>
+                                    <div className="grid gap-2"><Label>Cell padding (1–10 pt)</Label><Input type="number" min="1" max="10" value={pdfSettings.cellPadding} onChange={event => setPdfSettings(current => ({ ...current, cellPadding: Math.max(1, Math.min(10, Number(event.target.value) || 3)) }))} /></div>
+                                </div>
+                                <DialogFooter><Button onClick={() => void handleSavePdfSettings()}>Save formatting</Button></DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                        <Button variant="outline" className="h-11 rounded-2xl gap-2 font-bold" onClick={handleExportMatrixPdf}><FileDown className="h-4 w-4" /> Export PDF</Button>
                         <Button 
                             variant="outline" 
                             size="sm"
@@ -1052,8 +1244,8 @@ export default function DetailedAttendanceReport({
                             onClick={handleMassCommit} 
                             disabled={isMassProcessing || employeesInReport.length === 0}
                         >
-                            {isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calculator className="h-4 w-4 text-amber-400" />}
-                            Auto Commit
+                            {isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <SaveAll className="h-4 w-4 text-amber-400" />}
+                            Save All & Send to Salary
                         </Button>
                     </div>
                 </CardHeader>
@@ -1061,7 +1253,7 @@ export default function DetailedAttendanceReport({
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-6 text-slate-900">
                         {canScopeBranch && (
                             <div className="grid gap-2 text-slate-900">
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Branch Focus</Label>
+                                <Label className="text-xs font-black uppercase text-muted-foreground ml-1">Branch Focus</Label>
                                 <Select value={selectedUserIdForAdmin || 'all'} onValueChange={v => setSelectedUserIdForAdmin(v === 'all' ? null : v)}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none font-bold shadow-inner text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
@@ -1072,7 +1264,7 @@ export default function DetailedAttendanceReport({
                             </div>
                         )}
                         <div className="grid gap-2 lg:col-span-2 text-slate-900">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Period Range</Label>
+                            <Label className="text-xs font-black uppercase text-muted-foreground ml-1">Period Range</Label>
                             <div className="flex gap-2 text-slate-900">
                                 <Select value={String(startMonth)} onValueChange={v => handleMonthChange(Number(v))}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none shadow-inner flex-1 text-slate-900"><SelectValue /></SelectTrigger>
@@ -1091,7 +1283,7 @@ export default function DetailedAttendanceReport({
 
                         {/* Search staff by Name, SR, or Machine ID */}
                         <div className="grid gap-2 text-slate-900">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Search Staff</Label>
+                            <Label className="text-xs font-black uppercase text-muted-foreground ml-1">Search Staff</Label>
                             <div className="relative">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                                 <Input 
@@ -1104,7 +1296,7 @@ export default function DetailedAttendanceReport({
                         </div>
 
                         <div className="grid gap-2 text-slate-900">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Precision</Label>
+                            <Label className="text-xs font-black uppercase text-muted-foreground ml-1">Staff Precision</Label>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="outline" className="h-12 rounded-2xl bg-white border-none font-bold shadow-inner justify-between px-4 text-slate-900">
@@ -1113,10 +1305,10 @@ export default function DetailedAttendanceReport({
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent className="w-72 rounded-2xl shadow-2xl text-slate-900" align="start">
-                                    <DropdownMenuLabel className="text-[10px] font-black uppercase">Institutional Registry</DropdownMenuLabel>
+                                    <DropdownMenuLabel className="text-xs font-black uppercase">Institutional Registry</DropdownMenuLabel>
                                     <div className="p-2 flex gap-1">
-                                        <Button variant="ghost" size="sm" className="flex-1 text-[9px] font-black uppercase h-7" onClick={() => setSelectedEmployeeIds(employees.map(e => e.id))}>All Staff</Button>
-                                        <Button variant="ghost" size="sm" className="flex-1 text-[9px] font-black uppercase h-7" onClick={() => setSelectedEmployeeIds([])}>Clear</Button>
+                                        <Button variant="ghost" size="sm" className="flex-1 text-xs font-black uppercase h-7" onClick={() => setSelectedEmployeeIds(employees.map(e => e.id))}>All Staff</Button>
+                                        <Button variant="ghost" size="sm" className="flex-1 text-xs font-black uppercase h-7" onClick={() => setSelectedEmployeeIds([])}>Clear</Button>
                                     </div>
                                     <DropdownMenuSeparator />
                                     <ScrollArea className="h-64 text-slate-900">
@@ -1134,7 +1326,7 @@ export default function DetailedAttendanceReport({
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </div>
-                        <div className="grid gap-2 text-slate-900"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Department</Label><Select value={groupFilter} onValueChange={setGroupFilter}><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900"><SelectValue placeholder="All" /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl text-slate-900"><SelectItem value="all" className="font-bold">Institutional View</SelectItem>{employeeGroups.sort((a,b)=>(a.srNo||999)-(b.srNo||999)).map(g=>(<SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>))}</SelectContent></Select></div>
+                        <div className="grid gap-2 text-slate-900"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Department</Label><Select value={groupFilter} onValueChange={setGroupFilter}><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900"><SelectValue placeholder="All" /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl text-slate-900"><SelectItem value="all" className="font-bold">Institutional View</SelectItem>{employeeGroups.sort((a,b)=>(a.srNo||999)-(b.srNo||999)).map(g=>(<SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>))}</SelectContent></Select></div>
                     </div>
                 </CardContent>
             </Card>
@@ -1146,6 +1338,7 @@ export default function DetailedAttendanceReport({
                                 employee={emp}
                                 salaries={salaries}
                                 biometricData={getLogsForEmployee(emp)}
+                                leaveRequests={leaveRequests}
                                 shifts={shifts}
                                 holidays={holidays}
                                 year={year}

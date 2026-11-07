@@ -12,6 +12,7 @@ import { safeFormatDate, safeParseDate } from '@/lib/safe-date';
 import { format, parseISO, isValid, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { 
     CalendarDays, 
+    BookOpen,
     PlusCircle, 
     CheckCircle2, 
     XCircle, 
@@ -102,6 +103,7 @@ export function LeaveHubClient() {
     // Default tab based on role and clearances
     const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-requests';
     const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
+    const [isGuideOpen, setIsGuideOpen] = React.useState(false);
 
     // Keep activeTab aligned when clearances load or update
     React.useEffect(() => {
@@ -792,6 +794,44 @@ export function LeaveHubClient() {
         setFilterByMonthYear(false);
     };
 
+    const leaveGuide = React.useMemo(() => {
+        const guideBySlide: Record<string, { title: string; steps: string[] }> = {
+            'stage1-hr': { title: 'HR verification', steps: ['Open Stage 1: HR Review and search for the employee or request.', 'Open the request to review dates, leave type, balance, and attachments.', 'Record a clear verification remark and verify the application.', 'The verified request moves to the branch approver for the final decision.'] },
+            'stage2-branch': { title: 'Branch final approval', steps: ['Open Stage 2: Branch Approval and review the HR verified request.', 'Confirm the dates, staffing impact, supporting documents, and HR remarks.', 'Approve or reject with a recorded decision reason.', 'Approved leave is available to attendance and payroll reporting.'] },
+            'my-requests': { title: 'Leave applications', steps: ['Choose Request Leave and select the leave category and dates.', 'Add a reason and attach supporting documents when required.', 'Submit the request and return to My Requests to track progress.', 'Review approval remarks and your updated leave balance after the decision.'] },
+            history: { title: 'Leave history', steps: ['Use search and filters to locate an application.', 'Review the final status, approver remarks, dates, and employee record.', 'Export the filtered leave history to Excel or PDF for reporting.', 'Keep supporting documents with the original request for audit reference.'] },
+            'staff-balances': { title: 'Staff leave balances', steps: ['Search for an employee and review their leave quota and used days.', 'Compare the balance with approved leave history before making adjustments.', 'Use Set Leave Balance or Import Balances when you have the required permission.', 'Add historical leave records when reconciling a prior period, then verify the updated ledger.'] },
+            calendar: { title: 'Leave calendar', steps: ['Choose the month and year to inspect team absences.', 'Review approved leave alongside pending requests and staff coverage.', 'Select a calendar entry to open its application details.', 'Use the date range and department filters to plan staffing.'] },
+        };
+        return guideBySlide[activeTab] || guideBySlide['my-requests'];
+    }, [activeTab]);
+
+    const exportLeaveGuidePdf = () => {
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+        const left = 48;
+        const width = doc.internal.pageSize.getWidth() - 96;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(19);
+        doc.text('SGPC Ledger · Leave Management Guide', left, 56);
+        doc.setFontSize(14);
+        doc.text(leaveGuide.title, left, 86);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        let y = 116;
+        leaveGuide.steps.forEach((step, index) => {
+            const lines = doc.splitTextToSize(`${index + 1}.  ${step}`, width - 24);
+            if (y + lines.length * 15 > doc.internal.pageSize.getHeight() - 56) { doc.addPage(); y = 56; }
+            doc.setFont('helvetica', 'bold');
+            doc.text(String(index + 1).padStart(2, '0'), left, y);
+            doc.setFont('helvetica', 'normal');
+            doc.text(lines, left + 24, y);
+            y += lines.length * 15 + 18;
+        });
+        doc.setFontSize(8);
+        doc.text(`Prepared ${format(new Date(), 'dd MMM yyyy')}`, left, doc.internal.pageSize.getHeight() - 28);
+        doc.save(`Leave_Guide_${activeTab}.pdf`);
+    };
+
     return (
         <div className="space-y-10 animate-in fade-in duration-500 w-full max-w-none text-slate-900 pb-20">
             {/* Header */}
@@ -863,6 +903,14 @@ export function LeaveHubClient() {
                         <Download className="h-3.5 w-3.5" />
                         PDF Report
                     </Button>
+                    <Dialog open={isGuideOpen} onOpenChange={setIsGuideOpen}>
+                        <DialogTrigger asChild><Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl border-violet-200 bg-violet-50 px-3.5 text-xs font-bold text-violet-800 hover:bg-violet-100"><BookOpen className="h-3.5 w-3.5" /> Step-by-step Guide</Button></DialogTrigger>
+                        <DialogContent className="max-w-xl rounded-3xl">
+                            <DialogHeader><DialogTitle>{leaveGuide.title}</DialogTitle><DialogDescription>Guide for the currently selected leave management slide. This button remains available across the leave workspace.</DialogDescription></DialogHeader>
+                            <ol className="space-y-3 py-2">{leaveGuide.steps.map((step, index) => <li key={step} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-700"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-black text-violet-800">{index + 1}</span><span>{step}</span></li>)}</ol>
+                            <DialogFooter><Button variant="outline" onClick={() => exportLeaveGuidePdf()} className="gap-2"><Download className="h-4 w-4" />Download this guide as PDF</Button></DialogFooter>
+                        </DialogContent>
+                    </Dialog>
                     {!isBranch && <RequestLeaveDialog />}
                 </div>
             </div>

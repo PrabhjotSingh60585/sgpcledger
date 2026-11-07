@@ -26,8 +26,7 @@ import {
   TrendingUp, 
   TrendingDown, 
   Scale, 
-  Edit3, 
-  Trash2,
+  Edit3,
   ExternalLink,
   BookOpen,
   ShieldCheck,
@@ -94,29 +93,7 @@ export default function ChartOfAccountsPage() {
       return;
     }
     setChartLock(true);
-    toast({ title: 'Chart Verified & Locked', description: accounts.length + ' account head(s) passed basic validation. Editing, adding, and deletion are now locked on this device.' });
-  };
-
-  const handleDeleteAllAccounts = () => {
-    if (isChartLocked) {
-      toast({ variant: 'destructive', title: 'Chart Is Locked', description: 'Unlock the Chart of Accounts before deleting records.' });
-      return;
-    }
-    if (!accounts.length) {
-      toast({ title: 'No Accounts to Delete', description: 'The Chart of Accounts is already empty.' });
-      return;
-    }
-    const accountIds = new Set(accounts.map(a => a.id));
-    const accountNames = new Set(accounts.map(a => a.name.trim().toLowerCase()));
-    const usedByVoucher = getStoredJournalVouchers().some(v => v.entries.some(e => accountIds.has(e.accountId)));
-    const usedByDayBook = getStoredDayBook().some(e => accountNames.has(e.debitAccount.trim().toLowerCase()) || accountNames.has(e.creditAccount.trim().toLowerCase()));
-    if (usedByVoucher || usedByDayBook) {
-      toast({ variant: 'destructive', title: 'Bulk Deletion Blocked', description: 'At least one account is referenced by accounting transactions. Delete-all is blocked to preserve the audit trail; remove or reconcile the linked transactions first.' });
-      return;
-    }
-    if (!confirm('Delete ALL ' + accounts.length + ' account heads, including predefined accounts? This cannot be undone. Existing vouchers and Day Book entries will not be deleted.')) return;
-    handleSaveAccounts([]);
-    toast({ title: 'Chart of Accounts Cleared', description: 'All account heads were removed. No accounting transactions were deleted.' });
+    toast({ title: 'Chart Verified & Locked', description: accounts.length + ' account head(s) passed basic validation. Editing and adding are now locked on this device.' });
   };
 
   // Metrics
@@ -270,35 +247,6 @@ export default function ChartOfAccountsPage() {
     setIsAddOpen(true);
   };
 
-  const handleDelete = (id: string, name: string) => {
-    if (isChartLocked) {
-      toast({ variant: 'destructive', title: 'Chart Is Locked', description: 'Unlock the Chart of Accounts before deleting account heads.' });
-      return;
-    }
-    const account = accounts.find(item => item.id === id);
-    if (!account) return;
-    const usedByVoucher = getStoredJournalVouchers().some(voucher =>
-      voucher.entries.some(entry => entry.accountId === id)
-    );
-    const usedByDayBook = getStoredDayBook().some(entry =>
-      entry.debitAccount.trim().toLowerCase() === name.trim().toLowerCase() ||
-      entry.creditAccount.trim().toLowerCase() === name.trim().toLowerCase()
-    );
-    if (usedByVoucher || usedByDayBook) {
-      toast({
-        variant: 'destructive',
-        title: 'Account Has Transaction History',
-        description: 'This account is referenced by existing accounting entries and cannot be deleted. Keep it in the Chart of Accounts to preserve the audit trail.',
-      });
-      return;
-    }
-    if (confirm(`Are you sure you want to remove ${name} from Chart of Accounts?`)) {
-      const updated = accounts.filter(a => a.id !== id);
-      handleSaveAccounts(updated);
-      toast({ title: 'Account Removed', description: `${name} has been removed.` });
-    }
-  };
-
   const handleExportCSV = () => {
     const headers = ['Account Code', 'Account Title', 'Punjabi Title', 'Category', 'Sub-Group', 'Opening Balance', 'Balance Type', 'Current Balance', 'Status'];
     const rows = filteredAccounts.map(a => [
@@ -354,9 +302,6 @@ export default function ChartOfAccountsPage() {
           {isChartLocked && <Button variant="outline" size="sm" onClick={() => { setChartLock(false); toast({ title: 'Chart Unlocked', description: 'Account head editing is enabled again.' }); }} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider">
             <Unlock className="h-4 w-4 mr-2" /> Unlock Chart
           </Button>}
-          <Button variant="destructive" size="sm" onClick={handleDeleteAllAccounts} disabled={isChartLocked || accounts.length === 0} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider">
-            <Trash2 className="h-4 w-4 mr-2" /> Delete All
-          </Button>
           <Link href="/dashboard/accounts/tally-integration">
             <Button
               variant="outline"
@@ -715,17 +660,6 @@ export default function ChartOfAccountsPage() {
                               title="Edit Account Head"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
-                            </Button>
-
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50"
-                              disabled={isChartLocked}
-                              onClick={() => handleDelete(account.id, account.name)}
-                              title="Delete Account Head"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
                         </TableCell>

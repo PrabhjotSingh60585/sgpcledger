@@ -46,7 +46,8 @@ import {
     RefreshCw,
     ExternalLink,
     Clock,
-    FileUp
+    FileUp,
+    SlidersHorizontal
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -109,6 +110,21 @@ export function ReportsHub() {
     const [yearFilter, setYearFilter] = React.useState<string>('all');
     const [modeFilter, setModeFilter] = React.useState<string>('all');
     const [statusFilter, setStatusFilter] = React.useState<string>('all');
+    const [feeHeadFilter, setFeeHeadFilter] = React.useState<string>('all');
+    const [minAmount, setMinAmount] = React.useState<string>('');
+    const [maxAmount, setMaxAmount] = React.useState<string>('');
+    const [pdfSettings, setPdfSettings] = React.useState<{
+        paperSize: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal';
+        orientation: 'auto' | 'portrait' | 'landscape';
+        fontSize: number; marginLeft: number; marginRight: number;
+        showHeader: boolean; showFooter: boolean; zebraStriping: boolean; headerBgColor: string;
+    }>(() => {
+        const defaults = { paperSize: 'A4', orientation: 'auto', fontSize: 8, marginLeft: 40, marginRight: 40, showHeader: true, showFooter: true, zebraStriping: true, headerBgColor: '#0f172a' };
+        if (typeof window === 'undefined') return defaults;
+        try { return { ...defaults, ...JSON.parse(localStorage.getItem('fee-report-pdf-settings') || '{}') }; } catch { return defaults; }
+    });
+    const [pdfSettingsOpen, setPdfSettingsOpen] = React.useState(false);
+    React.useEffect(() => { localStorage.setItem('fee-report-pdf-settings', JSON.stringify(pdfSettings)); }, [pdfSettings]);
 
     // Pagination
     const [currentPage, setCurrentPage] = React.useState<number>(1);
@@ -246,12 +262,21 @@ export function ReportsHub() {
             rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase() === q));
         }
 
+        if (feeHeadFilter !== 'all') {
+            const headColumn = baseReportData.headers.findIndex((header) => /fee.?head|particular|component|category/i.test(header));
+            if (headColumn >= 0) rows = rows.filter((row) => String(row[headColumn] || '').toLowerCase() === feeHeadFilter.toLowerCase());
+        }
+        const amountColumn = baseReportData.headers.findIndex((header) => /amount|collected|paid|demand|due|balance/i.test(header));
+        if (amountColumn >= 0 && (minAmount || maxAmount)) rows = rows.filter((row) => {
+            const amount = Number(String(row[amountColumn] ?? '').replace(/[^0-9.-]/g, ''));
+            return Number.isFinite(amount) && (!minAmount || amount >= Number(minAmount)) && (!maxAmount || amount <= Number(maxAmount));
+        });
         return rows;
-    }, [baseReportData.rows, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, parseRowDate]);
+    }, [baseReportData.rows, baseReportData.headers, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount, parseRowDate]);
 
     // Dynamic Live KPI Stats based on active filtered rows
     const effectiveStats = React.useMemo(() => {
-        const hasActiveFilters = searchQuery || classFilter !== 'all' || sectionFilter !== 'all' || startDate || endDate || monthFilter !== 'all' || yearFilter !== 'all' || modeFilter !== 'all' || statusFilter !== 'all';
+        const hasActiveFilters = searchQuery || classFilter !== 'all' || sectionFilter !== 'all' || startDate || endDate || monthFilter !== 'all' || yearFilter !== 'all' || modeFilter !== 'all' || statusFilter !== 'all' || feeHeadFilter !== 'all' || minAmount || maxAmount;
         if (!hasActiveFilters) {
             return baseReportData.stats;
         }
@@ -285,7 +310,7 @@ export function ReportsHub() {
             totalOutstanding,
             recoveryRate,
         };
-    }, [filteredRows, baseReportData.stats, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter]);
+    }, [filteredRows, baseReportData.stats, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount]);
 
     // Active Filters Count for UI Badge
     const activeFiltersCount = React.useMemo(() => {
@@ -299,8 +324,11 @@ export function ReportsHub() {
         if (yearFilter !== 'all') count++;
         if (modeFilter !== 'all') count++;
         if (statusFilter !== 'all') count++;
+        if (feeHeadFilter !== 'all') count++;
+        if (minAmount) count++;
+        if (maxAmount) count++;
         return count;
-    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter]);
+    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount]);
 
     // Quick Date Presets Helper
     const applyDatePreset = (preset: 'today' | 'this_month' | 'this_year' | 'clear') => {
@@ -342,7 +370,7 @@ export function ReportsHub() {
     // Reset pagination on filter change
     React.useEffect(() => {
         setCurrentPage(1);
-    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, selectedReportId, dataSource]);
+    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount, selectedReportId, dataSource]);
 
     // File Upload Handler
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -377,7 +405,7 @@ export function ReportsHub() {
             rows: filteredRows,
             stats: effectiveStats,
         };
-        await exportReportToPdf(activeData, branchName, selectedSession, undefined, currentBranchId || currentUserProfile?.branchId || 'global');
+        await exportReportToPdf(activeData, branchName, selectedSession, undefined, currentBranchId || currentUserProfile?.branchId || 'global', pdfSettings);
     };
 
     const handleQuickPdfDownload = async (reportId: FeeReportCategory) => {
@@ -402,7 +430,8 @@ export function ReportsHub() {
                 branchName,
                 reportSession,
                 undefined,
-                currentBranchId || currentUserProfile?.branchId || 'global'
+                currentBranchId || currentUserProfile?.branchId || 'global',
+                pdfSettings
             );
         } catch (error) {
             console.error('Fee report PDF download failed:', error);
@@ -429,6 +458,12 @@ export function ReportsHub() {
     }, [classFees, baseReportData.rows]);
 
     // Available unique sections from current dataset and students
+    const availableFeeHeads = React.useMemo(() => {
+        const index = baseReportData.headers.findIndex((header) => /fee.?head|particular|component|category/i.test(header));
+        if (index < 0) return [] as string[];
+        return Array.from(new Set(baseReportData.rows.map((row) => String(row[index] || '').trim()).filter(Boolean))).sort();
+    }, [baseReportData.headers, baseReportData.rows]);
+
     const availableSections = React.useMemo(() => {
         const set = new Set<string>();
         (students || []).forEach(s => {
@@ -577,6 +612,34 @@ export function ReportsHub() {
                             >
                                 <FileText className="h-4 w-4" /> Download PDF (With QR)
                             </Button>
+                            <Dialog open={pdfSettingsOpen} onOpenChange={setPdfSettingsOpen}>
+                                <DialogTrigger asChild><Button variant="outline" className="h-9 gap-2 rounded-xl border-amber-300 text-xs font-bold"><SlidersHorizontal className="h-4 w-4" /> PDF formatting & live preview</Button></DialogTrigger>
+                                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                                    <DialogHeader><DialogTitle>Advanced PDF formatting</DialogTitle><DialogDescription>Shared across fee report tabs and saved on this device. The preview updates with each setting.</DialogDescription></DialogHeader>
+                                    <div className="grid gap-5 md:grid-cols-2">
+                                        <div className="grid content-start gap-3">
+                                            <Label>Paper size</Label><Select value={pdfSettings.paperSize} onValueChange={(value) => setPdfSettings((current) => ({ ...current, paperSize: value as typeof current.paperSize }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{['A4','A3','A5','Letter','Legal'].map((size) => <SelectItem key={size} value={size}>{size}</SelectItem>)}</SelectContent></Select>
+                                            <Label>Orientation</Label><Select value={pdfSettings.orientation} onValueChange={(value) => setPdfSettings((current) => ({ ...current, orientation: value as typeof current.orientation }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="auto">Automatic</SelectItem><SelectItem value="portrait">Portrait</SelectItem><SelectItem value="landscape">Landscape</SelectItem></SelectContent></Select>
+                                            <Label>Table font size: {pdfSettings.fontSize} pt</Label><Input type="range" min="6" max="14" value={pdfSettings.fontSize} onChange={(event) => setPdfSettings((current) => ({ ...current, fontSize: Number(event.target.value) }))} />
+                                            <Label>Margins: {pdfSettings.marginLeft} pt</Label><Input type="range" min="16" max="72" value={pdfSettings.marginLeft} onChange={(event) => setPdfSettings((current) => ({ ...current, marginLeft: Number(event.target.value), marginRight: Number(event.target.value) }))} />
+                                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pdfSettings.showHeader} onChange={(event) => setPdfSettings((current) => ({ ...current, showHeader: event.target.checked }))} /> Include report header</label>
+                                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pdfSettings.showFooter} onChange={(event) => setPdfSettings((current) => ({ ...current, showFooter: event.target.checked }))} /> Include footer and page numbers</label>
+                                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pdfSettings.zebraStriping} onChange={(event) => setPdfSettings((current) => ({ ...current, zebraStriping: event.target.checked }))} /> Alternate row shading</label>
+                                            <Label>Header color</Label><Input type="color" value={pdfSettings.headerBgColor} onChange={(event) => setPdfSettings((current) => ({ ...current, headerBgColor: event.target.value }))} className="h-10 p-1" />
+                                        </div>
+                                        <div className="rounded-xl border bg-slate-100 p-4">
+                                            <p className="mb-2 text-xs font-bold text-slate-500">LIVE PREVIEW · {pdfSettings.paperSize} · {pdfSettings.orientation}</p>
+                                            <div className="mx-auto min-h-64 rounded bg-white p-4 shadow" style={{ maxWidth: pdfSettings.orientation === 'landscape' ? 420 : 290, fontSize: `${pdfSettings.fontSize}px` }}>
+                                                {pdfSettings.showHeader && <div style={{ background: pdfSettings.headerBgColor }} className="mb-3 rounded p-3 text-white"><strong>{branchName || 'Institution Name'}</strong><div>{baseReportData.title}</div><small>Session {selectedSession}</small></div>}
+                                                <strong>Fee report preview</strong>
+                                                <div className="grid grid-cols-4 border-b p-1 font-bold">{baseReportData.headers.slice(0, 4).map((header) => <span key={header} className="truncate">{header}</span>)}</div>
+                                                {baseReportData.rows.slice(0, 3).map((row, index) => <div key={index} className="grid grid-cols-4 border-b p-1" style={{ background: index % 2 === 1 && pdfSettings.zebraStriping ? '#f1f5f9' : 'white' }}>{row.slice(0, 4).map((cell, cellIndex) => <span key={cellIndex} className="truncate">{String(cell)}</span>)}</div>)}
+                                                {pdfSettings.showFooter && <div className="mt-4 border-t pt-2 text-right text-slate-500">Page 1 · Generated report</div>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </DialogContent>
+                            </Dialog>
 
                             <div className="flex gap-2">
                                 <Button 
@@ -842,6 +905,10 @@ export function ReportsHub() {
                                 </SelectContent>
                             </Select>
 
+                            {availableFeeHeads.length > 0 && <Select value={feeHeadFilter} onValueChange={setFeeHeadFilter}><SelectTrigger className="w-36 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200"><SelectValue placeholder="All Fee Heads" /></SelectTrigger><SelectContent><SelectItem value="all">All Fee Heads</SelectItem>{availableFeeHeads.map((head) => <SelectItem key={head} value={head}>{head}</SelectItem>)}</SelectContent></Select>}
+                            <Input aria-label="Minimum amount" type="number" min="0" value={minAmount} onChange={(event) => setMinAmount(event.target.value)} placeholder="Min ?" className="h-9 w-24 rounded-xl text-xs bg-white dark:bg-slate-800" />
+                            <Input aria-label="Maximum amount" type="number" min="0" value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)} placeholder="Max ?" className="h-9 w-24 rounded-xl text-xs bg-white dark:bg-slate-800" />
+
                             {/* Reset Filters Button */}
                             {activeFiltersCount > 0 && (
                                 <Button
@@ -857,6 +924,9 @@ export function ReportsHub() {
                                         setYearFilter('all');
                                         setModeFilter('all');
                                         setStatusFilter('all');
+                                        setFeeHeadFilter('all');
+                                        setMinAmount('');
+                                        setMaxAmount('');
                                     }}
                                     className="h-9 px-3 rounded-xl border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-bold text-xs gap-1.5"
                                     title="Reset all filters"
@@ -1125,25 +1195,6 @@ export function ReportsHub() {
                     })}
                 </div>
             </section>
-
-            {/* Institutional Sign-off Block for Print & Verification */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 text-center">
-                <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50">
-                    <div className="h-10 border-b border-slate-300 dark:border-slate-700 mx-8 mb-2" />
-                    <p className="text-xs font-black text-slate-900">Bursar / Fee Counter Cashier</p>
-                    <p className="text-[10px] text-slate-500">Prepared & Reconciled</p>
-                </div>
-                <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50">
-                    <div className="h-10 border-b border-slate-300 dark:border-slate-700 mx-8 mb-2" />
-                    <p className="text-xs font-black text-slate-900">Office Superintendent</p>
-                    <p className="text-[10px] text-slate-500">Audit & Arrears Verified</p>
-                </div>
-                <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50">
-                    <div className="h-10 border-b border-slate-300 dark:border-slate-700 mx-8 mb-2" />
-                    <p className="text-xs font-black text-slate-900">Principal / Director</p>
-                    <p className="text-[10px] text-slate-500">Executive Seal & Approval</p>
-                </div>
-            </div>
 
         </div>
     );

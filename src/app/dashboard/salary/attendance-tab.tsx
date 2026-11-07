@@ -3558,8 +3558,9 @@ export default function AttendanceManagementTab() {
   const { currentBranchId, currentUser } = useData();
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
   const today = new Date();
-  const [month, setMonth] = React.useState(today.getMonth() + 1);
-  const [year, setYear] = React.useState(today.getFullYear());
+  const previousMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const [month, setMonth] = React.useState(previousMonth.getMonth() + 1);
+  const [year, setYear] = React.useState(previousMonth.getFullYear());
   const [periodInitialized, setPeriodInitialized] = React.useState(false);
 
   const handleAttendancePeriodChange = React.useCallback((nextMonth: number, nextYear: number) => {
@@ -3624,17 +3625,17 @@ export default function AttendanceManagementTab() {
         </div>
       </header>
 
-      <Tabs defaultValue="devices" className="w-full space-y-5">
+      <Tabs defaultValue="policies" className="w-full space-y-5">
         <TabsList className="grid h-auto w-full grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-3">
+          <TabsTrigger value="policies" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm">
+            <SettingsIcon className="h-5 w-5 text-cyan-700" /><span className="text-left"><span className="block">Policies & Scheduling</span><span className="block text-xs font-medium text-slate-500">Holidays, rules, and shifts</span></span>
+          </TabsTrigger>
           <TabsTrigger value="devices" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
             <Cpu className="h-5 w-5 text-emerald-700" /><span className="text-left"><span className="block">Devices & Imports</span><span className="block text-xs font-medium text-slate-500">Connect and load attendance</span></span>
           </TabsTrigger>
           <TabsTrigger value="attendance-workspace" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-indigo-800 data-[state=active]:shadow-sm">
             <LayoutGrid className="h-5 w-5 text-indigo-700" /><span className="text-left"><span className="block">Review & Reports</span><span className="block text-xs font-medium text-slate-500">Matrix, exceptions, and logs</span></span>
             {unmappedBadgeCount > 0 && <span className="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-xs font-black text-white">{unmappedBadgeCount}</span>}
-          </TabsTrigger>
-          <TabsTrigger value="policies" className="min-h-12 justify-start gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 data-[state=active]:bg-white data-[state=active]:text-cyan-800 data-[state=active]:shadow-sm">
-            <SettingsIcon className="h-5 w-5 text-cyan-700" /><span className="text-left"><span className="block">Policies & Scheduling</span><span className="block text-xs font-medium text-slate-500">Holidays, rules, and shifts</span></span>
           </TabsTrigger>
         </TabsList>
 

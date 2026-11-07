@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { useAuth, useFirestore } from '@/firebase/provider';
-import { doc, setDoc, collection, query, where, getDocs, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,12 +18,13 @@ import {
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
   AlertTriangle, AlertCircle, User, Calendar, Hash, CreditCard, Sparkles,
-  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, Trash2, History, ArrowRight
+  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, History, ArrowRight
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
 import type { PosDevice } from '@/lib/pos-types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
 import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
+import { PhonePeGatewaySetup } from './phonepe-gateway-setup';
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
@@ -63,6 +64,7 @@ export function OnlinePaymentPortal({
   const [razorpayKeySecret, setRazorpayKeySecret] = useState('');
   const [razorpayEnabled, setRazorpayEnabled] = useState(true);
   const [isTestMode, setIsTestMode] = useState(true);
+  const [phonePeConfigured, setPhonePeConfigured] = useState(false);
   const [isSavingRazorpay, setIsSavingRazorpay] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
 
@@ -87,7 +89,7 @@ export function OnlinePaymentPortal({
   const [copied, setCopied] = useState<string | null>(null);
 
   // Filter states
-  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi'>('all');
+  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi' | 'phonepe'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -162,12 +164,23 @@ export function OnlinePaymentPortal({
     }
   }, [branchId]);
 
+  const loadPhonePeConfig = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/phonepe/config?branchId=${encodeURIComponent(branchId || '')}`, { cache: 'no-store' });
+      if (response.ok) {
+        const data = await response.json();
+        setPhonePeConfigured(data.enabled === true);
+      }
+    } catch (_) {}
+  }, [branchId]);
+
 
   useEffect(() => {
     loadBranchGatewayConfig();
     loadRazorpayConfig();
     loadCoupiConfig();
-  }, [loadBranchGatewayConfig, loadRazorpayConfig, loadCoupiConfig]);
+    loadPhonePeConfig();
+  }, [loadBranchGatewayConfig, loadRazorpayConfig, loadCoupiConfig, loadPhonePeConfig]);
 
   const loadPayments = useCallback(async () => {
     if (!db || !branchId) return;
@@ -443,15 +456,11 @@ export function OnlinePaymentPortal({
         }
       } else if (status === 'rejected') {
         if (payment.receiptId) {
-          try {
-            await deleteDoc(doc(db, 'student_receipts', payment.receiptId));
-          } catch {
-            await updateDoc(doc(db, 'student_receipts', payment.receiptId), {
-              onlinePaymentStatus: 'rejected',
-              amount: 0,
-              items: [],
-            });
-          }
+          await updateDoc(doc(db, 'student_receipts', payment.receiptId), {
+            onlinePaymentStatus: 'rejected',
+            rejectionRecordedAt: now,
+            rejectionRecordedBy: verifier,
+          });
         }
       }
 
@@ -480,74 +489,6 @@ export function OnlinePaymentPortal({
       await updatePaymentStatus(payment.id, status, payment);
     }
     toast({ title: status === 'verified' ? 'Bulk verification complete' : 'Bulk rejection complete', description: `${pending.length} pending payment(s) processed. Review any individual failure messages.` });
-  };
-
-  // Delete all payment history in the payment option as requested by the administrator
-  const deleteAllPaymentHistory = async () => {
-    if (!payments.length) {
-      toast({ title: 'No payment history', description: 'There are no payment records to delete.' });
-      return;
-    }
-    const confirmed = window.confirm(
-      `⚠️ PERMANENT ACTION: Delete all ${payments.length} payment history record(s) in the Payment Option?\n\nThis will completely purge all online payment attempts and transactions from the portal.`
-    );
-    if (!confirmed) return;
-
-    try {
-      setIsLoadingPayments(true);
-
-      // 1. Try server API batch delete first
-      try {
-        const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
-        if (token && token !== 'offline-token') {
-          const res = await fetch('/api/coupi/accounts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ action: 'deleteAllPaymentHistory', branchId }),
-          });
-          const data = await res.json();
-          if (data.success) {
-            console.log('[Server batch delete success]:', data);
-          }
-        }
-      } catch (apiErr) {
-        console.warn('Server batch delete notice, falling back to client-side:', apiErr);
-      }
-
-      // 2. Client-side Firestore delete fallback
-      if (db) {
-        for (const payment of payments) {
-          try {
-            await deleteDoc(doc(db, 'online_fee_payments', payment.id));
-          } catch {}
-        }
-      }
-
-      setPayments([]);
-      toast({
-        title: '🗑️ All Payment History Deleted',
-        description: 'All online payment transactions were successfully cleared from the payment option.',
-      });
-      await loadPayments();
-    } catch (err: any) {
-      console.error('Delete all payment history error:', err);
-      toast({ variant: 'destructive', title: 'Delete Error', description: err?.message || 'Could not delete all history.' });
-    } finally {
-      setIsLoadingPayments(false);
-    }
-  };
-
-  const deleteTransaction = async (payment: OnlineFeePayment) => {
-    if (!db) return;
-    if (!window.confirm(`Delete payment transaction for ${payment.studentName} — ${INR(payment.amount)} (${payment.status.toUpperCase()})? This cannot be undone.`)) return;
-    try {
-      await deleteDoc(doc(db, 'online_fee_payments', payment.id));
-      await loadPayments();
-      toast({ title: 'Transaction deleted', description: 'The payment transaction was removed.' });
-    } catch (error) {
-      console.error('Delete payment transaction failed:', error);
-      toast({ variant: 'destructive', title: 'Delete failed', description: 'The payment transaction could not be deleted.' });
-    }
   };
 
   const copyLink = (text: string, id: string) => {
@@ -597,6 +538,7 @@ export function OnlinePaymentPortal({
     return payments.filter(p => {
       if (selectedGateway === 'razorpay' && p.gateway !== 'razorpay') return false;
       if (selectedGateway === 'coupi' && p.gateway !== 'coupi') return false;
+      if (selectedGateway === 'phonepe' && p.gateway !== 'phonepe') return false;
       if (selectedStatus !== 'all' && p.status !== selectedStatus) return false;
       if (selectedClass !== 'all' && (p.className || '').trim() !== selectedClass) return false;
       const paymentDate = new Date(p.createdAt);
@@ -610,8 +552,9 @@ export function OnlinePaymentPortal({
     const totalCollected = payments.filter(p => p.status === 'verified').reduce((sum, p) => sum + p.amount, 0);
     const razorpayTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'razorpay').reduce((sum, p) => sum + p.amount, 0);
     const coupiTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'coupi').reduce((sum, p) => sum + p.amount, 0);
+    const phonepeTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'phonepe').reduce((sum, p) => sum + p.amount, 0);
     const pendingCount = payments.filter(p => p.status === 'pending').length;
-    return { totalCollected, razorpayTotal, coupiTotal, pendingCount };
+    return { totalCollected, razorpayTotal, coupiTotal, phonepeTotal, pendingCount };
   }, [payments]);
 
   return (
@@ -651,12 +594,19 @@ export function OnlinePaymentPortal({
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
         <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
           <CardContent className="p-5">
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Online Collected</p>
             <p className="text-2xl font-black text-slate-900 tracking-tight mt-1">{INR(stats.totalCollected)}</p>
             <p className="text-[10px] text-emerald-600 font-bold mt-1">Verified online receipts</p>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border-violet-200 bg-white shadow-sm">
+          <CardContent className="p-5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5"><Sparkles className="h-3 w-3 text-violet-600" />PhonePe Volume</p>
+            <p className="text-2xl font-black text-violet-700 tracking-tight mt-1">{INR(stats.phonepeTotal)}</p>
+            <p className="text-[10px] text-slate-500 font-medium mt-1">Provider verified fee receipts</p>
           </CardContent>
         </Card>
         <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
@@ -686,6 +636,9 @@ export function OnlinePaymentPortal({
               </Badge>
               <Badge className={razorpayKeyId ? "bg-orange-100 text-orange-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
                 Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Disabled)'}
+              </Badge>
+              <Badge className={phonePeConfigured ? "bg-violet-100 text-violet-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
+                PhonePe {phonePeConfigured ? '(Connected)' : '(Disabled)'}
               </Badge>
             </div>
           </CardContent>
@@ -730,12 +683,13 @@ export function OnlinePaymentPortal({
             </CardHeader>
             <CardContent className="p-5">
               <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
-                <TabsList className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
+                <TabsList className="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
                   <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
                     Branch Account
                   </TabsTrigger>
                   <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
+                  <TabsTrigger value="phonepe" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-violet-700">PhonePe</TabsTrigger>
                   <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">POS Setup</TabsTrigger>
                 </TabsList>
 
@@ -1097,6 +1051,10 @@ export function OnlinePaymentPortal({
                   >
                     {isSavingRazorpay ? 'Saving...' : '💾 Save Razorpay Keys'}
                   </Button>
+                </TabsContent>
+
+                <TabsContent value="phonepe" className="space-y-4 m-0 focus-visible:ring-0">
+                  <PhonePeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
                 </TabsContent>
 
                 <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
@@ -1276,15 +1234,12 @@ export function OnlinePaymentPortal({
                 <Button size="sm" variant="outline" disabled={isLoadingPayments || !filteredPayments.some(payment => payment.status === 'pending')} onClick={() => bulkUpdatePending('rejected')} className="h-8 rounded-lg border-red-200 text-red-600 hover:bg-red-50 text-[10px] font-black uppercase">
                   <XCircle className="h-3 w-3 mr-1" /> Reject All
                 </Button>
-                <Button size="sm" variant="outline" disabled={isLoadingPayments || payments.length === 0} onClick={deleteAllPaymentHistory} className="h-8 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-50 text-[10px] font-black uppercase" title="Delete all payment history records in payment option">
-                  <Trash2 className="h-3 w-3 mr-1" /> Delete All History ({payments.length})
-                </Button>
               </div>
 
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-                  {(['all', 'coupi', 'razorpay'] as const).map(gw => (
+              {(['all', 'coupi', 'razorpay', 'phonepe'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -1361,6 +1316,8 @@ export function OnlinePaymentPortal({
                             <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" /> COUPI 0%
                             </Badge>
+                          ) : payment.gateway === 'phonepe' ? (
+                            <Badge className="bg-violet-100 text-violet-800 border-violet-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Sparkles className="h-2.5 w-2.5" /> PhonePe</Badge>
                           ) : payment.gateway === 'razorpay' ? (
                             <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <Sparkles className="h-2.5 w-2.5" /> Razorpay
@@ -1377,7 +1334,7 @@ export function OnlinePaymentPortal({
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <code className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                              {payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
+                              {payment.gateway === 'phonepe' ? payment.phonepeTransactionId || payment.utrNumber : payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
                             </code>
                             <button
                               onClick={() => {
@@ -1441,15 +1398,7 @@ export function OnlinePaymentPortal({
                                 <p className="font-bold text-slate-600">{payment.verifiedBy || 'System'}</p>
                                 <p>{payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleDateString('en-IN') : ''}</p>
                               </div>
-                              <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
                             </div>
-                          )}
-                          {payment.status === 'pending' && (
-                            <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
                           )}
                         </TableCell>
                       </TableRow>
@@ -1482,12 +1431,13 @@ export function OnlinePaymentPortal({
             </CardHeader>
             <CardContent className="p-5">
               <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
-                <TabsList className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
+                <TabsList className="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
                   <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
                     Branch Account
                   </TabsTrigger>
                   <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
+                  <TabsTrigger value="phonepe" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-violet-700">PhonePe</TabsTrigger>
                   <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">POS Setup</TabsTrigger>
                 </TabsList>
 
@@ -1851,6 +1801,10 @@ export function OnlinePaymentPortal({
                   </Button>
                 </TabsContent>
 
+                <TabsContent value="phonepe" className="space-y-4 m-0 focus-visible:ring-0">
+                  <PhonePeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
+                </TabsContent>
+
                 <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
                   <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
                     <div className="flex items-start gap-3">
@@ -2002,15 +1956,12 @@ export function OnlinePaymentPortal({
                 <Button size="sm" variant="outline" disabled={isLoadingPayments || !filteredPayments.some(payment => payment.status === 'pending')} onClick={() => bulkUpdatePending('rejected')} className="h-8 rounded-lg border-red-200 text-red-600 hover:bg-red-50 text-[10px] font-black uppercase">
                   <XCircle className="h-3 w-3 mr-1" /> Reject All
                 </Button>
-                <Button size="sm" variant="outline" disabled={isLoadingPayments || payments.length === 0} onClick={deleteAllPaymentHistory} className="h-8 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-50 text-[10px] font-black uppercase" title="Delete all payment history records in payment option">
-                  <Trash2 className="h-3 w-3 mr-1" /> Delete All History ({payments.length})
-                </Button>
               </div>
 
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-                  {(['all', 'coupi', 'razorpay'] as const).map(gw => (
+              {(['all', 'coupi', 'razorpay', 'phonepe'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -2087,6 +2038,8 @@ export function OnlinePaymentPortal({
                             <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" /> COUPI 0%
                             </Badge>
+                          ) : payment.gateway === 'phonepe' ? (
+                            <Badge className="bg-violet-100 text-violet-800 border-violet-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Sparkles className="h-2.5 w-2.5" /> PhonePe</Badge>
                           ) : payment.gateway === 'razorpay' ? (
                             <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <Sparkles className="h-2.5 w-2.5" /> Razorpay
@@ -2103,7 +2056,7 @@ export function OnlinePaymentPortal({
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <code className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                              {payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
+                              {payment.gateway === 'phonepe' ? payment.phonepeTransactionId || payment.utrNumber : payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
                             </code>
                             <button
                               onClick={() => {
@@ -2167,15 +2120,7 @@ export function OnlinePaymentPortal({
                                 <p className="font-bold text-slate-600">{payment.verifiedBy || 'System'}</p>
                                 <p>{payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleDateString('en-IN') : ''}</p>
                               </div>
-                              <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
                             </div>
-                          )}
-                          {payment.status === 'pending' && (
-                            <Button size="icon" variant="ghost" aria-label="Delete transaction" title="Delete transaction" onClick={() => deleteTransaction(payment)} className="h-7 w-7 text-red-600 hover:bg-red-50">
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
                           )}
                         </TableCell>
                       </TableRow>

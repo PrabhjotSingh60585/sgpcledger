@@ -145,15 +145,22 @@ export function UnifiedBiometricSetupHub({
   // Dates for universal & individual pulls
   const today = new Date();
   const [startDate, setStartDate] = useState<string>(
-    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
+    `${attendanceYear}-${String(attendanceMonth).padStart(2, '0')}-01`
   );
   const [endDate, setEndDate] = useState<string>(
-    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${new Date(
-      today.getFullYear(),
-      today.getMonth() + 1,
+    `${attendanceYear}-${String(attendanceMonth).padStart(2, '0')}-${new Date(
+      attendanceYear,
+      attendanceMonth,
       0
     ).getDate().toString().padStart(2, '0')}`
   );
+
+  useEffect(() => {
+    const monthStart = `${attendanceYear}-${String(attendanceMonth).padStart(2, '0')}-01`;
+    const monthEnd = new Date(attendanceYear, attendanceMonth, 0).getDate();
+    setStartDate(monthStart);
+    setEndDate(`${attendanceYear}-${String(attendanceMonth).padStart(2, '0')}-${String(monthEnd).padStart(2, '0')}`);
+  }, [attendanceMonth, attendanceYear]);
 
   // Overall Live Pull State
   const [isPulling, setIsPulling] = useState<boolean>(false);
@@ -1111,20 +1118,36 @@ if __name__ == "__main__":
 
           {/* Quick Date Range & Universal Pull */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white/90 p-3 rounded-2xl border border-emerald-200 shadow-sm">
-            <div className="flex items-center gap-2 text-xs">
+            <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              Attendance period
+              <input
+                type="month"
+                value={`${attendanceYear}-${String(attendanceMonth).padStart(2, '0')}`}
+                onChange={(event) => {
+                  const [nextYear, nextMonth] = event.target.value.split('-').map(Number);
+                  if (nextYear && nextMonth >= 1 && nextMonth <= 12) {
+                    onAttendancePeriodChange(nextMonth, nextYear);
+                  }
+                }}
+                className="h-9 rounded-lg border border-emerald-200 bg-white px-2 text-sm font-semibold normal-case text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </label>
+            <div className="flex items-center gap-2 text-sm">
               <Calendar className="h-4 w-4 text-slate-400 shrink-0" />
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="bg-white text-slate-900 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-emerald-500"
+                aria-label="Pull start date"
+                className="bg-white text-slate-900 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:outline-hidden focus:border-emerald-500"
               />
-              <span className="text-slate-500 text-xs font-bold">to</span>
+              <span className="text-slate-500 text-sm font-bold">to</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="bg-slate-900 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-cyan-400"
+                aria-label="Pull end date"
+                className="bg-slate-900 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:outline-hidden focus:border-cyan-400"
               />
             </div>
             <Button

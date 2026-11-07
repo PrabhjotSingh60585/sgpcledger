@@ -15,18 +15,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import { Trash2, KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert, Link2, Search, UserX, UserCheck, Lock } from 'lucide-react';
+import { KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert, Link2, Search, UserX, UserCheck, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
@@ -259,7 +248,6 @@ function StaffDossierLinkDialog({
 }
 
 export const userManagementColumns = (
-  onDelete: (memberId: string, email?: string) => void,
   onToggle2FA?: (memberId: string, enabled: boolean) => void,
   employees: Employee[] = [],
   branches: Branch[] = [],
@@ -518,35 +506,7 @@ export const userManagementColumns = (
             </Button>
           )}
           <EditUserPasswordDialog member={member} />
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="destructive"
-                size="icon"
-                className="h-8 w-8 rounded-xl shadow-md active:scale-95 transition-all"
-                title="Archive Account"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-xl font-black">Archive Staff User?</AlertDialogTitle>
-                <AlertDialogDescription className="font-medium text-sm">
-                  This will permanently remove access for <b>{member.name}</b>. All assigned duties and audit history will remain in the logs.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => onDelete(member.id, member.email)}
-                  className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg"
-                >
-                  Confirm Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+
         </div>
       );
     },

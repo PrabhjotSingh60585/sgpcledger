@@ -80,6 +80,11 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [razorpayKeyId, setRazorpayKeyId] = useState<string>('');
   const [razorpayEnabled, setRazorpayEnabled] = useState<boolean>(true);
   const [isRazorpayProcessing, setIsRazorpayProcessing] = useState(false);
+  const [phonePeEnabled, setPhonePeEnabled] = useState(false);
+  const [isPhonePeProcessing, setIsPhonePeProcessing] = useState(false);
+  const [phonePeReturnMessage, setPhonePeReturnMessage] = useState('');
+  const checkedPhonePeOrder = React.useRef('');
+  const phonePeOrderId = searchParams?.get('phonepe_order_id') || '';
 
   // Gateway tabs selection state
   const [activePaymentTab, setActivePaymentTab] = useState<string>('razorpay');
@@ -195,6 +200,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           }
         } catch (_) {}
 
+        try {
+          const phonePeRes = await fetch(`/api/phonepe/config?branchId=${encodeURIComponent(st.branchId || '')}`, { cache: 'no-store' });
+          if (phonePeRes.ok) {
+            const phonePeData = await phonePeRes.json();
+            setPhonePeEnabled(phonePeData.enabled === true);
+          }
+        } catch (_) {}
+
         // 3. Load Razorpay gateway status from API
         try {
           const rzpRes = await fetch(`/api/razorpay/config?branchId=${st.branchId}`);
@@ -210,7 +223,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         // COUPI/Sovereign UPI is not a separate payment method.
         // UPI QR and intent payments are provided by the official SGPC Gateway.
         setCoupiEnabled(false);
-        setActivePaymentTab('razorpay');
+        setActivePaymentTab(phonePeOrderId || gatewayParam === 'phonepe' ? 'phonepe' : 'razorpay');
 
         // 5. Load SGPC Gateway configuration for branch
         try {
@@ -262,6 +275,36 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     };
     load();
   }, [studentId]);
+
+  const verifyPhonePeReturn = async (orderId: string) => {
+    if (!orderId || checkedPhonePeOrder.current === orderId) return;
+    checkedPhonePeOrder.current = orderId;
+    setIsPhonePeProcessing(true);
+    setPhonePeReturnMessage('Checking payment status with PhonePe…');
+    try {
+      const response = await fetch('/api/phonepe/verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId }),
+      });
+      const result = await response.json();
+      if (result.success && result.state === 'COMPLETED') {
+        setReceiptInfo({ receiptNo: result.receiptNo, amount: result.amount, method: 'PhonePe Online Gateway', transactionId: result.transactionId, date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), isInstantVerified: true });
+        setPhonePeReturnMessage('Payment verified. Your fee receipt is ready.');
+        setSubmitted(true);
+      } else if (result.pending) {
+        checkedPhonePeOrder.current = '';
+        setPhonePeReturnMessage('PhonePe has not confirmed this payment yet. Use Check payment status again in a moment.');
+      } else {
+        throw new Error(result.error || 'PhonePe could not verify this payment.');
+      }
+    } catch (error) {
+      checkedPhonePeOrder.current = '';
+      setPhonePeReturnMessage(error instanceof Error ? error.message : 'Could not verify PhonePe payment.');
+    } finally { setIsPhonePeProcessing(false); }
+  };
+
+  useEffect(() => {
+    if (phonePeOrderId) void verifyPhonePeReturn(phonePeOrderId);
+  }, [phonePeOrderId]);
 
   // Optional automatic confirmation: listen only to the server-updated payment
   // session. A screenshot or typed UTR never marks a payment as paid.
@@ -599,6 +642,29 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert(err?.message || 'Could not launch Razorpay. Please try UPI scan instead.');
     } finally {
       setIsRazorpayProcessing(false);
+    }
+  };
+
+  const handlePhonePePayment = async () => {
+    const numAmount = Number(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0 || !student || !validateSelectedPaymentAmount(numAmount)) {
+      alert('Please enter a valid fee amount.');
+      return;
+    }
+    setIsPhonePeProcessing(true);
+    try {
+      const response = await fetch('/api/phonepe/order', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId: student.id, branchId: student.branchId, amount: numAmount, period, payerName, payerPhone }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.redirectUrl) throw new Error(result.error || 'Could not start PhonePe checkout.');
+      const checkout = new URL(result.redirectUrl);
+      if (checkout.protocol !== 'https:') throw new Error('PhonePe returned an insecure checkout address.');
+      window.location.assign(checkout.toString());
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'PhonePe checkout could not be started.');
+      setIsPhonePeProcessing(false);
     }
   };
 
@@ -1158,7 +1224,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${sgpcConfigured ? 'grid-cols-3' : 'grid-cols-1'} h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
+            <TabsList className={`grid ${sgpcConfigured ? (phonePeEnabled ? 'grid-cols-4' : 'grid-cols-3') : (phonePeEnabled ? 'grid-cols-3' : 'grid-cols-2')} h-auto min-h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
               {sgpcConfigured && sgpcConfig && (
                 <TabsTrigger 
                   value="sgpc" 
@@ -1176,6 +1242,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 <CreditCard className="h-4 w-4 shrink-0" />
                 <span className="truncate">Cards &amp; NetBanking</span>
               </TabsTrigger>
+              {phonePeEnabled && <TabsTrigger value="phonepe" className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-violet-700 data-[state=active]:text-white text-slate-600 transition-all truncate"><CreditCard className="h-4 w-4 shrink-0" /><span className="truncate">PhonePe</span></TabsTrigger>}
             </TabsList>
 
             {/* TAB: SGPC INSTITUTIONAL GATEWAY */}
@@ -1613,6 +1680,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 </p>
               </div>
             </TabsContent>
+            {phonePeEnabled && <TabsContent value="phonepe" className="pt-2 focus-visible:ring-0">
+              <div className="rounded-3xl border border-violet-200 bg-white p-6 shadow-xl">
+                <div className="mb-5 flex items-start gap-3"><div className="rounded-xl bg-violet-100 p-2 text-violet-800"><Shield className="h-5 w-5" /></div><div><h3 className="text-base font-black text-slate-900">PhonePe Secure Checkout</h3><p className="mt-1 text-sm text-slate-600">Pay through PhonePe UPI, cards, and supported payment methods. A verified receipt will appear after PhonePe confirms the payment.</p></div></div>
+                {phonePeOrderId && <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900"><p>{phonePeReturnMessage}</p><Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void verifyPhonePeReturn(phonePeOrderId)} disabled={isPhonePeProcessing}>{isPhonePeProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}Check payment status</Button></div>}
+                <Button onClick={handlePhonePePayment} disabled={isPhonePeProcessing || !amount || Number(amount) <= 0} className="h-14 w-full rounded-2xl bg-violet-700 text-sm font-black uppercase tracking-wider text-white hover:bg-violet-800">{isPhonePeProcessing ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Connecting to PhonePe…</> : <><Sparkles className="mr-2 h-5 w-5" />Pay {amount ? INR(Number(amount)) : 'Now'} with PhonePe</>}</Button>
+                <p className="mt-3 text-center text-xs text-slate-500">Payment status is checked directly against PhonePe before creating a fee receipt.</p>
+              </div>
+            </TabsContent>}
           </Tabs>
         </div>
 

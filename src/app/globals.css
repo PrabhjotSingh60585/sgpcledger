@@ -138,6 +138,15 @@
       font-size: 16px;
     }
   }
+  html[data-app-text-size="small"] { font-size: 15px; }
+  html[data-app-text-size="large"] { font-size: 18px; }
+  html[data-app-text-size="extra-large"] { font-size: 20px; }
+  @media (max-width: 767px) {
+    html[data-app-text-size="small"] { font-size: 14px; }
+    html[data-app-text-size="standard"] { font-size: 15px; }
+    html[data-app-text-size="large"] { font-size: 17px; }
+    html[data-app-text-size="extra-large"] { font-size: 18px; }
+  }
   body {
     @apply bg-background text-foreground selection:bg-primary/10 selection:text-primary min-h-full;
     font-feature-settings: "cv02", "cv03", "cv04", "tnum";

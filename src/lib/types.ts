@@ -205,6 +205,7 @@ export type UserProfile = {
   lastLoginIp?: string;
   sessionRevocationTime?: number;
   selectedFont?: 'font-sans' | 'font-roboto' | 'font-punjabi' | 'font-serif';
+  selectedFontSize?: 'small' | 'standard' | 'large' | 'extra-large';
   selectedTheme?: 'theme-blue' | 'theme-green' | 'theme-orange' | 'theme-purple' | 'theme-red' | 'theme-slate' | 'theme-rose' | 'theme-amber' | 'theme-emerald' | 'theme-indigo' | 'theme-cyan' | 'theme-zinc';
   salaryPdfSettings?: PdfSettings;
   employeeTableColumns?: Record<string, boolean>;
@@ -277,6 +278,8 @@ export type PdfSettings = {
   salaryBoxScale?: number;
   lineWidth?: number;
   showBalanceLeaves?: boolean;
+  pageSize?: 'a4' | 'legal' | 'a3';
+  orientation?: 'portrait' | 'landscape';
 };
 
 export type Party = {
@@ -830,6 +833,7 @@ export type Salary = {
   od?: number;
   hd?: number;
   breakDays?: number;
+  attendanceSavedAt?: string;
   payableDays: number;
   baseAmount: number;
   basicSalary: number;
@@ -2009,10 +2013,12 @@ export type OnlineFeePayment = {
   paymentDate: string;
   screenshotUrl?: string;
   status: 'pending' | 'verified' | 'rejected' | 'failed' | 'expired' | 'cancelled';
-  gateway?: 'razorpay' | 'upi' | 'coupi' | 'sgpc';
+  gateway?: 'razorpay' | 'upi' | 'coupi' | 'sgpc' | 'phonepe';
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   razorpaySignature?: string;
+  phonepeMerchantOrderId?: string;
+  phonepeTransactionId?: string;
   coupiPaymentId?: string;
   coupiOrderId?: string;
   checkoutUrl?: string;

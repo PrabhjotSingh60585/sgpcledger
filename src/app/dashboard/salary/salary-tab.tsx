@@ -472,147 +472,12 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
             setValue('fleetAudit', []);
         }
 
-        // Auto-query approved leaves for this employee in selected month & year
-        const empLeaves = (leaveRequests || []).filter(r => {
-            if (r.employeeId !== employeeId || r.status !== 'Approved') return false;
-            try {
-                const start = new Date(r.startDate);
-                return start.getMonth() + 1 === selectedMonth && start.getFullYear() === selectedYear;
-            } catch (_) {
-                return false;
-            }
-        });
-
-        let rawCl = 0;
-        let autoMl = 0;
-        let autoLwp = 0;
-        empLeaves.forEach(r => {
-            let days = 1;
-            try {
-                if (r.leaveCount !== undefined && Number(r.leaveCount) > 0) {
-                    days = Number(r.leaveCount);
-                } else if (r.daysCount !== undefined && Number(r.daysCount) > 0) {
-                    days = Number(r.daysCount);
-                } else {
-                    const s = new Date(r.startDate);
-                    const e = new Date(r.endDate);
-                    days = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1);
-                }
-            } catch (_) {}
-            if (r.type === 'CL') rawCl += days;
-            else if (r.type === 'ML') autoMl += days;
-            else if (r.type === 'LWP') autoLwp += days;
-        });
-
-        // --- CL Balance & Monthly Cap Logic ---
-        // Monthly CL limit per employee (default 3 per SGPC policy)
-        const monthlyClLimit = Number(employee.allowedLeavesPerMonth ?? 3);
-        // Annual CL balance: total allowed - CL already taken in prior months this year
-        const annualAllowedCl = (Number(employee.allowedCL) || 12) + (Number(employee.carriedForwardLeaves) || 0);
-        const clTakenBeforeThisMonth = (leaveRequests || []).filter(r => {
-            if (r.employeeId !== employeeId || r.status !== 'Approved' || r.type !== 'CL') return false;
-            try {
-                const start = new Date(r.startDate);
-                return start.getFullYear() === selectedYear && (start.getMonth() + 1) < selectedMonth;
-            } catch (_) { return false; }
-        }).reduce((sum, r) => {
-            let days = 1;
-            try {
-                if (r.leaveCount !== undefined && Number(r.leaveCount) > 0) days = Number(r.leaveCount);
-                else if (r.daysCount !== undefined && Number(r.daysCount) > 0) days = Number(r.daysCount);
-                else { const s = new Date(r.startDate); const e = new Date(r.endDate); days = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1); }
-            } catch (_) {}
-            return sum + days;
-        }, 0);
-        const annualClBalance = Math.max(0, annualAllowedCl - clTakenBeforeThisMonth);
-        // CL this month cannot exceed: monthly limit AND annual balance
-        const autoCl = Math.min(rawCl, monthlyClLimit, annualClBalance);
-        const clOverflow = rawCl - autoCl;
-        if (clOverflow > 0) autoLwp += clOverflow;
-        // -------
-
-        setValue('cl', autoCl);
-        setValue('ml', autoMl);
-        setValue('lwp', autoLwp);
-
         if (structure && structure.isActive !== false) {
             setValue('earnings', (structure.earnings || []).map(e => ({...e, isApplicable: true})));
             setValue('deductions', (structure.deductions || []).map(d => ({...d, isApplicable: true})));
         } else { setValue('earnings', []); setValue('deductions', []); }
     } else { setValue('employeeId', ''); setValue('basicSalary', 0); setValue('earnings', []); setValue('deductions', []); setValue('fleetAudit', []); setShowAdjustment(false); }
-  }, [employees, salaryStructures, setValue, totalDaysInMonth, leaveRequests, selectedMonth, selectedYear]);
-
-  const handleSyncLeavesFromHub = () => {
-    if (!selectedEmployee) return;
-    const empLeaves = (leaveRequests || []).filter(r => {
-        if (r.employeeId !== selectedEmployee.id || r.status !== 'Approved') return false;
-        try {
-            const start = new Date(r.startDate);
-            return start.getMonth() + 1 === selectedMonth && start.getFullYear() === selectedYear;
-        } catch (_) {
-            return false;
-        }
-    });
-
-    let rawCl = 0;
-    let ml = 0;
-    let lwp = 0;
-    empLeaves.forEach(r => {
-        let days = 1;
-        try {
-            if (r.leaveCount !== undefined && Number(r.leaveCount) > 0) {
-                days = Number(r.leaveCount);
-            } else if (r.daysCount !== undefined && Number(r.daysCount) > 0) {
-                days = Number(r.daysCount);
-            } else {
-                const s = new Date(r.startDate);
-                const e = new Date(r.endDate);
-                days = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1);
-            }
-        } catch (_) {}
-        if (r.type === 'CL') rawCl += days;
-        else if (r.type === 'ML') ml += days;
-        else if (r.type === 'LWP') lwp += days;
-    });
-
-    // --- CL Balance & Monthly Cap Logic ---
-    const monthlyClLimit = Number(selectedEmployee.allowedLeavesPerMonth ?? 3);
-    const annualAllowedCl = (Number(selectedEmployee.allowedCL) || 12) + (Number(selectedEmployee.carriedForwardLeaves) || 0);
-    const clTakenBeforeThisMonth = (leaveRequests || []).filter(r => {
-        if (r.employeeId !== selectedEmployee.id || r.status !== 'Approved' || r.type !== 'CL') return false;
-        try {
-            const start = new Date(r.startDate);
-            return start.getFullYear() === selectedYear && (start.getMonth() + 1) < selectedMonth;
-        } catch (_) { return false; }
-    }).reduce((sum, r) => {
-        let days = 1;
-        try {
-            if (r.leaveCount !== undefined && Number(r.leaveCount) > 0) days = Number(r.leaveCount);
-            else if (r.daysCount !== undefined && Number(r.daysCount) > 0) days = Number(r.daysCount);
-            else { const s = new Date(r.startDate); const e = new Date(r.endDate); days = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1); }
-        } catch (_) {}
-        return sum + days;
-    }, 0);
-    const annualClBalance = Math.max(0, annualAllowedCl - clTakenBeforeThisMonth);
-    const cl = Math.min(rawCl, monthlyClLimit, annualClBalance);
-    const clOverflow = rawCl - cl;
-    if (clOverflow > 0) lwp += clOverflow;
-    // -------
-
-    setValue('cl', cl);
-    setValue('ml', ml);
-    setValue('lwp', lwp);
-
-    const balanceAfter = annualClBalance - cl;
-    let toastDesc = `${selectedEmployee.name}: ${cl} CL, ${ml} ML, ${lwp} LWP — ${format(new Date(selectedYear, selectedMonth - 1), 'MMMM yyyy')}.`;
-    if (clOverflow > 0) toastDesc += ` ⚠️ ${clOverflow} excess CL converted to LWP (monthly cap: ${monthlyClLimit}, balance: ${annualClBalance}).`;
-    else toastDesc += ` Annual CL balance remaining: ${balanceAfter} days.`;
-
-    toast({
-        title: "Leave Hub Synced! 📅",
-        description: toastDesc,
-    });
-  };
+  }, [employees, salaryStructures, setValue, totalDaysInMonth]);
 
   const cycleEmployee = (direction: 'prev' | 'next') => {
       if (filteredEmployees.length === 0) return;
@@ -635,7 +500,8 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     const savedAttendance = (salaries || []).find(record =>
       record.employeeId === selectedEmployee.id &&
       record.month === selectedMonth &&
-      record.year === selectedYear
+      record.year === selectedYear &&
+      Boolean(record.attendanceSavedAt)
     );
     if (!savedAttendance) {
       toast({ variant: 'destructive', title: 'No Saved Attendance', description: 'Save this employee from the Attendance Matrix or Interactive Spreadsheet first.' });
@@ -711,7 +577,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   
   React.useEffect(() => {
     setExistingSalaryInfo(null);
-    if (selectedEmployeeId && selectedMonth && selectedYear && salaries.length > 0) {
+    if (selectedEmployeeId && selectedMonth && selectedYear) {
       const existingSalary = salaries.find(s => 
         s.employeeId === selectedEmployeeId && 
         s.month === selectedMonth && 
@@ -719,10 +585,10 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       );
       if (existingSalary) {
           setExistingSalaryInfo({ id: existingSalary.id, status: existingSalary.status });
-          setValue('cl', existingSalary.cl || 0);
-          setValue('ml', existingSalary.ml || 0);
-          setValue('lwp', existingSalary.lwp || 0);
-          setValue('breakDays', existingSalary.breakDays || 0);
+          setValue('cl', existingSalary.attendanceSavedAt ? existingSalary.cl || 0 : 0);
+          setValue('ml', existingSalary.attendanceSavedAt ? existingSalary.ml || 0 : 0);
+          setValue('lwp', existingSalary.attendanceSavedAt ? existingSalary.lwp || 0 : 0);
+          setValue('breakDays', existingSalary.attendanceSavedAt ? existingSalary.breakDays || 0 : 0);
       } else {
         setValue('cl', 0);
         setValue('ml', 0);
@@ -739,11 +605,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const attendanceEmployeeId = searchParams?.get('attendanceEmployeeId') || '';
   const attendanceMonth = Number(searchParams?.get('month') || 0);
   const attendanceYear = Number(searchParams?.get('year') || 0);
-  const attendanceTotalDays = Number(searchParams?.get('totalDays') || 0);
-  const attendanceCl = Number(searchParams?.get('cl') || 0);
-  const attendanceMl = Number(searchParams?.get('ml') || 0);
-  const attendanceLwp = Number(searchParams?.get('lwp') || 0);
-  const attendanceBreakDays = Number(searchParams?.get('breakDays') || 0);
 
   React.useEffect(() => {
     if (!attendanceEmployeeId || !employees?.some(employee => employee.id === attendanceEmployeeId)) return;
@@ -756,12 +617,18 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       return;
     }
 
-    setValue('totalDays', attendanceTotalDays || new Date(attendanceYear, attendanceMonth, 0).getDate());
-    setValue('cl', attendanceCl);
-    setValue('ml', attendanceMl);
-    setValue('lwp', attendanceLwp);
-    setValue('breakDays', attendanceBreakDays);
-  }, [attendanceEmployeeId, attendanceMonth, attendanceYear, attendanceTotalDays, attendanceCl, attendanceMl, attendanceLwp, attendanceBreakDays, employees, selectedEmployeeId, selectedMonth, selectedYear, setValue]);
+    const savedAttendance = salaries.find(record => record.employeeId === attendanceEmployeeId && record.month === attendanceMonth && record.year === attendanceYear && record.attendanceSavedAt);
+    if (!savedAttendance) {
+      if (employeesLoading) return;
+      toast({ variant: 'destructive', title: 'Save attendance first', description: 'Save this employee from the Attendance Matrix or Interactive Spreadsheet before sending it to salary.' });
+      return;
+    }
+    setValue('totalDays', Number(savedAttendance.totalDays) || new Date(attendanceYear, attendanceMonth, 0).getDate());
+    setValue('cl', Number(savedAttendance.cl) || 0);
+    setValue('ml', Number(savedAttendance.ml) || 0);
+    setValue('lwp', Number(savedAttendance.lwp) || 0);
+    setValue('breakDays', Number(savedAttendance.breakDays) || 0);
+  }, [attendanceEmployeeId, attendanceMonth, attendanceYear, employees, employeesLoading, salaries, selectedEmployeeId, selectedMonth, selectedYear, setValue, toast]);
 
   async function saveSalary(status: 'draft' | 'approved') {
     if (!user || !selectedEmployee || !firestore || !currentUserProfile) return;
@@ -1008,9 +875,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                         <CardHeader className="bg-primary/5 border-b py-4 md:py-6 flex flex-row items-center justify-between px-6 md:px-8 text-slate-900 flex-wrap gap-2">
                             <CardTitle className="text-lg md:text-xl font-black text-slate-900">Attendance &amp; Leave Audit</CardTitle>
                             <div className="flex items-center gap-2">
-                                <Button type="button" variant="outline" size="sm" onClick={handleSyncLeavesFromHub} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-blue-200 text-blue-700 bg-blue-50/60 hover:bg-blue-100 shadow-sm" disabled={!selectedEmployee}>
-                                    <Calendar className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5 text-blue-600" /> Sync Leaves from Hub
-                                </Button>
                                 <Button type="button" variant="outline" size="sm" onClick={handleSyncSavedAttendance} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-emerald-300 text-emerald-800 bg-emerald-50/60 hover:bg-emerald-100 shadow-sm" disabled={!selectedEmployee}>
                                     <Download className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5" /> Sync from Attendance
                                 </Button>

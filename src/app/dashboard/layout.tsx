@@ -451,6 +451,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const classList = document.body.classList;
+    const textSize = currentUserProfile?.selectedFontSize || 'standard';
+    document.documentElement.dataset.appTextSize = textSize;
     classList.remove('font-sans', 'font-roboto', 'font-punjabi', 'font-serif');
     if (currentUserProfile?.selectedFont) {
         classList.add(currentUserProfile.selectedFont);
@@ -463,7 +465,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     if (currentUserProfile?.selectedTheme) {
         classList.add(currentUserProfile.selectedTheme);
     }
-  }, [currentUserProfile?.selectedFont, currentUserProfile?.selectedTheme]);
+  }, [currentUserProfile?.selectedFont, currentUserProfile?.selectedFontSize, currentUserProfile?.selectedTheme]);
 
   const devSettings = currentUserProfile?.devSettings || {};
   const isSidebarHidden = devSettings.hideSidebarMenu ?? false;

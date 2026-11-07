@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
-import { doc, deleteDoc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { OnboardUserTab } from './onboard-user-tab';
 import { userManagementColumns } from './columns';
@@ -11,7 +11,7 @@ import { PartiesTable } from '@/components/parties/parties-table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RoleManagementTab from './role-management-tab';
 import PermissionsTab from './permissions-tab';
-import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Trash2, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus, Columns, ChevronDown, Save, Loader2 } from 'lucide-react';
+import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus, Columns, ChevronDown, Save, Loader2 } from 'lucide-react';
 import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
 import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
 import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
@@ -145,7 +145,7 @@ export function UserManagementClient() {
   }, [paramTab]);
 
   const db = useFirestore();
-  const { teamMembers, employees, branches, linkEmployeeToUser, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
+  const { teamMembers, employees, branches, linkEmployeeToUser, isLoading, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, bulkUpdate2FA, isSuperAdmin } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
@@ -165,7 +165,6 @@ export function UserManagementClient() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [colPickerOpen]);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
-  const [isCleaningOrphans, setIsCleaningOrphans] = React.useState(false);
   const [isBulkUpdating2FA, setIsBulkUpdating2FA] = React.useState(false);
   const [isSmtpDialogOpen, setIsSmtpDialogOpen] = React.useState(false);
   const [branchCode, setBranchCode] = React.useState(currentUserProfile?.branchCode || '');
@@ -373,72 +372,6 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
     }
   };
 
-  const handleCleanupOrphans = async () => {
-    setIsCleaningOrphans(true);
-    try {
-      const res = await cleanupOrphanedAuthUsers();
-      if (res.success) {
-        toast({
-          title: 'Backend Cleanup Complete 🟢',
-          description: res.message || `Processed orphaned accounts.`,
-        });
-      } else {
-        toast({
-          variant: 'destructive',
-          title: 'Cleanup Notice',
-          description: res.error || 'Could not complete backend cleanup. Ensure server credentials are set.',
-        });
-      }
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Cleanup Failed',
-        description: err?.message || 'Error communicating with backend service.',
-      });
-    } finally {
-      setIsCleaningOrphans(false);
-    }
-  };
-
-  const handleDelete = async (memberId: string, email?: string) => {
-    try {
-      const targetUser = allUsers?.find(u => u.uid === memberId) || teamMembers?.find(tm => tm.id === memberId);
-      const targetEmail = email || targetUser?.email || 'user';
-      const targetName = (targetUser as any)?.displayName || targetUser?.name || targetEmail;
-
-      // Branch users have direct rights to delete staff accounts under their branch in real time
-      if (isBranch && !isAdmin && !isSuperAdmin) {
-        await deleteTeamMember(memberId, email);
-        toast({
-          title: 'Staff Account Deleted Successfully 🟢',
-          description: `Account for ${targetName} has been permanently deleted in real time.`,
-        });
-        return;
-      }
-
-      await executeSecureAction(
-        'userAccountDeletion',
-        {
-          title: 'User Deletion Security Clearance',
-          description: `Authorizing permanent removal of user account for ${targetName} (${targetEmail}).`,
-        },
-        async () => {
-          await deleteTeamMember(memberId, email);
-          toast({
-            title: 'User Deleted Successfully 🟢',
-            description: 'The staff account has been permanently removed.',
-          });
-        }
-      );
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Delete Failed',
-        description: err?.message || 'Could not delete staff user.',
-      });
-    }
-  };
-
   const handleToggleAccountStatus = React.useCallback(async (memberId: string, currentStatus: string) => {
     const nextStatus = currentStatus === 'suspended' ? 'active' : 'suspended';
     try {
@@ -467,7 +400,6 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
   const columns = React.useMemo(
     () =>
       userManagementColumns(
-        handleDelete,
         (isAdmin || isBranch) ? handleToggleSingle2FA : undefined,
         employees || [],
         branches || [],
@@ -476,7 +408,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
         currentUserProfile?.branchId || undefined,
         handleToggleAccountStatus
       ),
-    [handleDelete, handleToggleSingle2FA, handleToggleAccountStatus, isAdmin, isBranch, employees, branches, linkEmployeeToUser, currentUserRole, currentUserProfile?.branchId]
+    [handleToggleSingle2FA, handleToggleAccountStatus, isAdmin, isBranch, employees, branches, linkEmployeeToUser, currentUserRole, currentUserProfile?.branchId]
   );
 
   const usersToDisplay = React.useMemo(() => {
@@ -1224,16 +1156,6 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                       >
                         <Mail className="h-3.5 w-3.5" />
                         Mailto
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => handleDelete(u.id)}
-                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider shadow-sm gap-1 active:scale-95"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
                       </Button>
                     </div>
                   </div>

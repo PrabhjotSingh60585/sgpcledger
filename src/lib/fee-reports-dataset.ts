@@ -639,7 +639,13 @@ export async function exportReportToPdf(
   branchName: string,
   session: string,
   _qrCodeUrl?: string,
-  branchId?: string
+  branchId?: string,
+  overrides?: {
+    paperSize?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal';
+    orientation?: 'auto' | 'portrait' | 'landscape';
+    fontSize?: number; marginLeft?: number; marginRight?: number;
+    showHeader?: boolean; showFooter?: boolean; zebraStriping?: boolean; headerBgColor?: string;
+  }
 ) {
   const payload = buildFeeReportPayload(reportData, branchName, session);
   // Fee Hub uses the shared PDF builder directly, so explicitly pass through the
@@ -700,6 +706,10 @@ export async function exportReportToPdf(
     } catch (error) {
       console.warn('Fee Hub PDF customization could not be loaded; using standard report styling.', error);
     }
+  }
+  if (overrides) {
+    payload.orientation = overrides.orientation || payload.orientation;
+    payload.metadata.pdfCustomization = { ...payload.metadata.pdfCustomization, ...overrides };
   }
   await downloadPdfReport(payload);
 }
