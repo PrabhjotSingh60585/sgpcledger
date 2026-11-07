@@ -208,7 +208,7 @@ function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean })
               <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
               <h2 className="text-2xl font-black">Enquiry Submitted Successfully</h2>
               <p className="text-slate-300 max-w-md mx-auto text-sm leading-relaxed">
-                Your official enquiry reference number is <strong className="text-emerald-300 font-mono text-base">{done}</strong>. The school admissions desk has received your request.
+                Your official enquiry reference number is <strong className="text-emerald-300 font-mono text-base">{done}</strong>. The {isCollegeEnquiry ? 'college admissions' : 'school admissions'} desk has received your request.
               </p>
 
               {/* Action buttons following submission */}
@@ -247,7 +247,7 @@ function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean })
               </div>
 
               <div className="pt-2">
-                <Link href="/#schools-directory" className="text-xs text-amber-300 hover:underline">
+                <Link href={isCollegeEnquiry ? "/#colleges-directory" : "/#schools-directory"} className="text-xs text-amber-300 hover:underline">
                   &larr; Back to {isCollegeEnquiry ? "colleges" : "all 53 schools"} directory
                 </Link>
               </div>
@@ -454,7 +454,7 @@ function SchoolEnquiryForm({ forceCollege = false }: { forceCollege?: boolean })
         )}
 
         <p className="text-center text-xs text-slate-500">
-          Submitting this enquiry does not require an immediate fee payment. The school office will contact you with admission verification instructions.
+          Submitting this enquiry does not require an immediate fee payment. The {isCollegeEnquiry ? 'college' : 'school'} office will contact you with admission verification instructions.
         </p>
       </div>
     </main>
