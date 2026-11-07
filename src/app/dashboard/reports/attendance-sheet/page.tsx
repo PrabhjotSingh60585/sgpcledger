@@ -78,6 +78,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
     const [groupFilter, setGroupFilter] = React.useState('all');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
     const [searchEmp, setSearchEmp] = React.useState('');
+    const [attendanceStatus, setAttendanceStatus] = React.useState<'draft' | 'approved' | 'all'>(isReviewMode ? 'draft' : 'approved');
 
     const [pdfSettings, setPdfSettings] = React.useState<PdfSettings>(() => ({
         ...defaultPdfSettings,
@@ -117,11 +118,13 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
     }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, searchEmp, selectedEmployeeIds]);
 
     const filteredSalaries = React.useMemo(() => {
-        let statusFilter = isReviewMode 
-            ? (isAdmin ? ['submitted', 'review', 'pending'] : ['draft', 'review', 'submitted', 'pending'])
-            : ['approved'];
+        const statusOptions = attendanceStatus === 'all'
+            ? ['draft', 'review', 'submitted', 'pending', 'approved']
+            : attendanceStatus === 'draft'
+                ? ['draft', 'review', 'submitted', 'pending']
+                : ['approved'];
 
-        let list = salaries.filter(s => statusFilter.includes(s.status) && s.month >= startMonth && s.month <= endMonth && s.year === year);
+        let list = salaries.filter(s => statusOptions.includes(s.status) && s.month >= startMonth && s.month <= endMonth && s.year === year);
         if (isAdmin && selectedUserIdForAdmin) list = list.filter(s => s.branchId === selectedUserIdForAdmin);
         const employeeIdsInScope = new Set(employeesForFilter.map(e => e.id));
         list = list.filter(s => employeeIdsInScope.has(s.employeeId));
@@ -132,7 +135,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
             if (srDiff !== 0) return srDiff;
             return (empA?.name || '').localeCompare(empB?.name || '');
         });
-    }, [salaries, startMonth, endMonth, year, employeesForFilter, isAdmin, selectedUserIdForAdmin, isReviewMode]);
+    }, [salaries, startMonth, endMonth, year, employeesForFilter, isAdmin, selectedUserIdForAdmin, attendanceStatus]);
 
     const handleExportPdf = async () => {
         if (filteredSalaries.length === 0) return;
@@ -146,7 +149,8 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         doc.setFontSize(14); doc.setFont('helvetica', 'bold');
         doc.text(branchHeaderName, pageWidth / 2, 30, { align: 'center' });
         doc.setFontSize(11);
-        doc.text(`ATTENDANCE BILL FOR THE PERIOD: ${reportPeriod}`, pageWidth / 2, 45, { align: 'center' });
+        const reportStage = attendanceStatus === 'draft' ? 'DRAFT ATTENDANCE SHEET' : attendanceStatus === 'all' ? 'ATTENDANCE SHEET · ALL STAGES' : 'FINALIZED ATTENDANCE SHEET';
+        doc.text(`${reportStage} · PERIOD: ${reportPeriod}`, pageWidth / 2, 45, { align: 'center' });
         
         const head = [
             [{ content: 'STAFF IDENTITY', colSpan: 4, styles: { halign: 'center', fillColor: [230, 230, 230] } }, { content: 'ATTENDANCE DETAILS', colSpan: 7, styles: { halign: 'center', fillColor: [245, 245, 245] } }],
@@ -204,7 +208,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name
             }
         );
-        doc.save(`Attendance_${reportPeriod.replace(/ /g, '_')}.pdf`);
+        doc.save(`${attendanceStatus === 'draft' ? 'Draft_' : ''}Attendance_${reportPeriod.replace(/ /g, '_')}.pdf`);
     };
 
     const handleExportExcel = () => {
@@ -214,7 +218,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
             ['SHIROMANI GURDWARA PARBANDHAK COMMITTEE - DIRECTORATE OF EDUCATION'],
             [resolvedBranch.name.toUpperCase()],
             [`ATTENDANCE BILL FOR THE PERIOD: ${reportPeriod.toUpperCase()}`],
-            [`Report Generated: ${new Date().toLocaleDateString('en-IN')} | Verified Staff Attendance Records`],
+            [`Report Generated: ${new Date().toLocaleDateString('en-IN')} | ${attendanceStatus === 'draft' ? 'Draft Staff Attendance Records' : attendanceStatus === 'all' ? 'Staff Attendance Records · All Stages' : 'Finalized Staff Attendance Records'}`],
             [],
             ['SR.', 'Staff Identity', 'Designation', 'Contract Info', 'Days', 'P', 'CL', 'ML', 'LWP', 'BR', 'Payable']
         ];
@@ -268,7 +272,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full h-10 w-10 border bg-white shadow-sm text-slate-900"><ChevronLeft className="h-6 w-6" /></Button>
                     <h1 className="text-3xl font-black tracking-tighter text-slate-900 uppercase">
-                        {isReviewMode ? 'Attendance Audit Hub' : 'Finalized Attendance Registry'}
+                        {attendanceStatus === 'draft' ? 'Draft Attendance Sheet' : attendanceStatus === 'all' ? 'Attendance Sheet · All Stages' : 'Finalized Attendance Registry'}
                     </h1>
                 </div>
                 <div className="flex gap-2">
@@ -279,7 +283,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
             </div>
             
             <Card className="no-print rounded-[2rem] border-none shadow-xl bg-white/50 backdrop-blur-sm overflow-hidden text-slate-900">
-                <CardContent className="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 text-slate-900">
+                <CardContent className="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6 text-slate-900">
                     {isAdmin && (
                         <div className="grid gap-2 text-slate-900">
                             <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Branch Scope</Label>
@@ -334,6 +338,17 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input placeholder="Staff name..." value={searchEmp} onChange={e => setSearchEmp(e.target.value)} className="h-11 pl-10 rounded-2xl bg-white border-none font-bold shadow-inner text-slate-900" />
                         </div>
+                    </div>
+                    <div className="grid gap-2 text-slate-900">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Attendance Stage</Label>
+                        <Select value={attendanceStatus} onValueChange={(value: 'draft' | 'approved' | 'all') => setAttendanceStatus(value)}>
+                            <SelectTrigger className="h-11 rounded-2xl bg-white border-none font-bold shadow-inner text-slate-900"><SelectValue /></SelectTrigger>
+                            <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
+                                <SelectItem value="draft">Draft / In Review</SelectItem>
+                                <SelectItem value="approved">Finalized</SelectItem>
+                                <SelectItem value="all">All Stages</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                 </CardContent>
             </Card>

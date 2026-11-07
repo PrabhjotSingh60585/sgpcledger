@@ -643,7 +643,7 @@ export default function DetailedAttendanceReport({
     activeTabYear,
     latestParseResult,
 }: DetailedAttendanceReportProps = {}) {
-    const { employees, salaries, leaveRequests = [], currentUser, currentUserRole, employeeGroups, getGroupName, currentUserProfile, updateUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, saveBiometricAttendance, saveBiometricData } = useData();
+    const { employees, salaries, leaveRequests = [], currentUser, currentUserRole, employeeGroups, getGroupName, currentUserProfile, updateUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, currentBranchId, saveBiometricAttendance, saveBiometricData } = useData();
     const { toast } = useToast();
     const router = useRouter();
     const today = new Date();
