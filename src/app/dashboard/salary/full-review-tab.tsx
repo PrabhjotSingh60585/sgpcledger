@@ -358,37 +358,47 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
     });
 
     const auditState = getAuditStatus(current, previous, employee, salaryStructures || []);
+    const [open, setOpen] = React.useState(false);
 
     rows.push({ label: 'NET DISBURSEMENT', current: currencyFormatter.format(current?.netSalary || 0), prev: previous ? currencyFormatter.format(previous.netSalary || 0) : 'N/A', expected: '', isMismatch: auditState.status === 'UNMATCHED' || auditState.status === 'SUSPECTED', isHeader: true });
 
     return (
-        <Popover>
-            <PopoverTrigger asChild>
-                <div className="flex items-center gap-2 cursor-pointer group" onClick={(e) => e.stopPropagation()}>
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setOpen(true); }}
+                    className="flex items-center gap-2 cursor-pointer group text-left focus:outline-none"
+                >
                     <span className={cn("font-black text-sm decoration-dotted underline underline-offset-4", auditState.textClass)}>
                         {currencyFormatter.format(current.netSalary)}
                     </span>
                     <div className={cn("h-2.5 w-2.5 rounded-full shadow-sm", auditState.dotColor)} />
-                </div>
-            </PopoverTrigger>
-            <PopoverContent className="w-[96vw] max-w-5xl max-h-[88vh] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 overflow-hidden bg-white dark:bg-slate-900 flex flex-col" align="end" onClick={(e) => e.stopPropagation()}>
-                <div className={cn("p-5 md:p-6 text-white shrink-0", auditState.bgHeader)}>
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                </button>
+            </DialogTrigger>
+            <DialogContent 
+                className="w-[94vw] max-w-4xl max-h-[85vh] h-auto rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 overflow-hidden bg-white dark:bg-slate-900 flex flex-col my-auto" 
+                onClick={(e) => e.stopPropagation()}
+            >
+                <DialogHeader className={cn("p-5 md:p-6 text-white shrink-0 text-left", auditState.bgHeader)}>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-6">
                         <div className="space-y-1">
-                            <h4 className="text-xl md:text-2xl font-black uppercase tracking-[0.15em] flex items-center gap-3">
+                            <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-[0.15em] flex items-center gap-3 text-white">
                                 {auditState.icon === 'alert' && <AlertCircle className="h-6 w-6 md:h-7 md:w-7" />}
                                 {auditState.icon === 'warning' && <ShieldAlert className="h-6 w-6 md:h-7 md:w-7" />}
                                 {auditState.icon === 'check' && <CheckCircle2 className="h-6 w-6 md:h-7 md:w-7" />}
                                 {auditState.label}
-                            </h4>
-                            <p className="text-[10px] md:text-xs font-black text-white/70 uppercase tracking-[0.2em]">Comparison Matrix: 31D Expected (Full Rate) | Previously Authorized | Current Audit Cycle</p>
+                            </DialogTitle>
+                            <DialogDescription className="text-[10px] md:text-xs font-black text-white/80 uppercase tracking-[0.2em]">
+                                Comparison Matrix: 31D Expected (Full Rate) | Previously Authorized | Current Audit Cycle
+                            </DialogDescription>
                         </div>
                         <Badge className="bg-white/20 border-white/20 text-white font-black uppercase px-3 py-1 text-[11px] tracking-wider self-start sm:self-auto">
                             {employee?.name}
                         </Badge>
                     </div>
-                </div>
-                <div className="flex-1 overflow-auto custom-scrollbar text-slate-900 min-h-0">
+                </DialogHeader>
+                <div className="flex-1 overflow-y-auto custom-scrollbar text-slate-900 min-h-0">
                     <Table className="min-w-[620px] w-full">
                         <TableHeader className="bg-muted/60 sticky top-0 z-10 shadow-xs text-slate-900 backdrop-blur-xs">
                             <TableRow className="border-none text-slate-900">
@@ -410,11 +420,14 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                         </TableBody>
                     </Table>
                 </div>
-                <div className="p-3 md:p-4 bg-muted/20 border-t flex justify-center text-slate-900 shrink-0">
+                <div className="p-3 md:p-4 bg-muted/20 border-t flex justify-between items-center px-6 text-slate-900 shrink-0">
                     <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground italic">Institutional Audit Verification System v1.0</p>
+                    <Button variant="outline" size="sm" onClick={() => setOpen(false)} className="rounded-xl font-bold text-xs h-8">
+                        Close Audit Review
+                    </Button>
                 </div>
-            </PopoverContent>
-        </Popover>
+            </DialogContent>
+        </Dialog>
     );
 };
 

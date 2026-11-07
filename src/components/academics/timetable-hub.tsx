@@ -38,11 +38,17 @@ import {
   Palette,
   RefreshCw,
 } from 'lucide-react';
-import type { TimetablePeriod, DayOfWeek, SubjectCategory, AcademicSubject } from '@/lib/types';
+import type { TimetablePeriod, DayOfWeek, SubjectCategory, AcademicSubject, TeacherSubjectMapping, TeacherAvailability, TimetableSubstitutionLog } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import { AcademicAppearanceStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
+import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
+import { TeacherAvailabilityView } from './teacher-availability-view';
+import { AutomaticSlotSuggestionsView } from './automatic-slot-suggestions-view';
+import { SubstitutionCentreView } from './substitution-centre-view';
+import { WorkloadAndReportsView } from './workload-and-reports-view';
+import { VisualTimetableBuilder } from './visual-timetable-builder';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -93,6 +99,9 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
 
   // Master periods state
   const [periods, setPeriods] = React.useState<TimetablePeriod[]>([]);
+  const [teacherMappings, setTeacherMappings] = React.useState<TeacherSubjectMapping[]>([]);
+  const [teacherAvailabilities, setTeacherAvailabilities] = React.useState<TeacherAvailability[]>([]);
+  const [substitutionLogs, setSubstitutionLogs] = React.useState<TimetableSubstitutionLog[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
 
   // Theme Studio State
@@ -141,21 +150,38 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     return '';
   }, [auth]);
 
-  // Load cloud timetable periods
+  // Load cloud timetable periods, mappings, availabilities and substitutions
   const loadCloudTimetable = React.useCallback(async () => {
     setIsLoading(true);
     try {
       const token = await getAuthToken();
       const bId = selectedBranchId !== 'ALL' ? selectedBranchId : '';
-      const res = await fetch(`/api/academics/records?module=timetable&branchId=${bId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
+      
+      const [periodsRes, mappingsRes, availRes, subsRes] = await Promise.all([
+        fetch(`/api/academics/records?module=timetable&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`/api/academics/records?module=teacher_subjects&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`/api/academics/records?module=teacher_availability&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`/api/academics/records?module=substitutions&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+
+      if (periodsRes.ok) {
+        const data = await periodsRes.json();
         setPeriods(data.records || []);
       }
+      if (mappingsRes.ok) {
+        const data = await mappingsRes.json();
+        setTeacherMappings(data.records || []);
+      }
+      if (availRes.ok) {
+        const data = await availRes.json();
+        setTeacherAvailabilities(data.records || []);
+      }
+      if (subsRes.ok) {
+        const data = await subsRes.json();
+        setSubstitutionLogs(data.records || []);
+      }
     } catch (e) {
-      console.warn('Could not load timetable from cloud:', e);
+      console.warn('Could not load timetable data from cloud:', e);
     } finally {
       setIsLoading(false);
     }
@@ -186,6 +212,243 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         });
       }
     } catch (_) {}
+  };
+
+  // Teacher-Subject Mapping handlers
+  const handleSaveTeacherMapping = async (mapping: TeacherSubjectMapping) => {
+    setTeacherMappings(prev => {
+      const idx = prev.findIndex(m => m.id === mapping.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = mapping;
+        return copy;
+      }
+      return [...prev, mapping];
+    });
+
+    try {
+      const token = await getAuthToken();
+      await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          module: 'teacher_subjects',
+          action: 'save',
+          recordId: mapping.id,
+          recordData: mapping,
+        }),
+      });
+    } catch (err) {
+      console.error('Failed to save mapping to cloud:', err);
+    }
+  };
+
+  const handleDeleteTeacherMapping = async (id: string) => {
+    setTeacherMappings(prev => prev.filter(m => m.id !== id));
+    try {
+      const token = await getAuthToken();
+      await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          module: 'teacher_subjects',
+          action: 'delete',
+          recordId: id,
+        }),
+      });
+      toast({ title: 'Mapping Deleted', description: 'Subject mapping removed.' });
+    } catch (err: any) {
+      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Teacher Availability handlers
+  const handleSaveTeacherAvailability = async (availability: TeacherAvailability) => {
+    setTeacherAvailabilities(prev => {
+      const idx = prev.findIndex(a => a.id === availability.id || a.teacherId === availability.teacherId);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = availability;
+        return copy;
+      }
+      return [...prev, availability];
+    });
+
+    try {
+      const token = await getAuthToken();
+      await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          module: 'teacher_availability',
+          action: 'save',
+          recordId: availability.id,
+          recordData: availability,
+        }),
+      });
+    } catch (err) {
+      console.error('Failed to save availability to cloud:', err);
+    }
+  };
+
+  // Advanced Substitution Handlers
+  const handleApplyAdvancedSubstitution = async ({
+    period,
+    substituteTeacherId,
+    substituteTeacherName,
+    reason,
+    date,
+  }: {
+    period: TimetablePeriod;
+    substituteTeacherId: string;
+    substituteTeacherName: string;
+    reason: string;
+    date: string;
+  }) => {
+    const originalTeacherId = period.originalTeacherId || period.teacherId;
+    const originalTeacherName = period.originalTeacherName || period.teacherName || 'Assigned Faculty';
+
+    const updatedPeriod: TimetablePeriod = {
+      ...period,
+      isSubstitution: true,
+      substitutionTeacherId: substituteTeacherId,
+      substitutionTeacherName: substituteTeacherName,
+      substitutionReason: reason,
+      originalTeacherId,
+      originalTeacherName,
+      substitutionDate: date,
+    };
+
+    const newLog: TimetableSubstitutionLog = {
+      id: `sublog_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      periodId: period.id,
+      branchId: period.branchId || selectedBranchId || 'main_branch',
+      date,
+      day: period.day,
+      periodNumber: period.periodNumber,
+      className: period.className,
+      section: period.section,
+      subject: period.subject,
+      originalTeacherId: originalTeacherId || '',
+      originalTeacherName,
+      substituteTeacherId,
+      substituteTeacherName,
+      reason,
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+
+    // Update state
+    setPeriods(prev => prev.map(p => (p.id === period.id ? updatedPeriod : p)));
+    setSubstitutionLogs(prev => [newLog, ...prev]);
+
+    // Persist both
+    const token = await getAuthToken();
+    await Promise.all([
+      fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          module: 'timetable',
+          action: 'save',
+          recordId: updatedPeriod.id,
+          recordData: updatedPeriod,
+        }),
+      }),
+      fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          module: 'substitutions',
+          action: 'save',
+          recordId: newLog.id,
+          recordData: newLog,
+        }),
+      }),
+    ]);
+  };
+
+  const handleRestoreOriginalTeacher = async (periodId: string) => {
+    const targetPeriod = periods.find(p => p.id === periodId);
+    if (!targetPeriod) return;
+
+    const restoredPeriod: TimetablePeriod = {
+      ...targetPeriod,
+      isSubstitution: false,
+      substitutionTeacherId: undefined,
+      substitutionTeacherName: undefined,
+      substitutionReason: undefined,
+      teacherId: targetPeriod.originalTeacherId || targetPeriod.teacherId,
+      teacherName: targetPeriod.originalTeacherName || targetPeriod.teacherName,
+    };
+
+    setPeriods(prev => prev.map(p => (p.id === periodId ? restoredPeriod : p)));
+    setSubstitutionLogs(prev =>
+      prev.map(l => (l.periodId === periodId && l.status === 'active' ? { ...l, status: 'cancelled' } : l))
+    );
+
+    const token = await getAuthToken();
+    await fetch('/api/academics/records', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        module: 'timetable',
+        action: 'save',
+        recordId: restoredPeriod.id,
+        recordData: restoredPeriod,
+      }),
+    });
+  };
+
+  // Direct slot update from Visual Timetable Builder or Automatic Slot suggestions
+  const handleSaveVisualSlot = async (slot: TimetablePeriod) => {
+    await persistPeriods(
+      periods.some(p => p.id === slot.id) ? periods.map(p => (p.id === slot.id ? slot : p)) : [...periods, slot],
+      slot
+    );
+  };
+
+  const handleDeleteVisualSlot = async (slotId: string) => {
+    handleDeletePeriod(slotId);
+  };
+
+  const handleAssignTeacherFromSuggestions = async (slotData: {
+    day: DayOfWeek;
+    periodNumber: number;
+    className: string;
+    subject: string;
+    teacherId: string;
+    teacherName: string;
+    startTime: string;
+    endTime: string;
+  }) => {
+    const existing = periods.find(
+      p => p.day === slotData.day &&
+           p.periodNumber === slotData.periodNumber &&
+           p.className.trim().toLowerCase() === slotData.className.trim().toLowerCase()
+    );
+
+    const slotPayload: TimetablePeriod = {
+      id: existing?.id || `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      branchId: selectedBranchId !== 'ALL' ? selectedBranchId : 'main_branch',
+      periodNumber: slotData.periodNumber,
+      periodName: `Period ${slotData.periodNumber}`,
+      startTime: slotData.startTime,
+      endTime: slotData.endTime,
+      day: slotData.day,
+      classId: `cls_${slotData.className.toLowerCase().replace(/\s+/g, '_')}`,
+      className: slotData.className,
+      subject: slotData.subject,
+      teacherId: slotData.teacherId,
+      teacherName: slotData.teacherName,
+      roomNumber: existing?.roomNumber || 'Room 101',
+    };
+
+    await handleSaveVisualSlot(slotPayload);
+    toast({
+      title: 'Teacher Allocated',
+      description: `${slotData.teacherName} assigned to ${slotData.className} • ${slotData.subject} (${slotData.day}, Period ${slotData.periodNumber}).`,
+    });
   };
 
   const persistSubjects = (newSubjects: AcademicSubject[]) => {
@@ -697,28 +960,47 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
             <CalendarDays className="h-3.5 w-3.5 text-primary" />
-            <span>Class Time Table</span>
+            <span>Class Timetable</span>
           </TabsTrigger>
           <TabsTrigger
             value="teacher"
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
             <Users className="h-3.5 w-3.5 text-indigo-500" />
-            <span>Teacher Time Table</span>
+            <span>Teacher Timetable</span>
           </TabsTrigger>
           <TabsTrigger
-            value="subjects"
+            value="mapping"
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
-            <BookOpen className="h-3.5 w-3.5 text-emerald-500" />
-            <span>Subjects & Categories</span>
+            <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+            <span>Teacher–Subject Mapping</span>
+            {teacherMappings.length > 0 && (
+              <Badge className="ml-1 bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-none text-[9px] font-black">
+                {teacherMappings.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger
+            value="availability"
+            className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+          >
+            <Clock className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Teacher Availability</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="suggestions"
+            className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+            <span>Automatic Slot Suggestions</span>
           </TabsTrigger>
           <TabsTrigger
             value="substitution"
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>Teacher's Substitution</span>
+            <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+            <span>Substitution Centre</span>
             {substitutionsList.length > 0 && (
               <Badge className="ml-1 bg-amber-500/20 text-amber-700 dark:text-amber-300 border-none text-[9px] font-black">
                 {substitutionsList.length}
@@ -730,14 +1012,14 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
             <Target className="h-3.5 w-3.5 text-emerald-500" />
-            <span>Teacher Workload</span>
+            <span>Workload & Reports</span>
           </TabsTrigger>
           <TabsTrigger
-            value="lectures"
+            value="subjects"
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
-            <Clock className="h-3.5 w-3.5 text-rose-500" />
-            <span>Lecture Tracking</span>
+            <Layers className="h-3.5 w-3.5 text-slate-500" />
+            <span>Curriculum Subjects</span>
           </TabsTrigger>
         </TabsList>
 
@@ -793,6 +1075,30 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
               </div>
             </div>
           </div>
+
+          {/* Drag & Drop Visual Builder When Specific Class Selected */}
+          {selectedClass !== 'all' ? (
+            <VisualTimetableBuilder
+              periods={branchScopedPeriods}
+              mappings={teacherMappings}
+              availabilities={teacherAvailabilities}
+              employees={employees}
+              subjects={subjects}
+              officialClasses={officialClasses}
+              selectedClass={selectedClass}
+              selectedBranchId={selectedBranchId}
+              onSaveSlot={handleSaveVisualSlot}
+              onDeleteSlot={handleDeleteVisualSlot}
+              isReadOnly={!isExecutiveOrAdmin}
+            />
+          ) : (
+            <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-900 flex items-center justify-between">
+              <span>Select an individual class above to unlock the interactive Drag & Drop master timetable builder.</span>
+              <Button size="sm" onClick={() => setSelectedClass(officialClasses[0] || '10th-A')} className="rounded-xl font-black text-xs bg-indigo-600 text-white hover:bg-indigo-700">
+                Open {officialClasses[0] || '10th-A'} Builder
+              </Button>
+            </div>
+          )}
 
           {/* Periods Grid */}
           {classFilteredPeriods.length === 0 ? (
@@ -985,7 +1291,76 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           </div>
         </TabsContent>
 
-        {/* 3. SUBJECTS & CATEGORIES REGISTRY TAB */}
+        {/* 3. TEACHER-SUBJECT MAPPING TAB */}
+        <TabsContent value="mapping" className="space-y-6">
+          <TeacherSubjectMappingView
+            mappings={teacherMappings}
+            employees={employees}
+            subjects={subjects}
+            officialClasses={officialClasses}
+            selectedBranchId={selectedBranchId}
+            onSaveMapping={handleSaveTeacherMapping}
+            onDeleteMapping={handleDeleteTeacherMapping}
+            isReadOnly={!isExecutiveOrAdmin}
+          />
+        </TabsContent>
+
+        {/* 4. TEACHER AVAILABILITY TAB */}
+        <TabsContent value="availability" className="space-y-6">
+          <TeacherAvailabilityView
+            availabilities={teacherAvailabilities}
+            employees={employees}
+            periods={branchScopedPeriods}
+            selectedBranchId={selectedBranchId}
+            onSaveAvailability={handleSaveTeacherAvailability}
+            isReadOnly={!isExecutiveOrAdmin}
+          />
+        </TabsContent>
+
+        {/* 5. AUTOMATIC SLOT SUGGESTIONS TAB */}
+        <TabsContent value="suggestions" className="space-y-6">
+          <AutomaticSlotSuggestionsView
+            periods={branchScopedPeriods}
+            mappings={teacherMappings}
+            availabilities={teacherAvailabilities}
+            employees={employees}
+            subjects={subjects}
+            officialClasses={officialClasses}
+            selectedBranchId={selectedBranchId}
+            onAssignTeacherToSlot={handleAssignTeacherFromSuggestions}
+            isReadOnly={!isExecutiveOrAdmin}
+          />
+        </TabsContent>
+
+        {/* 6. SUBSTITUTION CENTRE TAB */}
+        <TabsContent value="substitution" className="space-y-6">
+          <SubstitutionCentreView
+            periods={branchScopedPeriods}
+            substitutions={substitutionLogs}
+            mappings={teacherMappings}
+            availabilities={teacherAvailabilities}
+            employees={employees}
+            selectedBranchId={selectedBranchId}
+            onApplySubstitution={handleApplyAdvancedSubstitution}
+            onRestoreOriginalTeacher={handleRestoreOriginalTeacher}
+            isReadOnly={!isExecutiveOrAdmin}
+          />
+        </TabsContent>
+
+        {/* 7. WORKLOAD & REPORTS TAB */}
+        <TabsContent value="workload" className="space-y-6">
+          <WorkloadAndReportsView
+            periods={branchScopedPeriods}
+            mappings={teacherMappings}
+            availabilities={teacherAvailabilities}
+            employees={employees}
+            officialClasses={officialClasses}
+            selectedBranchId={selectedBranchId}
+            getBranchName={getBranchName}
+          />
+        </TabsContent>
+
+        {/* 8. SUBJECTS & CATEGORIES REGISTRY TAB */}
         <TabsContent value="subjects" className="space-y-6">
           <Card className="rounded-3xl border shadow-sm">
             <CardHeader className="p-6 border-b bg-muted/20">

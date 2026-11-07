@@ -6,6 +6,9 @@ export const dynamic = 'force-dynamic';
 
 const ACADEMIC_COLLECTION_MAP: Record<string, string> = {
   timetable: 'academic_timetables',
+  teacher_subjects: 'academic_teacher_subjects',
+  teacher_availability: 'academic_teacher_availability',
+  substitutions: 'academic_substitutions',
   diary: 'digital_diary_entries',
   id_cards: 'generated_id_cards',
   bus_pass: 'academic_bus_passes',

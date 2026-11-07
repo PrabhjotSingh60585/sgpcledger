@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Salary, UserProfile, Employee, AdvanceProof } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap, QrCode, Download, Printer, Loader2, Settings2 } from 'lucide-react';
+import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap, QrCode, Download, Printer, Loader2, Settings2, CalendarDays } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import * as XLSX from 'xlsx';
@@ -27,7 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SalaryTable, GroupEvidenceHub } from './full-review-tab';
-import { format } from 'date-fns';
+import { format, getDaysInMonth } from 'date-fns';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
@@ -61,6 +61,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const [statutoryDialogOpen, setStatutoryDialogOpen] = React.useState(false);
   const [spreadsheetOpen, setSpreadsheetOpen] = React.useState(false);
   const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
+  const [pdfPreviewTitle, setPdfPreviewTitle] = React.useState<string>('Preliminary Draft Salary Bill (Verified with QR Code)');
+  const [pdfPreviewFilename, setPdfPreviewFilename] = React.useState<string>('Draft_Salary_Bill.pdf');
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
   const [pdfLayoutDialogOpen, setPdfLayoutDialogOpen] = React.useState(false);
   const [pdfLayoutSettings, setPdfLayoutSettings] = React.useState<SalaryPdfLayoutSettings>(getSalaryPdfLayoutSettings);
@@ -400,13 +402,160 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       );
 
       const dataUri = doc.output('datauristring');
+      const filename = `Draft_Salary_Bill_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}.pdf`;
       setPdfPreviewUrl(dataUri);
+      setPdfPreviewTitle('Preliminary Draft Salary Bill (Verified with QR Code)');
+      setPdfPreviewFilename(filename);
       toast({
         title: 'Draft Salary Bill PDF Generated',
         description: 'Document generated with encrypted verification QR code and opened in preview.'
       });
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating PDF.' });
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handlePreviewAttendanceBillPdf = async () => {
+    if (!userSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Drafts', description: 'No draft salary records match your current filters.' });
+      return;
+    }
+    setIsGeneratingPdf(true);
+    try {
+      const currentLayout = getSalaryPdfLayoutSettings();
+      const densityScale = getSalaryPdfDensityScale(currentLayout.density);
+      const userPdfSettings = currentUserProfile?.salaryPdfSettings;
+      const effectiveFontSize = userPdfSettings?.fontSize || (8 * densityScale);
+      const effectiveCellPadding = userPdfSettings?.cellPadding !== undefined ? userPdfSettings.cellPadding : (3 * densityScale);
+      const effectiveLineWidth = userPdfSettings?.lineWidth !== undefined ? userPdfSettings.lineWidth : 0.1;
+      const isHeaderBold = userPdfSettings?.isHeaderBold !== false;
+      const isAllTextBold = userPdfSettings?.isAllTextBold !== undefined ? userPdfSettings.isAllTextBold : true;
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const reportPeriod = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+      const branchName = (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase();
+
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.text(branchName, pageWidth / 2, 28, { align: 'center' });
+
+      doc.setFontSize(11);
+      doc.setTextColor(15, 118, 110);
+      doc.text('MONTHLY ATTENDANCE BILL & MUSTER AUDIT REGISTER (DRAFT PREVIEW)', pageWidth / 2, 43, { align: 'center' });
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`OFFICIAL ATTENDANCE MATRIX  |  PERIOD: ${reportPeriod}  |  STATUS: [DRAFT ATTENDANCE REVIEW]`, pageWidth / 2, 55, { align: 'center' });
+      doc.setTextColor(0, 0, 0);
+
+      const head = [
+        [{ content: 'STAFF IDENTITY & DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: [220, 220, 220], fontStyle: 'bold' } }, { content: 'ATTENDANCE AUDIT LOG', colSpan: 7, styles: { halign: 'center', fillColor: [240, 240, 240], fontStyle: 'bold' } }],
+        ['SR.', 'STAFF NAME', 'DESIGNATION', 'SERVICE / CONTRACT', 'DAYS', 'PRESENT', 'CL', 'ML', 'LWP', 'BREAK', 'PAYABLE DAYS']
+      ];
+
+      const body: any[] = userSalaries.map((s, idx) => {
+        const emp = employees.find(e => e.id === s.employeeId);
+        const totalDaysVal = Number(s.totalDays) || getDaysInMonth(new Date(s.year, s.month - 1));
+        const clVal = Number(s.cl || 0);
+        const mlVal = Number(s.ml || 0);
+        const lwpVal = Number(s.lwp || 0);
+        const brVal = Number(s.breakDays || 0);
+        const presentDays = totalDaysVal - (clVal + mlVal + lwpVal + brVal);
+        const payableDaysVal = Number(s.payableDays) || Math.max(0, totalDaysVal - lwpVal - brVal);
+
+        return [
+          emp?.srNo || (idx + 1),
+          (emp?.name || 'Staff').toUpperCase(),
+          (emp?.designation || 'Staff').toUpperCase(),
+          (emp?.contractType || 'Regular').toUpperCase(),
+          totalDaysVal,
+          presentDays,
+          clVal,
+          mlVal,
+          lwpVal,
+          brVal,
+          payableDaysVal
+        ];
+      });
+
+      const totalDaysSum = body.reduce((sum, r) => sum + (Number(r[4]) || 0), 0);
+      const totalPresentSum = body.reduce((sum, r) => sum + (Number(r[5]) || 0), 0);
+      const totalClSum = body.reduce((sum, r) => sum + (Number(r[6]) || 0), 0);
+      const totalMlSum = body.reduce((sum, r) => sum + (Number(r[7]) || 0), 0);
+      const totalLwpSum = body.reduce((sum, r) => sum + (Number(r[8]) || 0), 0);
+      const totalBreakSum = body.reduce((sum, r) => sum + (Number(r[9]) || 0), 0);
+      const totalPayableSum = body.reduce((sum, r) => sum + (Number(r[10]) || 0), 0);
+
+      body.push([
+        { content: 'TOTAL', colSpan: 4, styles: { fontStyle: 'bold', halign: 'left' } },
+        totalDaysSum,
+        totalPresentSum,
+        totalClSum,
+        totalMlSum,
+        totalLwpSum,
+        totalBreakSum,
+        totalPayableSum
+      ]);
+
+      (doc as any).autoTable({
+        head,
+        body,
+        startY: 65,
+        theme: 'grid',
+        styles: {
+          fontSize: effectiveFontSize,
+          cellPadding: effectiveCellPadding,
+          lineWidth: effectiveLineWidth,
+          lineColor: [0, 0, 0],
+          textColor: [0, 0, 0],
+          fontStyle: isAllTextBold ? 'bold' : 'normal',
+          halign: 'center',
+          valign: 'middle',
+          minCellHeight: userPdfSettings?.minCellHeight || 0,
+        },
+        headStyles: {
+          fontStyle: isHeaderBold ? 'bold' : 'normal',
+          halign: 'center',
+          textColor: [0, 0, 0],
+        },
+        columnStyles: {
+          1: { halign: 'left' },
+          2: { halign: 'left' },
+          3: { halign: 'left' }
+        }
+      });
+
+      await generateSecurePdf(
+        db,
+        doc,
+        `Draft Attendance Register - ${reportPeriod}`,
+        currentUserProfile?.uid || currentUser?.uid || 'authorized-user',
+        currentUserProfile?.branchId || currentUserProfile?.email || 'central',
+        {
+          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
+          creatorEmail: currentUserProfile?.email || currentUser?.email || '',
+          branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+          institutionName: (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+          approvalStatus: 'Draft',
+          isApproved: false,
+          signatoryAuthority: 'Institutional Attendance Desk',
+          approvalRemarks: 'Draft Monthly Attendance Bill verified with encrypted audit QR code.'
+        }
+      );
+
+      const dataUri = doc.output('datauristring');
+      const filename = `Draft_Attendance_Bill_${year}_M${startMonth}.pdf`;
+      setPdfPreviewUrl(dataUri);
+      setPdfPreviewTitle('Draft Monthly Attendance Bill (Live PDF Preview)');
+      setPdfPreviewFilename(filename);
+      toast({
+        title: 'Draft Attendance Bill Generated',
+        description: 'Document generated with encrypted audit QR code and opened in live preview.',
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating Attendance Bill.' });
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -533,12 +682,22 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                 <Button
                   type="button"
                   size="sm"
+                  onClick={handlePreviewAttendanceBillPdf}
+                  disabled={isGeneratingPdf || userSalaries.length === 0}
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-teal-300 text-teal-800 bg-teal-50 hover:bg-teal-100 shadow-xs active:scale-95 transition-all"
+                >
+                  {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarDays className="h-4 w-4 text-teal-600" />}
+                  Attendance Bill (Live PDF)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
                   onClick={handleExportDraftPdf}
                   disabled={isGeneratingPdf || userSalaries.length === 0}
                   className="h-10 rounded-2xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-600 via-rose-600 to-slate-900 hover:from-amber-700 hover:to-rose-700 text-white shadow-md active:scale-95 transition-all"
                 >
                   {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4 text-amber-300" />}
-                  Draft PDF (QR)
+                  Consolidated Salary Bill (Draft QR)
                 </Button>
                 <Button
                   type="button"
@@ -727,7 +886,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
             <div className="flex flex-col text-left space-y-1">
               <DialogTitle className="text-lg font-black flex items-center gap-2 text-slate-900">
                 <QrCode className="h-5 w-5 text-amber-600" />
-                Preliminary Draft Salary Bill (Verified with QR Code)
+                {pdfPreviewTitle}
               </DialogTitle>
               <DialogDescription className="text-xs font-semibold text-slate-500">
                 Includes encrypted verification QR code for institutional audit compliance.
@@ -754,7 +913,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   if (!pdfPreviewUrl) return;
                   const a = document.createElement('a');
                   a.href = pdfPreviewUrl;
-                  a.download = `Draft_Salary_Bill_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}.pdf`;
+                  a.download = pdfPreviewFilename;
                   a.click();
                 }}
               >

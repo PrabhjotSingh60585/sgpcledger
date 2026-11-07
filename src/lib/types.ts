@@ -2900,7 +2900,59 @@ export type TimetablePeriod = {
   substitutionTeacherId?: string;
   substitutionTeacherName?: string;
   substitutionReason?: string;
+  originalTeacherId?: string;
+  originalTeacherName?: string;
+  substitutionDate?: string;
   notes?: string;
+};
+
+export type TeacherSubjectMapping = {
+  id: string;
+  teacherId: string; // employee id
+  teacherName: string;
+  branchId: string;
+  primarySubjects: string[]; // subject names or codes
+  secondarySubjects?: string[];
+  classes: string[]; // e.g. ["10th-A", "9th-B"]
+  sections?: string[];
+  maxPeriodsPerWeek?: number;
+  maxPeriodsPerDay?: number;
+  notes?: string;
+  updatedAt?: string;
+};
+
+export type TeacherAvailability = {
+  id: string; // teacherId or custom id
+  teacherId: string;
+  teacherName: string;
+  branchId: string;
+  availableDays: DayOfWeek[]; // default Monday-Saturday
+  maxDailyPeriods: number; // default 6
+  maxWeeklyPeriods: number; // default 30
+  // Day -> array of period numbers that are marked unavailable / free
+  unavailablePeriods: Partial<Record<DayOfWeek, number[]>>;
+  notes?: string;
+  updatedAt?: string;
+};
+
+export type TimetableSubstitutionLog = {
+  id: string;
+  periodId: string;
+  branchId: string;
+  date: string;
+  day: DayOfWeek;
+  periodNumber: number;
+  className: string;
+  section?: string;
+  subject: string;
+  originalTeacherId: string;
+  originalTeacherName: string;
+  substituteTeacherId: string;
+  substituteTeacherName: string;
+  reason: string;
+  status: 'active' | 'cancelled';
+  recordedBy?: string;
+  createdAt: string;
 };
 
 export type TimetableSchedule = {

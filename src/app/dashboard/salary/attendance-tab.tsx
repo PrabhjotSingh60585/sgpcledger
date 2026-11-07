@@ -3509,54 +3509,182 @@ export default function AttendanceManagementTab() {
     return () => { active = false; };
   }, [currentBranchId, currentUser]);
 
+  // Define 4 logical workflow stages for clear institutional hierarchy
+  const STAGES = React.useMemo(() => [
+    {
+      id: 'biometric-feeds',
+      stageNumber: 'STAGE 01',
+      title: 'Biometric & Raw Data',
+      subtitle: 'Terminals, USB, ADMS & Logs',
+      icon: Cpu,
+      activeColor: 'border-teal-500 bg-teal-50/60 text-teal-900',
+      badge: unmappedBadgeCount > 0 ? unmappedBadgeCount : null,
+      badgeColor: 'bg-amber-500 text-white',
+      subtabs: [
+        { id: 'biometric-upload', label: 'Biometric Devices & Setup', icon: Cpu },
+        { id: 'unmapped-mapping', label: 'Unmapped Punches', icon: Fingerprint, badge: unmappedBadgeCount },
+        { id: 'live-logs', label: 'Live Punch Stream', icon: Activity },
+      ],
+    },
+    {
+      id: 'policies-shifts',
+      stageNumber: 'STAGE 02',
+      title: 'Rules, Shifts & Calendar',
+      subtitle: 'Holidays, Cutoffs & Shifts',
+      icon: Settings2,
+      activeColor: 'border-purple-500 bg-purple-50/60 text-purple-900',
+      badge: null,
+      badgeColor: 'bg-purple-600 text-white',
+      subtabs: [
+        { id: 'institutional-holidays', label: 'Institutional Holidays', icon: CalendarDays },
+        { id: 'attendance-rules', label: 'Rules & Cutoffs', icon: Settings2 },
+        { id: 'shift-management', label: 'Shift Management', icon: Clock },
+      ],
+    },
+    {
+      id: 'matrix-sheets',
+      stageNumber: 'STAGE 03',
+      title: 'Attendance Matrix & Audit',
+      subtitle: 'Spreadsheet & Muster Grid',
+      icon: LayoutGrid,
+      activeColor: 'border-emerald-500 bg-emerald-50/60 text-emerald-900',
+      badge: null,
+      badgeColor: 'bg-emerald-600 text-white',
+      subtabs: [
+        { id: 'spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
+        { id: 'detailed-report', label: 'Attendance Matrix Grid', icon: LayoutGrid },
+      ],
+    },
+    {
+      id: 'leave-hub',
+      stageNumber: 'STAGE 04',
+      title: 'Leave Management Desk',
+      subtitle: 'Approvals & Paid Quotas',
+      icon: CalendarDays,
+      activeColor: 'border-sky-500 bg-sky-50/60 text-sky-900',
+      badge: pendingLeavesCount > 0 ? pendingLeavesCount : null,
+      badgeColor: 'bg-rose-500 text-white',
+      subtabs: [
+        { id: 'leave-desk', label: 'Leave Desk Workspace', icon: CalendarDays },
+      ],
+    },
+  ], [unmappedBadgeCount, pendingLeavesCount]);
+
+  const currentStage = React.useMemo(() => {
+    for (const stage of STAGES) {
+      if (stage.subtabs.some(s => s.id === activeTab)) return stage;
+    }
+    return STAGES[0];
+  }, [activeTab, STAGES]);
+
+  const handleSelectStage = (stageId: string) => {
+    const stage = STAGES.find(s => s.id === stageId);
+    if (!stage) return;
+    if (!stage.subtabs.some(s => s.id === activeTab)) {
+      setActiveTab(stage.subtabs[0].id);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <AttendanceWorkforceOverview 
         unmappedCount={unmappedBadgeCount} 
         onNavigateTab={(tab) => setActiveTab(tab)}
       />
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
-        <div className="bg-white border border-slate-200/80 p-2 rounded-3xl shadow-xs overflow-x-auto sticky top-4 z-40 backdrop-blur-md bg-white/95">
-          <TabsList className="bg-transparent h-auto min-w-full w-max flex justify-start gap-1 p-0">
-            <TabsTrigger value="biometric-upload" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-teal-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <Cpu className="h-4 w-4" /> Biometric Devices & Setup
-            </TabsTrigger>
-            <TabsTrigger value="institutional-holidays" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-purple-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <CalendarDays className="h-4 w-4" /> Institutional Holidays
-            </TabsTrigger>
-            <TabsTrigger value="attendance-rules" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-emerald-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <SettingsIcon className="h-4 w-4" /> Rules & Cutoffs
-            </TabsTrigger>
-            <TabsTrigger value="shift-management" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <Clock className="h-4 w-4" /> Shifts
-            </TabsTrigger>
-            <TabsTrigger value="unmapped-mapping" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-amber-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <Fingerprint className="h-4 w-4" /> Unmapped Punches
-              {unmappedBadgeCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-white text-slate-900 shadow-xs animate-pulse">
-                  {unmappedBadgeCount}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="live-logs" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <Activity className="h-4 w-4" /> Live Punch Stream
-            </TabsTrigger>
-            <TabsTrigger value="spreadsheet" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-emerald-700 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <FileSpreadsheet className="h-4 w-4" /> Spreadsheet Mode
-            </TabsTrigger>
-            <TabsTrigger value="detailed-report" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <LayoutGrid className="h-4 w-4" /> Attendance Matrix
-            </TabsTrigger>
-            <TabsTrigger value="leave-desk" className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-sky-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900 shrink-0">
-              <CalendarDays className="h-4 w-4" /> Leave Management
-              {pendingLeavesCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-white text-slate-900 shadow-xs animate-pulse">
-                  {pendingLeavesCount}
-                </span>
-              )}
-            </TabsTrigger>
-          </TabsList>
+
+      {/* TOP WORKFLOW STAGES SELECTOR */}
+      <div className="bg-white border border-slate-200/90 rounded-3xl p-3 shadow-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {STAGES.map((stage) => {
+            const Icon = stage.icon;
+            const isStageActive = currentStage.id === stage.id;
+            return (
+              <button
+                key={stage.id}
+                type="button"
+                onClick={() => handleSelectStage(stage.id)}
+                className={cn(
+                  "flex items-start justify-between gap-3 p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer group",
+                  isStageActive
+                    ? cn("shadow-md ring-2 ring-offset-1 ring-slate-900/10", stage.activeColor)
+                    : "border-slate-200/80 bg-slate-50/50 hover:bg-slate-100/70 hover:border-slate-300 text-slate-700"
+                )}
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className={cn(
+                    "p-2 rounded-xl shrink-0 transition-colors",
+                    isStageActive ? "bg-white shadow-xs text-slate-900" : "bg-slate-200/70 text-slate-600 group-hover:bg-white"
+                  )}>
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className={cn(
+                      "text-[10px] font-black uppercase tracking-wider block leading-none mb-1",
+                      isStageActive ? "text-slate-900/70" : "text-slate-400"
+                    )}>
+                      {stage.stageNumber}
+                    </span>
+                    <h4 className="text-xs font-black text-slate-900 truncate tracking-tight">
+                      {stage.title}
+                    </h4>
+                    <p className="text-[11px] font-semibold text-slate-500 truncate mt-0.5">
+                      {stage.subtitle}
+                    </p>
+                  </div>
+                </div>
+                {stage.badge !== null && (
+                  <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-black shadow-xs shrink-0 animate-pulse", stage.badgeColor)}>
+                    {stage.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+
+        {/* SUBTABS BAR: Rendered below the top stages for smooth navigation */}
+        {currentStage.id !== 'leave-hub' && (
+          <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 mr-1.5 flex items-center gap-1">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
+                {currentStage.title} Views:
+              </span>
+              {currentStage.subtabs.map((subtab) => {
+                const SubIcon = subtab.icon;
+                const isSubActive = activeTab === subtab.id;
+                return (
+                  <button
+                    key={subtab.id}
+                    type="button"
+                    onClick={() => setActiveTab(subtab.id)}
+                    className={cn(
+                      "flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer",
+                      isSubActive
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
+                    )}
+                  >
+                    <SubIcon className="h-3.5 w-3.5" />
+                    {subtab.label}
+                    {Boolean('badge' in subtab && subtab.badge && subtab.badge > 0) && (
+                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white shadow-xs">
+                        {subtab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="text-[11px] font-bold text-slate-600 hidden sm:block">
+              Institutional Period: <span className="text-slate-900 font-black">{month}/{year}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* STAGE WORKSPACE CONTENT */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsContent value="biometric-upload" className="m-0 focus-visible:ring-0">
           <BiometricUploadCard view="devices" month={month} year={year} onPeriodChange={handleAttendancePeriodChange} />
         </TabsContent>
@@ -3605,7 +3733,64 @@ export default function AttendanceManagementTab() {
           />
         </TabsContent>
         <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
-        <TabsContent value="leave-desk" className="m-0 focus-visible:ring-0"><LeaveHubClient /></TabsContent>
+        
+        {/* DEDICATED PROFESSIONAL SLIDE PRESENTATION FOR LEAVE MANAGEMENT */}
+        <TabsContent value="leave-desk" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-right-4 duration-300">
+          <div className="space-y-4">
+            <div className="rounded-3xl border border-sky-200 bg-gradient-to-r from-sky-900 via-slate-900 to-indigo-950 p-6 text-white shadow-xl">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-500/30 text-sky-200 border border-sky-400/30">
+                      Attendance Hub › Slide 04
+                    </span>
+                    <span className="text-xs font-black text-slate-300 uppercase tracking-widest flex items-center gap-1">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                      Official Workforce Leave Slide
+                    </span>
+                  </div>
+                  <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-3">
+                    <CalendarDays className="h-6 w-6 text-sky-300" />
+                    Staff Leave Operations & Institutional Quota Desk
+                  </h2>
+                  <p className="text-xs font-medium text-slate-300 max-w-2xl">
+                    Review and authorize faculty leave requests, maintain statutory paid leave (CL/ML) balances, record unpaid LWP deductions, and safeguard payroll alignment before monthly salary sanctioning.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3 text-center min-w-[100px]">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-sky-200">Pending Review</div>
+                    <div className="text-xl font-black text-white flex items-center justify-center gap-1.5 mt-0.5">
+                      {pendingLeavesCount}
+                      {pendingLeavesCount > 0 && <span className="h-2 w-2 rounded-full bg-rose-400 animate-ping" />}
+                    </div>
+                  </div>
+                  <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3 text-center min-w-[100px]">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-emerald-200">Total Requests</div>
+                    <div className="text-xl font-black text-white mt-0.5">
+                      {leaveRequests?.length || 0}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveTab('detailed-report')}
+                    className="h-11 rounded-2xl font-black text-xs gap-1.5 border-white/30 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md shadow-xs"
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                    Return to Attendance Matrix
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Embedded Leave Desk */}
+            <div className="rounded-3xl border border-slate-200/90 bg-white p-2 shadow-xs">
+              <LeaveHubClient />
+            </div>
+          </div>
+        </TabsContent>
       </Tabs>
     </div>
   );

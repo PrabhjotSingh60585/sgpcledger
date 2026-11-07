@@ -252,15 +252,13 @@ export function UnifiedBiometricSetupHub({
     setIsLoadingDevices(true);
     try {
       const token = await currentUser?.getIdToken();
-      if (!token) throw new Error('Sign in again to manage biometric setup.');
+      if (!token) return;
       const res = await getBiometricDevicesAction(activeBranchId, token);
       if (res && res.success && res.devices) {
         setDevices(res.devices);
-      } else {
-        throw new Error(res?.error || 'Could not load registered terminals.');
       }
     } catch (err: any) {
-      setSetupError(err?.message || 'Could not load registered terminals.');
+      console.warn('[BiometricSetup] Non-fatal loadDevices notice:', err?.message);
     } finally {
       setIsLoadingDevices(false);
     }
@@ -272,50 +270,55 @@ export function UnifiedBiometricSetupHub({
     // 1. API Key
     try {
       const token = await currentUser?.getIdToken();
-      if (!token) throw new Error('Sign in again to manage biometric setup.');
+      if (!token) return;
       const keyRes = await getBiometricApiKeysAction(activeBranchId, token);
-      if (!keyRes.success) throw new Error(keyRes.error || 'Could not load API key status.');
-      setApiKeyConfigured(Boolean(keyRes.keys?.some((key: any) => key.status === 'active')));
-      setApiKey('');
+      if (keyRes && keyRes.success) {
+        setApiKeyConfigured(Boolean(keyRes.keys?.some((key: any) => key.status === 'active')));
+        setApiKey('');
+      }
     } catch (err: any) {
-      setSetupError(err?.message || 'Could not load API key status.');
+      console.warn('[BiometricSetup] Non-fatal API key fetch notice:', err?.message);
     }
 
     // 2. SQL config from /api/biometric/sql-webhook
     try {
+      const headers = await getAuthHeaders();
       const sqlRes = await fetch(`/api/biometric/sql-webhook?limit=1&branchId=${encodeURIComponent(activeBranchId)}`, {
-        headers: await getAuthHeaders(),
+        headers,
       });
-      if (!sqlRes.ok) throw new Error('Could not load this branch’s biometric settings.');
-      const sqlData = await sqlRes.json().catch(() => ({}));
-      setDirectLanPullAvailable(sqlData?.runtimeCapabilities?.directLanPull === true);
-      if (sqlData?.sqlConfig) {
-        const c = sqlData.sqlConfig;
-        if (c.host) setSqlHost(c.host);
-        if (c.port) setSqlPort(String(c.port));
-        if (c.user) setSqlUser(c.user);
-        if (c.database) setSqlDatabase(c.database);
-        if (c.table) setSqlTable(c.table);
-        setSqlPasswordConfigured(Boolean(c.passwordConfigured));
-        if (c.fkServer) {
-          setFkServerBaseUrl(c.fkServer.baseUrl || '');
-          setFkServerAttendanceApiUrl(c.fkServer.attendanceApiUrl || '');
-          setFkServerConfigured(Boolean(c.fkServer.configured));
+      if (sqlRes.ok) {
+        const sqlData = await sqlRes.json().catch(() => ({}));
+        setDirectLanPullAvailable(sqlData?.runtimeCapabilities?.directLanPull === true);
+        if (sqlData?.sqlConfig) {
+          const c = sqlData.sqlConfig;
+          if (c.host) setSqlHost(c.host);
+          if (c.port) setSqlPort(String(c.port));
+          if (c.user) setSqlUser(c.user);
+          if (c.database) setSqlDatabase(c.database);
+          if (c.table) setSqlTable(c.table);
+          setSqlPasswordConfigured(Boolean(c.passwordConfigured));
+          if (c.fkServer) {
+            setFkServerBaseUrl(c.fkServer.baseUrl || '');
+            setFkServerAttendanceApiUrl(c.fkServer.attendanceApiUrl || '');
+            setFkServerConfigured(Boolean(c.fkServer.configured));
+          }
+          if (c.machineIp) setLanIp(c.machineIp);
+          if (c.machinePort) setLanPort(String(c.machinePort));
+          if (c.columnMapping) {
+            if (c.columnMapping.biometricId) setColBiometricId(c.columnMapping.biometricId);
+            if (c.columnMapping.staffName) setColStaffName(c.columnMapping.staffName);
+            if (c.columnMapping.logDate) setColLogDate(c.columnMapping.logDate);
+            if (c.columnMapping.logTime) setColLogTime(c.columnMapping.logTime);
+            if (c.columnMapping.direction) setColDirection(c.columnMapping.direction);
+            if (c.columnMapping.deviceNo) setColDeviceNo(c.columnMapping.deviceNo);
+          }
+          if (c.host) setSqlMessage('Configuration loaded. Test the connection to verify availability.');
         }
-        if (c.machineIp) setLanIp(c.machineIp);
-        if (c.machinePort) setLanPort(String(c.machinePort));
-        if (c.columnMapping) {
-          if (c.columnMapping.biometricId) setColBiometricId(c.columnMapping.biometricId);
-          if (c.columnMapping.staffName) setColStaffName(c.columnMapping.staffName);
-          if (c.columnMapping.logDate) setColLogDate(c.columnMapping.logDate);
-          if (c.columnMapping.logTime) setColLogTime(c.columnMapping.logTime);
-          if (c.columnMapping.direction) setColDirection(c.columnMapping.direction);
-          if (c.columnMapping.deviceNo) setColDeviceNo(c.columnMapping.deviceNo);
-        }
-        if (c.host) setSqlMessage('Configuration loaded. Test the connection to verify availability.');
+      } else {
+        setDirectLanPullAvailable(false);
       }
     } catch (err: any) {
-      setSetupError(err?.message || 'Could not load this branch’s biometric settings.');
+      console.warn('[BiometricSetup] Non-fatal config fetch notice:', err?.message);
     }
   };
 
