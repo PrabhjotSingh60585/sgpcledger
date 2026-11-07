@@ -61,7 +61,7 @@ export function CollegesDirectorySection() {
               const phone = college.contactPhone || college.phone;
               const email = college.contactEmail || college.email;
               const location = college.address || [college.city,college.district].filter(Boolean).join(', ');
-              const enquiry = '/school-enquiry?school=' + encodeURIComponent(name) + '&branchId=' + encodeURIComponent(college.id) + '&institutionType=college';
+              const enquiry = '/college-enquiry?school=' + encodeURIComponent(name) + '&branchId=' + encodeURIComponent(college.id);
               return <article key={college.id} className="overflow-hidden rounded-3xl border border-sky-200 bg-white shadow-lg transition hover:-translate-y-1 hover:shadow-xl dark:border-white/10 dark:bg-slate-900">
                 <div className="space-y-3 p-5">
                   <h3 className="text-lg font-black leading-snug text-slate-950 dark:text-white">{name}</h3>
