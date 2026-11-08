@@ -27,14 +27,15 @@ import { cn } from '@/lib/utils';
 import { ROLE_PORTAL_DETAILS, type RolePortalType } from '@/components/auth/login-constants';
 
 export default function LoginLandingPage() {
+  // Keep the public portal selector in the approved institutional hierarchy.
   const visibleRoles: RolePortalType[] = [
-    'executive', 
-    'assistant-director', 
-    'head-office', 
-    'principal', 
-    'admin', 
-    'branch', 
-    'staff', 
+    'branch',
+    'admin',
+    'principal',
+    'head-office',
+    'executive',
+    'assistant-director',
+    'staff',
     'student'
   ];
 
