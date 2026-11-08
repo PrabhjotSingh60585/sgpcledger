@@ -89,6 +89,9 @@ export function AccountManagementDashboard({
   const {
     branches = [],
     currentBranchId,
+    selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
+    safeNonAdminUsers = [],
     expenses = [],
     bills = [],
     purchaseOrders = [],
@@ -106,9 +109,14 @@ export function AccountManagementDashboard({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
-  // Scope filters
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(currentBranchId || 'ALL');
+  // Scope filters: sync with selectedUserIdForAdmin or currentBranchId
+  const effectiveScopedBranchId = selectedUserIdForAdmin || currentBranchId || 'ALL';
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(effectiveScopedBranchId);
   const [selectedFinancialYear, setSelectedFinancialYear] = useState<string>('2025-26');
+
+  useEffect(() => {
+    setSelectedBranchId(selectedUserIdForAdmin || currentBranchId || 'ALL');
+  }, [selectedUserIdForAdmin, currentBranchId]);
 
   useEffect(() => {
     setMounted(true);
@@ -728,16 +736,29 @@ export function AccountManagementDashboard({
         <div className="flex flex-wrap items-center gap-3">
           {/* Branch / Institution Scope */}
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-1.5 shadow-2xs">
-            <Landmark className="h-4 w-4 text-slate-500" />
-            <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+            <Landmark className="h-4 w-4 text-primary" />
+            <Select 
+              value={selectedBranchId} 
+              onValueChange={(val) => {
+                setSelectedBranchId(val);
+                if (setSelectedUserIdForAdmin) {
+                  setSelectedUserIdForAdmin(val === 'ALL' ? null : val);
+                }
+              }}
+            >
               <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[180px] md:w-[220px]">
                 <SelectValue placeholder="Select Institution" />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Institutions (Consolidated)</SelectItem>
+              <SelectContent className="rounded-2xl shadow-2xl">
+                <SelectItem value="ALL" className="font-black text-primary">All Institutions (Consolidated)</SelectItem>
                 {branches.map((b) => (
-                  <SelectItem key={b.id} value={b.id}>
+                  <SelectItem key={b.id} value={b.id} className="font-bold">
                     {b.branchName || b.name || b.id}
+                  </SelectItem>
+                ))}
+                {safeNonAdminUsers.filter(u => !branches.some(b => b.id === u.uid)).map((u) => (
+                  <SelectItem key={u.uid} value={u.uid} className="font-bold">
+                    {u.displayName || u.schoolName || u.name || u.email}
                   </SelectItem>
                 ))}
               </SelectContent>

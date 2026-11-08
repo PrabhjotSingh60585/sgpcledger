@@ -323,7 +323,16 @@ export const FINANCIAL_SLIDES: FinancialSlideDefinition[] = [
 
 export function FinancialManagementCentre() {
   const { toast } = useToast();
-  const { currentUserProfile, currentBranchId, branches = [] } = useData();
+  const { 
+    currentUserProfile, 
+    currentBranchId, 
+    selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
+    safeNonAdminUsers = [],
+    branches = [] 
+  } = useData();
+
+  const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
 
   // Active slide selection
   const [selectedSlideId, setSelectedSlideId] = useState<string>('01');
@@ -387,14 +396,14 @@ export function FinancialManagementCentre() {
 
   // Reload all records
   const refreshAllRecords = () => {
-    const accs = getAllMasterAccounts(currentBranchId || undefined);
+    const accs = getAllMasterAccounts(effectiveActiveBranchId);
     setMasterAccounts(accs);
     setUnifiedTransactions(getStoredUnifiedTransactions());
     setDayBookEntries(getStoredDayBook());
     setJournalVouchers(getStoredJournalVouchers());
     setTallyBatches(getStoredTallyBatches());
-    setTallyDiffReport(generateTallyDifferenceReport(currentBranchId || undefined));
-    setBrsChequesData(getUnreconciledChequesForBRS(undefined, currentBranchId || undefined));
+    setTallyDiffReport(generateTallyDifferenceReport(effectiveActiveBranchId));
+    setBrsChequesData(getUnreconciledChequesForBRS(undefined, effectiveActiveBranchId));
   };
 
   useEffect(() => {
@@ -414,7 +423,7 @@ export function FinancialManagementCentre() {
       window.removeEventListener('sgpc:bills-updated', handleUpdate);
       window.removeEventListener('sgpc:salary-updated', handleUpdate);
     };
-  }, [currentBranchId]);
+  }, [effectiveActiveBranchId]);
 
   // Selected slide details
   const activeSlide = useMemo(() => {
@@ -444,43 +453,43 @@ export function FinancialManagementCentre() {
       case '01': // Account Management
         return masterAccounts;
       case '02': // Budget Allocation
-        return getMasterExpenseLedgers(currentBranchId || undefined);
+        return getMasterExpenseLedgers(effectiveActiveBranchId);
       case '03': // Income Management
-        return getMasterIncomeLedgers(currentBranchId || undefined);
+        return getMasterIncomeLedgers(effectiveActiveBranchId);
       case '04': // Fee Collection
         return [
-          ...getMasterBankAccounts(currentBranchId || undefined, 'Management Account'),
-          ...getMasterIncomeLedgers(currentBranchId || undefined),
+          ...getMasterBankAccounts(effectiveActiveBranchId, 'Management Account'),
+          ...getMasterIncomeLedgers(effectiveActiveBranchId),
         ];
       case '05': // Expense Management
         return [
-          ...getMasterExpenseLedgers(currentBranchId || undefined),
-          ...getMasterBankAccounts(currentBranchId || undefined),
-          ...getMasterCashAccounts(currentBranchId || undefined),
+          ...getMasterExpenseLedgers(effectiveActiveBranchId),
+          ...getMasterBankAccounts(effectiveActiveBranchId),
+          ...getMasterCashAccounts(effectiveActiveBranchId),
         ];
       case '06': // Bill Management
-        return getMasterExpenseLedgers(currentBranchId || undefined);
+        return getMasterExpenseLedgers(effectiveActiveBranchId);
       case '07': // Advance Management
         return [
-          ...getMasterAdvanceControlLedgers(currentBranchId || undefined),
-          ...getMasterBankAccounts(currentBranchId || undefined),
+          ...getMasterAdvanceControlLedgers(effectiveActiveBranchId),
+          ...getMasterBankAccounts(effectiveActiveBranchId),
         ];
       case '08': // Purchase Management
-        return getMasterExpenseLedgers(currentBranchId || undefined);
+        return getMasterExpenseLedgers(effectiveActiveBranchId);
       case '09': // Salary Management
         return [
-          ...getMasterSalaryPayableLedgers(currentBranchId || undefined),
-          ...getMasterBankAccounts(currentBranchId || undefined),
+          ...getMasterSalaryPayableLedgers(effectiveActiveBranchId),
+          ...getMasterBankAccounts(effectiveActiveBranchId),
         ];
       case '10': // Bank & Cash Management
         return [
-          ...getMasterBankAccounts(currentBranchId || undefined),
-          ...getMasterCashAccounts(currentBranchId || undefined),
+          ...getMasterBankAccounts(effectiveActiveBranchId),
+          ...getMasterCashAccounts(effectiveActiveBranchId),
         ];
       default:
         return masterAccounts.slice(0, 10);
     }
-  }, [activeSlide.id, masterAccounts, currentBranchId]);
+  }, [activeSlide.id, masterAccounts, effectiveActiveBranchId]);
 
   // Relevant transactions for active slide
   const slideTransactions = useMemo(() => {
@@ -567,7 +576,7 @@ export function FinancialManagementCentre() {
     setIsSubmittingTx(true);
     try {
       const res = await recordUnifiedTransaction({
-        branchId: currentBranchId || 'Main Campus',
+        branchId: effectiveActiveBranchId || 'Main Campus',
         transactionDate: new Date().toISOString().slice(0, 10),
         amount: amt,
         sourceModule: newTxModule,
@@ -709,7 +718,7 @@ export function FinancialManagementCentre() {
         netDisbursement: net,
         bankAccountId: bankAcc,
         user: currentUserProfile?.name || 'Payroll Officer',
-        branchId: currentBranchId || 'main_branch',
+        branchId: effectiveActiveBranchId || 'main_branch',
       });
       if (res.success) {
         toast({ title: 'Payroll Disbursed 🟢', description: res.message });
@@ -746,20 +755,43 @@ export function FinancialManagementCentre() {
             </p>
           </div>
 
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {['ALL', 'Masters', 'Transactions', 'Accounting', 'Oversight'].map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setActiveCategoryFilter(cat)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${activeCategoryFilter === cat
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Branch Context Selector */}
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
+              <Building2 className="h-3.5 w-3.5 text-primary" />
+              <Select 
+                value={selectedUserIdForAdmin || 'all-branches'} 
+                onValueChange={(val) => setSelectedUserIdForAdmin && setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
               >
-                {cat}
-              </button>
-            ))}
+                <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[150px]">
+                  <SelectValue placeholder="All Branches" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="all-branches" className="font-bold text-primary">All Branches</SelectItem>
+                  {safeNonAdminUsers.map((u) => (
+                    <SelectItem key={u.uid} value={u.uid} className="font-bold">
+                      {u.displayName || u.schoolName || u.name || u.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              {['ALL', 'Masters', 'Transactions', 'Accounting', 'Oversight'].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setActiveCategoryFilter(cat)}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${activeCategoryFilter === cat
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 

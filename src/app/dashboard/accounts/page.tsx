@@ -11,6 +11,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Building2,
   ExternalLink,
   BookOpen,
@@ -105,7 +112,18 @@ export type AccountsActiveTab =
 export default function AccountsHubPage() {
   const db = useFirestore();
   const router = useRouter();
-  const { currentUserProfile, currentBranchId, branches, advances, expenses } = useData();
+  const { 
+    currentUserProfile, 
+    currentBranchId, 
+    selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
+    safeNonAdminUsers = [],
+    branches = [], 
+    advances = [], 
+    expenses = [] 
+  } = useData();
+
+  const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
 
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
   const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
@@ -145,20 +163,20 @@ export default function AccountsHubPage() {
     }> = [];
 
     // Filter server journals by current branch if set
-    const relevantJournals = currentBranchId
-      ? (serverJournals || []).filter((j: any) => j.branchId === currentBranchId)
+    const relevantJournals = effectiveActiveBranchId
+      ? (serverJournals || []).filter((j: any) => j.branchId === effectiveActiveBranchId)
       : (serverJournals || []);
 
-    const relevantExceptions = currentBranchId
-      ? (postingExceptions || []).filter((ex: any) => ex.branchId === currentBranchId)
+    const relevantExceptions = effectiveActiveBranchId
+      ? (postingExceptions || []).filter((ex: any) => ex.branchId === effectiveActiveBranchId)
       : (postingExceptions || []);
 
-    const relevantAdvances = currentBranchId
-      ? (advances || []).filter((a: any) => a.branchId === currentBranchId)
+    const relevantAdvances = effectiveActiveBranchId
+      ? (advances || []).filter((a: any) => a.branchId === effectiveActiveBranchId)
       : (advances || []);
 
-    const relevantExpenses = currentBranchId
-      ? (expenses || []).filter((e: any) => e.branchId === currentBranchId)
+    const relevantExpenses = effectiveActiveBranchId
+      ? (expenses || []).filter((e: any) => e.branchId === effectiveActiveBranchId)
       : (expenses || []);
 
     // A. Posting Exceptions
@@ -395,11 +413,11 @@ export default function AccountsHubPage() {
   useEffect(() => {
     if (!db) return;
     const role = String(currentUserProfile?.role || '').toLowerCase();
-    const canReadAll = ['superadmin', 'super-admin', 'admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(role);
+    const canReadAll = ['superadmin', 'super-admin', 'admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(role) && !effectiveActiveBranchId;
 
-    const journalQuery = canReadAll || !currentBranchId
+    const journalQuery = canReadAll
       ? collection(db, 'accounting_journal_entries')
-      : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
+      : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', effectiveActiveBranchId));
 
     const unsubJournals = onSnapshot(journalQuery, (snapshot) => {
       const docs: ServerJournal[] = snapshot.docs.map((d) => ({
@@ -409,9 +427,9 @@ export default function AccountsHubPage() {
       setServerJournals(docs);
     }, (err) => console.warn('[Accounts Hub] Firestore journal listener failed:', err));
 
-    const exceptionQuery = canReadAll || !currentBranchId
+    const exceptionQuery = canReadAll
       ? collection(db, 'accounting_posting_exceptions')
-      : query(collection(db, 'accounting_posting_exceptions'), where('branchId', '==', currentBranchId));
+      : query(collection(db, 'accounting_posting_exceptions'), where('branchId', '==', effectiveActiveBranchId));
 
     const unsubExceptions = onSnapshot(exceptionQuery, (snapshot) => {
       const docs = snapshot.docs.map((d) => ({
@@ -425,7 +443,7 @@ export default function AccountsHubPage() {
       unsubJournals();
       unsubExceptions();
     };
-  }, [db, currentUserProfile?.role, currentBranchId]);
+  }, [db, currentUserProfile?.role, effectiveActiveBranchId]);
 
   // General Ledger Health Calculation
   const health = useMemo(() => {
@@ -660,8 +678,8 @@ export default function AccountsHubPage() {
       )}
 
       {/* 2. MODERN STICKY PILL NAVIGATION TABS (FEE HUB COMPLIANT) */}
-      <div className="bg-white border border-slate-200/90 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-40">
-        <div className="flex items-center gap-1 min-w-max">
+      <div className="bg-white border border-slate-200/90 p-2 rounded-3xl shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sticky top-4 z-40">
+        <div className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1">
           {dailyNavTabs.map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
@@ -694,6 +712,27 @@ export default function AccountsHubPage() {
               </button>
             );
           })}
+        </div>
+
+        {/* Global Branch Filter Selector for Admin & Multi-Branch */}
+        <div className="flex items-center gap-1.5 shrink-0 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-1.5 shadow-2xs">
+          <Landmark className="h-4 w-4 text-primary" />
+          <Select 
+            value={selectedUserIdForAdmin || 'all-branches'} 
+            onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
+          >
+            <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-black uppercase text-slate-800 p-0 focus:ring-0 w-[180px] md:w-[220px]">
+              <SelectValue placeholder="Branch: All (Consolidated)" />
+            </SelectTrigger>
+            <SelectContent className="rounded-2xl shadow-2xl">
+              <SelectItem value="all-branches" className="font-black text-primary">All Branches (Consolidated)</SelectItem>
+              {safeNonAdminUsers.map((u) => (
+                <SelectItem key={u.uid} value={u.uid} className="font-bold">
+                  {u.displayName || u.schoolName || u.name || u.email}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
