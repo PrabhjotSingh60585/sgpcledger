@@ -51,6 +51,7 @@ import { FinancialManagementCentre } from '@/components/finance-centre/financial
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
 import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
+import { AccountManagementAnalytics } from '@/components/accounts/account-management-analytics';
 
 export const dynamic = 'force-dynamic';
 
@@ -269,12 +270,12 @@ export default function AccountsHubPage() {
     {
       id: 'financial_centre_action',
       title: 'Accounting Module & Financial Centre',
-      punjabi: 'ਸੰਪੂਰਨ ਲੇਖਾ ਅਤੇ ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ (੧੨ ਸਲਾਈਡਾਂ)',
+      punjabi: 'ਸੰਪੂਰਨ ਲੇਖਾ ਅਤੇ ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ (੧੫ ਸਲਾਈਡਾਂ)',
       description: 'Master double-entry ERP accounting engine: Chart of Accounts, Cash/Bank, Journals, General Ledger, Trial Balance, P&L, Balance Sheet, Budget Control and Fixed Assets.',
-      actionLabel: 'Open 12-Slide Accounting Module',
+      actionLabel: 'Open 15-Slide Accounting Module',
       icon: Layers,
       accent: 'indigo',
-      badge: '12 Active Slides',
+      badge: '15 Active Slides',
       tabTarget: 'financial_centre' as AccountsActiveTab,
     },
     {
@@ -354,7 +355,7 @@ export default function AccountsHubPage() {
     isHighlight?: boolean;
   }[] = [
       { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutGrid, count: null },
-      { id: 'financial_centre', label: 'Accounting Module (12 Slides)', icon: Layers, count: '12 Slides', isHighlight: true },
+      { id: 'financial_centre', label: 'Accounting Module (15 Slides)', icon: Layers, count: '15 Slides', isHighlight: true },
       { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
       { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
       { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
@@ -599,7 +600,10 @@ export default function AccountsHubPage() {
             </Card>
           </div>
 
-                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (12 SLIDES COMMAND BANNER) */}
+          {/* LIVE ACCOUNTING ENGINE ANALYTICS – KEEP KEY VISUALS ON THE MAIN TAB */}
+          <AccountManagementAnalytics />
+
+                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (15 SLIDES COMMAND BANNER) */}
           <div className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
             <div className="absolute -top-12 -right-12 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -609,7 +613,7 @@ export default function AccountsHubPage() {
                     Master ERP Accounting
                   </Badge>
                   <Badge variant="outline" className="border-indigo-400/40 bg-indigo-400/10 text-indigo-300 text-[11px] font-bold">
-                    12 Synchronized Financial Slides
+                    15 Synchronized Financial Slides
                   </Badge>
                   <Badge variant="outline" className="border-emerald-400/40 bg-emerald-400/10 text-emerald-300 text-[11px] font-bold">
                     Double-Entry Auto Posting
@@ -621,10 +625,10 @@ export default function AccountsHubPage() {
                     <span>Integrated Accounting & Financial Management Module</span>
                   </h2>
                   <p className="text-xs md:text-sm text-indigo-200/90 mt-1 leading-relaxed">
-                    Complete institutional accounting engine spanning all 12 operational slides: Master Chart of Accounts, Bank Accounts, Day Book, Cash Book, Journal Vouchers, General Ledger, Trial Balance, Profit & Loss, Balance Sheet, Budget Control, Staff Advances, and Fixed Assets.
+                    Complete institutional accounting engine spanning all 15 operational slides: Master Chart of Accounts, Bank Accounts, Day Book, Cash Book, Journal Vouchers, General Ledger, Trial Balance, Profit & Loss, Balance Sheet, Budget Control, Staff Advances, and Fixed Assets.
                   </p>
                 </div>
-                {/* 12 Slides Quick Navigation Pills */}
+                {/* 15 Slides Quick Navigation Pills */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {[
                     { label: '1. Chart of Accounts', tab: 'chart_of_accounts' },
@@ -661,6 +665,12 @@ export default function AccountsHubPage() {
                   <span>Launch Accounting Module</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
+                <Link href="/dashboard/bills-approval">
+                  <Button variant="outline" className="h-10 w-full rounded-2xl border-rose-300/40 text-rose-100 hover:bg-rose-500/15 hover:text-white font-bold text-xs">
+                    <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                    Financial Approval Centre
+                  </Button>
+                </Link>
                 <Link href="/dashboard/accounts/reports">
                   <Button
                     variant="outline"

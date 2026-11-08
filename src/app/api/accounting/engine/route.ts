@@ -199,15 +199,52 @@ export async function GET(request: Request) {
       .filter((item: any) => String(item.status || 'open') !== 'resolved')
       .sort((a: any, b: any) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
 
+    const postedJournals = journalsAll.filter((item: any) => String(item.status || '').toLowerCase() === 'posted');
+    const postedEvents = eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() === 'posted');
+
+    // Aggregates are calculated from the complete branch/date-scoped result set,
+    // not just the paginated rows returned to the UI.
+    const monthlyMap = new Map<string, { month: string; voucherCount: number; postedValue: number }>();
+    for (const journal of postedJournals) {
+      const date = String(journal.accountingDate || '');
+      const monthKey = /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : '';
+      if (!monthKey) continue;
+      const row = monthlyMap.get(monthKey) || { month: monthKey, voucherCount: 0, postedValue: 0 };
+      row.voucherCount += 1;
+      // A balanced journal's debit total is its transaction value; never add
+      // debit and credit together or the same voucher would be counted twice.
+      row.postedValue += Number(journal.totalDebit || 0);
+      monthlyMap.set(monthKey, row);
+    }
+    const monthlyActivity = Array.from(monthlyMap.values())
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .slice(-12)
+      .map((row) => ({ ...row, postedValue: Number(row.postedValue.toFixed(2)) }));
+
+    const moduleMap = new Map<string, { module: string; eventCount: number; postedValue: number }>();
+    for (const event of postedEvents) {
+      const module = String(event.sourceModule || 'unknown');
+      const row = moduleMap.get(module) || { module, eventCount: 0, postedValue: 0 };
+      row.eventCount += 1;
+      row.postedValue += Number(event.amount || 0);
+      moduleMap.set(module, row);
+    }
+    const sourceModuleTotals = Array.from(moduleMap.values())
+      .sort((a, b) => b.postedValue - a.postedValue)
+      .map((row) => ({ ...row, postedValue: Number(row.postedValue.toFixed(2)) }));
+
     const summary = {
       eventsReceived: eventsAll.length,
-      posted: eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() === 'posted').length,
+      posted: postedEvents.length,
       awaitingMapping: eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() === 'awaiting_mapping').length,
       pending: eventsAll.filter((item: any) => !['posted', 'awaiting_mapping'].includes(String(item.postingStatus || item.status || '').toLowerCase())).length,
-      postedJournals: journalsAll.filter((item: any) => String(item.status || '').toLowerCase() === 'posted').length,
+      unpostedEvents: eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() !== 'posted').length,
+      postedJournals: postedJournals.length,
       openExceptions: exceptionsAll.filter((item: any) => String(item.status || 'open') !== 'resolved').length,
-      debitTotal: Number(journalsAll.reduce((sum: number, item: any) => sum + Number(item.totalDebit || 0), 0).toFixed(2)),
-      creditTotal: Number(journalsAll.reduce((sum: number, item: any) => sum + Number(item.totalCredit || 0), 0).toFixed(2)),
+      debitTotal: Number(postedJournals.reduce((sum: number, item: any) => sum + Number(item.totalDebit || 0), 0).toFixed(2)),
+      creditTotal: Number(postedJournals.reduce((sum: number, item: any) => sum + Number(item.totalCredit || 0), 0).toFixed(2)),
+      monthlyActivity,
+      sourceModuleTotals,
     };
 
     const counts = { ...summary };
