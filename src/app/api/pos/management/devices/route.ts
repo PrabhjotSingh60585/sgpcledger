@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminRequestContext } from '@/lib/api-auth';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { PosDevice } from '@/lib/pos-types';
 
 export const dynamic = 'force-dynamic';
@@ -21,24 +21,103 @@ const statusSchema = z.object({
   status: z.enum(['active', 'inactive', 'blocked']),
 });
 
-function scopedBranchId(context: NonNullable<Awaited<ReturnType<typeof getAdminRequestContext>>>) {
-  return context.profile.branchId || context.profile.branchCode || context.uid;
+type PosManagementContext = {
+  uid: string;
+  profile: Record<string, any>;
+  isBranch: boolean;
+  isAdmin: boolean;
+  isExecutive: boolean;
+  isSuperAdmin: boolean;
+};
+
+function scopedBranchId(context: PosManagementContext) {
+  return String(context.profile.branchId || context.profile.branchCode || context.uid).trim();
 }
 
-async function authorize(request: Request) {
-  const context = await getAdminRequestContext(request);
-  if (!context) return { response: NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 }) };
-  if (!context.isBranch && !context.isAdmin && !context.isExecutive && !context.isSuperAdmin) {
-    return { response: NextResponse.json({ success: false, error: 'You are not allowed to manage POS devices.' }, { status: 403 }) };
-  }
+/**
+ * POS management is available to central administrators and the institution's
+ * branch management/accounts roles. The shared admin helper historically
+ * omitted Principal, Cashier and Accounts Officer, causing valid signed-in
+ * users to receive "Authentication required" despite sending a Firebase ID token.
+ *
+ * This fallback verifies the Firebase token server-side, enforces account
+ * status and the same 2-step verification requirement, then grants only
+ * branch-scoped POS management to those explicitly supported operational roles.
+ */
+async function authorize(request: Request): Promise<
+  { context: PosManagementContext; db: FirebaseFirestore.Firestore } |
+  { response: ReturnType<typeof NextResponse.json> }
+> {
   const db = getAdminDb();
   if (!db) return { response: NextResponse.json({ success: false, error: 'Firestore is not initialized.' }, { status: 503 }) };
-  return { context, db };
+
+  const shared = await getAdminRequestContext(request);
+  if (shared) {
+    if (!shared.isBranch && !shared.isAdmin && !shared.isExecutive && !shared.isSuperAdmin) {
+      return { response: NextResponse.json({ success: false, error: 'You are not allowed to manage POS devices.' }, { status: 403 }) };
+    }
+    return {
+      context: {
+        uid: shared.uid,
+        profile: shared.profile as Record<string, any>,
+        isBranch: shared.isBranch,
+        isAdmin: shared.isAdmin,
+        isExecutive: shared.isExecutive,
+        isSuperAdmin: shared.isSuperAdmin,
+      },
+      db,
+    };
+  }
+
+  const authorization = request.headers.get('authorization') || '';
+  const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  if (!token) return { response: NextResponse.json({ success: false, error: 'Authentication required. Please sign in again.' }, { status: 401 }) };
+
+  try {
+    const adminAuth = getAdminAuth();
+    if (!adminAuth) return { response: NextResponse.json({ success: false, error: 'Authentication service is unavailable.' }, { status: 503 }) };
+    const decoded = await adminAuth.verifyIdToken(token);
+    const snapshot = await db.collection('users').doc(decoded.uid).get();
+    const profile = (snapshot.data() || {}) as Record<string, any>;
+    const role = String(profile.role || profile.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+
+    if (!snapshot.exists || ['suspended', 'deleted'].includes(String(profile.status || '').toLowerCase())) {
+      return { response: NextResponse.json({ success: false, error: 'Your account is not active or is not provisioned for POS management.' }, { status: 403 }) };
+    }
+
+    if (profile.twoFactorEnabled) {
+      const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decoded as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) {
+        return { response: NextResponse.json({ success: false, error: 'Complete 2-step verification, then refresh this page.' }, { status: 401 }) };
+      }
+    }
+
+    const branchRoles = new Set(['principal', 'branch_principal', 'cashier', 'accounts_officer', 'accountant']);
+    if (!branchRoles.has(role)) {
+      return { response: NextResponse.json({ success: false, error: 'Your account role is not authorized to manage POS devices.' }, { status: 403 }) };
+    }
+    const context: PosManagementContext = {
+      uid: decoded.uid,
+      profile,
+      isBranch: true,
+      isAdmin: false,
+      isExecutive: false,
+      isSuperAdmin: false,
+    };
+    if (!scopedBranchId(context)) {
+      return { response: NextResponse.json({ success: false, error: 'Your account is not linked to an institution branch. Contact the administrator.' }, { status: 403 }) };
+    }
+    return { context, db };
+  } catch (error) {
+    console.warn('[POS management] Authentication failed:', error);
+    return { response: NextResponse.json({ success: false, error: 'Your sign-in could not be verified. Please sign in again.' }, { status: 401 }) };
+  }
 }
 
 export async function GET(request: Request) {
   const access = await authorize(request);
-  if (access.response) return access.response;
+  if ('response' in access) return access.response;
   const { context, db } = access;
   const requestedBranch = new URL(request.url).searchParams.get('branchId') || '';
   const branchId = context.isBranch ? scopedBranchId(context) : requestedBranch || scopedBranchId(context);
@@ -59,7 +138,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const access = await authorize(request);
-  if (access.response) return access.response;
+  if ('response' in access) return access.response;
   const { context, db } = access;
   const parsed = deviceSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: 'Enter a device name and valid branch.' }, { status: 400 });
@@ -95,7 +174,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const access = await authorize(request);
-  if (access.response) return access.response;
+  if ('response' in access) return access.response;
   const { context, db } = access;
   const parsed = statusSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: 'Choose a valid device and status.' }, { status: 400 });
