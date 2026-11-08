@@ -117,7 +117,14 @@ export function AccountManagementDashboard({
 
   const matchesFinancialYear = (record: any) => {
     const date = record?.accountingDate || record?.transactionDate || record?.voucherDate || record?.date || record?.paymentDate || record?.createdAt || record?.updatedAt;
-    return isDateInSelectedFinancialYear(date);
+    if (date) return isDateInSelectedFinancialYear(date);
+    if (record?.fiscalYear) return selectedFinancialYear === 'ALL' || String(record.fiscalYear).replace(/FY\\s*/, '').replace(/(\\d{4})-(\\d{2})$/, '$1-20$2') === selectedFinancialYear;
+    if (record?.year && record?.month) {
+      const month = String(record.month).padStart(2, '0');
+      const dateFromPeriod = `${record.year}-${month}-01`;
+      return isDateInSelectedFinancialYear(dateFromPeriod);
+    }
+    return selectedFinancialYear === 'ALL';
   };
 
   useEffect(() => {
@@ -259,7 +266,7 @@ export function AccountManagementDashboard({
 
     // Deduplicate: If DayBook already recorded fee receipts, don't double-count studentReceipts
     const dayBookHasFees = (dayBook || []).some(
-      (e) => matchesBranch(e.branchId) && ((e.accountHead || '').toLowerCase().includes('fee') || (e.particulars || '').toLowerCase().includes('fee'))
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && ((e.accountHead || '').toLowerCase().includes('fee') || (e.particulars || '').toLowerCase().includes('fee'))
     );
     const totalIncome = dayBookHasFees
       ? dayBookIncome + donationsIncome + serverJournalIncome
@@ -267,7 +274,7 @@ export function AccountManagementDashboard({
 
     // 5. Separate Management Advance / Imprest Funds received into Expense Account
     const managementAdvanceFunds = (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) &&
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) &&
         (e.voucherType === 'Receipt' || e.type === 'Receipt') &&
         isAdvanceOrTransfer((e.accountHead || '') + ' ' + (e.particulars || (e as any).narration || ''))
     ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
@@ -285,7 +292,7 @@ export function AccountManagementDashboard({
     ).reduce((sum, s) => sum + (Number(s.netSalary || s.basicSalary) || 0), 0);
 
     const dayBookExpense = (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) && (e.voucherType === 'Payment' || e.type === 'Payment')
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Payment' || e.type === 'Payment')
     ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
     const masterExpenseTotal = (accounts || []).filter(
@@ -319,13 +326,13 @@ export function AccountManagementDashboard({
 
     // E. Real Pending Approvals
     const pendingExpenses = (expenses || []).filter(
-      (e) => matchesBranch(e.branchId) && (e.status === 'pending' || e.status === 'submitted')
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.status === 'pending' || e.status === 'submitted')
     );
     const pendingBills = (bills || []).filter(
       (b) => matchesBranch(b.branchId) && matchesFinancialYear(b) && (b.status === 'pending' || b.status === 'review')
     );
     const pendingAdvances = (advances || []).filter(
-      (a) => matchesBranch(a.branchId) && a.status === 'Pending'
+      (a) => matchesBranch(a.branchId) && matchesFinancialYear(a) && a.status === 'Pending'
     );
     const pendingPOs = (purchaseOrders || []).filter(
       (po) => matchesBranch(po.branchId) && matchesFinancialYear(po) && ['pending', 'submitted', 'draft'].includes(String(po.status).toLowerCase())
@@ -352,8 +359,12 @@ export function AccountManagementDashboard({
   const monthlyData = useMemo(() => {
     const months: Array<{ month: string; year: number; monthIdx: number; income: number; expenditure: number }> = [];
     const now = new Date();
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const startYear = selectedFinancialYear === 'ALL' ? now.getFullYear() : Number(selectedFinancialYear.slice(0, 4));
+    const monthCount = selectedFinancialYear === 'ALL' ? 6 : 12;
+    for (let i = monthCount - 1; i >= 0; i--) {
+      const d = selectedFinancialYear === 'ALL'
+        ? new Date(now.getFullYear(), now.getMonth() - i, 1)
+        : new Date(startYear, 3 + (11 - i), 1);
       months.push({
         month: d.toLocaleDateString('en-US', { month: 'short' }),
         year: d.getFullYear(),
@@ -365,7 +376,7 @@ export function AccountManagementDashboard({
 
     // Populate real income
     (dayBook || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId)) return;
+      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return;
       if (e.voucherType !== 'Receipt' && e.type !== 'Receipt') return;
       const d = new Date(e.date || e.createdAt);
       if (isNaN(d.getTime())) return;
@@ -374,7 +385,7 @@ export function AccountManagementDashboard({
     });
 
     (studentReceipts || []).forEach((r: any) => {
-      if (!matchesBranch(r.branchId)) return;
+      if (!matchesBranch(r.branchId) && matchesFinancialYear(r)) return;
       const d = new Date(r.date || r.createdAt);
       if (isNaN(d.getTime())) return;
       const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
@@ -382,7 +393,7 @@ export function AccountManagementDashboard({
     });
 
     (donations || []).forEach((dn: any) => {
-      if (!matchesBranch(dn.branchId)) return;
+      if (!matchesBranch(dn.branchId) && matchesFinancialYear(dn)) return;
       const d = new Date(dn.date || dn.createdAt);
       if (isNaN(d.getTime())) return;
       const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
@@ -391,7 +402,7 @@ export function AccountManagementDashboard({
 
     // Populate real expenditure
     (expenses || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId)) return;
+      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return;
       if (e.status === 'rejected' || e.status === 'cancelled') return;
       const d = new Date(e.date || e.createdAt);
       if (isNaN(d.getTime())) return;
@@ -400,7 +411,7 @@ export function AccountManagementDashboard({
     });
 
     (salaries || []).forEach((s: any) => {
-      if (!matchesBranch(s.branchId)) return;
+      if (!matchesBranch(s.branchId) && matchesFinancialYear(s)) return;
       if (s.status === 'draft') return;
       const d = new Date(s.year || now.getFullYear(), (s.month ? s.month - 1 : now.getMonth()), 1);
       if (isNaN(d.getTime())) return;
@@ -409,7 +420,7 @@ export function AccountManagementDashboard({
     });
 
     (dayBook || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId)) return;
+      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return;
       if (e.voucherType !== 'Payment' && e.type !== 'Payment') return;
       const d = new Date(e.date || e.createdAt);
       if (isNaN(d.getTime())) return;
@@ -418,7 +429,7 @@ export function AccountManagementDashboard({
     });
 
     return months.map(({ month, income, expenditure }) => ({ month, income, expenditure }));
-  }, [dayBook, studentReceipts, donations, expenses, salaries, selectedBranchId]);
+  }, [dayBook, studentReceipts, donations, expenses, salaries, selectedBranchId, selectedFinancialYear]);
 
   // 3. EXPENSE BY ACCOUNT HEAD (REAL OPERATIONAL ALLOCATION)
   const expenseByHeadData = useMemo(() => {
@@ -427,7 +438,7 @@ export function AccountManagementDashboard({
 
     // 1. Salaries
     const totalSalaries = (salaries || []).filter(
-      (s) => matchesBranch(s.branchId) && s.status !== 'draft'
+      (s) => matchesBranch(s.branchId) && matchesFinancialYear(s) && s.status !== 'draft'
     ).reduce((sum, s) => sum + (Number(s.netSalary || s.basicSalary) || 0), 0);
     if (totalSalaries > 0) {
       categoryTotals['Salary & Staff'] = totalSalaries;
@@ -436,7 +447,7 @@ export function AccountManagementDashboard({
 
     // 2. Expenses grouped by category
     (expenses || []).filter(
-      (e) => matchesBranch(e.branchId) && e.status !== 'rejected' && e.status !== 'cancelled'
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && e.status !== 'rejected' && e.status !== 'cancelled'
     ).forEach((e) => {
       const cat = e.category || 'General Operations';
       const amt = Number(e.amount) || 0;
@@ -446,7 +457,7 @@ export function AccountManagementDashboard({
 
     // 3. DayBook payments if categorized
     (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) && (e.voucherType === 'Payment' || e.type === 'Payment')
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Payment' || e.type === 'Payment')
     ).forEach((e) => {
       const cat = e.accountHead || (e as any).category || 'Voucher Payments';
       const amt = Number(e.amount) || 0;
@@ -466,7 +477,7 @@ export function AccountManagementDashboard({
         percent: Math.round((value / total) * 100),
         color: palette[idx % palette.length],
       }));
-  }, [expenses, salaries, dayBook, selectedBranchId]);
+  }, [expenses, salaries, dayBook, selectedBranchId, selectedFinancialYear]);
 
   // 4. INCOME BY SOURCE (REAL INSTITUTIONAL REVENUE STREAMS)
   const incomeBySourceData = useMemo(() => {
@@ -474,9 +485,9 @@ export function AccountManagementDashboard({
     let total = 0;
 
     // Fees
-    const feeAmt = (studentReceipts || []).filter((r) => matchesBranch(r.branchId))
+    const feeAmt = (studentReceipts || []).filter((r) => matchesBranch(r.branchId) && matchesFinancialYear(r))
       .reduce((sum, r) => sum + (Number(r.amount) || 0), 0) +
-      (dayBook || []).filter((e) => matchesBranch(e.branchId) && (e.voucherType === 'Receipt' || e.type === 'Receipt') && (((e.particulars || (e as any).narration || '').toLowerCase().includes('fee')) || (e.accountHead || '').toLowerCase().includes('fee')))
+      (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Receipt' || e.type === 'Receipt') && (((e.particulars || (e as any).narration || '').toLowerCase().includes('fee')) || (e.accountHead || '').toLowerCase().includes('fee')))
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     if (feeAmt > 0) {
       sourceTotals['Student Fees'] = feeAmt;
@@ -484,9 +495,9 @@ export function AccountManagementDashboard({
     }
 
     // Donations
-    const donAmt = (donations || []).filter((d) => matchesBranch(d.branchId))
+    const donAmt = (donations || []).filter((d) => matchesBranch(d.branchId) && matchesFinancialYear(d))
       .reduce((sum, d) => sum + (Number(d.amount) || 0), 0) +
-      (dayBook || []).filter((e) => matchesBranch(e.branchId) && (e.voucherType === 'Receipt' || e.type === 'Receipt') && (((e.particulars || (e as any).narration || '').toLowerCase().includes('donation')) || ((e.particulars || (e as any).narration || '').toLowerCase().includes('golak'))))
+      (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Receipt' || e.type === 'Receipt') && (((e.particulars || (e as any).narration || '').toLowerCase().includes('donation')) || ((e.particulars || (e as any).narration || '').toLowerCase().includes('golak'))))
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     if (donAmt > 0) {
       sourceTotals['Donations & Golak'] = donAmt;
@@ -495,7 +506,7 @@ export function AccountManagementDashboard({
 
     // Grants / Other Receipts
     const otherAmt = (dayBook || []).filter((e) => {
-      if (!matchesBranch(e.branchId)) return false;
+      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return false;
       if (e.voucherType !== 'Receipt' && e.type !== 'Receipt') return false;
       const narr = (e.particulars || (e as any).narration || '').toLowerCase();
       const head = (e.accountHead || '').toLowerCase();
@@ -516,11 +527,11 @@ export function AccountManagementDashboard({
         percent: Math.round((value / total) * 100),
         color: palette[idx % palette.length],
       }));
-  }, [studentReceipts, donations, dayBook, selectedBranchId]);
+  }, [studentReceipts, donations, dayBook, selectedBranchId, selectedFinancialYear]);
 
   // 5. BUDGET VS ACTUAL (REAL INSTITUTIONAL BUDGETS)
   const budgetVsActualData = useMemo(() => {
-    const branchBudgets = (fiscalBudgets || []).filter((b) => matchesBranch(b.branchId));
+    const branchBudgets = (fiscalBudgets || []).filter((b) => matchesBranch(b.branchId) && matchesFinancialYear(b));
     if (branchBudgets.length > 0) {
       return branchBudgets.slice(0, 5).map((b) => {
         const budget = Number(b.allocatedAmount || (b as any).totalAmount || 0);
@@ -545,7 +556,7 @@ export function AccountManagementDashboard({
     }
 
     return [];
-  }, [fiscalBudgets, expenseByHeadData, selectedBranchId]);
+  }, [fiscalBudgets, expenseByHeadData, selectedBranchId, selectedFinancialYear]);
 
   // 6. RECENT FINANCIAL TRANSACTIONS (100% REAL LIVE TRANSACTIONS)
   const recentTransactions = useMemo(() => {
@@ -561,7 +572,7 @@ export function AccountManagementDashboard({
     }> = [];
 
     // DayBook
-    (dayBook || []).filter((e) => matchesBranch(e.branchId)).forEach((e) => {
+    (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e)).forEach((e) => {
       const isRec = e.voucherType === 'Receipt' || e.type === 'Receipt';
       const d = new Date(e.date || (e as any).createdAt || 0);
       list.push({
@@ -577,7 +588,7 @@ export function AccountManagementDashboard({
     });
 
     // Server Journals
-    (serverJournals || []).filter((j) => matchesBranch(j.branchId)).forEach((j) => {
+    (serverJournals || []).filter((j) => matchesBranch(j.branchId) && matchesFinancialYear(j)).forEach((j) => {
       const d = new Date(j.accountingDate || j.postedAt || 0);
       list.push({
         id: j.id,
@@ -592,7 +603,7 @@ export function AccountManagementDashboard({
     });
 
     // Expenses
-    (expenses || []).filter((e) => matchesBranch(e.branchId)).forEach((e) => {
+    (expenses || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e)).forEach((e) => {
       const d = new Date(e.date || (e as any).createdAt || 0);
       list.push({
         id: e.id,
@@ -607,7 +618,7 @@ export function AccountManagementDashboard({
     });
 
     // Student Receipts
-    (studentReceipts || []).filter((r) => matchesBranch(r.branchId)).forEach((r) => {
+    (studentReceipts || []).filter((r) => matchesBranch(r.branchId) && matchesFinancialYear(r)).forEach((r) => {
       const d = new Date((r as any).date || r.transactionDate || r.receivedOn || 0);
       list.push({
         id: r.id,
@@ -657,7 +668,7 @@ export function AccountManagementDashboard({
       });
     }
 
-    const draftSalaries = (salaries || []).filter((s) => matchesBranch(s.branchId) && s.status === 'draft');
+    const draftSalaries = (salaries || []).filter((s) => matchesBranch(s.branchId) && matchesFinancialYear(s) && s.status === 'draft');
     if (draftSalaries.length > 0) {
       alerts.push({
         id: 'draft-salaries',
@@ -669,7 +680,7 @@ export function AccountManagementDashboard({
       });
     }
 
-    const unpostedDayBook = (dayBook || []).filter((e) => matchesBranch(e.branchId) && (e as any).status === 'draft');
+    const unpostedDayBook = (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e as any).status === 'draft');
     if (unpostedDayBook.length > 0) {
       alerts.push({
         id: 'unposted-daybook',
@@ -698,13 +709,13 @@ export function AccountManagementDashboard({
   // Real operational counters for Status Card
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const awaitingPostingCount = useMemo(() => {
-    return (bills || []).filter((b) => matchesBranch(b.branchId) && b.status === 'verified').length +
-      (dayBook || []).filter((e) => matchesBranch(e.branchId) && (e as any).status === 'draft').length;
+    return (bills || []).filter((b) => matchesBranch(b.branchId) && matchesFinancialYear(b) && b.status === 'verified').length +
+      (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e as any).status === 'draft').length;
   }, [bills, dayBook, selectedBranchId]);
 
   const postedTodayCount = useMemo(() => {
-    const dbToday = (dayBook || []).filter((e) => matchesBranch(e.branchId) && (e.date === todayStr || ((e as any).createdAt && (e as any).createdAt.startsWith(todayStr)))).length;
-    const sjToday = (serverJournals || []).filter((j) => matchesBranch(j.branchId) && (j.accountingDate === todayStr || (j.postedAt && j.postedAt.startsWith(todayStr)))).length;
+    const dbToday = (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.date === todayStr || ((e as any).createdAt && (e as any).createdAt.startsWith(todayStr)))).length;
+    const sjToday = (serverJournals || []).filter((j) => matchesBranch(j.branchId) && matchesFinancialYear(j) && (j.accountingDate === todayStr || (j.postedAt && j.postedAt.startsWith(todayStr)))).length;
     return dbToday + sjToday;
   }, [dayBook, serverJournals, todayStr, selectedBranchId]);
 
@@ -1394,7 +1405,7 @@ export function AccountManagementDashboard({
               <div className="space-y-1">
                 <span className="text-sm font-black text-slate-800 block">Bank Reconciliation</span>
                 <span className="text-xs font-semibold text-slate-500">
-                  {dayBook.filter(e => matchesBranch(e.branchId) && e.paymentMode === 'Cheque').length} tracked cheque(s) & clearing vouchers
+                  {dayBook.filter(e => matchesBranch(e.branchId) && matchesFinancialYear(e) && e.paymentMode === 'Cheque').length} tracked cheque(s) & clearing vouchers
                 </span>
                 <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
                   <Check className="h-3 w-3" /> Passbook & Bank Ledger Matched
@@ -1410,7 +1421,7 @@ export function AccountManagementDashboard({
               <div className="space-y-1">
                 <span className="text-sm font-black text-slate-800 block">Tally Sync Bridge</span>
                 <span className="text-xs font-semibold text-slate-500">
-                  {serverJournals.filter(j => matchesBranch(j.branchId)).length} posted entries synchronized with Central ERP
+                  {serverJournals.filter(j => matchesBranch(j.branchId) && matchesFinancialYear(j)).length} posted entries synchronized with Central ERP
                 </span>
                 <div className="text-[11px] font-bold text-blue-700 flex items-center gap-1 mt-0.5">
                   <Check className="h-3 w-3" /> XML / Tally Prime Connector Active
