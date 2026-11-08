@@ -132,6 +132,10 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   // Staff Search and Filter state
   const [staffSearchQuery, setStaffSearchQuery] = React.useState('');
   const [filterUnonboardedOnly, setFilterUnonboardedOnly] = React.useState(true);
+  const [categoryFilter, setCategoryFilter] = React.useState<string>('all');
+  const [departmentFilter, setDepartmentFilter] = React.useState<string>('all');
+  const [designationFilter, setDesignationFilter] = React.useState<string>('all');
+  const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>('');
 
   // Form Fields
@@ -194,11 +198,60 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
     return set;
   }, [allUsers, employees]);
 
+  const dynamicCategories = React.useMemo(() => {
+    const set = new Set<string>();
+    (employees || []).forEach((e: any) => {
+      const cat = e.staffCategory || e.category;
+      if (cat && String(cat).trim()) set.add(String(cat).trim());
+    });
+    return Array.from(set).sort();
+  }, [employees]);
+
+  const dynamicDepartments = React.useMemo(() => {
+    const set = new Set<string>();
+    (employees || []).forEach((e: any) => {
+      if (e.department && String(e.department).trim()) set.add(String(e.department).trim());
+    });
+    return Array.from(set).sort();
+  }, [employees]);
+
+  const dynamicDesignations = React.useMemo(() => {
+    const set = new Set<string>();
+    (employees || []).forEach((e: any) => {
+      if (e.designation && String(e.designation).trim()) set.add(String(e.designation).trim());
+    });
+    return Array.from(set).sort();
+  }, [employees]);
+
   // Filtered employees list for the picker
   const filteredEmployees = React.useMemo(() => {
-    return (employees || []).filter((emp) => {
+    return (employees || []).filter((emp: any) => {
       const isLinked = linkedEmployeeIds.has(emp.id) || (emp.email && existingUserEmails.has(emp.email.toLowerCase().trim()));
       if (filterUnonboardedOnly && isLinked) return false;
+
+      // Category filter
+      if (categoryFilter !== 'all') {
+        const cat = (emp.staffCategory || emp.category || '').toLowerCase();
+        if (cat !== categoryFilter.toLowerCase()) return false;
+      }
+
+      // Department filter
+      if (departmentFilter !== 'all') {
+        const dept = (emp.department || '').toLowerCase();
+        if (dept !== departmentFilter.toLowerCase()) return false;
+      }
+
+      // Designation filter
+      if (designationFilter !== 'all') {
+        const desig = (emp.designation || '').toLowerCase();
+        if (desig !== designationFilter.toLowerCase()) return false;
+      }
+
+      // Status filter
+      if (statusFilter !== 'all') {
+        const s = (emp.status || 'Active').toLowerCase();
+        if (s !== statusFilter.toLowerCase()) return false;
+      }
 
       if (!staffSearchQuery.trim()) return true;
       const q = staffSearchQuery.toLowerCase();
@@ -208,7 +261,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
       const matchSr = String(emp.srNo || '').includes(q);
       return Boolean(matchName || matchDesig || matchPhone || matchSr);
     });
-  }, [employees, linkedEmployeeIds, existingUserEmails, filterUnonboardedOnly, staffSearchQuery]);
+  }, [employees, linkedEmployeeIds, existingUserEmails, filterUnonboardedOnly, categoryFilter, departmentFilter, designationFilter, statusFilter, staffSearchQuery]);
 
   const totalStaffCount = employees?.length || 0;
   const unonboardedStaffCount = React.useMemo(() => {
@@ -855,6 +908,72 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
                     <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                     {filterUnonboardedOnly ? 'Showing Un-onboarded Only' : 'Showing All Staff'}
                   </Button>
+                </div>
+              </div>
+
+              {/* Multi-Filter Bar: Category, Department, Designation, Status */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-white dark:bg-slate-900 p-2.5 rounded-2xl border shadow-xs">
+                {/* Category Filter */}
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Category:</span>
+                  <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                    <SelectTrigger className="h-8 rounded-xl text-xs font-bold bg-slate-50 dark:bg-slate-800 border-none">
+                      <SelectValue placeholder="All Categories" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="all" className="font-bold">All Categories</SelectItem>
+                      {dynamicCategories.map((c) => (
+                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Department Filter */}
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Department:</span>
+                  <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
+                    <SelectTrigger className="h-8 rounded-xl text-xs font-bold bg-slate-50 dark:bg-slate-800 border-none">
+                      <SelectValue placeholder="All Departments" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="all" className="font-bold">All Departments</SelectItem>
+                      {dynamicDepartments.map((d) => (
+                        <SelectItem key={d} value={d}>{d}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Designation Filter */}
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Designation:</span>
+                  <Select value={designationFilter} onValueChange={setDesignationFilter}>
+                    <SelectTrigger className="h-8 rounded-xl text-xs font-bold bg-slate-50 dark:bg-slate-800 border-none">
+                      <SelectValue placeholder="All Designations" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="all" className="font-bold">All Designations</SelectItem>
+                      {dynamicDesignations.map((d) => (
+                        <SelectItem key={d} value={d}>{d}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Status Filter */}
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Status:</span>
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger className="h-8 rounded-xl text-xs font-bold bg-slate-50 dark:bg-slate-800 border-none">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="all" className="font-bold">All Statuses</SelectItem>
+                      <SelectItem value="active" className="font-bold">Active Staff</SelectItem>
+                      <SelectItem value="inactive" className="font-bold">Inactive Staff</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 

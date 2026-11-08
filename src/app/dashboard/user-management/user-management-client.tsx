@@ -6,17 +6,22 @@ import { useFirestore } from '@/firebase/provider';
 import { doc } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { OnboardUserTab } from './onboard-user-tab';
-import { userManagementColumns } from './columns';
-import { PartiesTable } from '@/components/parties/parties-table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import RoleManagementTab from './role-management-tab';
+import { OverviewTab } from './overview-tab';
+import { UserDirectoryTab } from './user-directory-tab';
+import { RolesTab } from './roles-tab';
+import { InvitationsTab } from './invitations-tab';
+import { Security2FATab } from './security-2fa-tab';
+import { AccessHistoryTab } from './access-history-tab';
+import { UserProfileDrawer } from './user-profile-drawer';
 import PermissionsTab from './permissions-tab';
-import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus, Columns, ChevronDown, Save, Loader2 } from 'lucide-react';
+import type { DirectoryUserRecord, AccountStatus, AccountLinkingStatus } from './types';
+import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus, Columns, ChevronDown, Save, Loader2, LayoutGrid } from 'lucide-react';
 import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
 import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
 import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
 import { MapExistingStaffAccountsDialog } from '@/components/staff-documents/map-existing-staff-accounts-dialog';
 import { useSearchParams } from 'next/navigation';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -136,9 +141,17 @@ function Bulk2FADialog({
 export function UserManagementClient() {
   const searchParams = useSearchParams();
   const paramTab = searchParams.get('tab');
-  const getAllowedTab = (tab: string | null) =>
-    tab === 'permissions' || tab === 'onboard' ? tab : 'members';
+  const getAllowedTab = (tab: string | null) => {
+    if (!tab) return 'overview';
+    if (tab === 'members') return 'directory';
+    if (['overview', 'directory', 'onboard', 'roles', 'permissions', 'invitations', 'security', 'history'].includes(tab)) {
+      return tab;
+    }
+    return 'overview';
+  };
   const [activeTab, setActiveTab] = React.useState<string>(getAllowedTab(paramTab));
+  const [selectedUserForDrawer, setSelectedUserForDrawer] = React.useState<DirectoryUserRecord | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     setActiveTab(getAllowedTab(paramTab));
@@ -396,20 +409,6 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
   const [twoFAFilterStatus, setTwoFAFilterStatus] = React.useState<'all' | 'active' | 'disabled'>('all');
   const [twoFASearchQuery, setTwoFASearchQuery] = React.useState('');
   const [togglingUserId, setTogglingUserId] = React.useState<string | null>(null);
-
-  const columns = React.useMemo(
-    () =>
-      userManagementColumns(
-        (isAdmin || isBranch) ? handleToggleSingle2FA : undefined,
-        employees || [],
-        branches || [],
-        linkEmployeeToUser,
-        currentUserRole || undefined,
-        currentUserProfile?.branchId || undefined,
-        handleToggleAccountStatus
-      ),
-    [handleToggleSingle2FA, handleToggleAccountStatus, isAdmin, isBranch, employees, branches, linkEmployeeToUser, currentUserRole, currentUserProfile?.branchId]
-  );
 
   const usersToDisplay = React.useMemo(() => {
     const directoryUsers = new Map<string, any>();
@@ -677,6 +676,77 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
     return list.sort((a, b) => a.name.localeCompare(b.name));
   }, [allUsers, teamMembers, isBranch, isAdmin, isSuperAdmin, currentUser, currentUserProfile, filterRole, searchQuery]);
 
+  const directoryUserRecords: DirectoryUserRecord[] = React.useMemo(() => {
+    return usersToDisplay.map((u: any) => {
+      const matchedEmployee = (employees || []).find((emp: any) => {
+        if (u.employeeId && emp.id === u.employeeId) return true;
+        if (emp.userId && emp.userId === u.id) return true;
+        const empEmail = String(emp.email || emp.officialEmail || emp.personalEmail || '').trim().toLowerCase();
+        const userEmail = String(u.email || '').trim().toLowerCase();
+        if (empEmail && userEmail && empEmail === userEmail) return true;
+        return false;
+      });
+
+      const isTeaching = isTeachingStaffDesignation(matchedEmployee?.designation || u.role);
+      const category = matchedEmployee?.staffCategory || matchedEmployee?.category || (isTeaching ? 'Teaching Staff' : 'Non-Teaching Staff');
+      const department = matchedEmployee?.department || (isTeaching ? 'Academics' : 'Administration');
+      const designation = matchedEmployee?.designation || u.role || 'Staff Member';
+      const employmentStatus = (matchedEmployee?.status as any) || 'Active';
+
+      let accountStatus: AccountStatus = 'active';
+      if (u.status === 'suspended') {
+        accountStatus = 'suspended';
+      } else if (u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending') {
+        accountStatus = 'pending_first_login';
+      }
+
+      const accountLinkingStatus: AccountLinkingStatus = matchedEmployee ? 'linked' : 'unlinked';
+
+      return {
+        id: u.id,
+        uid: u.uid || u.id,
+        name: u.name || matchedEmployee?.name || 'Unnamed User',
+        email: u.email || matchedEmployee?.email || '',
+        role: u.role || 'user',
+        systemRole: u.systemRole || 'user',
+        designation,
+        department,
+        staffCategory: category,
+        employmentStatus,
+        accountStatus,
+        accountLinkingStatus,
+        branchId: u.branchId,
+        branchCode: u.branchCode || currentUserProfile?.branchCode,
+        employeeId: matchedEmployee?.id || u.employeeId,
+        employeeSrNo: matchedEmployee?.srNo,
+        phone: u.phone || matchedEmployee?.phoneNumber || matchedEmployee?.mobileNumber || matchedEmployee?.phone,
+        twoFactorEnabled: Boolean(u.twoFactorEnabled),
+        temporaryPassword: u.temporaryPassword,
+        isTemporaryPassword: Boolean(u.isTemporaryPassword),
+        mustChangePassword: Boolean(u.mustChangePassword),
+        inviteStatus: u.inviteStatus || (u.mustChangePassword ? 'pending' : 'accepted'),
+        createdAt: u.createdAt,
+        lastLoginAt: u.lastLoginAt,
+        assignedPresetId: u.assignedPresetId,
+        verifiedInAuth: verifiedDirectoryUserIds ? verifiedDirectoryUserIds.has(u.id) : true,
+      };
+    });
+  }, [usersToDisplay, employees, verifiedDirectoryUserIds, currentUserProfile?.branchCode]);
+
+  const linkedStaffCount = React.useMemo(() => {
+    return directoryUserRecords.filter(r => r.accountLinkingStatus === 'linked').length;
+  }, [directoryUserRecords]);
+
+  const unlinkedCount = React.useMemo(() => {
+    return directoryUserRecords.filter(r => r.accountLinkingStatus === 'unlinked').length;
+  }, [directoryUserRecords]);
+
+  const unonboardedStaffCount = React.useMemo(() => {
+    const linkedIds = new Set(directoryUserRecords.map(r => r.employeeId).filter(Boolean));
+    return (employees || []).filter(e => !linkedIds.has(e.id)).length;
+  }, [directoryUserRecords, employees]);
+
+
   const pendingInvites = React.useMemo(() => {
     return usersToDisplay.filter(u => u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending');
   }, [usersToDisplay]);
@@ -900,548 +970,161 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+          <TabsList className="h-12 w-full min-w-[850px] bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
             <TabsTrigger
-              value="members"
-              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              value="overview"
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Overview</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="directory"
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
             >
               <Users className="h-3.5 w-3.5" />
               <span>User Directory</span>
             </TabsTrigger>
             {(isAdmin || isBranch || isSuperAdmin) && (
               <TabsTrigger
+                value="onboard"
+                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Onboard User</span>
+              </TabsTrigger>
+            )}
+            {(isAdmin || isBranch || isSuperAdmin) && (
+              <TabsTrigger
+                value="roles"
+                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Briefcase className="h-3.5 w-3.5" />
+                <span>Roles & Designations</span>
+              </TabsTrigger>
+            )}
+            {(isAdmin || isBranch || isSuperAdmin) && (
+              <TabsTrigger
                 value="permissions"
-                className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Permissions</span>
               </TabsTrigger>
             )}
+            {(isAdmin || isBranch || isSuperAdmin) && (
+              <TabsTrigger
+                value="invitations"
+                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                <span>Invitations & Activation</span>
+              </TabsTrigger>
+            )}
+            {(isAdmin || isBranch || isSuperAdmin) && (
+              <TabsTrigger
+                value="security"
+                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>Security & 2FA</span>
+              </TabsTrigger>
+            )}
+            <TabsTrigger
+              value="history"
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+            >
+              <Activity className="h-3.5 w-3.5" />
+              <span>Access History</span>
+            </TabsTrigger>
           </TabsList>
         </div>
 
-        <TabsContent value="members" className="m-0 space-y-4 focus-visible:ring-0">
-          {/* Refined Directory Options & Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border shadow-sm">
-            <div className="flex flex-wrap items-center gap-3 flex-1">
-              {/* Role filter */}
-              <div className="flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-xl border border-muted-foreground/10">
-                <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Role:</span>
-                <Select value={filterRole} onValueChange={setFilterRole}>
-                  <SelectTrigger className="h-7 border-none bg-transparent font-bold text-xs w-36 shadow-none focus:ring-0 p-0 text-foreground">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-xl text-foreground">
-                    <SelectItem value="all" className="font-bold">All Accounts</SelectItem>
-                    {isSuperAdmin && <SelectItem value="executive" className="font-bold">Secretary Education</SelectItem>}
-                    {isSuperAdmin && <SelectItem value="assistant_director" className="font-bold">Assistant Director</SelectItem>}
-                    {isAdmin && <SelectItem value="head_office" className="font-bold">Head Office</SelectItem>}
-                    {isAdmin && <SelectItem value="branch" className="font-bold">Branch Hubs</SelectItem>}
-                    {isAdmin && <SelectItem value="principal" className="font-bold">Principal Portals</SelectItem>}
-                    {isBranch && <SelectItem value="user" className="font-bold">Staff Members</SelectItem>}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Column visibility picker */}
-              <div className="relative" ref={colPickerRef}>
-                <button
-                  type="button"
-                  onClick={() => setColPickerOpen((o) => !o)}
-                  className="flex items-center gap-2 h-9 px-3 rounded-xl bg-muted/40 border border-muted-foreground/10 text-xs font-black uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all"
-                >
-                  <Columns className="h-3.5 w-3.5" />
-                  <span>Columns</span>
-                  <ChevronDown className={cn("h-3 w-3 transition-transform", colPickerOpen && "rotate-180")} />
-                </button>
-                {colPickerOpen && (
-                  <div className="absolute top-full left-0 mt-2 z-50 min-w-[200px] bg-white dark:bg-slate-900 border rounded-2xl shadow-2xl p-3 space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-150">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground px-2 pb-1 border-b">Show / Hide Columns</p>
-                    {[
-                      { id: 'name', label: 'Staff Identity' },
-                      { id: 'role', label: 'Designation / Duty' },
-                      { id: 'status', label: 'Account Status' },
-                      { id: 'twoFactor', label: '2FA OTP' },
-                      { id: 'actions', label: 'Actions' },
-                    ].map((col) => {
-                      const isVisible = columnVisibility[col.id] !== false;
-                      return (
-                        <button
-                          key={col.id}
-                          type="button"
-                          onClick={() =>
-                            setColumnVisibility((prev) => ({
-                              ...prev,
-                              [col.id]: !isVisible,
-                            }))
-                          }
-                          className="w-full flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-muted/60 transition-colors text-left"
-                        >
-                          <div
-                            className={cn(
-                              "h-4 w-4 rounded flex items-center justify-center border transition-all text-white text-[9px] font-black",
-                              isVisible ? "bg-primary border-primary" : "bg-transparent border-muted-foreground/30"
-                            )}
-                          >
-                            {isVisible && <Check className="h-2.5 w-2.5" />}
-                          </div>
-                          <span className="text-xs font-bold text-foreground">{col.label}</span>
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => setColumnVisibility({})}
-                      className="w-full mt-1 text-[10px] font-black uppercase text-primary hover:underline tracking-wider text-center"
-                    >
-                      Reset All
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="relative min-w-[220px] max-w-sm flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  placeholder="Search staff name, email, or role..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 pl-9 rounded-xl bg-muted/40 border-muted-foreground/10 font-bold text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
-              <span>{usersToDisplay.length} Accounts Listed</span>
-            </div>
-          </div>
-        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm text-foreground">
-          <CardHeader className="flex flex-row items-center justify-between pb-8 border-b py-8 px-10 bg-muted/20">
-            <div>
-              <CardTitle className="text-2xl font-black tracking-tight">{isAdmin ? 'Institutional User Matrix' : 'Branch Staff Directory'}</CardTitle>
-              <CardDescription className="font-medium text-sm text-muted-foreground">
-                {directoryVerificationFailed
-                  ? `Firebase Authentication could not be verified. ${directoryVerificationError || 'Accounts are hidden until backend verification succeeds.'}`
-                  : isAdmin
-                  ? 'Complete verified registry of every account currently active on the institutional ledger.'
-                  : 'Maintain records and system access for your local branch staff.'}
-              </CardDescription>
-            </div>
-            {isAdmin && <Badge variant="outline" className="h-6 font-black uppercase text-[10px] tracking-widest bg-primary text-white border-none shadow-md">Auditor Access</Badge>}
-          </CardHeader>
-          <CardContent className="p-8">
-            <PartiesTable
-              columns={columns}
-              data={usersToDisplay as any}
-              isLoading={isLoading}
-              noResultsMessage={directoryVerificationFailed
-                ? `Backend account verification failed: ${directoryVerificationError || 'Please refresh and try again.'}`
-                : 'No accounts identified in the selected scope.'}
-              hideSearch={true}
-              columnVisibility={columnVisibility}
-              onColumnVisibilityChange={setColumnVisibility}
-              pageSize={10}
-            />
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      <TabsContent value="invites" className="m-0 focus-visible:ring-0">
-        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm text-foreground">
-          <CardHeader className="flex flex-row items-center justify-between pb-8 border-b py-8 px-10 bg-muted/20">
-            <div>
-              <CardTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
-                <Mail className="h-6 w-6 text-amber-500" />
-                Pending Onboarding & Temporary Keys
-              </CardTitle>
-              <CardDescription className="font-medium text-sm text-muted-foreground">
-                Users provisioned with temporary keys who must configure their permanent password on initial sign-in.
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-3">
-              {pendingInvites.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={isSendingAllInvites}
-                  onClick={handleSendAllInvites}
-                  className="h-10 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-lg active:scale-95 transition-all"
-                >
-                  {isSendingAllInvites ? (
-                    <>
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      <span>{sendAllProgress || 'Sending Invites...'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-3.5 w-3.5" />
-                      <span>Dispatch All ({pendingInvites.length}) via SMTP</span>
-                    </>
-                  )}
-                </Button>
-              )}
-              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 font-black text-xs uppercase px-3 py-1 border border-amber-500/30">
-                {pendingInvites.length} Pending Activation
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="p-8">
-            {pendingInvites.length === 0 ? (
-              <div className="text-center py-16 space-y-3">
-                <div className="h-16 w-16 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="h-8 w-8" />
-                </div>
-                <p className="font-black text-lg text-foreground">All User Accounts Fully Activated</p>
-                <p className="text-xs text-muted-foreground">There are no pending temporary password invites in your branch scope.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {pendingInvites.map((u) => (
-                  <div key={u.id} className="p-6 rounded-[2rem] bg-card border shadow-lg space-y-4 relative overflow-hidden group">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h4 className="font-black text-base text-foreground uppercase tracking-tight">{u.name}</h4>
-                        <p className="text-xs text-muted-foreground font-mono truncate">{u.email}</p>
-                      </div>
-                      <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[8px] font-black uppercase border border-amber-500/30">
-                        {u.role}
-                      </Badge>
-                    </div>
-
-                    <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-1">
-                      <span className="text-[9px] font-black uppercase text-amber-700 dark:text-amber-400 block">
-                        Temporary Access Key
-                      </span>
-                      <p className="font-mono font-black text-sm text-amber-900 dark:text-amber-200">
-                        {u.temporaryPassword || 'SGPC-TEMP-KEY'}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 pt-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={sendingGmailId === u.id}
-                        onClick={() => handleSendAppGmail(u)}
-                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shadow-md active:scale-95"
-                      >
-                        {sendingGmailId === u.id ? (
-                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Send className="h-3.5 w-3.5" />
-                        )}
-                        {sendingGmailId === u.id ? 'Sending' : 'SMTP / Email'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleCopyCredentials(u)}
-                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider gap-1 border"
-                      >
-                        {copiedId === u.id ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        {copiedId === u.id ? 'Copied' : 'Copy Key'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleSendMailto(u)}
-                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider shadow-sm gap-1 active:scale-95"
-                      >
-                        <Mail className="h-3.5 w-3.5" />
-                        Mailto
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      <TabsContent value="security-2fa" className="m-0 focus-visible:ring-0 space-y-6">
-        {/* Hero Card */}
-        <Card className="rounded-[2.5rem] border shadow-xl bg-gradient-to-br from-card via-card to-primary/5 overflow-hidden">
-          <CardHeader className="p-6 md:p-8 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
-                  <ShieldCheck className="h-7 w-7" />
-                </div>
-                <div>
-                  <CardTitle className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
-                    2FA OTP Security Control Center
-                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-black uppercase">
-                      Live
-                    </Badge>
-                  </CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground font-medium mt-1">
-                    Manage Gmail OTP verification policies across all institutional accounts. When enabled, signing in requires a 6-digit one-time code sent directly to the user&apos;s registered Gmail.
-                  </CardDescription>
-                </div>
-              </div>
-
-              {isAdmin && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    disabled={isBulkUpdating2FA}
-                    onClick={() => handleBulk2FA(true)}
-                    className="h-11 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2 active:scale-95 transition-all"
-                  >
-                    {isBulkUpdating2FA ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                    Bulk Enable All
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={isBulkUpdating2FA}
-                    onClick={() => handleBulk2FA(false)}
-                    className="h-11 rounded-2xl font-black text-xs uppercase tracking-wider border-destructive/30 text-destructive hover:bg-destructive/10 shadow-sm gap-2 active:scale-95 transition-all"
-                  >
-                    {isBulkUpdating2FA ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />}
-                    Bulk Disable All
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                    2FA Protected Accounts
-                  </span>
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                </div>
-                <p className="text-2xl font-black text-emerald-800 dark:text-emerald-200 mt-1">
-                  {active2FACount} <span className="text-xs font-bold text-muted-foreground">/ {totalUsersCount}</span>
-                </p>
-                <span className="text-[10px] text-muted-foreground font-medium">Enforcing Gmail OTP on Login</span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                    Standard Password Mode
-                  </span>
-                  <KeyRound className="h-4 w-4 text-amber-600" />
-                </div>
-                <p className="text-2xl font-black text-amber-800 dark:text-amber-300 mt-1">
-                  {Math.max(0, totalUsersCount - active2FACount)} <span className="text-xs font-bold text-muted-foreground">/ {totalUsersCount}</span>
-                </p>
-                <span className="text-[10px] text-muted-foreground font-medium">Single-Factor Password Login</span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-primary">
-                    Security Coverage
-                  </span>
-                  <Activity className="h-4 w-4 text-primary" />
-                </div>
-                <p className="text-2xl font-black text-primary mt-1">
-                  {totalUsersCount > 0 ? Math.round((active2FACount / totalUsersCount) * 100) : 0}%
-                </p>
-                <div className="w-full bg-primary/20 h-1.5 rounded-full mt-2 overflow-hidden">
-                  <div
-                    className="bg-primary h-full transition-all duration-500 rounded-full"
-                    style={{
-                      width: `${totalUsersCount > 0 ? Math.round((active2FACount / totalUsersCount) * 100) : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </CardHeader>
-        </Card>
-
-        {/* 2FA User Security List Card */}
-        <Card className="rounded-[2.5rem] border shadow-xl bg-card">
-          <CardHeader className="p-6 md:p-8 border-b space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <CardTitle className="text-xl font-black">All User Accounts & 2FA Toggles</CardTitle>
-                <CardDescription className="text-xs text-muted-foreground font-medium mt-0.5">
-                  Toggle two-factor authentication ON or OFF for any user individually with instant real-time sync.
-                </CardDescription>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center p-1 rounded-2xl bg-muted/50 border">
-                  <button
-                    type="button"
-                    onClick={() => setTwoFAFilterStatus('all')}
-                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
-                      twoFAFilterStatus === 'all'
-                        ? 'bg-background text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    All ({usersToDisplay.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTwoFAFilterStatus('active')}
-                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
-                      twoFAFilterStatus === 'active'
-                        ? 'bg-emerald-500 text-white shadow-sm'
-                        : 'text-muted-foreground hover:text-emerald-600'
-                    }`}
-                  >
-                    2FA Active ({usersToDisplay.filter((u) => u.twoFactorEnabled).length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTwoFAFilterStatus('disabled')}
-                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
-                      twoFAFilterStatus === 'disabled'
-                        ? 'bg-amber-500 text-slate-950 shadow-sm'
-                        : 'text-muted-foreground hover:text-amber-600'
-                    }`}
-                  >
-                    2FA Disabled ({usersToDisplay.filter((u) => !u.twoFactorEnabled).length})
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                  <Input
-                    placeholder="Search name or email..."
-                    value={twoFASearchQuery}
-                    onChange={(e) => setTwoFASearchQuery(e.target.value)}
-                    className="h-9 pl-9 rounded-xl bg-muted/40 border text-xs w-56 font-medium shadow-inner"
-                  />
-                </div>
-              </div>
-            </div>
-          </CardHeader>
-
-          <CardContent className="p-0">
-            {twoFAUsersList.length === 0 ? (
-              <div className="py-16 text-center space-y-3">
-                <ShieldCheck className="h-10 w-10 text-muted-foreground/40 mx-auto" />
-                <p className="font-bold text-sm text-foreground">No accounts match the selected filter.</p>
-                <p className="text-xs text-muted-foreground">Try adjusting your search query or 2FA status filter.</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/60">
-                {twoFAUsersList.map((u) => {
-                  const isCurrent = currentUser?.uid === u.id;
-                  const isToggling = togglingUserId === u.id;
-                  const isEnabled = Boolean(u.twoFactorEnabled);
-
-                  return (
-                    <div
-                      key={u.id}
-                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/20 transition-colors"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div
-                          className={`h-11 w-11 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 border ${
-                            isEnabled
-                              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
-                              : 'bg-muted/60 border-border text-muted-foreground'
-                          }`}
-                        >
-                          {u.name ? u.name.charAt(0).toUpperCase() : '?'}
-                        </div>
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-xs text-foreground uppercase tracking-tight truncate">
-                              {u.name}
-                            </span>
-                            {isCurrent && (
-                              <Badge className="bg-primary/15 text-primary border-none text-[8px] font-black uppercase px-1.5 py-0">
-                                You
-                              </Badge>
-                            )}
-                            <Badge
-                              variant="outline"
-                              className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground border-border px-1.5 py-0"
-                            >
-                              {u.role || u.systemRole}
-                            </Badge>
-                          </div>
-                          <p className="text-[11px] font-mono text-muted-foreground truncate">{u.email}</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between sm:justify-end gap-6 shrink-0 pl-14 sm:pl-0">
-                        <div className="flex items-center gap-2 text-xs">
-                          {isEnabled ? (
-                            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase px-2.5 py-1 gap-1 shadow-none">
-                              <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                              2FA OTP Enforced
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 text-[9px] font-black uppercase px-2.5 py-1 gap-1 shadow-none"
-                            >
-                              <ShieldAlert className="h-3 w-3 text-slate-400" />
-                              2FA Disabled
-                            </Badge>
-                          )}
-                          <span className="text-[10px] text-muted-foreground hidden md:inline">
-                            via Gmail OTP
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {isToggling ? (
-                            <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-                          ) : (
-                            <Switch
-                              checked={isEnabled}
-                              onCheckedChange={async (checked) => {
-                                setTogglingUserId(u.id);
-                                await handleToggleSingle2FA(u.id, checked);
-                                setTogglingUserId(null);
-                              }}
-                              className="data-[state=checked]:bg-emerald-500"
-                              title={isEnabled ? 'Click to disable 2FA OTP for this user' : 'Click to enable 2FA OTP for this user'}
-                            />
-                          )}
-                          <span className="text-[10px] font-black uppercase text-muted-foreground w-12 text-right">
-                            {isEnabled ? 'ON' : 'OFF'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      {(isAdmin || isBranch || isSuperAdmin) && (
-        <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
-          <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
+        <TabsContent value="overview" className="m-0 focus-visible:ring-0">
+          <OverviewTab
+            records={directoryUserRecords}
+            allStaffCount={(employees || []).length}
+            unonboardedStaffCount={unonboardedStaffCount}
+            linkedStaffCount={linkedStaffCount}
+            unlinkedUserAccountsCount={unlinkedCount}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            branchName={currentUserProfile?.branchName}
+            branchCode={currentUserProfile?.branchCode}
+          />
         </TabsContent>
-      )}
 
-      {(isAdmin || isBranch || isSuperAdmin) && (
-        <>
+        <TabsContent value="directory" className="m-0 focus-visible:ring-0">
+          <UserDirectoryTab
+            records={directoryUserRecords}
+            employees={employees || []}
+            branches={branches || []}
+            onSelectUserForProfile={(u: DirectoryUserRecord) => {
+              setSelectedUserForDrawer(u);
+              setIsDrawerOpen(true);
+            }}
+            onToggle2FA={handleToggleSingle2FA}
+            onToggleStatus={handleToggleAccountStatus}
+            currentUserRole={currentUserRole}
+          />
+        </TabsContent>
+
+        {(isAdmin || isBranch || isSuperAdmin) && (
+          <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
+            <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
+          </TabsContent>
+        )}
+
+        {(isAdmin || isBranch || isSuperAdmin) && (
           <TabsContent value="roles" className="m-0 focus-visible:ring-0">
-            {activeTab === 'roles' && <RoleManagementTab />}
+            <RolesTab records={directoryUserRecords} />
           </TabsContent>
+        )}
+
+        {(isAdmin || isBranch || isSuperAdmin) && (
           <TabsContent value="permissions" className="m-0 focus-visible:ring-0">
-            {activeTab === 'permissions' && <PermissionsTab />}
+            <PermissionsTab />
           </TabsContent>
-        </>
-      )}
-      <SmtpQuickConfigDialog open={isSmtpDialogOpen} onOpenChange={setIsSmtpDialogOpen} />
-    </Tabs>
+        )}
+
+        {(isAdmin || isBranch || isSuperAdmin) && (
+          <TabsContent value="invitations" className="m-0 focus-visible:ring-0">
+            <InvitationsTab
+              records={directoryUserRecords}
+              currentUserProfile={currentUserProfile}
+              onRefreshDirectory={handleRefreshStaffDirectory}
+            />
+          </TabsContent>
+        )}
+
+        {(isAdmin || isBranch || isSuperAdmin) && (
+          <TabsContent value="security" className="m-0 focus-visible:ring-0">
+            <Security2FATab
+              records={directoryUserRecords}
+              onToggle2FA={handleToggleSingle2FA}
+              onBulkUpdate2FA={handleBulk2FA}
+              isBulkUpdating={isBulkUpdating2FA}
+            />
+          </TabsContent>
+        )}
+
+        <TabsContent value="history" className="m-0 focus-visible:ring-0">
+          <AccessHistoryTab records={directoryUserRecords} />
+        </TabsContent>
+
+        <SmtpQuickConfigDialog open={isSmtpDialogOpen} onOpenChange={setIsSmtpDialogOpen} />
+      </Tabs>
+
+      <UserProfileDrawer
+        user={selectedUserForDrawer}
+        open={isDrawerOpen}
+        onOpenChange={setIsDrawerOpen}
+        onToggle2FA={handleToggleSingle2FA}
+        onToggleStatus={handleToggleAccountStatus}
+        onSendInvitation={handleSendAppGmail}
+        onCopyCredentials={handleCopyCredentials}
+        employees={employees || []}
+        branches={branches || []}
+      />
     </div>
   );
 }

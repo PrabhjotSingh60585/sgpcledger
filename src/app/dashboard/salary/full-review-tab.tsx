@@ -377,11 +377,11 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                 </button>
             </DialogTrigger>
             <DialogContent 
-                className="w-[94vw] max-w-4xl max-h-[85vh] h-auto rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 overflow-hidden bg-white dark:bg-slate-900 flex flex-col my-auto" 
+                className="w-[94vw] max-w-4xl max-h-[88vh] h-[85vh] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 !overflow-hidden !overflow-y-hidden bg-white dark:bg-slate-900 flex flex-col" 
                 onClick={(e) => e.stopPropagation()}
             >
-                <DialogHeader className={cn("p-5 md:p-6 text-white shrink-0 text-left", auditState.bgHeader)}>
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-6">
+                <DialogHeader className={cn("p-5 md:p-6 text-white shrink-0 text-left sticky top-0 z-30 shadow-sm", auditState.bgHeader)}>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-10">
                         <div className="space-y-1">
                             <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-[0.15em] flex items-center gap-3 text-white">
                                 {auditState.icon === 'alert' && <AlertCircle className="h-6 w-6 md:h-7 md:w-7" />}
@@ -398,7 +398,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                         </Badge>
                     </div>
                 </DialogHeader>
-                <div className="flex-1 overflow-y-auto custom-scrollbar text-slate-900 min-h-0">
+                <div className="flex-1 overflow-y-auto overflow-x-auto custom-scrollbar text-slate-900 min-h-0 bg-white dark:bg-slate-900">
                     <Table className="min-w-[620px] w-full">
                         <TableHeader className="bg-muted/60 sticky top-0 z-10 shadow-xs text-slate-900 backdrop-blur-xs">
                             <TableRow className="border-none text-slate-900">
@@ -420,7 +420,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                         </TableBody>
                     </Table>
                 </div>
-                <div className="p-3 md:p-4 bg-muted/20 border-t flex justify-between items-center px-6 text-slate-900 shrink-0">
+                <div className="p-3 md:p-4 bg-muted/20 border-t flex justify-between items-center px-6 text-slate-900 shrink-0 sticky bottom-0 z-30 bg-white dark:bg-slate-900">
                     <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground italic">Institutional Audit Verification System v1.0</p>
                     <Button variant="outline" size="sm" onClick={() => setOpen(false)} className="rounded-xl font-bold text-xs h-8">
                         Close Audit Review

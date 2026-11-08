@@ -706,6 +706,8 @@ export type Employee = {
   employeeId?: string;
   empCode?: string;
   role?: string;
+  department?: string;
+  category?: string;
   staffCategory?: string;
   groupName?: string;
   userEmail?: string;
