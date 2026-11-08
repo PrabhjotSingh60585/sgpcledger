@@ -238,6 +238,7 @@ export async function GET(request: Request) {
       posted: postedEvents.length,
       awaitingMapping: eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() === 'awaiting_mapping').length,
       pending: eventsAll.filter((item: any) => !['posted', 'awaiting_mapping'].includes(String(item.postingStatus || item.status || '').toLowerCase())).length,
+      unpostedEvents: eventsAll.filter((item: any) => String(item.postingStatus || item.status || '').toLowerCase() !== 'posted').length,
       postedJournals: postedJournals.length,
       openExceptions: exceptionsAll.filter((item: any) => String(item.status || 'open') !== 'resolved').length,
       debitTotal: Number(postedJournals.reduce((sum: number, item: any) => sum + Number(item.totalDebit || 0), 0).toFixed(2)),
