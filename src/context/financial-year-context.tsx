@@ -1,0 +1,106 @@
+'use client';
+
+import * as React from 'react';
+import { CalendarRange } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+type FinancialYearContextValue = {
+  selectedFinancialYear: string;
+  setSelectedFinancialYear: (year: string) => void;
+  financialYearStartDate: string | null;
+  financialYearEndDate: string | null;
+  isDateInSelectedFinancialYear: (date?: string | Date | null) => boolean;
+};
+
+const STORAGE_KEY = 'sgpc_selected_financial_year_v1';
+const FinancialYearContext = React.createContext<FinancialYearContextValue | null>(null);
+
+export function getCurrentFinancialYear(): string {
+  const now = new Date();
+  const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return `${start}-${start + 1}`;
+}
+
+export function getFinancialYearBounds(year: string): { start: string; end: string } | null {
+  if (year === 'ALL') return null;
+  const match = /^(\d{4})-(\d{4})$/.exec(year);
+  if (!match || Number(match[2]) !== Number(match[1]) + 1) return null;
+  return { start: `${match[1]}-04-01`, end: `${match[2]}-03-31` };
+}
+
+export function FinancialYearProvider({ children }: { children: React.ReactNode }) {
+  const [selectedFinancialYear, setSelectedFinancialYearState] = React.useState(getCurrentFinancialYear);
+
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved === 'ALL' || getFinancialYearBounds(saved)) setSelectedFinancialYearState(saved);
+    } catch { /* Storage can be unavailable in private browsing. */ }
+    const sync = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      if (event.newValue === 'ALL' || getFinancialYearBounds(event.newValue)) setSelectedFinancialYearState(event.newValue);
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+
+  const setSelectedFinancialYear = React.useCallback((year: string) => {
+    if (year !== 'ALL' && !getFinancialYearBounds(year)) return;
+    setSelectedFinancialYearState(year);
+    try { window.localStorage.setItem(STORAGE_KEY, year); } catch { /* Keep in-memory selection. */ }
+    window.dispatchEvent(new CustomEvent('sgpc:financial-year-changed', { detail: { year } }));
+  }, []);
+
+  const bounds = React.useMemo(() => getFinancialYearBounds(selectedFinancialYear), [selectedFinancialYear]);
+  const isDateInSelectedFinancialYear = React.useCallback((value?: string | Date | null) => {
+    if (selectedFinancialYear === 'ALL') return true;
+    if (!value) return false;
+    const date = value instanceof Date
+      ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      : String(value).slice(0, 10);
+    return Boolean(bounds && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= bounds.start && date <= bounds.end);
+  }, [bounds, selectedFinancialYear]);
+
+  const value = React.useMemo(() => ({
+    selectedFinancialYear,
+    setSelectedFinancialYear,
+    financialYearStartDate: bounds?.start ?? null,
+    financialYearEndDate: bounds?.end ?? null,
+    isDateInSelectedFinancialYear,
+  }), [selectedFinancialYear, setSelectedFinancialYear, bounds, isDateInSelectedFinancialYear]);
+
+  return <FinancialYearContext.Provider value={value}>{children}</FinancialYearContext.Provider>;
+}
+
+export function useFinancialYear() {
+  const context = React.useContext(FinancialYearContext);
+  if (!context) throw new Error('useFinancialYear must be used inside FinancialYearProvider');
+  return context;
+}
+
+export function FinancialYearSelector() {
+  const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
+  const currentStart = Number(getCurrentFinancialYear().slice(0, 4));
+  const options = ['ALL', ...Array.from({ length: 12 }, (_, index) => {
+    const start = currentStart - index;
+    return `${start}-${start + 1}`;
+  })];
+  return (
+    <div className="no-print flex items-center gap-2 rounded-xl border bg-card/80 px-3 py-2 shadow-sm">
+      <CalendarRange className="h-4 w-4 shrink-0 text-primary" />
+      <span className="hidden text-xs font-semibold text-muted-foreground sm:inline">Financial Year</span>
+      <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
+        <SelectTrigger className="h-8 w-[132px] border-0 bg-transparent px-2 text-sm font-bold shadow-none focus:ring-0">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end">
+          {options.map((year) => (
+            <SelectItem key={year} value={year}>
+              {year === 'ALL' ? 'All years' : `FY ${year.slice(0, 4)}-${year.slice(-2)}`}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
