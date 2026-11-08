@@ -128,10 +128,11 @@ export function UnifiedBiometricSetupHub({
   const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
   const inheritedBranchId = [propBranchId, contextBranchId, currentUserProfile?.branchId, currentUserProfile?.branchCode]
     .find((branchId) => Boolean(branchId && branchId !== 'ALL' && branchId !== 'central')) || '';
+  const firstAvailableBranchId = (branches || []).find((b) => Boolean(b.id && b.id !== 'ALL' && b.id !== 'central'))?.id || '';
   const canChooseBranch = ['superadmin', 'admin', 'executive'].includes(currentUserRole);
   const activeBranchId = canChooseBranch
-    ? selectedBranchId || inheritedBranchId
-    : inheritedBranchId;
+    ? selectedBranchId || inheritedBranchId || firstAvailableBranchId
+    : inheritedBranchId || firstAvailableBranchId;
 
   const getAuthHeaders = async (): Promise<Record<string, string>> => {
     if (!currentUser) throw new Error('Sign in again to manage biometric setup.');
@@ -248,7 +249,7 @@ export function UnifiedBiometricSetupHub({
 
   // Fetch registered ADMS devices
   const loadDevices = async () => {
-    if (!activeBranchId) return;
+    if (!activeBranchId || activeBranchId === 'ALL' || activeBranchId === 'central') return;
     setIsLoadingDevices(true);
     try {
       const token = await currentUser?.getIdToken();
@@ -266,7 +267,7 @@ export function UnifiedBiometricSetupHub({
 
   // Fetch SQL & API Key configs
   const loadConfigs = async () => {
-    if (!activeBranchId) return;
+    if (!activeBranchId || activeBranchId === 'ALL' || activeBranchId === 'central') return;
     // 1. API Key
     try {
       const token = await currentUser?.getIdToken();
@@ -323,7 +324,7 @@ export function UnifiedBiometricSetupHub({
   };
 
   useEffect(() => {
-    if (!activeBranchId) return;
+    if (!activeBranchId || activeBranchId === 'ALL' || activeBranchId === 'central') return;
     setSetupError(null);
     loadDevices();
     loadConfigs();

@@ -5,6 +5,7 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -51,6 +52,8 @@ import { FinancialManagementCentre } from '@/components/finance-centre/financial
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
 import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
+import { AccountManagementDashboard } from '@/components/accounts/account-management-dashboard';
+import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,16 +73,32 @@ interface ServerJournal {
 
 export type AccountsActiveTab =
   | 'dashboard'
+  | 'overview'
   | 'bank_accounts'
+  | 'bank_cash'
   | 'day_book'
+  | 'expenses'
   | 'vouchers'
+  | 'journal_ledger'
   | 'chart_of_accounts'
   | 'tally_reconciliation'
+  | 'reconciliation'
   | 'financial_centre'
-  | 'reports_audit';
+  | 'reports_audit'
+  | 'reports'
+  | 'income'
+  | 'fee_integration'
+  | 'bills'
+  | 'advances'
+  | 'purchases'
+  | 'salary'
+  | 'general_ledger'
+  | 'audit'
+  | 'approvals';
 
 export default function AccountsHubPage() {
   const db = useFirestore();
+  const router = useRouter();
   const { currentUserProfile, currentBranchId } = useData();
 
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
@@ -87,7 +106,7 @@ export default function AccountsHubPage() {
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
-  const [, setPostingExceptions] = useState<any[]>([]);
+  const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
 
   // Active Tab state - defaults to Executive Financial Dashboard
   const [activeTab, setActiveTab] = useState<AccountsActiveTab>('dashboard');
@@ -125,15 +144,41 @@ export default function AccountsHubPage() {
       const tabParam = params.get('tab');
       if (tabParam === 'accounting' || tabParam === 'financial_centre') {
         setActiveTab('financial_centre');
+      } else if (tabParam === 'overview') {
+        setActiveTab('dashboard');
+      } else if (tabParam === 'bank_cash') {
+        setActiveTab('bank_accounts');
+      } else if (tabParam === 'expenses') {
+        setActiveTab('day_book');
+      } else if (tabParam === 'journal_ledger') {
+        setActiveTab('vouchers');
+      } else if (tabParam === 'reconciliation') {
+        setActiveTab('tally_reconciliation');
+      } else if (tabParam === 'reports') {
+        setActiveTab('reports_audit');
       } else if (tabParam && [
         'dashboard',
         'bank_accounts',
+        'bank_cash',
         'day_book',
+        'expenses',
         'vouchers',
+        'journal_ledger',
         'chart_of_accounts',
         'tally_reconciliation',
+        'reconciliation',
         'financial_centre',
         'reports_audit',
+        'reports',
+        'income',
+        'fee_integration',
+        'bills',
+        'advances',
+        'purchases',
+        'salary',
+        'general_ledger',
+        'audit',
+        'approvals',
       ].includes(tabParam)) {
         setActiveTab(tabParam as AccountsActiveTab);
       }
@@ -353,20 +398,21 @@ export default function AccountsHubPage() {
     count: string | null;
     isHighlight?: boolean;
   }[] = [
-      { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutGrid, count: null },
-      { id: 'financial_centre', label: 'Accounting Module (12 Slides)', icon: Layers, count: '12 Slides', isHighlight: true },
-      { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
-      { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
-      { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
+      { id: 'dashboard', label: 'Financial Overview', icon: LayoutGrid, count: null },
+      { id: 'financial_centre', label: '15 Financial Slides', icon: Layers, count: '15 Slides', isHighlight: true },
       { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
+      { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
+      { id: 'day_book', label: 'Day Book & Expenses', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
+      { id: 'vouchers', label: 'Journal & Ledger', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
       { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
       { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️' },
     ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
-      {/* 1. TOP HERO EXECUTIVE BANNER (FEE HUB SOVEREIGN DESIGN) */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 p-6 md:p-8 text-white shadow-xl">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
+      {/* 1. TOP HERO EXECUTIVE BANNER (Shown on sub-tabs) */}
+      {activeTab !== 'dashboard' && activeTab !== 'overview' && (
+        <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 p-6 md:p-8 text-white shadow-xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -439,6 +485,7 @@ export default function AccountsHubPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* 2. MODERN STICKY PILL NAVIGATION TABS (FEE HUB COMPLIANT) */}
       <div className="bg-white border border-slate-200/90 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-40">
@@ -480,8 +527,43 @@ export default function AccountsHubPage() {
 
       {/* 3. TAB CONTENT CONTAINERS */}
 
-      {/* TAB 1: EXECUTIVE FINANCIAL DASHBOARD (OVERVIEW WITH IMPORTANT FUNCTIONS AT A GLANCE) */}
-      {activeTab === 'dashboard' && (
+      {/* TAB 1: EXECUTIVE FINANCIAL COMMAND CENTRE */}
+      {(activeTab === 'dashboard' || activeTab === 'overview') && (
+        <AccountManagementDashboard
+          accounts={accounts}
+          dayBook={dayBook}
+          vouchers={vouchers}
+          serverJournals={serverJournals}
+          postingExceptions={postingExceptions}
+          onNavigateTab={(tab) => {
+            if (tab.startsWith('/dashboard/')) {
+              if (tab === '/dashboard/accounts') setActiveTab('dashboard');
+              else if (tab.includes('chart-of-accounts')) setActiveTab('chart_of_accounts');
+              else if (tab.includes('day-book')) setActiveTab('day_book');
+              else if (tab.includes('journal-vouchers')) setActiveTab('vouchers');
+              else if (tab.includes('reports')) setActiveTab('reports_audit');
+              else if (tab.includes('brs') || tab.includes('tally')) setActiveTab('tally_reconciliation');
+              else if (tab.includes('banking') || tab.includes('bank')) setActiveTab('bank_accounts');
+              else if (tab.includes('income-expenditure')) setActiveTab('income');
+              else router.push(tab);
+            } else if (tab === 'reports') {
+              setActiveTab('reports_audit');
+            } else if (tab === 'reconciliation') {
+              setActiveTab('tally_reconciliation');
+            } else if (tab === 'bank_cash') {
+              setActiveTab('bank_accounts');
+            } else if (tab === 'journal_ledger') {
+              setActiveTab('vouchers');
+            } else {
+              setActiveTab(tab as any);
+            }
+          }}
+          onRefreshData={loadLocalData}
+        />
+      )}
+
+      {/* LEGACY DASHBOARD PANELS (INTERNAL BACKUP) */}
+      {false && activeTab === 'dashboard' && (
         <div className="space-y-8 animate-in fade-in zoom-in-95 duration-300">
           {/* A. 5 KEY FINANCIAL METRIC CARDS */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
@@ -1447,6 +1529,20 @@ export default function AccountsHubPage() {
               </div>
             </CardContent>
           </Card>
+        </div>
+      )}
+
+      {/* TAB: INCOME MANAGEMENT */}
+      {activeTab === 'income' && (
+        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          <IncomeExpenditureStatement />
+        </div>
+      )}
+
+      {/* TAB: GENERAL LEDGER & ALL STATEMENTS */}
+      {activeTab === 'general_ledger' && (
+        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          <IncomeExpenditureStatement />
         </div>
       )}
     </div>

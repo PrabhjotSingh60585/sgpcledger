@@ -77,6 +77,10 @@ import {
   Briefcase,
   UserCheck,
   BarChart3,
+  LayoutGrid,
+  TrendingUp,
+  ShoppingCart,
+  Lock,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -645,12 +649,21 @@ export function AppSidebar() {
           duty: 'canManageBankDetails',
           featureId: 'accounts',
           subItems: [
-            { href: '/dashboard/accounts?tab=financial_centre', label: isPunjabi ? 'ਵਿੱਤੀ ਕੇਂਦਰ (੧੨ ਸਲਾਈਡਾਂ)' : 'Accounting Module (12 Slides)', icon: Layers },
-            { href: '/dashboard/accounts/chart-of-accounts', label: isPunjabi ? 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ' : 'Chart of Accounts', icon: Building2 },
-            { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ' : 'Day Book', icon: CalendarDays },
-            { href: '/dashboard/accounts/journal-vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal Vouchers', icon: FileCheck2 },
-            { href: '/dashboard/accounts/tally-integration', label: isPunjabi ? 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਸਿੰਕ' : 'TallyPrime Sync', icon: FileSpreadsheet },
-            { href: '/dashboard/accounts?tab=reports_audit', label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ ਅਤੇ ਆਡਿਟ' : 'Financial Reports & Audit', icon: ShieldCheck },
+            { href: '/dashboard/accounts', label: isPunjabi ? 'ਵਿੱਤੀ ਝਲਕ (ਸੰਖੇਪ)' : 'Overview', icon: LayoutGrid },
+            { href: '/dashboard/accounts?tab=chart_of_accounts', label: isPunjabi ? 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ' : 'Chart of Accounts', icon: Building2 },
+            { href: '/dashboard/accounts?tab=income', label: isPunjabi ? 'ਆਮਦਨ ਪ੍ਰਬੰਧਨ' : 'Income Management', icon: TrendingUp },
+            { href: '/dashboard/accounts?tab=expenses', label: isPunjabi ? 'ਖਰਚਾ ਪ੍ਰਬੰਧਨ' : 'Expense Management', icon: Wallet },
+            { href: '/dashboard/accounts?tab=fee_integration', label: isPunjabi ? 'ਫੀਸ ਏਕੀਕਰਣ' : 'Fee Integration', icon: Receipt },
+            { href: '/dashboard/accounts?tab=bills', label: isPunjabi ? 'ਬਿੱਲ ਪ੍ਰਬੰਧਨ' : 'Bill Management', icon: ClipboardCheck },
+            { href: '/dashboard/accounts?tab=advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਪ੍ਰਬੰਧਨ' : 'Advance Management', icon: HandCoins },
+            { href: '/dashboard/accounts?tab=purchases', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ShoppingCart },
+            { href: '/dashboard/accounts?tab=salary', label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ' : 'Salary Management', icon: Users },
+            { href: '/dashboard/accounts?tab=bank_cash', label: isPunjabi ? 'ਬੈਂਕ ਅਤੇ ਕੈਸ਼' : 'Bank & Cash', icon: Landmark },
+            { href: '/dashboard/accounts?tab=reconciliation', label: isPunjabi ? 'ਮਿਲਾਨ (Reconciliation)' : 'Reconciliation', icon: Scale },
+            { href: '/dashboard/accounts?tab=vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal & Ledger', icon: FileCheck2 },
+            { href: '/dashboard/accounts?tab=approvals', label: isPunjabi ? 'ਮਨਜ਼ੂਰੀ ਕੇਂਦਰ' : 'Approval Centre', icon: ShieldCheck },
+            { href: '/dashboard/accounts?tab=reports_audit', label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'Financial Reports', icon: BarChart3 },
+            { href: '/dashboard/accounts?tab=audit', label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਨਿਯਮ ਪਾਲਣਾ' : 'Audit & Compliance', icon: Lock },
           ]
         },
         { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management', icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
