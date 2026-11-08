@@ -242,12 +242,20 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         .filter((acc, idx, arr) => arr.findIndex(x => x.id === acc.id) === idx)
         .filter(isEligibleFeeBankAccount);
 
-      // 3. Detect bank accounts with fee entries
+      // 3. Detect bank accounts with fee entries within the last 1 month (30 days)
       const feeLedgerPattern = /\b(fee|fees|tuition|admission|transport fee|exam fee|development fee|school fee|receipt)\b/i;
       const feeVoucherBankIds = new Set<string>();
 
+      // 1-month cut-off timestamp (30 days ago)
+      const oneMonthAgoTimestamp = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
       (studentReceipts || [])
-        .filter((receipt) => receipt.status !== 'Cancelled' && Number(receipt.amount) > 0 && Boolean(receipt.bankAccountId))
+        .filter((receipt) => {
+          if (receipt.status === 'Cancelled' || !receipt.bankAccountId || Number(receipt.amount) <= 0) return false;
+          const receiptDateStr = receipt.receiptDate || receipt.transactionDate || receipt.receivedOn || (receipt as any).createdAt || 0;
+          const receiptTime = new Date(receiptDateStr).getTime();
+          return !Number.isNaN(receiptTime) && receiptTime >= oneMonthAgoTimestamp;
+        })
         .forEach((receipt) => feeVoucherBankIds.add(String(receipt.bankAccountId).trim()));
 
       const normalized = (value: unknown) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -259,8 +267,11 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         account.tallyAccountCode,
       ].filter(Boolean).map(normalized);
 
-      // Check stored day book
+      // Check stored day book (filtered to last 1 month)
       for (const entry of getStoredDayBook()) {
+        const entryTime = new Date(entry.date || (entry as any).createdAt || 0).getTime();
+        if (Number.isNaN(entryTime) || entryTime < oneMonthAgoTimestamp) continue;
+
         const isBankReceipt = ['bank', 'online', 'cheque', 'upi'].includes(normalized(entry.paymentMode)) ||
           (normalized(entry.voucherType || entry.type) === 'receipt' || normalized(entry.sourceType) === 'fee');
         if (!isBankReceipt) continue;
@@ -278,9 +289,12 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         });
       }
 
-      // Check journal vouchers
+      // Check journal vouchers (filtered to last 1 month)
       for (const voucher of getStoredJournalVouchers()) {
         if (voucher.status === 'Voided' || voucher.status === 'Draft') continue;
+        const voucherTime = new Date(voucher.date || (voucher as any).createdAt || 0).getTime();
+        if (Number.isNaN(voucherTime) || voucherTime < oneMonthAgoTimestamp) continue;
+
         const lines = Array.isArray(voucher.entries) ? voucher.entries : [];
         const hasFeeCredit = lines.some((line) => feeLedgerPattern.test(`${String(line.accountName || '')} ${String(line.particulars || '')}`) && Number(line.credit) > 0);
         if (!hasFeeCredit) continue;
@@ -296,9 +310,51 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         });
       }
 
-      // Show institutional bank accounts passing eligibility so users can assign types & set up fee collection
-      const feeEligibleAccounts = allDiscoveredAccounts.filter((account) => {
-        return isEligibleFeeBankAccount(account);
+      // Deduplicate discovered accounts by normalized bank name & clean account number
+      const deduplicatedMap = new Map<string, CoupiReceivingAccount>();
+      allDiscoveredAccounts.forEach((acc) => {
+        const cleanAcc = String(acc.accountNumber || '').trim().replace(/\s+/g, '');
+        const normName = String(acc.bankName || acc.payeeName || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const dedupKey = cleanAcc.length >= 4 ? `${normName}_${cleanAcc.slice(-4)}` : normName;
+
+        if (!deduplicatedMap.has(dedupKey)) {
+          deduplicatedMap.set(dedupKey, acc);
+        } else {
+          const existing = deduplicatedMap.get(dedupKey)!;
+          const currentHasConfirmed = Boolean(acc.accountNumber && acc.ifscCode);
+          const currentHasFee = feeVoucherBankIds.has(acc.id) || Boolean(acc.tallyAccountId && feeVoucherBankIds.has(acc.tallyAccountId));
+          const existingHasConfirmed = Boolean(existing.accountNumber && existing.ifscCode);
+          const existingHasFee = feeVoucherBankIds.has(existing.id) || Boolean(existing.tallyAccountId && feeVoucherBankIds.has(existing.tallyAccountId));
+
+          if ((currentHasConfirmed && !existingHasConfirmed) || (currentHasFee && !existingHasFee)) {
+            deduplicatedMap.set(dedupKey, acc);
+          }
+        }
+      });
+
+      const uniqueDiscoveredAccounts = Array.from(deduplicatedMap.values());
+
+      // Productive layer: Filter accounts to eligible fee collection accounts that:
+      // 1. Have active fee collections in the last 1 month, OR
+      // 2. Are marked as Active / Primary fee bank or explicitly set as Management Account / Fee Collection
+      const feeEligibleAccounts = uniqueDiscoveredAccounts.filter((account) => {
+        if (!isEligibleFeeBankAccount(account)) return false;
+
+        const isManagementOrFeePurpose =
+          account.accountPurpose === 'Management Account' ||
+          (account as any).bankAccountType === 'Management Account' ||
+          account.accountPurpose === 'Fee Collection' ||
+          (account as any).bankAccountType === 'Fee Collection';
+
+        const hasRecent1MonthFeeCollection =
+          feeVoucherBankIds.has(account.id) ||
+          Boolean(account.tallyAccountId && feeVoucherBankIds.has(account.tallyAccountId));
+
+        if (feeVoucherBankIds.size > 0) {
+          return hasRecent1MonthFeeCollection || account.isActive || isManagementOrFeePurpose;
+        }
+
+        return true;
       });
 
       // If no account is active yet, set the first account with confirmed details or fee entries as default
@@ -371,8 +427,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       if (extracted.payeeName) setFormPayeeName(extracted.payeeName);
 
       toast({
-        title: '🏦 Statement Details Auto-Fetched',
-        description: `Extracted ${extracted.bankName || 'Bank'} A/C ${extracted.accountNumber ? `••••${extracted.accountNumber.slice(-4)}` : ''} from ${file.name}.`,
+        title: 'ðŸ¦ Statement Details Auto-Fetched',
+        description: `Extracted ${extracted.bankName || 'Bank'} A/C ${extracted.accountNumber ? `â€¢â€¢â€¢â€¢${extracted.accountNumber.slice(-4)}` : ''} from ${file.name}.`,
       });
     } catch (err: any) {
       toast({
@@ -454,8 +510,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       }
 
       toast({
-        title: '✅ Bank Account Details Confirmed',
-        description: `Verified ${cleanBankName} (A/C ••••${cleanAcc.slice(-4)}) via statement.`,
+        title: 'âœ… Bank Account Details Confirmed',
+        description: `Verified ${cleanBankName} (A/C â€¢â€¢â€¢â€¢${cleanAcc.slice(-4)}) via statement.`,
       });
 
       setStatementDialogOpen(false);
@@ -503,7 +559,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       }
 
       toast({
-        title: '✅ Bank Account Type Updated',
+        title: 'âœ… Bank Account Type Updated',
         description: `${account.payeeName} is now classified as "${newType}".`,
       });
     } catch (err: any) {
@@ -629,7 +685,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
       } : (a.branchIdentifier === account.branchIdentifier ? { ...a, isActive: false } : a)));
 
       toast({
-        title: '✅ Fee Collection Bank Confirmed & Active',
+        title: 'âœ… Fee Collection Bank Confirmed & Active',
         description: `${account.payeeName} is now the active fee collection bank with UPI ID ${upiId}.`,
       });
       await loadData();
@@ -677,7 +733,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm font-medium text-slate-500">
               <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
-              Loading institutional bank accounts…
+              Loading institutional bank accountsâ€¦
             </div>
           ) : accounts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
@@ -735,8 +791,8 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                       <span className="font-semibold text-slate-700">{account.bankName || 'Bank Ledger'}</span>
-                      <span>•</span>
-                      <span>Balance: ₹{Number(account.ledgerBalance || 0).toLocaleString('en-IN')} {account.ledgerBalanceType || 'Dr'}</span>
+                      <span>â€¢</span>
+                      <span>Balance: â‚¹{Number(account.ledgerBalance || 0).toLocaleString('en-IN')} {account.ledgerBalanceType || 'Dr'}</span>
                     </div>
 
                     {/* Account Owner / Tally Company Name */}
@@ -762,17 +818,17 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                             : 'bg-slate-100 text-slate-700 border-slate-300'
                         }`}
                       >
-                        <option value="Management Account">🏛️ Management Account (Fee Eligible)</option>
-                        <option value="Fee Collection">💳 Fee Collection Account</option>
-                        <option value="Daily Expenses">🏫 School Operational / Expenses</option>
-                        <option value="Salary Account">👥 Salary &amp; Staff Account</option>
-                        <option value="FDR">📦 FDR / Reserve Fund</option>
-                        <option value="Other">📁 Other Institutional Account</option>
+                        <option value="Management Account">ðŸ›ï¸ Management Account (Fee Eligible)</option>
+                        <option value="Fee Collection">ðŸ’³ Fee Collection Account</option>
+                        <option value="Daily Expenses">ðŸ« School Operational / Expenses</option>
+                        <option value="Salary Account">ðŸ‘¥ Salary &amp; Staff Account</option>
+                        <option value="FDR">ðŸ“¦ FDR / Reserve Fund</option>
+                        <option value="Other">ðŸ“ Other Institutional Account</option>
                       </select>
 
                       {isManagementAccount ? (
                         <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-bold">
-                          🏛️ Management Account (Fee Setup Ready)
+                          ðŸ›ï¸ Management Account (Fee Setup Ready)
                         </Badge>
                       ) : (
                         <Button
@@ -783,7 +839,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                           className="h-6 px-2 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md"
                           title="Set as Management Account so it can be setup for fee collection"
                         >
-                          ⚡ Set as Management Account
+                          âš¡ Set as Management Account
                         </Button>
                       )}
                     </div>
@@ -793,7 +849,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                       {hasConfirmedDetails ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-lg">
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                          A/C {account.accountNumber} • IFSC: {account.ifscCode}
+                          A/C {account.accountNumber} â€¢ IFSC: {account.ifscCode}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-lg">
@@ -813,7 +869,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                           {hasConfirmedDetails ? 'Re-confirm from Statement' : 'Upload Statement to Confirm'}
                         </Button>
                       ) : (
-                        <span className="text-[10px] font-semibold text-amber-700">Bank identity locked · Auditor confirmation required</span>
+                        <span className="text-[10px] font-semibold text-amber-700">Bank identity locked Â· Auditor confirmation required</span>
                       )}
                     </div>
                   </div>
@@ -823,13 +879,13 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                     <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center justify-between">
                       <span>UPI ID / VPA</span>
                       {(account as any).upiVerificationStatus === 'verified' || ((account as any).upiId && (account.isActive || (account.accountNumber && account.ifscCode))) ? (
-                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">verified · active for live qr</span>
+                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">verified Â· active for live qr</span>
                       ) : (account as any).upiVerificationStatus === 'pending' ? (
                         <span className="text-[10px] text-amber-600 font-semibold lowercase">verification pending</span>
                       ) : (account as any).upiVerificationStatus === 'rejected' ? (
                         <span className="text-[10px] text-rose-600 font-semibold lowercase">verification failed</span>
                       ) : account.upiId ? (
-                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">verified · active for live qr</span>
+                        <span className="text-[10px] text-emerald-600 font-semibold lowercase">verified Â· active for live qr</span>
                       ) : null}
                     </Label>
                     <p className="text-[10px] text-slate-500">Confirmed receiving UPI ID. Generates dynamic QR codes on student counters and receives digital fee settlements directly into this bank account.</p>
@@ -945,7 +1001,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
               </div>
               {isParsingStatement && (
                 <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-white px-3 py-1 rounded-full shadow-sm">
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Auto-extracting bank metadata…
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Auto-extracting bank metadataâ€¦
                 </div>
               )}
             </div>

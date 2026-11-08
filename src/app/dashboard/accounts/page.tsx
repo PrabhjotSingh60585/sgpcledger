@@ -390,23 +390,33 @@ export default function AccountsHubPage() {
     },
   ];
 
-  // Modern Fee Hub Style Top Navigation Pills
-  const topNavTabs: {
+  // Daily Operations & Statutory Reports (Primary Top Tabs)
+  const dailyNavTabs: {
     id: AccountsActiveTab;
     label: string;
     icon: typeof LayoutGrid;
     count: string | null;
     isHighlight?: boolean;
   }[] = [
-      { id: 'dashboard', label: 'Financial Overview', icon: LayoutGrid, count: null },
-      { id: 'financial_centre', label: '15 Financial Slides', icon: Layers, count: '15 Slides', isHighlight: true },
-      { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length} Heads` : null },
-      { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
-      { id: 'day_book', label: 'Day Book & Expenses', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
-      { id: 'vouchers', label: 'Journal & Ledger', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
-      { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : null },
-      { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️' },
-    ];
+    { id: 'dashboard', label: 'Financial Overview', icon: LayoutGrid, count: null },
+    { id: 'day_book', label: 'Day Book & Expenses', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
+    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
+    { id: 'vouchers', label: 'Journal & Ledger', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
+    { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️', isHighlight: true },
+  ];
+
+  // Secondary Modules (kept neatly inside dropdown for non-daily configuration)
+  const secondaryModules: {
+    id: AccountsActiveTab;
+    label: string;
+    icon: typeof LayoutGrid;
+    description: string;
+    badge?: string;
+  }[] = [
+    { id: 'financial_centre', label: '15 Financial Slides', icon: Layers, description: 'Unified financial module matrix and quick access desk', badge: '15 Slides' },
+    { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, description: 'Master account heads, groups, codes, and balance classification', badge: `${accounts.length} Heads` },
+    { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, description: 'Bank Reconciliation Statements, Cheque Register, and Tally XML Bridge', badge: `${tallyBatches.length} Batches` },
+  ];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
@@ -490,7 +500,7 @@ export default function AccountsHubPage() {
       {/* 2. MODERN STICKY PILL NAVIGATION TABS (FEE HUB COMPLIANT) */}
       <div className="bg-white border border-slate-200/90 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-40">
         <div className="flex items-center gap-1 min-w-max">
-          {topNavTabs.map((tab) => {
+          {dailyNavTabs.map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
             return (
@@ -522,6 +532,29 @@ export default function AccountsHubPage() {
               </button>
             );
           })}
+
+          {/* More Modules Dropdown (Non-daily modules inside) */}
+          <div className="relative ml-auto pl-2 border-l border-slate-200">
+            <select
+              aria-label="More Accounts Modules"
+              value={secondaryModules.some(m => m.id === activeTab) ? activeTab : ''}
+              onChange={(e) => {
+                if (e.target.value) setActiveTab(e.target.value as any);
+              }}
+              className={`h-10 px-3.5 rounded-2xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                secondaryModules.some(m => m.id === activeTab)
+                  ? 'bg-slate-900 text-amber-300 border-amber-400/50 shadow-md ring-2 ring-amber-400/30'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+              }`}
+            >
+              <option value="">⚡ More Modules & Setup...</option>
+              {secondaryModules.map(m => (
+                <option key={m.id} value={m.id}>
+                  {m.label} ({m.badge})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
