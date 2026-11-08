@@ -63,6 +63,7 @@ import {
   Cell,
 } from 'recharts';
 import { useData } from '@/context/data-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
@@ -112,7 +113,12 @@ export function AccountManagementDashboard({
   // Scope filters: sync with selectedUserIdForAdmin or currentBranchId
   const effectiveScopedBranchId = selectedUserIdForAdmin || currentBranchId || 'ALL';
   const [selectedBranchId, setSelectedBranchId] = useState<string>(effectiveScopedBranchId);
-  const [selectedFinancialYear, setSelectedFinancialYear] = useState<string>('2025-26');
+  const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
+
+  const matchesFinancialYear = (record: any) => {
+    const date = record?.accountingDate || record?.transactionDate || record?.voucherDate || record?.date || record?.paymentDate || record?.createdAt || record?.updatedAt;
+    return isDateInSelectedFinancialYear(date);
+  };
 
   useEffect(() => {
     setSelectedBranchId(selectedUserIdForAdmin || currentBranchId || 'ALL');
@@ -226,7 +232,7 @@ export function AccountManagementDashboard({
 
     // 1. External Operational Revenue from DayBook (excludes contra and internal advances)
     const dayBookIncome = (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) &&
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) &&
         (e.voucherType === 'Receipt' || e.type === 'Receipt') &&
         e.voucherType !== 'Contra' && e.type !== 'Contra' &&
         !isAdvanceOrTransfer(e.accountHead || '') &&
@@ -235,17 +241,17 @@ export function AccountManagementDashboard({
 
     // 2. Student Fee Receipts
     const studentFeesIncome = (studentReceipts || []).filter(
-      (r) => matchesBranch(r.branchId)
+      (r) => matchesBranch(r.branchId) && matchesFinancialYear(r)
     ).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
     // 3. Voluntary Donations & Golak
     const donationsIncome = (donations || []).filter(
-      (d) => matchesBranch(d.branchId)
+      (d) => matchesBranch(d.branchId) && matchesFinancialYear(d)
     ).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
 
     // 4. Server Journals: ONLY credit lines for verified Income accounts (NEVER Bank/Cash/Advance credits!)
     const serverJournalIncome = (serverJournals || []).filter(
-      (j) => matchesBranch(j.branchId) && j.status === 'posted'
+      (j) => matchesBranch(j.branchId) && matchesFinancialYear(j) && j.status === 'posted'
     ).reduce((sum, j) => {
       const incLines = (j.lines || []).filter((l: any) => l.credit > 0 && isIncomeAccount(l.accountId || l.accountName));
       return sum + incLines.reduce((s: number, l: any) => s + (Number(l.credit) || 0), 0);
@@ -266,16 +272,16 @@ export function AccountManagementDashboard({
         isAdvanceOrTransfer((e.accountHead || '') + ' ' + (e.particulars || (e as any).narration || ''))
     ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
     (advances || []).filter(
-      (a) => matchesBranch(a.branchId) && ['Approved', 'Disbursed', 'Settled'].includes(String(a.status))
+      (a) => matchesBranch(a.branchId) && matchesFinancialYear(a) && ['Approved', 'Disbursed', 'Settled'].includes(String(a.status))
     ).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
 
     // B. Total Expenditure
     const expenseListTotal = (expenses || []).filter(
-      (e) => matchesBranch(e.branchId) && e.status !== 'rejected' && e.status !== 'cancelled'
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && e.status !== 'rejected' && e.status !== 'cancelled'
     ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
     const salaryListTotal = (salaries || []).filter(
-      (s) => matchesBranch(s.branchId) && s.status !== 'draft'
+      (s) => matchesBranch(s.branchId) && matchesFinancialYear(s) && s.status !== 'draft'
     ).reduce((sum, s) => sum + (Number(s.netSalary || s.basicSalary) || 0), 0);
 
     const dayBookExpense = (dayBook || []).filter(
@@ -316,13 +322,13 @@ export function AccountManagementDashboard({
       (e) => matchesBranch(e.branchId) && (e.status === 'pending' || e.status === 'submitted')
     );
     const pendingBills = (bills || []).filter(
-      (b) => matchesBranch(b.branchId) && (b.status === 'pending' || b.status === 'review')
+      (b) => matchesBranch(b.branchId) && matchesFinancialYear(b) && (b.status === 'pending' || b.status === 'review')
     );
     const pendingAdvances = (advances || []).filter(
       (a) => matchesBranch(a.branchId) && a.status === 'Pending'
     );
     const pendingPOs = (purchaseOrders || []).filter(
-      (po) => matchesBranch(po.branchId) && ['pending', 'submitted', 'draft'].includes(String(po.status).toLowerCase())
+      (po) => matchesBranch(po.branchId) && matchesFinancialYear(po) && ['pending', 'submitted', 'draft'].includes(String(po.status).toLowerCase())
     );
 
     const pendingApprovalsCount = pendingExpenses.length + pendingBills.length + pendingAdvances.length + pendingPOs.length;
@@ -340,7 +346,7 @@ export function AccountManagementDashboard({
       pendingApprovalsCount,
       highPriorityApprovals,
     };
-  }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId]);
+  }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId, selectedFinancialYear]);
 
   // 2. MONTHLY INCOME VS EXPENDITURE (REAL LAST 6 MONTHS)
   const monthlyData = useMemo(() => {
