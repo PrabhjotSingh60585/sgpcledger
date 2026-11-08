@@ -80,7 +80,7 @@ async function authorize(request: Request): Promise<
     const decoded = await adminAuth.verifyIdToken(token);
     const snapshot = await db.collection('users').doc(decoded.uid).get();
     const profile = (snapshot.data() || {}) as Record<string, any>;
-    const role = String(profile.role || profile.systemRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    const role = String(profile.role || profile.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 
     if (!snapshot.exists || ['suspended', 'deleted'].includes(String(profile.status || '').toLowerCase())) {
       return { response: NextResponse.json({ success: false, error: 'Your account is not active or is not provisioned for POS management.' }, { status: 403 }) };
