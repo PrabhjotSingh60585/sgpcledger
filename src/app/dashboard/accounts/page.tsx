@@ -51,6 +51,7 @@ import { FinancialManagementCentre } from '@/components/finance-centre/financial
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
 import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
+import { AccountManagementAnalytics } from '@/components/accounts/account-management-analytics';
 
 export const dynamic = 'force-dynamic';
 
@@ -598,6 +599,9 @@ export default function AccountsHubPage() {
               </CardContent>
             </Card>
           </div>
+
+          {/* LIVE ACCOUNTING ENGINE ANALYTICS – KEEP KEY VISUALS ON THE MAIN TAB */}
+          <AccountManagementAnalytics />
 
                     {/* FEATURED: CENTRAL ACCOUNTING MODULE (12 SLIDES COMMAND BANNER) */}
           <div className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
