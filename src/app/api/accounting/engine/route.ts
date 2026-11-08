@@ -207,7 +207,7 @@ export async function GET(request: Request) {
     const monthlyMap = new Map<string, { month: string; voucherCount: number; postedValue: number }>();
     for (const journal of postedJournals) {
       const date = String(journal.accountingDate || '');
-      const monthKey = /^\\d{4}-\\d{2}/.test(date) ? date.slice(0, 7) : '';
+      const monthKey = /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : '';
       if (!monthKey) continue;
       const row = monthlyMap.get(monthKey) || { month: monthKey, voucherCount: 0, postedValue: 0 };
       row.voucherCount += 1;
