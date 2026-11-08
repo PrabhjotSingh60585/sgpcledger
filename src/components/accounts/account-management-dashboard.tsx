@@ -295,12 +295,9 @@ export function AccountManagementDashboard({
       (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Payment' || e.type === 'Payment')
     ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-    const masterExpenseTotal = (accounts || []).filter(
-      (a) => a.category === 'Expense' && (a.currentBalance || a.openingBalance)
-    ).reduce((sum, a) => sum + Math.abs(Number(a.currentBalance || a.openingBalance || 0)), 0);
-
-    const aggregateExpenditure = expenseListTotal + salaryListTotal + dayBookExpense;
-    const totalExpenditure = masterExpenseTotal > 0 ? Math.max(masterExpenseTotal, aggregateExpenditure) : aggregateExpenditure;
+    // Account master balances are point-in-time balances, not annual expenses.
+    // Annual expenditure must be derived only from transactions in the selected FY.
+    const totalExpenditure = expenseListTotal + salaryListTotal + dayBookExpense;
 
     // C. Bank & Cash Balance (Actual Physical & Bank Funds in Hand)
     const bankAccounts = (accounts || []).filter(
