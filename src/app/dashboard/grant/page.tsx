@@ -336,7 +336,7 @@ export default function GrantManagementPage() {
                         <SelectTrigger className="h-9 w-[150px] rounded-xl text-xs font-bold"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="ALL">All financial years</SelectItem>
-                          {Array.from({ length: 12 }, (_, index) => currentFinancialYearStart + 2 - index).map(year => (
+                          {Array.from({ length: 12 }, (_, index) => currentFinancialYearStart - index).map(year => (
                             <SelectItem key={year} value={String(year)}>{year}–{String(year + 1).slice(-2)}</SelectItem>
                           ))}
                         </SelectContent>
