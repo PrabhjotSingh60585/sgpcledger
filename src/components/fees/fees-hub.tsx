@@ -412,7 +412,6 @@ export function FeesHub() {
         { id: 'verification', label: 'Payment Verification', icon: CheckCircle2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
         { id: 'defaulters', label: 'Defaulters & Demand Notices', icon: AlertTriangle, count: null },
         { id: 'settlement', label: 'Counter Settlement', icon: Coins, count: null },
-        { id: 'adjustments', label: 'Adjustments', icon: TicketPercent, count: null },
         { id: 'allocation', label: 'Fee Allocation', icon: Layers, count: null },
         { id: 'reports', label: 'Reports', icon: ShieldCheck, count: null },
     ];
@@ -893,6 +892,9 @@ export function FeesHub() {
                                 <TabsTrigger value="fine_configuration" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
                                     4. Fine Configuration
                                 </TabsTrigger>
+                                <TabsTrigger value="adjustments" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+                                    5. Waivers & Adjustments
+                                </TabsTrigger>
                             </TabsList>
                         </div>
 
@@ -961,6 +963,11 @@ export function FeesHub() {
                         {/* Fine policy configuration */}
                         <TabsContent value="fine_configuration" className="m-0 focus-visible:ring-0">
                             <FineConfigurationTab />
+                        </TabsContent>
+
+                        {/* 5. Waivers & Adjustments */}
+                        <TabsContent value="adjustments" className="m-0 focus-visible:ring-0 space-y-4">
+                            <ManageDiscountsTab />
                         </TabsContent>
                     </Tabs>
                 </TabsContent>
@@ -1144,21 +1151,6 @@ export function FeesHub() {
                     <DailyCounterSettlementTab />
                 </TabsContent>
 
-                {/* STAGE 6: WAIVERS, ADJUSTMENTS & CONCESSIONS */}
-                <TabsContent value="adjustments" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-4">
-                        <div>
-                            <div className="flex items-center gap-2 text-orange-600 font-black uppercase tracking-wider text-[11px] mb-1">
-                                <TicketPercent className="h-4 w-4" /> Stage 6: Waivers, Adjustments & Concessions
-                            </div>
-                            <h2 className="text-2xl font-black tracking-tight text-slate-900">Scholarships, Fee Waivers & Special Concessions</h2>
-                            <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-                                Configure category-based discounts, staff wards waivers, sibling concessions, and special institutional scholarship rules with audit logs.
-                            </p>
-                        </div>
-                    </div>
-                    <ManageDiscountsTab />
-                </TabsContent>
 
                 {/* STAGE 7: REPORTS & AUDIT */}
                 <TabsContent value="reports" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">

@@ -47,7 +47,11 @@ import {
   Upload,
   Edit3,
   Send,
-  Save
+  Save,
+  ChevronDown,
+  ChevronUp,
+  LayoutList,
+  BarChart3,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -74,6 +78,7 @@ import {
 } from '@/lib/budget-storage';
 import { generateDefaultBudgetHeadRows } from './budget-master-heads';
 import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from './seed-sgpc-budget';
+import { cn } from '@/lib/utils';
 import { BudgetBuilderGrid } from './budget-builder-grid';
 import { BudgetReportView } from './budget-report-view';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
@@ -155,6 +160,12 @@ export function BudgetsClient() {
   const [instructionEntries, setInstructionEntries] = React.useState<InstructionRegistryEntry[]>([SEED_INSTRUCTION_REGISTRY]);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [isSaving, setIsSaving] = React.useState<boolean>(false);
+  const [expandedBudgetHeads, setExpandedBudgetHeads] = React.useState<Record<string, boolean>>({});
+  const [showAllBudgetDetails, setShowAllBudgetDetails] = React.useState<boolean>(false);
+
+  const toggleBudgetHeadDetails = (headId: string) => {
+    setExpandedBudgetHeads(prev => ({ ...prev, [headId]: !prev[headId] }));
+  };
 
   // Dialog State: Create New Budget
   const [isCreateOpen, setIsCreateOpen] = React.useState<boolean>(false);
@@ -968,20 +979,73 @@ export function BudgetsClient() {
             </CardContent>
           </Card>
 
-          {/* Budget Allocation Details Ledger: chronological vendor-wise expenditure with rolling utilization */}
+          {/* Executive Budget vs Actual Overview & Ledger with Percentage Bar and Slide-to-Open Details */}
           <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-indigo-600" />
-                {isPunjabi ? 'ਬਜਟ ਅਲਾਟਮੈਂਟ ਵੇਰਵਾ ਲੇਜ਼ਰ' : 'Budget Allocation Details Ledger'}
-              </CardTitle>
-              <CardDescription>
-                {isPunjabi
-                  ? 'ਹਰ ਦਰਜ ਖਰਚੇ ਤੋਂ ਬਾਅਦ ਚੱਲਦਾ ਕੁੱਲ ਖਰਚਾ ਅਤੇ ਬਾਕੀ ਮਨਜ਼ੂਰਸ਼ੁਦਾ ਬਕਾਇਆ।'
-                  : 'Vendor-wise posted expenditure in date order, with a running utilized total and remaining approved balance after every expense.'}
-              </CardDescription>
+            <CardHeader className="border-b bg-slate-50/50 dark:bg-slate-900/50 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-indigo-600" />
+                    {isPunjabi ? 'ਬਜਟ ਅਲਾਟਮੈਂਟ ਵੇਰਵਾ ਲੇਜ਼ਰ ਅਤੇ ਪ੍ਰਤੀਸ਼ਤ ਵਰਤੋਂ' : 'Budget Allocation Details & Utilization Overview'}
+                  </CardTitle>
+                  <CardDescription>
+                    {isPunjabi
+                      ? 'ਹਰ ਮੱਦ ਲਈ ਮਨਜ਼ੂਰਸ਼ੁਦਾ ਰਕਮ, ਖਰਚ ਪ੍ਰਤੀਸ਼ਤਤਾ ਬਾਰ ਅਤੇ ਵਿਸਤ੍ਰਿਤ ਲੈਣ-ਦੇਣ ਵੇਖਣ ਲਈ ਸਲਾਈਡ ਕਰੋ।'
+                      : 'Executive overview with percentage utilization bar per budget head. Slide each head to inspect vendor-wise posted expenses.'}
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowAllBudgetDetails(prev => !prev)}
+                    className="gap-2 text-xs font-bold"
+                  >
+                    <LayoutList className="h-3.5 w-3.5" />
+                    {showAllBudgetDetails
+                      ? (isPunjabi ? 'ਸਿਰਫ਼ ਓਵਰਵਿਊ ਵਿਖਾਓ' : 'Show Overview Only')
+                      : (isPunjabi ? 'ਸਾਰੇ ਵੇਰਵੇ ਖੋਲ੍ਹੋ' : 'Expand All Details')}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Total Aggregate Utilization Bar */}
+              {(() => {
+                const totalApproved = activeBudget.heads.reduce((sum, h) => sum + Number(h.approvedAmount || 0), 0);
+                const totalSpent = (allTransactions || [])
+                  .filter(tx => tx.type === 'expenditure')
+                  .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+                const totalBalance = totalApproved - totalSpent;
+                const totalPercent = totalApproved > 0 ? Math.min(Math.round((totalSpent / totalApproved) * 100), 999) : 0;
+                const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+
+                return (
+                  <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground uppercase tracking-wider text-[11px] font-black">{isPunjabi ? 'ਕੁੱਲ ਬਜਟ ਵਰਤੋਂ' : 'Overall Budget Utilization'}:</span>
+                        <Badge className={cn("text-xs font-black", totalPercent > 100 ? "bg-rose-500 text-white" : totalPercent > 80 ? "bg-amber-500 text-white" : "bg-emerald-600 text-white")}>
+                          {totalPercent}% {isPunjabi ? 'ਵਰਤਿਆ ਗਿਆ' : 'Utilized'}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap gap-4 text-xs font-medium">
+                        <span>Total Approved: <b className="text-slate-900 dark:text-slate-100">{money(totalApproved)}</b></span>
+                        <span>Total Spent: <b className="text-indigo-600 dark:text-indigo-400">{money(totalSpent)}</b></span>
+                        <span>Remaining: <b className={totalBalance < 0 ? "text-rose-600 font-bold" : "text-emerald-700 font-bold"}>{money(totalBalance)}</b></span>
+                      </div>
+                    </div>
+                    <Progress
+                      value={Math.min(totalPercent, 100)}
+                      className={cn(
+                        "h-2.5 bg-slate-200/80 dark:bg-slate-800",
+                        totalPercent > 100 ? "[&>div]:bg-rose-500" : totalPercent > 80 ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-600"
+                      )}
+                    />
+                  </div>
+                );
+              })()}
             </CardHeader>
-            <CardContent className="space-y-5">
+            <CardContent className="space-y-4 pt-4">
               {activeBudget.heads.filter(head => (head.approvedAmount || 0) > 0 || (head.actualQ1 || 0) + (head.actualQ2 || 0) + (head.actualQ3 || 0) + (head.actualQ4 || 0) > 0).map(head => {
                 const headTransactions = (allTransactions || [])
                   .filter(tx => {
@@ -994,51 +1058,123 @@ export function BudgetsClient() {
                       || directName === String(head.punjabiName || '').toLowerCase();
                   })
                   .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id).localeCompare(String(b.id)));
-                let runningTotal = 0;
+                
                 const approved = Number(head.approvedAmount || 0);
+                const spent = headTransactions.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+                const balance = approved - spent;
+                const percent = approved > 0 ? Math.min(Math.round((spent / approved) * 100), 999) : (spent > 0 ? 100 : 0);
                 const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
+                const isExpanded = showAllBudgetDetails || Boolean(expandedBudgetHeads[head.headId]);
+                let runningTotal = 0;
+
                 return (
-                  <div key={head.headId} className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900 px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{head.headCode} · {head.englishName}</p>
-                        <p className="text-xs text-muted-foreground">{head.punjabiName}</p>
+                  <div key={head.headId} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+                    {/* Overview Header Strip with Percentage Bar and Slide Toggle */}
+                    <div className="p-4 bg-slate-50/70 dark:bg-slate-900/70 border-b border-slate-100 dark:border-slate-800 space-y-3">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                              {head.headCode}
+                            </span>
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                              {head.englishName}
+                            </h4>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-0.5">{head.punjabiName}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="flex items-center gap-2 text-xs">
+                            <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 font-semibold">
+                              Approved: <b className="ml-1 text-slate-900 dark:text-slate-100">{money(approved)}</b>
+                            </Badge>
+                            <Badge variant="outline" className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 font-semibold">
+                              Spent: <b className="ml-1">{money(spent)}</b>
+                            </Badge>
+                            <Badge variant="outline" className={cn("font-semibold", balance < 0 ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-emerald-50 text-emerald-700 border-emerald-200")}>
+                              Balance: <b className="ml-1">{money(balance)}</b>
+                            </Badge>
+                            <Badge className={cn("text-xs font-black", percent > 100 ? "bg-rose-500 text-white" : percent > 80 ? "bg-amber-500 text-white" : "bg-emerald-600 text-white")}>
+                              {percent}% {isPunjabi ? 'ਵਰਤੋਂ' : 'Utilized'}
+                            </Badge>
+                          </div>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => toggleBudgetHeadDetails(head.headId)}
+                            className="gap-1.5 h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            {isExpanded ? (
+                              <>
+                                <ChevronUp className="h-3.5 w-3.5 text-slate-500" />
+                                {isPunjabi ? 'ਵੇਰਵਾ ਬੰਦ ਕਰੋ' : 'Hide Details'}
+                              </>
+                            ) : (
+                              <>
+                                <ChevronDown className="h-3.5 w-3.5 text-indigo-600" />
+                                {isPunjabi ? 'ਵੇਰਵਾ ਖੋਲ੍ਹੋ (Slide)' : 'Slide to Open Details'}
+                                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-100 text-indigo-700 font-black">
+                                  {headTransactions.length}
+                                </span>
+                              </>
+                            )}
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-3 text-xs">
-                        <span>Approved: <b>{money(approved)}</b></span>
-                        <span>Posted expenses: <b>{money(headTransactions.reduce((sum, tx) => sum + Number(tx.amount || 0), 0))}</b></span>
-                        <span>Balance: <b>{money(approved - headTransactions.reduce((sum, tx) => sum + Number(tx.amount || 0), 0))}</b></span>
+
+                      {/* Percentage Bar */}
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+                          <span>{isPunjabi ? 'ਖਰਚ ਪ੍ਰਤੀਸ਼ਤ' : 'Utilization Progress'}:</span>
+                          <span className={percent > 100 ? "text-rose-600 font-bold" : percent > 80 ? "text-amber-600 font-bold" : "text-emerald-700 font-bold"}>
+                            {percent}% of approved budget
+                          </span>
+                        </div>
+                        <Progress
+                          value={Math.min(percent, 100)}
+                          className={cn(
+                            "h-2 bg-slate-200/70 dark:bg-slate-800",
+                            percent > 100 ? "[&>div]:bg-rose-500" : percent > 80 ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-600"
+                          )}
+                        />
                       </div>
                     </div>
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableHeader><TableRow>
-                          <TableHead className="whitespace-nowrap">Date / Voucher</TableHead>
-                          <TableHead className="min-w-[190px]">Vendor / Payee</TableHead>
-                          <TableHead className="min-w-[220px]">Particulars</TableHead>
-                          <TableHead className="text-right whitespace-nowrap">Expense</TableHead>
-                          <TableHead className="text-right whitespace-nowrap">Running Total</TableHead>
-                          <TableHead className="text-right whitespace-nowrap">Remaining Balance</TableHead>
-                        </TableRow></TableHeader>
-                        <TableBody>
-                          {headTransactions.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">No mapped posted expenses for this budget head.</TableCell></TableRow>
-                          ) : headTransactions.map(tx => {
-                            runningTotal += Number(tx.amount || 0);
-                            const raw = tx.rawEntity || {};
-                            const vendor = raw.vendorName || raw.supplierName || raw.partyName || raw.vendor || raw.supplier || raw.party?.name || raw.payeeName || raw.beneficiaryName || tx.creditAccount || tx.debitAccount || 'Not recorded';
-                            return <TableRow key={tx.id}>
-                              <TableCell className="whitespace-nowrap text-xs">{tx.date || '—'}<div className="text-[10px] text-muted-foreground">{tx.voucherNumber || tx.referenceNo || tx.id}</div></TableCell>
-                              <TableCell className="text-xs font-semibold">{String(vendor)}</TableCell>
-                              <TableCell className="text-xs"><div>{tx.particulars || tx.narration || '—'}</div>{tx.accountingSource && <div className="text-[10px] text-muted-foreground">{tx.accountingSource} · {tx.voucherType || tx.source}</div>}</TableCell>
-                              <TableCell className="text-right text-xs tabular-nums">{money(Number(tx.amount || 0))}</TableCell>
-                              <TableCell className="text-right text-xs font-semibold tabular-nums">{money(runningTotal)}</TableCell>
-                              <TableCell className={`text-right text-xs font-semibold tabular-nums ${approved - runningTotal < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{money(approved - runningTotal)}</TableCell>
-                            </TableRow>;
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
+
+                    {/* Collapsible Details Table: Only shown when isExpanded is true */}
+                    {isExpanded && (
+                      <div className="overflow-x-auto animate-in fade-in-50 slide-in-from-top-2 duration-200">
+                        <Table>
+                          <TableHeader><TableRow>
+                            <TableHead className="whitespace-nowrap">Date / Voucher</TableHead>
+                            <TableHead className="min-w-[190px]">Vendor / Payee</TableHead>
+                            <TableHead className="min-w-[220px]">Particulars</TableHead>
+                            <TableHead className="text-right whitespace-nowrap">Expense</TableHead>
+                            <TableHead className="text-right whitespace-nowrap">Running Total</TableHead>
+                            <TableHead className="text-right whitespace-nowrap">Remaining Balance</TableHead>
+                          </TableRow></TableHeader>
+                          <TableBody>
+                            {headTransactions.length === 0 ? (
+                              <TableRow><TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">No mapped posted expenses for this budget head.</TableCell></TableRow>
+                            ) : headTransactions.map(tx => {
+                              runningTotal += Number(tx.amount || 0);
+                              const raw = tx.rawEntity || {};
+                              const vendor = raw.vendorName || raw.supplierName || raw.partyName || raw.vendor || raw.supplier || raw.party?.name || raw.payeeName || raw.beneficiaryName || tx.creditAccount || tx.debitAccount || 'Not recorded';
+                              return <TableRow key={tx.id}>
+                                <TableCell className="whitespace-nowrap text-xs">{tx.date || '—'}<div className="text-[10px] text-muted-foreground">{tx.voucherNumber || tx.referenceNo || tx.id}</div></TableCell>
+                                <TableCell className="text-xs font-semibold">{String(vendor)}</TableCell>
+                                <TableCell className="text-xs"><div>{tx.particulars || tx.narration || '—'}</div>{tx.accountingSource && <div className="text-[10px] text-muted-foreground">{tx.accountingSource} · {tx.voucherType || tx.source}</div>}</TableCell>
+                                <TableCell className="text-right text-xs tabular-nums">{money(Number(tx.amount || 0))}</TableCell>
+                                <TableCell className="text-right text-xs font-semibold tabular-nums">{money(runningTotal)}</TableCell>
+                                <TableCell className={`text-right text-xs font-semibold tabular-nums ${approved - runningTotal < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{money(approved - runningTotal)}</TableCell>
+                              </TableRow>;
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
                   </div>
                 );
               })}

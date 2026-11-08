@@ -656,14 +656,14 @@ export function AccountManagementDashboard({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl md:text-2xl font-black tracking-tight text-slate-900">
-                Account Management
+                Accounting Engine &amp; Integration
               </h1>
               <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50/60 font-bold text-[10px] uppercase px-2 py-0.5">
-                Financial Hub
+                Financial Hub &amp; Integration Engine
               </Badge>
             </div>
             <p className="text-xs md:text-sm font-medium text-slate-500 mt-0.5">
-              Financial overview, insights and control - all in one place
+              Server-authoritative double-entry accounting engine &amp; multi-source financial integration
             </p>
           </div>
         </div>

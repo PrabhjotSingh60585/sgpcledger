@@ -81,6 +81,12 @@ import {
   TrendingUp,
   ShoppingCart,
   Lock,
+  Pencil,
+  SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  Check,
+  X,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -166,6 +172,11 @@ export function AppSidebar() {
   const isExecutive = portalId === 'secretary_education' || portalId === 'assistant_director';
   const isAssistantDirector = portalId === 'assistant_director';
   const isHeadOffice = portalId === 'head_office';
+  const isBranchScoped =
+    isBranch ||
+    isPrincipal ||
+    Boolean(currentBranchId && currentBranchId !== 'central' && currentBranchId !== 'ALL') ||
+    Boolean(currentUserProfile?.branchId && currentUserProfile?.branchId !== 'central' && currentUserProfile?.branchId !== 'ALL');
   const canAccessApprovals = isAdmin || isSuperAdmin || isActualSuperAdmin || isExecutive || portalId === 'developer' || portalId === 'head_office' || String(effectiveRole).toLowerCase().includes('admin') || cleanEmail === 'iadesgpc@gmail.com';
   const executivePortalPath = isAssistantDirector ? '/dashboard/assistant-director' : '/dashboard/executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
@@ -223,6 +234,60 @@ export function AppSidebar() {
   const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
   const toggleGroupCollapse = (label: string) => {
     setCollapsedGroups(prev => ({ ...prev, [label]: !prev[label] }));
+  };
+
+  // User customizable group names and slide ordering preferences
+  const [customGroupNames, setCustomGroupNames] = React.useState<Record<string, string>>({});
+  const [editingGroupKey, setEditingGroupKey] = React.useState<string | null>(null);
+  const [editingGroupInput, setEditingGroupInput] = React.useState<string>('');
+  const [customSlideOrder, setCustomSlideOrder] = React.useState<Record<string, string[]>>({});
+  const [reorderModeGroup, setReorderModeGroup] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    try {
+      const storedGroupNames = localStorage.getItem('sgpc_custom_group_names');
+      if (storedGroupNames) setCustomGroupNames(JSON.parse(storedGroupNames));
+      const storedSlideOrder = localStorage.getItem('sgpc_custom_slide_order');
+      if (storedSlideOrder) setCustomSlideOrder(JSON.parse(storedSlideOrder));
+    } catch (e) {
+      console.warn('Failed to load navigation preferences:', e);
+    }
+  }, []);
+
+  const handleSaveGroupName = (groupKey: string, newName: string) => {
+    const updated = { ...customGroupNames, [groupKey]: newName.trim() || groupKey };
+    setCustomGroupNames(updated);
+    setEditingGroupKey(null);
+    try {
+      localStorage.setItem('sgpc_custom_group_names', JSON.stringify(updated));
+    } catch (_) {}
+  };
+
+  const handleMoveSlide = (groupKey: string, currentItemHref: string, direction: 'up' | 'down', allHrefs: string[]) => {
+    const currentOrder = customSlideOrder[groupKey] && customSlideOrder[groupKey].length > 0
+      ? [...customSlideOrder[groupKey]]
+      : [...allHrefs];
+    
+    // Ensure all current hrefs exist in order
+    allHrefs.forEach(h => {
+      if (!currentOrder.includes(h)) currentOrder.push(h);
+    });
+
+    const index = currentOrder.indexOf(currentItemHref);
+    if (index === -1) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= currentOrder.length) return;
+
+    // Swap
+    const temp = currentOrder[index];
+    currentOrder[index] = currentOrder[targetIndex];
+    currentOrder[targetIndex] = temp;
+
+    const updated = { ...customSlideOrder, [groupKey]: currentOrder };
+    setCustomSlideOrder(updated);
+    try {
+      localStorage.setItem('sgpc_custom_slide_order', JSON.stringify(updated));
+    } catch (_) {}
   };
 
   // ---------------------------------------------------------------------------
@@ -643,7 +708,7 @@ export function AppSidebar() {
       items: [
         {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਖਾਤਾ ਪ੍ਰਬੰਧਨ' : 'Account Management',
+          label: isPunjabi ? 'ਲੇਖਾ ਇੰਜਣ ਅਤੇ ਵਿੱਤੀ ਏਕੀਕਰਣ' : 'Accounting Engine & Integration',
           icon: Building2,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           duty: 'canManageBankDetails',
@@ -819,7 +884,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
       items: itemsFor([
-        '/dashboard/salary', '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
+        '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
         '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication',
       ]),
     },
@@ -827,6 +892,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: itemsFor([
         '/dashboard/accounts',
+        '/dashboard/salary',
         '/dashboard/fee-management',
         '/dashboard/advances',
         '/dashboard/budgets',
@@ -851,7 +917,7 @@ export function AppSidebar() {
         '/dashboard/academic-planner',
       ]),
     },
-    ...(!isBranch ? [{
+    ...(!isBranchScoped && (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) ? [{
       label: isPunjabi ? 'ਕੇਂਦਰੀ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'CENTRAL DIRECTORY & PORTALS',
       items: [
         { href: '/dashboard/schools-directory', label: isPunjabi ? 'ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'Schools Directory & Portals', icon: Building2, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700', roles: ['admin', 'superadmin', 'super-admin', 'developer', 'executive'] },
@@ -884,8 +950,8 @@ export function AppSidebar() {
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
-    if (isBranch && href === '/dashboard/workflows') return null;
-    if (isBranch && (href === '/dashboard/schools-directory' || href.startsWith('/dashboard/schools-directory'))) return null;
+    if (isBranchScoped && href === '/dashboard/workflows') return null;
+    if (isBranchScoped && (href === '/dashboard/schools-directory' || href.startsWith('/dashboard/schools-directory'))) return null;
     // Regular Admin & Auditor must ALWAYS retain access to audit, approval, and governance slides:
     const isApprovalOrAuditSlide = [
       '/dashboard/bills-approval',
@@ -1150,25 +1216,157 @@ export function AppSidebar() {
 
       <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-3 md:space-y-4 pt-2 md:pt-3">
         {organizedNavGroups.map((group) => {
-          const visibleItems = group.items.map(renderItem).filter(Boolean);
-          if (visibleItems.length === 0) return null;
-          const isCollapsed = Boolean(collapsedGroups[group.label]);
+          const groupKey = group.label;
+          const displayLabel = customGroupNames[groupKey] || groupKey;
+          const order = customSlideOrder[groupKey];
+          const sortedItems = [...group.items].sort((a, b) => {
+            if (!order || order.length === 0) return 0;
+            const idxA = order.indexOf(a.href);
+            const idxB = order.indexOf(b.href);
+            if (idxA === -1 && idxB === -1) return 0;
+            if (idxA === -1) return 1;
+            if (idxB === -1) return -1;
+            return idxA - idxB;
+          });
+          const allItemHrefs = sortedItems.map((i) => i.href);
+          const isCollapsed = Boolean(collapsedGroups[groupKey]);
+          const isReorderActive = reorderModeGroup === groupKey;
+          const isEditing = editingGroupKey === groupKey;
+
+          const renderedElements = sortedItems.map((item, idx) => {
+            const rendered = renderItem(item);
+            if (!rendered) return null;
+            if (!isReorderActive) return <React.Fragment key={item.href}>{rendered}</React.Fragment>;
+            return (
+              <div key={item.href} className="relative group/reorder flex items-center gap-1">
+                <div className="flex-1 min-w-0">
+                  {rendered}
+                </div>
+                <div className="flex flex-col gap-0.5 shrink-0 pr-1 z-20">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleMoveSlide(groupKey, item.href, 'up', allItemHrefs);
+                    }}
+                    className="p-1 rounded bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    title={isPunjabi ? 'ਉੱਪਰ ਭੇਜੋ' : 'Move Slide Up'}
+                  >
+                    <ArrowUp className="h-2.5 w-2.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === sortedItems.length - 1}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleMoveSlide(groupKey, item.href, 'down', allItemHrefs);
+                    }}
+                    className="p-1 rounded bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    title={isPunjabi ? 'ਹੇਠਾਂ ਭੇਜੋ' : 'Move Slide Down'}
+                  >
+                    <ArrowDown className="h-2.5 w-2.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          }).filter(Boolean);
+
+          if (renderedElements.length === 0) return null;
 
           return (
-            <SidebarGroup key={group.label} className="p-0">
+            <SidebarGroup key={groupKey} className="p-0">
               <SidebarGroupLabel 
-                onClick={() => toggleGroupCollapse(group.label)}
-                className="cursor-pointer select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-2 mb-1 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 group-data-[collapsible=icon]:hidden"
+                className="select-none text-[10px] md:text-[11px] font-extrabold uppercase text-white/90 hover:text-white tracking-[0.12em] px-3.5 py-2 mb-1 flex items-center justify-between gap-2 group transition-all rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.12] hover:border-amber-400/40 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 group-data-[collapsible=icon]:hidden"
               >
-                <span>{group.label}</span>
-                <ChevronDown className={cn(
-                  "h-3 w-3 text-white/30 group-hover:text-white/70 transition-transform duration-200",
-                  isCollapsed ? "-rotate-90" : "rotate-0"
-                )} />
+                {isEditing ? (
+                  <div className="flex items-center gap-1.5 w-full" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="text"
+                      value={editingGroupInput}
+                      onChange={(e) => setEditingGroupInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveGroupName(groupKey, editingGroupInput);
+                        if (e.key === 'Escape') setEditingGroupKey(null);
+                      }}
+                      autoFocus
+                      className="flex-1 bg-black/40 border border-amber-400/60 rounded px-2 py-0.5 text-xs text-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSaveGroupName(groupKey, editingGroupInput)}
+                      className="p-1 hover:bg-emerald-500/20 text-emerald-400 rounded cursor-pointer"
+                      title={isPunjabi ? 'ਸੰਭਾਲੋ' : 'Save Name'}
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingGroupKey(null)}
+                      className="p-1 hover:bg-rose-500/20 text-rose-400 rounded cursor-pointer"
+                      title={isPunjabi ? 'ਰੱਦ ਕਰੋ' : 'Cancel'}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span 
+                      onClick={() => toggleGroupCollapse(groupKey)}
+                      className="cursor-pointer truncate flex-1"
+                      title={displayLabel}
+                    >
+                      {displayLabel}
+                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {/* Rename Group Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingGroupKey(groupKey);
+                          setEditingGroupInput(displayLabel);
+                        }}
+                        className="opacity-40 hover:opacity-100 p-1 rounded hover:bg-white/10 text-white/80 transition-opacity cursor-pointer"
+                        title={isPunjabi ? 'ਗਰੁੱਪ ਦਾ ਨਾਮ ਬਦਲੋ' : 'Rename Group'}
+                      >
+                        <Pencil className="h-2.5 w-2.5" />
+                      </button>
+                      {/* Slide Reorder Toggle Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setReorderModeGroup(isReorderActive ? null : groupKey);
+                        }}
+                        className={cn(
+                          "p-1 rounded transition-all cursor-pointer",
+                          isReorderActive ? "bg-amber-400 text-slate-900 font-bold" : "opacity-40 hover:opacity-100 hover:bg-white/10 text-white/80"
+                        )}
+                        title={isPunjabi ? 'ਸਲਾਈਡ ਕ੍ਰਮ ਬਦਲੋ' : 'Reorder / Move Slides'}
+                      >
+                        <SlidersHorizontal className="h-2.5 w-2.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleGroupCollapse(groupKey)}
+                        className="p-1 cursor-pointer"
+                        title={isCollapsed ? 'Expand' : 'Collapse'}
+                      >
+                        <ChevronDown className={cn(
+                          "h-3 w-3 text-white/50 group-hover:text-white/80 transition-transform duration-200",
+                          isCollapsed ? "-rotate-90" : "rotate-0"
+                        )} />
+                      </button>
+                    </div>
+                  </>
+                )}
               </SidebarGroupLabel>
               {!isCollapsed && (
                 <SidebarMenu className="gap-1 md:gap-1.5 animate-in fade-in duration-200">
-                  {visibleItems}
+                  {renderedElements}
                 </SidebarMenu>
               )}
             </SidebarGroup>
