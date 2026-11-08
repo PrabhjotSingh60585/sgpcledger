@@ -630,7 +630,7 @@ export function AccountManagementDashboard({
     });
 
     return list.sort((a, b) => b.timestamp - a.timestamp).slice(0, 6);
-  }, [dayBook, serverJournals, expenses, studentReceipts, selectedBranchId]);
+  }, [dayBook, serverJournals, expenses, studentReceipts, selectedBranchId, selectedFinancialYear]);
 
   // 7. KEY ALERTS & NOTIFICATIONS (REAL AUDIT AND WORKFLOW ALERTS)
   const keyAlerts = useMemo(() => {
@@ -701,20 +701,20 @@ export function AccountManagementDashboard({
     }
 
     return alerts.slice(0, 5);
-  }, [metrics.pendingApprovalsCount, postingExceptions, salaries, dayBook, selectedBranchId]);
+  }, [metrics.pendingApprovalsCount, postingExceptions, salaries, dayBook, selectedBranchId, selectedFinancialYear]);
 
   // Real operational counters for Status Card
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const awaitingPostingCount = useMemo(() => {
     return (bills || []).filter((b) => matchesBranch(b.branchId) && matchesFinancialYear(b) && b.status === 'verified').length +
       (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e as any).status === 'draft').length;
-  }, [bills, dayBook, selectedBranchId]);
+  }, [bills, dayBook, selectedBranchId, selectedFinancialYear]);
 
   const postedTodayCount = useMemo(() => {
     const dbToday = (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.date === todayStr || ((e as any).createdAt && (e as any).createdAt.startsWith(todayStr)))).length;
     const sjToday = (serverJournals || []).filter((j) => matchesBranch(j.branchId) && matchesFinancialYear(j) && (j.accountingDate === todayStr || (j.postedAt && j.postedAt.startsWith(todayStr)))).length;
     return dbToday + sjToday;
-  }, [dayBook, serverJournals, todayStr, selectedBranchId]);
+  }, [dayBook, serverJournals, todayStr, selectedBranchId, selectedFinancialYear]);
 
   const totalBudgetSpentRatio = useMemo(() => {
     if (budgetVsActualData.length === 0) return 0;
