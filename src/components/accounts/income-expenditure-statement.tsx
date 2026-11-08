@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/data-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { getStoredDayBook } from '@/lib/accounts-store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -79,7 +80,7 @@ export function IncomeExpenditureStatement() {
   // DataContextType has no `isAdmin` flag — derive per app-wide convention
   const isAdmin = currentUserRole === 'admin';
 
-  const [selectedFiscalYear, setSelectedFiscalYear] = useState(() => getFiscalYear());
+  const { selectedFinancialYear: selectedFiscalYear, setSelectedFinancialYear: setSelectedFiscalYear } = useFinancialYear();
   const [tallyDayBookEntries, setTallyDayBookEntries] = useState<ReturnType<typeof getStoredDayBook>>([]);
 
   // Keep the statement synchronized with same-tab Tally imports and other tabs.
@@ -177,7 +178,7 @@ export function IncomeExpenditureStatement() {
   // Fiscal-year dropdown options: current FY + two prior (derived, not hardcoded)
   const fiscalYearOptions = useMemo(() => {
     const currentStart = parseInt(getFiscalYear().split('-')[0], 10) || new Date().getFullYear();
-    return [{ value: 'ALL', label: 'All Financial Years (Total)' }, ...[0, 1, 2].map(offset => {
+    return [{ value: 'ALL', label: 'All Financial Years (Total)' }, ...Array.from({ length: 12 }, (_, offset) => offset).map(offset => {
       const startYear = currentStart - offset;
       const value = `${startYear}-${startYear + 1}`;
       const suffix = offset === 0 ? ' (Active)' : offset === 1 ? ' (Prior)' : ' (Archive)';

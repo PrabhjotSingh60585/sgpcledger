@@ -36,6 +36,7 @@ import Link from 'next/link';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useData } from '@/context/data-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
 import type { UniversalReportPayload, ReportColumn, ReportKpi } from '@/lib/reporting';
 
@@ -50,6 +51,7 @@ export default function AccountsReportsPage() {
   const { exportPdf, exportExcel } = useReportContext();
   const db = useFirestore();
   const { currentUserProfile, currentBranchId, branches } = useData();
+  const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
   type ServerJournalLine = { accountId: string; debit: number; credit: number; narration?: string };
   type ServerJournal = { id: string; branchId: string; accountingDate: string; narration: string; sourceModule: string; sourceRecordId: string; status: string; lines: ServerJournalLine[]; totalDebit: number; totalCredit: number };
   const [serverJournalEntries, setServerJournalEntries] = useState<ServerJournal[]>([]);
@@ -63,7 +65,7 @@ export default function AccountsReportsPage() {
     return { label: `${startYear}-${startYear + 1}`, startDate: `${startYear}-04-01` };
   })();
   const [activeTab, setActiveTab] = useState('trial-balance');
-  const [reportFiscalYear, setReportFiscalYear] = useState(fy.label);
+  const reportFiscalYear = selectedFinancialYear;
   const [reportMonth, setReportMonth] = useState('ALL');
   const [reportFromDate, setReportFromDate] = useState('');
   const [reportToDate, setReportToDate] = useState('');
@@ -83,7 +85,7 @@ export default function AccountsReportsPage() {
     const currentStartYear = Number(fy.label.slice(0, 4));
     return [
       { value: 'ALL', label: 'All financial years' },
-      ...Array.from({ length: 8 }, (_, index) => {
+      ...Array.from({ length: 12 }, (_, index) => {
         const startYear = currentStartYear - index;
         return { value: `${startYear}-${startYear + 1}`, label: `FY ${startYear}-${String(startYear + 1).slice(-2)}` };
       }),
@@ -937,7 +939,7 @@ export default function AccountsReportsPage() {
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-white p-4 shadow-sm">
         <div className="space-y-1">
           <Label className="text-[10px] font-bold uppercase">Financial Year</Label>
-          <Select value={reportFiscalYear} onValueChange={(value) => { setReportFiscalYear(value); setReportMonth('ALL'); }}>
+          <Select value={reportFiscalYear} onValueChange={(value) => { setSelectedFinancialYear(value); setReportMonth('ALL'); }}>
             <SelectTrigger className="h-9 w-[175px] rounded-xl text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>{reportFiscalYearOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
           </Select>

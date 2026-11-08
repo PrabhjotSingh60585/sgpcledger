@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { 
   PlusCircle, 
@@ -255,15 +256,18 @@ export default function GrantManagementPage() {
     const [activeTab, setActiveTab] = React.useState('grants');
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [hideInactive, setHideInactive] = React.useState(false);
+    const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
     const currentYear = new Date().getFullYear();
     const currentFinancialYearStart = new Date().getMonth() >= 3 ? currentYear : currentYear - 1;
-    const [financialYearStart, setFinancialYearStart] = React.useState(String(currentFinancialYearStart));
+    const financialYearStart = selectedFinancialYear === 'ALL' ? 'ALL' : selectedFinancialYear.slice(0, 4);
     const [customDateRange, setCustomDateRange] = React.useState(false);
     const [customFrom, setCustomFrom] = React.useState(getFinancialYearRange(currentFinancialYearStart).from);
     const [customTo, setCustomTo] = React.useState(getFinancialYearRange(currentFinancialYearStart).to);
     const dateRange = React.useMemo(() => customDateRange
       ? { from: customFrom, to: customTo }
-      : getFinancialYearRange(Number(financialYearStart)),
+      : financialYearStart === 'ALL'
+        ? { from: '0001-01-01', to: new Date().toISOString().slice(0, 10) }
+        : getFinancialYearRange(Number(financialYearStart)),
       [customDateRange, customFrom, customTo, financialYearStart]);
     const validDateRange = Boolean(dateRange.from && dateRange.to && dateRange.from <= dateRange.to);
 
@@ -328,10 +332,11 @@ export default function GrantManagementPage() {
                         <Label className="text-[10px] font-black uppercase tracking-widest">Financial Period</Label>
                     </div>
                     {!customDateRange ? (
-                      <Select value={financialYearStart} onValueChange={setFinancialYearStart}>
+                      <Select value={financialYearStart} onValueChange={(value) => setSelectedFinancialYear(value === 'ALL' ? 'ALL' : `${value}-${Number(value) + 1}`)}>
                         <SelectTrigger className="h-9 w-[150px] rounded-xl text-xs font-bold"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          {Array.from({ length: 12 }, (_, index) => currentFinancialYearStart + 2 - index).map(year => (
+                          <SelectItem value="ALL">All financial years</SelectItem>
+                          {Array.from({ length: 12 }, (_, index) => currentFinancialYearStart - index).map(year => (
                             <SelectItem key={year} value={String(year)}>{year}–{String(year + 1).slice(-2)}</SelectItem>
                           ))}
                         </SelectContent>
