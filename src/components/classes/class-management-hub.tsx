@@ -20,8 +20,25 @@ import {
   Layers,
   ArrowRight,
   Sparkles,
-  BookOpen
+  BookOpen,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  Edit,
+  ArrowUpDown,
+  Hash
 } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { AddClassDialog } from '@/components/fees/add-class-dialog';
@@ -29,9 +46,13 @@ import { EditClassDialog } from '@/components/fees/edit-class-dialog';
 import type { ClassFee } from '@/lib/types';
 
 export function ClassManagementHub() {
-  const { classFees, feeStructures, students, allUsers, employees, currentUserRole } = useData();
+  const { classFees, feeStructures, students, allUsers, employees, currentUserRole, updateClassFee, deleteClassFee } = useData();
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedStaffFilter, setSelectedStaffFilter] = React.useState<string>('all');
+  const [classToDelete, setClassToDelete] = React.useState<ClassFee | null>(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isReordering, setIsReordering] = React.useState(false);
 
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
 
@@ -74,9 +95,66 @@ export function ClassManagementHub() {
     return list.sort((a, b) => (a.srNo || 0) - (b.srNo || 0) || (a.name || '').localeCompare(b.name || ''));
   }, [classFees, searchQuery, selectedStaffFilter]);
 
+  const handleDeleteClass = async () => {
+    if (!classToDelete) return;
+    setIsDeleting(true);
+    try {
+      await deleteClassFee(classToDelete.id);
+      toast({
+        title: "Class Deleted 🗑️",
+        description: `Class ${classToDelete.className || classToDelete.name} Sec ${classToDelete.section} has been removed.`,
+      });
+      setClassToDelete(null);
+    } catch (e: any) {
+      toast({
+        variant: "destructive",
+        title: "Delete Failed",
+        description: e?.message || "Failed to delete class.",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleMoveSequence = async (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= filteredClasses.length) return;
+
+    setIsReordering(true);
+    try {
+      const currentItem = filteredClasses[index];
+      const targetItem = filteredClasses[targetIndex];
+
+      const currentOrder = currentItem.srNo ?? (index + 1);
+      const targetOrder = targetItem.srNo ?? (targetIndex + 1);
+
+      // If they have the exact same srNo, create distinct sequence
+      const newCurrentOrder = currentOrder === targetOrder ? (direction === 'up' ? targetOrder - 1 : targetOrder + 1) : targetOrder;
+      const newTargetOrder = currentOrder === targetOrder ? targetOrder : currentOrder;
+
+      await Promise.all([
+        updateClassFee(currentItem.id, { srNo: newCurrentOrder }),
+        updateClassFee(targetItem.id, { srNo: newTargetOrder }),
+      ]);
+
+      toast({
+        title: "Class Sequence Adjusted",
+        description: `Moved ${currentItem.className || currentItem.name} ${direction}.`,
+      });
+    } catch (e: any) {
+      toast({
+        variant: "destructive",
+        title: "Reorder Failed",
+        description: e?.message || "Could not save class sequence.",
+      });
+    } finally {
+      setIsReordering(false);
+    }
+  };
+
   const handleExportClasses = () => {
     if (!filteredClasses.length) return;
-    const exportData = filteredClasses.map(cf => {
+    const exportData = filteredClasses.map((cf, idx) => {
       const structure = feeStructures?.find(fs => fs.id === cf.feeStructureId);
       const inChargeId = cf.inChargeStaffIds?.[0];
       const inChargeStaff = inChargeId ? (
@@ -249,17 +327,18 @@ export function ClassManagementHub() {
           <Table>
             <TableHeader className="bg-slate-50/50 border-b border-slate-100">
               <TableRow className="border-none">
-                <TableHead className="pl-6 py-4 text-[10px] font-black uppercase text-slate-500">Class Name</TableHead>
+                <TableHead className="pl-6 py-4 text-[10px] font-black uppercase text-slate-500 w-24">Sequence</TableHead>
+                <TableHead className="py-4 text-[10px] font-black uppercase text-slate-500">Class Name</TableHead>
                 <TableHead className="text-[10px] font-black uppercase text-slate-500">Section</TableHead>
                 <TableHead className="text-[10px] font-black uppercase text-slate-500">Enrolled Students</TableHead>
                 <TableHead className="text-[10px] font-black uppercase text-slate-500">Class In-Charge (Faculty)</TableHead>
                 <TableHead className="text-[10px] font-black uppercase text-slate-500">Fee Structure / Logic</TableHead>
-                <TableHead className="text-right pr-6 text-[10px] font-black uppercase text-slate-500">Actions</TableHead>
+                <TableHead className="text-right pr-6 text-[10px] font-black uppercase text-slate-500">Actions & Reorder</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredClasses.length > 0 ? (
-                filteredClasses.map(cf => {
+                filteredClasses.map((cf, idx) => {
                   const structure = feeStructures?.find(fs => fs.id === cf.feeStructureId);
                   const inChargeId = cf.inChargeStaffIds?.[0];
                   const inChargeStaff = inChargeId ? (
@@ -273,12 +352,41 @@ export function ClassManagementHub() {
 
                   return (
                     <TableRow key={cf.id} className="group hover:bg-slate-50/50 transition-colors">
-                      <TableCell className="pl-6 font-bold text-sm text-slate-900">
+                      <TableCell className="pl-6">
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="outline" className="h-7 min-w-8 justify-center rounded-lg bg-slate-50 border-slate-200 text-slate-700 font-black text-xs">
+                            #{cf.srNo ?? (idx + 1)}
+                          </Badge>
+                          <div className="flex flex-col gap-0.5">
+                            <button
+                              type="button"
+                              disabled={idx === 0 || isReordering}
+                              onClick={() => handleMoveSequence(idx, 'up')}
+                              className="h-4 w-4 rounded hover:bg-slate-200 disabled:opacity-20 flex items-center justify-center text-slate-600 transition-colors"
+                              title="Move Class Up"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === filteredClasses.length - 1 || isReordering}
+                              onClick={() => handleMoveSequence(idx, 'down')}
+                              className="h-4 w-4 rounded hover:bg-slate-200 disabled:opacity-20 flex items-center justify-center text-slate-600 transition-colors"
+                              title="Move Class Down"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-bold text-sm text-slate-900">
                         <div className="flex items-center gap-2.5">
                           <div className="h-8 w-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 font-black text-xs">
                             {cf.name?.slice(0, 2).toUpperCase() || 'CL'}
                           </div>
-                          <span>{cf.className || cf.name}</span>
+                          <div>
+                            <span className="font-black text-slate-900">{cf.className || cf.name}</span>
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -312,14 +420,34 @@ export function ClassManagementHub() {
                         )}
                       </TableCell>
                       <TableCell className="text-right pr-6">
-                        <EditClassDialog classItem={cf} />
+                        <div className="flex items-center justify-end gap-1.5">
+                          <EditClassDialog 
+                            classItem={cf} 
+                            trigger={
+                              <Button variant="outline" size="sm" className="h-8 px-2.5 rounded-xl font-bold text-xs gap-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50 shadow-2xs">
+                                <Edit className="h-3.5 w-3.5 text-indigo-600" />
+                                <span>Edit</span>
+                              </Button>
+                            }
+                          />
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setClassToDelete(cf)}
+                            className="h-8 px-2.5 rounded-xl font-bold text-xs gap-1 border-rose-200 text-rose-600 hover:bg-rose-50 shadow-2xs"
+                            title="Delete Class"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete</span>
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-16">
+                  <TableCell colSpan={7} className="text-center py-16">
                     <GraduationCap className="h-10 w-10 mx-auto text-slate-300 mb-3" />
                     <p className="text-sm font-bold text-slate-600">No Classes Found</p>
                     <p className="text-xs text-slate-400 mt-1">Add a new class or clear search filters.</p>
@@ -330,6 +458,34 @@ export function ClassManagementHub() {
           </Table>
         </CardContent>
       </Card>
+
+      {/* Delete Class Confirmation Dialog */}
+      <AlertDialog open={!!classToDelete} onOpenChange={(open) => { if (!open) setClassToDelete(null); }}>
+        <AlertDialogContent className="rounded-3xl p-6 bg-white text-slate-900 border-none shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-lg font-black text-rose-600 flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              <span>Delete Class & Section?</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600 font-medium">
+              Are you sure you want to permanently delete <strong className="text-slate-900">{classToDelete?.className || classToDelete?.name} - Section {classToDelete?.section}</strong>?
+              Students assigned to this class will need to be re-assigned.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex justify-end gap-2 pt-4">
+            <AlertDialogCancel disabled={isDeleting} className="rounded-xl font-bold">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDeleteClass} 
+              disabled={isDeleting}
+              className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold"
+            >
+              {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
