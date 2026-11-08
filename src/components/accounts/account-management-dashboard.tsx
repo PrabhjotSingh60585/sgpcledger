@@ -118,7 +118,7 @@ export function AccountManagementDashboard({
   const matchesFinancialYear = (record: any) => {
     const date = record?.accountingDate || record?.transactionDate || record?.voucherDate || record?.date || record?.paymentDate || record?.createdAt || record?.updatedAt;
     if (date) return isDateInSelectedFinancialYear(date);
-    if (record?.fiscalYear) return selectedFinancialYear === 'ALL' || String(record.fiscalYear).replace(/FY\\s*/, '').replace(/(\\d{4})-(\\d{2})$/, '$1-20$2') === selectedFinancialYear;
+    if (record?.fiscalYear) return selectedFinancialYear === 'ALL' || String(record.fiscalYear).replace(/FY\s*/, '').replace(/(\d{4})-(\d{2})$/, '$1-20$2') === selectedFinancialYear;
     if (record?.year && record?.month) {
       const month = String(record.month).padStart(2, '0');
       const dateFromPeriod = `${record.year}-${month}-01`;
