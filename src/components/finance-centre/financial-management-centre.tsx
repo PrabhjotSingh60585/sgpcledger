@@ -738,7 +738,83 @@ export function FinancialManagementCentre() {
 
   return (
     <div className="space-y-6">
-      {/* 1. SLIDE NAVIGATION SEQUENCE CAROUSEL / GRID */}
+
+      {/* ACCOUNTING INTEGRATION: END-TO-END CONTROL PLAN */}
+      <section className="rounded-3xl border border-indigo-200 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 md:p-6 text-white shadow-lg space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Badge className="bg-indigo-400/15 text-indigo-100 border border-indigo-300/30">IMPLEMENTATION ROADMAP</Badge>
+              <Badge variant="outline" className="border-white/20 text-slate-200">15 connected workspaces</Badge>
+            </div>
+            <h2 className="text-lg md:text-xl font-black tracking-tight">Accounting Integration Control Plan</h2>
+            <p className="max-w-3xl text-xs md:text-sm text-slate-300 leading-relaxed">
+              One controlled accounting lifecycle for every ERP module and external ledger such as TallyPrime.
+              The stages below define the required build and verification gates; roadmap items are not represented as live integrations until tested.
+            </p>
+          </div>
+          <Link href="/dashboard/accounts/tally-integration">
+            <Button size="sm" variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
+              Open Tally Connection <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          {[
+            { n: '01', title: 'Connect source systems', desc: 'Register ERP modules, Tally company, branch, financial year, connection mode and sync permissions.', gate: 'Connector setup' },
+            { n: '02', title: 'Capture source events', desc: 'Collect immutable source IDs, voucher/document numbers, dates, parties, branch, amounts, taxes and evidence.', gate: 'Source adapters' },
+            { n: '03', title: 'Validate before posting', desc: 'Check approval, period lock, required fields, duplicate fingerprints, amount totals, branch access and supporting documents.', gate: 'Validation rules' },
+            { n: '04', title: 'Map accounts & dimensions', desc: 'Map ERP/Tally ledgers to Chart of Accounts, cost centre, fund, department, project, tax and party dimensions.', gate: 'Mapping approval' },
+            { n: '05', title: 'Match external records', desc: 'Match one Tally voucher to one ERP source event; compare date, voucher identity, ledger lines, debit/credit and amount.', gate: 'Reconciliation queue' },
+            { n: '06', title: 'Preview the journal', desc: 'Generate proposed double-entry lines and show source-to-ledger trace, tax split, narration and accounting period.', gate: 'Reviewer preview' },
+            { n: '07', title: 'Post exactly once', desc: 'Post atomically with an idempotency key; reject duplicates, unbalanced journals, missing mappings and locked periods.', gate: 'Controlled auto-post' },
+            { n: '08', title: 'Verify posted journal', desc: 'Re-read the persisted journal by event/reference ID; confirm status=posted, Dr=Cr, correct branch, date, accounts and source link.', gate: 'Post-verification' },
+            { n: '09', title: 'Reconcile & monitor', desc: 'Compare source, subledger, General Ledger, bank and Tally; route unmatched or mismatched items to an exception queue.', gate: 'Daily control report' },
+            { n: '10', title: 'Close & audit', desc: 'Run trial balance and period checks, preserve approvals and evidence, lock the period and correct errors only by reversal/adjustment.', gate: 'Auditor sign-off' },
+          ].map((step) => (
+            <div key={step.n} className="rounded-2xl border border-white/10 bg-white/[0.06] p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-black text-indigo-200">{step.n}</span>
+                <Badge variant="outline" className="border-white/15 text-[9px] text-slate-300">{step.gate}</Badge>
+              </div>
+              <h3 className="text-xs font-black text-white">{step.title}</h3>
+              <p className="text-[11px] leading-relaxed text-slate-300">{step.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.07] p-4 space-y-2">
+            <h3 className="text-xs font-black uppercase tracking-wide text-emerald-200">Automatic journal posting verification</h3>
+            <ul className="space-y-1.5 text-[11px] text-slate-200">
+              <li>• Source event has a stable ID and approved status.</li>
+              <li>• Posting mapping is active and all required ledger accounts exist.</li>
+              <li>• Debit total equals credit total to the smallest currency unit.</li>
+              <li>• Posting period is open and branch scope is authorized.</li>
+              <li>• One source event resolves to one immutable posted journal.</li>
+              <li>• Persisted journal is re-read and verified before success is displayed.</li>
+              <li>• Failed verification creates an exception; it never reports success.</li>
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.07] p-4 space-y-2">
+            <h3 className="text-xs font-black uppercase tracking-wide text-amber-200">Non-negotiable control rules</h3>
+            <ul className="space-y-1.5 text-[11px] text-slate-200">
+              <li>• Approval, payment and accounting recognition are separate events.</li>
+              <li>• A Tally match links records; it must not post the same transaction twice.</li>
+              <li>• Amount/date/account mismatches go to review, never silent auto-correction.</li>
+              <li>• Posted journals cannot be edited or deleted; use reversal or adjustment.</li>
+              <li>• Auto-post is enabled per module only after shadow-mode tests and Auditor sign-off.</li>
+              <li>• Every action records actor, timestamp, source ID, branch and before/after evidence.</li>
+            </ul>
+          </div>
+        </div>
+        <p className="text-[10px] leading-relaxed text-slate-400">
+          Delivery sequence: finish source adapters and Tally XML normalization → account mapping and one-to-one reconciliation → journal preview and post-verification → shadow mode → controlled auto-post by module → institution-wide close controls.
+        </p>
+      </section>
+
+      {/* 1. ACCOUNTING INTEGRATION 15-WORKSPACE NAVIGATION */}
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
           <div>
@@ -747,11 +823,11 @@ export function FinancialManagementCentre() {
                 15
               </span>
               <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                Financial Management Slide Sequence (01 to 15)
+                Accounting Integration Workspaces (01 to 15)
               </h2>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Click any slide to open its focused workspace. All slides share Account Management as the master source.
+              15 connected workspaces share the central Chart of Accounts and controlled posting lifecycle.
             </p>
           </div>
 
