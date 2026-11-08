@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Unlock, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode, Printer, Settings2, CalendarDays } from 'lucide-react';
+import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Unlock, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode, Printer, Settings2, CalendarDays, Landmark } from 'lucide-react';
 import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr } from '@/lib/salary-export-helpers';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
@@ -285,23 +285,19 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         : Math.max(0, prevTotalDays - Number(previous.lwp || 0) - Number(previous.breakDays || 0))) : 0;
     const prevPresent = previous ? Math.max(0, prevTotalDays - (Number(previous.cl || 0) + Number(previous.ml || 0) + Number(previous.lwp || 0) + (Number(previous.breakDays) || 0))) : 0;
 
-    const rows: { label: string, current: any, prev: any, expected: any, isMismatch: boolean, isHeader?: boolean }[] = [];
-
-    rows.push(
-        { label: 'Attendance Logic', current: '', prev: '', expected: '', isMismatch: false, isHeader: true },
+    const attendanceRows: { label: string, current: any, prev: any, expected: any, isMismatch: boolean }[] = [
         { label: 'Total Calendar Days', current: currentTotalDays, prev: previous ? prevTotalDays : 'N/A', expected: currentTotalDays, isMismatch: previous ? (currentTotalDays !== prevTotalDays) : false },
         { label: 'Payable Days (Salary Base)', current: currentPayable, prev: previous ? prevPayable : 'N/A', expected: currentTotalDays, isMismatch: previous ? (currentPayable !== prevPayable) : false },
         { label: 'Physical Present Days', current: currentPresent, prev: previous ? prevPresent : 'N/A', expected: currentTotalDays, isMismatch: false },
         { label: 'Authorized Paid Leaves', current: `${Number(current?.cl || 0)} CL, ${Number(current?.ml || 0)} ML`, prev: previous ? `${Number(previous?.cl || 0)} CL, ${Number(previous?.ml || 0)} ML` : 'N/A', expected: '0 CL, 0 ML', isMismatch: false },
         { label: 'LWP (Unpaid Days)', current: current?.lwp || 0, prev: previous?.lwp ?? 'N/A', expected: 0, isMismatch: previous ? ((current?.lwp || 0) !== (previous?.lwp || 0)) : false },
         { label: 'Break Days (89D)', current: current?.breakDays || 0, prev: previous?.breakDays ?? 'N/A', expected: 0, isMismatch: previous ? ((current?.breakDays || 0) !== (previous?.breakDays || 0)) : false },
-    );
+    ];
 
-    rows.push(
-        { label: 'Financial Matrix (INR)', current: '', prev: '', expected: '', isMismatch: false, isHeader: true },
+    const financialRows: { label: string, current: any, prev: any, expected: any, isMismatch: boolean, isHeader?: boolean, isDeduction?: boolean }[] = [
         { label: 'Full Registry Rate', current: currencyFormatter.format(current?.baseAmount || 0), prev: previous ? currencyFormatter.format(previous.baseAmount || 0) : 'N/A', expected: currencyFormatter.format(current?.baseAmount || 0), isMismatch: previous ? (current?.baseAmount !== previous.baseAmount) : false },
         { label: 'Prorated Basic', current: currencyFormatter.format(current?.basicSalary || 0), prev: previous ? currencyFormatter.format(previous.basicSalary || 0) : 'N/A', expected: currencyFormatter.format(current?.baseAmount || 0), isMismatch: previous ? (Math.round(Number(current?.basicSalary) || 0) !== Math.round(Number(previous.basicSalary) || 0)) : false },
-    );
+    ];
 
     const earningNames = Array.from(new Set([
         ...(current?.earnings || []).map(e => e.name),
@@ -319,7 +315,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         }
 
         if (Math.round(cVal) !== 0 || Math.round(pVal) !== 0 || Math.round(eVal) !== 0) {
-            rows.push({ 
+            financialRows.push({ 
                 label: name, 
                 current: currencyFormatter.format(cVal), 
                 prev: previous ? currencyFormatter.format(pVal) : 'N/A', 
@@ -329,7 +325,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         }
     });
 
-    rows.push({ label: 'GROSS AUTHORIZED', current: currencyFormatter.format(current?.grossSalary || 0), prev: previous ? currencyFormatter.format(previous.grossSalary || 0) : 'N/A', expected: currencyFormatter.format(current?.grossSalary || 0), isMismatch: previous ? (Math.round(Number(current?.grossSalary) || 0) !== Math.round(Number(previous.grossSalary) || 0)) : false, isHeader: true });
+    financialRows.push({ label: 'GROSS AUTHORIZED', current: currencyFormatter.format(current?.grossSalary || 0), prev: previous ? currencyFormatter.format(previous.grossSalary || 0) : 'N/A', expected: currencyFormatter.format(current?.grossSalary || 0), isMismatch: previous ? (Math.round(Number(current?.grossSalary) || 0) !== Math.round(Number(previous.grossSalary) || 0)) : false, isHeader: true });
 
     const deductionNames = Array.from(new Set([
         ...(current?.deductions || []).map(d => d.name),
@@ -347,12 +343,13 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         }
         
         if (Math.round(cVal) !== 0 || Math.round(pVal) !== 0 || Math.round(eVal) !== 0) {
-            rows.push({ 
+            financialRows.push({ 
                 label: name, 
                 current: currencyFormatter.format(cVal), 
                 prev: previous ? currencyFormatter.format(pVal) : 'N/A', 
                 expected: currencyFormatter.format(eVal), 
-                isMismatch: previous ? (Math.round(cVal) !== Math.round(pVal)) : false 
+                isMismatch: previous ? (Math.round(cVal) !== Math.round(pVal)) : false,
+                isDeduction: true,
             });
         }
     });
@@ -360,7 +357,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
     const auditState = getAuditStatus(current, previous, employee, salaryStructures || []);
     const [open, setOpen] = React.useState(false);
 
-    rows.push({ label: 'NET DISBURSEMENT', current: currencyFormatter.format(current?.netSalary || 0), prev: previous ? currencyFormatter.format(previous.netSalary || 0) : 'N/A', expected: '', isMismatch: auditState.status === 'UNMATCHED' || auditState.status === 'SUSPECTED', isHeader: true });
+    const netMismatch = auditState.status === 'UNMATCHED' || auditState.status === 'SUSPECTED';
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -377,52 +374,153 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                 </button>
             </DialogTrigger>
             <DialogContent 
-                className="w-[94vw] max-w-4xl max-h-[88vh] h-[85vh] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 !overflow-hidden !overflow-y-hidden bg-white dark:bg-slate-900 flex flex-col" 
+                className="w-[96vw] max-w-5xl max-h-[92vh] h-auto my-auto rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 overflow-hidden bg-white dark:bg-slate-900 flex flex-col" 
                 onClick={(e) => e.stopPropagation()}
             >
-                <DialogHeader className={cn("p-5 md:p-6 text-white shrink-0 text-left sticky top-0 z-30 shadow-sm", auditState.bgHeader)}>
+                <DialogHeader className={cn("p-4 md:p-5 text-white shrink-0 text-left sticky top-0 z-30 shadow-sm", auditState.bgHeader)}>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-10">
                         <div className="space-y-1">
-                            <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-[0.15em] flex items-center gap-3 text-white">
-                                {auditState.icon === 'alert' && <AlertCircle className="h-6 w-6 md:h-7 md:w-7" />}
-                                {auditState.icon === 'warning' && <ShieldAlert className="h-6 w-6 md:h-7 md:w-7" />}
-                                {auditState.icon === 'check' && <CheckCircle2 className="h-6 w-6 md:h-7 md:w-7" />}
-                                {auditState.label}
+                            <DialogTitle className="text-lg md:text-xl font-black uppercase tracking-[0.12em] flex items-center gap-2.5 text-white">
+                                {auditState.icon === 'alert' && <AlertCircle className="h-5 w-5 md:h-6 md:w-6" />}
+                                {auditState.icon === 'warning' && <ShieldAlert className="h-5 w-5 md:h-6 md:w-6" />}
+                                {auditState.icon === 'check' && <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6" />}
+                                {auditState.label} · AUDIT REVIEW
                             </DialogTitle>
-                            <DialogDescription className="text-[10px] md:text-xs font-black text-white/80 uppercase tracking-[0.2em]">
-                                Comparison Matrix: 31D Expected (Full Rate) | Previously Authorized | Current Audit Cycle
+                            <DialogDescription className="text-[10px] md:text-xs font-semibold text-white/90 uppercase tracking-wider">
+                                Comparison Matrix: Expected (Full Rate) | Previously Authorized | Current Audit Cycle
                             </DialogDescription>
                         </div>
-                        <Badge className="bg-white/20 border-white/20 text-white font-black uppercase px-3 py-1 text-[11px] tracking-wider self-start sm:self-auto">
-                            {employee?.name}
-                        </Badge>
+                        <div className="flex items-center gap-2 self-start sm:self-auto">
+                            <Badge className="bg-white/20 border-white/20 text-white font-black uppercase px-3 py-1 text-[11px] tracking-wider">
+                                {employee?.name} {employee?.employeeId ? `(${employee.employeeId})` : ''}
+                            </Badge>
+                        </div>
                     </div>
                 </DialogHeader>
-                <div className="flex-1 overflow-y-auto overflow-x-auto custom-scrollbar text-slate-900 min-h-0 bg-white dark:bg-slate-900">
-                    <Table className="min-w-[620px] w-full">
-                        <TableHeader className="bg-muted/60 sticky top-0 z-10 shadow-xs text-slate-900 backdrop-blur-xs">
-                            <TableRow className="border-none text-slate-900">
-                                <TableHead className="text-xs font-black uppercase h-11 pl-4 md:pl-6 text-slate-900">Component Parameter</TableHead>
-                                <TableHead className='text-right text-xs font-black uppercase h-11 text-primary'>31D Expected (Full Rate)</TableHead>
-                                <TableHead className='text-right text-xs font-black uppercase h-11 text-slate-900'>Previously Authorized</TableHead>
-                                <TableHead className='text-right text-xs font-black uppercase h-11 pr-4 md:pr-6 text-slate-900'>Current Audit State</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody className="text-slate-900">
-                            {rows.map((row, i) => (
-                                <TableRow key={i} className={cn("border-muted/30 transition-colors text-slate-900", row.isHeader ? "bg-primary/5 font-black" : "hover:bg-primary/5")}>
-                                    <TableCell className={cn("text-xs md:text-[13px] pl-4 md:pl-6 py-2.5 md:py-3", row.isHeader ? "text-primary uppercase tracking-tight" : "text-slate-600 font-bold")}>{row.label}</TableCell>
-                                    <TableCell className="text-right text-xs md:text-[13px] font-black text-primary/60">{row.expected}</TableCell>
-                                    <TableCell className="text-right text-xs md:text-[13px] font-bold text-muted-foreground italic">{row.prev}</TableCell>
-                                    <TableCell className={cn("text-right text-xs md:text-sm font-black pr-4 md:pr-6", row.isMismatch ? "text-red-600 bg-red-50/60 font-black" : "text-slate-900")}>{row.current}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-3 md:p-5 space-y-4 max-h-[calc(92vh-130px)]">
+                    {/* Top Net Settlement Highlight Ribbon */}
+                    <div className={cn(
+                        "rounded-2xl p-3 md:p-4 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3",
+                        netMismatch ? "bg-rose-50/80 border-rose-200 text-rose-950" : "bg-emerald-50/80 border-emerald-200 text-emerald-950"
+                    )}>
+                        <div className="flex items-center gap-3">
+                            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center font-black text-white shrink-0", netMismatch ? "bg-rose-600" : "bg-emerald-600")}>
+                                ₹
+                            </div>
+                            <div>
+                                <div className="text-xs font-black uppercase tracking-wider">
+                                    Current Cycle Net Disbursement: <span className="text-base md:text-lg font-black">{currencyFormatter.format(current?.netSalary || 0)}</span>
+                                </div>
+                                <div className="text-[11px] font-medium opacity-80">
+                                    Previous Cycle: {previous ? currencyFormatter.format(previous.netSalary || 0) : 'N/A'} · Variance: {previous ? currencyFormatter.format((current?.netSalary || 0) - (previous?.netSalary || 0)) : '0'}
+                                </div>
+                            </div>
+                        </div>
+                        <Badge variant="outline" className={cn("font-bold text-xs uppercase px-3 py-1", netMismatch ? "border-rose-300 text-rose-800 bg-white" : "border-emerald-300 text-emerald-800 bg-white")}>
+                            {auditState.status === 'MATCHED' ? 'Proration & Allowances Verified' : 'Variance Detected for Audit'}
+                        </Badge>
+                    </div>
+
+                    {/* Dual-Column Matrix Layout: Left Column = Attendance Logic, Right Column = Financial Matrix */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {/* 1. Attendance Logic Column */}
+                        <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3 md:p-4 flex flex-col justify-between">
+                            <div>
+                                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
+                                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                                        <CalendarDays className="h-4 w-4 text-primary" /> Attendance & Days Logic
+                                    </h4>
+                                    <span className="text-[10px] font-bold text-slate-500">Days Verification</span>
+                                </div>
+                                <Table className="w-full">
+                                    <TableHeader>
+                                        <TableRow className="border-b border-slate-200 text-[10px] uppercase font-black text-slate-600">
+                                            <TableHead className="h-8 p-1.5 pl-2 text-slate-700">Parameter</TableHead>
+                                            <TableHead className="h-8 p-1.5 text-right text-primary">Expected</TableHead>
+                                            <TableHead className="h-8 p-1.5 text-right text-slate-600">Prev</TableHead>
+                                            <TableHead className="h-8 p-1.5 pr-2 text-right text-slate-900">Current</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {attendanceRows.map((row, i) => (
+                                            <TableRow key={i} className="border-b border-slate-100 hover:bg-white/80 transition-colors">
+                                                <TableCell className="p-1.5 pl-2 text-xs font-bold text-slate-700">{row.label}</TableCell>
+                                                <TableCell className="p-1.5 text-right text-xs font-bold text-primary/70">{row.expected}</TableCell>
+                                                <TableCell className="p-1.5 text-right text-xs font-medium text-slate-500 italic">{row.prev}</TableCell>
+                                                <TableCell className={cn("p-1.5 pr-2 text-right text-xs font-black", row.isMismatch ? "text-rose-600 bg-rose-50/60 font-black" : "text-slate-900")}>
+                                                    {row.current}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                            <div className="mt-3 pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-600">
+                                <span>Physical Ratio: {currentTotalDays > 0 ? `${Math.round((currentPresent / currentTotalDays) * 100)}%` : '0%'}</span>
+                                <span className={cn(Number(current?.lwp || 0) > 0 ? "text-amber-700" : "text-emerald-700")}>
+                                    {Number(current?.lwp || 0) > 0 ? `${current?.lwp} Unpaid LWP Day(s)` : '0 LWP / Zero Loss'}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* 2. Financial Matrix Column */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-3 md:p-4 flex flex-col justify-between shadow-xs">
+                            <div>
+                                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
+                                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                                        <Landmark className="h-4 w-4 text-emerald-600" /> Financial Breakdown (INR)
+                                    </h4>
+                                    <span className="text-[10px] font-bold text-slate-500">Prorated & Allowances</span>
+                                </div>
+                                <Table className="w-full">
+                                    <TableHeader>
+                                        <TableRow className="border-b border-slate-200 text-[10px] uppercase font-black text-slate-600">
+                                            <TableHead className="h-8 p-1.5 pl-2 text-slate-700">Salary Component</TableHead>
+                                            <TableHead className="h-8 p-1.5 text-right text-primary">Expected</TableHead>
+                                            <TableHead className="h-8 p-1.5 text-right text-slate-600">Prev</TableHead>
+                                            <TableHead className="h-8 p-1.5 pr-2 text-right text-slate-900">Current</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {financialRows.map((row, i) => (
+                                            <TableRow key={i} className={cn(
+                                                "border-b border-slate-100 hover:bg-slate-50/60 transition-colors",
+                                                row.isHeader && "bg-primary/5 font-black",
+                                                row.isDeduction && "text-rose-700"
+                                            )}>
+                                                <TableCell className={cn(
+                                                    "p-1.5 pl-2 text-xs",
+                                                    row.isHeader ? "font-black text-primary uppercase" : row.isDeduction ? "font-bold text-rose-700" : "font-bold text-slate-700"
+                                                )}>
+                                                    {row.isDeduction ? `- ${row.label}` : row.label}
+                                                </TableCell>
+                                                <TableCell className="p-1.5 text-right text-xs font-bold text-primary/70">{row.expected}</TableCell>
+                                                <TableCell className="p-1.5 text-right text-xs font-medium text-slate-500 italic">{row.prev}</TableCell>
+                                                <TableCell className={cn(
+                                                    "p-1.5 pr-2 text-right text-xs font-black",
+                                                    row.isMismatch ? "text-rose-600 bg-rose-50/60 font-black" : row.isHeader ? "text-primary text-sm font-black" : "text-slate-900"
+                                                )}>
+                                                    {row.current}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                            <div className="mt-3 pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] font-black text-slate-900 bg-slate-50 p-2 rounded-xl">
+                                <span>NET PAYABLE DISBURSEMENT</span>
+                                <span className="text-sm font-black text-primary">{currencyFormatter.format(current?.netSalary || 0)}</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div className="p-3 md:p-4 bg-muted/20 border-t flex justify-between items-center px-6 text-slate-900 shrink-0 sticky bottom-0 z-30 bg-white dark:bg-slate-900">
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground italic">Institutional Audit Verification System v1.0</p>
-                    <Button variant="outline" size="sm" onClick={() => setOpen(false)} className="rounded-xl font-bold text-xs h-8">
+
+                <div className="p-3 md:p-4 bg-slate-50 border-t flex flex-wrap justify-between items-center px-6 text-slate-900 shrink-0 sticky bottom-0 z-30">
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 italic">
+                        Institutional Audit Verification System v1.0
+                    </p>
+                    <Button variant="default" size="sm" onClick={() => setOpen(false)} className="rounded-xl font-bold text-xs h-8 px-5 bg-slate-900 hover:bg-slate-800 text-white shadow-xs">
                         Close Audit Review
                     </Button>
                 </div>
@@ -1321,10 +1419,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                             setPdfLayoutSettings(getSalaryPdfLayoutSettings());
                             setPdfLayoutDialogOpen(true);
                           }}
-                          className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white shadow-xs"
+                          className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white shadow-xs hover:bg-slate-50 transition-all"
                         >
-                          <Settings2 className="h-4 w-4" />
-                          PDF Layout
+                          <Settings2 className="h-4 w-4 text-slate-600" />
+                          PDF Formatting & Live Preview
                         </Button>
                         <Button
                           type="button"

@@ -674,10 +674,10 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                     setPdfLayoutSettings(getSalaryPdfLayoutSettings());
                     setPdfLayoutDialogOpen(true);
                   }}
-                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white shadow-xs"
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white shadow-xs hover:bg-slate-50 transition-all"
                 >
-                  <Settings2 className="h-4 w-4" />
-                  PDF Layout
+                  <Settings2 className="h-4 w-4 text-slate-600" />
+                  PDF Formatting & Live Preview
                 </Button>
                 <Button
                   type="button"

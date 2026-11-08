@@ -102,6 +102,10 @@ export function OnlinePaymentPortal({
   const [posDeviceName, setPosDeviceName] = useState('');
   const [posDeviceType, setPosDeviceType] = useState<PosDevice['type']>('billing-counter');
   const [posPrinterWidth, setPosPrinterWidth] = useState<'80mm' | '58mm' | 'standard'>('80mm');
+  const [posVendor, setPosVendor] = useState('pinelabs');
+  const [posTerminalId, setPosTerminalId] = useState('');
+  const [posMerchantId, setPosMerchantId] = useState('');
+  const [posConnectionMode, setPosConnectionMode] = useState('cloud');
   const [posApiKeyOnce, setPosApiKeyOnce] = useState('');
   const [isLoadingPosDevices, setIsLoadingPosDevices] = useState(false);
   const [isSavingPosDevice, setIsSavingPosDevice] = useState(false);
@@ -230,11 +234,23 @@ export function OnlinePaymentPortal({
       const response = await fetch('/api/pos/management/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name: posDeviceName.trim(), type: posDeviceType, branchId, printerWidth: posPrinterWidth, autoPrintReceipt: true }),
+        body: JSON.stringify({
+          name: posDeviceName.trim(),
+          type: posDeviceType,
+          branchId,
+          printerWidth: posPrinterWidth,
+          autoPrintReceipt: true,
+          vendor: posVendor,
+          terminalId: posTerminalId.trim(),
+          merchantId: posMerchantId.trim(),
+          connectionMode: posConnectionMode,
+        }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not register the POS device.');
       setPosDeviceName('');
+      setPosTerminalId('');
+      setPosMerchantId('');
       setPosApiKeyOnce(result.device.apiKey || '');
       setPosDevices((current) => [
         { ...result.device, apiKey: undefined },
@@ -1080,13 +1096,48 @@ export function OnlinePaymentPortal({
                     </div>
                   )}
 
-                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3">
-                    <div className="space-y-1"><Label htmlFor="pos-device-name" className="text-[10px] font-black uppercase text-slate-500">Device name</Label><Input id="pos-device-name" value={posDeviceName} onChange={(event) => setPosDeviceName(event.target.value)} placeholder="Main Office Billing Counter" className="h-9 rounded-lg text-xs" /></div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1"><Label htmlFor="pos-device-type" className="text-[10px] font-black uppercase text-slate-500">Device type</Label><select id="pos-device-type" value={posDeviceType} onChange={(event) => setPosDeviceType(event.target.value as PosDevice['type'])} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="billing-counter">Billing counter</option><option value="kiosk">Self-service kiosk</option><option value="mobile">Mobile terminal</option></select></div>
-                      <div className="space-y-1"><Label htmlFor="pos-printer-width" className="text-[10px] font-black uppercase text-slate-500">Printer Support</Label><select id="pos-printer-width" value={posPrinterWidth} onChange={(event) => setPosPrinterWidth(event.target.value as any)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="80mm">80mm Thermal (POS Roll)</option><option value="58mm">58mm Thermal (Compact)</option><option value="standard">Standard A4/A5 Laser</option></select></div>
+                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-device-name" className="text-[10px] font-black uppercase text-slate-500">Device name</Label>
+                      <Input id="pos-device-name" value={posDeviceName} onChange={(event) => setPosDeviceName(event.target.value)} placeholder="Main Accounts Counter / POS 01" className="h-9 rounded-lg text-xs" />
                     </div>
-                    <Button type="button" onClick={savePosDevice} disabled={isSavingPosDevice || !posDeviceName.trim()} className="h-9 w-full rounded-lg bg-sky-700 text-xs font-black hover:bg-sky-600"><Smartphone className="mr-2 h-3.5 w-3.5" />{isSavingPosDevice ? 'Registering…' : 'Register POS Device'}</Button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-vendor" className="text-[10px] font-black uppercase text-slate-500">Hardware Vendor / POS Engine</Label>
+                        <select id="pos-vendor" value={posVendor} onChange={(event) => setPosVendor(event.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold">
+                          <option value="pinelabs">Pine Labs Plutus (Android / Cloud)</option>
+                          <option value="paytm">Paytm Smart POS / EDC Terminal</option>
+                          <option value="razorpay">Razorpay Smart POS (Pax / Ezetap)</option>
+                          <option value="mswipe">MSwipe Android Smart POS</option>
+                          <option value="bank_edc">Bank EDC Terminal (HDFC / SBI / ICICI)</option>
+                          <option value="sunmi">Sunmi Smart POS (V2 / P2 Pro)</option>
+                          <option value="standard">Standard Counter / Web Terminal</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-connection-mode" className="text-[10px] font-black uppercase text-slate-500">Connection Mode</Label>
+                        <select id="pos-connection-mode" value={posConnectionMode} onChange={(event) => setPosConnectionMode(event.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold">
+                          <option value="cloud">Cloud API / Webhook (Real-time)</option>
+                          <option value="lan_ip">Local LAN / WiFi Direct IP</option>
+                          <option value="usb">USB Serial / Driver Link</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-terminal-id" className="text-[10px] font-black uppercase text-slate-500">Terminal ID (TID)</Label>
+                        <Input id="pos-terminal-id" value={posTerminalId} onChange={(event) => setPosTerminalId(event.target.value)} placeholder="e.g. PL849201" className="h-9 rounded-lg text-xs font-mono" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-merchant-id" className="text-[10px] font-black uppercase text-slate-500">Merchant ID (MID / Bank Acc)</Label>
+                        <Input id="pos-merchant-id" value={posMerchantId} onChange={(event) => setPosMerchantId(event.target.value)} placeholder="e.g. MID994201" className="h-9 rounded-lg text-xs font-mono" />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1"><Label htmlFor="pos-device-type" className="text-[10px] font-black uppercase text-slate-500">Device role</Label><select id="pos-device-type" value={posDeviceType} onChange={(event) => setPosDeviceType(event.target.value as PosDevice['type'])} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold"><option value="billing-counter">Billing counter</option><option value="kiosk">Self-service kiosk</option><option value="mobile">Mobile terminal</option></select></div>
+                      <div className="space-y-1"><Label htmlFor="pos-printer-width" className="text-[10px] font-black uppercase text-slate-500">Printer Support</Label><select id="pos-printer-width" value={posPrinterWidth} onChange={(event) => setPosPrinterWidth(event.target.value as any)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold"><option value="80mm">80mm Thermal (POS Roll)</option><option value="58mm">58mm Thermal (Compact)</option><option value="standard">Standard A4/A5 Laser</option></select></div>
+                    </div>
+                    <Button type="button" onClick={savePosDevice} disabled={isSavingPosDevice || !posDeviceName.trim()} className="h-9 w-full rounded-lg bg-sky-700 text-xs font-black hover:bg-sky-600 shadow-sm"><Smartphone className="mr-2 h-3.5 w-3.5" />{isSavingPosDevice ? 'Registering…' : 'Register POS Device'}</Button>
                   </div>
 
                   <div className="space-y-2">
@@ -1094,13 +1145,23 @@ export function OnlinePaymentPortal({
                     {posDevices.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">{isLoadingPosDevices ? 'Loading devices…' : 'No POS devices registered for this branch.'}</p> : posDevices.map((device) => (
                       <div key={device.deviceId} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-black text-slate-900">{device.name}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="truncate text-xs font-black text-slate-900">{device.name}</p>
+                            {device.vendor && (
+                              <Badge variant="outline" className="text-[9px] uppercase font-bold px-1.5 py-0 bg-sky-50 text-sky-800 border-sky-200">
+                                {device.vendor}
+                              </Badge>
+                            )}
+                            {device.terminalId && (
+                              <span className="font-mono text-[9px] bg-slate-100 px-1 py-0.5 rounded text-slate-700">TID: {device.terminalId}</span>
+                            )}
+                          </div>
                           <p className="mt-0.5 text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
                             <span>{device.type.replace('-', ' ')}</span>
                             <span>•</span>
                             <span className="font-mono text-[9px] bg-slate-100 px-1 py-0.2 rounded text-slate-700">{device.printerWidth || '80mm'} thermal</span>
                             <span>•</span>
-                            <span className="truncate">{device.deviceId}</span>
+                            <span className="truncate font-mono">{device.deviceId}</span>
                           </p>
                         </div>
                         <Button type="button" size="sm" variant="outline" onClick={() => updatePosDeviceStatus(device, device.status === 'active' ? 'inactive' : 'active')} className={`h-7 shrink-0 rounded-lg px-2 text-[9px] font-black uppercase ${device.status === 'active' ? 'border-emerald-200 text-emerald-700' : 'border-slate-200 text-slate-500'}`}>{device.status === 'active' ? 'Active · Disable' : `${device.status} · Enable`}</Button>
@@ -1840,13 +1901,48 @@ export function OnlinePaymentPortal({
                     </div>
                   )}
 
-                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3">
-                    <div className="space-y-1"><Label htmlFor="pos-device-name" className="text-[10px] font-black uppercase text-slate-500">Device name</Label><Input id="pos-device-name" value={posDeviceName} onChange={(event) => setPosDeviceName(event.target.value)} placeholder="Main Office Billing Counter" className="h-9 rounded-lg text-xs" /></div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1"><Label htmlFor="pos-device-type" className="text-[10px] font-black uppercase text-slate-500">Device type</Label><select id="pos-device-type" value={posDeviceType} onChange={(event) => setPosDeviceType(event.target.value as PosDevice['type'])} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="billing-counter">Billing counter</option><option value="kiosk">Self-service kiosk</option><option value="mobile">Mobile terminal</option></select></div>
-                      <div className="space-y-1"><Label htmlFor="pos-printer-width" className="text-[10px] font-black uppercase text-slate-500">Printer Support</Label><select id="pos-printer-width" value={posPrinterWidth} onChange={(event) => setPosPrinterWidth(event.target.value as any)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"><option value="80mm">80mm Thermal (POS Roll)</option><option value="58mm">58mm Thermal (Compact)</option><option value="standard">Standard A4/A5 Laser</option></select></div>
+                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-device-name" className="text-[10px] font-black uppercase text-slate-500">Device name</Label>
+                      <Input id="pos-device-name" value={posDeviceName} onChange={(event) => setPosDeviceName(event.target.value)} placeholder="Main Accounts Counter / POS 01" className="h-9 rounded-lg text-xs" />
                     </div>
-                    <Button type="button" onClick={savePosDevice} disabled={isSavingPosDevice || !posDeviceName.trim()} className="h-9 w-full rounded-lg bg-sky-700 text-xs font-black hover:bg-sky-600"><Smartphone className="mr-2 h-3.5 w-3.5" />{isSavingPosDevice ? 'Registering…' : 'Register POS Device'}</Button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-vendor" className="text-[10px] font-black uppercase text-slate-500">Hardware Vendor / POS Engine</Label>
+                        <select id="pos-vendor" value={posVendor} onChange={(event) => setPosVendor(event.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold">
+                          <option value="pinelabs">Pine Labs Plutus (Android / Cloud)</option>
+                          <option value="paytm">Paytm Smart POS / EDC Terminal</option>
+                          <option value="razorpay">Razorpay Smart POS (Pax / Ezetap)</option>
+                          <option value="mswipe">MSwipe Android Smart POS</option>
+                          <option value="bank_edc">Bank EDC Terminal (HDFC / SBI / ICICI)</option>
+                          <option value="sunmi">Sunmi Smart POS (V2 / P2 Pro)</option>
+                          <option value="standard">Standard Counter / Web Terminal</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-connection-mode" className="text-[10px] font-black uppercase text-slate-500">Connection Mode</Label>
+                        <select id="pos-connection-mode" value={posConnectionMode} onChange={(event) => setPosConnectionMode(event.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold">
+                          <option value="cloud">Cloud API / Webhook (Real-time)</option>
+                          <option value="lan_ip">Local LAN / WiFi Direct IP</option>
+                          <option value="usb">USB Serial / Driver Link</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-terminal-id" className="text-[10px] font-black uppercase text-slate-500">Terminal ID (TID)</Label>
+                        <Input id="pos-terminal-id" value={posTerminalId} onChange={(event) => setPosTerminalId(event.target.value)} placeholder="e.g. PL849201" className="h-9 rounded-lg text-xs font-mono" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="pos-merchant-id" className="text-[10px] font-black uppercase text-slate-500">Merchant ID (MID / Bank Acc)</Label>
+                        <Input id="pos-merchant-id" value={posMerchantId} onChange={(event) => setPosMerchantId(event.target.value)} placeholder="e.g. MID994201" className="h-9 rounded-lg text-xs font-mono" />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1"><Label htmlFor="pos-device-type" className="text-[10px] font-black uppercase text-slate-500">Device role</Label><select id="pos-device-type" value={posDeviceType} onChange={(event) => setPosDeviceType(event.target.value as PosDevice['type'])} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold"><option value="billing-counter">Billing counter</option><option value="kiosk">Self-service kiosk</option><option value="mobile">Mobile terminal</option></select></div>
+                      <div className="space-y-1"><Label htmlFor="pos-printer-width" className="text-[10px] font-black uppercase text-slate-500">Printer Support</Label><select id="pos-printer-width" value={posPrinterWidth} onChange={(event) => setPosPrinterWidth(event.target.value as any)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold"><option value="80mm">80mm Thermal (POS Roll)</option><option value="58mm">58mm Thermal (Compact)</option><option value="standard">Standard A4/A5 Laser</option></select></div>
+                    </div>
+                    <Button type="button" onClick={savePosDevice} disabled={isSavingPosDevice || !posDeviceName.trim()} className="h-9 w-full rounded-lg bg-sky-700 text-xs font-black hover:bg-sky-600 shadow-sm"><Smartphone className="mr-2 h-3.5 w-3.5" />{isSavingPosDevice ? 'Registering…' : 'Register POS Device'}</Button>
                   </div>
 
                   <div className="space-y-2">
@@ -1854,13 +1950,23 @@ export function OnlinePaymentPortal({
                     {posDevices.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">{isLoadingPosDevices ? 'Loading devices…' : 'No POS devices registered for this branch.'}</p> : posDevices.map((device) => (
                       <div key={device.deviceId} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-black text-slate-900">{device.name}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="truncate text-xs font-black text-slate-900">{device.name}</p>
+                            {device.vendor && (
+                              <Badge variant="outline" className="text-[9px] uppercase font-bold px-1.5 py-0 bg-sky-50 text-sky-800 border-sky-200">
+                                {device.vendor}
+                              </Badge>
+                            )}
+                            {device.terminalId && (
+                              <span className="font-mono text-[9px] bg-slate-100 px-1 py-0.5 rounded text-slate-700">TID: {device.terminalId}</span>
+                            )}
+                          </div>
                           <p className="mt-0.5 text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
                             <span>{device.type.replace('-', ' ')}</span>
                             <span>•</span>
                             <span className="font-mono text-[9px] bg-slate-100 px-1 py-0.2 rounded text-slate-700">{device.printerWidth || '80mm'} thermal</span>
                             <span>•</span>
-                            <span className="truncate">{device.deviceId}</span>
+                            <span className="truncate font-mono">{device.deviceId}</span>
                           </p>
                         </div>
                         <Button type="button" size="sm" variant="outline" onClick={() => updatePosDeviceStatus(device, device.status === 'active' ? 'inactive' : 'active')} className={`h-7 shrink-0 rounded-lg px-2 text-[9px] font-black uppercase ${device.status === 'active' ? 'border-emerald-200 text-emerald-700' : 'border-slate-200 text-slate-500'}`}>{device.status === 'active' ? 'Active · Disable' : `${device.status} · Enable`}</Button>

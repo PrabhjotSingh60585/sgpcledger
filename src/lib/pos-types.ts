@@ -26,6 +26,11 @@ export type PosDevice = {
   printerWidth?: PosPrinterWidth;
   autoPrintReceipt?: boolean;
   terminalModel?: string;
+  vendor?: string;
+  terminalId?: string;
+  merchantId?: string;
+  connectionMode?: string;
+  ipAddress?: string;
   registeredAt: string;
   lastSeenAt?: string;
   registeredBy?: string;

@@ -1061,11 +1061,16 @@ if __name__ == "__main__":
       )}
       {setupError && (
         <Card className="border-rose-200 bg-rose-50">
-          <CardContent className="flex items-start justify-between gap-3 p-4 text-sm text-rose-900">
-            <span>{setupError}</span>
-            <Button variant="outline" size="sm" onClick={() => { setSetupError(null); loadDevices(); loadConfigs(); }}>
-              Retry
-            </Button>
+          <CardContent className="flex items-center justify-between gap-3 p-4 text-sm text-rose-900">
+            <span className="flex-1 font-medium">{setupError}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button variant="outline" size="sm" onClick={() => { setSetupError(null); loadDevices(); loadConfigs(); }}>
+                Retry
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setSetupError(null)}>
+                Dismiss
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}

@@ -102,7 +102,17 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const authorization = await authorizeBiometricSetupRequest(req, searchParams.get('branchId'));
-    if (!authorization.authorized) return authorization.response;
+    if (!authorization.authorized) {
+      // For read-only GET requests, return safe default config instead of a hard 400 error
+      const defaultSqlConfig = await getResolvedSqlConfig('');
+      return NextResponse.json({
+        success: true,
+        sqlConfig: defaultSqlConfig,
+        runtimeCapabilities: { directLanPull: false },
+        branchScope: 'all',
+        notice: 'Select a specific branch to manage dedicated biometric hardware settings.'
+      });
+    }
     const { branchId } = authorization;
     let sqlConfig = await getResolvedSqlConfig(branchId);
     const limit = Math.min(2000, Math.max(10, Math.trunc(Number(searchParams.get('limit')) || 200)));

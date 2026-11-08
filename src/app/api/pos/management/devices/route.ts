@@ -15,6 +15,11 @@ const deviceSchema = z.object({
   printerWidth: z.enum(['80mm', '58mm', 'standard']).default('80mm'),
   autoPrintReceipt: z.boolean().default(true),
   terminalModel: z.string().trim().max(100).optional(),
+  vendor: z.string().trim().max(60).optional(),
+  terminalId: z.string().trim().max(60).optional(),
+  merchantId: z.string().trim().max(60).optional(),
+  connectionMode: z.string().trim().max(60).optional(),
+  ipAddress: z.string().trim().max(60).optional(),
 });
 
 const statusSchema = z.object({
@@ -137,10 +142,13 @@ export async function GET(request: Request) {
   const { context, db } = access;
   const requestedBranch = new URL(request.url).searchParams.get('branchId') || '';
   const branchId = context.isBranch ? scopedBranchId(context) : requestedBranch || scopedBranchId(context);
-  if (!branchId) return NextResponse.json({ success: false, error: 'Select a branch to load POS devices.' }, { status: 400 });
 
   try {
-    const snapshot = await db.collection('pos_devices').where('branchId', '==', branchId).get();
+    let query: FirebaseFirestore.Query = db.collection('pos_devices');
+    if (branchId && branchId !== 'ALL' && branchId !== 'all') {
+      query = query.where('branchId', '==', branchId);
+    }
+    const snapshot = await query.get();
     const devices = snapshot.docs.map((doc) => {
       const { apiKey: _apiKey, ...device } = doc.data() as PosDevice;
       return { ...device, deviceId: doc.id };
@@ -160,7 +168,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ success: false, error: 'Enter a device name and valid branch.' }, { status: 400 });
 
   const branchId = context.isBranch ? scopedBranchId(context) : parsed.data.branchId;
-  if (!branchId) return NextResponse.json({ success: false, error: 'Your account is not linked to a branch.' }, { status: 400 });
+  if (!branchId || branchId === 'ALL') return NextResponse.json({ success: false, error: 'Select a specific branch for this POS device.' }, { status: 400 });
 
   try {
     const deviceId = `pos_${randomBytes(9).toString('hex')}`;
@@ -175,6 +183,11 @@ export async function POST(request: Request) {
       printerWidth: parsed.data.printerWidth,
       autoPrintReceipt: parsed.data.autoPrintReceipt,
       terminalModel: parsed.data.terminalModel || '',
+      vendor: parsed.data.vendor || 'standard',
+      terminalId: parsed.data.terminalId || '',
+      merchantId: parsed.data.merchantId || '',
+      connectionMode: parsed.data.connectionMode || 'cloud',
+      ipAddress: parsed.data.ipAddress || '',
       registeredAt: new Date().toISOString(),
       registeredBy: context.uid,
       ipWhitelist: [],
