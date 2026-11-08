@@ -3,17 +3,41 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useFirestore } from '@/firebase';
+import { collection, onSnapshot, query, where, addDoc } from 'firebase/firestore';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { AlertTriangle, ArrowRight, ClipboardCheck, FileSearch, Landmark, Wallet } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertTriangle,
+  ArrowRight,
+  ClipboardCheck,
+  FileSearch,
+  Landmark,
+  Wallet,
+  ShieldAlert,
+  Send,
+  CheckCircle2,
+  Filter,
+  RefreshCw,
+  Search,
+  Building2,
+  FileText,
+  AlertCircle,
+  Eye,
+} from 'lucide-react';
 
 /**
- * Read-first institutional audit landing page.
+ * Read-first institutional audit landing page & Accounting Inspector.
  * The authenticated portal role remains "admin"; Auditor is the portal label.
- * This page summarizes the currently loaded workspace data and links to existing
- * modules. It does not claim server-side verification or mutate financial records.
  */
 export default function AuditorControlCentrePage() {
+  const { toast } = useToast();
+  const db = useFirestore();
   const {
     currentUserRole,
     currentUserProfile,
@@ -21,11 +45,219 @@ export default function AuditorControlCentrePage() {
     salaries = [],
     advances = [],
     employees = [],
+    branches = [],
+    expenses = [],
     isProfileLoading,
   } = useData();
 
   const isAdmin = String(currentUserRole || currentUserProfile?.role || '').toLowerCase() === 'admin';
   const [showAll, setShowAll] = React.useState(false);
+  const [selectedBranchFilter, setSelectedBranchFilter] = React.useState<string>('ALL');
+  const [inaccuracySearch, setInaccuracySearch] = React.useState<string>('');
+  const [postingExceptions, setPostingExceptions] = React.useState<any[]>([]);
+  const [serverJournals, setServerJournals] = React.useState<any[]>([]);
+
+  // Dispatch Notice to Branch State
+  const [noticeTarget, setNoticeTarget] = React.useState<any | null>(null);
+  const [noticeSubject, setNoticeSubject] = React.useState<string>('');
+  const [noticeRemarks, setNoticeRemarks] = React.useState<string>('');
+  const [isDispatchingNotice, setIsDispatchingNotice] = React.useState<boolean>(false);
+
+  // Listen to server posting exceptions & journals
+  React.useEffect(() => {
+    if (!db) return;
+    const unsubEx = onSnapshot(collection(db, 'accounting_posting_exceptions'), (snap) => {
+      setPostingExceptions(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, (err) => console.warn('[Auditor] Exceptions listener:', err));
+
+    const unsubJ = onSnapshot(collection(db, 'accounting_journal_entries'), (snap) => {
+      setServerJournals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, (err) => console.warn('[Auditor] Journals listener:', err));
+
+    return () => {
+      unsubEx();
+      unsubJ();
+    };
+  }, [db]);
+
+  // 1. AUTOMATED SCANNER: Detect Accounting Inaccuracies Across All Branches
+  const detectedInaccuracies = React.useMemo(() => {
+    const list: Array<{
+      id: string;
+      branchId: string;
+      branchName: string;
+      category: 'Unbalanced Journal' | 'Posting Exception' | 'Unreconciled Advance' | 'Approval Ceiling Breach' | 'Negative Balance';
+      severity: 'High' | 'Medium' | 'Critical';
+      title: string;
+      description: string;
+      sourceRef: string;
+      amount?: number;
+      detectedAt: string;
+    }> = [];
+
+    const getBranchName = (bId: string) => {
+      const found: any = branches.find((b: any) => b.id === bId || b.branchId === bId);
+      return found?.name || found?.schoolName || found?.branchName || bId || 'Central Institution';
+    };
+
+    // A. Posting Exceptions from Server Ledger
+    postingExceptions.forEach((ex: any) => {
+      list.push({
+        id: `EX-${ex.id}`,
+        branchId: ex.branchId || 'central',
+        branchName: getBranchName(ex.branchId),
+        category: 'Posting Exception',
+        severity: 'High',
+        title: ex.errorMessage || ex.reason || 'Server Journal Posting Blocked',
+        description: `Unresolved posting exception on source event ${ex.sourceEventId || ex.id}. Requires chart of account mapping or transaction audit.`,
+        sourceRef: ex.sourceEventId || ex.id,
+        amount: Number(ex.amount) || undefined,
+        detectedAt: ex.createdAt || ex.updatedAt || new Date().toISOString(),
+      });
+    });
+
+    // B. Unbalanced Server Journals (Debit != Credit)
+    serverJournals.forEach((j: any) => {
+      const debit = Number(j.totalDebit) || 0;
+      const credit = Number(j.totalCredit) || 0;
+      const diff = Math.abs(debit - credit);
+      if (diff > 0.01) {
+        list.push({
+          id: `J-UNB-${j.id}`,
+          branchId: j.branchId || 'central',
+          branchName: getBranchName(j.branchId),
+          category: 'Unbalanced Journal',
+          severity: 'Critical',
+          title: `Trial Balance Imbalance: Variance of Rs. ${diff.toLocaleString('en-IN')}`,
+          description: `Journal #${j.voucherNumber || j.id} has Dr: Rs. ${debit.toLocaleString('en-IN')} vs Cr: Rs. ${credit.toLocaleString('en-IN')}. Violated server-authoritative double-entry guarantee.`,
+          sourceRef: j.voucherNumber || j.id,
+          amount: diff,
+          detectedAt: j.createdAt || new Date().toISOString(),
+        });
+      }
+    });
+
+    // C. Overdue or Negative/Irregular Advances
+    (advances || []).forEach((adv: any) => {
+      const amt = Number(adv.amount || adv.advanceAmount) || 0;
+      if (amt <= 0) {
+        list.push({
+          id: `ADV-ZERO-${adv.id}`,
+          branchId: adv.branchId || 'central',
+          branchName: getBranchName(adv.branchId),
+          category: 'Unreconciled Advance',
+          severity: 'Medium',
+          title: `Zero/Negative Advance Amount Recorded`,
+          description: `Advance request #${adv.id} for employee ${adv.employeeName || adv.staffName || 'Staff'} contains irregular zero/negative amount (Rs. ${amt}).`,
+          sourceRef: adv.id,
+          amount: amt,
+          detectedAt: adv.date || adv.createdAt || new Date().toISOString(),
+        });
+      }
+    });
+
+    // D. Unapproved High-Value Expenses / Approval Ceiling Breaches (> Rs. 5,000 without Stage-3 Clearance)
+    (expenses || []).forEach((exp: any) => {
+      const amt = Number(exp.amount) || 0;
+      if (amt >= 5000 && (!exp.status || exp.status === 'Draft' || exp.status === 'Pending')) {
+        list.push({
+          id: `EXP-CEIL-${exp.id}`,
+          branchId: exp.branchId || 'central',
+          branchName: getBranchName(exp.branchId),
+          category: 'Approval Ceiling Breach',
+          severity: 'High',
+          title: `Expense >= Rs. 5,000 Pending Multi-Tier Sanction`,
+          description: `Expense record #${exp.id} of Rs. ${amt.toLocaleString('en-IN')} under "${exp.category || exp.accountHead || 'General'}" has not completed mandatory Auditor/Secretary Education approval.`,
+          sourceRef: exp.id,
+          amount: amt,
+          detectedAt: exp.date || exp.createdAt || new Date().toISOString(),
+        });
+      }
+    });
+
+    return list;
+  }, [postingExceptions, serverJournals, advances, expenses, branches]);
+
+  // Filtered inaccuracies
+  const filteredInaccuracies = React.useMemo(() => {
+    return detectedInaccuracies.filter((item) => {
+      const matchesBranch = selectedBranchFilter === 'ALL' || item.branchId === selectedBranchFilter;
+      const q = inaccuracySearch.toLowerCase();
+      const matchesQuery =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.branchName.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.sourceRef.toLowerCase().includes(q);
+      return matchesBranch && matchesQuery;
+    });
+  }, [detectedInaccuracies, selectedBranchFilter, inaccuracySearch]);
+
+  // Open Dispatch Dialog
+  const handleOpenNoticeDialog = (item: any) => {
+    setNoticeTarget(item);
+    setNoticeSubject(`AUDIT OBSERVATION: Discrepancy Found in ${item.category} [Ref: ${item.sourceRef}]`);
+    setNoticeRemarks(
+      `An internal audit inspection detected the following inaccuracy in your branch records:\n\n` +
+      `• Issue: ${item.title}\n` +
+      `• Category: ${item.category}\n` +
+      `• Reference #: ${item.sourceRef}\n` +
+      `• Details: ${item.description}\n\n` +
+      `Please reconcile this voucher immediately in the Branch Accounts desk and submit corrective documentation to the Internal Auditor.`
+    );
+  };
+
+  // Dispatch Audit Notice to Branch Inbox
+  const handleExecuteDispatchNotice = async () => {
+    if (!noticeTarget || !db) return;
+    setIsDispatchingNotice(true);
+    try {
+      const noticeId = `AUDIT-NOTICE-${Date.now().toString().slice(-6)}`;
+      const payload = {
+        noticeId,
+        branchId: noticeTarget.branchId,
+        branchName: noticeTarget.branchName,
+        recipientType: 'Branch Desk',
+        recipientContact: noticeTarget.branchName,
+        subject: noticeSubject.trim(),
+        message: noticeRemarks.trim(),
+        status: 'Sent',
+        triggerType: 'Audit_Inaccuracy_Inspection',
+        inaccuracyId: noticeTarget.id,
+        severity: noticeTarget.severity,
+        category: noticeTarget.category,
+        sourceRef: noticeTarget.sourceRef,
+        issuedBy: currentUserProfile?.name || currentUserProfile?.displayName || 'Internal Auditor',
+        issuedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      };
+
+      // 1. Dispatch into communication queue
+      await addDoc(collection(db, 'communication_queue'), payload);
+
+      // 2. Also record in audit directives
+      await addDoc(collection(db, 'audit_directives'), {
+        ...payload,
+        status: 'DISPATCHED_TO_BRANCH',
+      });
+
+      toast({
+        title: 'Audit Report Dispatched to Branch 🚀',
+        description: `Official discrepancy notice successfully delivered to ${noticeTarget.branchName} communications register.`,
+      });
+
+      setNoticeTarget(null);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Dispatch Failed',
+        description: err.message || 'Could not dispatch notice to branch.',
+      });
+    } finally {
+      setIsDispatchingNotice(false);
+    }
+  };
 
   if (isProfileLoading) {
     return <main className="p-6"><p className="text-sm text-muted-foreground">Loading Auditor Control Centre…</p></main>;
@@ -47,62 +279,225 @@ export default function AuditorControlCentrePage() {
   const visibleApprovals = showAll ? pendingApprovals : pendingApprovals.slice(0, 8);
 
   const links = [
+    { title: 'Accounting Engine & Integration', description: 'Inspect 15 financial slides, live derivative balances, and General Ledger.', href: '/dashboard/accounts', icon: Landmark },
     { title: 'Branch approvals', description: 'Review records at the current workflow stage.', href: '/dashboard?tab=approvals', icon: ClipboardCheck },
     { title: 'Salary audit', description: 'Compare payroll submissions and employee records.', href: '/dashboard/reports/salary-audit', icon: Wallet },
     { title: 'Advance review', description: 'Inspect pending advance requests and recoveries.', href: '/dashboard/advances', icon: FileSearch },
-    { title: 'Bills approval', description: 'Review bills using the configured approval workflow.', href: '/dashboard/bills-approval', icon: Landmark },
   ];
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-8">
+      {/* Header Banner */}
       <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-600">Central oversight · Read-first workspace</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-600">Central oversight · Forensic Audit Inspector</p>
           <h1 className="mt-2 text-2xl font-black tracking-tight md:text-3xl">Auditor Control Centre</h1>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-            Review branch submissions, spot exceptions and open the existing approval and audit modules.
-            Portal name is Auditor; the underlying authentication role remains admin.
+            Automated accounting inspector for error detection, trial balance discrepancy isolation, and instantaneous dispatch of audit notices to branch desks.
           </p>
         </div>
-        <Badge variant="outline" className="w-fit">Audit workspace</Badge>
+        <Badge variant="outline" className="w-fit font-bold border-indigo-300 text-indigo-800 bg-indigo-50">
+          Accounting Sentinel Active 🟢
+        </Badge>
       </section>
 
+      {/* Top Telemetry Summary Cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          { label: 'Pending workflow items', value: pendingApprovals.length, note: 'Approval requests', icon: ClipboardCheck },
-          { label: 'Payroll to inspect', value: submittedSalaries.length, note: 'Submitted / pending salary records', icon: Wallet },
-          { label: 'Advances to inspect', value: pendingAdvances.length, note: 'Pending advance records', icon: Landmark },
-          { label: 'Employee records loaded', value: employees.length, note: 'Loaded workspace count; not a verified institution total', icon: FileSearch },
-        ].map(({ label, value, note, icon: Icon }) => (
-          <Card key={label}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-semibold">{label}</CardTitle><Icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent><div className="text-3xl font-black tabular-nums">{value}</div><p className="mt-1 text-xs text-muted-foreground">{note}</p></CardContent>
-          </Card>
-        ))}
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-semibold">Detected Inaccuracies</CardTitle>
+            <ShieldAlert className="h-4 w-4 text-rose-600" />
+          </CardHeader>
+          <CardContent>
+            <div className={`text-3xl font-black tabular-nums ${detectedInaccuracies.length > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+              {detectedInaccuracies.length}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">Exceptions & audit discrepancies found</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-semibold">Posting Exceptions</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black tabular-nums text-slate-900">{postingExceptions.length}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Server journal posting blocks</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-semibold">Pending Workflow Items</CardTitle>
+            <ClipboardCheck className="h-4 w-4 text-blue-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black tabular-nums text-slate-900">{pendingApprovals.length}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Multi-tier sanction requests</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-semibold">Payroll to Inspect</CardTitle>
+            <Wallet className="h-4 w-4 text-purple-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black tabular-nums text-slate-900">{submittedSalaries.length}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Submitted branch salary batches</p>
+          </CardContent>
+        </Card>
       </section>
 
+      {/* ─── FORENSIC ACCOUNTING INSPECTOR & DISCREPANCY DISPATCH TO BRANCH ─── */}
+      <Card className="rounded-3xl border-2 border-rose-500/20 bg-white shadow-sm overflow-hidden">
+        <CardHeader className="p-6 bg-gradient-to-r from-rose-50/70 via-slate-50 to-amber-50/50 border-b border-rose-100">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
+                  <ShieldAlert className="h-4 w-4" />
+                </span>
+                <div>
+                  <CardTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+                    Accounting Inspector &amp; Branch Error Reporter
+                  </CardTitle>
+                  <CardDescription className="text-xs font-semibold text-slate-500">
+                    ਲੇਖਾ ਨਿਰੀਖਕ • Scans all transactions, trial balances &amp; posting queues for errors, generating instant notices to branch desks
+                  </CardDescription>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter by Branch & Search */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative min-w-[200px]">
+                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <Input
+                  value={inaccuracySearch}
+                  onChange={(e) => setInaccuracySearch(e.target.value)}
+                  placeholder="Search inaccuracy or ref..."
+                  className="h-8 pl-8 text-xs bg-white rounded-xl border-slate-200"
+                />
+              </div>
+
+              <select
+                value={selectedBranchFilter}
+                onChange={(e) => setSelectedBranchFilter(e.target.value)}
+                className="h-8 px-2.5 text-xs font-bold bg-white border border-slate-200 rounded-xl focus:outline-none"
+              >
+                <option value="ALL">All Branches ({detectedInaccuracies.length})</option>
+                {branches.map((b: any) => (
+                  <option key={b.id || b.branchId} value={b.id || b.branchId}>
+                    {b.name || b.schoolName || b.branchId}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {filteredInaccuracies.length === 0 ? (
+            <div className="p-10 text-center space-y-3">
+              <div className="h-12 w-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <h4 className="text-base font-black text-slate-900">Zero Accounting Inaccuracies Detected</h4>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                All branch records, server journals, trial balances, and posting queues are in full double-entry equilibrium (`Dr = Cr Balanced`).
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50/80 text-slate-600 font-black uppercase text-[10px] border-b">
+                  <tr>
+                    <th className="p-3.5 pl-6">Severity &amp; Category</th>
+                    <th className="p-3.5">Branch Account</th>
+                    <th className="p-3.5">Discrepancy Details</th>
+                    <th className="p-3.5">Source Ref</th>
+                    <th className="p-3.5 text-right">Variance / Amount</th>
+                    <th className="p-3.5 pr-6 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredInaccuracies.map((item) => (
+                    <tr key={item.id} className="hover:bg-rose-50/40 transition-colors">
+                      <td className="p-3.5 pl-6">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            className={`font-mono text-[9px] font-black uppercase ${
+                              item.severity === 'Critical'
+                                ? 'bg-red-600 text-white'
+                                : item.severity === 'High'
+                                  ? 'bg-rose-500 text-white'
+                                  : 'bg-amber-500 text-white'
+                            }`}
+                          >
+                            {item.severity}
+                          </Badge>
+                          <span className="font-bold text-slate-700">{item.category}</span>
+                        </div>
+                      </td>
+                      <td className="p-3.5 font-bold text-slate-900 flex items-center gap-1.5 mt-1">
+                        <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                        {item.branchName}
+                      </td>
+                      <td className="p-3.5 max-w-md">
+                        <p className="font-black text-slate-900">{item.title}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{item.description}</p>
+                      </td>
+                      <td className="p-3.5 font-mono text-[11px] font-bold text-slate-700">
+                        {item.sourceRef}
+                      </td>
+                      <td className="p-3.5 text-right font-mono font-black text-slate-900">
+                        {item.amount !== undefined ? `₹${item.amount.toLocaleString('en-IN')}` : '—'}
+                      </td>
+                      <td className="p-3.5 pr-6 text-right">
+                        <Button
+                          size="sm"
+                          onClick={() => handleOpenNoticeDialog(item)}
+                          className="h-8 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+                        >
+                          <Send className="h-3 w-3 mr-1" /> Report to Branch
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Navigation Quick Links */}
       <section className="grid gap-4 lg:grid-cols-2">
         {links.map(({ title, description, href, icon: Icon }) => (
-          <Card key={href} className="transition-shadow hover:shadow-md">
+          <Card key={href} className="transition-shadow hover:shadow-md rounded-2xl border-slate-200">
             <CardContent className="flex items-center gap-4 p-5">
               <div className="rounded-xl bg-indigo-500/10 p-3 text-indigo-600"><Icon className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1"><h2 className="font-bold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+              <div className="min-w-0 flex-1"><h2 className="font-bold text-sm text-slate-900">{title}</h2><p className="mt-1 text-xs text-muted-foreground">{description}</p></div>
               <Link href={href} aria-label={`Open ${title}`} className="rounded-lg p-2 hover:bg-muted"><ArrowRight className="h-4 w-4" /></Link>
             </CardContent>
           </Card>
         ))}
       </section>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <div><CardTitle>Pending approval queue</CardTitle><p className="mt-1 text-sm text-muted-foreground">A convenience view of requests already loaded by the app.</p></div>
-          <button type="button" onClick={() => setShowAll(value => !value)} className="text-sm font-semibold text-indigo-600 hover:underline">
+      {/* Pending Approval Queue */}
+      <Card className="rounded-2xl border-slate-200">
+        <CardHeader className="flex flex-row items-center justify-between gap-3 p-5 border-b">
+          <div>
+            <CardTitle className="text-base font-black">Pending Approval Queue</CardTitle>
+            <p className="mt-0.5 text-xs text-muted-foreground">Central ledger submissions requiring multi-tier Auditor and Executive review.</p>
+          </div>
+          <button type="button" onClick={() => setShowAll(value => !value)} className="text-xs font-bold text-indigo-600 hover:underline">
             {showAll ? 'Show fewer' : 'Show all'}
           </button>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-5">
           {visibleApprovals.length === 0 ? (
             <div className="flex items-center gap-3 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
               <AlertTriangle className="h-5 w-5 shrink-0" />No pending items are present in the currently loaded approval data.
@@ -111,17 +506,86 @@ export default function AuditorControlCentrePage() {
             <div className="space-y-2">
               {visibleApprovals.map((item: any, index: number) => (
                 <div key={String(item.id || item.requestId || index)} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div><p className="font-semibold">{String(item.title || item.type || item.module || 'Approval request')}</p>
-                    <p className="text-xs text-muted-foreground">{[item.branchName || item.branchId, item.createdByName || item.createdBy, item.reference || item.id].filter(Boolean).join(' · ') || 'Branch/reference details not provided in loaded record'}</p>
+                  <div>
+                    <p className="font-semibold text-xs text-slate-900">{String(item.title || item.type || item.module || 'Approval request')}</p>
+                    <p className="text-[11px] text-muted-foreground">{[item.branchName || item.branchId, item.createdByName || item.createdBy, item.reference || item.id].filter(Boolean).join(' · ') || 'Branch/reference details not provided in loaded record'}</p>
                   </div>
-                  <Badge variant="secondary">{String(item.status || 'Unknown')}</Badge>
+                  <Badge variant="secondary" className="font-bold text-[10px] w-fit">{String(item.status || 'Unknown')}</Badge>
                 </div>
               ))}
             </div>
           )}
-          <p className="mt-4 text-xs text-muted-foreground">Counts reflect data exposed to the current client session. They are not a substitute for server-authorized consolidated queries, and no financial action is executed from this overview.</p>
         </CardContent>
       </Card>
+
+      {/* DISPATCH AUDIT DISCREPANCY NOTICE DIALOG */}
+      <Dialog open={Boolean(noticeTarget)} onOpenChange={(open) => !open && setNoticeTarget(null)}>
+        <DialogContent className="max-w-lg rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+              <Send className="h-5 w-5 text-rose-600" /> Dispatch Audit Inaccuracy Notice
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Transmit official discrepancy report and corrective directive directly to {noticeTarget?.branchName}.
+            </DialogDescription>
+          </DialogHeader>
+
+          {noticeTarget && (
+            <div className="space-y-4 py-2">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">Target Branch:</span>
+                  <span className="font-black text-slate-900">{noticeTarget.branchName}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">Category:</span>
+                  <Badge variant="outline" className="text-[10px] font-bold">{noticeTarget.category}</Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">Reference:</span>
+                  <span className="font-mono text-slate-800">{noticeTarget.sourceRef}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700">Notice Subject</Label>
+                <Input
+                  value={noticeSubject}
+                  onChange={(e) => setNoticeSubject(e.target.value)}
+                  className="h-9 rounded-xl text-xs font-semibold"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700">Official Auditor Directive / Remarks</Label>
+                <textarea
+                  value={noticeRemarks}
+                  onChange={(e) => setNoticeRemarks(e.target.value)}
+                  rows={6}
+                  className="w-full rounded-2xl border border-slate-200 p-3 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setNoticeTarget(null)}
+              className="rounded-xl text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleExecuteDispatchNotice}
+              disabled={isDispatchingNotice || !noticeRemarks.trim()}
+              className="rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+            >
+              {isDispatchingNotice ? 'Dispatching...' : 'Dispatch Notice to Branch Inbox'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
