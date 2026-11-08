@@ -34,7 +34,9 @@ export function FinancialYearProvider({ children }: { children: React.ReactNode 
   React.useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === 'ALL' || getFinancialYearBounds(saved)) setSelectedFinancialYearState(saved);
+      if (saved && (saved === 'ALL' || getFinancialYearBounds(saved))) {
+        setSelectedFinancialYearState(saved);
+      }
     } catch { /* Storage can be unavailable in private browsing. */ }
     const sync = (event: StorageEvent) => {
       if (event.key !== STORAGE_KEY || !event.newValue) return;
@@ -55,10 +57,10 @@ export function FinancialYearProvider({ children }: { children: React.ReactNode 
   const isDateInSelectedFinancialYear = React.useCallback((value?: string | Date | null) => {
     if (selectedFinancialYear === 'ALL') return true;
     if (!value) return false;
-    const date = value instanceof Date
-      ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const formattedDate = value instanceof Date
+      ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
       : String(value).slice(0, 10);
-    return Boolean(bounds && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= bounds.start && date <= bounds.end);
+    return Boolean(bounds && /^\d{4}-\d{2}-\d{2}$/.test(formattedDate) && formattedDate >= bounds.start && formattedDate <= bounds.end);
   }, [bounds, selectedFinancialYear]);
 
   const value = React.useMemo(() => ({
