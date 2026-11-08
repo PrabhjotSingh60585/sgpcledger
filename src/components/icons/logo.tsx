@@ -80,7 +80,7 @@ export function Logo({
       >
         <span
           className={cn(
-            'font-black uppercase whitespace-nowrap text-amber-950 dark:text-transparent dark:bg-clip-text dark:bg-gradient-to-b dark:from-white dark:via-amber-200 dark:to-amber-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]',
+            'font-black uppercase whitespace-nowrap text-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] tracking-wider',
             titleClass
           )}
           style={{
@@ -94,13 +94,13 @@ export function Logo({
           <div className="flex items-center gap-1.5 mt-0.5">
             <span
               className={cn(
-                'font-black uppercase tracking-[0.22em] text-amber-900 dark:text-amber-300 font-mono whitespace-nowrap drop-shadow-sm',
+                'font-black uppercase tracking-[0.22em] text-amber-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] font-mono whitespace-nowrap',
                 subtitleClass
               )}
             >
               {subtitleText}
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping shadow-[0_0_8px_#fbbf24]" />
           </div>
         )}
       </div>
