@@ -1193,7 +1193,7 @@ export async function generateBudgetSummaryPdf(
     head: [tableHeaders],
     body: bodyData,
     theme: 'grid',
-    margin: { top: 24, left: 24, right: 24, bottom: 28 },
+    margin: { top: 24, left: 24, right: 24, bottom: 58 },
     tableWidth: 792,
     styles: {
       font: fontMain,
@@ -1314,14 +1314,11 @@ export async function generateBudgetSummaryPdf(
         { align: 'right' }
       );
 
-      // Signature Certification Block on final page
+      // Signature Certification Block on final page (Anchored securely at the bottom of the page)
       const pageCount = doc.internal.pages.length - 1;
       if (data.pageNumber === pageCount) {
-        let sigY = Math.max((data.cursor?.y || 0) + 24, pageHeight - 65);
-        if (sigY > pageHeight - 55) {
-          doc.addPage();
-          sigY = 55;
-        }
+        // Place signature line exactly anchored above the bottom footer with safety margin
+        const sigY = pageHeight - 44;
 
         const colW = (pageWidth - 48) / 4;
         const sigs = [
@@ -1372,13 +1369,13 @@ export async function generateBudgetSummaryPdf(
           doc.setFontSize(7.5);
           doc.setFont(fontMain, 'normal');
           doc.setTextColor(51, 65, 85);
-          doc.text(sig.name, x, sigY, { align: 'center' });
+          doc.text(sig.name, x, sigY - 14, { align: 'center' });
           doc.setDrawColor(148, 163, 184);
-          doc.setLineWidth(0.5);
-          doc.line(x - colW * 0.38, sigY + 3, x + colW * 0.38, sigY + 3);
+          doc.setLineWidth(0.65);
+          doc.line(x - colW * 0.4, sigY - 10, x + colW * 0.4, sigY - 10);
           doc.setFont(fontMain, 'bold');
           doc.setTextColor(30, 41, 59);
-          doc.text(sig.title, x, sigY + 13, { align: 'center' });
+          doc.text(sig.title, x, sigY, { align: 'center' });
         });
       }
     }

@@ -15,11 +15,15 @@ import {
     Clock,
     FileText,
     ClipboardList,
-    CalendarClock
+    CalendarClock,
+    Users,
+    BookOpen,
+    ArrowDownRight,
+    ArrowUpRight
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
-import { isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth, endOfMonth, isValid } from 'date-fns';
+import { isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth, endOfMonth, isValid, isToday } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -28,36 +32,71 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-const StatCard = React.memo(({ title, value, subtext, icon: Icon, color, trend, footerLabel, footerValue }: { title: string, value: string, subtext: string, icon: React.ElementType, color: string, trend?: string, footerLabel?: string, footerValue?: string }) => (
-    <Card className="border-none shadow-xl hover:shadow-2xl transition-all duration-500 group rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-white dark:bg-slate-900 border-2 border-transparent hover:border-primary/10">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 p-6 md:p-8 pb-3 md:pb-4">
-            <CardTitle className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-primary transition-colors">{title}</CardTitle>
-            <div className={cn("p-2.5 md:p-3 rounded-xl transition-all duration-500 group-hover:rotate-6 shadow-sm", color)}>
-                <Icon className="h-4 w-4 md:h-5 md:w-5" />
+interface StatCardProps {
+  title: string;
+  punjabiTitle: string;
+  value: string;
+  subtext: string;
+  punjabiSubtext?: string;
+  icon: React.ElementType;
+  color: string;
+  trend?: string;
+  footerLabel?: string;
+  footerValue?: string;
+}
+
+const StatCard = React.memo(({ 
+  title, 
+  punjabiTitle, 
+  value, 
+  subtext, 
+  punjabiSubtext, 
+  icon: Icon, 
+  color, 
+  trend, 
+  footerLabel, 
+  footerValue 
+}: StatCardProps) => (
+    <Card className="border-none shadow-xl hover:shadow-2xl transition-all duration-500 group rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-white dark:bg-slate-900 border-2 border-transparent hover:border-primary/10 flex flex-col justify-between">
+        <div>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 p-5 md:p-6 pb-2 md:pb-3">
+              <div>
+                <CardTitle className="text-[11px] md:text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 group-hover:text-primary transition-colors flex items-center gap-1.5">
+                  {title}
+                </CardTitle>
+                <p className="text-[10px] md:text-[11px] font-bold text-primary dark:text-primary/90 mt-0.5 font-sans">
+                  {punjabiTitle}
+                </p>
+              </div>
+              <div className={cn("p-2.5 md:p-3 rounded-2xl transition-all duration-500 group-hover:scale-110 shadow-sm shrink-0", color)}>
+                  <Icon className="h-4 w-4 md:h-5 md:w-5" />
+              </div>
+          </CardHeader>
+          <CardContent className="p-5 md:p-6 pt-1 md:pt-1">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                  <div className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-slate-50 mb-1 font-mono tabular-nums">
+                      {value}
+                  </div>
+                  {trend && <Badge variant="outline" className="text-[9px] md:text-[10px] font-black text-emerald-600 border-emerald-500/20 bg-emerald-500/10 uppercase mb-1">{trend}</Badge>}
+              </div>
+              <p className="text-[9px] md:text-[10px] font-semibold text-muted-foreground truncate mb-2">
+                {subtext} {punjabiSubtext ? `• ${punjabiSubtext}` : ''}
+              </p>
+          </CardContent>
+        </div>
+        
+        {footerLabel && (
+            <div className="px-5 md:px-6 pb-4 pt-3 border-t border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-between text-muted-foreground">
+                <span className="text-[9px] md:text-[10px] font-bold uppercase tracking-wider">{footerLabel}</span>
+                <span className="text-[11px] md:text-xs font-black text-primary font-mono tabular-nums">{footerValue}</span>
             </div>
-        </CardHeader>
-        <CardContent className="p-6 md:p-8 pt-0 md:pt-0">
-            <div className="flex items-baseline gap-2">
-                <div className="text-2xl md:text-3xl font-black tracking-tighter text-slate-900 dark:text-slate-50 mb-1 font-mono tabular-nums">
-                    {value}
-                </div>
-                {trend && <Badge variant="outline" className="text-[8px] md:text-[9px] font-black text-green-500 border-green-500/20 bg-green-500/5 uppercase mb-2">{trend}</Badge>}
-            </div>
-            <p className="text-[8px] md:text-[9px] font-black text-muted-foreground/60 uppercase tracking-widest truncate mb-4 md:mb-6">{subtext}</p>
-            
-            {footerLabel && (
-                <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-dashed flex items-center justify-between">
-                    <span className="text-[8px] md:text-[9px] font-black uppercase text-muted-foreground tracking-tighter">{footerLabel}</span>
-                    <span className="text-[10px] md:text-[11px] font-black text-primary font-mono tabular-nums">{footerValue}</span>
-                </div>
-            )}
-        </CardContent>
+        )}
     </Card>
 ));
 StatCard.displayName = 'StatCard';
 
 export function OverviewCards({ startDate, endDate }: { startDate: string, endDate: string }) {
-  const { advances, expenses, parties, salaries, purchaseOrders, studentReceipts } = useData();
+  const { advances, expenses, parties, salaries, purchaseOrders, studentReceipts, employees, students, cashBookEntries } = useData();
 
   const interval = React.useMemo(() => {
     const s = parseISO(startDate);
@@ -69,7 +108,7 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
   }, [startDate, endDate]);
 
   const stats = React.useMemo(() => {
-    // 1. Fiscal Corpus
+    // 1. Fiscal Corpus / Total Approved Budget
     const corpus = (parties || []).filter(p => p.type === 'Budget Head' || p.type === 'Grant').reduce((sum, p) => sum + (p.preapprovedAmount || 0), 0);
 
     // 2. Net Vault & Fees Realization
@@ -85,6 +124,14 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
     });
     const feeInflow = periodReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
     const totalFeeCount = periodReceipts.length;
+
+    // Today's Fee Receipts
+    const todayFeeReceipts = (studentReceipts || []).filter(r => {
+      const d = new Date(r.transactionDate);
+      return !isNaN(d.getTime()) && isToday(d);
+    });
+    const todayFeeAmount = todayFeeReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    const todayFeeCount = todayFeeReceipts.length;
 
     // 3. Procurement Pipeline
     const poValue = (purchaseOrders || [])
@@ -103,17 +150,34 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         .filter(a => a.status === 'Approved' && ((Number(a.approvedAmount || a.amount) || 0) - (Number(a.adjustedAmount) || 0) > 0))
         .reduce((sum, a) => sum + ((Number(a.approvedAmount || a.amount) || 0) - (Number(a.adjustedAmount) || 0)), 0);
 
-    // Operational queues shown as counts; approval/settlement states remain distinct.
+    // Operational queues shown as counts
     const pendingAdvances = (advances || []).filter(a => /pending|submitted|under review/i.test(String(a.status || ''))).length;
     const pendingExpenses = (expenses || []).filter(e => /pending|submitted|under review/i.test(String(e.status || ''))).length;
     const openPurchases = (purchaseOrders || []).filter(po => !['Paid', 'Closed', 'Rejected by Branch', 'Rejected by Admin', 'Rejected'].includes(String(po.status || ''))).length;
     const pendingPayroll = (salaries || []).filter(s => /pending|submitted|under review/i.test(String(s.status || ''))).length;
+
+    // Additional live data stats
+    const activeStaffCount = (employees || []).filter(emp => emp.status !== 'Inactive' && emp.status !== 'Terminated').length;
+    const totalEnrolledStudents = (students || []).filter(st => st.status === 'Active').length;
+
+    // Today's Day Book Transactions
+    const todayCashTransactions = (cashBookEntries || []).filter(entry => {
+      const d = new Date(entry.entryDate || entry.createdAt);
+      return !isNaN(d.getTime()) && isToday(d);
+    });
+    const todayCashCount = todayCashTransactions.length;
+    const todayCashNet = todayCashTransactions.reduce((acc, cur) => {
+      const amt = Number(cur.amount || 0);
+      return acc + (cur.entryType === 'Receipt' ? amt : -amt);
+    }, 0);
 
     return {
         corpus,
         vaultBalance: totalCredits - totalOutflow,
         feeInflow,
         totalFeeCount,
+        todayFeeAmount,
+        todayFeeCount,
         outflow: totalOutflow,
         poValue,
         payrollNet,
@@ -122,110 +186,197 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         pendingExpenses,
         openPurchases,
         pendingPayroll,
+        activeStaffCount,
+        totalEnrolledStudents,
+        todayCashCount,
+        todayCashNet
     };
-  }, [advances, expenses, parties, salaries, interval, purchaseOrders, studentReceipts]);
+  }, [advances, expenses, parties, salaries, interval, purchaseOrders, studentReceipts, employees, students, cashBookEntries]);
 
   return (
-    <div className="grid gap-4 md:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {/* 1. Total Approved Budget */}
       <StatCard 
-        title="Fiscal Corpus" 
+        title="Total Approved Budget"
+        punjabiTitle="ਕੁੱਲ ਮਨਜ਼ੂਰ ਬਜਟ" 
         value={`₹${currencyFormatter.format(stats.corpus)}`} 
-        subtext="Total Allotted Target" 
+        subtext="Total Institutional Target"
+        punjabiSubtext="ਸਾਲਾਨਾ ਟੀਚਾ" 
         icon={Target} 
         color="bg-primary text-white" 
-        footerLabel="Heads"
-        footerValue="MASTER"
+        footerLabel="Budget Heads"
+        footerValue="MASTER HEADS"
       />
+
+      {/* 2. Fee Collection Inflow */}
       <StatCard 
-        title="Fee Collections Ingress" 
+        title="Fee Collection Inflow" 
+        punjabiTitle="ਕੁੱਲ ਫੀਸ ਵਸੂਲੀ"
         value={`₹${currencyFormatter.format(stats.feeInflow)}`} 
-        subtext="Fee Hub Realized Inflow" 
+        subtext="Total Realized Fee Receipts"
+        punjabiSubtext="ਵਸੂਲ ਹੋਈ ਫੀਸ" 
         icon={IndianRupee} 
         color="bg-orange-500 text-white" 
         trend={`${stats.totalFeeCount} Receipts`}
         footerLabel="Gateway & Counter"
         footerValue="REALIZED"
       />
+
+      {/* 3. Today's Fee Receipts */}
       <StatCard 
-        title="Net Vault" 
+        title="Today's Fee Collection" 
+        punjabiTitle="ਅੱਜ ਦੀ ਫੀਸ ਵਸੂਲੀ"
+        value={`₹${currencyFormatter.format(stats.todayFeeAmount)}`} 
+        subtext="Daily Counter Receipts"
+        punjabiSubtext="ਅੱਜ ਦੇ ਕਾਊਂਟਰ ਦਾਖ਼ਲੇ" 
+        icon={ArrowDownRight} 
+        color="bg-emerald-600 text-white" 
+        trend={`${stats.todayFeeCount} Today`}
+        footerLabel="Daily Settlement"
+        footerValue="TODAY"
+      />
+
+      {/* 4. Cash & Bank Balance */}
+      <StatCard 
+        title="Bank & Cash Balance" 
+        punjabiTitle="ਬੈਂਕ ਤੇ ਰੋਕੜ ਬਕਾਇਆ"
         value={`₹${currencyFormatter.format(stats.vaultBalance)}`} 
-        subtext="Total Period Liquidity" 
+        subtext="Available Net Liquidity"
+        punjabiSubtext="ਸਰਗਰਮ ਲਿਕੁਇਡਿਟੀ" 
         icon={Wallet} 
         color="bg-indigo-600 text-white" 
         footerLabel="Status"
         footerValue="STABLE"
       />
+
+      {/* 5. Open Purchases Pending */}
       <StatCard 
-        title="Procurement Cap" 
+        title="Open Purchases Pending" 
+        punjabiTitle="ਬਕਾਇਆ ਖ਼ਰੀਦ ਆਰਡਰ"
         value={`₹${currencyFormatter.format(stats.poValue)}`} 
-        subtext="Open Order Valuation" 
+        subtext="Active Purchase Valuation"
+        punjabiSubtext="ਆਰਡਰ ਕੀਮਤ" 
         icon={ShoppingCart} 
         color="bg-amber-500 text-white" 
-        footerLabel="Cycle"
+        footerLabel="Procurement Status"
         footerValue="ACTIVE"
       />
+
+      {/* 6. Total Verified Expenses */}
       <StatCard 
-        title="Realized Outflow" 
+        title="Total Verified Expenses" 
+        punjabiTitle="ਕੁੱਲ ਵੈਰੀਫਾਈਡ ਖ਼ਰਚੇ"
         value={`₹${currencyFormatter.format(stats.outflow)}`} 
-        subtext="Verified Expense Sum" 
+        subtext="Audited Expenditure Sum"
+        punjabiSubtext="ਪੜਤਾਲੀਆ ਖ਼ਰਚ" 
         icon={HandCoins} 
         color="bg-red-500 text-white" 
-        footerLabel="Audit"
+        footerLabel="Audit Wing"
         footerValue="VERIFIED"
       />
+
+      {/* 7. Staff Salary Disbursed */}
       <StatCard 
-        title="Payroll Matrix" 
+        title="Staff Salary Disbursed" 
+        punjabiTitle="ਸਟਾਫ਼ ਤਨਖਾਹ ਵੰਡ"
         value={`₹${currencyFormatter.format(stats.payrollNet)}`} 
-        subtext="Authorized Period Net" 
+        subtext="Approved Net Payroll Disbursed"
+        punjabiSubtext="ਵੰਡੀ ਗਈ ਤਨਖਾਹ" 
         icon={Wallet} 
         color="bg-green-600 text-white" 
-        footerLabel="State"
+        footerLabel="Payroll Status"
         footerValue="COMMITTED"
       />
+
+      {/* 8. Pending Advances Review */}
       <StatCard
         title="Pending Advances"
+        punjabiTitle="ਬਕਾਇਆ ਐਡਵਾਂਸ ਪੜਤਾਲ"
         value={String(stats.pendingAdvances)}
-        subtext="Awaiting Review"
+        subtext="Advances Awaiting Decision"
+        punjabiSubtext="ਮਨਜ਼ੂਰੀ ਅਧੀਨ"
         icon={Clock}
         color="bg-violet-600 text-white"
-        footerLabel="Queue"
-        footerValue="REVIEW"
+        footerLabel="Review Queue"
+        footerValue="PENDING"
       />
+
+      {/* 9. Pending Bills */}
       <StatCard
         title="Pending Bills"
+        punjabiTitle="ਪੜਤਾਲ ਅਧੀਨ ਬਿੱਲ"
         value={String(stats.pendingExpenses)}
-        subtext="Awaiting Action"
+        subtext="Vendor Bills Awaiting Action"
+        punjabiSubtext="ਅਦਾਇਗੀ ਅਧੀਨ"
         icon={FileText}
         color="bg-rose-600 text-white"
-        footerLabel="Queue"
+        footerLabel="Bills Queue"
         footerValue="OPEN"
       />
+
+      {/* 10. Open Purchases Count */}
       <StatCard
-        title="Open Purchases"
+        title="Open Purchase Orders"
+        punjabiTitle="ਖੁੱਲ੍ਹੇ ਖ਼ਰੀਦ ਆਦੇਸ਼"
         value={String(stats.openPurchases)}
-        subtext="Not Paid or Closed"
+        subtext="Unclosed Purchase Orders"
+        punjabiSubtext="ਚਾਲੂ ਪਰਚੇਜ਼"
         icon={ClipboardList}
         color="bg-cyan-700 text-white"
-        footerLabel="Procurement"
+        footerLabel="Orders"
         footerValue="ACTIVE"
       />
+
+      {/* 11. Pending Salary */}
       <StatCard
-        title="Pending Salary"
+        title="Pending Salary Review"
+        punjabiTitle="ਮਨਜ਼ੂਰੀ ਅਧੀਨ ਤਨਖਾਹਾਂ"
         value={String(stats.pendingPayroll)}
-        subtext="Awaiting Approval"
+        subtext="Salaries Awaiting Audit Approval"
+        punjabiSubtext="ਸਮੀਖਿਆ ਅਧੀਨ"
         icon={CalendarClock}
         color="bg-blue-700 text-white"
-        footerLabel="Payroll"
+        footerLabel="Salary Wing"
         footerValue="REVIEW"
       />
+
+      {/* 12. Staff Unadjusted Advances */}
       <StatCard 
-        title="Staff Outstandings" 
+        title="Unadjusted Staff Advances" 
+        punjabiTitle="ਬਕਾਇਆ ਐਡਵਾਂਸ ਵਸੂਲੀ"
         value={`₹${currencyFormatter.format(stats.totalOutstanding)}`} 
-        subtext="Unadjusted Advance Vol." 
+        subtext="Advances with Staff to be Settled"
+        punjabiSubtext="ਸਟਾਫ਼ ਪਾਸ ਬਕਾਇਆ ਰਕਮ" 
         icon={AlertTriangle} 
         color="bg-slate-700 text-white" 
-        footerLabel="Risk"
+        footerLabel="Adjustment"
         footerValue="PENDING"
+      />
+
+      {/* 13. Active Staff Members */}
+      <StatCard 
+        title="Active Staff Members" 
+        punjabiTitle="ਕੁੱਲ ਸਰਗਰਮ ਸਟਾਫ਼"
+        value={String(stats.activeStaffCount)} 
+        subtext="Teaching & Non-Teaching Faculty"
+        punjabiSubtext="ਅਧਿਆਪਕ ਤੇ ਮੁਲਾਜ਼ਮ" 
+        icon={Users} 
+        color="bg-teal-600 text-white" 
+        footerLabel="HR Registry"
+        footerValue="ACTIVE"
+      />
+
+      {/* 14. Enrolled Students */}
+      <StatCard 
+        title="Enrolled Students" 
+        punjabiTitle="ਦਾਖ਼ਲ ਵਿਦਿਆਰਥੀ"
+        value={String(stats.totalEnrolledStudents)} 
+        subtext="Active Academic Roster"
+        punjabiSubtext="ਸਕੂਲ ਰਜਿਸਟਰ" 
+        icon={BookOpen} 
+        color="bg-sky-600 text-white" 
+        footerLabel="Academics"
+        footerValue="REGISTERED"
       />
     </div>
   );

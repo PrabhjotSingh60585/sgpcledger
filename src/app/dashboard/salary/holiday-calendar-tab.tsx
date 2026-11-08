@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -7,18 +6,38 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { format } from 'date-fns';
-import { Loader2, CalendarDays, Landmark, Sparkles, Edit3 } from 'lucide-react';
+import { format, addMonths, subMonths, setYear, setMonth as setDateMonth } from 'date-fns';
+import { 
+  Loader2, 
+  CalendarDays, 
+  Landmark, 
+  Sparkles, 
+  Edit3, 
+  ChevronLeft, 
+  ChevronRight, 
+  RotateCcw,
+  CalendarCheck,
+  CheckCircle2,
+  Calendar as CalendarIcon
+} from 'lucide-react';
 import { syncGoogleCalendarHolidaysAction } from '@/app/actions';
 import { getPunjabGovtHolidays, getSgpcHolidays } from '@/lib/punjab-sgpc-holidays';
 import HolidayManagerDialog from '@/components/salary/holiday-manager-dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+
+const MONTH_NAMES = [
+  'January (ਜਨਵਰੀ)', 'February (ਫ਼ਰਵਰੀ)', 'March (ਮਾਰਚ)', 'April (ਅਪ੍ਰੈਲ)',
+  'May (ਮਈ)', 'June (ਜੂਨ)', 'July (ਜੁਲਾਈ)', 'August (ਅਗਸਤ)',
+  'September (ਸਤੰਬਰ)', 'October (ਅਕਤੂਬਰ)', 'November (ਨਵੰਬਰ)', 'December (ਦਸੰਬਰ)'
+];
 
 export default function HolidayCalendarTab() {
   const { holidays, updateHolidays, isLoading, currentUserProfile } = useData();
   const { toast } = useToast();
   
   const [selectedDays, setSelectedDays] = React.useState<Date[]>([]);
-  const [month, setMonth] = React.useState<Date>(new Date());
+  const [currentMonth, setCurrentMonth] = React.useState<Date>(new Date());
   const [isSaving, setIsSaving] = React.useState(false);
   const [isSyncingCalendar, setIsSyncingCalendar] = React.useState(false);
   const [managerOpen, setManagerOpen] = React.useState(false);
@@ -29,8 +48,8 @@ export default function HolidayCalendarTab() {
         .map(dateStr => {
             const parts = dateStr.split('-').map(Number);
             if (parts.length === 3) {
-                const [year, m, day] = parts;
-                return new Date(year, m - 1, day);
+                const [y, m, d] = parts;
+                return new Date(y, m - 1, d);
             }
             return null;
         })
@@ -49,7 +68,7 @@ export default function HolidayCalendarTab() {
     }
     setIsSyncingCalendar(true);
     try {
-      const year = month.getFullYear();
+      const year = currentMonth.getFullYear();
       const { data, error } = await syncGoogleCalendarHolidaysAction({ accessToken, year });
       if (error) throw new Error(error);
       if (data && data.length > 0) {
@@ -78,7 +97,7 @@ export default function HolidayCalendarTab() {
   };
 
   const handleSyncPunjabGovt = () => {
-    const year = month.getFullYear();
+    const year = currentMonth.getFullYear();
     const pb = getPunjabGovtHolidays(year);
     const pbDates = pb.map(item => {
       const [y, m, d] = item.date.split('-').map(Number);
@@ -100,7 +119,7 @@ export default function HolidayCalendarTab() {
   };
 
   const handleSyncSgpc = () => {
-    const year = month.getFullYear();
+    const year = currentMonth.getFullYear();
     const sgpc = getSgpcHolidays(year);
     const sgpcDates = sgpc.map(item => {
       const [y, m, d] = item.date.split('-').map(Number);
@@ -133,75 +152,175 @@ export default function HolidayCalendarTab() {
       setIsSaving(false);
     }
   };
-  
-  const footer = (
-    <p className="text-sm text-muted-foreground">
-      You have selected {selectedDays.length} holiday(s).
-    </p>
-  );
+
+  const activeYear = currentMonth.getFullYear();
+  const activeMonthIdx = currentMonth.getMonth();
+
+  const handleYearChange = (yrStr: string) => {
+    const yr = parseInt(yrStr, 10);
+    setCurrentMonth(prev => setYear(prev, yr));
+  };
+
+  const handleMonthChange = (mStr: string) => {
+    const m = parseInt(mStr, 10);
+    setCurrentMonth(prev => setDateMonth(prev, m));
+  };
+
+  const currentMonthHolidayCount = selectedDays.filter(d => 
+    d.getFullYear() === activeYear && d.getMonth() === activeMonthIdx
+  ).length;
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
+      <Card className="rounded-2xl border shadow-sm">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <CardTitle>Institutional Holiday Calendar</CardTitle>
-              <CardDescription>
-                Select dates for holidays. These are automatically excluded from working day calculations in the biometric attendance system.
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-primary/10 text-primary rounded-xl">
+                  <CalendarDays className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-black">Institutional Holiday &amp; Attendance Calendar</CardTitle>
+                  <p className="text-xs font-bold text-primary">ਸੰਸਥਾਗਤ ਛੁੱਟੀਆਂ ਦਾ ਕੈਲੰਡਰ ਅਤੇ ਹਾਜ਼ਰੀ ਸੂਚੀ</p>
+                </div>
+              </div>
+              <CardDescription className="text-xs mt-1">
+                Select gazetted dates and institutional holidays. Excluded from payroll deductions and calibrated for biometric logs.
               </CardDescription>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setManagerOpen(true)}
-              className="gap-1.5 font-bold"
-            >
-              <Edit3 className="h-4 w-4" />
-              Manage & Edit Holidays
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setManagerOpen(true)}
+                className="gap-1.5 font-bold text-xs h-9 rounded-xl"
+              >
+                <Edit3 className="h-4 w-4 text-primary" />
+                Manage &amp; Edit Holidays (ਛੁੱਟੀਆਂ ਦੀ ਸੋਧ)
+              </Button>
+            </div>
+          </div>
+
+          {/* Quick Month / Year Jump Navigator */}
+          <div className="mt-4 p-3 bg-muted/40 rounded-xl border flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="icon" 
+                className="h-8 w-8 rounded-lg"
+                onClick={() => setCurrentMonth(prev => subMonths(prev, 1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button 
+                variant="outline" 
+                size="icon" 
+                className="h-8 w-8 rounded-lg"
+                onClick={() => setCurrentMonth(prev => addMonths(prev, 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-8 text-xs font-bold gap-1 rounded-lg"
+                onClick={() => setCurrentMonth(new Date())}
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Today (ਅੱਜ)
+              </Button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Month Jump */}
+              <Select value={String(activeMonthIdx)} onValueChange={handleMonthChange}>
+                <SelectTrigger className="w-[180px] h-8 text-xs font-bold rounded-lg bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTH_NAMES.map((name, i) => (
+                    <SelectItem key={i} value={String(i)} className="text-xs font-medium">
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Year Jump */}
+              <Select value={String(activeYear)} onValueChange={handleYearChange}>
+                <SelectTrigger className="w-[100px] h-8 text-xs font-bold rounded-lg bg-background font-mono">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[2024, 2025, 2026, 2027, 2028].map(yr => (
+                    <SelectItem key={yr} value={String(yr)} className="text-xs font-bold font-mono">
+                      {yr}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs font-bold">
+              <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">
+                {currentMonthHolidayCount} Holidays in {format(currentMonth, 'MMMM yyyy')}
+              </Badge>
+              <Badge variant="secondary" className="font-mono">
+                {selectedDays.length} Total All Year
+              </Badge>
+            </div>
           </div>
         </CardHeader>
-        <CardContent className="flex justify-center">
+
+        <CardContent className="flex justify-center p-4">
           {isLoading ? (
-            <p>Loading calendar...</p>
+            <div className="p-8 text-center text-xs text-muted-foreground">
+              <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+              Loading institutional calendar...
+            </div>
           ) : (
-            <Calendar
-              mode="multiple"
-              selected={selectedDays}
-              onSelect={(days) => setSelectedDays(days || [])}
-              month={month}
-              onMonthChange={setMonth}
-              footer={footer}
-              className="rounded-md border"
-            />
+            <div className="w-full flex justify-center">
+              <Calendar
+                mode="multiple"
+                selected={selectedDays}
+                onSelect={(days) => setSelectedDays(days || [])}
+                month={currentMonth}
+                onMonthChange={setCurrentMonth}
+                className="rounded-2xl border shadow-sm p-4 bg-card"
+              />
+            </div>
           )}
         </CardContent>
-        <CardFooter className="flex flex-wrap gap-3">
-          <Button onClick={handleSave} disabled={isSaving || isSyncingCalendar}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Holidays
-          </Button>
-          <Button variant="outline" onClick={handleSyncPunjabGovt} disabled={isSaving}>
-              <Landmark className="mr-2 h-4 w-4 text-blue-600" />
-              Punjab Govt ({month.getFullYear()})
-          </Button>
-          <Button variant="outline" onClick={handleSyncSgpc} disabled={isSaving}>
-              <Sparkles className="mr-2 h-4 w-4 text-amber-600" />
-              SGPC Gurpurabs ({month.getFullYear()})
-          </Button>
-          <Button variant="outline" onClick={handleCalendarSync} disabled={isSyncingCalendar || isSaving}>
-              {isSyncingCalendar ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarDays className="mr-2 h-4 w-4" />}
-              Sync Google Calendar
-          </Button>
+
+        <CardFooter className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t bg-slate-50/50 dark:bg-slate-900/50">
+          <div className="flex items-center gap-2">
+            <Button onClick={handleSave} disabled={isSaving || isSyncingCalendar} className="h-9 font-bold text-xs rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">
+                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                Save Holidays (ਛੁੱਟੀਆਂ ਸੁਰੱਖਿਅਤ ਕਰੋ)
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={handleSyncPunjabGovt} disabled={isSaving} className="h-9 text-xs font-bold rounded-xl border-blue-200 hover:bg-blue-50 text-blue-700">
+                <Landmark className="mr-1.5 h-3.5 w-3.5" />
+                Punjab Govt ({currentMonth.getFullYear()})
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleSyncSgpc} disabled={isSaving} className="h-9 text-xs font-bold rounded-xl border-amber-200 hover:bg-amber-50 text-amber-700">
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                SGPC Gurpurabs ({currentMonth.getFullYear()})
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleCalendarSync} disabled={isSyncingCalendar || isSaving} className="h-9 text-xs font-bold rounded-xl">
+                {isSyncingCalendar ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CalendarDays className="mr-1.5 h-3.5 w-3.5" />}
+                Sync Google Calendar
+            </Button>
+          </div>
         </CardFooter>
       </Card>
 
       <HolidayManagerDialog
         open={managerOpen}
         onOpenChange={setManagerOpen}
-        defaultYear={month.getFullYear()}
+        defaultYear={currentMonth.getFullYear()}
       />
     </>
   );
