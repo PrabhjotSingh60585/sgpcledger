@@ -178,7 +178,7 @@ export function IncomeExpenditureStatement() {
   // Fiscal-year dropdown options: current FY + two prior (derived, not hardcoded)
   const fiscalYearOptions = useMemo(() => {
     const currentStart = parseInt(getFiscalYear().split('-')[0], 10) || new Date().getFullYear();
-    return [{ value: 'ALL', label: 'All Financial Years (Total)' }, ...[0, 1, 2].map(offset => {
+    return [{ value: 'ALL', label: 'All Financial Years (Total)' }, ...Array.from({ length: 12 }, (_, offset) => offset).map(offset => {
       const startYear = currentStart - offset;
       const value = `${startYear}-${startYear + 1}`;
       const suffix = offset === 0 ? ' (Active)' : offset === 1 ? ' (Prior)' : ' (Archive)';
