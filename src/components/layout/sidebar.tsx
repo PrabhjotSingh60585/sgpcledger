@@ -788,7 +788,7 @@ export function AppSidebar() {
         },
         {
           href: '/dashboard/communication',
-          label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਆਦੇਸ਼' : 'Communication & Orders',
+          label: isPunjabi ? 'ਸੰਚਾਰ' : 'Communication',
           icon: Send,
           color: 'bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-700',
           duty: 'canManageDispatch',
@@ -820,7 +820,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
       items: itemsFor([
         '/dashboard/salary', '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
-        '/dashboard/user-management', '/dashboard/leaves',
+        '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication',
       ]),
     },
     {
@@ -851,17 +851,26 @@ export function AppSidebar() {
         '/dashboard/academic-planner',
       ]),
     },
-    {
-      label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਭਾਗੀਦਾਰੀ' : 'COMMUNICATION & ENGAGEMENT',
+    ...(!isBranch ? [{
+      label: isPunjabi ? 'ਕੇਂਦਰੀ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'CENTRAL DIRECTORY & PORTALS',
       items: [
-        ...itemsFor(['/dashboard/communication', '/dashboard/dispatch']),
-        { href: '/dashboard/schools-directory', label: isPunjabi ? 'ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'Schools Directory & Portals', icon: Building2, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700', roles: ['admin', 'superadmin', 'super-admin', 'developer', 'executive', 'branch'] },
-        { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
+        { href: '/dashboard/schools-directory', label: isPunjabi ? 'ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'Schools Directory & Portals', icon: Building2, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700', roles: ['admin', 'superadmin', 'super-admin', 'developer', 'executive'] },
       ],
-    },
+    }] : []),
     {
       label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
       items: itemsFor(['/dashboard/workflows', '/dashboard/bills-approval', '/dashboard?tab=approvals']),
+    },
+    {
+      label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',
+      items: [
+        { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
+        { href: '/dashboard/reports?category=Salary%20%26%20Staff', label: isPunjabi ? 'ਤਨਖਾਹ ਅਤੇ ਸਟਾਫ਼' : 'Salary & Staff', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Advances%20%26%20Finance', label: isPunjabi ? 'ਐਡਵਾਂਸ ਅਤੇ ਵਿੱਤ' : 'Advances & Finance', icon: Coins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Surveys%20%26%20Governance', label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਪ੍ਰਸ਼ਾਸਨ' : 'Surveys & Governance', icon: ClipboardCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Academic%20%26%20Revenue', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਆਮਦਨ' : 'Academic & Revenue', icon: GraduationCap, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/reports?category=Audit%20%26%20Inventory', label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਸਟਾਕ' : 'Audit & Inventory', icon: Scale, color: 'bg-gradient-to-br from-amber-400 via-orange-600 to-yellow-800', duty: 'canAccessReports', featureId: 'report' },
+      ],
     },
     {
       label: isPunjabi ? 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ ਤੇ ਗਾਈਡ' : 'USER MANUAL & GUIDES',
@@ -870,22 +879,13 @@ export function AppSidebar() {
         { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ' : 'Help Desk & Support', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
       ],
     },
-    {
-      label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',
-      items: [
-        { href: '/dashboard/reports?category=Salary%20%26%20Staff', label: isPunjabi ? 'ਤਨਖਾਹ ਅਤੇ ਸਟਾਫ਼' : 'Salary & Staff', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/reports?category=Advances%20%26%20Finance', label: isPunjabi ? 'ਐਡਵਾਂਸ ਅਤੇ ਵਿੱਤ' : 'Advances & Finance', icon: Coins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/reports?category=Surveys%20%26%20Governance', label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਪ੍ਰਸ਼ਾਸਨ' : 'Surveys & Governance', icon: ClipboardCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800', duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/reports?category=Academic%20%26%20Revenue', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਆਮਦਨ' : 'Academic & Revenue', icon: GraduationCap, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/reports?category=Audit%20%26%20Inventory', label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਸਟਾਕ' : 'Audit & Inventory', icon: Scale, color: 'bg-gradient-to-br from-amber-400 via-orange-600 to-yellow-800', duty: 'canAccessReports', featureId: 'report' },
-      ],
-    },
   ].filter(group => group.items.length > 0);
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
     if (isBranch && href === '/dashboard/workflows') return null;
+    if (isBranch && (href === '/dashboard/schools-directory' || href.startsWith('/dashboard/schools-directory'))) return null;
     // Regular Admin & Auditor must ALWAYS retain access to audit, approval, and governance slides:
     const isApprovalOrAuditSlide = [
       '/dashboard/bills-approval',

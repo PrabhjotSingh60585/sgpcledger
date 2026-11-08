@@ -355,6 +355,25 @@ export default function SchoolsDirectoryManagementPage() {
   const activePortalCount = schools.filter((s) => isSchoolPortalActive(s)).length;
   const unlinkedCount = totalCount - linkedCount;
 
+  if (isBranchUser) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center space-y-4">
+        <div className="h-16 w-16 rounded-3xl bg-amber-100 text-amber-800 flex items-center justify-center">
+          <Building2 className="h-8 w-8" />
+        </div>
+        <div className="max-w-md space-y-2">
+          <h2 className="text-xl font-black text-slate-900">Central Directorate Portal Only</h2>
+          <p className="text-sm text-slate-600">
+            Schools Directory & Portals is restricted to Head Office and Central Administrators. Branch desk accounts do not have access to this directory.
+          </p>
+        </div>
+        <Button asChild className="rounded-xl font-bold">
+          <Link href="/dashboard">Return to Dashboard</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8 p-4 sm:p-6 lg:p-8 max-w-[1920px] mx-auto">
       
