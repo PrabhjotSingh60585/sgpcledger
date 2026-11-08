@@ -26,6 +26,7 @@ type EngineSummary = {
   posted: number;
   awaitingMapping: number;
   pending: number;
+  unpostedEvents: number;
   postedJournals: number;
   openExceptions: number;
   debitTotal: number;
@@ -208,7 +209,7 @@ export function AccountManagementAnalytics() {
             <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <div className="rounded-xl bg-slate-50 p-3"><p className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500"><Activity className="h-3 w-3" /> Source events</p><p className="mt-1 text-xl font-black">{summary.eventsReceived.toLocaleString('en-IN')}</p></div>
               <div className="rounded-xl bg-emerald-50 p-3"><p className="flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-700"><CheckCircle2 className="h-3 w-3" /> Posted events</p><p className="mt-1 text-xl font-black text-emerald-800">{summary.posted.toLocaleString('en-IN')}</p></div>
-              <div className="rounded-xl bg-amber-50 p-3"><p className="flex items-center gap-1 text-[10px] font-bold uppercase text-amber-700"><Clock3 className="h-3 w-3" /> Pending events</p><p className="mt-1 text-xl font-black text-amber-800">{summary.pending.toLocaleString('en-IN')}</p></div>
+              <div className="rounded-xl bg-amber-50 p-3"><p className="flex items-center gap-1 text-[10px] font-bold uppercase text-amber-700"><Clock3 className="h-3 w-3" /> Unposted events</p><p className="mt-1 text-xl font-black text-amber-800">{summary.unpostedEvents.toLocaleString('en-IN')}</p></div>
               <div className="rounded-xl bg-indigo-50 p-3"><p className="text-[10px] font-bold uppercase text-indigo-700">Dr / Cr variance</p><p className="mt-1 text-xl font-black text-indigo-900">{currency(Math.abs(summary.debitTotal - summary.creditTotal))}</p></div>
             </CardContent>
           </Card>
