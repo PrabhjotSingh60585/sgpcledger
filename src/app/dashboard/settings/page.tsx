@@ -916,7 +916,6 @@ export default function SettingsPage() {
         {/* Use balanced columns instead of a row-based grid: cards have different heights,
             and grid rows otherwise leave large empty gaps beside shorter cards. */}
         <div className="columns-1 gap-5 2xl:columns-2">
-          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ShortcutsCard /></div>
           <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ColorThemeCard /></div>
           <div className="mb-5 inline-block w-full break-inside-avoid align-top"><TypographyCard /></div>
           <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ExperienceCard /></div>
@@ -990,32 +989,6 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-1 rounded-full bg-amber-500" />
-          <div>
-            <h2 className="text-lg font-black tracking-tight">System Maintenance & Administration</h2>
-            <p className="text-xs text-muted-foreground">Manage authorized branch delegation and safely maintain local application cache.</p>
-          </div>
-        </div>
-        {isSuperAdmin && (
-          <Card className="overflow-hidden rounded-3xl border border-purple-300 bg-gradient-to-r from-purple-50 to-indigo-50 shadow-sm dark:from-purple-950/30 dark:to-slate-900">
-            <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-purple-600" /><h3 className="text-sm font-black">Workflow & Role Management</h3><Badge className="bg-purple-600 text-white">Restricted</Badge></div>
-                <p className="max-w-3xl text-xs text-muted-foreground">Open the central control plane to manage permissions, approval sequences and institutional workflows.</p>
-              </div>
-              <Button asChild className="rounded-xl bg-purple-600 font-bold text-white hover:bg-purple-700"><Link href="/dashboard/super-admin">Open Workflow Governance <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
-            </CardContent>
-          </Card>
-        )}
-        {/* Independent card flow prevents a short maintenance card from reserving
-            an entire grid row beside a taller policy card. */}
-        <div className="columns-1 gap-5 2xl:columns-2">
-          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><BranchExecutiveOverrideCard /></div>
-          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><CacheOptimizationCard /></div>
-        </div>
-      </section>
     </div>
   );
 }
