@@ -87,281 +87,70 @@ function getYouTubeEmbedUrl(rawUrl: string): string | null {
 // Canonical syllabus chapters catalog for immediate selection when cloud records are being established
 const PRESCRIBED_SYLLABUS_CATALOG: Record<string, { number: number; title: string; punjabiTitle: string; description: string; hours: number; progress: number }[]> = {
   'History & Culture': [
-    { number: 1, title: 'Physical Features of Punjab & Their Influence', punjabiTitle: 'ਪੰਜਾਬ ਦੀਆਂ ਭੂਗੋਲਿਕ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਅਤੇ ਪ੍ਰਭਾਵ', description: 'Geographical boundaries, rivers, passes, and their strategic impact on historic events.', hours: 8, progress: 100 },
-    { number: 2, title: 'Banda Singh Bahadur & The Khalsa Raj', punjabiTitle: 'ਬਾਬਾ ਬੰਦਾ ਸਿੰਘ ਬਹਾਦਰ ਅਤੇ ਖ਼ਾਲਸਾ ਰਾਜ', description: 'Sovereign governance at Lohgarh, abolition of Zamindari system, and agrarian liberation.', hours: 12, progress: 75 },
-    { number: 3, title: 'Dal Khalsa & The Sikh Misl Period', punjabiTitle: 'ਦਲ ਖ਼ਾਲਸਾ ਅਤੇ ਸਿੱਖ ਮਿਸਲਾਂ ਦਾ ਕਾਲ', description: 'Organization of 12 Misls, Gurmatta resolutions at Amritsar, and defense against invasions.', hours: 10, progress: 40 },
+    { number: 1, title: 'Physical Features of Punjab & Their Influence', punjabiTitle: 'ਪੰਜਾਬ ਦੀਆਂ ਭੂਗੋਲਿਕ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਅਤੇ ਪ੍ਰਭਾਵ', description: 'Geographical boundaries, rivers, passes, and their strategic impact on historic events.', hours: 8, progress: 0 },
+    { number: 2, title: 'Banda Singh Bahadur & The Khalsa Raj', punjabiTitle: 'ਬਾਬਾ ਬੰਦਾ ਸਿੰਘ ਬਹਾਦਰ ਅਤੇ ਖ਼ਾਲਸਾ ਰਾਜ', description: 'Sovereign governance at Lohgarh, abolition of Zamindari system, and agrarian liberation.', hours: 12, progress: 0 },
+    { number: 3, title: 'Dal Khalsa & The Sikh Misl Period', punjabiTitle: 'ਦਲ ਖ਼ਾਲਸਾ ਅਤੇ ਸਿੱਖ ਮਿਸਲਾਂ ਦਾ ਕਾਲ', description: 'Organization of 12 Misls, Gurmatta resolutions at Amritsar, and defense against invasions.', hours: 10, progress: 0 },
     { number: 4, title: 'Sovereignty Under Maharaja Ranjit Singh', punjabiTitle: 'ਮਹਾਰਾਜਾ ਰਣਜੀਤ ਸਿੰਘ ਦਾ ਸ਼ਾਸਨ ਕਾਲ', description: 'Secular administration, modernization of Fauj-i-Khas, and Golden Temple beautification.', hours: 14, progress: 0 },
   ],
   'Divinity & Gurmat Studies': [
-    { number: 1, title: 'Sikh Rehat Maryada & Nitnem Fundamentals', punjabiTitle: 'ਸਿੱਖ ਰਹਿਤ ਮਰਯਾਦਾ ਅਤੇ ਨਿਤਨੇਮ', description: 'Ethical conduct, daily spiritual discipline, and sacred Banis of the Gurus.', hours: 10, progress: 90 },
-    { number: 2, title: 'Martyrdom & Principles of Guru Tegh Bahadur Ji', punjabiTitle: 'ਗੁਰੂ ਤੇਗ ਬਹਾਦਰ ਜੀ ਦੀ ਸ਼ਹਾਦਤ', description: 'Universal human rights, freedom of conscience, and supreme sacrifice at Delhi.', hours: 12, progress: 60 },
-    { number: 3, title: 'Creation of the Khalsa (Vaisakhi 1699)', punjabiTitle: 'ਖ਼ਾਲਸਾ ਸਾਜਨਾ ਦਿਵਸ (ਵੈਸਾਖੀ ੧੬੯੯)', description: 'Anandpur Sahib gathering, Panj Pyare, Khande Di Pahul, and equality declaration.', hours: 14, progress: 15 },
+    { number: 1, title: 'Sikh Rehat Maryada & Nitnem Fundamentals', punjabiTitle: 'ਸਿੱਖ ਰਹਿਤ ਮਰਯਾਦਾ ਅਤੇ ਨਿਤਨੇਮ', description: 'Ethical conduct, daily spiritual discipline, and sacred Banis of the Gurus.', hours: 10, progress: 0 },
+    { number: 2, title: 'Martyrdom & Principles of Guru Tegh Bahadur Ji', punjabiTitle: 'ਗੁਰੂ ਤੇਗ ਬਹਾਦਰ ਜੀ ਦੀ ਸ਼ਹਾਦਤ', description: 'Universal human rights, freedom of conscience, and supreme sacrifice at Delhi.', hours: 12, progress: 0 },
+    { number: 3, title: 'Creation of the Khalsa (Vaisakhi 1699)', punjabiTitle: 'ਖ਼ਾਲਸਾ ਸਾਜਨਾ ਦਿਵਸ (ਵੈਸਾਖੀ ੧੬੯੯)', description: 'Anandpur Sahib gathering, Panj Pyare, Khande Di Pahul, and equality declaration.', hours: 14, progress: 0 },
   ],
   'Science (Physics & Chemistry)': [
-    { number: 1, title: 'Chemical Reactions and Equations', punjabiTitle: 'ਰਸਾਇਣਿਕ ਕਿਰਿਆਵਾਂ ਅਤੇ ਸਮੀਕਰਨਾਂ', description: 'Types of chemical reactions, balancing equations, and oxidation-reduction in daily life.', hours: 10, progress: 85 },
-    { number: 2, title: 'Acids, Bases and Salts', punjabiTitle: 'ਤੇਜ਼ਾਬ, ਖਾਰ ਅਤੇ ਲੂਣ', description: 'pH scale, indicator testing, chemical properties of salts, and laboratory reactions.', hours: 12, progress: 50 },
-    { number: 3, title: 'Light: Reflection and Refraction', punjabiTitle: 'ਪ੍ਰਕਾਸ਼: ਪਰਾਵਰਤਨ ਅਤੇ ਅਪਵਰਤਨ', description: 'Spherical mirrors, lens formula, refraction index, and optical diagrams.', hours: 14, progress: 20 },
+    { number: 1, title: 'Chemical Reactions and Equations', punjabiTitle: 'ਰਸਾਇਣਿਕ ਕਿਰਿਆਵਾਂ ਅਤੇ ਸਮੀਕਰਨਾਂ', description: 'Types of chemical reactions, balancing equations, and oxidation-reduction in daily life.', hours: 10, progress: 0 },
+    { number: 2, title: 'Acids, Bases and Salts', punjabiTitle: 'ਤੇਜ਼ਾਬ, ਖਾਰ ਅਤੇ ਲੂਣ', description: 'pH scale, indicator testing, chemical properties of salts, and laboratory reactions.', hours: 12, progress: 0 },
+    { number: 3, title: 'Light: Reflection and Refraction', punjabiTitle: 'ਪ੍ਰਕਾਸ਼: ਪਰਾਵਰਤਨ ਅਤੇ ਅਪਵਰਤਨ', description: 'Spherical mirrors, lens formula, refraction index, and optical diagrams.', hours: 14, progress: 0 },
   ],
   'Mathematics': [
-    { number: 1, title: 'Real Numbers & Fundamental Theorem of Arithmetic', punjabiTitle: 'ਵਾਸਤਵਿਕ ਸੰਖਿਆਵਾਂ', description: 'Euclid division lemma, prime factorisation, and proving irrationality of numbers.', hours: 8, progress: 100 },
-    { number: 2, title: 'Polynomials & Quadratic Equations', punjabiTitle: 'ਬਹੁਪਦ ਅਤੇ ਦੋ-ਘਾਤੀ ਸਮੀਕਰਨਾਂ', description: 'Geometric meaning of zeroes, factorization, and quadratic formula applications.', hours: 12, progress: 70 },
-    { number: 3, title: 'Arithmetic Progressions (AP)', punjabiTitle: 'ਅੰਕਗਣਿਤਿਕ ਲੜੀਆਂ (AP)', description: 'Finding the nth term, sum of first n terms, and practical word problem applications.', hours: 10, progress: 30 },
+    { number: 1, title: 'Real Numbers & Fundamental Theorem of Arithmetic', punjabiTitle: 'ਵਾਸਤਵਿਕ ਸੰਖਿਆਵਾਂ', description: 'Euclid division lemma, prime factorisation, and proving irrationality of numbers.', hours: 8, progress: 0 },
+    { number: 2, title: 'Polynomials & Quadratic Equations', punjabiTitle: 'ਬਹੁਪਦ ਅਤੇ ਦੋ-ਘਾਤੀ ਸਮੀਕਰਨਾਂ', description: 'Geometric meaning of zeroes, factorization, and quadratic formula applications.', hours: 12, progress: 0 },
+    { number: 3, title: 'Arithmetic Progressions (AP)', punjabiTitle: 'ਅੰਕਗਣਿਤਿਕ ਲੜੀਆਂ (AP)', description: 'Finding the nth term, sum of first n terms, and practical word problem applications.', hours: 10, progress: 0 },
   ],
   'English Literature': [
-    { number: 1, title: 'A Letter to God (Lencho’s Faith)', punjabiTitle: 'ਪਰਮਾਤਮਾ ਨੂੰ ਚਿੱਠੀ', description: 'Unwavering faith, postmaster compassion, and irony in human perceptions.', hours: 8, progress: 100 },
-    { number: 2, title: 'Nelson Mandela: Long Walk to Freedom', punjabiTitle: 'ਨੈਲਸਨ ਮੰਡੇਲਾ: ਆਜ਼ਾਦੀ ਦਾ ਸੰਘਰਸ਼', description: 'Inauguration address, courage over fear, and human dignity against apartheid.', hours: 10, progress: 80 },
-    { number: 3, title: 'Two Stories about Flying', punjabiTitle: 'ਉਡਾਣ ਦੀਆਂ ਦੋ ਕਹਾਣੀਆਂ', description: 'The First Flight of the seagull and Black Aeroplane mystery in storm clouds.', hours: 8, progress: 25 },
+    { number: 1, title: 'A Letter to God (Lencho’s Faith)', punjabiTitle: 'ਪਰਮਾਤਮਾ ਨੂੰ ਚਿੱਠੀ', description: 'Unwavering faith, postmaster compassion, and irony in human perceptions.', hours: 8, progress: 0 },
+    { number: 2, title: 'Nelson Mandela: Long Walk to Freedom', punjabiTitle: 'ਨੈਲਸਨ ਮੰਡੇਲਾ: ਆਜ਼ਾਦੀ ਦਾ ਸੰਘਰਸ਼', description: 'Inauguration address, courage over fear, and human dignity against apartheid.', hours: 10, progress: 0 },
+    { number: 3, title: 'Two Stories about Flying', punjabiTitle: 'ਉਡਾਣ ਦੀਆਂ ਦੋ ਕਹਾਣੀਆਂ', description: 'The First Flight of the seagull and Black Aeroplane mystery in storm clouds.', hours: 8, progress: 0 },
   ],
   'Punjabi Language & Grammar': [
-    { number: 1, title: 'ਗੁਰਮੁਖੀ ਲਿਪੀ ਅਤੇ ਵਰਣਮਾਲਾ ਦਾ ਵਿਕਾਸ', punjabiTitle: 'ਗੁਰਮੁਖੀ ਲਿਪੀ ਦਾ ਵਿਕਾਸ', description: 'Gurmukhi script evolution, phonetic structure, and Gurmat literary heritage.', hours: 8, progress: 95 },
-    { number: 2, title: 'ਪੰਜਾਬੀ ਵਿਆਕਰਨ: ਨਾਂਵ, ਪੜਨਾਂਵ ਅਤੇ ਕਿਰਿਆ', punjabiTitle: 'ਪੰਜਾਬੀ ਵਿਆਕਰਨ ਦੇ ਨਿਯਮ', description: 'Morphology, sentence construction, and official grammatical standards.', hours: 10, progress: 65 },
+    { number: 1, title: 'ਗੁਰਮੁਖੀ ਲਿਪੀ ਅਤੇ ਵਰਣਮਾਲਾ ਦਾ ਵਿਕਾਸ', punjabiTitle: 'ਗੁਰਮੁਖੀ ਲਿਪੀ ਦਾ ਵਿਕਾਸ', description: 'Gurmukhi script evolution, phonetic structure, and Gurmat literary heritage.', hours: 8, progress: 0 },
+    { number: 2, title: 'ਪੰਜਾਬੀ ਵਿਆਕਰਨ: ਨਾਂਵ, ਪੜਨਾਂਵ ਅਤੇ ਕਿਰਿਆ', punjabiTitle: 'ਪੰਜਾਬੀ ਵਿਆਕਰਨ ਦੇ ਨਿਯਮ', description: 'Morphology, sentence construction, and official grammatical standards.', hours: 10, progress: 0 },
   ],
 };
 
-const DEFAULT_RESOURCE_BUNDLE: ChapterResourceBundle = {
-  id: 'ch-2-banda-bahadur',
-  chapterId: 'hist-10-ch2',
-  curatedVideos: [
-    {
-      id: 'v1',
-      title: 'Banda Singh Bahadur & Establishment of Khalsa Rule',
-      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      platform: 'youtube',
-      durationSec: 720,
-      description: 'Historical documentary covering the conquest of Sirhind and agrarian reforms.',
-      verifiedByExpert: true,
-      approvedByTeacher: true,
-      language: 'English',
-    },
-    {
-      id: 'v2',
-      title: 'The Abolition of Zamindari System by Baba Banda Singh Bahadur',
-      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      platform: 'youtube',
-      durationSec: 540,
-      description: 'Focusing on the revolutionary transfer of land ownership to tillers.',
-      verifiedByExpert: true,
-      approvedByTeacher: true,
-      language: 'Punjabi',
-    },
-  ],
-  textbookQA: [
-    {
-      id: 'qa1',
-      pageNumber: 24,
-      question: 'What were the major agrarian reforms initiated by Baba Banda Singh Bahadur?',
-      answer: 'Baba Banda Singh Bahadur abolished the exploitative Zamindari (landlordism) system, giving proprietary rights directly to the cultivators and tillers of the soil.',
-      difficulty: 'Medium',
-      conceptName: 'Abolition of Zamindari System',
-    },
-    {
-      id: 'qa2',
-      pageNumber: 28,
-      question: 'What was the significance of the coins minted by Baba Banda Singh Bahadur?',
-      answer: 'The coins bore the names of Guru Nanak Dev Ji and Guru Gobind Singh Ji, symbolizing the sovereignty and righteous rule of the Khalsa Commonwealth.',
-      difficulty: 'Easy',
-      conceptName: 'Minting of Sovereign Khalsa Coins',
-    },
-  ],
-  notebookWork: [
-    {
-      id: 'nb1',
-      topic: 'Battle of Chappar Chiri (1710)',
-      notes: '• Date: May 12, 1710\n• Opponent: Wazir Khan, Governor of Sirhind\n• Outcome: Decisive Khalsa victory, end of tyrannical Mughal rule in Sirhind region.\n• Consequence: Liberation of Punjab and establishment of first Khalsa capital at Mukhlisgarh (Lohgarh).',
-      important: true,
-      conceptName: 'Battle Tactics at Chappar Chiri',
-    },
-  ],
+const EMPTY_RESOURCE_BUNDLE: ChapterResourceBundle = {
+  id: '',
+  chapterId: '',
+  curatedVideos: [],
+  textbookQA: [],
+  notebookWork: [],
   summary: {
-    summaryText: 'Baba Banda Singh Bahadur was a prominent Sikh military commander and disciple of Guru Gobind Singh Ji who established the first sovereign Sikh state in Punjab. His historic campaigns dismantled oppressive feudal systems, empowered peasantry, and established equal governance rooted in Gurmat principles.',
-    punjabiSummary: 'ਬਾਬਾ ਬੰਦਾ ਸਿੰਘ ਬਹਾਦਰ ਨੇ ਗੁਰੂ ਗੋਬਿੰਦ ਸਿੰਘ ਜੀ ਦੇ ਆਦੇਸ਼ ਅਨੁਸਾਰ ਪੰਜਾਬ ਵਿੱਚ ਜ਼ੁਲਮ ਦਾ ਖ਼ਾਤਮਾ ਕਰਕੇ ਪਹਿਲੇ ਖ਼ਾਲਸਾ ਰਾਜ ਦੀ ਸਥਾਪਨਾ ਕੀਤੀ ਅਤੇ ਕਿਸਾਨਾਂ ਨੂੰ ਜ਼ਮੀਨਾਂ ਦੀ ਮਾਲਕੀ ਦੇ ਅਧਿਕਾਰ ਦਿੱਤੇ।',
-    keyDefinitions: [
-      'ਖ਼ਾਲਸਾ ਰਾਜ (Khalsa Raj): Sovereign, egalitarian rule founded on justice and liberty.',
-      'ਜ਼ਿਮੀਂਦਾਰੀ ਖ਼ਾਤਮਾ (Abolition of Zamindari): Transferring ownership of land directly to the actual tillers.',
-      'ਲੋਹਗੜ੍ਹ (Lohgarh): The first sovereign capital fort established by Baba Banda Singh Bahadur.',
-    ],
-    additionalFacts: [
-      'The Khalsa seal and currency carried invocations honoring Guru Nanak Dev Ji and Guru Gobind Singh Ji.',
-      'Peasants across northern India were freed from feudal servitude for the first time in centuries.',
-    ],
-    learningOutcomes: [
-      'Analyze the socio-economic impact of the abolition of landlordism in 18th-century Punjab.',
-      'Describe the battle strategies and liberation of Sirhind at Chappar Chiri.',
-      'Explain the moral principles of sovereignty reflected in Khalsa coinage and administrative seals.'
-    ]
+    summaryText: '',
+    punjabiSummary: '',
+    keyDefinitions: [],
+    additionalFacts: [],
+    learningOutcomes: []
   },
-  worksheets: [
-    {
-      id: 'ws1',
-      title: 'Chapter 2 Comprehensive Revision Worksheet',
-      description: 'Multiple choice questions, short answers, and map work identifying key campaign sites.',
-      isPrintable: true,
-      questionCount: 15,
-      difficulty: 'Standard',
-    },
-  ],
-  flashcards: [
-    {
-      id: 'fc1',
-      front: 'Who was appointed by Guru Gobind Singh Ji to lead the Sikhs in Punjab in 1708?',
-      back: 'Baba Banda Singh Bahadur (formerly Madho Das).',
-      hint: 'Met Guru Gobind Singh Ji at Nanded.',
-      conceptName: 'Foundational Leadership',
-    },
-    {
-      id: 'fc2',
-      front: 'Where was the capital of the first Sikh state established?',
-      back: 'Lohgarh (Mukhlisgarh Fort).',
-      hint: 'Located in the Himalayan foothills.',
-      conceptName: 'Establishment of Khalsa Raj at Lohgarh',
-    },
-    {
-      id: 'fc3',
-      front: 'What was the revolutionary social reform enacted regarding land ownership?',
-      back: 'Abolition of the Zamindari system, granting land rights to tillers.',
-      hint: 'Agrarian reform.',
-      conceptName: 'Abolition of Zamindari System',
-    },
-  ],
-  masteryMap: [
-    {
-      id: 'cm-1',
-      conceptName: 'Abolition of Zamindari System',
-      punjabiName: 'ਜ਼ਿਮੀਂਦਾਰੀ ਖ਼ਾਤਮਾ',
-      status: 'Mastered',
-      evidenceScore: 92,
-      evidenceSource: 'Chapter Test 1 & Notebook Exercise',
-      explanation: 'Scored 92% across multiple tests with accurate explanation of tiller empowerment.',
-      lastAssessedDate: '2026-10-14',
-      recommendedAction: 'Ready for higher-order comparative essay questions.'
-    },
-    {
-      id: 'cm-2',
-      conceptName: 'Establishment of Khalsa Raj at Lohgarh',
-      punjabiName: 'ਲੋਹਗੜ੍ਹ ਰਾਜਧਾਨੀ',
-      status: 'Developing',
-      evidenceScore: 68,
-      evidenceSource: 'Mid-term Quiz',
-      explanation: 'Recalls the capital name accurately but confuses date chronology with later misl periods.',
-      lastAssessedDate: '2026-10-16',
-      recommendedAction: 'Review timeline flashcards and attempt Foundation practice.'
-    },
-    {
-      id: 'cm-3',
-      conceptName: 'Battle Tactics at Chappar Chiri',
-      punjabiName: 'ਛੱਪੜਚਿੜੀ ਦੀ ਲੜਾਈ',
-      status: 'Weak',
-      evidenceScore: 45,
-      evidenceSource: 'Weekly Assignment',
-      explanation: 'Struggles with map identification and tactical counter-measures against artillery.',
-      lastAssessedDate: '2026-10-18',
-      recommendedAction: 'Watch Curated Video 1 and complete remedial worksheet.'
-    },
-    {
-      id: 'cm-4',
-      conceptName: 'Minting of Sovereign Khalsa Coins',
-      punjabiName: 'ਖ਼ਾਲਸਾ ਸਿੱਕੇ ਅਤੇ ਮੋਹਰ',
-      status: 'Not Assessed',
-      evidenceScore: 0,
-      evidenceSource: 'Curriculum Schedule',
-      explanation: 'Topic introduced this week; formal assessment scheduled for upcoming Friday.',
-      lastAssessedDate: undefined,
-      recommendedAction: 'Read textbook section page 28-29.'
-    }
-  ],
-  misconceptions: [
-    {
-      id: 'misc-1',
-      conceptName: 'Abolition of Zamindari System',
-      misconception: 'Assuming land ownership was handed over to state officials rather than actual cultivators.',
-      whyIncorrect: 'Historical records verify that feudal intermediaries were completely eliminated and direct ownership was vested in peasant tillers (hal-wahak).',
-      remedialExplanation: 'The Khalsa Raj established direct peasant proprietary rights, fundamentally removing intermediary landlord tribute.',
-      suggestedPracticeQuestion: 'Who directly became the owners of agricultural fields following the 1710 Sirhind victory?'
-    },
-    {
-      id: 'misc-2',
-      conceptName: 'Khalsa Statehood & Sovereignty',
-      misconception: 'Believing the sovereign coins carried the name or title of Banda Singh Bahadur himself.',
-      whyIncorrect: 'Coins strictly carried inscriptions honoring Guru Nanak Dev Ji and Guru Gobind Singh Ji (Degh Tegh Fateh), emphasizing collective humility.',
-      remedialExplanation: 'All royal decrees and coins acknowledged Akal Purakh and the Gurus as true sovereigns.',
-      suggestedPracticeQuestion: 'What phrase was inscribed on the official seal of the Lohgarh government?'
-    }
-  ],
-  adaptiveQuestions: [
-    {
-      id: 'ad-1',
-      conceptName: 'Agrarian Land Rights',
-      difficulty: 'Foundation',
-      question: 'Who received ownership rights to the cultivated agricultural land under Baba Banda Singh Bahadur’s reforms?',
-      options: ['Peasant farmers (tillers)', 'Imperial tax collectors', 'Mughal Jagirdars', 'Overseas merchants'],
-      correctAnswer: 'Peasant farmers (tillers)',
-      explanation: 'Cultivators directly working the soil were granted permanent ownership rights.',
-      scaffoldingHint: 'Think about who actually plows the soil with the plough (hal-wahak).'
-    },
-    {
-      id: 'ad-2',
-      conceptName: 'Sovereignty & Governance',
-      difficulty: 'Standard',
-      question: 'How did the administrative structure established at Lohgarh symbolize institutional Khalsa sovereignty?',
-      options: ['Through coins and seals honoring the Gurus', 'By appointing hereditary monarchs', 'By paying tribute to Delhi', 'None of the above'],
-      correctAnswer: 'Through coins and seals honoring the Gurus',
-      explanation: 'Sovereign coinage and government seals acknowledged Guru Nanak Dev Ji and Guru Gobind Singh Ji.',
-      scaffoldingHint: 'Recall what was engraved on the new Khalsa currency.'
-    },
-    {
-      id: 'ad-3',
-      conceptName: 'Military Strategy',
-      difficulty: 'Advanced',
-      question: 'Critically analyze how topographical factors and guerrilla mobility neutralized Wazir Khan’s heavy artillery at Chappar Chiri.',
-      options: ['By utilizing rough terrain and rapid flanking manoeuvres', 'By digging defensive moats', 'By engaging in static cannon duels', 'By naval bombardment'],
-      correctAnswer: 'By utilizing rough terrain and rapid flanking manoeuvres',
-      explanation: 'Mobile forces used natural cover to circumvent the stationary Mughal cannons.',
-      scaffoldingHint: 'Consider how fast, agile troops counter heavy, immobile artillery.'
-    }
-  ],
-  revisionSchedule: [
-    {
-      id: 'rev-1',
-      conceptName: 'Battle Tactics at Chappar Chiri',
-      urgency: 'High',
-      reason: 'Weak mastery status (45%) identified in last weekly assignment.',
-      suggestedResource: 'Curated Video 1 + Notebook Topic 1',
-      recommendedRetestDate: 'Tomorrow, 10:00 AM',
-      status: 'Pending'
-    },
-    {
-      id: 'rev-2',
-      conceptName: 'Establishment of Khalsa Raj at Lohgarh',
-      urgency: 'Medium',
-      reason: 'Upcoming Mid-term Assessment in 5 days.',
-      suggestedResource: 'Flashcards #2 and Model Answer QA2',
-      recommendedRetestDate: 'In 3 Days',
-      status: 'Pending'
-    }
-  ],
+  worksheets: [],
+  flashcards: [],
+  masteryMap: [],
+  misconceptions: [],
+  adaptiveQuestions: [],
+  revisionSchedule: [],
   alignmentReport: {
-    overallScore: 96,
-    status: 'Aligned',
-    auditedDate: '2026-10-19',
-    alignedOutcomes: [
-      'Matches PSEB & SGPC Class 10 Syllabus Chapter 2 specifications completely.',
-      'Sovereignty terminology, dates, and campaign sequences fully verified against authentic records.',
-      'Assessment questions properly graded across Bloom taxonomy levels.'
-    ],
+    overallScore: 0,
+    status: 'Needs Review',
+    auditedDate: '',
+    alignedOutcomes: [],
     omittedOutcomes: [],
-    unsupportedClaims: [
-      'Zero ungrounded or speculative historical claims detected.'
-    ],
-    suggestedCorrections: [
-      'Include page number cross-reference on notebook worksheet for Lohgarh fortification.'
-    ],
-    teacherApproved: true,
-    teacherRemarks: 'Curriculum audited and approved for student distribution.'
+    unsupportedClaims: [],
+    suggestedCorrections: [],
+    teacherApproved: false,
+    teacherRemarks: ''
   },
-  approvalStatus: 'approved',
-  approvedBy: 'SGPC Curriculum Board',
+  approvalStatus: 'draft',
   version: 1,
-  createdAt: new Date().toISOString(),
+  createdAt: new Date().toISOString()
 };
 
 export function ELearningChapterHub() {
@@ -411,8 +200,8 @@ export function ELearningChapterHub() {
   const [isFlipped, setIsFlipped] = useState(false);
 
   // Video playback state
-  const [bundle, setBundle] = useState<ChapterResourceBundle>(DEFAULT_RESOURCE_BUNDLE);
-  const [selectedVideo, setSelectedVideo] = useState(DEFAULT_RESOURCE_BUNDLE.curatedVideos[0]);
+  const [bundle, setBundle] = useState<ChapterResourceBundle>(EMPTY_RESOURCE_BUNDLE);
+  const [selectedVideo, setSelectedVideo] = useState<any>(null);
 
   // Dialogs
   const [isVideoAddDialogOpen, setIsVideoAddDialogOpen] = useState(false);
@@ -482,7 +271,7 @@ export function ELearningChapterHub() {
         punjabiTitle: c.punjabiTitle,
         description: (c.learningOutcomes && c.learningOutcomes[0]) || 'Approved SGPC syllabus curriculum unit with verified learning materials.',
         hours: c.plannedHours || 10,
-        progress: c.completedHours && c.plannedHours ? Math.round((c.completedHours / c.plannedHours) * 100) : 65,
+        progress: c.completedHours && c.plannedHours ? Math.round((c.completedHours / c.plannedHours) * 100) : 0,
       }));
     }
 
@@ -494,16 +283,33 @@ export function ELearningChapterHub() {
       punjabiTitle: cat.punjabiTitle,
       description: cat.description,
       hours: cat.hours,
-      progress: cat.progress,
+      progress: 0,
     }));
   }, [cloudChapters, selectedClass, selectedSubject]);
 
   const isTeacherOrAdmin = currentUserProfile?.role === 'admin' || currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'staff' || !currentUserProfile?.role;
 
   // Actions
-  const handleOpenChapter = (chapter: any) => {
+  const handleOpenChapter = async (chapter: any) => {
     setActiveChapter(chapter);
     setActiveSection('overview');
+    try {
+      const res = await fetch(`/api/academics/records?module=chapter_bundles&chapterId=${chapter.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        const existing = (data.records || []).find((r: any) => r.chapterId === chapter.id || r.id === chapter.id);
+        if (existing) {
+          setBundle(existing);
+          setSelectedVideo(existing.curatedVideos?.[0] || null);
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load chapter bundle:', e);
+    }
+    const cleanBundle = { ...EMPTY_RESOURCE_BUNDLE, id: chapter.id, chapterId: chapter.id, createdAt: new Date().toISOString() };
+    setBundle(cleanBundle);
+    setSelectedVideo(null);
   };
 
   const handleBackToChapters = () => {
@@ -1346,57 +1152,79 @@ export function ELearningChapterHub() {
                       />
                     </div>
 
-                    <div>
-                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
-                        {bundle.summary.summaryText}
-                      </p>
-
-                      {bundle.summary.punjabiSummary && (
-                        <div className="mt-4 p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60">
-                          <p className="text-xs font-semibold text-indigo-950 dark:text-indigo-200 leading-relaxed">
-                            {bundle.summary.punjabiSummary}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Prescribed Learning Outcomes */}
-                    {bundle.summary.learningOutcomes && (
-                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                        <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                          <CheckCheck className="h-4 w-4 text-emerald-600" />
-                          Expected Learning Outcomes
-                        </h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {bundle.summary.learningOutcomes.map((out, i) => (
-                            <div
-                              key={i}
-                              className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5"
-                            >
-                              <span className="text-emerald-600 font-bold">✓</span>
-                              <span className="leading-snug">{out}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Key Terminology */}
-                    <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                        Key Terminology &amp; Essential Concepts
-                      </h4>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {bundle.summary.keyDefinitions.map((def: string, i: number) => (
-                          <div
-                            key={i}
-                            className="p-3.5 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-900/40 text-xs text-indigo-950 dark:text-indigo-200"
+                    {!bundle.summary.summaryText ? (
+                      <div className="rounded-3xl border border-dashed border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 p-10 text-center space-y-3">
+                        <BookOpen className="mx-auto h-10 w-10 text-indigo-400" />
+                        <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">No Chapter Overview Generated</h4>
+                        <p className="text-xs text-slate-500 max-w-md mx-auto">
+                          Upload syllabus textbooks or lecture notes to extract curriculum objectives, key definitions, and verified learning outcomes.
+                        </p>
+                        {isTeacherOrAdmin && (
+                          <Button
+                            onClick={() => setIsUploadDialogOpen(true)}
+                            className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
                           >
-                            {def}
-                          </div>
-                        ))}
+                            <UploadCloud className="h-4 w-4" /> Upload Material &amp; Extract
+                          </Button>
+                        )}
                       </div>
-                    </div>
+                    ) : (
+                      <>
+                        <div>
+                          <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
+                            {bundle.summary.summaryText}
+                          </p>
+
+                          {bundle.summary.punjabiSummary && (
+                            <div className="mt-4 p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60">
+                              <p className="text-xs font-semibold text-indigo-950 dark:text-indigo-200 leading-relaxed">
+                                {bundle.summary.punjabiSummary}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Prescribed Learning Outcomes */}
+                        {bundle.summary.learningOutcomes && bundle.summary.learningOutcomes.length > 0 && (
+                          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                            <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                              <CheckCheck className="h-4 w-4 text-emerald-600" />
+                              Expected Learning Outcomes
+                            </h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {bundle.summary.learningOutcomes.map((out, i) => (
+                                <div
+                                  key={i}
+                                  className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5"
+                                >
+                                  <span className="text-emerald-600 font-bold">✓</span>
+                                  <span className="leading-snug">{out}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Key Terminology */}
+                        {bundle.summary.keyDefinitions && bundle.summary.keyDefinitions.length > 0 && (
+                          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                            <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                              Key Terminology &amp; Essential Concepts
+                            </h4>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                              {bundle.summary.keyDefinitions.map((def: string, i: number) => (
+                                <div
+                                  key={i}
+                                  className="p-3.5 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-900/40 text-xs text-indigo-950 dark:text-indigo-200"
+                                >
+                                  {def}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </Card>
                 </div>
               )}
@@ -1440,81 +1268,101 @@ export function ELearningChapterHub() {
                       </div>
                     </div>
 
-                    {/* Embedded Player */}
-                    <div className="space-y-4">
-                      <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 shadow-sm">
-                        {embedUrl ? (
-                          <iframe
-                            src={embedUrl}
-                            title={selectedVideo?.title || 'Educational Video'}
-                            className="w-full h-full border-0"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowFullScreen
-                          />
-                        ) : (
-                          <div className="p-8 text-center text-xs text-slate-400 space-y-2 flex flex-col items-center justify-center h-full">
-                            <Video className="h-10 w-10 text-slate-500" />
-                            <p>Direct video embed unavailable or restricted.</p>
-                            <a
-                              href={selectedVideo?.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-indigo-600 hover:underline inline-flex items-center gap-1 font-bold"
-                            >
-                              Watch on YouTube <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          </div>
+                    {bundle.curatedVideos.length === 0 ? (
+                      <div className="rounded-3xl border border-dashed border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 p-12 text-center space-y-3">
+                        <Video className="mx-auto h-12 w-12 text-indigo-400" />
+                        <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">No Videos Linked for this Chapter</h4>
+                        <p className="text-xs text-slate-500 max-w-md mx-auto">
+                          Teachers can link curated YouTube lessons, lecture recordings, or multimedia explanations for students.
+                        </p>
+                        {isTeacherOrAdmin && (
+                          <Button
+                            onClick={() => setIsVideoAddDialogOpen(true)}
+                            className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
+                          >
+                            <Plus className="h-4 w-4" /> Link First Video
+                          </Button>
                         )}
                       </div>
-
-                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
-                            {selectedVideo?.language || 'Educational'}
-                          </Badge>
-                          <span className="text-xs text-slate-500 font-semibold">
-                            ~{Math.floor((selectedVideo?.durationSec || 600) / 60)} Minutes
-                          </span>
-                        </div>
-                        <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                          {selectedVideo?.title}
-                        </h4>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                          {selectedVideo?.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Playlist Selection */}
-                    <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-500">
-                        Available Chapter Videos ({bundle.curatedVideos.length})
-                      </h4>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {bundle.curatedVideos.map((vid) => {
-                          const isCurrent = selectedVideo?.id === vid.id;
-                          return (
-                            <div
-                              key={vid.id}
-                              onClick={() => setSelectedVideo(vid)}
-                              className={`p-3.5 rounded-2xl border text-left cursor-pointer transition-all flex items-start gap-3 ${
-                                isCurrent
-                                  ? 'bg-indigo-50 border-indigo-400 dark:bg-indigo-950/40 dark:border-indigo-600'
-                                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                              }`}
-                            >
-                              <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                                <Play className="h-4 w-4 fill-white" />
+                    ) : (
+                      <>
+                        {/* Embedded Player */}
+                        <div className="space-y-4">
+                          <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-slate-800 shadow-sm">
+                            {embedUrl ? (
+                              <iframe
+                                src={embedUrl}
+                                title={selectedVideo?.title || 'Educational Video'}
+                                className="w-full h-full border-0"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                              />
+                            ) : (
+                              <div className="p-8 text-center text-xs text-slate-400 space-y-2 flex flex-col items-center justify-center h-full">
+                                <Video className="h-10 w-10 text-slate-500" />
+                                <p>Direct video embed unavailable or restricted.</p>
+                                <a
+                                  href={selectedVideo?.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-indigo-600 hover:underline inline-flex items-center gap-1 font-bold"
+                                >
+                                  Watch on YouTube <ExternalLink className="h-3.5 w-3.5" />
+                                </a>
                               </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{vid.title}</p>
-                                <p className="text-[11px] text-slate-500 truncate">{vid.description}</p>
-                              </div>
+                            )}
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
+                                {selectedVideo?.language || 'Educational'}
+                              </Badge>
+                              <span className="text-xs text-slate-500 font-semibold">
+                                ~{Math.floor((selectedVideo?.durationSec || 600) / 60)} Minutes
+                              </span>
                             </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                            <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                              {selectedVideo?.title}
+                            </h4>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                              {selectedVideo?.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Playlist Selection */}
+                        <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                          <h4 className="text-xs font-black uppercase tracking-wider text-slate-500">
+                            Available Chapter Videos ({bundle.curatedVideos.length})
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {bundle.curatedVideos.map((vid) => {
+                              const isCurrent = selectedVideo?.id === vid.id;
+                              return (
+                                <div
+                                  key={vid.id}
+                                  onClick={() => setSelectedVideo(vid)}
+                                  className={`p-3.5 rounded-2xl border text-left cursor-pointer transition-all flex items-start gap-3 ${
+                                    isCurrent
+                                      ? 'bg-indigo-50 border-indigo-400 dark:bg-indigo-950/40 dark:border-indigo-600'
+                                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                                  }`}
+                                >
+                                  <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                                    <Play className="h-4 w-4 fill-white" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{vid.title}</p>
+                                    <p className="text-[11px] text-slate-500 truncate">{vid.description}</p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </Card>
                 </div>
               )}
@@ -1574,24 +1422,30 @@ export function ELearningChapterHub() {
                     </div>
 
                     <div className="space-y-3">
-                      {bundle.notebookWork.map((nb) => (
-                        <div
-                          key={nb.id}
-                          className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-bold text-slate-900 dark:text-white">{nb.topic}</span>
-                            {nb.important && (
-                              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-200 text-[10px] font-bold">
-                                ★ Exam Focus
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed font-mono">
-                            {nb.notes}
-                          </div>
+                      {(bundle.notebookWork || []).length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
+                          No notebook topics or classwork notes recorded yet for this chapter.
                         </div>
-                      ))}
+                      ) : (
+                        bundle.notebookWork.map((nb) => (
+                          <div
+                            key={nb.id}
+                            className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-bold text-slate-900 dark:text-white">{nb.topic}</span>
+                              {nb.important && (
+                                <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-200 text-[10px] font-bold">
+                                  ★ Exam Focus
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed font-mono">
+                              {nb.notes}
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -1670,23 +1524,29 @@ export function ELearningChapterHub() {
                     )}
 
                     <div className="space-y-3">
-                      {bundle.textbookQA.map((qa, idx) => (
-                        <div
-                          key={qa.id}
-                          className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5"
-                        >
-                          <div className="flex items-center gap-2">
-                            <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
-                              Q{idx + 1} • Page {qa.pageNumber}
-                            </Badge>
-                            <span className="text-xs text-slate-500 font-semibold">{qa.conceptName}</span>
-                          </div>
-                          <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{qa.question}</h4>
-                          <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                            <strong>Model Answer:</strong> {qa.answer}
-                          </div>
+                      {(bundle.textbookQA || []).length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
+                          No textbook exercises or model answers extracted yet. Upload a chapter document or extract notes to view Q&amp;A.
                         </div>
-                      ))}
+                      ) : (
+                        bundle.textbookQA.map((qa, idx) => (
+                          <div
+                            key={qa.id}
+                            className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
+                                Q{idx + 1} • Page {qa.pageNumber}
+                              </Badge>
+                              <span className="text-xs text-slate-500 font-semibold">{qa.conceptName}</span>
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{qa.question}</h4>
+                            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                              <strong>Model Answer:</strong> {qa.answer}
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -1731,33 +1591,39 @@ export function ELearningChapterHub() {
                     </div>
 
                     <div className="space-y-3">
-                      {bundle.worksheets.map((ws) => (
-                        <div
-                          key={ws.id}
-                          className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                        >
-                          <div className="space-y-1">
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-white">{ws.title}</h4>
-                            <p className="text-xs text-slate-500">{ws.description}</p>
-                            <span className="text-[11px] font-bold text-indigo-600">{ws.questionCount || 10} Questions • {ws.difficulty || 'Standard'}</span>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <Button
-                              variant="outline"
-                              onClick={() => window.print()}
-                              className="rounded-xl border-slate-300 dark:border-slate-700 text-xs font-bold"
-                            >
-                              <Printer className="h-3.5 w-3.5 mr-1" /> Print
-                            </Button>
-                            <Button
-                              onClick={() => window.print()}
-                              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
-                            >
-                              <Download className="h-3.5 w-3.5 mr-1" /> PDF
-                            </Button>
-                          </div>
+                      {(bundle.worksheets || []).length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
+                          No worksheets created yet. Click &quot;New Worksheet&quot; to generate or upload practice worksheets for this chapter.
                         </div>
-                      ))}
+                      ) : (
+                        bundle.worksheets.map((ws) => (
+                          <div
+                            key={ws.id}
+                            className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                          >
+                            <div className="space-y-1">
+                              <h4 className="text-sm font-bold text-slate-900 dark:text-white">{ws.title}</h4>
+                              <p className="text-xs text-slate-500">{ws.description}</p>
+                              <span className="text-[11px] font-bold text-indigo-600">{ws.questionCount || 10} Questions • {ws.difficulty || 'Standard'}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <Button
+                                variant="outline"
+                                onClick={() => window.print()}
+                                className="rounded-xl border-slate-300 dark:border-slate-700 text-xs font-bold"
+                              >
+                                <Printer className="h-3.5 w-3.5 mr-1" /> Print
+                              </Button>
+                              <Button
+                                onClick={() => window.print()}
+                                className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                              >
+                                <Download className="h-3.5 w-3.5 mr-1" /> PDF
+                              </Button>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -1793,76 +1659,82 @@ export function ELearningChapterHub() {
                     </div>
 
                     <div className="space-y-4">
-                      {(bundle.adaptiveQuestions || []).map((q, idx) => {
-                        const isRevealed = adaptiveRevealed[q.id];
-                        const selectedOption = adaptiveUserAnswers[q.id];
+                      {(bundle.adaptiveQuestions || []).length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
+                          No adaptive quiz questions created yet. Click &quot;Create with AI&quot; to generate questions for this chapter.
+                        </div>
+                      ) : (
+                        (bundle.adaptiveQuestions || []).map((q, idx) => {
+                          const isRevealed = adaptiveRevealed[q.id];
+                          const selectedOption = adaptiveUserAnswers[q.id];
 
-                        return (
-                          <div
-                            key={q.id}
-                            className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-3"
-                          >
-                            <div className="flex items-center justify-between">
-                              <Badge className="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 text-[10px] font-bold">
-                                Question {idx + 1} • {q.difficulty} Level
-                              </Badge>
-                              {q.scaffoldingHint && (
-                                <span className="text-xs text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
-                                  <Lightbulb className="h-3.5 w-3.5" /> Hint: {q.scaffoldingHint}
-                                </span>
-                              )}
-                            </div>
-
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{q.question}</h4>
-
-                            {q.options && (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                                {q.options.map((opt, i) => {
-                                  const isPicked = selectedOption === opt;
-                                  const isCorrect = opt === q.correctAnswer;
-                                  let btnStyle = 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200';
-                                  if (isRevealed) {
-                                    if (isCorrect) btnStyle = 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300 font-bold';
-                                    else if (isPicked) btnStyle = 'bg-rose-100 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-300';
-                                  } else if (isPicked) {
-                                    btnStyle = 'bg-indigo-600 text-white font-bold border-indigo-600';
-                                  }
-
-                                  return (
-                                    <button
-                                      key={i}
-                                      onClick={() => setAdaptiveUserAnswers(prev => ({ ...prev, [q.id]: opt }))}
-                                      className={`p-3 rounded-xl border text-left text-xs transition-all ${btnStyle}`}
-                                    >
-                                      <span className="font-bold mr-1.5">{String.fromCharCode(65 + i)}.</span>
-                                      {opt}
-                                    </button>
-                                  );
-                                })}
+                          return (
+                            <div
+                              key={q.id}
+                              className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-3"
+                            >
+                              <div className="flex items-center justify-between">
+                                <Badge className="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 text-[10px] font-bold">
+                                  Question {idx + 1} • {q.difficulty} Level
+                                </Badge>
+                                {q.scaffoldingHint && (
+                                  <span className="text-xs text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
+                                    <Lightbulb className="h-3.5 w-3.5" /> Hint: {q.scaffoldingHint}
+                                  </span>
+                                )}
                               </div>
-                            )}
 
-                            <div className="pt-2 flex items-center justify-between">
-                              <Button
-                                size="sm"
-                                onClick={() => setAdaptiveRevealed(prev => ({ ...prev, [q.id]: !isRevealed }))}
-                                className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
-                              >
-                                {isRevealed ? 'Hide Explanation' : 'Verify Answer'}
-                              </Button>
+                              <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">{q.question}</h4>
+
+                              {q.options && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                                  {q.options.map((opt, i) => {
+                                    const isPicked = selectedOption === opt;
+                                    const isCorrect = opt === q.correctAnswer;
+                                    let btnStyle = 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200';
+                                    if (isRevealed) {
+                                      if (isCorrect) btnStyle = 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300 font-bold';
+                                      else if (isPicked) btnStyle = 'bg-rose-100 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-300';
+                                    } else if (isPicked) {
+                                      btnStyle = 'bg-indigo-600 text-white font-bold border-indigo-600';
+                                    }
+
+                                    return (
+                                      <button
+                                        key={i}
+                                        onClick={() => setAdaptiveUserAnswers(prev => ({ ...prev, [q.id]: opt }))}
+                                        className={`p-3 rounded-xl border text-left text-xs transition-all ${btnStyle}`}
+                                      >
+                                        <span className="font-bold mr-1.5">{String.fromCharCode(65 + i)}.</span>
+                                        {opt}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              <div className="pt-2 flex items-center justify-between">
+                                <Button
+                                  size="sm"
+                                  onClick={() => setAdaptiveRevealed(prev => ({ ...prev, [q.id]: !isRevealed }))}
+                                  className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                                >
+                                  {isRevealed ? 'Hide Explanation' : 'Verify Answer'}
+                                </Button>
+                                {isRevealed && (
+                                  <span className="text-xs font-bold text-emerald-600">Correct: {q.correctAnswer}</span>
+                                )}
+                              </div>
+
                               {isRevealed && (
-                                <span className="text-xs font-bold text-emerald-600">Correct: {q.correctAnswer}</span>
+                                <div className="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
+                                  <strong>Rationale:</strong> {q.explanation}
+                                </div>
                               )}
                             </div>
-
-                            {isRevealed && (
-                              <div className="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
-                                <strong>Rationale:</strong> {q.explanation}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                          );
+                        })
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -1898,39 +1770,45 @@ export function ELearningChapterHub() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {(bundle.masteryMap || []).map((m) => {
-                        const badgeStyle =
-                          m.status === 'Mastered'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300'
-                            : m.status === 'Developing'
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300'
-                            : m.status === 'Weak'
-                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-300'
-                            : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border-slate-300';
+                      {(bundle.masteryMap || []).length === 0 ? (
+                        <div className="col-span-full rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
+                          No concept mastery assessments recorded yet for this chapter.
+                        </div>
+                      ) : (
+                        (bundle.masteryMap || []).map((m) => {
+                          const badgeStyle =
+                            m.status === 'Mastered'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300'
+                              : m.status === 'Developing'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300'
+                              : m.status === 'Weak'
+                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-300'
+                              : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border-slate-300';
 
-                        return (
-                          <div
-                            key={m.id}
-                            className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <h4 className="text-sm font-bold text-slate-900 dark:text-white">{m.conceptName}</h4>
-                                {m.punjabiName && (
-                                  <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold">{m.punjabiName}</span>
-                                )}
+                          return (
+                            <div
+                              key={m.id}
+                              className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">{m.conceptName}</h4>
+                                  {m.punjabiName && (
+                                    <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold">{m.punjabiName}</span>
+                                  )}
+                                </div>
+                                <Badge className={`${badgeStyle} text-[10px] font-bold`}>
+                                  {m.status} ({m.evidenceScore}%)
+                                </Badge>
                               </div>
-                              <Badge className={`${badgeStyle} text-[10px] font-bold`}>
-                                {m.status} ({m.evidenceScore}%)
-                              </Badge>
+                              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{m.explanation}</p>
+                              <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-200 dark:border-slate-700">
+                                <strong>Evidence:</strong> {m.evidenceSource}
+                              </div>
                             </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{m.explanation}</p>
-                            <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-200 dark:border-slate-700">
-                              <strong>Evidence:</strong> {m.evidenceSource}
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -1966,29 +1844,35 @@ export function ELearningChapterHub() {
                     </div>
 
                     <div className="space-y-3">
-                      {(bundle.revisionSchedule || []).map((rev) => (
-                        <div
-                          key={rev.id}
-                          className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
-                                {rev.urgency} Priority
-                              </Badge>
-                              <h4 className="text-sm font-bold text-slate-900 dark:text-white">{rev.conceptName}</h4>
-                            </div>
-                            <p className="text-xs text-slate-500">{rev.reason}</p>
-                            <p className="text-xs text-indigo-600 font-semibold">Resource: {rev.suggestedResource}</p>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs text-slate-500">Retest: {rev.recommendedRetestDate}</span>
-                            <Button size="sm" className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
-                              Start Review
-                            </Button>
-                          </div>
+                      {(bundle.revisionSchedule || []).length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
+                          No personalized revision tasks scheduled yet.
                         </div>
-                      ))}
+                      ) : (
+                        (bundle.revisionSchedule || []).map((rev) => (
+                          <div
+                            key={rev.id}
+                            className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
+                                  {rev.urgency} Priority
+                                </Badge>
+                                <h4 className="text-sm font-bold text-slate-900 dark:text-white">{rev.conceptName}</h4>
+                              </div>
+                              <p className="text-xs text-slate-500">{rev.reason}</p>
+                              <p className="text-xs text-indigo-600 font-semibold">Resource: {rev.suggestedResource}</p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs text-slate-500">Retest: {rev.recommendedRetestDate}</span>
+                              <Button size="sm" className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                                Start Review
+                              </Button>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </Card>
                 </div>
@@ -2011,7 +1895,7 @@ export function ELearningChapterHub() {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <Badge className="bg-emerald-600 text-white text-xs px-3 py-1 font-bold">
-                          Alignment Score: {bundle.alignmentReport?.overallScore || 96}%
+                          Alignment Score: {bundle.alignmentReport?.overallScore ? `${bundle.alignmentReport.overallScore}%` : 'Pending'}
                         </Badge>
                         <AcademicExportDropdown
                           classNameTitle={selectedClass}
@@ -2032,14 +1916,20 @@ export function ELearningChapterHub() {
                       <h4 className="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
                         Verified Curriculum Alignment
                       </h4>
-                      <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
-                        {(bundle.alignmentReport?.alignedOutcomes || []).map((ao, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="text-emerald-600 font-bold">✓</span>
-                            <span>{ao}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      {(bundle.alignmentReport?.alignedOutcomes || []).length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                          No curriculum alignment audit recorded yet for this chapter.
+                        </p>
+                      ) : (
+                        <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                          {(bundle.alignmentReport?.alignedOutcomes || []).map((ao, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <span className="text-emerald-600 font-bold">✓</span>
+                              <span>{ao}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   </Card>
                 </div>

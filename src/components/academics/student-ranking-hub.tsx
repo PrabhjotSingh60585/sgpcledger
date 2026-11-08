@@ -91,24 +91,33 @@ export function StudentRankingHub() {
     });
   }, [students, selectedClass]);
 
-  // Load cloud evaluations on mount / branch change
+  // Load cloud evaluations and awards on mount / branch change
   React.useEffect(() => {
     let isMounted = true;
-    const fetchEvaluations = async () => {
+    const fetchAcademicRecords = async () => {
       try {
         const branchParam = currentBranchId ? `&branchId=${currentBranchId}` : currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
-        const res = await fetch(`/api/academics/records?module=student_evaluations${branchParam}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && Array.isArray(data.records) && data.records.length > 0) {
-            setEvaluations(data.records);
+        const [evalRes, awardRes] = await Promise.all([
+          fetch(`/api/academics/records?module=student_evaluations${branchParam}`),
+          fetch(`/api/academics/records?module=sotm_awards${branchParam}`)
+        ]);
+        if (evalRes.ok) {
+          const evalData = await evalRes.json();
+          if (isMounted && Array.isArray(evalData.records)) {
+            setEvaluations(evalData.records);
+          }
+        }
+        if (awardRes.ok) {
+          const awardData = await awardRes.json();
+          if (isMounted && Array.isArray(awardData.records)) {
+            setAwards(awardData.records);
           }
         }
       } catch (e) {
-        console.warn('Could not load evaluations from cloud:', e);
+        console.warn('Could not load academic ranking records from cloud:', e);
       }
     };
-    fetchEvaluations();
+    fetchAcademicRecords();
     return () => { isMounted = false; };
   }, [currentBranchId, currentUserProfile?.branchId]);
 
@@ -618,55 +627,63 @@ export function StudentRankingHub() {
               </CardDescription>
             </CardHeader>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {evaluations.map((ev) => (
-                <div
-                  key={ev.id}
-                  onClick={() => setSelectedStudentForLevel(ev)}
-                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-purple-500/40 cursor-pointer transition-all space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-slate-900 text-sm">{ev.studentName}</h4>
-                      <p className="text-[11px] text-slate-400 font-mono">Roll: {ev.rollNumber}</p>
-                    </div>
-                    <Badge className="bg-purple-500/20 text-purple-700 border border-purple-500/30 text-[10px] font-bold">
-                      {ev.overallScore}% Overall
-                    </Badge>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs">
-                    <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                      Subject Mastery Tiers
-                    </p>
-                    {Object.entries(ev.subjectLevels).map(([subj, lvl]) => (
-                      <div key={subj} className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-600">{subj}</span>
-                        <Badge
-                          variant="outline"
-                          className={`text-[9px] font-bold ${
-                            lvl.includes('Enrichment')
-                              ? 'text-yellow-800 border-yellow-400/40 bg-yellow-500/10'
-                              : lvl.includes('Advanced')
-                              ? 'text-purple-700 border-purple-400/40 bg-purple-500/10'
-                              : lvl.includes('Developing')
-                              ? 'text-amber-700 border-amber-400/40 bg-amber-500/10'
-                              : 'text-blue-700 border-blue-400/40 bg-blue-500/10'
-                          }`}
-                        >
-                          {lvl}
-                        </Badge>
+            {evaluations.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-purple-200 dark:border-purple-900 bg-purple-50/40 dark:bg-purple-950/20 p-10 text-center space-y-2">
+                <Target className="mx-auto h-8 w-8 text-purple-400" />
+                <p className="font-bold text-sm text-slate-800 dark:text-slate-200">No student performance records found</p>
+                <p className="text-xs text-slate-500">Record evaluations to map performance-based adaptive levels for this class.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {evaluations.map((ev) => (
+                  <div
+                    key={ev.id}
+                    onClick={() => setSelectedStudentForLevel(ev)}
+                    className="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-purple-500/40 cursor-pointer transition-all space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-bold text-slate-900 text-sm">{ev.studentName}</h4>
+                        <p className="text-[11px] text-slate-400 font-mono">Roll: {ev.rollNumber}</p>
                       </div>
-                    ))}
-                  </div>
+                      <Badge className="bg-purple-500/20 text-purple-700 border border-purple-500/30 text-[10px] font-bold">
+                        {ev.overallScore}% Overall
+                      </Badge>
+                    </div>
 
-                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-purple-700">
-                    <span>View Recommended Interventions</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <div className="space-y-1.5 text-xs">
+                      <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                        Subject Mastery Tiers
+                      </p>
+                      {Object.entries(ev.subjectLevels).map(([subj, lvl]) => (
+                        <div key={subj} className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-600">{subj}</span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[9px] font-bold ${
+                              lvl.includes('Enrichment')
+                                ? 'text-yellow-800 border-yellow-400/40 bg-yellow-500/10'
+                                : lvl.includes('Advanced')
+                                ? 'text-purple-700 border-purple-400/40 bg-purple-500/10'
+                                : lvl.includes('Developing')
+                                ? 'text-amber-700 border-amber-400/40 bg-amber-500/10'
+                                : 'text-blue-700 border-blue-400/40 bg-blue-500/10'
+                            }`}
+                          >
+                            {lvl}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-purple-700">
+                      <span>View Recommended Interventions</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </Card>
         </TabsContent>
 

@@ -46,66 +46,7 @@ import { LiveClassroomSession } from '@/lib/types';
 import { firestore as db } from '@/firebase';
 import { collection, doc, setDoc, deleteDoc, onSnapshot, query, where } from 'firebase/firestore';
 
-const INITIAL_DEMO_SESSIONS: LiveClassroomSession[] = [
-  {
-    id: 'zoom-session-01',
-    branchId: 'baba_ajapal_singh',
-    classId: 'Class 10',
-    section: 'A',
-    subjectId: 'Mathematics',
-    teacherId: 'emp-01',
-    teacherName: 'S. Gurmukh Singh (PGT Math)',
-    topic: 'Quadratic Equations & Board Exam Problem Sets',
-    startTime: new Date(Date.now() + 1000 * 60 * 30).toISOString(), // in 30 mins
-    durationMinutes: 45,
-    zoomMeetingId: '9847291845',
-    password: 'SGPC' + Math.floor(1000 + Math.random() * 9000),
-    joinUrl: 'https://zoom.us/j/9847291845?pwd=SGPC' + Math.floor(1000 + Math.random() * 9000),
-    startUrl: 'https://zoom.us/s/9847291845',
-    status: 'scheduled',
-    attendeesCount: 38,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'zoom-session-02',
-    branchId: 'baba_ajapal_singh',
-    classId: 'Class 9',
-    section: 'B',
-    subjectId: 'Divinity & Sikh History (Gurmat)',
-    teacherId: 'emp-02',
-    teacherName: 'Giani Tarlochan Singh',
-    topic: 'Bhai Gurdas Ji Vaaran & Gurmukhi Calligraphy Santhiya',
-    startTime: new Date().toISOString(), // live now
-    durationMinutes: 60,
-    zoomMeetingId: '8726194021',
-    password: 'KHALSA' + Math.floor(100 + Math.random() * 900),
-    joinUrl: 'https://zoom.us/j/8726194021?pwd=KHALSA108',
-    startUrl: 'https://zoom.us/s/8726194021',
-    status: 'live',
-    attendeesCount: 44,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'zoom-session-03',
-    branchId: 'baba_ajapal_singh',
-    classId: 'Class 12',
-    section: 'Medical',
-    subjectId: 'Science (Physics)',
-    teacherId: 'emp-03',
-    teacherName: 'Dr. Jasleen Kaur',
-    topic: 'Electromagnetic Induction & Faraday’s Laws Revision',
-    startTime: new Date(Date.now() - 1000 * 60 * 120).toISOString(), // 2 hours ago
-    durationMinutes: 50,
-    zoomMeetingId: '7619283019',
-    password: 'PHYSICS',
-    joinUrl: 'https://zoom.us/j/7619283019?pwd=PHYSICS',
-    startUrl: 'https://zoom.us/s/7619283019',
-    status: 'completed',
-    recordingUrl: 'https://zoom.us/rec/play/sgpc-demo-rec-2026',
-    attendeesCount: 41,
-    createdAt: new Date().toISOString()
-  }
-];
+const INITIAL_DEMO_SESSIONS: LiveClassroomSession[] = [];
 
 export function LiveZoomClassroomHub() {
   const { isPunjabi } = useLanguage();
@@ -174,6 +115,8 @@ export function LiveZoomClassroomHub() {
             loaded.push({ id: docSnap.id, ...docSnap.data() } as LiveClassroomSession);
           });
           setSessions(loaded);
+        } else {
+          setSessions([]);
         }
       }, (err) => {
         console.warn('Firestore live sessions subscription, keeping local state:', err);

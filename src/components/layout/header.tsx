@@ -274,23 +274,6 @@ export function Header() {
                     {isFullscreen ? <Minimize className="h-4 w-4 text-primary" /> : <Maximize2 className="h-4 w-4" />}
                 </Button>
 
-                {/* 6b. SLIDE FULL SCREEN (immersive) — hides the sidebar + header so the
-                    current slide expands edge-to-edge on every module at once */}
-                <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={toggleImmersive}
-                    className={cn(
-                        "hidden lg:inline-flex h-10 w-10 rounded-2xl border transition-all",
-                        isImmersive
-                            ? "border-primary bg-primary text-white hover:bg-primary/90 shadow-lg"
-                            : "border-primary/20 bg-card hover:bg-primary/10 text-slate-700 dark:text-slate-200"
-                    )}
-                    title={isImmersive ? 'Exit Slide Full Screen (Esc / Alt+F)' : 'Slide Full Screen — expand this module edge-to-edge (Alt+F)'}
-                >
-                    {isImmersive ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
-                </Button>
-
                 {/* 6c. HELP DESK & USER MANUAL QUICK LAUNCH */}
                 <Button
                     variant="outline"
@@ -540,20 +523,6 @@ export function Header() {
                                 </DropdownMenuSubContent>
                             </DropdownMenuPortal>
                         </DropdownMenuSub>
-
-                        {/* Immersive slide full screen */}
-                        <DropdownMenuItem
-                            onSelect={(e) => {
-                                e.preventDefault();
-                                toggleImmersive();
-                            }}
-                            className="cursor-pointer rounded-xl h-10 px-3 focus:bg-primary focus:text-white"
-                        >
-                            {isImmersive ? <Shrink className="mr-3 h-4 w-4 text-primary" /> : <Expand className="mr-3 h-4 w-4 text-primary" />}
-                            <span className="font-black uppercase text-[10px] tracking-wider">
-                                {isImmersive ? 'Exit Slide Full Screen' : 'Slide Full Screen (Alt+F)'}
-                            </span>
-                        </DropdownMenuItem>
 
                         {/* Institutional Engine Badge */}
                         <div className="p-2.5 bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-slate-800 text-white my-1 shadow-inner">

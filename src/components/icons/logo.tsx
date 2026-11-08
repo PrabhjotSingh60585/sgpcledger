@@ -42,11 +42,11 @@ export function Logo({
           ? 'inline-flex flex-col items-center text-center gap-2.5 p-3 rounded-3xl'
           : 'inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl',
         variant === 'pill' && [
-          'bg-gradient-to-r from-amber-500/20 via-white/15 to-amber-500/10 hover:from-amber-500/25 hover:via-white/20 hover:to-amber-500/15',
-          'border border-amber-300/40 hover:border-amber-400/80 shadow-[0_4px_16px_rgba(245,158,11,0.15)] backdrop-blur-xl',
+          'bg-amber-50/90 dark:bg-amber-950/30 hover:bg-amber-100/90 dark:hover:bg-amber-950/50',
+          'border border-amber-300/60 dark:border-amber-500/30 shadow-sm backdrop-blur-xl',
         ],
         variant === 'badge' && [
-          'bg-white/80 dark:bg-white/10 border border-slate-200 dark:border-white/20 hover:border-amber-500/40 backdrop-blur-xl shadow-sm',
+          'bg-white/90 dark:bg-white/10 border border-slate-200 dark:border-white/20 hover:border-amber-500/40 backdrop-blur-xl shadow-sm',
         ],
         variant === 'clean' && 'bg-transparent border-none shadow-none',
         className
@@ -55,23 +55,21 @@ export function Logo({
       {/* Animated Light Shimmer / Sheen */}
       <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
 
-      {/* SGPC 3D Emblem with luminous backdrop glow & smooth breathing float animation */}
+      {/* SGPC 3D Emblem with crisp framing */}
       <div className="relative shrink-0 flex items-center justify-center">
-        {/* Soft radial aura */}
-        <div className="absolute -inset-1 rounded-full bg-amber-400/30 blur-md group-hover:bg-amber-400/50 transition-all duration-500 animate-pulse" />
-        <div className="relative p-1 rounded-xl bg-gradient-to-b from-white/90 to-amber-100/80 shadow-md ring-1 ring-amber-400/50 group-hover:scale-105 transition-transform duration-300">
+        <div className="relative p-1 rounded-xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-amber-400/40 group-hover:scale-105 transition-transform duration-300">
           <Image
             src="/sgpc-3d-logo.png"
             alt="SGPC Ledger Emblem"
             width={imageSize}
             height={imageSize}
-            className="object-contain rounded-lg drop-shadow-[0_2px_6px_rgba(180,83,9,0.4)]"
+            className="object-contain rounded-lg"
             priority
           />
         </div>
       </div>
 
-      {/* Text block */}
+      {/* Text block - Razor sharp, high contrast, crisp typography */}
       <div
         className={cn(
           'flex flex-col leading-tight z-10',
@@ -80,7 +78,7 @@ export function Logo({
       >
         <span
           className={cn(
-            'font-black uppercase whitespace-nowrap text-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] tracking-wider',
+            'font-black uppercase whitespace-nowrap tracking-wider text-amber-900 dark:text-amber-300',
             titleClass
           )}
           style={{
@@ -94,13 +92,13 @@ export function Logo({
           <div className="flex items-center gap-1.5 mt-0.5">
             <span
               className={cn(
-                'font-black uppercase tracking-[0.22em] text-amber-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] font-mono whitespace-nowrap',
+                'font-black uppercase tracking-[0.22em] text-amber-700 dark:text-amber-400 font-mono whitespace-nowrap',
                 subtitleClass
               )}
             >
               {subtitleText}
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping shadow-[0_0_8px_#fbbf24]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-sm" />
           </div>
         )}
       </div>

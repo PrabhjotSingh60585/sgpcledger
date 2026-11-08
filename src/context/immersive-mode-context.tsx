@@ -57,57 +57,23 @@ function hasOpenOverlay(): boolean {
 }
 
 export function ImmersiveModeProvider({ children }: { children: ReactNode }) {
-  const [isImmersive, setIsImmersive] = useState(false);
+  // Slide toggle is permanently blocked to prevent app freezing and navigation loss
+  const [isImmersive] = useState(false);
 
-  const setImmersive = useCallback((value: boolean) => {
-    setIsImmersive(value);
-    applyImmersiveMarker(value);
+  const setImmersive = useCallback((_value: boolean) => {
+    applyImmersiveMarker(false);
   }, []);
 
   const toggleImmersive = useCallback(() => {
-    setIsImmersive(prev => {
-      const next = !prev;
-      applyImmersiveMarker(next);
-      return next;
-    });
+    applyImmersiveMarker(false);
   }, []);
 
-  const enterImmersive = useCallback(() => setImmersive(true), [setImmersive]);
+  const enterImmersive = useCallback(() => setImmersive(false), [setImmersive]);
   const exitImmersive = useCallback(() => setImmersive(false), [setImmersive]);
 
-  // Global keyboard contract: Esc exits, Alt+F toggles. F11 stays native/Electron.
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const isTyping = !!target && (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT' ||
-        target.isContentEditable
-      );
-
-      if (event.key === 'Escape') {
-        if (!isImmersive || isTyping || hasOpenOverlay()) return;
-        setImmersive(false);
-        return;
-      }
-
-      if (
-        event.altKey &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 'f'
-      ) {
-        if (isTyping) return;
-        event.preventDefault();
-        toggleImmersive();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isImmersive, setImmersive, toggleImmersive]);
+    applyImmersiveMarker(false);
+  }, []);
 
   // Desktop engine / native menu bridge
   useEffect(() => {

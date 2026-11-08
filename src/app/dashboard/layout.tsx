@@ -272,11 +272,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   // CURRENT slide expands edge-to-edge. Because this layout wraps every
   // /dashboard/** slide, one toggle covers all modules - no per-page wiring.
   const immersiveMode = useImmersiveMode();
-  // Students and parents use the dashboard as a continuous mobile-friendly page;
-  // immersive slide mode is reserved for staff workspaces.
+  // Students and parents use the dashboard as a continuous mobile-friendly page.
+  // Slide toggle is blocked to prevent app freeze / navigation loss.
   const isStudentRoute = pathname?.startsWith('/dashboard/student');
   const isStudentPortal = isStudentRoute || normalizePortalRole(currentUserProfile?.role) === 'student' || String(currentUserRole || '').toLowerCase() === 'student' || Boolean((currentUserProfile as any)?.studentId);
-  const isImmersive = !isStudentPortal && immersiveMode.isImmersive;
+  const isImmersive = false;
   const exitImmersive = immersiveMode.exitImmersive;
 
 
