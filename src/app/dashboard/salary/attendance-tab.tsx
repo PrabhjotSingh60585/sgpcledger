@@ -1317,8 +1317,10 @@ function BiometricUploadCard({
   };
 
   const currentMonthHolidayItems = React.useMemo(() => {
-    const monthStr = month.toString().padStart(2, '0');
-    const prefix = `${year}-${monthStr}`;
+    const activeYear = calendarMonth.getFullYear();
+    const activeMonth = calendarMonth.getMonth() + 1;
+    const monthStr = activeMonth.toString().padStart(2, '0');
+    const prefix = `${activeYear}-${monthStr}`;
     const allDates = holidays?.holidays || [];
     const allItems = holidays?.holidayItems || [];
     const list: HolidayItem[] = [];
@@ -1339,7 +1341,7 @@ function BiometricUploadCard({
       }
     }
     return list.sort((a, b) => a.date.localeCompare(b.date));
-  }, [holidays, month, year]);
+  }, [holidays, calendarMonth]);
 
   const handleDirectSync = async () => {
     if (!firestore || !branchRootId) {
@@ -1807,7 +1809,7 @@ function BiometricUploadCard({
                   <div className="text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
                     Institutional Holiday Calendar & Sync
                     <Badge variant="outline" className="bg-purple-100 text-purple-900 border-purple-300 font-bold text-[10px]">
-                      {currentMonthHolidayItems.length} Holiday(s) in {format(new Date(year, month - 1, 1), 'MMMM yyyy')}
+                      {currentMonthHolidayItems.length} Holiday(s) in {format(calendarMonth, 'MMMM yyyy')}
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500">
@@ -1826,7 +1828,7 @@ function BiometricUploadCard({
                   className="h-8 text-xs font-bold border-blue-200 text-blue-900 hover:bg-blue-50 bg-white"
                 >
                   <Landmark className="h-3.5 w-3.5 mr-1.5 text-blue-600" />
-                  Punjab Govt ({year})
+                  Punjab Govt ({calendarMonth.getFullYear()})
                 </Button>
                 <Button
                   type="button"
@@ -1836,7 +1838,7 @@ function BiometricUploadCard({
                   className="h-8 text-xs font-bold border-amber-200 text-amber-900 hover:bg-amber-50 bg-white"
                 >
                   <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                  SGPC Gurpurabs ({year})
+                  SGPC Gurpurabs ({calendarMonth.getFullYear()})
                 </Button>
                 <Button
                   type="button"
@@ -1865,14 +1867,71 @@ function BiometricUploadCard({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Interactive Month Calendar */}
               <div className="lg:col-span-5 bg-white p-4 rounded-2xl border shadow-sm flex flex-col items-center justify-center">
-                <div className="w-full flex items-center justify-between pb-2 mb-2 border-b text-xs font-bold text-slate-700">
-                  <span className="flex items-center gap-1.5">
-                    <CalendarIcon className="h-3.5 w-3.5 text-primary" />
-                    Click date to toggle holiday
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {format(new Date(year, month - 1, 1), 'MMMM yyyy')}
-                  </span>
+                <div className="w-full flex flex-wrap items-center justify-between pb-2 mb-2 border-b text-xs font-bold text-slate-700 gap-2">
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7 rounded-lg"
+                      onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                      title="Previous Month"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5 rotate-90" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7 rounded-lg"
+                      onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                      title="Next Month"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
+                    </Button>
+                    <Select
+                      value={String(calendarMonth.getMonth())}
+                      onValueChange={(val) => setCalendarMonth(new Date(calendarMonth.getFullYear(), Number(val), 1))}
+                    >
+                      <SelectTrigger className="h-7 text-xs font-bold w-[120px] bg-slate-50">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          'January', 'February', 'March', 'April', 'May', 'June',
+                          'July', 'August', 'September', 'October', 'November', 'December'
+                        ].map((mName, idx) => (
+                          <SelectItem key={idx} value={String(idx)} className="text-xs font-bold">
+                            {mName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={String(calendarMonth.getFullYear())}
+                      onValueChange={(val) => setCalendarMonth(new Date(Number(val), calendarMonth.getMonth(), 1))}
+                    >
+                      <SelectTrigger className="h-7 text-xs font-bold w-[80px] bg-slate-50">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[2024, 2025, 2026, 2027, 2028].map(yr => (
+                          <SelectItem key={yr} value={String(yr)} className="text-xs font-bold font-mono">
+                            {yr}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-[11px] font-bold text-primary px-2"
+                    onClick={() => setCalendarMonth(new Date())}
+                  >
+                    Today
+                  </Button>
                 </div>
                 <DayPickerCalendar
                   mode="multiple"
@@ -1889,7 +1948,7 @@ function BiometricUploadCard({
                 <div className="flex items-center justify-between border-b pb-3 mb-3">
                   <div className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Holidays in {format(new Date(year, month - 1, 1), 'MMMM yyyy')} ({currentMonthHolidayItems.length})
+                    Holidays in {format(calendarMonth, 'MMMM yyyy')} ({currentMonthHolidayItems.length})
                   </div>
                   <Button
                     type="button"
@@ -1927,7 +1986,7 @@ function BiometricUploadCard({
                   {currentMonthHolidayItems.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-44 text-center text-muted-foreground p-4">
                       <CalendarIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
-                      <p className="text-xs font-bold">No holidays registered in {format(new Date(year, month - 1, 1), 'MMMM yyyy')}</p>
+                      <p className="text-xs font-bold">No holidays registered in {format(calendarMonth, 'MMMM yyyy')}</p>
                       <p className="text-[11px] mt-1 text-slate-500">
                         Click the buttons above to load official Punjab Govt or SGPC holidays, or click a date on the calendar.
                       </p>

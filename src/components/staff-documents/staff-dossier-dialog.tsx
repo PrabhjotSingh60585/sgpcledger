@@ -866,7 +866,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
           </DialogHeader>
 
           {/* Contextual Academic Management Bridge for Teaching Staff */}
-          {(currentEmp.employeeCategory === 'Teaching' || currentEmp.isTeacher || /teacher|lecturer|professor|instructor|educator/i.test(currentEmp.designation || '')) && (
+          {(currentEmp.facultyType === 'Teaching' || currentEmp.employeeCategory === 'Teaching' || currentEmp.category === 'Teaching' || currentEmp.isTeacher || /teacher|lecturer|professor|instructor|educator|faculty/i.test(currentEmp.designation || '')) && (
             <div className="mx-6 md:mx-8 mt-3 mb-1 p-3 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-white to-blue-50/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-2xs">
               <div className="flex items-center gap-2.5">
                 <div className="h-8 w-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">

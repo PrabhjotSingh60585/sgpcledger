@@ -191,6 +191,21 @@ export const DEFAULT_ACCOUNTS: AccountHead[] = [
     isActive: true,
     createdAt: '2026-04-01',
   },
+  {
+    id: 'acc-2050',
+    code: '2050',
+    name: 'Salary Payable / Held Salary Liability',
+    punjabiName: 'ਬਕਾਇਆ ਤਨਖਾਹ / ਰੋਕੀ ਗਈ ਤਨਖਾਹ ਦੇਣਦਾਰੀ',
+    category: 'Liability',
+    subCategory: 'Current Liabilities',
+    accountGroup: 'Salary Payable',
+    openingBalance: 0,
+    balanceType: 'Cr',
+    currentBalance: 0,
+    description: 'Outstanding salary payable and undisbursed staff salaries held due to bank fund limits or verification',
+    isActive: true,
+    createdAt: '2026-04-01',
+  },
 
   // --- INCOME / REVENUE ---
   {

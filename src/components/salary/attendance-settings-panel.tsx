@@ -259,14 +259,14 @@ export function AttendanceSettingsPanel() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 w-full max-w-7xl">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-xl font-black text-slate-900 tracking-tight">Attendance Settings</h2>
+          <h2 className="text-xl font-black text-slate-900 tracking-tight">Attendance Settings &amp; Time Limits</h2>
           <p className="text-sm text-muted-foreground font-medium">
-            Configure how biometric punches are converted to attendance records and salary.
+            Configure how biometric punches are converted to attendance records, half-day cutoffs, and payroll.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -299,158 +299,54 @@ export function AttendanceSettingsPanel() {
         </div>
       </div>
 
-      {/* ── Section 1: Basic Attendance Rules ──────────────────────────────── */}
-      <Card className="rounded-2xl border shadow-sm">
-        <CardHeader className="pb-2 pt-5 px-6">
-          <SectionHeader
-            icon={CalendarDays}
-            title="Basic Attendance Rules"
-            description="Define how daily presence is calculated from punch data."
-            accent="blue"
-          />
-        </CardHeader>
-        <CardContent className="px-6 pb-5">
-
-          <SettingRow
-            label="Sundays Off"
-            hint="Count all Sundays as weekly-off (no deduction) in the salary calculation."
-          >
-            <Switch
-              id="att-sundays-off"
-              checked={policy.considerSundaysAsOff}
-              onCheckedChange={v => update('considerSundaysAsOff', v)}
+      {/* ── 2-Column Rules & Cutoffs Layout (Fills Widescreen Cleanly) ───────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full items-start">
+        {/* ── Section 1: Basic Attendance Rules ──────────────────────────────── */}
+        <Card className="rounded-2xl border shadow-sm flex flex-col justify-between">
+          <CardHeader className="pb-2 pt-5 px-6">
+            <SectionHeader
+              icon={CalendarDays}
+              title="Basic Attendance Rules"
+              description="Define how daily presence is calculated from punch data."
+              accent="blue"
             />
-          </SettingRow>
-
-          <SettingRow
-            label="Public Holidays Off"
-            hint="Mark gazetted Punjab / SGPC holidays as paid days (no deduction)."
-          >
-            <Switch
-              id="att-holidays-off"
-              checked={policy.includeHolidays}
-              onCheckedChange={v => update('includeHolidays', v)}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label="Half-Day Threshold"
-            hint="Minimum hours of work that count as a half-day. Staff below this threshold will be marked Absent."
-          >
-            <div className="flex items-center gap-2">
-              <Input
-                id="att-halfday-hours"
-                type="number"
-                min={1}
-                max={12}
-                value={policy.halfDayThresholdHours}
-                onChange={e => update('halfDayThresholdHours', Number(e.target.value))}
-                className="w-20 h-9 text-center font-bold rounded-xl border"
-              />
-              <span className="text-xs text-muted-foreground font-bold">hrs</span>
-            </div>
-          </SettingRow>
-
-          <SettingRow
-            label="Single Punch Policy"
-            hint="What to record when only one punch (in or out) is captured for the day."
-          >
-            <Select
-              value={policy.singlePunchPolicy}
-              onValueChange={v => update('singlePunchPolicy', v as AttendancePolicy['singlePunchPolicy'])}
-            >
-              <SelectTrigger className="w-36 h-9 rounded-xl font-bold text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="half_day" className="font-bold text-xs">Mark as Half Day</SelectItem>
-                <SelectItem value="present" className="font-bold text-xs">Mark as Present</SelectItem>
-                <SelectItem value="absent" className="font-bold text-xs">Mark as Absent</SelectItem>
-              </SelectContent>
-            </Select>
-          </SettingRow>
-
-        </CardContent>
-      </Card>
-
-      {/* ── Section 2: Time-Limit Enforcement ──────────────────────────────── */}
-      <Card className={cn(
-        'rounded-2xl border shadow-sm transition-all duration-300',
-        policy.enforceTimeLimits ? 'border-amber-300 bg-amber-50/30' : ''
-      )}>
-        <CardHeader className="pb-2 pt-5 px-6">
-          <SectionHeader
-            icon={Timer}
-            title="Time-Limit Enforcement"
-            description="Enforce strict clock-in / clock-out cutoffs. Leave OFF to use only hours-based rules."
-            accent="amber"
-          />
-          <div className="flex items-center gap-3 mt-1">
-            <Switch
-              id="att-enforce-time"
-              checked={policy.enforceTimeLimits}
-              onCheckedChange={v => update('enforceTimeLimits', v)}
-            />
-            <Label htmlFor="att-enforce-time" className="font-black text-sm cursor-pointer">
-              {policy.enforceTimeLimits ? (
-                <span className="text-amber-700 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Enforcement ON</span>
-              ) : (
-                <span className="text-muted-foreground">Enforcement OFF</span>
-              )}
-            </Label>
-          </div>
-        </CardHeader>
-
-        {policy.enforceTimeLimits && (
-          <CardContent className="px-6 pb-5">
+          </CardHeader>
+          <CardContent className="px-6 pb-5 space-y-4">
 
             <SettingRow
-              label="Morning Cutoff (Max In-Time)"
-              hint="Staff arriving after this time will be flagged as late. Used with half-day logic."
+              label="Sundays Off"
+              hint="Count all Sundays as weekly-off (no deduction) in the salary calculation."
             >
-              <Input
-                type="time"
-                value={policy.maxInTime}
-                onChange={e => update('maxInTime', e.target.value)}
-                className="w-32 h-9 font-bold rounded-xl border text-center"
+              <Switch
+                id="att-sundays-off"
+                checked={policy.considerSundaysAsOff}
+                onCheckedChange={v => update('considerSundaysAsOff', v)}
               />
             </SettingRow>
 
             <SettingRow
-              label="Half-Day Arrival Cutoff"
-              hint="Staff arriving after this time are automatically marked half-day, regardless of hours worked."
+              label="Public Holidays Off"
+              hint="Mark gazetted Punjab / SGPC holidays as paid days (no deduction)."
             >
-              <Input
-                type="time"
-                value={policy.halfDayInTimeCutoff}
-                onChange={e => update('halfDayInTimeCutoff', e.target.value)}
-                className="w-32 h-9 font-bold rounded-xl border text-center"
+              <Switch
+                id="att-holidays-off"
+                checked={policy.includeHolidays}
+                onCheckedChange={v => update('includeHolidays', v)}
               />
             </SettingRow>
 
             <SettingRow
-              label="Minimum Out-Time"
-              hint="Staff leaving before this time cannot receive full-day credit."
-            >
-              <Input
-                type="time"
-                value={policy.minOutTime}
-                onChange={e => update('minOutTime', e.target.value)}
-                className="w-32 h-9 font-bold rounded-xl border text-center"
-              />
-            </SettingRow>
-
-            <SettingRow
-              label="Minimum Hours for Full Day"
-              hint="Total working hours required for a full-day presence (after applying in/out times)."
+              label="Half-Day Threshold"
+              hint="Minimum hours of work that count as a half-day. Staff below this threshold will be marked Absent."
             >
               <div className="flex items-center gap-2">
                 <Input
+                  id="att-halfday-hours"
                   type="number"
                   min={1}
                   max={12}
-                  value={policy.minFullDayHours}
-                  onChange={e => update('minFullDayHours', Number(e.target.value))}
+                  value={policy.halfDayThresholdHours}
+                  onChange={e => update('halfDayThresholdHours', Number(e.target.value))}
                   className="w-20 h-9 text-center font-bold rounded-xl border"
                 />
                 <span className="text-xs text-muted-foreground font-bold">hrs</span>
@@ -458,49 +354,164 @@ export function AttendanceSettingsPanel() {
             </SettingRow>
 
             <SettingRow
-              label="Minimum Hours for Half Day"
-              hint="Total working hours that qualify as a half-day instead of absent."
+              label="Single Punch Policy"
+              hint="What to record when only one punch (in or out) is captured for the day."
             >
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={1}
-                  max={12}
-                  value={policy.minHalfDayHours}
-                  onChange={e => update('minHalfDayHours', Number(e.target.value))}
-                  className="w-20 h-9 text-center font-bold rounded-xl border"
-                />
-                <span className="text-xs text-muted-foreground font-bold">hrs</span>
-              </div>
+              <Select
+                value={policy.singlePunchPolicy}
+                onValueChange={v => update('singlePunchPolicy', v as AttendancePolicy['singlePunchPolicy'])}
+              >
+                <SelectTrigger className="w-36 h-9 rounded-xl font-bold text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="half_day" className="font-bold text-xs">Mark as Half Day</SelectItem>
+                  <SelectItem value="present" className="font-bold text-xs">Mark as Present</SelectItem>
+                  <SelectItem value="absent" className="font-bold text-xs">Mark as Absent</SelectItem>
+                </SelectContent>
+              </Select>
             </SettingRow>
 
-            {/* Visual summary */}
-            <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-              <p className="text-[10px] font-black uppercase tracking-widest text-amber-700">Active Policy Summary</p>
-              <div className="grid grid-cols-2 gap-2 text-xs font-bold text-amber-900">
-                <span>Late after</span>            <span>{policy.maxInTime}</span>
-                <span>Half-day if after</span>     <span>{policy.halfDayInTimeCutoff}</span>
-                <span>Must leave after</span>      <span>{policy.minOutTime}</span>
-                <span>Full day min</span>           <span>{policy.minFullDayHours} hrs</span>
-                <span>Half day min</span>           <span>{policy.minHalfDayHours} hrs</span>
-              </div>
-            </div>
-          </CardContent>
-        )}
-
-        {!policy.enforceTimeLimits && (
-          <CardContent className="px-6 pb-5">
-            <div className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
-              <Info className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
-              <p className="text-xs text-muted-foreground font-medium">
-                Time-limit enforcement is <strong>OFF</strong>. Attendance is determined purely
-                by the half-day threshold ({policy.halfDayThresholdHours}h) and single-punch policy above.
-                Enable this toggle to add strict clock-in/out cutoffs.
+            <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80 text-blue-900 text-xs">
+              <p className="font-black text-[11px] uppercase tracking-wider mb-1 text-blue-800">Rule Logic Preview</p>
+              <p className="text-[11px] leading-relaxed">
+                Staff with single punch get marked as <strong>{policy.singlePunchPolicy.replace('_', ' ')}</strong>.
+                Work hours below <strong>{policy.halfDayThresholdHours}h</strong> count as Absent.
               </p>
             </div>
+
           </CardContent>
-        )}
-      </Card>
+        </Card>
+
+        {/* ── Section 2: Time-Limit Enforcement ──────────────────────────────── */}
+        <Card className={cn(
+          'rounded-2xl border shadow-sm transition-all duration-300 flex flex-col',
+          policy.enforceTimeLimits ? 'border-amber-300 bg-amber-50/30' : ''
+        )}>
+          <CardHeader className="pb-2 pt-5 px-6">
+            <SectionHeader
+              icon={Timer}
+              title="Time-Limit Enforcement"
+              description="Enforce strict clock-in / clock-out cutoffs. Leave OFF to use only hours-based rules."
+              accent="amber"
+            />
+            <div className="flex items-center gap-3 mt-1">
+              <Switch
+                id="att-enforce-time"
+                checked={policy.enforceTimeLimits}
+                onCheckedChange={v => update('enforceTimeLimits', v)}
+              />
+              <Label htmlFor="att-enforce-time" className="font-black text-sm cursor-pointer">
+                {policy.enforceTimeLimits ? (
+                  <span className="text-amber-700 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Enforcement ON</span>
+                ) : (
+                  <span className="text-muted-foreground">Enforcement OFF</span>
+                )}
+              </Label>
+            </div>
+          </CardHeader>
+
+          {policy.enforceTimeLimits && (
+            <CardContent className="px-6 pb-5 space-y-3">
+
+              <SettingRow
+                label="Morning Cutoff (Max In-Time)"
+                hint="Staff arriving after this time will be flagged as late. Used with half-day logic."
+              >
+                <Input
+                  type="time"
+                  value={policy.maxInTime}
+                  onChange={e => update('maxInTime', e.target.value)}
+                  className="w-32 h-9 font-bold rounded-xl border text-center"
+                />
+              </SettingRow>
+
+              <SettingRow
+                label="Half-Day Arrival Cutoff"
+                hint="Staff arriving after this time are automatically marked half-day, regardless of hours worked."
+              >
+                <Input
+                  type="time"
+                  value={policy.halfDayInTimeCutoff}
+                  onChange={e => update('halfDayInTimeCutoff', e.target.value)}
+                  className="w-32 h-9 font-bold rounded-xl border text-center"
+                />
+              </SettingRow>
+
+              <SettingRow
+                label="Minimum Out-Time"
+                hint="Staff leaving before this time cannot receive full-day credit."
+              >
+                <Input
+                  type="time"
+                  value={policy.minOutTime}
+                  onChange={e => update('minOutTime', e.target.value)}
+                  className="w-32 h-9 font-bold rounded-xl border text-center"
+                />
+              </SettingRow>
+
+              <SettingRow
+                label="Minimum Hours for Full Day"
+                hint="Total working hours required for a full-day presence (after applying in/out times)."
+              >
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={policy.minFullDayHours}
+                    onChange={e => update('minFullDayHours', Number(e.target.value))}
+                    className="w-20 h-9 text-center font-bold rounded-xl border"
+                  />
+                  <span className="text-xs text-muted-foreground font-bold">hrs</span>
+                </div>
+              </SettingRow>
+
+              <SettingRow
+                label="Minimum Hours for Half Day"
+                hint="Total working hours that qualify as a half-day instead of absent."
+              >
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={policy.minHalfDayHours}
+                    onChange={e => update('minHalfDayHours', Number(e.target.value))}
+                    className="w-20 h-9 text-center font-bold rounded-xl border"
+                  />
+                  <span className="text-xs text-muted-foreground font-bold">hrs</span>
+                </div>
+              </SettingRow>
+
+              {/* Visual summary */}
+              <div className="mt-3 p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-700">Active Policy Summary</p>
+                <div className="grid grid-cols-2 gap-2 text-xs font-bold text-amber-900">
+                  <span>Late after</span>            <span>{policy.maxInTime}</span>
+                  <span>Half-day if after</span>     <span>{policy.halfDayInTimeCutoff}</span>
+                  <span>Must leave after</span>      <span>{policy.minOutTime}</span>
+                  <span>Full day min</span>           <span>{policy.minFullDayHours} hrs</span>
+                  <span>Half day min</span>           <span>{policy.minHalfDayHours} hrs</span>
+                </div>
+              </div>
+            </CardContent>
+          )}
+
+          {!policy.enforceTimeLimits && (
+            <CardContent className="px-6 pb-5">
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <Info className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
+                <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                  Time-limit enforcement is <strong>OFF</strong>. Attendance is determined purely
+                  by the half-day threshold ({policy.halfDayThresholdHours}h) and single-punch policy.
+                  Enable the switch above to activate strict institutional morning/evening cutoffs.
+                </p>
+              </div>
+            </CardContent>
+          )}
+        </Card>
+      </div>
 
       {/* ── Quick Reference ─────────────────────────────────────────────────── */}
       <Card className="rounded-2xl border border-dashed shadow-none bg-slate-50">

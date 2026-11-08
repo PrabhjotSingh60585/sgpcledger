@@ -188,19 +188,31 @@ export function StaffManagementHub() {
     });
   }, [employees, selectedBranchId]);
 
+  // Comprehensive Teaching / Faculty evaluator
+  const isTeachingStaff = React.useCallback((e: any): boolean => {
+    if (!e) return false;
+    const rawType = String(e.facultyType || e.employeeCategory || e.category || e.staffCategory || '').trim().toLowerCase();
+    if (rawType === 'teaching') return true;
+    if (rawType === 'non-teaching' || rawType === 'administrative' || rawType === 'support' || rawType === 'driver') return false;
+    if (e.isTeacher === true) return true;
+    if (e.isTeacher === false) return false;
+    if (e.isDriver === true) return false;
+    if (Array.isArray(e.subjects) && e.subjects.length > 0) return true;
+    if (e.primarySubject && String(e.primarySubject).trim()) return true;
+    const des = String(e.designation || e.schoolDesignation || '').trim();
+    if (/teacher|lecturer|professor|instructor|headmaster|principal|educator|faculty/i.test(des)) return true;
+    return false;
+  }, []);
+
   // Derived Metrics
   const totalStaffCount = branchEmployees.length;
   const teachingStaff = React.useMemo(() => {
-    return branchEmployees.filter(e => 
-      e.employeeCategory === 'Teaching' || 
-      e.isTeacher || 
-      (e.designation && /teacher|lecturer|professor|instructor|headmaster|principal|educator/i.test(e.designation))
-    );
-  }, [branchEmployees]);
+    return branchEmployees.filter(isTeachingStaff);
+  }, [branchEmployees, isTeachingStaff]);
 
   const nonTeachingStaff = React.useMemo(() => {
-    return branchEmployees.filter(e => !teachingStaff.some(t => t.id === e.id));
-  }, [branchEmployees, teachingStaff]);
+    return branchEmployees.filter(e => !isTeachingStaff(e));
+  }, [branchEmployees, isTeachingStaff]);
 
   const activeEmployees = React.useMemo(() => {
     return branchEmployees.filter(e => !e.status || String(e.status).toLowerCase() === 'active');
