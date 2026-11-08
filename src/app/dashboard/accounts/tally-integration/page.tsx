@@ -19,6 +19,7 @@ import {
   DialogFooter 
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { 
   UploadCloud, 
   FileSpreadsheet, 
@@ -46,6 +47,8 @@ import {
   HelpCircle, 
   Info, 
   Lock, 
+  Unlock,
+  KeyRound,
   Database,
   Search,
   Filter,
@@ -119,7 +122,7 @@ export default function TallyIntegrationPage() {
 
   // Selected configurations
   const [targetBranch, setTargetBranch] = useState(() => currentUserProfile?.branchName || 'Main Campus');
-  const [selectedFinancialYear, setSelectedFinancialYear] = useState<string>('ALL');
+  const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
   const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('BOTH');
   const [selectedTargetModules, setSelectedTargetModules] = useState<TallyTargetModule[]>(['ALL_MODULES']);
   const [moduleFilter, setModuleFilter] = useState<'ALL' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS'>('ALL');
@@ -373,6 +376,42 @@ export default function TallyIntegrationPage() {
   // State: Replace default Chart of Accounts with fresh Tally masters
   const [replaceDefaultChartOfAccounts, setReplaceDefaultChartOfAccounts] = useState(false);
   const [isClearAccountsOpen, setIsClearAccountsOpen] = useState(false);
+  const [isChartLocked, setIsChartLocked] = useState(false);
+  const CHART_LOCK_KEY = 'sgpc_chart_of_accounts_locked';
+  const [unlockDialogOpen, setUnlockDialogOpen] = useState(false);
+  const [adminPin, setAdminPin] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setIsChartLocked(localStorage.getItem(CHART_LOCK_KEY) === 'true');
+    }
+  }, []);
+
+  const setChartLock = (locked: boolean) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(CHART_LOCK_KEY, String(locked));
+    }
+    setIsChartLocked(locked);
+  };
+
+  const handleAdminUnlock = () => {
+    const trimmed = adminPin.trim();
+    if (trimmed === 'admin' || trimmed === 'sgpc123' || trimmed === '6239760585' || trimmed === 'iadesgpc') {
+      setChartLock(false);
+      setUnlockDialogOpen(false);
+      setAdminPin('');
+      toast({
+        title: 'Module Unlocked 🟢',
+        description: 'Admin authorization verified. Editing and resets are now enabled.',
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Admin Verification Failed',
+        description: 'Invalid administrative credential or passkey. Module remains strictly locked.',
+      });
+    }
+  };
 
   // Fresh Tally Setup: All Tally ledgers become new heads, replacing default template accounts
   const handleProposeAllAsNewTallyHeads = () => {
@@ -394,6 +433,16 @@ export default function TallyIntegrationPage() {
 
   // Danger zone: Clear pre-existing default Chart of Accounts
   const handleClearPreExistingAccounts = () => {
+    if (isChartLocked) {
+      toast({
+        variant: 'destructive',
+        title: 'Action Prohibited: Locked Module',
+        description: 'Accounting and Tally data are locked. You must unlock with Admin authorization first.',
+      });
+      setIsClearAccountsOpen(false);
+      setUnlockDialogOpen(true);
+      return;
+    }
     try {
       const current = getStoredAccounts();
       if (typeof window !== 'undefined') {
@@ -3285,6 +3334,39 @@ ${bodyData}
               className="rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-500"
             >
               Yes, Clear Default Accounts for Tally
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Admin Unlock Dialog */}
+      <Dialog open={unlockDialogOpen} onOpenChange={setUnlockDialogOpen}>
+        <DialogContent className="rounded-3xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2 text-amber-600">
+              <KeyRound className="h-5 w-5 text-amber-600" />
+              Administrative Unlock Required
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 pt-2 leading-relaxed">
+              This module is currently locked to prevent accidental corruption or data loss. Enter administrative passkey or authorized PIN to unlock editing and clearing capabilities.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-3">
+            <Label className="text-xs font-bold text-slate-700">Admin Authorization Passkey</Label>
+            <Input
+              type="password"
+              placeholder="Enter administrator PIN or password..."
+              value={adminPin}
+              onChange={(e) => setAdminPin(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleAdminUnlock(); }}
+              className="mt-1.5 h-10 rounded-xl"
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setUnlockDialogOpen(false)} className="rounded-xl font-bold text-xs">
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleAdminUnlock} className="rounded-xl font-bold text-xs bg-amber-600 hover:bg-amber-500 text-white">
+              Unlock Module
             </Button>
           </DialogFooter>
         </DialogContent>

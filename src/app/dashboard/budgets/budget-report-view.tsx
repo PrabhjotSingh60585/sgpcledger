@@ -662,7 +662,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           </div>
 
           {/* Official SGPC Signature Certification Block - Clean Bottom Anchor */}
-          <div className="pt-16 mt-16 print:pt-20 print:mt-24 print:break-inside-avoid print:page-break-inside-avoid border-t-2 border-slate-300">
+          <div className="pt-16 mt-16 print:pt-20 print:mt-24 print:break-inside-avoid print:page-break-inside-avoid print-signature-footer border-t-2 border-slate-300">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center text-xs text-slate-600">
               <div className="space-y-6">
                 <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">

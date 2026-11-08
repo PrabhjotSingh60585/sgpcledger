@@ -282,6 +282,13 @@
       overflow: visible !important;
       max-height: none !important;
     }
+    .print-signature-footer {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+      margin-top: 3.5rem !important;
+      padding-top: 1.5rem !important;
+      width: 100% !important;
+    }
   }
 }
 

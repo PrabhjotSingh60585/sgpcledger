@@ -63,6 +63,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { AccountHead, UnifiedFinancialTransaction, BankDetail } from '@/lib/types';
 import {
   getAllMasterAccounts,
@@ -323,6 +324,7 @@ export const FINANCIAL_SLIDES: FinancialSlideDefinition[] = [
 
 export function FinancialManagementCentre() {
   const { toast } = useToast();
+  const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const { 
     currentUserProfile, 
     currentBranchId, 
@@ -491,9 +493,13 @@ export function FinancialManagementCentre() {
     }
   }, [activeSlide.id, masterAccounts, effectiveActiveBranchId]);
 
-  // Relevant transactions for active slide
+  // Relevant transactions for active slide, strictly respecting the selected Financial Year
   const slideTransactions = useMemo(() => {
     return unifiedTransactions.filter((tx) => {
+      // 1. Enforce global financial-year scoping
+      if (tx.transactionDate && !isDateInSelectedFinancialYear(tx.transactionDate)) {
+        return false;
+      }
       if (activeSlide.id === '03' && tx.sourceModule !== 'fee_collection') return true;
       if (activeSlide.id === '04' && tx.sourceModule === 'fee_collection') return true;
       if (activeSlide.id === '05' && tx.sourceModule === 'bill_payment') return true;
@@ -503,7 +509,7 @@ export function FinancialManagementCentre() {
       if (activeSlide.id === '12' && tx.sourceModule === 'manual_journal') return true;
       return true; // Default show all
     });
-  }, [activeSlide.id, unifiedTransactions]);
+  }, [activeSlide.id, unifiedTransactions, isDateInSelectedFinancialYear]);
 
   // LIVE ACCOUNTING RECONCILE DERIVATIVE CALCULATION
   const slideDerivative = useMemo(() => {
@@ -747,15 +753,33 @@ export function FinancialManagementCentre() {
                 15
               </span>
               <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                Financial Management Slide Sequence (01 to 15)
+                Accounting Integration Centre — 15 Workspaces
               </h2>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Click any slide to open its focused workspace. All slides share Account Management as the master source.
+              Click any workspace to open its focused module. All 15 slides share the Central Accounting Engine as the master posting authority.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Global Financial Year Indicator / Selector */}
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
+              <Calendar className="h-3.5 w-3.5 text-primary" />
+              <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
+                <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[125px]">
+                  <SelectValue placeholder="Financial Year" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="ALL" className="font-bold">All Financial Years</SelectItem>
+                  {['2026-2027', '2025-2026', '2024-2025', '2023-2024'].map(fy => (
+                    <SelectItem key={fy} value={fy} className="font-bold">
+                      FY {fy.slice(0, 4)}-{fy.slice(-2)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* Branch Context Selector */}
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
               <Building2 className="h-3.5 w-3.5 text-primary" />

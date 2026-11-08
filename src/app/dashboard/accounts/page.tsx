@@ -65,6 +65,10 @@ import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-reg
 import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
 import { AccountManagementDashboard } from '@/components/accounts/account-management-dashboard';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
+import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
+import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
+import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
+import { useFinancialYear } from '@/context/financial-year-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -340,7 +344,8 @@ export default function AccountsHubPage() {
   const [transactionModeFilter, setTransactionModeFilter] = useState<'ALL' | 'Cash' | 'Bank Transfer' | 'Cheque' | 'UPI'>('ALL');
 
   // Tally & BRS Subtab state
-  const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques' | 'reconciliation_centre'>('reconciliation_centre');
+  const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques' | 'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
+  const [chartSubView, setChartSubView] = useState<'tree' | 'mapping'>('tree');
 
   // Chart of Accounts filter
   const [accountCategoryFilter, setAccountCategoryFilter] = useState<string>('ALL');
@@ -1419,82 +1424,111 @@ export default function AccountsHubPage() {
                 </div>
               </div>
 
-              <Link href="/dashboard/accounts/chart-of-accounts">
-                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
-                  <span>Open Tree View & Add Heads</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setChartSubView('tree')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
+                      chartSubView === 'tree' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    COA Tree
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartSubView('mapping')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
+                      chartSubView === 'mapping' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    ERP / Tally Mapping
+                  </button>
+                </div>
+
+                <Link href="/dashboard/accounts/chart-of-accounts">
+                  <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
+                    <span>Open Tree View & Add Heads</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
 
-            <CardContent className="p-4 space-y-4">
-              {/* Category Pills & Search */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="relative w-full sm:w-72">
-                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                  <Input
-                    placeholder="Search account code or name..."
-                    value={accountSearchQuery}
-                    onChange={(e) => setAccountSearchQuery(e.target.value)}
-                    className="pl-8 text-xs h-8 rounded-xl border-slate-200"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto">
-                  {['ALL', 'Asset', 'Liability', 'Income', 'Expense'].map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setAccountCategoryFilter(cat)}
-                      className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${accountCategoryFilter === cat
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
+            {chartSubView === 'mapping' ? (
+              <div className="p-4">
+                <AccountMappingMatrix />
               </div>
+            ) : (
+              <CardContent className="p-4 space-y-4">
+                {/* Category Pills & Search */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="relative w-full sm:w-72">
+                    <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <Input
+                      placeholder="Search account code or name..."
+                      value={accountSearchQuery}
+                      onChange={(e) => setAccountSearchQuery(e.target.value)}
+                      className="pl-8 text-xs h-8 rounded-xl border-slate-200"
+                    />
+                  </div>
 
-              <div className="rounded-2xl border border-slate-200 overflow-hidden">
-                <table className="w-full text-xs">
-                  <thead className="bg-slate-100 font-black uppercase text-[10px] text-slate-700">
-                    <tr>
-                      <th className="p-3 text-left">Code</th>
-                      <th className="p-3 text-left">Account Head</th>
-                      <th className="p-3 text-left">Category</th>
-                      <th className="p-3 text-left">Sub-Category</th>
-                      <th className="p-3 text-right">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {filteredAccounts.slice(0, 25).map((a) => (
-                      <tr key={a.id} className="hover:bg-slate-50">
-                        <td className="p-3 font-mono font-bold text-slate-700">{a.code}</td>
-                        <td className="p-3 font-bold text-slate-900">{a.name}</td>
-                        <td className="p-3">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] ${a.category === 'Asset' ? 'bg-blue-50 text-blue-800' :
-                                a.category === 'Liability' ? 'bg-amber-50 text-amber-800' :
-                                  a.category === 'Income' ? 'bg-emerald-50 text-emerald-800' :
-                                    'bg-rose-50 text-rose-800'
-                              }`}
-                          >
-                            {a.category}
-                          </Badge>
-                        </td>
-                        <td className="p-3 text-slate-600">{a.subCategory || '-'}</td>
-                        <td className="p-3 text-right font-mono font-black text-slate-900">
-                          {inr(a.currentBalance || a.openingBalance || 0)} {a.balanceType}
-                        </td>
-                      </tr>
+                  <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto">
+                    {['ALL', 'Asset', 'Liability', 'Income', 'Expense'].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setAccountCategoryFilter(cat)}
+                        className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${accountCategoryFilter === cat
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                      >
+                        {cat}
+                      </button>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-100 font-black uppercase text-[10px] text-slate-700">
+                      <tr>
+                        <th className="p-3 text-left">Code</th>
+                        <th className="p-3 text-left">Account Head</th>
+                        <th className="p-3 text-left">Category</th>
+                        <th className="p-3 text-left">Sub-Category</th>
+                        <th className="p-3 text-right">Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {filteredAccounts.slice(0, 25).map((a) => (
+                        <tr key={a.id} className="hover:bg-slate-50">
+                          <td className="p-3 font-mono font-bold text-slate-700">{a.code}</td>
+                          <td className="p-3 font-bold text-slate-900">{a.name}</td>
+                          <td className="p-3">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] ${a.category === 'Asset' ? 'bg-blue-50 text-blue-800' :
+                                  a.category === 'Liability' ? 'bg-amber-50 text-amber-800' :
+                                    a.category === 'Income' ? 'bg-emerald-50 text-emerald-800' :
+                                      'bg-rose-50 text-rose-800'
+                                }`}
+                            >
+                              {a.category}
+                            </Badge>
+                          </td>
+                          <td className="p-3 text-slate-600">{a.subCategory || '-'}</td>
+                          <td className="p-3 text-right font-mono font-black text-slate-900">
+                            {inr(a.currentBalance || a.openingBalance || 0)} {a.balanceType}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            )}
           </Card>
         </div>
       )}
@@ -1503,7 +1537,7 @@ export default function AccountsHubPage() {
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
           {/* Subtabs Pill Switcher */}
-          <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
+          <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
             <button
               type="button"
               onClick={() => setReconciliationSubtab('reconciliation_centre')}
@@ -1526,9 +1560,39 @@ export default function AccountsHubPage() {
             </button>
             <button
               type="button"
+              onClick={() => setReconciliationSubtab('connectors')}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'connectors'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              ERP / Tally Connectors
+            </button>
+            <button
+              type="button"
+              onClick={() => setReconciliationSubtab('mapping')}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'mapping'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              COA Mapping Matrix
+            </button>
+            <button
+              type="button"
+              onClick={() => setReconciliationSubtab('exceptions')}
+              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'exceptions'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              Exception Quarantine
+            </button>
+            <button
+              type="button"
               onClick={() => setReconciliationSubtab('brs')}
               className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'brs'
-                  ? 'bg-orange-500 text-white shadow-xs'
+                  ? 'bg-cyan-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
@@ -1538,7 +1602,7 @@ export default function AccountsHubPage() {
               type="button"
               onClick={() => setReconciliationSubtab('cheques')}
               className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'cheques'
-                  ? 'bg-orange-500 text-white shadow-xs'
+                  ? 'bg-violet-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
@@ -1548,6 +1612,18 @@ export default function AccountsHubPage() {
 
           {reconciliationSubtab === 'reconciliation_centre' && (
             <FinancialReconciliationCentre />
+          )}
+
+          {reconciliationSubtab === 'connectors' && (
+            <ErpTallyConnectorWizard />
+          )}
+
+          {reconciliationSubtab === 'mapping' && (
+            <AccountMappingMatrix />
+          )}
+
+          {reconciliationSubtab === 'exceptions' && (
+            <CentralExceptionControlDesk />
           )}
 
           {reconciliationSubtab === 'tally' && (
@@ -1962,6 +2038,11 @@ export default function AccountsHubPage() {
               )}
             </CardContent>
           </Card>
+
+          {/* Central Posting Exceptions Quarantine Desk */}
+          <div className="pt-4">
+            <CentralExceptionControlDesk />
+          </div>
         </div>
       )}
 

@@ -152,9 +152,47 @@ export async function POST(request: Request) {
 
       return {
         status: 200,
-        payload: { success: true, alreadyPosted: false, journalEntryId: journalRef.id, sourceEventId: eventId, totalDebit: validation.totalDebit, totalCredit: validation.totalCredit },
+        payload: { success: true, alreadyPosted: false, journalEntryId: journalRef.id, sourceEventId: eventId, branchId, totalDebit: validation.totalDebit, totalCredit: validation.totalCredit },
       };
     });
+
+    // =========================================================================
+    // STEP 7 — AUTHORITATIVE PERSISTED JOURNAL VERIFICATION
+    // After commit, re-fetch the journal from the database and verify:
+    // - Journal exists
+    // - Status is 'posted'
+    // - Source event ID matches
+    // - Total debit strictly equals total credit
+    // =========================================================================
+    if (result.status === 200 && result.payload?.success) {
+      const persistedSnap = await journalRef.get();
+      if (!persistedSnap.exists) {
+        console.error(`[Accounting Post Verification FAILED] Journal ${eventId} committed in transaction but not found on re-read.`);
+        await db.collection('accounting_posting_exceptions').doc(eventId).set({
+          eventId,
+          branchId: (result.payload as any)?.branchId || 'Unknown',
+          reason: 'POSTING_VERIFICATION_FAILED: Journal missing after transaction commit',
+          timestamp: new Date().toISOString(),
+          status: 'Quarantined',
+        }, { merge: true });
+        return jsonError('POSTING VERIFICATION FAILED: Persisted journal record could not be confirmed in authoritative database.', 500);
+      }
+
+      const persistedData = persistedSnap.data() || {};
+      if (persistedData.status !== 'posted') {
+        return jsonError('POSTING VERIFICATION FAILED: Journal status was not confirmed as posted.', 500);
+      }
+
+      const dr = Number(persistedData.totalDebit || 0);
+      const cr = Number(persistedData.totalCredit || 0);
+      if (Math.abs(dr - cr) > 0.005) {
+        return jsonError('POSTING VERIFICATION FAILED: Persisted journal debit and credit are unbalanced.', 422);
+      }
+
+      // Add verification stamp to payload
+      (result.payload as any).postedAndVerified = true;
+      (result.payload as any).verifiedAt = new Date().toISOString();
+    }
 
     return NextResponse.json(result.payload, {
       status: result.status,

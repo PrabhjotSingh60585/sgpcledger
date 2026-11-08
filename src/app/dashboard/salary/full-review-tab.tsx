@@ -17,6 +17,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableFooter,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -279,24 +280,33 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
 
     const prevYear = previous?.year || curYear;
     const prevMonth = previous?.month || (curMonth === 1 ? 12 : curMonth - 1);
-    const prevTotalDays = previous ? (Number(previous.totalDays) || getDaysInMonth(new Date(prevYear, prevMonth - 1))) : 0;
+    const prevTotalDays = previous ? (Number(previous.totalDays) || getDaysInMonth(new Date(prevYear, prevMonth - 1))) : currentTotalDays;
     const prevPayable = previous ? (typeof previous.payableDays === 'number' && !isNaN(previous.payableDays) && previous.payableDays > 0
         ? previous.payableDays
-        : Math.max(0, prevTotalDays - Number(previous.lwp || 0) - Number(previous.breakDays || 0))) : 0;
-    const prevPresent = previous ? Math.max(0, prevTotalDays - (Number(previous.cl || 0) + Number(previous.ml || 0) + Number(previous.lwp || 0) + (Number(previous.breakDays) || 0))) : 0;
+        : Math.max(0, prevTotalDays - Number(previous.lwp || 0) - Number(previous.breakDays || 0))) : currentPayable;
+    const prevPresent = previous ? Math.max(0, prevTotalDays - (Number(previous.cl || 0) + Number(previous.ml || 0) + Number(previous.lwp || 0) + (Number(previous.breakDays) || 0))) : currentPresent;
+    const prevLossDays = previous ? (Number(previous.lwp || 0) + Number(previous.breakDays || 0)) : 0;
+    const currentLossDays = Number(current?.lwp || 0) + Number(current?.breakDays || 0);
+
+    const attendanceTotals = {
+        totalCalendar: { expected: currentTotalDays, prev: previous ? prevTotalDays : currentTotalDays, current: currentTotalDays },
+        payableDays: { expected: currentTotalDays, prev: previous ? prevPayable : currentTotalDays, current: currentPayable },
+        presentDays: { expected: currentTotalDays, prev: previous ? prevPresent : currentTotalDays, current: currentPresent },
+        lossDays: { expected: 0, prev: previous ? prevLossDays : 0, current: currentLossDays }
+    };
 
     const attendanceRows: { label: string, current: any, prev: any, expected: any, isMismatch: boolean }[] = [
-        { label: 'Total Calendar Days', current: currentTotalDays, prev: previous ? prevTotalDays : 'N/A', expected: currentTotalDays, isMismatch: previous ? (currentTotalDays !== prevTotalDays) : false },
-        { label: 'Payable Days (Salary Base)', current: currentPayable, prev: previous ? prevPayable : 'N/A', expected: currentTotalDays, isMismatch: previous ? (currentPayable !== prevPayable) : false },
-        { label: 'Physical Present Days', current: currentPresent, prev: previous ? prevPresent : 'N/A', expected: currentTotalDays, isMismatch: false },
-        { label: 'Authorized Paid Leaves', current: `${Number(current?.cl || 0)} CL, ${Number(current?.ml || 0)} ML`, prev: previous ? `${Number(previous?.cl || 0)} CL, ${Number(previous?.ml || 0)} ML` : 'N/A', expected: '0 CL, 0 ML', isMismatch: false },
-        { label: 'LWP (Unpaid Days)', current: current?.lwp || 0, prev: previous?.lwp ?? 'N/A', expected: 0, isMismatch: previous ? ((current?.lwp || 0) !== (previous?.lwp || 0)) : false },
-        { label: 'Break Days (89D)', current: current?.breakDays || 0, prev: previous?.breakDays ?? 'N/A', expected: 0, isMismatch: previous ? ((current?.breakDays || 0) !== (previous?.breakDays || 0)) : false },
+        { label: 'Total Calendar Days', current: currentTotalDays, prev: previous ? prevTotalDays : currentTotalDays, expected: currentTotalDays, isMismatch: previous ? (currentTotalDays !== prevTotalDays) : false },
+        { label: 'Payable Days (Salary Base)', current: currentPayable, prev: previous ? prevPayable : currentTotalDays, expected: currentTotalDays, isMismatch: previous ? (currentPayable !== prevPayable) : false },
+        { label: 'Physical Present Days', current: currentPresent, prev: previous ? prevPresent : currentTotalDays, expected: currentTotalDays, isMismatch: false },
+        { label: 'Authorized Paid Leaves', current: `${Number(current?.cl || 0)} CL, ${Number(current?.ml || 0)} ML`, prev: previous ? `${Number(previous?.cl || 0)} CL, ${Number(previous?.ml || 0)} ML` : '0 CL, 0 ML', expected: '0 CL, 0 ML', isMismatch: false },
+        { label: 'LWP (Unpaid Days)', current: current?.lwp || 0, prev: previous ? (previous.lwp ?? 0) : 0, expected: 0, isMismatch: previous ? ((current?.lwp || 0) !== (previous?.lwp || 0)) : false },
+        { label: 'Break Days (89D)', current: current?.breakDays || 0, prev: previous ? (previous.breakDays ?? 0) : 0, expected: 0, isMismatch: previous ? ((current?.breakDays || 0) !== (previous?.breakDays || 0)) : false },
     ];
 
     const financialRows: { label: string, current: any, prev: any, expected: any, isMismatch: boolean, isHeader?: boolean, isDeduction?: boolean }[] = [
-        { label: 'Full Registry Rate', current: currencyFormatter.format(current?.baseAmount || 0), prev: previous ? currencyFormatter.format(previous.baseAmount || 0) : 'N/A', expected: currencyFormatter.format(current?.baseAmount || 0), isMismatch: previous ? (current?.baseAmount !== previous.baseAmount) : false },
-        { label: 'Prorated Basic', current: currencyFormatter.format(current?.basicSalary || 0), prev: previous ? currencyFormatter.format(previous.basicSalary || 0) : 'N/A', expected: currencyFormatter.format(current?.baseAmount || 0), isMismatch: previous ? (Math.round(Number(current?.basicSalary) || 0) !== Math.round(Number(previous.basicSalary) || 0)) : false },
+        { label: 'Full Registry Rate', current: currencyFormatter.format(current?.baseAmount || 0), prev: previous ? currencyFormatter.format(previous.baseAmount || 0) : currencyFormatter.format(current?.baseAmount || 0), expected: currencyFormatter.format(current?.baseAmount || 0), isMismatch: previous ? (current?.baseAmount !== previous.baseAmount) : false },
+        { label: 'Prorated Basic', current: currencyFormatter.format(current?.basicSalary || 0), prev: previous ? currencyFormatter.format(previous.basicSalary || 0) : currencyFormatter.format(current?.baseAmount || 0), expected: currencyFormatter.format(current?.baseAmount || 0), isMismatch: previous ? (Math.round(Number(current?.basicSalary) || 0) !== Math.round(Number(previous.basicSalary) || 0)) : false },
     ];
 
     const earningNames = Array.from(new Set([
@@ -318,14 +328,37 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
             financialRows.push({ 
                 label: name, 
                 current: currencyFormatter.format(cVal), 
-                prev: previous ? currencyFormatter.format(pVal) : 'N/A', 
-                expected: currencyFormatter.format(eVal), 
+                prev: previous ? currencyFormatter.format(pVal) : currencyFormatter.format(eVal || cVal), 
+                expected: currencyFormatter.format(eVal || cVal), 
                 isMismatch: previous ? (Math.round(cVal) !== Math.round(pVal)) : false 
             });
         }
     });
 
-    financialRows.push({ label: 'GROSS AUTHORIZED', current: currencyFormatter.format(current?.grossSalary || 0), prev: previous ? currencyFormatter.format(previous.grossSalary || 0) : 'N/A', expected: currencyFormatter.format(current?.grossSalary || 0), isMismatch: previous ? (Math.round(Number(current?.grossSalary) || 0) !== Math.round(Number(previous.grossSalary) || 0)) : false, isHeader: true });
+    // Compute expected Gross
+    let expectedGrossAmount = current?.baseAmount || 0;
+    if (structure && structure.earnings) {
+        structure.earnings.forEach(comp => {
+            if (comp.name.toLowerCase() !== 'basic salary') {
+                const addVal = comp.calculationType === 'Percentage' ? ((current?.baseAmount || 0) * comp.value / 100) : comp.value;
+                expectedGrossAmount += addVal;
+            }
+        });
+    } else {
+        expectedGrossAmount = Number(current?.grossSalary) || Number(current?.baseAmount) || 0;
+    }
+
+    const prevGrossAmount = previous ? (Number(previous.grossSalary) || 0) : expectedGrossAmount;
+    const currentGrossAmount = Number(current?.grossSalary) || 0;
+
+    financialRows.push({ 
+        label: 'GROSS AUTHORIZED', 
+        current: currencyFormatter.format(currentGrossAmount), 
+        prev: previous ? currencyFormatter.format(prevGrossAmount) : currencyFormatter.format(expectedGrossAmount), 
+        expected: currencyFormatter.format(expectedGrossAmount), 
+        isMismatch: previous ? (Math.round(currentGrossAmount) !== Math.round(prevGrossAmount)) : false, 
+        isHeader: true 
+    });
 
     const deductionNames = Array.from(new Set([
         ...(current?.deductions || []).map(d => d.name),
@@ -346,8 +379,8 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
             financialRows.push({ 
                 label: name, 
                 current: currencyFormatter.format(cVal), 
-                prev: previous ? currencyFormatter.format(pVal) : 'N/A', 
-                expected: currencyFormatter.format(eVal), 
+                prev: previous ? currencyFormatter.format(pVal) : currencyFormatter.format(eVal || cVal), 
+                expected: currencyFormatter.format(eVal || cVal), 
                 isMismatch: previous ? (Math.round(cVal) !== Math.round(pVal)) : false,
                 isDeduction: true,
             });
@@ -361,7 +394,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         ? financialRows
             .filter(r => r.isDeduction)
             .reduce((sum, r) => sum + (parseFloat(String(r.prev).replace(/[^0-9.-]+/g, '')) || 0), 0)
-        : null;
+        : totalDeductionsExpected;
     const totalDeductionsCurrent = financialRows
         .filter(r => r.isDeduction)
         .reduce((sum, r) => sum + (parseFloat(String(r.current).replace(/[^0-9.-]+/g, '')) || 0), 0);
@@ -370,13 +403,26 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         financialRows.push({
             label: 'TOTAL DEDUCTIONS',
             expected: currencyFormatter.format(totalDeductionsExpected),
-            prev: totalDeductionsPrev !== null ? currencyFormatter.format(totalDeductionsPrev) : 'N/A',
+            prev: previous ? currencyFormatter.format(totalDeductionsPrev) : currencyFormatter.format(totalDeductionsExpected),
             current: currencyFormatter.format(totalDeductionsCurrent),
-            isMismatch: totalDeductionsPrev !== null ? Math.round(totalDeductionsCurrent) !== Math.round(totalDeductionsPrev) : false,
+            isMismatch: previous ? Math.round(totalDeductionsCurrent) !== Math.round(totalDeductionsPrev) : false,
             isHeader: true,
             isDeduction: true,
         });
     }
+
+    const expectedNetDisbursement = Math.max(0, expectedGrossAmount - totalDeductionsExpected);
+    const prevNetDisbursement = previous ? (Number(previous.netSalary) || 0) : expectedNetDisbursement;
+    const currentNetDisbursement = Number(current?.netSalary) || 0;
+
+    financialRows.push({
+        label: 'NET PAYABLE DISBURSEMENT',
+        expected: currencyFormatter.format(expectedNetDisbursement),
+        prev: previous ? currencyFormatter.format(prevNetDisbursement) : currencyFormatter.format(expectedNetDisbursement),
+        current: currencyFormatter.format(currentNetDisbursement),
+        isMismatch: previous ? (Math.round(currentNetDisbursement) !== Math.round(prevNetDisbursement)) : false,
+        isHeader: true,
+    });
 
     const auditState = getAuditStatus(current, previous, employee, salaryStructures || []);
     const [open, setOpen] = React.useState(false);
@@ -478,11 +524,27 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                                             </TableRow>
                                         ))}
                                     </TableBody>
+                                    <TableFooter>
+                                        <TableRow className="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-300">
+                                            <TableCell className="p-2 pl-2 text-xs uppercase font-black">Total Payable Days</TableCell>
+                                            <TableCell className="p-2 text-right text-xs font-black text-primary font-mono">{attendanceTotals.payableDays.expected} D</TableCell>
+                                            <TableCell className="p-2 text-right text-xs font-black text-slate-700 font-mono">{attendanceTotals.payableDays.prev} D</TableCell>
+                                            <TableCell className="p-2 pr-2 text-right text-xs font-black text-slate-900 font-mono">{attendanceTotals.payableDays.current} D</TableCell>
+                                        </TableRow>
+                                        <TableRow className="bg-slate-50 font-bold text-slate-700 border-t border-slate-200">
+                                            <TableCell className="p-1.5 pl-2 text-[11px] uppercase">Total Loss / LWP</TableCell>
+                                            <TableCell className="p-1.5 text-right text-[11px] font-bold text-primary/70 font-mono">{attendanceTotals.lossDays.expected} D</TableCell>
+                                            <TableCell className="p-1.5 text-right text-[11px] font-bold text-slate-600 font-mono">{attendanceTotals.lossDays.prev} D</TableCell>
+                                            <TableCell className={cn("p-1.5 pr-2 text-right text-[11px] font-black font-mono", attendanceTotals.lossDays.current > 0 ? "text-rose-600" : "text-emerald-700")}>
+                                                {attendanceTotals.lossDays.current} D
+                                            </TableCell>
+                                        </TableRow>
+                                    </TableFooter>
                                 </Table>
                             </div>
                             <div className="mt-3 pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-600">
                                 <span>Physical Ratio: {currentTotalDays > 0 ? `${Math.round((currentPresent / currentTotalDays) * 100)}%` : '0%'}</span>
-                                <span className={cn(Number(current?.lwp || 0) > 0 ? "text-amber-700" : "text-emerald-700")}>
+                                <span className={cn(Number(current?.lwp || 0) > 0 ? "text-amber-700 font-black" : "text-emerald-700 font-black")}>
                                     {Number(current?.lwp || 0) > 0 ? `${current?.lwp} Unpaid LWP Day(s)` : '0 LWP / Zero Loss'}
                                 </span>
                             </div>
@@ -530,20 +592,32 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                                             </TableRow>
                                         ))}
                                     </TableBody>
+                                    <TableFooter>
+                                        <TableRow className="bg-emerald-50/90 font-black text-slate-900 border-t-2 border-emerald-400">
+                                            <TableCell className="p-2 pl-2 text-xs uppercase text-emerald-950 font-black">Net Disbursement</TableCell>
+                                            <TableCell className="p-2 text-right text-xs font-black text-primary font-mono">{currencyFormatter.format(expectedNetDisbursement)}</TableCell>
+                                            <TableCell className="p-2 text-right text-xs font-black text-slate-700 font-mono">{previous ? currencyFormatter.format(prevNetDisbursement) : currencyFormatter.format(expectedNetDisbursement)}</TableCell>
+                                            <TableCell className="p-2 pr-2 text-right text-sm font-black text-emerald-700 font-mono">{currencyFormatter.format(currentNetDisbursement)}</TableCell>
+                                        </TableRow>
+                                    </TableFooter>
                                 </Table>
                             </div>
-                            <div className="mt-3 pt-2 border-t border-slate-200 space-y-1.5 bg-slate-50 p-2.5 rounded-xl">
-                                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                                    <span>EXPECTED DISBURSEMENT</span>
-                                    <span className="font-mono font-bold text-slate-800">{currencyFormatter.format(Math.max(0, (current?.grossSalary || 0) - totalDeductionsExpected))}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                                    <span>PREVIOUS DISBURSEMENT</span>
-                                    <span className="font-mono">{previous ? currencyFormatter.format(previous.netSalary || 0) : 'N/A'}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-[11px] font-black text-slate-900 border-t border-slate-200/80 pt-1">
-                                    <span className="uppercase tracking-wider">Current Cycle Net Disbursement</span>
-                                    <span className="text-sm font-black text-primary font-mono">{currencyFormatter.format(current?.netSalary || 0)}</span>
+                            <div className="mt-3 pt-2 border-t border-slate-200 bg-slate-50/90 p-3 rounded-2xl border border-slate-200">
+                                <div className="grid grid-cols-3 gap-2 text-center">
+                                    <div className="p-2 rounded-xl bg-white border border-slate-200 shadow-xs">
+                                        <span className="text-[9px] font-black uppercase tracking-wider text-primary">Expected Disbursement</span>
+                                        <p className="text-xs md:text-sm font-black font-mono text-slate-900 mt-0.5">{currencyFormatter.format(expectedNetDisbursement)}</p>
+                                    </div>
+                                    <div className="p-2 rounded-xl bg-white border border-slate-200 shadow-xs">
+                                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-600">Previous Disbursement</span>
+                                        <p className="text-xs md:text-sm font-black font-mono text-slate-700 mt-0.5">
+                                            {previous ? currencyFormatter.format(prevNetDisbursement) : currencyFormatter.format(expectedNetDisbursement)}
+                                        </p>
+                                    </div>
+                                    <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-300 shadow-xs">
+                                        <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800">Current Net Disbursement</span>
+                                        <p className="text-xs md:text-sm font-black font-mono text-emerald-700 mt-0.5">{currencyFormatter.format(currentNetDisbursement)}</p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -689,7 +763,9 @@ export const SalaryTable = ({
                     const prevMonth = salary.month === 1 ? 12 : salary.month - 1;
                     const prevYear = salary.month === 1 ? salary.year - 1 : salary.year;
                     const previousSalary = (allSalaries || []).find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear && s.status === 'approved')
-                        || (allSalaries || []).filter(s => s.employeeId === salary.employeeId && s.status === 'approved' && (s.year < salary.year || (s.year === salary.year && s.month < salary.month))).sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))[0];
+                        || (allSalaries || []).find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear)
+                        || (allSalaries || []).filter(s => s.employeeId === salary.employeeId && s.status === 'approved' && (s.year < salary.year || (s.year === salary.year && s.month < salary.month))).sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))[0]
+                        || (allSalaries || []).filter(s => s.employeeId === salary.employeeId && (s.year < salary.year || (s.year === salary.year && s.month < salary.month))).sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))[0];
                     
                     const totalDaysVal = Number(salary.totalDays) || getDaysInMonth(new Date(salary.year, salary.month - 1));
                     // SGPC Payroll Rule: Casual Leave (CL) and Medical Leave (ML) are PAID AUTHORIZED LEAVES and must NEVER reduce payable days!
