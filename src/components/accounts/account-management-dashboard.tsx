@@ -779,9 +779,12 @@ export function AccountManagementDashboard({
                 <SelectValue placeholder="Financial Year" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="2025-26">Financial Year 2025-26</SelectItem>
-                <SelectItem value="2024-25">Financial Year 2024-25</SelectItem>
-                <SelectItem value="2026-27">Financial Year 2026-27</SelectItem>
+                <SelectItem value="ALL">All financial years</SelectItem>
+                {Array.from({ length: 12 }, (_, index) => {
+                  const start = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0) - index;
+                  const year = `${start}-${start + 1}`;
+                  return <SelectItem key={year} value={year}>Financial Year {start}-{String(start + 1).slice(-2)}</SelectItem>;
+                })}
               </SelectContent>
             </Select>
           </div>
