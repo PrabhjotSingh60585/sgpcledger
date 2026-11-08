@@ -270,7 +270,7 @@ export default function AccountsHubPage() {
     {
       id: 'financial_centre_action',
       title: 'Accounting Module & Financial Centre',
-      punjabi: 'ਸੰਪੂਰਨ ਲੇਖਾ ਅਤੇ ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ (੧੨ ਸਲਾਈਡਾਂ)',
+      punjabi: 'ਸੰਪੂਰਨ ਲੇਖਾ ਅਤੇ ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ (੧੫ ਸਲਾਈਡਾਂ)',
       description: 'Master double-entry ERP accounting engine: Chart of Accounts, Cash/Bank, Journals, General Ledger, Trial Balance, P&L, Balance Sheet, Budget Control and Fixed Assets.',
       actionLabel: 'Open 15-Slide Accounting Module',
       icon: Layers,
@@ -355,7 +355,7 @@ export default function AccountsHubPage() {
     isHighlight?: boolean;
   }[] = [
       { id: 'dashboard', label: 'Financial Dashboard', icon: LayoutGrid, count: null },
-      { id: 'financial_centre', label: 'Accounting Module (15 Slides)', icon: Layers, count: '12 Slides', isHighlight: true },
+      { id: 'financial_centre', label: 'Accounting Module (15 Slides)', icon: Layers, count: '15 Slides', isHighlight: true },
       { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
       { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
       { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
@@ -603,7 +603,7 @@ export default function AccountsHubPage() {
           {/* LIVE ACCOUNTING ENGINE ANALYTICS – KEEP KEY VISUALS ON THE MAIN TAB */}
           <AccountManagementAnalytics />
 
-                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (12 SLIDES COMMAND BANNER) */}
+                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (15 SLIDES COMMAND BANNER) */}
           <div className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
             <div className="absolute -top-12 -right-12 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -628,7 +628,7 @@ export default function AccountsHubPage() {
                     Complete institutional accounting engine spanning all 15 operational slides: Master Chart of Accounts, Bank Accounts, Day Book, Cash Book, Journal Vouchers, General Ledger, Trial Balance, Profit & Loss, Balance Sheet, Budget Control, Staff Advances, and Fixed Assets.
                   </p>
                 </div>
-                {/* 12 Slides Quick Navigation Pills */}
+                {/* 15 Slides Quick Navigation Pills */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {[
                     { label: '1. Chart of Accounts', tab: 'chart_of_accounts' },
