@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { PosDevice } from '@/lib/pos-types';
@@ -45,7 +46,7 @@ function scopedBranchId(context: PosManagementContext) {
  * branch-scoped POS management to those explicitly supported operational roles.
  */
 async function authorize(request: Request): Promise<
-  { context: PosManagementContext; db: FirebaseFirestore.Firestore } |
+  { context: PosManagementContext; db: Firestore } |
   { response: ReturnType<typeof NextResponse.json> }
 > {
   const db = getAdminDb();
@@ -105,7 +106,7 @@ async function authorize(request: Request): Promise<
       isExecutive: false,
       isSuperAdmin: false,
     };
-    if (!scopedBranchId(context)) {
+    if (!(profile.branchId || profile.branchCode)) {
       return { response: NextResponse.json({ success: false, error: 'Your account is not linked to an institution branch. Contact the administrator.' }, { status: 403 }) };
     }
     return { context, db };
