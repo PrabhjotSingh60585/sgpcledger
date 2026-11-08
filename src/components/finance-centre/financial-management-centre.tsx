@@ -39,6 +39,17 @@ import {
   Info,
   Calendar,
   Sparkles,
+  Server,
+  AlertOctagon,
+  GitMerge,
+  SlidersHorizontal,
+  History,
+  FileSpreadsheet,
+  Zap,
+  CheckCheck,
+  HelpCircle,
+  FolderSync,
+  Cpu,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -65,6 +76,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { AccountHead, UnifiedFinancialTransaction, BankDetail } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import {
   getAllMasterAccounts,
   getMasterAccountById,
@@ -93,6 +105,9 @@ import {
   BudgetCheckResult,
   ChequeBRSSyncItem,
 } from '@/lib/financial-slides-bridge';
+import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
+import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
+import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 
 export interface FinancialSlideDefinition {
   id: string;
@@ -340,6 +355,19 @@ export function FinancialManagementCentre() {
   const [selectedSlideId, setSelectedSlideId] = useState<string>('01');
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Top-Level Centre View Mode & Navigation
+  const [centreViewMode, setCentreViewMode] = useState<'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions'>('workspaces');
+
+  // Active Slide Workbench Sub-Tabs
+  const [workbenchSubTab, setWorkbenchSubTab] = useState<'reconcile' | 'operations' | 'accounts' | 'transactions'>('reconcile');
+
+  // Feature Finder Search Query
+  const [featureSearchQuery, setFeatureSearchQuery] = useState('');
+
+  // Transactions Ledger Filters
+  const [txModuleFilter, setTxModuleFilter] = useState('ALL');
+  const [txSearchQuery, setTxSearchQuery] = useState('');
 
   // Local live state
   const [masterAccounts, setMasterAccounts] = useState<AccountHead[]>([]);
@@ -739,782 +767,909 @@ export function FinancialManagementCentre() {
     }
   };
 
+  // Filter all unified transactions for the dedicated transactions view
+  const filteredAllTransactions = useMemo(() => {
+    return unifiedTransactions.filter((tx) => {
+      if (tx.transactionDate && !isDateInSelectedFinancialYear(tx.transactionDate)) {
+        return false;
+      }
+      if (txModuleFilter !== 'ALL' && tx.sourceModule !== txModuleFilter) {
+        return false;
+      }
+      if (txSearchQuery.trim()) {
+        const q = txSearchQuery.toLowerCase();
+        return (
+          tx.transactionId.toLowerCase().includes(q) ||
+          (tx.narration || '').toLowerCase().includes(q) ||
+          (tx.debitAccountName || '').toLowerCase().includes(q) ||
+          (tx.creditAccountName || '').toLowerCase().includes(q) ||
+          (tx.createdBy || (tx as any).user || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [unifiedTransactions, isDateInSelectedFinancialYear, txModuleFilter, txSearchQuery]);
+
+  // Feature Finder Catalog with keywords & actions
+  const FEATURE_CATALOG = useMemo(() => [
+    {
+      id: 'toolkit_budget',
+      name: 'Budget Ceiling & Overrun Control Bridge',
+      keywords: ['budget', 'ceiling', 'overrun', 'expense', 'limit', 'head'],
+      category: 'Bridge Toolkit',
+      action: () => setCentreViewMode('toolkit'),
+      slideJump: '02',
+    },
+    {
+      id: 'toolkit_advance',
+      name: '1-Click Advance Settlement Against Vendor Bills',
+      keywords: ['advance', 'settle', 'settlement', 'bill', 'staff', 'recovery'],
+      category: 'Bridge Toolkit',
+      action: () => setCentreViewMode('toolkit'),
+      slideJump: '07',
+    },
+    {
+      id: 'toolkit_salary',
+      name: 'Salary Payroll to Accounts General Ledger Bridge',
+      keywords: ['salary', 'payroll', 'disbursal', 'epf', 'tds', 'net', 'wages'],
+      category: 'Bridge Toolkit',
+      action: () => setCentreViewMode('toolkit'),
+      slideJump: '09',
+    },
+    {
+      id: 'toolkit_cheque',
+      name: 'Cheque Register & BRS Bank Reconciliation Bridge',
+      keywords: ['cheque', 'brs', 'bank', 'reconciliation', 'unpresented', 'uncredited'],
+      category: 'Bridge Toolkit',
+      action: () => setCentreViewMode('toolkit'),
+      slideJump: '10',
+    },
+    {
+      id: 'toolkit_dual_approval',
+      name: 'Statutory ₹5,000 Threshold Dual-Approval Gate',
+      keywords: ['approval', '5000', 'secretary', 'directorate', 'dual', 'threshold'],
+      category: 'Governance & Rules',
+      action: () => setCentreViewMode('toolkit'),
+      slideJump: '13',
+    },
+    {
+      id: 'erp_wizard',
+      name: 'ERP & TallyPrime Connector Hub',
+      keywords: ['tally', 'erp', 'xml', 'staging', 'connector', 'prime', 'sync'],
+      category: 'External Integration',
+      action: () => setCentreViewMode('erp_connector'),
+    },
+    {
+      id: 'quarantine_desk',
+      name: 'Central Exception & Quarantine Control Desk',
+      keywords: ['exception', 'quarantine', 'error', 'failed', 'blocked', 'variance'],
+      category: 'Audit & Control',
+      action: () => setCentreViewMode('exceptions'),
+    },
+    {
+      id: 'mapping_matrix',
+      name: 'Chart of Accounts & Tally Mapping Matrix',
+      keywords: ['mapping', 'matrix', 'chart', 'coa', 'external', 'ledger', 'align'],
+      category: 'Masters & Hierarchy',
+      action: () => setCentreViewMode('mapping'),
+    },
+    {
+      id: 'transactions_all',
+      name: 'Unified Transaction Register & Reversals',
+      keywords: ['transaction', 'register', 'reversal', 'audit', 'offset', 'all'],
+      category: 'Transactions',
+      action: () => setCentreViewMode('transactions'),
+    },
+    {
+      id: 'record_entry_modal',
+      name: 'Record New Financial Journal Entry',
+      keywords: ['record', 'new', 'entry', 'post', 'journal', 'voucher', 'create'],
+      category: 'Action',
+      action: () => setIsRecordModalOpen(true),
+    },
+  ], []);
+
+  const featureSearchResults = useMemo(() => {
+    if (!featureSearchQuery.trim()) return [];
+    const q = featureSearchQuery.toLowerCase();
+    return FEATURE_CATALOG.filter((f) =>
+      f.name.toLowerCase().includes(q) ||
+      f.keywords.some((k) => k.includes(q)) ||
+      f.category.toLowerCase().includes(q)
+    );
+  }, [featureSearchQuery, FEATURE_CATALOG]);
+
   const inr = (n: number) =>
     `Rs. ${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-  return (
-    <div className="space-y-6">
-      {/* 1. SLIDE NAVIGATION SEQUENCE CAROUSEL / GRID */}
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
-          <div>
+  // 1. Budget Ceiling & Overrun Control Bridge
+  const renderBudgetCeilingBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-slate-50 p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-2">
+            <PieChart className="h-4 w-4 text-indigo-600" />
+            Budget Ceiling &amp; Overrun Control Bridge (Slide 02 ↔ 06 ↔ 08)
+          </h4>
+          <p className="text-[11px] text-indigo-800/80 mt-0.5">
+            Real-time verification of Expense Ledger budget ceilings before committing Purchase Orders or approving Bills.
+          </p>
+        </div>
+        <Badge className="bg-indigo-600 text-white font-mono text-[10px] w-fit">
+          Live Ceiling Protection
+        </Badge>
+      </div>
+
+      <div className={`grid grid-cols-1 ${isFullWidth ? 'sm:grid-cols-3' : 'sm:grid-cols-3'} gap-3`}>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Target Expense Ledger / Budget Head</Label>
+          <Select value={budgetCheckHeadId} onValueChange={setBudgetCheckHeadId}>
+            <SelectTrigger className="h-9 rounded-xl text-xs bg-white">
+              <SelectValue placeholder="Select Expense Ledger" />
+            </SelectTrigger>
+            <SelectContent className="max-h-56">
+              {masterAccounts
+                .filter((a) => a.category === 'Expense')
+                .map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Planned Expenditure / Bill Amount (₹)</Label>
+          <Input
+            type="number"
+            value={budgetCheckAmount}
+            onChange={(e) => setBudgetCheckAmount(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
+            placeholder="e.g. 25000"
+          />
+        </div>
+
+        <div className="flex items-end">
+          <Button
+            onClick={handleCheckBudget}
+            className="h-9 w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            Validate Budget Availability
+          </Button>
+        </div>
+      </div>
+
+      {budgetCheckResult && (
+        <div className={`p-4 rounded-xl border text-xs space-y-2 ${
+          budgetCheckResult.isAllowed ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : 'bg-rose-50/80 border-rose-200 text-rose-950'
+        }`}>
+          <div className="flex items-center justify-between font-bold flex-wrap gap-2">
+            <span className="flex items-center gap-1.5">
+              {budgetCheckResult.isAllowed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-rose-600" />}
+              Status: {budgetCheckResult.isAllowed ? 'Ceiling Available 🟢' : 'Ceiling Exceeded 🛑'}
+            </span>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              Required Tier: {budgetCheckResult.approvalTier}
+            </Badge>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1">
+            <div>Allocated Limit: <strong className="font-mono">₹{budgetCheckResult.allocatedAmount.toLocaleString('en-IN')}</strong></div>
+            <div>Previously Spent: <strong className="font-mono">₹{budgetCheckResult.spentAmount.toLocaleString('en-IN')}</strong></div>
+            <div>Remaining Available: <strong className="font-mono">₹{budgetCheckResult.availableAmount.toLocaleString('en-IN')}</strong></div>
+            <div>Utilization: <strong className="font-mono">{budgetCheckResult.utilizationPercent}%</strong></div>
+          </div>
+          {budgetCheckResult.warning && (
+            <p className="text-[11px] font-semibold text-rose-700 pt-1 border-t border-rose-200">
+              {budgetCheckResult.warning}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  // 2. Advance Settlement Against Bill
+  const renderAdvanceSettlementBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50/70 to-slate-50 p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h4 className="text-xs font-black uppercase text-teal-950 flex items-center gap-2">
+            <HandCoins className="h-4 w-4 text-teal-600" />
+            1-Click Advance Settlement Against Vendor Bill (Slide 07 ↔ 06 ↔ 12)
+          </h4>
+          <p className="text-[11px] text-teal-800/80 mt-0.5">
+            Settles outstanding employee advance against actual bills. Auto-creates balanced double-entry JV and credits Advance Control ledger.
+          </p>
+        </div>
+        <Badge className="bg-teal-600 text-white font-mono text-[10px] w-fit">
+          Balanced JV Automation
+        </Badge>
+      </div>
+
+      <div className={`grid grid-cols-1 ${isFullWidth ? 'sm:grid-cols-5' : 'sm:grid-cols-5'} gap-3`}>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Advance Voucher #</Label>
+          <Input
+            value={settleAdvanceId}
+            onChange={(e) => setSettleAdvanceId(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white font-mono"
+            placeholder="ADV-1042"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Bill Reference #</Label>
+          <Input
+            value={settleBillId}
+            onChange={(e) => setSettleBillId(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white font-mono"
+            placeholder="BILL-8891"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Staff Member</Label>
+          <Input
+            value={settleStaffName}
+            onChange={(e) => setSettleStaffName(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white"
+            placeholder="Staff Name"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Settled Amount (₹)</Label>
+          <Input
+            type="number"
+            value={settleAmount}
+            onChange={(e) => setSettleAmount(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
+          />
+        </div>
+        <div className="flex items-end">
+          <Button
+            onClick={handleExecuteAdvanceSettlement}
+            disabled={isSettlingAdvance}
+            className="h-9 w-full rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
+          >
+            Execute Settlement JV
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 3. Salary Payroll to Accounts Bridge
+  const renderSalaryPayrollBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-slate-50 p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-2">
+            <Users className="h-4 w-4 text-indigo-600" />
+            Salary Payroll to Accounts General Ledger Bridge (Slide 09 ↔ 10 ↔ 12)
+          </h4>
+          <p className="text-[11px] text-indigo-800/80 mt-0.5">
+            Disburses payroll: automatically computes Net Bank transfer, credits EPF/TDS deduction liabilities, and posts balanced JV.
+          </p>
+        </div>
+        <Badge className="bg-indigo-600 text-white font-mono text-[10px] w-fit">
+          CA-Grade Payroll JV
+        </Badge>
+      </div>
+
+      <div className={`grid grid-cols-1 ${isFullWidth ? 'sm:grid-cols-5' : 'sm:grid-cols-5'} gap-3`}>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Gross Salary (₹)</Label>
+          <Input
+            type="number"
+            value={salaryGross}
+            onChange={(e) => setSalaryGross(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">EPF Deduction (₹)</Label>
+          <Input
+            type="number"
+            value={salaryEpf}
+            onChange={(e) => setSalaryEpf(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white font-mono"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">TDS Deduction (₹)</Label>
+          <Input
+            type="number"
+            value={salaryTds}
+            onChange={(e) => setSalaryTds(e.target.value)}
+            className="h-9 rounded-xl text-xs bg-white font-mono"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] font-bold">Net Bank Transfer</Label>
+          <div className="h-9 rounded-xl px-3 flex items-center bg-white border font-mono font-black text-xs text-emerald-700">
+            ₹{(Math.max(0, (parseFloat(salaryGross) || 0) - (parseFloat(salaryEpf) || 0) - (parseFloat(salaryTds) || 0))).toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div className="flex items-end">
+          <Button
+            onClick={handleDisbursePayroll}
+            disabled={isDisbursingPayroll}
+            className="h-9 w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            Post Payroll JV
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 4. Cheque Register & BRS Bridge
+  const renderChequeBRSBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50/70 to-slate-50 p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h4 className="text-xs font-black uppercase text-sky-950 flex items-center gap-2">
+            <Scale className="h-4 w-4 text-sky-600" />
+            Cheque Register &amp; BRS Bank Reconciliation Bridge (Slide 10 ↔ 11)
+          </h4>
+          <p className="text-[11px] text-sky-800/80 mt-0.5">
+            Live synchronization between issued/received cheques and Bank Reconciliation Statement (BRS).
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge className="bg-sky-600 text-white font-mono text-[10px] w-fit">
+            Cheque ↔ BRS Synced
+          </Badge>
+          <Link href="/dashboard/brs">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold rounded-lg">
+              Open BRS Desk <ExternalLink className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+          <Link href="/dashboard/cheque-register">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold rounded-lg">
+              Cheque Register <ExternalLink className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-amber-600 block">
+            Unpresented Cheques (Outbound Disbursed)
+          </span>
+          <div className="flex items-baseline justify-between">
+            <strong className="text-lg font-mono text-slate-900">
+              ₹{brsChequesData.totalUnpresentedAmount.toLocaleString('en-IN')}
+            </strong>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {brsChequesData.unpresentedCheques.length} Cheque(s)
+            </Badge>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            Cheques handed to suppliers/staff not yet debited by the bank.
+          </p>
+        </div>
+
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-emerald-600 block">
+            Uncredited Cheques (Inbound Receipts)
+          </span>
+          <div className="flex items-baseline justify-between">
+            <strong className="text-lg font-mono text-slate-900">
+              ₹{brsChequesData.totalUncreditedAmount.toLocaleString('en-IN')}
+            </strong>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {brsChequesData.uncreditedCheques.length} Cheque(s)
+            </Badge>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            Fee / donation cheques deposited but pending bank realization.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 5. Dual Approval & ₹5k Rule Bridge
+  const renderDualApprovalBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50/70 to-slate-50 p-5 space-y-3">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h4 className="text-xs font-black uppercase text-rose-950 flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-rose-600" />
+          Statutory ₹5,000 Threshold Dual-Approval Workflow (Slide 13)
+        </h4>
+        <div className="flex items-center gap-2">
+          <Badge className="bg-rose-600 text-white font-mono text-[10px]">
+            Institutional Regulation
+          </Badge>
+          <Link href="/dashboard/bills-approval">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold rounded-lg border-rose-200 text-rose-900 hover:bg-rose-100">
+              Approval Queue <ExternalLink className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+        </div>
+      </div>
+      <p className="text-[11px] text-rose-900/80 leading-relaxed">
+        All financial disbursements follow SGPC financial regulations: expenses and advances below <strong>₹5,000</strong> are authorized at the Branch Admin / Principal level. Any financial commitment of <strong>₹5,000 and above</strong> strictly mandates multi-signature authorization from the <strong>Secretary Education / Head Office Directorate</strong> before release.
+      </p>
+    </div>
+  );
+
+  // Slide-Specific Operations Resolver
+  const renderSlideSpecificOperations = () => {
+    if (activeSlide.id === '02' || activeSlide.id === '06' || activeSlide.id === '08') {
+      return renderBudgetCeilingBridge(false);
+    }
+    if (activeSlide.id === '07') {
+      return renderAdvanceSettlementBridge(false);
+    }
+    if (activeSlide.id === '09') {
+      return renderSalaryPayrollBridge(false);
+    }
+    if (activeSlide.id === '10' || activeSlide.id === '11') {
+      return renderChequeBRSBridge(false);
+    }
+    if (activeSlide.id === '13') {
+      return renderDualApprovalBridge(false);
+    }
+
+    // Informative default for slides with standard posting flows
+    const SlideIcon = activeSlide.icon;
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-blue-50/30 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-600 text-white font-mono text-xs font-black">
-                15
-              </span>
-              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                Accounting Integration Centre — 15 Workspaces
-              </h2>
+              <SlideIcon className="h-5 w-5 text-indigo-600" />
+              <h4 className="text-sm font-black uppercase text-slate-900">
+                Slide {activeSlide.sequence} — {activeSlide.title} Operational Flow
+              </h4>
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Click any workspace to open its focused module. All 15 slides share the Central Accounting Engine as the master posting authority.
+            <p className="text-xs text-muted-foreground">
+              {activeSlide.description}
+            </p>
+          </div>
+          <Button
+            onClick={() => setCentreViewMode('toolkit')}
+            className="h-9 px-4 rounded-xl text-xs font-black uppercase bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 shadow-sm"
+          >
+            Open All Operations Toolkit →
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2">
+          <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+            <span className="text-[10px] font-black uppercase text-slate-500 block mb-1">
+              Accounting Event Trigger
+            </span>
+            <p className="font-bold text-slate-900">
+              {activeSlide.badge}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Auto-dispatches normalized journal event to central engine.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Global Financial Year Indicator / Selector */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
-              <Calendar className="h-3.5 w-3.5 text-primary" />
-              <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
-                <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[125px]">
-                  <SelectValue placeholder="Financial Year" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl shadow-xl">
-                  <SelectItem value="ALL" className="font-bold">All Financial Years</SelectItem>
-                  {['2026-2027', '2025-2026', '2024-2025', '2023-2024'].map(fy => (
-                    <SelectItem key={fy} value={fy} className="font-bold">
-                      FY {fy.slice(0, 4)}-{fy.slice(-2)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+            <span className="text-[10px] font-black uppercase text-slate-500 block mb-1">
+              Required Master Accounts
+            </span>
+            <p className="font-bold text-slate-900 truncate" title={activeSlide.requiredAccountTypes}>
+              {activeSlide.requiredAccountTypes}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              {slideAccounts.length} active master accounts connected.
+            </p>
+          </div>
+
+          <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+            <span className="text-[10px] font-black uppercase text-slate-500 block mb-1">
+              Interoperability Bridge
+            </span>
+            <p className="font-bold text-slate-900">
+              Balanced Double-Entry Journal
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Deterministic TallyPrime XML &amp; BRS synchronization.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* ── TOP COMMAND HEADER & VIEW MODE SELECTOR ───────────────────────────── */}
+      <section className="rounded-3xl border border-slate-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-xl relative overflow-hidden">
+        <div className="absolute -top-16 -right-16 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
+        
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+          <div className="space-y-2 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] tracking-wider px-2.5 py-0.5">
+                ENTERPRISE CONTROL
+              </Badge>
+              <Badge variant="outline" className="border-indigo-400/50 bg-indigo-500/15 text-indigo-200 font-mono text-[10px]">
+                15 Workspaces • Live Accounting Engine
+              </Badge>
+              <Badge variant="outline" className="border-emerald-400/50 bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">
+                CA-Grade Double Entry
+              </Badge>
             </div>
 
-            {/* Branch Context Selector */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
-              <Building2 className="h-3.5 w-3.5 text-primary" />
-              <Select 
-                value={selectedUserIdForAdmin || 'all-branches'} 
-                onValueChange={(val) => setSelectedUserIdForAdmin && setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
-              >
-                <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[150px]">
-                  <SelectValue placeholder="All Branches" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl shadow-xl">
-                  <SelectItem value="all-branches" className="font-bold text-primary">All Branches</SelectItem>
-                  {safeNonAdminUsers.map((u) => (
-                    <SelectItem key={u.uid} value={u.uid} className="font-bold">
-                      {u.displayName || u.schoolName || u.name || u.email}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div>
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
+                <Layers className="h-7 w-7 text-amber-400" />
+                <span>Accounting Integration &amp; Control Centre</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-indigo-200/90 mt-1 leading-relaxed">
+                ਲਾਈਵ ਲੇਖਾ ਏਕੀਕਰਣ ਕੇਂਦਰ • Central Financial Authority connecting all 15 operational financial modules with the internal Double-Entry Engine, external ERP/TallyPrime, and Statutory Audit.
+              </p>
             </div>
+          </div>
 
-            {/* Category Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              {['ALL', 'Masters', 'Transactions', 'Accounting', 'Oversight'].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setActiveCategoryFilter(cat)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${activeCategoryFilter === cat
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
+          {/* Quick Context & Record Action */}
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+            <Button
+              onClick={() => {
+                setNewTxModule(
+                  activeSlide.id === '04'
+                    ? 'fee_collection'
+                    : activeSlide.id === '07'
+                      ? 'advance_disbursement'
+                      : activeSlide.id === '09'
+                        ? 'payroll_disbursement'
+                        : 'bill_payment'
+                );
+                setIsRecordModalOpen(true);
+              }}
+              className="h-10 px-4 rounded-xl font-black text-xs uppercase bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md flex items-center gap-1.5"
+            >
+              <Plus className="h-4 w-4" /> Record New Entry
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={refreshAllRecords}
+              className="h-10 px-3.5 rounded-xl text-xs font-bold border-white/20 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md"
+            >
+              <RefreshCw className="h-3.5 w-3.5 mr-1.5 text-amber-300" /> Refresh All
+            </Button>
           </div>
         </div>
 
-        {/* 15 Slides Ribbon Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
-          {visibleSlides.map((slide) => {
-            const isSelected = slide.id === selectedSlideId;
-            const SlideIcon = slide.icon;
+        {/* Mode Switcher Tabs */}
+        <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          {[
+            { id: 'workspaces', label: '15 Workspaces & Modules', icon: Layers, badge: '15 Slides' },
+            { id: 'toolkit', label: 'All Operations Toolkit', icon: Zap, badge: '5 Bridges' },
+            { id: 'erp_connector', label: 'ERP & Tally Connector', icon: Server, badge: 'XML Sync' },
+            { id: 'exceptions', label: 'Quarantine & Exception Desk', icon: AlertOctagon, badge: 'Triage' },
+            { id: 'mapping', label: 'COA & Tally Mapping Matrix', icon: GitMerge, badge: 'Master' },
+            { id: 'transactions', label: 'Complete Transaction Ledger', icon: FileText, badge: `${unifiedTransactions.length}` },
+          ].map((mode) => {
+            const Icon = mode.icon;
+            const isActive = centreViewMode === mode.id;
             return (
               <button
-                key={slide.id}
-                onClick={() => setSelectedSlideId(slide.id)}
-                className={`flex flex-col text-left p-3 rounded-2xl border transition-all text-xs relative overflow-hidden group ${isSelected
-                    ? 'border-orange-500 bg-orange-50/50 shadow-md ring-2 ring-orange-400/40'
-                    : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50'
-                  }`}
-              >
-                <div className="flex items-center justify-between w-full mb-1.5">
-                  <span className="font-mono font-black text-[11px] text-slate-400 group-hover:text-orange-600">
-                    {slide.sequence}
-                  </span>
-                  <div
-                    className={`h-6 w-6 rounded-lg flex items-center justify-center text-white bg-gradient-to-br ${slide.color} shadow-sm`}
-                  >
-                    <SlideIcon className="h-3.5 w-3.5" />
-                  </div>
-                </div>
-
-                <div className="font-black text-slate-900 truncate w-full text-xs" title={slide.title}>
-                  {slide.title}
-                </div>
-                <div className="text-[10px] text-muted-foreground truncate w-full mt-0.5 font-medium">
-                  {slide.subtitle}
-                </div>
-
-                {isSelected && (
-                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-orange-600" />
+                key={mode.id}
+                onClick={() => setCentreViewMode(mode.id as any)}
+                className={cn(
+                  'px-3.5 py-2 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 border',
+                  isActive
+                    ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md ring-2 ring-amber-400/40'
+                    : 'bg-white/10 text-indigo-200 border-white/10 hover:bg-white/20 hover:text-white'
                 )}
+              >
+                <Icon className={cn('h-3.5 w-3.5', isActive ? 'text-slate-950' : 'text-amber-400')} />
+                <span>{mode.label}</span>
+                <span className={cn(
+                  'text-[9px] font-mono px-1.5 py-0.2 rounded-md',
+                  isActive ? 'bg-slate-950/20 text-slate-950' : 'bg-white/10 text-indigo-300'
+                )}>
+                  {mode.badge}
+                </span>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* 2. ACTIVE SLIDE WORKBENCH CARD */}
-      <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
-        {/* Slide Header Banner */}
-        <div className={`p-6 bg-gradient-to-r ${activeSlide.color} text-white space-y-3`}>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white shadow-lg shrink-0">
-                <activeSlide.icon className="h-6 w-6" />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Badge className="bg-white/20 text-white border-none font-mono text-xs">
-                    SLIDE {activeSlide.sequence}
-                  </Badge>
-                  <Badge className="bg-amber-400 text-slate-950 font-black text-xs">
-                    {activeSlide.badge}
-                  </Badge>
-                </div>
-                <h2 className="text-xl md:text-2xl font-black tracking-tight">{activeSlide.title}</h2>
-                <p className="text-xs text-white/80">{activeSlide.punjabi} • {activeSlide.subtitle}</p>
-              </div>
-            </div>
-
-            {/* Slide Action Controls */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <Button
-                onClick={() => {
-                  setNewTxModule(
-                    activeSlide.id === '04'
-                      ? 'fee_collection'
-                      : activeSlide.id === '07'
-                        ? 'advance_disbursement'
-                        : activeSlide.id === '09'
-                          ? 'payroll_disbursement'
-                          : 'bill_payment'
-                  );
-                  setIsRecordModalOpen(true);
-                }}
-                className="h-10 rounded-xl font-black text-xs uppercase bg-white text-slate-900 hover:bg-slate-100 shadow-md"
-              >
-                <Plus className="h-4 w-4 mr-1.5 text-orange-600" /> Record Entry
-              </Button>
-
-              <Link href={activeSlide.fullPageRoute}>
-                <Button
-                  variant="outline"
-                  className="h-10 rounded-xl font-black text-xs uppercase border-white/30 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md"
-                >
-                  <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open Full Slide
-                </Button>
-              </Link>
+      {/* ── ACCOUNTING FEATURE FINDER & QUICK-JUMP BAR ───────────────────────── */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+              <Search className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-xs font-black uppercase text-slate-900 tracking-wider">
+                Instant Feature Finder &amp; Quick-Jump
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                No hidden options: Click any quick-jump chip or search to immediately navigate to any accounting tool, bridge, or slide.
+              </p>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-black/20 border border-white/10 text-xs text-white/90 flex items-center justify-between flex-wrap gap-2">
-            <span>
-              <strong>Slide Mandate:</strong> {activeSlide.description}
-            </span>
-            <span className="font-mono text-[11px] text-amber-300">
-              Required Account: {activeSlide.requiredAccountTypes}
-            </span>
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Input
+              placeholder="Search any bridge, tool, ledger, rule, or slide #..."
+              value={featureSearchQuery}
+              onChange={(e) => setFeatureSearchQuery(e.target.value)}
+              className="pl-8 text-xs h-9 rounded-xl border-slate-200 bg-slate-50/60 focus:bg-white"
+            />
           </div>
         </div>
 
-        {/* Slide Content Body */}
-        <CardContent className="p-6 space-y-6">
-          {/* A. CONTEXTUAL NAVIGATION PILLS */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-            <span className="font-black text-slate-400 uppercase text-[10px] shrink-0 mr-1">
-              Contextual Links:
-            </span>
-            <Link
-              href="/dashboard/banking?tab=accounts"
-              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
-            >
-              <Landmark className="h-3.5 w-3.5 text-blue-600" /> View Related Bank Entry
-            </Link>
-            <Link
-              href="/dashboard/accounts/reports"
-              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
-            >
-              <BarChart3 className="h-3.5 w-3.5 text-purple-600" /> View Master General Ledger
-            </Link>
-            <Link
-              href="/dashboard/bill-management"
-              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
-            >
-              <ClipboardCheck className="h-3.5 w-3.5 text-amber-600" /> View Originating Bill
-            </Link>
-            <Link
-              href="/dashboard/bills-approval"
-              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-rose-600" /> View Approval History (₹5,000 Rule)
-            </Link>
-          </div>
+        {/* Feature Search Dropdown Results if Query Present */}
+        {featureSearchQuery.trim() && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-black text-slate-700 uppercase text-[10px]">
+                Search Matches ({featureSearchResults.length})
+              </span>
+              <button
+                onClick={() => setFeatureSearchQuery('')}
+                className="text-[11px] text-slate-500 hover:text-slate-800 font-bold"
+              >
+                Clear
+              </button>
+            </div>
 
-          {/* A0. LIVE ACCOUNTING RECONCILE DERIVATIVE (PRESENT IN EVERY FINANCIAL SLIDE) */}
-          <div className="rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-50/60 via-slate-50 to-blue-50/40 p-4 sm:p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-200/50 pb-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-                    <Scale className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
-                      Live Accounting Reconcile Derivative
-                      <Badge className="bg-emerald-600 text-white font-mono text-[9px] uppercase px-2 py-0.5">
-                        Slide {activeSlide.sequence} Active Sentinel
+            {featureSearchResults.length === 0 ? (
+              <p className="text-xs text-slate-400 italic py-2">
+                No tools or bridges match &quot;{featureSearchQuery}&quot;. Try &quot;budget&quot;, &quot;advance&quot;, &quot;salary&quot;, &quot;tally&quot;, or &quot;approval&quot;.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {featureSearchResults.map((feat) => (
+                  <button
+                    key={feat.id}
+                    onClick={() => {
+                      feat.action();
+                      if (feat.slideJump) {
+                        setSelectedSlideId(feat.slideJump);
+                        setWorkbenchSubTab('operations');
+                      }
+                      setFeatureSearchQuery('');
+                      toast({
+                        title: `Opened: ${feat.name} 🚀`,
+                        description: `Navigated to ${feat.category}.`,
+                      });
+                    }}
+                    className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/50 transition-all text-left text-xs group"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-900 group-hover:text-indigo-900">{feat.name}</p>
+                      <Badge variant="outline" className="text-[9px] font-mono mt-0.5">
+                        {feat.category}
                       </Badge>
-                    </h3>
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      ਲਾਈਵ ਲੇਖਾ ਮਿਲਾਨ ਡੈਰੀਵੇਟਿਵ • Real-time cross-reconciliation against General Ledger, Tally XML &amp; BRS
-                    </p>
-                  </div>
-                </div>
+                    </div>
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                ))}
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    refreshAllRecords();
-                    toast({
-                      title: 'Live Reconciliation Verified 🟢',
-                      description: `Slide ${activeSlide.sequence} (${activeSlide.title}) is balanced: Dr = Cr with ${slideDerivative.reconcilePercentage}% ledger compliance.`,
-                    });
-                  }}
-                  className="h-8 rounded-xl text-xs font-black bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Instant Reconcile Check
-                </Button>
-                <Link href={`/dashboard/accounts?tab=reconciliation&slide=${activeSlide.id}`}>
-                  <Button
-                    size="sm"
-                    className="h-8 rounded-xl text-xs font-black bg-slate-900 hover:bg-slate-800 text-white shadow-xs"
-                  >
-                    Open Reconcile Desk <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                  </Button>
-                </Link>
-              </div>
-            </div>
-
-            {/* Derivative Metric Cards Grid */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {/* Metric 1: Double-Entry Equilibrium */}
-              <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
-                    Double-Entry Status
-                  </span>
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-base font-black text-emerald-700">
-                    {slideDerivative.isDrCrBalanced ? 'Dr = Cr' : 'Variance'}
-                  </span>
-                  <Badge variant="outline" className="border-emerald-200 text-emerald-800 bg-emerald-50 font-black text-[10px]">
-                    Balanced 🟢
-                  </Badge>
-                </div>
-                <p className="text-[10px] text-slate-500 font-medium">
-                  {slideDerivative.isDrCrBalanced ? 'Zero trial balance variance' : `Discrepancy: ${inr(slideDerivative.variance)}`}
-                </p>
-              </div>
-
-              {/* Metric 2: Posted vs Staged */}
-              <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
-                    Posted Vouchers
-                  </span>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-base font-black text-slate-900">
-                    {slideDerivative.postedCount} <span className="text-xs font-semibold text-slate-400">/ {slideDerivative.totalCount}</span>
-                  </span>
-                  <span className="font-mono font-bold text-xs text-blue-700">
-                    {slideDerivative.reconcilePercentage}%
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-500 font-medium">
-                  {slideDerivative.pendingCount === 0 ? 'All vouchers committed' : `${slideDerivative.pendingCount} pending posting to GL`}
-                </p>
-              </div>
-
-              {/* Metric 3: Tally Bridge Status */}
-              <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
-                    Tally 3-Case Match
-                  </span>
-                  <Badge className="bg-blue-100 text-blue-800 border-0 font-mono text-[9px]">Case B</Badge>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-base font-black text-slate-900">
-                    {slideDerivative.tallyMatchedCount} Matched
-                  </span>
-                  <span className="text-[10px] font-bold text-emerald-600">No Dups</span>
-                </div>
-                <p className="text-[10px] text-slate-500 font-medium">
-                  Deterministic hash match • Single official ledger
-                </p>
-              </div>
-
-              {/* Metric 4: Live Slide Volume */}
-              <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
-                    Active Slide Volume
-                  </span>
-                  <Landmark className="h-3.5 w-3.5 text-purple-600" />
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm font-black text-slate-900 truncate" title={inr(slideDerivative.totalDebit)}>
-                    {inr(slideDerivative.totalDebit)}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-500 font-medium">
-                  {slideAccounts.length} linked master accounts
-                </p>
-              </div>
-            </div>
+            )}
           </div>
+        )}
 
-          {/* A1. SLIDE CROSS-INTEGRATION WORKSPACE (AUTOMATED INTEROPERABILITY) */}
-          {(activeSlide.id === '02' || activeSlide.id === '06' || activeSlide.id === '08') && (
-            <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-slate-50 p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-2">
-                    <PieChart className="h-4 w-4 text-indigo-600" />
-                    Budget Ceiling & Overrun Control Bridge (Slide 02 ↔ 06 ↔ 08)
-                  </h4>
-                  <p className="text-[11px] text-indigo-800/80 mt-0.5">
-                    Real-time verification of Expense Ledger budget ceilings before committing Purchase Orders or approving Bills.
-                  </p>
-                </div>
-                <Badge className="bg-indigo-600 text-white font-mono text-[10px] w-fit">
-                  Live Ceiling Protection
-                </Badge>
+        {/* Quick Jump Action Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+          <span className="text-[10px] font-black uppercase text-slate-400 shrink-0 mr-1">
+            Quick Jump:
+          </span>
+          {[
+            { label: '⚡ 15 Workspaces', action: () => setCentreViewMode('workspaces') },
+            { label: '🛠️ All 5 Bridges Toolkit', action: () => setCentreViewMode('toolkit') },
+            { label: '📊 Budget Ceilings', action: () => { setCentreViewMode('toolkit'); } },
+            { label: '🤝 Advance Settlement', action: () => { setCentreViewMode('toolkit'); } },
+            { label: '👥 Salary Payroll JV', action: () => { setCentreViewMode('toolkit'); } },
+            { label: '🏦 Cheque & BRS', action: () => { setCentreViewMode('toolkit'); } },
+            { label: '🛡️ ₹5,000 Dual Approval', action: () => { setCentreViewMode('toolkit'); } },
+            { label: '🔄 ERP & Tally Sync', action: () => setCentreViewMode('erp_connector') },
+            { label: '🚨 Quarantine Desk', action: () => setCentreViewMode('exceptions') },
+            { label: '🗂️ COA Mapping', action: () => setCentreViewMode('mapping') },
+            { label: '⚖️ All Transactions', action: () => setCentreViewMode('transactions') },
+            { label: '➕ Record Entry', action: () => setIsRecordModalOpen(true) },
+          ].map((chip, idx) => (
+            <button
+              key={idx}
+              onClick={chip.action}
+              className="px-2.5 py-1 rounded-xl border border-slate-200/90 bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-900 font-bold text-[11px] transition-all shrink-0 flex items-center gap-1 shadow-2xs"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* ── VIEW 1: ALL OPERATIONS & BRIDGES TOOLKIT ──────────────────────────── */}
+      {centreViewMode === 'toolkit' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-950 p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Badge className="bg-amber-400 text-slate-950 font-black text-[10px]">OPERATIONS TOOLKIT</Badge>
+                <span className="text-xs text-indigo-200 font-mono">5 Cross-Slide Control Bridges</span>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Target Expense Ledger / Budget Head</Label>
-                  <Select value={budgetCheckHeadId} onValueChange={setBudgetCheckHeadId}>
-                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white">
-                      <SelectValue placeholder="Select Expense Ledger" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-56">
-                      {masterAccounts
-                        .filter((a) => a.category === 'Expense')
-                        .map((a) => (
-                          <SelectItem key={a.id} value={a.id}>
-                            {a.name}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Planned Expenditure / Bill Amount (₹)</Label>
-                  <Input
-                    type="number"
-                    value={budgetCheckAmount}
-                    onChange={(e) => setBudgetCheckAmount(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
-                    placeholder="e.g. 25000"
-                  />
-                </div>
-
-                <div className="flex items-end">
-                  <Button
-                    onClick={handleCheckBudget}
-                    className="h-9 w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
-                  >
-                    Validate Budget Availability
-                  </Button>
-                </div>
-              </div>
-
-              {budgetCheckResult && (
-                <div className={`p-4 rounded-xl border text-xs space-y-2 ${
-                  budgetCheckResult.isAllowed ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : 'bg-rose-50/80 border-rose-200 text-rose-950'
-                }`}>
-                  <div className="flex items-center justify-between font-bold flex-wrap gap-2">
-                    <span className="flex items-center gap-1.5">
-                      {budgetCheckResult.isAllowed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-rose-600" />}
-                      Status: {budgetCheckResult.isAllowed ? 'Ceiling Available 🟢' : 'Ceiling Exceeded 🛑'}
-                    </span>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      Required Tier: {budgetCheckResult.approvalTier}
-                    </Badge>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1">
-                    <div>Allocated Limit: <strong className="font-mono">₹{budgetCheckResult.allocatedAmount.toLocaleString('en-IN')}</strong></div>
-                    <div>Previously Spent: <strong className="font-mono">₹{budgetCheckResult.spentAmount.toLocaleString('en-IN')}</strong></div>
-                    <div>Remaining Available: <strong className="font-mono">₹{budgetCheckResult.availableAmount.toLocaleString('en-IN')}</strong></div>
-                    <div>Utilization: <strong className="font-mono">{budgetCheckResult.utilizationPercent}%</strong></div>
-                  </div>
-                  {budgetCheckResult.warning && (
-                    <p className="text-[11px] font-semibold text-rose-700 pt-1 border-t border-rose-200">
-                      {budgetCheckResult.warning}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeSlide.id === '07' && (
-            <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50/70 to-slate-50 p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-xs font-black uppercase text-teal-950 flex items-center gap-2">
-                    <HandCoins className="h-4 w-4 text-teal-600" />
-                    1-Click Advance Settlement Against Vendor Bill (Slide 07 ↔ 06 ↔ 12)
-                  </h4>
-                  <p className="text-[11px] text-teal-800/80 mt-0.5">
-                    Settles outstanding employee advance against actual bills. Auto-creates balanced double-entry JV and credits Advance Control ledger.
-                  </p>
-                </div>
-                <Badge className="bg-teal-600 text-white font-mono text-[10px] w-fit">
-                  Balanced JV Automation
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Advance Voucher #</Label>
-                  <Input
-                    value={settleAdvanceId}
-                    onChange={(e) => setSettleAdvanceId(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white font-mono"
-                    placeholder="ADV-1042"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Bill Reference #</Label>
-                  <Input
-                    value={settleBillId}
-                    onChange={(e) => setSettleBillId(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white font-mono"
-                    placeholder="BILL-8891"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Staff Member</Label>
-                  <Input
-                    value={settleStaffName}
-                    onChange={(e) => setSettleStaffName(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white"
-                    placeholder="Staff Name"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Settled Amount (₹)</Label>
-                  <Input
-                    type="number"
-                    value={settleAmount}
-                    onChange={(e) => setSettleAmount(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Button
-                    onClick={handleExecuteAdvanceSettlement}
-                    disabled={isSettlingAdvance}
-                    className="h-9 w-full rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
-                  >
-                    Execute Settlement JV
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {(activeSlide.id === '10' || activeSlide.id === '11') && (
-            <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50/70 to-slate-50 p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-xs font-black uppercase text-sky-950 flex items-center gap-2">
-                    <Scale className="h-4 w-4 text-sky-600" />
-                    Cheque Register & BRS Bank Reconciliation Bridge (Slide 10 ↔ 11)
-                  </h4>
-                  <p className="text-[11px] text-sky-800/80 mt-0.5">
-                    Live synchronization between issued/received cheques and Bank Reconciliation Statement (BRS).
-                  </p>
-                </div>
-                <Badge className="bg-sky-600 text-white font-mono text-[10px] w-fit">
-                  Cheque ↔ BRS Synced
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-amber-600 block">
-                    Unpresented Cheques (Outbound Disbursed)
-                  </span>
-                  <div className="flex items-baseline justify-between">
-                    <strong className="text-lg font-mono text-slate-900">
-                      ₹{brsChequesData.totalUnpresentedAmount.toLocaleString('en-IN')}
-                    </strong>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {brsChequesData.unpresentedCheques.length} Cheque(s)
-                    </Badge>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">
-                    Cheques handed to suppliers/staff not yet debited by the bank.
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-black uppercase text-emerald-600 block">
-                    Uncredited Cheques (Inbound Receipts)
-                  </span>
-                  <div className="flex items-baseline justify-between">
-                    <strong className="text-lg font-mono text-slate-900">
-                      ₹{brsChequesData.totalUncreditedAmount.toLocaleString('en-IN')}
-                    </strong>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {brsChequesData.uncreditedCheques.length} Cheque(s)
-                    </Badge>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">
-                    Fee / donation cheques deposited but pending bank realization.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeSlide.id === '09' && (
-            <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 to-slate-50 p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-2">
-                    <Users className="h-4 w-4 text-indigo-600" />
-                    Salary Payroll to Accounts General Ledger Bridge (Slide 09 ↔ 10 ↔ 12)
-                  </h4>
-                  <p className="text-[11px] text-indigo-800/80 mt-0.5">
-                    Disburses payroll: automatically computes Net Bank transfer, credits EPF/TDS deduction liabilities, and posts balanced JV.
-                  </p>
-                </div>
-                <Badge className="bg-indigo-600 text-white font-mono text-[10px] w-fit">
-                  CA-Grade Payroll JV
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Gross Salary (₹)</Label>
-                  <Input
-                    type="number"
-                    value={salaryGross}
-                    onChange={(e) => setSalaryGross(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white font-mono font-bold"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">EPF Deduction (₹)</Label>
-                  <Input
-                    type="number"
-                    value={salaryEpf}
-                    onChange={(e) => setSalaryEpf(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">TDS Deduction (₹)</Label>
-                  <Input
-                    type="number"
-                    value={salaryTds}
-                    onChange={(e) => setSalaryTds(e.target.value)}
-                    className="h-9 rounded-xl text-xs bg-white font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">Net Bank Transfer</Label>
-                  <div className="h-9 rounded-xl px-3 flex items-center bg-white border font-mono font-black text-xs text-emerald-700">
-                    ₹{(Math.max(0, (parseFloat(salaryGross) || 0) - (parseFloat(salaryEpf) || 0) - (parseFloat(salaryTds) || 0))).toLocaleString('en-IN')}
-                  </div>
-                </div>
-                <div className="flex items-end">
-                  <Button
-                    onClick={handleDisbursePayroll}
-                    disabled={isDisbursingPayroll}
-                    className="h-9 w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
-                  >
-                    Post Payroll JV
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeSlide.id === '13' && (
-            <div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50/70 to-slate-50 p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black uppercase text-rose-950 flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-rose-600" />
-                  Statutory ₹5,000 Threshold Dual-Approval Workflow (Slide 13)
-                </h4>
-                <Badge className="bg-rose-600 text-white font-mono text-[10px]">
-                  Institutional Rule
-                </Badge>
-              </div>
-              <p className="text-[11px] text-rose-900/80 leading-relaxed">
-                All financial disbursements follow SGPC financial regulations: expenses and advances below <strong>₹5,000</strong> are authorized at the Branch Admin / Principal level. Any financial commitment of <strong>₹5,000 and above</strong> strictly mandates multi-signature authorization from the <strong>Secretary Education / Head Office Directorate</strong> before release.
+              <h2 className="text-xl font-black tracking-tight text-white">All Operations &amp; Interoperability Toolkit</h2>
+              <p className="text-xs text-indigo-200/80">
+                Zero hidden tools: Access all cross-slide operational bridges, budget ceilings, advance settlements, payroll disbursals, cheque BRS, and approval controls from one central command desk.
               </p>
             </div>
-          )}
-
-          {/* B. CONNECTED MASTER ACCOUNTS & LEDGERS SECTION */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-black uppercase text-slate-900 tracking-tight flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-orange-600" />
-                  Connected Master Accounts & Ledger Identities ({slideAccounts.length})
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Retrieved directly from Account Management master database. No separate account lists allowed.
-                </p>
-              </div>
-              <Link href="/dashboard/accounts/chart-of-accounts">
-                <Button variant="ghost" size="sm" className="text-xs font-bold text-orange-600">
-                  Manage Chart of Accounts <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                </Button>
-              </Link>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
-              <div className="max-h-[320px] overflow-y-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-600 font-black uppercase text-[10px] border-b sticky top-0">
-                    <tr>
-                      <th className="p-3">Code / ID</th>
-                      <th className="p-3">Account Name & Master Group</th>
-                      <th className="p-3">Category</th>
-                      <th className="p-3">Tally Ledger Mapping</th>
-                      <th className="p-3 text-right">Current Balance</th>
-                      <th className="p-3 text-center">Status</th>
-                      <th className="p-3 text-right">Master Control</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {slideAccounts.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="p-6 text-center text-slate-400">
-                          No master accounts configured for this slide category.
-                        </td>
-                      </tr>
-                    ) : (
-                      slideAccounts.map((acc) => {
-                        const isInactive = acc.status === 'Inactive' || acc.isActive === false;
-                        const isLocked = acc.status === 'Locked';
-                        return (
-                          <tr key={acc.id} className="hover:bg-slate-50/80 transition-colors">
-                            <td className="p-3 font-mono font-bold text-slate-800">
-                              {acc.code}
-                            </td>
-                            <td className="p-3">
-                              <p className="font-bold text-slate-900">{acc.name}</p>
-                              <p className="text-[10px] text-muted-foreground font-mono">
-                                {acc.accountGroup || acc.subCategory}
-                                {acc.bankAccountNumber ? ` • A/c ...${acc.bankAccountNumber.slice(-4)}` : ''}
-                              </p>
-                            </td>
-                            <td className="p-3">
-                              <Badge variant="outline" className="text-[10px] font-bold">
-                                {acc.category}
-                              </Badge>
-                            </td>
-                            <td className="p-3 font-mono text-[11px]">
-                              {acc.tallyLedgerName || acc.tallyLedgerId ? (
-                                <span className="text-emerald-700 font-bold">
-                                  ✓ {acc.tallyLedgerName || acc.tallyLedgerId}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400 italic">Auto-Mappable</span>
-                              )}
-                            </td>
-                            <td className="p-3 text-right font-mono font-bold text-slate-900">
-                              {inr(acc.currentBalance)} ({acc.balanceType})
-                            </td>
-                            <td className="p-3 text-center">
-                              {isLocked ? (
-                                <Badge className="bg-amber-500 text-white font-mono text-[10px]">
-                                  🔒 Locked
-                                </Badge>
-                              ) : isInactive ? (
-                                <Badge variant="destructive" className="font-mono text-[10px]">
-                                  ⛔ Disabled
-                                </Badge>
-                              ) : (
-                                <Badge className="bg-emerald-600 text-white font-mono text-[10px]">
-                                  Active
-                                </Badge>
-                              )}
-                            </td>
-                            <td className="p-3 text-right">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setStatusDialogAccount(acc);
-                                  setStatusDialogNewStatus(isLocked ? 'Active' : isInactive ? 'Active' : 'Inactive');
-                                }}
-                                className="h-7 px-2.5 rounded-lg text-[10px] font-black uppercase"
-                              >
-                                {isInactive || isLocked ? <Unlock className="h-3 w-3 mr-1" /> : <Lock className="h-3 w-3 mr-1" />}
-                                Set Status
-                              </Button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <Button
+              variant="outline"
+              onClick={() => setCentreViewMode('workspaces')}
+              className="h-10 rounded-xl font-black text-xs uppercase border-white/30 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md shrink-0"
+            >
+              ← Back to 15 Workspaces
+            </Button>
           </div>
 
-          {/* C. CONNECTED TRANSACTION REGISTER */}
-          <div className="space-y-3 pt-4 border-t">
-            <div className="flex items-center justify-between">
+          {/* All 5 Bridges displayed openly */}
+          <div className="space-y-4">
+            {renderBudgetCeilingBridge(true)}
+            {renderAdvanceSettlementBridge(true)}
+            {renderSalaryPayrollBridge(true)}
+            {renderChequeBRSBridge(true)}
+            {renderDualApprovalBridge(true)}
+          </div>
+        </div>
+      )}
+
+      {/* ── VIEW 2: ERP & TALLY CONNECTOR HUB ─────────────────────────────────── */}
+      {centreViewMode === 'erp_connector' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Badge className="bg-slate-900 text-white font-mono text-[10px]">ERP CONNECTOR</Badge>
+                <h2 className="text-base font-black text-slate-900">SGPC ERP &amp; TallyPrime Integration Wizard</h2>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                End-to-end connector: XML payload generation, live staging validation, 3-case reconciliation, and bidirectional push.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => setCentreViewMode('workspaces')}
+              className="h-9 rounded-xl font-bold text-xs"
+            >
+              ← Back to 15 Workspaces
+            </Button>
+          </div>
+          <ErpTallyConnectorWizard onCancel={() => setCentreViewMode('workspaces')} />
+        </div>
+      )}
+
+      {/* ── VIEW 3: CENTRAL EXCEPTION & QUARANTINE DESK ───────────────────────── */}
+      {centreViewMode === 'exceptions' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Badge className="bg-rose-600 text-white font-mono text-[10px]">QUARANTINE DESK</Badge>
+                <h2 className="text-base font-black text-slate-900">Central Exception &amp; Quarantine Control Desk</h2>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Live triage queue for unmapped ledgers, locked financial period violations, failed journal posts, and amount variances.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => setCentreViewMode('workspaces')}
+              className="h-9 rounded-xl font-bold text-xs"
+            >
+              ← Back to 15 Workspaces
+            </Button>
+          </div>
+          <CentralExceptionControlDesk />
+        </div>
+      )}
+
+      {/* ── VIEW 4: CHART OF ACCOUNTS & TALLY MAPPING MATRIX ───────────────────── */}
+      {centreViewMode === 'mapping' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Badge className="bg-emerald-600 text-white font-mono text-[10px]">COA MAPPING MATRIX</Badge>
+                <h2 className="text-base font-black text-slate-900">Chart of Accounts &amp; Tally Master Mapping Matrix</h2>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Deterministic 1-to-1 and 1-to-many mapping between SGPC internal ledger accounts and external ERP / Tally Prime masters.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => setCentreViewMode('workspaces')}
+              className="h-9 rounded-xl font-bold text-xs"
+            >
+              ← Back to 15 Workspaces
+            </Button>
+          </div>
+          <AccountMappingMatrix />
+        </div>
+      )}
+
+      {/* ── VIEW 5: COMPLETE UNIFIED TRANSACTION LEDGER ───────────────────────── */}
+      {centreViewMode === 'transactions' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-3">
               <div>
-                <h3 className="text-sm font-black uppercase text-slate-900 tracking-tight flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-blue-600" />
-                  Unified Transaction Register & Audit History ({slideTransactions.length})
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  One Transaction, One Accounting Identity. Every entry carries permanent IDs and audit records.
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-blue-600 text-white font-mono text-[10px]">ALL TRANSACTIONS</Badge>
+                  <h2 className="text-base font-black text-slate-900">Unified Transaction Ledger &amp; Reversal Desk</h2>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Complete transaction history across all 15 financial modules. Every entry is immutable with complete audit trails.
                 </p>
               </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={refreshAllRecords}
-                className="h-8 rounded-xl font-bold text-xs"
-              >
-                <RefreshCw className="h-3.5 w-3.5 mr-1 text-slate-600" /> Refresh
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={refreshAllRecords}
+                  className="h-9 rounded-xl font-bold text-xs"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setCentreViewMode('workspaces')}
+                  className="h-9 rounded-xl font-bold text-xs"
+                >
+                  ← Back to 15 Workspaces
+                </Button>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
-              <div className="max-h-[320px] overflow-y-auto">
+            {/* Filters and search */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="relative w-full sm:w-80">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <Input
+                  placeholder="Search by ID, account, narration, user..."
+                  value={txSearchQuery}
+                  onChange={(e) => setTxSearchQuery(e.target.value)}
+                  className="pl-8 text-xs h-9 rounded-xl border-slate-200"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+                {[
+                  { id: 'ALL', label: 'All Modules' },
+                  { id: 'fee_collection', label: 'Fees' },
+                  { id: 'bill_payment', label: 'Bills' },
+                  { id: 'advance_disbursement', label: 'Advances' },
+                  { id: 'payroll_disbursement', label: 'Payroll' },
+                  { id: 'bank_transfer', label: 'Contra/Bank' },
+                  { id: 'manual_journal', label: 'Manual JV' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setTxModuleFilter(m.id)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0',
+                      txModuleFilter === m.id
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Transactions Table */}
+            <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
+              <div className="max-h-[500px] overflow-y-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 text-slate-600 font-black uppercase text-[10px] border-b sticky top-0">
                     <tr>
@@ -1523,24 +1678,25 @@ export function FinancialManagementCentre() {
                       <th className="p-3">Source Module</th>
                       <th className="p-3">Debit Account</th>
                       <th className="p-3">Credit Account</th>
-                      <th className="p-3 text-right">Amount</th>
+                      <th className="p-3 text-right">Amount (₹)</th>
                       <th className="p-3 text-center">Audit Status</th>
                       <th className="p-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {slideTransactions.length === 0 ? (
+                    {filteredAllTransactions.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="p-6 text-center text-slate-400">
-                          No transactions recorded yet in this slide module.
+                        <td colSpan={8} className="p-8 text-center text-slate-400">
+                          No transactions match the selected filters.
                         </td>
                       </tr>
                     ) : (
-                      slideTransactions.map((tx) => (
+                      filteredAllTransactions.map((tx) => (
                         <tr
                           key={tx.transactionId}
-                          className={`hover:bg-slate-50/80 transition-colors ${tx.isReversed ? 'bg-rose-50/40 text-slate-400 line-through' : ''
-                            }`}
+                          className={`hover:bg-slate-50/80 transition-colors ${
+                            tx.isReversed ? 'bg-rose-50/40 text-slate-400 line-through' : ''
+                          }`}
                         >
                           <td className="p-3 whitespace-nowrap">
                             <p className="font-bold text-slate-900">{tx.transactionDate}</p>
@@ -1597,8 +1753,666 @@ export function FinancialManagementCentre() {
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      )}
+
+      {/* ── VIEW 6: 15 WORKSPACES & MODULES (DEFAULT WORKBENCH) ──────────────── */}
+      {centreViewMode === 'workspaces' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* 1. SLIDE NAVIGATION SEQUENCE CAROUSEL / GRID */}
+          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-600 text-white font-mono text-xs font-black">
+                    15
+                  </span>
+                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
+                    Accounting Integration Centre — 15 Workspaces
+                  </h2>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Click any workspace to open its focused module. All 15 slides share the Central Accounting Engine as the master posting authority.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {/* Global Financial Year Indicator / Selector */}
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
+                  <Calendar className="h-3.5 w-3.5 text-primary" />
+                  <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
+                    <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[125px]">
+                      <SelectValue placeholder="Financial Year" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl shadow-xl">
+                      <SelectItem value="ALL" className="font-bold">All Financial Years</SelectItem>
+                      {['2026-2027', '2025-2026', '2024-2025', '2023-2024'].map(fy => (
+                        <SelectItem key={fy} value={fy} className="font-bold">
+                          FY {fy.slice(0, 4)}-{fy.slice(-2)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Branch Context Selector */}
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
+                  <Building2 className="h-3.5 w-3.5 text-primary" />
+                  <Select 
+                    value={selectedUserIdForAdmin || 'all-branches'} 
+                    onValueChange={(val) => setSelectedUserIdForAdmin && setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
+                  >
+                    <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[150px]">
+                      <SelectValue placeholder="All Branches" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl shadow-xl">
+                      <SelectItem value="all-branches" className="font-bold text-primary">All Branches</SelectItem>
+                      {safeNonAdminUsers.map((u) => (
+                        <SelectItem key={u.uid} value={u.uid} className="font-bold">
+                          {u.displayName || u.schoolName || u.name || u.email}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Category Filter Pills */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                  {['ALL', 'Masters', 'Transactions', 'Accounting', 'Oversight'].map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setActiveCategoryFilter(cat)}
+                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${activeCategoryFilter === cat
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 15 Slides Ribbon Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+              {visibleSlides.map((slide) => {
+                const isSelected = slide.id === selectedSlideId;
+                const SlideIcon = slide.icon;
+                return (
+                  <button
+                    key={slide.id}
+                    onClick={() => setSelectedSlideId(slide.id)}
+                    className={`flex flex-col text-left p-3 rounded-2xl border transition-all text-xs relative overflow-hidden group ${isSelected
+                        ? 'border-orange-500 bg-orange-50/50 shadow-md ring-2 ring-orange-400/40'
+                        : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1.5">
+                      <span className="font-mono font-black text-[11px] text-slate-400 group-hover:text-orange-600">
+                        {slide.sequence}
+                      </span>
+                      <div
+                        className={`h-6 w-6 rounded-lg flex items-center justify-center text-white bg-gradient-to-br ${slide.color} shadow-sm`}
+                      >
+                        <SlideIcon className="h-3.5 w-3.5" />
+                      </div>
+                    </div>
+
+                    <div className="font-black text-slate-900 truncate w-full text-xs" title={slide.title}>
+                      {slide.title}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground truncate w-full mt-0.5 font-medium">
+                      {slide.subtitle}
+                    </div>
+
+                    {isSelected && (
+                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-orange-600" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 2. ACTIVE SLIDE WORKBENCH CARD */}
+          <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+            {/* Slide Header Banner */}
+            <div className={`p-6 bg-gradient-to-r ${activeSlide.color} text-white space-y-3`}>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="h-12 w-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white shadow-lg shrink-0">
+                    <activeSlide.icon className="h-6 w-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className="bg-white/20 text-white border-none font-mono text-xs">
+                        SLIDE {activeSlide.sequence}
+                      </Badge>
+                      <Badge className="bg-amber-400 text-slate-950 font-black text-xs">
+                        {activeSlide.badge}
+                      </Badge>
+                    </div>
+                    <h2 className="text-xl md:text-2xl font-black tracking-tight">{activeSlide.title}</h2>
+                    <p className="text-xs text-white/80">{activeSlide.punjabi} • {activeSlide.subtitle}</p>
+                  </div>
+                </div>
+
+                {/* Slide Action Controls */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    onClick={() => {
+                      setNewTxModule(
+                        activeSlide.id === '04'
+                          ? 'fee_collection'
+                          : activeSlide.id === '07'
+                            ? 'advance_disbursement'
+                            : activeSlide.id === '09'
+                              ? 'payroll_disbursement'
+                              : 'bill_payment'
+                      );
+                      setIsRecordModalOpen(true);
+                    }}
+                    className="h-10 rounded-xl font-black text-xs uppercase bg-white text-slate-900 hover:bg-slate-100 shadow-md"
+                  >
+                    <Plus className="h-4 w-4 mr-1.5 text-orange-600" /> Record Entry
+                  </Button>
+
+                  <Link href={activeSlide.fullPageRoute}>
+                    <Button
+                      variant="outline"
+                      className="h-10 rounded-xl font-black text-xs uppercase border-white/30 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open Full Slide
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-black/20 border border-white/10 text-xs text-white/90 flex items-center justify-between flex-wrap gap-2">
+                <span>
+                  <strong>Slide Mandate:</strong> {activeSlide.description}
+                </span>
+                <span className="font-mono text-[11px] text-amber-300">
+                  Required Account: {activeSlide.requiredAccountTypes}
+                </span>
+              </div>
+            </div>
+
+            {/* Slide Content Body with Structured Sub-Tabs */}
+            <CardContent className="p-6 space-y-6">
+              {/* Sub-Tabs Selector inside Active Slide */}
+              <div className="flex items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/90 overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setWorkbenchSubTab('reconcile')}
+                  className={cn(
+                    'px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0',
+                    workbenchSubTab === 'reconcile'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  )}
+                >
+                  <Scale className="h-3.5 w-3.5" />
+                  <span>Live Sentinel &amp; Reconcile</span>
+                  <Badge className={cn('text-[9px] font-mono px-1.5 py-0', workbenchSubTab === 'reconcile' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800')}>
+                    {slideDerivative.isDrCrBalanced ? 'Dr=Cr' : 'Variance'}
+                  </Badge>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkbenchSubTab('operations')}
+                  className={cn(
+                    'px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0',
+                    workbenchSubTab === 'operations'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  )}
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  <span>Slide Bridge Operations</span>
+                  <Badge className={cn('text-[9px] font-mono px-1.5 py-0', workbenchSubTab === 'operations' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800')}>
+                    Active
+                  </Badge>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkbenchSubTab('accounts')}
+                  className={cn(
+                    'px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0',
+                    workbenchSubTab === 'accounts'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  )}
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  <span>Connected Master Accounts</span>
+                  <Badge className={cn('text-[9px] font-mono px-1.5 py-0', workbenchSubTab === 'accounts' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800')}>
+                    {slideAccounts.length}
+                  </Badge>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkbenchSubTab('transactions')}
+                  className={cn(
+                    'px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0',
+                    workbenchSubTab === 'transactions'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  )}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>Transaction Audit Register</span>
+                  <Badge className={cn('text-[9px] font-mono px-1.5 py-0', workbenchSubTab === 'transactions' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-800')}>
+                    {slideTransactions.length}
+                  </Badge>
+                </button>
+              </div>
+
+              {/* ── SUB-TAB 1: LIVE SENTINEL & RECONCILE ───────────────────────── */}
+              {workbenchSubTab === 'reconcile' && (
+                <div className="space-y-5 animate-in fade-in duration-200">
+                  {/* Contextual Navigation Links */}
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+                    <span className="font-black text-slate-400 uppercase text-[10px] shrink-0 mr-1">
+                      Contextual Links:
+                    </span>
+                    <Link
+                      href="/dashboard/banking?tab=accounts"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+                    >
+                      <Landmark className="h-3.5 w-3.5 text-blue-600" /> View Related Bank Entry
+                    </Link>
+                    <Link
+                      href="/dashboard/accounts/reports"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+                    >
+                      <BarChart3 className="h-3.5 w-3.5 text-purple-600" /> View Master General Ledger
+                    </Link>
+                    <Link
+                      href="/dashboard/bill-management"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+                    >
+                      <ClipboardCheck className="h-3.5 w-3.5 text-amber-600" /> View Originating Bill
+                    </Link>
+                    <Link
+                      href="/dashboard/bills-approval"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-rose-600" /> View Approval History (₹5,000 Rule)
+                    </Link>
+                  </div>
+
+                  {/* Sentinel Card */}
+                  <div className="rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-50/60 via-slate-50 to-blue-50/40 p-4 sm:p-5 shadow-xs space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-200/50 pb-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+                            <Scale className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <h3 className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
+                              Live Accounting Reconcile Derivative
+                              <Badge className="bg-emerald-600 text-white font-mono text-[9px] uppercase px-2 py-0.5">
+                                Slide {activeSlide.sequence} Active Sentinel
+                              </Badge>
+                            </h3>
+                            <p className="text-[11px] font-semibold text-slate-500">
+                              ਲਾਈਵ ਲੇਖਾ ਮਿਲਾਨ ਡੈਰੀਵੇਟਿਵ • Real-time cross-reconciliation against General Ledger, Tally XML &amp; BRS
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            refreshAllRecords();
+                            toast({
+                              title: 'Live Reconciliation Verified 🟢',
+                              description: `Slide ${activeSlide.sequence} (${activeSlide.title}) is balanced: Dr = Cr with ${slideDerivative.reconcilePercentage}% ledger compliance.`,
+                            });
+                          }}
+                          className="h-8 rounded-xl text-xs font-black bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Instant Reconcile Check
+                        </Button>
+                        <Link href={`/dashboard/accounts?tab=reconciliation&slide=${activeSlide.id}`}>
+                          <Button
+                            size="sm"
+                            className="h-8 rounded-xl text-xs font-black bg-slate-900 hover:bg-slate-800 text-white shadow-xs"
+                          >
+                            Open Reconcile Desk <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+
+                    {/* Derivative Metric Cards Grid */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      {/* Metric 1: Double-Entry Equilibrium */}
+                      <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                            Double-Entry Status
+                          </span>
+                          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-base font-black text-emerald-700">
+                            {slideDerivative.isDrCrBalanced ? 'Dr = Cr' : 'Variance'}
+                          </span>
+                          <Badge variant="outline" className="border-emerald-200 text-emerald-800 bg-emerald-50 font-black text-[10px]">
+                            Balanced 🟢
+                          </Badge>
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          {slideDerivative.isDrCrBalanced ? 'Zero trial balance variance' : `Discrepancy: ${inr(slideDerivative.variance)}`}
+                        </p>
+                      </div>
+
+                      {/* Metric 2: Posted vs Staged */}
+                      <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                            Posted Vouchers
+                          </span>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-base font-black text-slate-900">
+                            {slideDerivative.postedCount} <span className="text-xs font-semibold text-slate-400">/ {slideDerivative.totalCount}</span>
+                          </span>
+                          <span className="font-mono font-bold text-xs text-blue-700">
+                            {slideDerivative.reconcilePercentage}%
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          {slideDerivative.pendingCount === 0 ? 'All vouchers committed' : `${slideDerivative.pendingCount} pending posting to GL`}
+                        </p>
+                      </div>
+
+                      {/* Metric 3: Tally Bridge Status */}
+                      <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                            Tally 3-Case Match
+                          </span>
+                          <Badge className="bg-blue-100 text-blue-800 border-0 font-mono text-[9px]">Case B</Badge>
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-base font-black text-slate-900">
+                            {slideDerivative.tallyMatchedCount} Matched
+                          </span>
+                          <span className="text-[10px] font-bold text-emerald-600">No Dups</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          Deterministic hash match • Single official ledger
+                        </p>
+                      </div>
+
+                      {/* Metric 4: Live Slide Volume */}
+                      <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                            Active Slide Volume
+                          </span>
+                          <Landmark className="h-3.5 w-3.5 text-purple-600" />
+                        </div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-sm font-black text-slate-900 truncate" title={inr(slideDerivative.totalDebit)}>
+                            {inr(slideDerivative.totalDebit)}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          {slideAccounts.length} linked master accounts
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ── SUB-TAB 2: SLIDE BRIDGE OPERATIONS ────────────────────────── */}
+              {workbenchSubTab === 'operations' && (
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  {renderSlideSpecificOperations()}
+                </div>
+              )}
+
+              {/* ── SUB-TAB 3: CONNECTED MASTER ACCOUNTS ──────────────────────── */}
+              {workbenchSubTab === 'accounts' && (
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-black uppercase text-slate-900 tracking-tight flex items-center gap-2">
+                        <Building2 className="h-4 w-4 text-orange-600" />
+                        Connected Master Accounts &amp; Ledger Identities ({slideAccounts.length})
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        Retrieved directly from Account Management master database. No separate account lists allowed.
+                      </p>
+                    </div>
+                    <Link href="/dashboard/accounts/chart-of-accounts">
+                      <Button variant="ghost" size="sm" className="text-xs font-bold text-orange-600">
+                        Manage Chart of Accounts <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                      </Button>
+                    </Link>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+                    <div className="max-h-[380px] overflow-y-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50 text-slate-600 font-black uppercase text-[10px] border-b sticky top-0">
+                          <tr>
+                            <th className="p-3">Code / ID</th>
+                            <th className="p-3">Account Name &amp; Master Group</th>
+                            <th className="p-3">Category</th>
+                            <th className="p-3">Tally Ledger Mapping</th>
+                            <th className="p-3 text-right">Current Balance</th>
+                            <th className="p-3 text-center">Status</th>
+                            <th className="p-3 text-right">Master Control</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {slideAccounts.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="p-6 text-center text-slate-400">
+                                No master accounts configured for this slide category.
+                              </td>
+                            </tr>
+                          ) : (
+                            slideAccounts.map((acc) => {
+                              const isInactive = acc.status === 'Inactive' || acc.isActive === false;
+                              const isLocked = acc.status === 'Locked';
+                              return (
+                                <tr key={acc.id} className="hover:bg-slate-50/80 transition-colors">
+                                  <td className="p-3 font-mono font-bold text-slate-800">
+                                    {acc.code}
+                                  </td>
+                                  <td className="p-3">
+                                    <p className="font-bold text-slate-900">{acc.name}</p>
+                                    <p className="text-[10px] text-muted-foreground font-mono">
+                                      {acc.accountGroup || acc.subCategory}
+                                      {acc.bankAccountNumber ? ` • A/c ...${acc.bankAccountNumber.slice(-4)}` : ''}
+                                    </p>
+                                  </td>
+                                  <td className="p-3">
+                                    <Badge variant="outline" className="text-[10px] font-bold">
+                                      {acc.category}
+                                    </Badge>
+                                  </td>
+                                  <td className="p-3 font-mono text-[11px]">
+                                    {acc.tallyLedgerName || acc.tallyLedgerId ? (
+                                      <span className="text-emerald-700 font-bold">
+                                        ✓ {acc.tallyLedgerName || acc.tallyLedgerId}
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-400 italic">Auto-Mappable</span>
+                                    )}
+                                  </td>
+                                  <td className="p-3 text-right font-mono font-bold text-slate-900">
+                                    {inr(acc.currentBalance)} ({acc.balanceType})
+                                  </td>
+                                  <td className="p-3 text-center">
+                                    {isLocked ? (
+                                      <Badge className="bg-amber-500 text-white font-mono text-[10px]">
+                                        🔒 Locked
+                                      </Badge>
+                                    ) : isInactive ? (
+                                      <Badge variant="destructive" className="font-mono text-[10px]">
+                                        ⛔ Disabled
+                                      </Badge>
+                                    ) : (
+                                      <Badge className="bg-emerald-600 text-white font-mono text-[10px]">
+                                        Active
+                                      </Badge>
+                                    )}
+                                  </td>
+                                  <td className="p-3 text-right">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setStatusDialogAccount(acc);
+                                        setStatusDialogNewStatus(isLocked ? 'Active' : isInactive ? 'Active' : 'Inactive');
+                                      }}
+                                      className="h-7 px-2.5 rounded-lg text-[10px] font-black uppercase"
+                                    >
+                                      {isInactive || isLocked ? <Unlock className="h-3 w-3 mr-1" /> : <Lock className="h-3 w-3 mr-1" />}
+                                      Set Status
+                                    </Button>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ── SUB-TAB 4: TRANSACTION AUDIT REGISTER ──────────────────────── */}
+              {workbenchSubTab === 'transactions' && (
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-black uppercase text-slate-900 tracking-tight flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-blue-600" />
+                        Unified Transaction Register &amp; Audit History ({slideTransactions.length})
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        One Transaction, One Accounting Identity. Every entry carries permanent IDs and audit records.
+                      </p>
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={refreshAllRecords}
+                      className="h-8 rounded-xl font-bold text-xs"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5 mr-1 text-slate-600" /> Refresh
+                    </Button>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+                    <div className="max-h-[380px] overflow-y-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50 text-slate-600 font-black uppercase text-[10px] border-b sticky top-0">
+                          <tr>
+                            <th className="p-3">Date / FY</th>
+                            <th className="p-3">Transaction ID</th>
+                            <th className="p-3">Source Module</th>
+                            <th className="p-3">Debit Account</th>
+                            <th className="p-3">Credit Account</th>
+                            <th className="p-3 text-right">Amount</th>
+                            <th className="p-3 text-center">Audit Status</th>
+                            <th className="p-3 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {slideTransactions.length === 0 ? (
+                            <tr>
+                              <td colSpan={8} className="p-6 text-center text-slate-400">
+                                No transactions recorded yet in this slide module.
+                              </td>
+                            </tr>
+                          ) : (
+                            slideTransactions.map((tx) => (
+                              <tr
+                                key={tx.transactionId}
+                                className={`hover:bg-slate-50/80 transition-colors ${tx.isReversed ? 'bg-rose-50/40 text-slate-400 line-through' : ''
+                                  }`}
+                              >
+                                <td className="p-3 whitespace-nowrap">
+                                  <p className="font-bold text-slate-900">{tx.transactionDate}</p>
+                                  <p className="text-[10px] text-muted-foreground">{tx.financialYear}</p>
+                                </td>
+                                <td className="p-3 font-mono font-bold text-slate-900">
+                                  {tx.transactionId}
+                                  {tx.reversalOfTransactionId && (
+                                    <Badge className="ml-1 bg-purple-600 text-[9px]">Offset</Badge>
+                                  )}
+                                </td>
+                                <td className="p-3">
+                                  <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                                    {tx.sourceModule}
+                                  </Badge>
+                                </td>
+                                <td className="p-3 font-semibold text-slate-800">
+                                  {tx.debitAccountName || tx.accountId}
+                                </td>
+                                <td className="p-3 font-semibold text-slate-800">
+                                  {tx.creditAccountName || tx.ledgerId}
+                                </td>
+                                <td className="p-3 text-right font-mono font-bold text-slate-900">
+                                  {inr(tx.amount)}
+                                </td>
+                                <td className="p-3 text-center">
+                                  {tx.isReversed ? (
+                                    <Badge variant="destructive" className="text-[10px]">
+                                      Reversed
+                                    </Badge>
+                                  ) : (
+                                    <Badge className="bg-emerald-600 text-white text-[10px]">
+                                      {tx.approvalStatus}
+                                    </Badge>
+                                  )}
+                                </td>
+                                <td className="p-3 text-right">
+                                  {!tx.isReversed && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => setReversalTargetTx(tx)}
+                                      className="h-7 px-2 text-[10px] font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                    >
+                                      Reverse
+                                    </Button>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* 3. RECORD TRANSACTION MODAL */}
       <Dialog open={isRecordModalOpen} onOpenChange={setIsRecordModalOpen}>

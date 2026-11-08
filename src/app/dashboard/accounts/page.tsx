@@ -897,7 +897,7 @@ export default function AccountsHubPage() {
             </Card>
           </div>
 
-                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (12 SLIDES COMMAND BANNER) */}
+                    {/* FEATURED: CENTRAL ACCOUNTING MODULE (15 SLIDES COMMAND BANNER) */}
           <div className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-xl">
             <div className="absolute -top-12 -right-12 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -907,7 +907,7 @@ export default function AccountsHubPage() {
                     Master ERP Accounting
                   </Badge>
                   <Badge variant="outline" className="border-indigo-400/40 bg-indigo-400/10 text-indigo-300 text-[11px] font-bold">
-                    12 Synchronized Financial Slides
+                    15 Synchronized Financial Workspaces
                   </Badge>
                   <Badge variant="outline" className="border-emerald-400/40 bg-emerald-400/10 text-emerald-300 text-[11px] font-bold">
                     Double-Entry Auto Posting
@@ -916,27 +916,30 @@ export default function AccountsHubPage() {
                 <div>
                   <h2 className="text-xl md:text-3xl font-black text-white flex items-center gap-2.5">
                     <Layers className="h-6 w-6 text-indigo-400" />
-                    <span>Integrated Accounting & Financial Management Module</span>
+                    <span>Integrated Accounting & Financial Management Centre</span>
                   </h2>
                   <p className="text-xs md:text-sm text-indigo-200/90 mt-1 leading-relaxed">
-                    Complete institutional accounting engine spanning all 12 operational slides: Master Chart of Accounts, Bank Accounts, Day Book, Cash Book, Journal Vouchers, General Ledger, Trial Balance, Profit & Loss, Balance Sheet, Budget Control, Staff Advances, and Fixed Assets.
+                    Complete institutional accounting engine spanning all 15 operational slides: Financial Overview, Chart of Accounts, Income Management, Expense Management, Fee Integration, Bill Management, Advance Management, Purchase Management, Salary & Payroll, Bank & Cash, Reconciliation & BRS, Journal & Ledger, General Ledger, Financial Reports, and Audit & Compliance.
                   </p>
                 </div>
-                {/* 12 Slides Quick Navigation Pills */}
+                {/* 15 Slides Quick Navigation Pills */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {[
-                    { label: '1. Chart of Accounts', tab: 'chart_of_accounts' },
-                    { label: '2. Bank Accounts', tab: 'bank_accounts' },
-                    { label: '3. Day Book', tab: 'day_book' },
-                    { label: '4. Cash Book', tab: 'day_book' },
-                    { label: '5. Journal Vouchers', tab: 'vouchers' },
-                    { label: '6. General Ledger', tab: 'reports_audit' },
-                    { label: '7. Trial Balance', tab: 'reports_audit' },
-                    { label: '8. Profit & Loss', tab: 'reports_audit' },
-                    { label: '9. Balance Sheet', tab: 'reports_audit' },
-                    { label: '10. Budget Control', tab: 'financial_centre' },
-                    { label: '11. Advances', tab: 'financial_centre' },
-                    { label: '12. Fixed Assets', tab: 'financial_centre' },
+                    { label: '1. Overview', tab: 'financial_centre' },
+                    { label: '2. Chart of Accounts', tab: 'chart_of_accounts' },
+                    { label: '3. Income', tab: 'financial_centre' },
+                    { label: '4. Expenses', tab: 'day_book' },
+                    { label: '5. Fees', tab: 'financial_centre' },
+                    { label: '6. Bills', tab: 'financial_centre' },
+                    { label: '7. Advances', tab: 'financial_centre' },
+                    { label: '8. Purchases', tab: 'financial_centre' },
+                    { label: '9. Salary', tab: 'financial_centre' },
+                    { label: '10. Bank & Cash', tab: 'bank_accounts' },
+                    { label: '11. BRS & Reconciliation', tab: 'tally_reconciliation' },
+                    { label: '12. Journal Vouchers', tab: 'vouchers' },
+                    { label: '13. General Ledger', tab: 'reports_audit' },
+                    { label: '14. Reports & Statements', tab: 'reports_audit' },
+                    { label: '15. Audit & Compliance', tab: 'financial_centre' },
                   ].map((s, idx) => (
                     <button
                       key={idx}
