@@ -234,172 +234,16 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
     }
     setIsGeneratingPdf(true);
     try {
-      const currentLayout = getSalaryPdfLayoutSettings();
-      const densityScale = getSalaryPdfDensityScale(currentLayout.density);
-      const userPdfSettings = currentUserProfile?.salaryPdfSettings;
-      const effectiveFontSize = userPdfSettings?.fontSize || (8 * densityScale);
-      const effectiveCellPadding = userPdfSettings?.cellPadding !== undefined ? userPdfSettings.cellPadding : (3 * densityScale);
-      const effectiveLineWidth = userPdfSettings?.lineWidth !== undefined ? userPdfSettings.lineWidth : 0.1;
-      const isHeaderBold = userPdfSettings?.isHeaderBold !== false;
-      const isAllTextBold = userPdfSettings?.isAllTextBold !== undefined ? userPdfSettings.isAllTextBold : true;
-
-      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const reportPeriod = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
-
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text((currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 28, { align: 'center' });
-      
-      doc.setFontSize(11);
-      doc.setTextColor(180, 83, 9);
-      doc.text('PRELIMINARY DRAFT SALARY BILL (UNSUBMITTED / DRAFT ESTIMATE)', pageWidth / 2, 43, { align: 'center' });
-      doc.setFontSize(8.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(`BRANCH WORKING ESTIMATE  |  PERIOD: ${reportPeriod}  |  STATUS: [DRAFT PREVIEW WITH QR VERIFICATION]`, pageWidth / 2, 55, { align: 'center' });
-      doc.setTextColor(0, 0, 0);
-
-      const headCol1: any[] = [
-        { content: 'EMPLOYEE DETAILS', colSpan: 3, styles: { halign: 'center', fillColor: [220, 220, 220] } },
-        { content: 'SALARY MATRIX', colSpan: 3, styles: { halign: 'center', fillColor: [240, 240, 240] } },
-        { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: [220, 220, 220] } },
-        { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } },
-        { content: 'DEDUCTIONS', colSpan: 3, styles: { halign: 'center', fillColor: [220, 220, 220] } },
-        { content: 'TOTAL DED', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } },
-        { content: 'NET PAY', colSpan: 1, styles: { halign: 'center', fillColor: [220, 220, 220] } }
-      ];
-
-      const hasTds = userSalaries.some(s => 
-        (Number(s.tdsDeduction) > 0) || 
-        s.deductions?.some(d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false && Number(d.value) > 0)
-      );
-
-      const headCol2: string[] = [
-        'SR.', 'NAME', 'DESIG', 'BASIC', 'DAYS', 'PRORATED', 'EPF', 'ESI', 'GROSS', 'EPF', 'ESI', hasTds ? 'TDS / OTHER' : 'OTHER DED.', 'TOTAL DED', 'NET PAY'
-      ];
-
-      const head = [headCol1, headCol2];
-
-      let totalBase = 0;
-      let totalDays = 0;
-      let totalPro = 0;
-      let totalEmployerEpf = 0;
-      let totalEmployerEsi = 0;
-      let totalGross = 0;
-      let totalEmpEpf = 0;
-      let totalEmpEsi = 0;
-      let totalOtherDed = 0;
-      let totalDeductions = 0;
-      let totalNet = 0;
-
-      const body: any[] = userSalaries.map((s, idx) => {
-        const emp = getEmployee(s.employeeId);
-        const baseAmount = Math.round(Number(s.baseAmount || s.basicSalary) || 0);
-        const payableDays = s.payableDays || s.totalDays || 0;
-        const prorated = Math.round(Number(s.basicSalary) || 0);
-        const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
-        const empEsi = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
-        const itemizedTds = s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value;
-        const tds = itemizedTds !== undefined
-          ? Math.round(itemizedTds)
-          : (s.fleetBreakdown && s.fleetBreakdown.length > 0
-              ? s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
-              : (Number(s.tdsDeduction) > 0 && s.tdsDeduction !== s.totalDeductions ? Math.round(Number(s.tdsDeduction)) : 0));
-        const advance = Math.round(Number(s.advanceDeduction || s.advance) || 0);
-        const otherNonEpfEsi = (s.deductions || [])
-          .filter(d => !['epf', 'esi'].includes(d.name.toLowerCase()) && !d.name.toLowerCase().includes('tds'))
-          .reduce((acc, d) => acc + (d.value || 0), 0);
-        const advanceOrTds = Math.round(tds + advance + otherNonEpfEsi);
-        const employerEpf = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
-        const employerEsi = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
-        const gross = Math.round(Number(s.grossSalary) || 0);
-        const totalDed = Math.round(empEpf + empEsi + advanceOrTds);
-        const net = Math.round(Number(s.netSalary) || (gross - totalDed));
-
-        totalBase += baseAmount;
-        totalDays += payableDays;
-        totalPro += prorated;
-        totalEmployerEpf += employerEpf;
-        totalEmployerEsi += employerEsi;
-        totalGross += gross;
-        totalEmpEpf += empEpf;
-        totalEmpEsi += empEsi;
-        totalOtherDed += advanceOrTds;
-        totalDeductions += totalDed;
-        totalNet += net;
-
-        return [
-          emp?.srNo || (idx + 1),
-          (emp?.name || 'Staff').toUpperCase(),
-          (emp?.designation || 'Staff').toUpperCase(),
-          baseAmount,
-          payableDays,
-          prorated,
-          employerEpf,
-          employerEsi,
-          gross,
-          empEpf,
-          empEsi,
-          advanceOrTds,
-          totalDed,
-          net
-        ];
+      const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+      const doc = await exportSalariesToPdf(userSalaries, employees, employeeGroups, {
+        title: 'Preliminary Draft Salary Bill',
+        filename: `Draft_Salary_Bill_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}`,
+        periodText,
+        branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+        statusType: 'Draft',
+        includeQrCode: true,
+        pdfSettings: currentUserProfile?.salaryPdfSettings,
       });
-
-      const totalRow: any[] = [
-        { content: 'TOTAL', colSpan: 3, styles: { fontStyle: 'bold', halign: 'left' } },
-        totalBase,
-        '',
-        totalPro,
-        totalEmployerEpf,
-        totalEmployerEsi,
-        totalGross,
-        totalEmpEpf,
-        totalEmpEsi,
-        totalOtherDed,
-        totalDeductions,
-        totalNet
-      ];
-      body.push(totalRow);
-
-      (doc as any).autoTable({
-        head,
-        body,
-        startY: 65,
-        theme: 'grid',
-        styles: {
-          fontSize: effectiveFontSize,
-          cellPadding: effectiveCellPadding,
-          lineWidth: effectiveLineWidth,
-          lineColor: [0, 0, 0],
-          textColor: [0, 0, 0],
-          fontStyle: isAllTextBold ? 'bold' : 'normal',
-          minCellHeight: userPdfSettings?.minCellHeight || 0,
-        },
-        headStyles: {
-          fontStyle: isHeaderBold ? 'bold' : 'normal',
-          halign: 'center',
-          textColor: [0, 0, 0],
-        },
-      });
-
-      await generateSecurePdf(
-        db,
-        doc,
-        `Draft Salary Bill - ${reportPeriod}`,
-        currentUserProfile?.uid || currentUser?.uid || 'authorized-user',
-        currentUserProfile?.branchId || currentUserProfile?.email || 'central',
-        {
-          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
-          creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-          branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
-          institutionName: (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(),
-          approvalStatus: 'Draft',
-          isApproved: false,
-          signatoryAuthority: 'Branch Preparation Desk (Draft Only)',
-          approvalRemarks: 'Preliminary draft bill for branch audit preview with official verification QR code. Not authorized for final disbursal.'
-        }
-      );
 
       const dataUri = doc.output('datauristring');
       const filename = `Draft_Salary_Bill_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}.pdf`;
@@ -410,6 +254,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         title: 'Draft Salary Bill PDF Generated',
         description: 'Document generated with encrypted verification QR code and opened in preview.'
       });
+      return;
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating PDF.' });
     } finally {

@@ -678,37 +678,27 @@ export function AppSidebar() {
       ]
     },
     {
-      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਜਮਾਤਾਂ' : 'STUDENTS & CLASSES',
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਪ੍ਰਬੰਧਨ' : 'ACADEMIC MANAGEMENT',
       items: [
-        {
-          href: '/dashboard/student-management',
-          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਜਮਾਤ ਪ੍ਰਬੰਧਨ' : 'Students & Classes',
-          icon: Users,
-          color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800',
-          roles: ['admin', 'branch'],
-          duty: 'canManageFees',
-          featureId: 'student_management',
-          subItems: [
-            { href: '/dashboard/udise-preparation', label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation', icon: FileSpreadsheet },
-            { href: '/dashboard/id-cards', label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ, ਬੱਸ ਪਾਸ ਤੇ ਸਰਟੀਫਿਕੇਟ' : 'ID Cards, Bus Pass & Certificates', icon: Contact, duty: 'canIssueIdCards', featureId: 'id_cards' },
-          ],
-        },
         {
           href: '/dashboard/academics',
           label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਪ੍ਰਬੰਧਨ' : 'Academic Management',
-          icon: CalendarDays,
+          icon: GraduationCap,
           color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
           roles: ['admin', 'branch'],
           duty: 'canManageTimetable',
           featureId: 'timetable',
           subItems: [
             { href: '/dashboard/academics?tab=overview', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਸੰਖੇਪ' : 'Academic Overview', icon: BarChart3 },
+            { href: '/dashboard/academics?tab=students', label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਦਾਖ਼ਲਾ' : 'Students & Admissions', icon: Users },
+            { href: '/dashboard/academics?tab=classes', label: isPunjabi ? 'ਜਮਾਤਾਂ ਅਤੇ ਸੈਕਸ਼ਨ' : 'Classes & Sections', icon: Layers },
             { href: '/dashboard/academics?tab=mapping', label: isPunjabi ? 'ਅਧਿਆਪਕ-ਵਿਸ਼ਾ ਮੈਪਿੰਗ' : 'Teacher–Subject Mapping', icon: BookOpen },
             { href: '/dashboard/academics?tab=workload', label: isPunjabi ? 'ਅਧਿਆਪਨ ਕੰਮ ਦਾ ਬੋਝ' : 'Teaching Workload', icon: Target },
             { href: '/dashboard/academics?tab=timetable-editor', label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਪੀਰੀਅਡ' : 'Timetable & Period Allocation', icon: CalendarDays },
             { href: '/dashboard/academics?tab=substitution', label: isPunjabi ? 'ਅਧਿਆਪਕ ਬਦਲੀ ਤੇ ਰਾਹਤ' : 'Substitution & Relief', icon: Sparkles },
-            { href: '/dashboard/academics?tab=classes', label: isPunjabi ? 'ਜਮਾਤਾਂ ਅਤੇ ਸੈਕਸ਼ਨ' : 'Classes & Sections', icon: Layers },
             { href: '/dashboard/timetable?tab=diary', label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary & Homework', icon: BookOpen },
+            { href: '/dashboard/udise-preparation', label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation', icon: FileSpreadsheet },
+            { href: '/dashboard/id-cards', label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ, ਬੱਸ ਪਾਸ ਤੇ ਸਰਟੀਫਿਕੇਟ' : 'ID Cards, Bus Pass & Certificates', icon: Contact, duty: 'canIssueIdCards', featureId: 'id_cards' },
             { href: '/dashboard/academics?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Academic Reports', icon: FileText },
           ]
         },

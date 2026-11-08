@@ -853,12 +853,12 @@ export function BudgetsClient() {
         isSubmitting={isSaving}
       />
 
-      {/* 2. REORGANIZED 6-SLIDE MAIN TABS NAVIGATION */}
-      <Tabs value={activeTab === 'builder' ? '04_budget_builder' : activeTab === 'report' ? '01_report_export' : activeTab === 'actuals' ? '02_budget_vs_actual' : activeTab === 'tally_control' ? '07_tally_control' : activeTab === 'approved_budget' ? '06_approved_register' : activeTab === 'official_2026' ? '05_official_proforma' : activeTab === 'master_heads' ? '03_budget_customisation' : activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+      {/* 2. REORGANIZED MAIN TABS NAVIGATION */}
+      <Tabs value={activeTab === 'builder' ? '04_budget_builder' : activeTab === 'report' || activeTab === 'approved_budget' || activeTab === '06_approved_register' || activeTab === '01_report_export' ? '01_approved_budget' : activeTab === 'actuals' ? '02_budget_vs_actual' : activeTab === 'tally_control' ? '07_tally_control' : activeTab === 'official_2026' ? '05_official_proforma' : activeTab === 'master_heads' ? '03_budget_customisation' : activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
           <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm min-w-max">
-            {/* Slide 01: Approved Budget Register */}
-            <TabsTrigger value="06_approved_register" className="flex-1 min-w-[185px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
+            {/* Slide 01: Approved Budget (Renamed & Consolidated with Report & Export) */}
+            <TabsTrigger value="01_approved_budget" className="flex-1 min-w-[185px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
               <span>{isPunjabi ? '੦੧. ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : '01. Approved Budget'}</span>
             </TabsTrigger>
@@ -869,49 +869,76 @@ export function BudgetsClient() {
               <span>{isPunjabi ? '੦੨. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '02. Budget vs Actual'}</span>
             </TabsTrigger>
 
-            {/* Slide 03: Report and export */}
-            <TabsTrigger value="01_report_export" className="flex-1 min-w-[170px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
-              <Printer className="w-4 h-4 text-purple-600" />
-              <span>{isPunjabi ? '੦੩. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '03. Report & Export'}</span>
-            </TabsTrigger>
-
-            {/* Slide 04: Budget Customisation */}
+            {/* Slide 03: Budget Customisation */}
             <TabsTrigger value="03_budget_customisation" className="flex-1 min-w-[175px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
               <Sliders className="w-4 h-4 text-amber-600" />
-              <span>{isPunjabi ? '੦੪. ਬਜਟ ਕਸਟਮਾਈਜ਼ੇਸ਼ਨ' : '04. Budget Customisation'}</span>
+              <span>{isPunjabi ? '੦੩. ਬਜਟ ਕਸਟਮਾਈਜ਼ੇਸ਼ਨ' : '03. Budget Customisation'}</span>
             </TabsTrigger>
 
-            {/* Slide 05: Budget Builder */}
+            {/* Slide 04: Budget Builder */}
             <TabsTrigger value="04_budget_builder" className="flex-1 min-w-[155px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
               <Layers className="w-4 h-4 text-brand-600" />
-              <span>{isPunjabi ? '੦੫. ਬਜਟ ਬਿਲਡਰ' : '05. Budget Builder'}</span>
+              <span>{isPunjabi ? '੦੪. ਬਜਟ ਬਿਲਡਰ' : '04. Budget Builder'}</span>
             </TabsTrigger>
 
-            {/* Slide 06: Official Budget Proforma */}
+            {/* Slide 05: Official Budget Proforma */}
             <TabsTrigger value="05_official_proforma" className="flex-1 min-w-[185px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
               <FileSpreadsheet className="w-4 h-4 text-teal-600" />
-              <span>{isPunjabi ? '੦੬. ਅਧਿਕਾਰਤ ਪ੍ਰੋਫਾਰਮਾ' : '06. Official Budget Proforma'}</span>
+              <span>{isPunjabi ? '੦੫. ਅਧਿਕਾਰਤ ਪ੍ਰੋਫਾਰਮਾ' : '05. Official Budget Proforma'}</span>
             </TabsTrigger>
 
-            {/* Slide 07: Dedicated Tally Control */}
+            {/* Slide 06: Dedicated Tally Control */}
             <TabsTrigger value="07_tally_control" className="flex-1 min-w-[160px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
               <FolderSync className="w-4 h-4 text-emerald-600" />
-              <span>{isPunjabi ? '੦੭. ਟੈਲੀ ਕੰਟਰੋਲ' : '07. Tally Control'}</span>
+              <span>{isPunjabi ? '੦੬. ਟੈਲੀ ਕੰਟਰੋਲ' : '06. Tally Control'}</span>
             </TabsTrigger>
 
           </TabsList>
         </div>
 
-        {/* SLIDE 01: APPROVED BUDGET REGISTER */}
-        <TabsContent value="06_approved_register" className="space-y-4">
-          <ApprovedBudgetRegisterView
-            budgets={budgets}
-            registryEntries={registryEntries}
-            selectedBudgetId={selectedBudgetId}
-            onSelectBudget={setSelectedBudgetId}
-            onNavigateToReport={() => setActiveTab('01_report_export')}
-            onNavigateToActuals={() => setActiveTab('02_budget_vs_actual')}
-          />
+        {/* SLIDE 01: APPROVED BUDGET (CONSOLIDATING REGISTER, SANCTIONS & REPORT/EXPORT) */}
+        <TabsContent value="01_approved_budget" className="space-y-4">
+          <Tabs defaultValue="report" className="w-full space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                  {isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਅਤੇ ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਾਂ' : 'Approved Budget & Sanctioned Reports'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {isPunjabi
+                    ? 'ਅਧਿਕਾਰਤ ਤੌਰ ਤੇ ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਮੱਦਾਂ, ਪ੍ਰਵਾਨਗੀ ਰਜਿਸਟਰ, ਅਤੇ ਨਿਰਯਾਤ ਰਿਪੋਰਟਾਂ'
+                    : 'Official sanctioned institutional budget allocations, approval register, and printable PDF/Excel reports.'}
+                </p>
+              </div>
+
+              <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start sm:self-auto">
+                <TabsTrigger value="report" className="text-xs font-black px-3.5 py-1.5 gap-2">
+                  <Printer className="w-3.5 h-3.5 text-purple-600" />
+                  <span>{isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਰਿਪੋਰਟ' : 'Approved Statement & Export'}</span>
+                </TabsTrigger>
+                <TabsTrigger value="register" className="text-xs font-black px-3.5 py-1.5 gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਰਜਿਸਟਰ' : 'Sanction Register'}</span>
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent value="report" className="space-y-4 mt-0">
+              <BudgetReportView budget={activeBudget} />
+            </TabsContent>
+
+            <TabsContent value="register" className="space-y-4 mt-0">
+              <ApprovedBudgetRegisterView
+                budgets={budgets}
+                registryEntries={registryEntries}
+                selectedBudgetId={selectedBudgetId}
+                onSelectBudget={setSelectedBudgetId}
+                onNavigateToReport={() => {}}
+                onNavigateToActuals={() => setActiveTab('02_budget_vs_actual')}
+              />
+            </TabsContent>
+          </Tabs>
         </TabsContent>
 
         {/* SLIDE 02: BUDGET VS ACTUAL */}
@@ -1019,12 +1046,7 @@ export function BudgetsClient() {
           </Card>
         </TabsContent>
 
-        {/* SLIDE 03: REPORT AND EXPORT */}
-        <TabsContent value="01_report_export" className="space-y-4">
-          <BudgetReportView budget={activeBudget} />
-        </TabsContent>
-
-        {/* SLIDE 04: BUDGET CUSTOMISATION */}
+        {/* SLIDE 03: BUDGET CUSTOMISATION */}
         <TabsContent value="03_budget_customisation" className="space-y-4">
           <BudgetMasterHeadDirectory />
         </TabsContent>

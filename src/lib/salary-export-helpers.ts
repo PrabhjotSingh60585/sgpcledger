@@ -240,7 +240,239 @@ export function processSalariesForExport(
 }
 
 /**
- * Exports processed salary list to an Excel (.xlsx) file with professional formatting and totals.
+ * Dynamic Column Visibility Rule:
+ * - Show a structure column if at least one employee has that structure applied.
+ * - If a structure is applied to only one employee, show the column for all employees, displaying 0 for those without it.
+ * - Hide a structure column if no employee in the selected salary sheet has that structure applied.
+ * - If all employees share the same structure, show that column normally, without unnecessary zero-value columns for unrelated structures.
+ */
+export interface DynamicStructureColumn {
+  id: string;
+  header: string;
+  shortHeader: string;
+  category: 'allowance' | 'employer' | 'deduction';
+  getValue: (salary: Salary, row: ProcessedSalaryRow) => number;
+}
+
+export function getDynamicStructureColumns(salaries: Salary[], rows: ProcessedSalaryRow[]): DynamicStructureColumn[] {
+  const activeCols: DynamicStructureColumn[] = [];
+
+  // 1. Increment & Revised Base
+  const hasIncrement = rows.some(r => r.increment !== 0);
+  if (hasIncrement) {
+    activeCols.push({
+      id: 'increment',
+      header: 'Increment (₹)',
+      shortHeader: 'INC',
+      category: 'allowance',
+      getValue: (_, r) => r.increment,
+    });
+    activeCols.push({
+      id: 'revisedBase',
+      header: 'Revised Base (₹)',
+      shortHeader: 'REV BASE',
+      category: 'allowance',
+      getValue: (_, r) => r.revisedBase,
+    });
+  }
+
+  // 2. Allowances: HRA
+  if (rows.some(r => r.hra > 0)) {
+    activeCols.push({
+      id: 'hra',
+      header: 'HRA (₹)',
+      shortHeader: 'HRA',
+      category: 'allowance',
+      getValue: (_, r) => r.hra,
+    });
+  }
+
+  // DA
+  if (rows.some(r => r.da > 0)) {
+    activeCols.push({
+      id: 'da',
+      header: 'DA (₹)',
+      shortHeader: 'DA',
+      category: 'allowance',
+      getValue: (_, r) => r.da,
+    });
+  }
+
+  // Medical Allowance
+  if (rows.some(r => r.medical > 0)) {
+    activeCols.push({
+      id: 'medical',
+      header: 'Medical (₹)',
+      shortHeader: 'MED',
+      category: 'allowance',
+      getValue: (_, r) => r.medical,
+    });
+  }
+
+  // Transport / Conveyance Allowance
+  const hasTransport = salaries.some(s => {
+    return (s.earnings || []).some(e => {
+      const n = (e.name || '').toLowerCase();
+      return (n.includes('transport') || n.includes('conveyance')) && (Number(e.value) || 0) > 0;
+    });
+  });
+  if (hasTransport) {
+    activeCols.push({
+      id: 'transport',
+      header: 'Transport Allowance (₹)',
+      shortHeader: 'TRANS',
+      category: 'allowance',
+      getValue: (s) => {
+        const item = (s.earnings || []).find(e => {
+          const n = (e.name || '').toLowerCase();
+          return n.includes('transport') || n.includes('conveyance');
+        });
+        return Math.round(Number(item?.value) || 0);
+      },
+    });
+  }
+
+  // Other Custom Earnings: check if at least one employee has applied
+  const standardEarningKeys = ['basic salary', 'basic', 'hra', 'da', 'medical allowance', 'medical', 'transport', 'conveyance', 'employer epf', 'employer esi'];
+  const customEarningNames = new Set<string>();
+  salaries.forEach(s => {
+    (s.earnings || []).forEach(e => {
+      const n = (e.name || '').trim();
+      const nLower = n.toLowerCase();
+      if (e.value && Number(e.value) > 0 && !standardEarningKeys.some(k => nLower.includes(k))) {
+        customEarningNames.add(n);
+      }
+    });
+  });
+  customEarningNames.forEach(name => {
+    activeCols.push({
+      id: `earning_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+      header: `${name} (₹)`,
+      shortHeader: name.length > 10 ? name.substring(0, 8).toUpperCase() : name.toUpperCase(),
+      category: 'allowance',
+      getValue: (s) => {
+        const item = (s.earnings || []).find(e => (e.name || '').trim().toLowerCase() === name.toLowerCase());
+        return Math.round(Number(item?.value) || 0);
+      },
+    });
+  });
+
+  // Employer Share: EPF & ESI
+  if (rows.some(r => r.employerEpf > 0)) {
+    activeCols.push({
+      id: 'employerEpf',
+      header: 'Employer EPF (₹)',
+      shortHeader: 'E-EPF',
+      category: 'employer',
+      getValue: (_, r) => r.employerEpf,
+    });
+  }
+  if (rows.some(r => r.employerEsi > 0)) {
+    activeCols.push({
+      id: 'employerEsi',
+      header: 'Employer ESI (₹)',
+      shortHeader: 'E-ESI',
+      category: 'employer',
+      getValue: (_, r) => r.employerEsi,
+    });
+  }
+
+  // 3. Deductions: EPF
+  if (rows.some(r => r.epfDeduction > 0)) {
+    activeCols.push({
+      id: 'epfDeduction',
+      header: 'EPF Deduction (₹)',
+      shortHeader: 'EPF',
+      category: 'deduction',
+      getValue: (_, r) => r.epfDeduction,
+    });
+  }
+
+  // ESI
+  if (rows.some(r => r.esiDeduction > 0)) {
+    activeCols.push({
+      id: 'esiDeduction',
+      header: 'ESI Deduction (₹)',
+      shortHeader: 'ESI',
+      category: 'deduction',
+      getValue: (_, r) => r.esiDeduction,
+    });
+  }
+
+  // TDS
+  if (rows.some(r => r.tdsDeduction > 0)) {
+    activeCols.push({
+      id: 'tdsDeduction',
+      header: 'TDS Deduction (₹)',
+      shortHeader: 'TDS',
+      category: 'deduction',
+      getValue: (_, r) => r.tdsDeduction,
+    });
+  }
+
+  // Professional Tax
+  if (rows.some(r => r.profTax > 0)) {
+    activeCols.push({
+      id: 'profTax',
+      header: 'Prof Tax (₹)',
+      shortHeader: 'P-TAX',
+      category: 'deduction',
+      getValue: (_, r) => r.profTax,
+    });
+  }
+
+  // Recovery
+  if (rows.some(r => r.recovery > 0)) {
+    activeCols.push({
+      id: 'recovery',
+      header: 'Recovery (₹)',
+      shortHeader: 'REC',
+      category: 'deduction',
+      getValue: (_, r) => r.recovery,
+    });
+  }
+
+  // Advance
+  if (rows.some(r => r.advance > 0)) {
+    activeCols.push({
+      id: 'advance',
+      header: 'Advance (₹)',
+      shortHeader: 'ADV',
+      category: 'deduction',
+      getValue: (_, r) => r.advance,
+    });
+  }
+
+  // Other Custom Deductions
+  const standardDeductionKeys = ['epf', 'esi', 'tds', 'professional tax', 'recovery', 'advance'];
+  const customDeductionNames = new Set<string>();
+  salaries.forEach(s => {
+    (s.deductions || []).forEach(d => {
+      const n = (d.name || '').trim();
+      const nLower = n.toLowerCase();
+      if (d.value && Number(d.value) > 0 && !standardDeductionKeys.some(k => nLower.includes(k))) {
+        customDeductionNames.add(n);
+      }
+    });
+  });
+  customDeductionNames.forEach(name => {
+    activeCols.push({
+      id: `deduction_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+      header: `${name} (₹)`,
+      shortHeader: name.length > 10 ? name.substring(0, 8).toUpperCase() : name.toUpperCase(),
+      category: 'deduction',
+      getValue: (s) => {
+        const item = (s.deductions || []).find(d => (d.name || '').trim().toLowerCase() === name.toLowerCase());
+        return Math.round(Number(item?.value) || 0);
+      },
+    });
+  });
+
+  return activeCols;
+}
+
+/**
+ * Exports processed salary list to an Excel (.xlsx) file with dynamic structure columns and totals.
  */
 export function exportSalariesToExcel(
   salaries: Salary[],
@@ -249,6 +481,10 @@ export function exportSalariesToExcel(
   options: SalaryExportOptions
 ): void {
   const processed = processSalariesForExport(salaries, employees, employeeGroups);
+  const dynamicCols = getDynamicStructureColumns(salaries, processed);
+  const allowanceCols = dynamicCols.filter(c => c.category === 'allowance');
+  const employerCols = dynamicCols.filter(c => c.category === 'employer');
+  const deductionCols = dynamicCols.filter(c => c.category === 'deduction');
 
   const institutionTitle = 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE (S.G.P.C.)';
   const branchText = options.branchName ? `Branch / Directorate: ${options.branchName}` : 'Central Payroll Register';
@@ -267,91 +503,63 @@ export function exportSalariesToExcel(
     'Present Days',
     'LWP',
     'Payable Days',
-    'Base Amount (â‚¹)',
-    'Increment (â‚¹)',
-    'Revised Base (â‚¹)',
-    'Prorated Basic (â‚¹)',
-    'HRA (â‚¹)',
-    'DA (â‚¹)',
-    'Medical (â‚¹)',
-    'Employer EPF (â‚¹)',
-    'Employer ESI (â‚¹)',
-    'Other Earnings (â‚¹)',
-    'Gross Salary (â‚¹)',
-    'EPF Ded (â‚¹)',
-    'ESI Ded (â‚¹)',
-    'TDS Ded (â‚¹)',
-    'Prof Tax (â‚¹)',
-    'Recovery (â‚¹)',
-    'Advance (â‚¹)',
-    'Total Deductions (â‚¹)',
-    'Net Payable Salary (â‚¹)',
+    'Base Amount (₹)',
+    'Prorated Basic (₹)',
+    ...allowanceCols.map(c => c.header),
+    ...employerCols.map(c => c.header),
+    'Gross Salary (₹)',
+    ...deductionCols.map(c => c.header),
+    'Total Deductions (₹)',
+    'Net Payable Salary (₹)',
     'Payment Mode',
     'Bank Account',
     'Status',
     'Remarks'
   ];
 
-  const dataRows: any[][] = processed.map(r => [
-    r.srNo,
-    r.empSrNo,
-    r.name,
-    r.designation,
-    r.department,
-    r.contract,
-    r.period,
-    r.totalDays,
-    r.presentDays,
-    r.lwp,
-    r.payableDays,
-    r.baseAmount,
-    r.increment,
-    r.revisedBase,
-    r.basicSalary,
-    r.hra,
-    r.da,
-    r.medical,
-    r.employerEpf,
-    r.employerEsi,
-    r.otherEarnings,
-    r.grossSalary,
-    r.epfDeduction,
-    r.esiDeduction,
-    r.tdsDeduction,
-    r.profTax,
-    r.recovery,
-    r.advance,
-    r.totalDeductions,
-    r.netSalary,
-    r.paymentMode,
-    r.bankAccount,
-    r.status,
-    r.remarks
-  ]);
+  const dataRows: any[][] = processed.map((r, idx) => {
+    const s = salaries[idx];
+    const allowanceVals = allowanceCols.map(c => c.getValue(s, r));
+    const employerVals = employerCols.map(c => c.getValue(s, r));
+    const deductionVals = deductionCols.map(c => c.getValue(s, r));
+
+    return [
+      r.srNo,
+      r.empSrNo,
+      r.name,
+      r.designation,
+      r.department,
+      r.contract,
+      r.period,
+      r.totalDays,
+      r.presentDays,
+      r.lwp,
+      r.payableDays,
+      r.baseAmount,
+      r.basicSalary,
+      ...allowanceVals,
+      ...employerVals,
+      r.grossSalary,
+      ...deductionVals,
+      r.totalDeductions,
+      r.netSalary,
+      r.paymentMode,
+      r.bankAccount,
+      r.status,
+      r.remarks
+    ];
+  });
 
   // Compute Totals
   const totalBase = processed.reduce((sum, r) => sum + r.baseAmount, 0);
-  const totalInc = processed.reduce((sum, r) => sum + r.increment, 0);
-  const totalRev = processed.reduce((sum, r) => sum + r.revisedBase, 0);
   const totalBasic = processed.reduce((sum, r) => sum + r.basicSalary, 0);
-  const totalHra = processed.reduce((sum, r) => sum + r.hra, 0);
-  const totalDa = processed.reduce((sum, r) => sum + r.da, 0);
-  const totalMed = processed.reduce((sum, r) => sum + r.medical, 0);
-  const totalEEpf = processed.reduce((sum, r) => sum + r.employerEpf, 0);
-  const totalEEsi = processed.reduce((sum, r) => sum + r.employerEsi, 0);
-  const totalOtherEarn = processed.reduce((sum, r) => sum + r.otherEarnings, 0);
   const totalGross = processed.reduce((sum, r) => sum + r.grossSalary, 0);
-  const totalEpf = processed.reduce((sum, r) => sum + r.epfDeduction, 0);
-  const totalEsi = processed.reduce((sum, r) => sum + r.esiDeduction, 0);
-  const totalTds = processed.reduce((sum, r) => sum + r.tdsDeduction, 0);
-  const totalPt = processed.reduce((sum, r) => sum + r.profTax, 0);
-  const totalRec = processed.reduce((sum, r) => sum + r.recovery, 0);
-  const totalAdv = processed.reduce((sum, r) => sum + r.advance, 0);
-  // Grand totals must match the column values row-for-row: sum the stored
-  // per-row totals (which already include EPF+ESI+TDS+PT+recovery+advance)
-  // instead of recombining components (stale stored rows would mismatch).
   const totalDed = processed.reduce((sum, r) => sum + r.totalDeductions, 0);
   const totalNet = processed.reduce((sum, r) => sum + r.netSalary, 0);
+
+  const totalAllowanceVals = allowanceCols.map(c => processed.reduce((sum, r, idx) => sum + c.getValue(salaries[idx], r), 0));
+  const totalEmployerVals = employerCols.map(c => processed.reduce((sum, r, idx) => sum + c.getValue(salaries[idx], r), 0));
+  const totalDeductionVals = deductionCols.map(c => processed.reduce((sum, r, idx) => sum + c.getValue(salaries[idx], r), 0));
 
   const totalRow: any[] = [
     'TOTAL',
@@ -366,22 +574,11 @@ export function exportSalariesToExcel(
     '',
     '',
     totalBase,
-    totalInc,
-    totalRev,
     totalBasic,
-    totalHra,
-    totalDa,
-    totalMed,
-    totalEEpf,
-    totalEEsi,
-    totalOtherEarn,
+    ...totalAllowanceVals,
+    ...totalEmployerVals,
     totalGross,
-    totalEpf,
-    totalEsi,
-    totalTds,
-    totalPt,
-    totalRec,
-    totalAdv,
+    ...totalDeductionVals,
     totalDed,
     totalNet,
     '',
@@ -395,7 +592,7 @@ export function exportSalariesToExcel(
     [branchText],
     [subtitle],
     [generatedOn],
-    [], // empty spacer
+    [],
     headers,
     ...dataRows,
     totalRow
@@ -403,7 +600,6 @@ export function exportSalariesToExcel(
 
   const ws = XLSX.utils.aoa_to_sheet(fullSheetData);
 
-  // Column width hints
   ws['!cols'] = [
     { wch: 6 },  // Sr
     { wch: 8 },  // Code
@@ -417,22 +613,11 @@ export function exportSalariesToExcel(
     { wch: 8 },  // LWP
     { wch: 12 }, // Payable Days
     { wch: 14 }, // Base
-    { wch: 12 }, // Inc
-    { wch: 14 }, // Rev Base
     { wch: 15 }, // Basic
-    { wch: 11 }, // HRA
-    { wch: 11 }, // DA
-    { wch: 11 }, // Med
-    { wch: 14 }, // E-EPF
-    { wch: 14 }, // E-ESI
-    { wch: 14 }, // Other E
+    ...allowanceCols.map(() => ({ wch: 14 })),
+    ...employerCols.map(() => ({ wch: 14 })),
     { wch: 16 }, // Gross
-    { wch: 12 }, // EPF
-    { wch: 12 }, // ESI
-    { wch: 12 }, // TDS
-    { wch: 11 }, // PT
-    { wch: 12 }, // Rec
-    { wch: 12 }, // Adv
+    ...deductionCols.map(() => ({ wch: 14 })),
     { wch: 16 }, // Tot Ded
     { wch: 18 }, // Net
     { wch: 16 }, // Pay Mode
@@ -551,85 +736,97 @@ export async function exportSalariesToPdf(
   }
 
   // â”€â”€â”€ Table Setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const hasTds = processed.some(r => r.tdsDeduction > 0) ||
-    salaries.some(s => (s.tdsDeduction !== undefined && Number(s.tdsDeduction) > 0) ||
-      s.deductions?.some(d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false && Number(d.value) > 0) ||
-      (s.fleetBreakdown && s.fleetBreakdown.some(v => (v.tds || 0) > 0))
-    );
+  // ─── Dynamic Structure Columns for PDF (Rules identical to Excel) ───
+  const dynamicCols = getDynamicStructureColumns(salaries, processed);
+  const allowanceCols = dynamicCols.filter(c => c.category === 'allowance');
+  const employerCols = dynamicCols.filter(c => c.category === 'employer');
+  const deductionCols = dynamicCols.filter(c => c.category === 'deduction');
 
   const headCol1: any[] = [
     { content: 'EMPLOYEE DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
-    { content: 'SALARY MATRIX', colSpan: 4, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
-    { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
+    { content: 'SALARY MATRIX', colSpan: 2 + allowanceCols.length, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
+    ...(employerCols.length > 0 ? [{ content: 'EMPLOYER SHARE', colSpan: employerCols.length, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }] : []),
     { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
-    { content: 'DEDUCTIONS', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
+    ...(deductionCols.length > 0 ? [{ content: 'DEDUCTIONS', colSpan: deductionCols.length, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }] : []),
     { content: 'TOTAL DED', colSpan: 1, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
     { content: 'NET PAY', colSpan: 1, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
   ];
 
   const headCol2: string[] = [
     'SR.', 'NAME', 'DESIG', 'CONTRACT',
-    'BASIC', 'REVISED', 'DAYS', 'PRORATED',
-    'EPF', 'ESI',
+    'BASIC', 'PRORATED',
+    ...allowanceCols.map(c => c.shortHeader),
+    ...employerCols.map(c => c.shortHeader),
     'GROSS',
-    'EPF', hasTds ? 'ESI/TDS' : 'ESI',
+    ...deductionCols.map(c => c.shortHeader),
     'TOTAL DED',
     'NET PAY',
   ];
 
   const head = [headCol1, headCol2];
 
-  const body: any[] = processed.map(r => [
-    r.empSrNo,
-    r.name,
-    r.designation,
-    r.contract,
-    r.baseAmount || 0,
-    r.revisedBase || r.baseAmount || 0,
-    r.payableDays,
-    r.basicSalary,
-    r.employerEpf,
-    r.employerEsi,
-    r.grossSalary,
-    r.epfDeduction,
-    hasTds ? (r.esiDeduction + r.tdsDeduction) : r.esiDeduction,
-    r.totalDeductions,
-    r.netSalary,
-  ]);
+  const body: any[] = processed.map((r, idx) => {
+    const s = salaries[idx];
+    const allowanceVals = allowanceCols.map(c => c.getValue(s, r));
+    const employerVals = employerCols.map(c => c.getValue(s, r));
+    const deductionVals = deductionCols.map(c => c.getValue(s, r));
+
+    return [
+      r.empSrNo,
+      r.name,
+      r.designation,
+      r.contract,
+      r.baseAmount || 0,
+      r.basicSalary || 0,
+      ...allowanceVals,
+      ...employerVals,
+      r.grossSalary,
+      ...deductionVals,
+      r.totalDeductions,
+      r.netSalary,
+    ];
+  });
 
   // Totals
   const totalBase  = processed.reduce((s, r) => s + r.baseAmount, 0);
-  const totalRev   = processed.reduce((s, r) => s + (r.revisedBase || r.baseAmount), 0);
   const totalBasic = processed.reduce((s, r) => s + r.basicSalary, 0);
+  const totalGross = processed.reduce((s, r) => s + r.grossSalary, 0);
+  const totalDed   = processed.reduce((s, r) => s + r.totalDeductions, 0);
+  const totalNet   = processed.reduce((s, r) => s + r.netSalary, 0);
   const totalEEpf  = processed.reduce((s, r) => s + r.employerEpf, 0);
   const totalEEsi  = processed.reduce((s, r) => s + r.employerEsi, 0);
-  const totalGross = processed.reduce((s, r) => s + r.grossSalary, 0);
   const totalEpf   = processed.reduce((s, r) => s + r.epfDeduction, 0);
   const totalEsiOnly = processed.reduce((s, r) => s + r.esiDeduction, 0);
   const totalTds   = processed.reduce((s, r) => s + r.tdsDeduction, 0);
-  const totalEsiTds = hasTds ? processed.reduce((s, r) => s + r.esiDeduction + r.tdsDeduction, 0) : totalEsiOnly;
-  // Grand totals must match the column values row-for-row: sum the stored
-  // per-row totals (which already include EPF+ESI+TDS+PT+recovery+advance)
-  // instead of recombining components (stale stored rows would mismatch).
-  const totalDed   = processed.reduce((s, r) => s + r.totalDeductions, 0);
-  const totalNet   = processed.reduce((s, r) => s + r.netSalary, 0);
+  const hasTds     = totalTds > 0;
+
+  const totalAllowanceVals = allowanceCols.map(c => processed.reduce((sum, r, idx) => sum + c.getValue(salaries[idx], r), 0));
+  const totalEmployerVals = employerCols.map(c => processed.reduce((sum, r, idx) => sum + c.getValue(salaries[idx], r), 0));
+  const totalDeductionVals = deductionCols.map(c => processed.reduce((sum, r, idx) => sum + c.getValue(salaries[idx], r), 0));
 
   const totalRow: any[] = [
     { content: `TOTAL`, colSpan: 1, styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
     { content: '', colSpan: 3, styles: { fontStyle: 'bold', halign: 'left', fillColor: SLATE_LIGHT } },
     { content: totalBase, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalRev,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: '',        styles: { fillColor: SLATE_LIGHT } },
-    { content: totalBasic,styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalEEpf, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalEEsi, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalGross,styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalEpf,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalEsiTds, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalDed,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: totalNet,  styles: { fontStyle: 'bold', halign: 'right', fillColor: [209, 250, 229] } },
+    { content: totalBasic, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    ...totalAllowanceVals.map(val => ({ content: val, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } })),
+    ...totalEmployerVals.map(val => ({ content: val, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } })),
+    { content: totalGross, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    ...totalDeductionVals.map(val => ({ content: val, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } })),
+    { content: totalDed, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalNet, styles: { fontStyle: 'bold', halign: 'right', fillColor: [209, 250, 229] } },
   ];
   body.push(totalRow);
+
+  const columnStyles: Record<number, any> = {
+    0: { halign: 'center' },
+    1: { halign: 'left' },
+    2: { halign: 'left' },
+    3: { halign: 'left' },
+  };
+  for (let c = 4; c < headCol2.length; c++) {
+    columnStyles[c] = { halign: 'right' };
+  }
 
   (doc as any).autoTable({
     head,
@@ -652,23 +849,7 @@ export async function exportSalariesToPdf(
       textColor: SLATE_DARK,
       fontSize: effectiveFontSize,
     },
-    columnStyles: {
-      0:  { halign: 'center', cellWidth: 22 },     // SR
-      1:  { halign: 'left',   cellWidth: 95 },     // NAME
-      2:  { halign: 'left',   cellWidth: 70 },     // DESIG
-      3:  { halign: 'left',   cellWidth: 88 },     // CONTRACT
-      4:  { halign: 'right',  cellWidth: 42 },     // BASIC
-      5:  { halign: 'right',  cellWidth: 42 },     // REVISED
-      6:  { halign: 'center', cellWidth: 28 },     // DAYS
-      7:  { halign: 'right',  cellWidth: 42 },     // PRORATED
-      8:  { halign: 'right',  cellWidth: 32 },     // E-EPF
-      9:  { halign: 'right',  cellWidth: 28 },     // E-ESI
-      10: { halign: 'right',  cellWidth: 42, fontStyle: 'bold' }, // GROSS
-      11: { halign: 'right',  cellWidth: 28 },     // EPF
-      12: { halign: 'right',  cellWidth: 32 },     // ESI/TDS
-      13: { halign: 'right',  cellWidth: 36, fontStyle: 'bold' }, // TOT DED
-      14: { halign: 'right',  cellWidth: 38, fontStyle: 'bold', textColor: GREEN_DARK }, // NET PAY
-    },
+    columnStyles,
     didParseCell: (data: any) => {
       // Alternate row tinting
       if (data.section === 'body' && data.row.index < processed.length) {

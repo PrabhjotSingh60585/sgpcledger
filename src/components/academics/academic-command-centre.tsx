@@ -32,6 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TimetableHub } from './timetable-hub';
 import { ClassManagementHub } from '@/components/classes/class-management-hub';
+import { StudentManagementHub } from '@/components/students/student-management-hub';
 import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
 import { TeacherAvailabilityView } from './teacher-availability-view';
 import { WorkloadAndReportsView } from './workload-and-reports-view';
@@ -160,6 +161,14 @@ export function AcademicCommandCentre() {
             >
               <BarChart3 className="h-3.5 w-3.5" />
               <span>Overview</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="students"
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
+            >
+              <Users className="h-3.5 w-3.5 text-indigo-500" />
+              <span>Students & Admissions</span>
             </TabsTrigger>
 
             <TabsTrigger
@@ -397,7 +406,12 @@ export function AcademicCommandCentre() {
           </div>
         </TabsContent>
 
-        {/* 2. CLASSES & SECTIONS TAB */}
+        {/* 2. STUDENTS & ADMISSIONS TAB */}
+        <TabsContent value="students" className="space-y-6 m-0">
+          <StudentManagementHub />
+        </TabsContent>
+
+        {/* 3. CLASSES & SECTIONS TAB */}
         <TabsContent value="classes" className="space-y-6 m-0">
           <ClassManagementHub />
         </TabsContent>
