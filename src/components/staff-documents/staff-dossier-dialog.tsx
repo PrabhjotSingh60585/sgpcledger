@@ -160,6 +160,9 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
     allowedML: currentEmp.allowedML ?? 10,
     allowedOtherLeaves: currentEmp.allowedOtherLeaves ?? 0,
     description: currentEmp.description || '',
+    status: currentEmp.status || 'Active',
+    serviceCompletionDate: currentEmp.serviceCompletionDate ? currentEmp.serviceCompletionDate.split('T')[0] : '',
+    statusRemarks: currentEmp.statusRemarks || '',
   });
 
   // Sync state when currentEmp changes or modal opens
@@ -206,6 +209,9 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
         allowedML: currentEmp.allowedML ?? 10,
         allowedOtherLeaves: currentEmp.allowedOtherLeaves ?? 0,
         description: currentEmp.description || '',
+        status: currentEmp.status || 'Active',
+        serviceCompletionDate: currentEmp.serviceCompletionDate ? currentEmp.serviceCompletionDate.split('T')[0] : '',
+        statusRemarks: currentEmp.statusRemarks || '',
       });
       setIsEditing(false);
     }
@@ -402,6 +408,9 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
         allowedML: Number(editFormData.allowedML) > 0 ? Number(editFormData.allowedML) : (currentEmp.allowedML ?? 10),
         allowedOtherLeaves: Number(editFormData.allowedOtherLeaves) >= 0 ? Number(editFormData.allowedOtherLeaves) : (currentEmp.allowedOtherLeaves ?? 0),
         description: editFormData.description.trim() || undefined,
+        status: editFormData.status,
+        serviceCompletionDate: editFormData.serviceCompletionDate ? new Date(editFormData.serviceCompletionDate).toISOString() : undefined,
+        statusRemarks: editFormData.statusRemarks.trim() || undefined,
       };
 
       await updateEmployee(currentEmp.id, updates);
@@ -686,13 +695,24 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                   </Badge>
                   <Badge
                     className={`text-[9px] font-black uppercase ${
-                      currentEmp.status === 'Active'
+                      (currentEmp.status || 'Active') === 'Active'
                         ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
-                        : 'bg-muted text-muted-foreground'
+                        : currentEmp.status === 'Resigned'
+                        ? 'bg-amber-500/15 text-amber-700 border-amber-500/30'
+                        : currentEmp.status === 'Service Completed'
+                        ? 'bg-blue-500/15 text-blue-700 border-blue-500/30'
+                        : currentEmp.status === 'Terminated'
+                        ? 'bg-red-500/15 text-red-700 border-red-500/30'
+                        : 'bg-slate-200 text-slate-700'
                     }`}
                   >
                     {currentEmp.status || 'Active'}
                   </Badge>
+                  {currentEmp.serviceCompletionDate && (
+                    <Badge variant="outline" className="text-[9px] font-bold border-blue-200 bg-blue-50 text-blue-700">
+                      Completed: {new Date(currentEmp.serviceCompletionDate).toLocaleDateString()}
+                    </Badge>
+                  )}
                   {currentEmp.amritdhariStatus === 'Amritdhari' && (
                     <Badge className="bg-indigo-500/15 text-indigo-700 border-indigo-500/30 text-[9px] font-black uppercase">
                       Amritdhari
@@ -1176,6 +1196,45 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                           type="date"
                           value={editFormData.retirementDate}
                           onChange={(e) => setEditFormData({ ...editFormData, retirementDate: e.target.value })}
+                          className="h-10 rounded-xl bg-white font-bold"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-indigo-700">Service Lifecycle Status</Label>
+                        <Select
+                          value={editFormData.status}
+                          onValueChange={(val: any) => setEditFormData({ ...editFormData, status: val })}
+                        >
+                          <SelectTrigger className="h-10 rounded-xl bg-white font-bold border-indigo-200">
+                            <SelectValue placeholder="Select Status" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Active" className="font-bold text-emerald-700">Active</SelectItem>
+                            <SelectItem value="Inactive" className="font-bold text-slate-700">Inactive (Deactivated)</SelectItem>
+                            <SelectItem value="Resigned" className="font-bold text-amber-700">Resigned</SelectItem>
+                            <SelectItem value="Service Completed" className="font-bold text-blue-700">Service Completed</SelectItem>
+                            <SelectItem value="Terminated" className="font-bold text-rose-700">Terminated</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-indigo-700">Service Completion Date</Label>
+                        <Input
+                          type="date"
+                          value={editFormData.serviceCompletionDate}
+                          onChange={(e) => setEditFormData({ ...editFormData, serviceCompletionDate: e.target.value })}
+                          className="h-10 rounded-xl bg-white font-bold border-indigo-200"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Separation / Status Remarks</Label>
+                        <Input
+                          value={editFormData.statusRemarks}
+                          onChange={(e) => setEditFormData({ ...editFormData, statusRemarks: e.target.value })}
+                          placeholder="e.g. Tenure completed, Relieved on request, NOC issued"
                           className="h-10 rounded-xl bg-white font-bold"
                         />
                       </div>

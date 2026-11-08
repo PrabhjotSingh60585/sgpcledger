@@ -185,6 +185,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     aadhaarNumber: '',
     panNumber: '',
 
+    // Service Lifecycle & Status
+    status: 'Active' as 'Active' | 'Inactive' | 'Resigned' | 'Service Completed' | 'Terminated',
+    serviceCompletionDate: '',
+    statusRemarks: '',
+
     // Employment & Assignment
     facultyType: 'Teaching' as 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support' | 'Driver',
     appointmentType: 'Regular' as 'Regular' | 'Contract' | 'Adhoc' | 'Part-Time' | '89 Days' | 'Guest' | 'Temporary',
@@ -285,6 +290,9 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       aadhaarNumber: emp.aadhaarNumber || '',
       panNumber: emp.panNumber || '',
 
+      status: (emp.status as any) || 'Active',
+      serviceCompletionDate: emp.serviceCompletionDate ? emp.serviceCompletionDate.split('T')[0] : '',
+      statusRemarks: emp.statusRemarks || '',
       facultyType: (emp.facultyType as any) || (emp.isDriver || emp.designation?.toLowerCase().includes('driver') ? 'Driver' : (emp.subjects && emp.subjects.length > 0 ? 'Teaching' : (emp.facultyType || 'Teaching'))),
       appointmentType: (emp.appointmentType as any) || (emp.contractType as any) || 'Regular',
       contractStartDate: emp.contractStartDate ? emp.contractStartDate.split('T')[0] : '',
@@ -357,6 +365,9 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
           socialCategory: 'General',
           differentlyAbled: 'No',
           amritdhariStatus: 'Non-Amritdhari',
+          status: 'Active',
+          serviceCompletionDate: '',
+          statusRemarks: '',
           contractorId: 'none',
 
           phoneNumber: '',
@@ -436,6 +447,9 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         socialCategory: 'General',
         differentlyAbled: 'No',
         amritdhariStatus: 'Non-Amritdhari',
+        status: 'Active',
+        serviceCompletionDate: '',
+        statusRemarks: '',
         contractorId: 'none',
 
         phoneNumber: '',
@@ -647,6 +661,9 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         aadhaarNumber: formData.aadhaarNumber.trim() || undefined,
         panNumber: formData.panNumber.trim() ? formData.panNumber.trim().toUpperCase() : undefined,
 
+        status: formData.status,
+        serviceCompletionDate: formData.serviceCompletionDate ? new Date(formData.serviceCompletionDate).toISOString() : undefined,
+        statusRemarks: formData.statusRemarks.trim() || undefined,
         facultyType: formData.facultyType,
         appointmentType: formData.appointmentType,
         contractType: formData.appointmentType as any,
@@ -674,7 +691,6 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
         photoUrl: photoUrl || undefined,
         dossierStatus: asReview ? 'Submitted' : (matchedEmp?.dossierStatus || 'Draft'),
-        status: 'Active',
         calculationSource: formData.calculationSource || matchedEmp?.calculationSource || 'Basic Salary',
         contractorId: formData.contractorId !== 'none' ? formData.contractorId : (matchedEmp?.contractorId || undefined),
         amount: Number(formData.amount) > 0 ? Number(formData.amount) : (matchedEmp?.amount || 0),
@@ -857,6 +873,9 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                               socialCategory: 'General',
                               differentlyAbled: 'No',
                               amritdhariStatus: 'Non-Amritdhari',
+                              status: 'Active',
+                              serviceCompletionDate: '',
+                              statusRemarks: '',
                               contractorId: 'none',
                               phoneNumber: '',
                               alternateMobile: '',
@@ -1574,6 +1593,51 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                       type="date"
                       value={formData.joiningDate}
                       onChange={(e) => setFormData({ ...formData, joiningDate: e.target.value })}
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-indigo-700">
+                      Lifecycle Status <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      value={formData.status}
+                      onValueChange={(val: any) => setFormData({ ...formData, status: val })}
+                    >
+                      <SelectTrigger className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold border-indigo-200">
+                        <SelectValue placeholder="Select Status" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-2xl">
+                        <SelectItem value="Active" className="font-bold text-emerald-700">Active</SelectItem>
+                        <SelectItem value="Inactive" className="font-bold text-slate-700">Inactive (Deactivated)</SelectItem>
+                        <SelectItem value="Resigned" className="font-bold text-amber-700">Resigned</SelectItem>
+                        <SelectItem value="Service Completed" className="font-bold text-blue-700">Service Completed</SelectItem>
+                        <SelectItem value="Terminated" className="font-bold text-rose-700">Terminated</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-indigo-700">
+                      Service Completion Date
+                    </Label>
+                    <Input
+                      type="date"
+                      value={formData.serviceCompletionDate}
+                      onChange={(e) => setFormData({ ...formData, serviceCompletionDate: e.target.value })}
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold border-indigo-200"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                      Status / Relieving Remarks
+                    </Label>
+                    <Input
+                      value={formData.statusRemarks}
+                      onChange={(e) => setFormData({ ...formData, statusRemarks: e.target.value })}
+                      placeholder="e.g. Relieved, Contract Ended, Superannuated"
                       className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
                     />
                   </div>

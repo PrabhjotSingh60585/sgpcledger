@@ -10,9 +10,10 @@ import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, Mail, Wallet, SlidersHorizontal, Columns, Phone, CreditCard, Calendar, CheckSquare, KeyRound as KeyRoundIcon } from 'lucide-react';
+import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, Mail, Wallet, SlidersHorizontal, Columns, Phone, CreditCard, Calendar, CheckSquare, KeyRound as KeyRoundIcon, MoreVertical, CheckCircle, XCircle, UserMinus, LogOut } from 'lucide-react';
 import {
   DropdownMenu,
+  DropdownMenuItem,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
@@ -1077,7 +1078,53 @@ export function EditEmployeeDialog({ employee }: { employee: Employee }) {
 }
 
 function StaffDirectoryTab() {
-  const { employees, isLoading, employeeGroups, getGroupName, salaryStructures, shifts, currentUserRole, currentUserProfile, parties, deleteEmployee, roles, allUsers, branches, linkEmployeeToUser } = useData();
+  const { employees, isLoading, employeeGroups, getGroupName, salaryStructures, shifts, currentUserRole, currentUserProfile, parties, deleteEmployee, updateEmployee, roles, allUsers, branches, linkEmployeeToUser } = useData();
+  const { toast } = useToast();
+  const [statusDialogEmp, setStatusDialogEmp] = React.useState<Employee | null>(null);
+  const [newStatus, setNewStatus] = React.useState<'Active' | 'Inactive' | 'Resigned' | 'Service Completed' | 'Terminated'>('Active');
+  const [completionDate, setCompletionDate] = React.useState('');
+  const [statusRemarks, setStatusRemarks] = React.useState('');
+  const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null);
+
+  const handleUpdateStatus = async () => {
+    if (!statusDialogEmp) return;
+    try {
+      await updateEmployee(statusDialogEmp.id, {
+        status: newStatus,
+        serviceCompletionDate: completionDate ? new Date(completionDate).toISOString() : undefined,
+        statusRemarks: statusRemarks.trim() || undefined,
+      });
+      toast({
+        title: "Staff Status Updated",
+        description: `${statusDialogEmp.name} status is now ${newStatus}.`,
+      });
+      setStatusDialogEmp(null);
+    } catch (e: any) {
+      toast({
+        variant: "destructive",
+        title: "Status Update Failed",
+        description: e?.message || "Failed to update employee status",
+      });
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!employeeToDelete) return;
+    try {
+      await deleteEmployee(employeeToDelete.id);
+      toast({
+        title: "Staff Record Deleted",
+        description: `Record for ${employeeToDelete.name} has been removed.`,
+      });
+      setEmployeeToDelete(null);
+    } catch (e: any) {
+      toast({
+        variant: "destructive",
+        title: "Delete Failed",
+        description: e?.message || "Failed to remove staff record",
+      });
+    }
+  };
   const isAdmin = currentUserRole === "admin";
   const [groupFilter, setGroupFilter] = React.useState("all");
   const [contractTypeFilter, setContractTypeFilter] = React.useState("all");
@@ -1195,9 +1242,12 @@ function StaffDirectoryTab() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-2xl">
-                  <SelectItem value="all" className="font-bold">All</SelectItem>
-                  <SelectItem value="active" className="font-bold">Active</SelectItem>
-                  <SelectItem value="inactive" className="font-bold">Inactive</SelectItem>
+                  <SelectItem value="all" className="font-bold">All Statuses</SelectItem>
+                  <SelectItem value="active" className="font-bold text-emerald-700">Active</SelectItem>
+                  <SelectItem value="inactive" className="font-bold text-slate-700">Inactive (Deactivated)</SelectItem>
+                  <SelectItem value="resigned" className="font-bold text-amber-700">Resigned</SelectItem>
+                  <SelectItem value="service completed" className="font-bold text-blue-700">Service Completed</SelectItem>
+                  <SelectItem value="terminated" className="font-bold text-rose-700">Terminated</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1448,9 +1498,22 @@ function StaffDirectoryTab() {
                   )}
                   {visibleColumns.status && (
                     <TableCell>
-                      <Badge className={cn("text-[9px] font-black uppercase", (employee.status || 'Active').toLowerCase() === 'active' ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700')}>
-                        {employee.status || 'Active'}
-                      </Badge>
+                      <div className="flex flex-col gap-0.5">
+                        <Badge className={cn("text-[9px] font-black uppercase w-fit", 
+                          (employee.status || 'Active') === 'Active' ? 'bg-emerald-600 text-white' :
+                          employee.status === 'Resigned' ? 'bg-amber-500 text-white' :
+                          employee.status === 'Service Completed' ? 'bg-blue-600 text-white' :
+                          employee.status === 'Terminated' ? 'bg-rose-600 text-white' :
+                          'bg-slate-300 text-slate-800'
+                        )}>
+                          {employee.status || 'Active'}
+                        </Badge>
+                        {employee.serviceCompletionDate && (
+                          <span className="text-[10px] text-blue-700 font-bold">
+                            End: {new Date(employee.serviceCompletionDate).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                   )}
 
@@ -1485,6 +1548,80 @@ function StaffDirectoryTab() {
                           </Button>
                         }
                       />
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 rounded-xl hover:bg-slate-100 text-slate-600"
+                            title="Lifecycle Actions"
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56 p-2 rounded-2xl shadow-2xl border-slate-200 bg-white">
+                          <DropdownMenuLabel className="text-[10px] font-black uppercase text-slate-400 px-2 py-1">
+                            Lifecycle & Status
+                          </DropdownMenuLabel>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setStatusDialogEmp(employee);
+                              setNewStatus('Active');
+                              setCompletionDate('');
+                              setStatusRemarks('');
+                            }}
+                            className="text-xs font-bold text-emerald-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                          >
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            <span>Activate (Set Active)</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setStatusDialogEmp(employee);
+                              setNewStatus('Inactive');
+                              setCompletionDate(employee.serviceCompletionDate ? employee.serviceCompletionDate.split('T')[0] : '');
+                              setStatusRemarks(employee.statusRemarks || '');
+                            }}
+                            className="text-xs font-bold text-slate-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                          >
+                            <UserMinus className="h-3.5 w-3.5" />
+                            <span>Deactivate Staff</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setStatusDialogEmp(employee);
+                              setNewStatus('Resigned');
+                              setCompletionDate(employee.serviceCompletionDate ? employee.serviceCompletionDate.split('T')[0] : new Date().toISOString().split('T')[0]);
+                              setStatusRemarks(employee.statusRemarks || 'Resigned on request');
+                            }}
+                            className="text-xs font-bold text-amber-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                          >
+                            <LogOut className="h-3.5 w-3.5" />
+                            <span>Mark Resigned</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setStatusDialogEmp(employee);
+                              setNewStatus('Service Completed');
+                              setCompletionDate(employee.serviceCompletionDate ? employee.serviceCompletionDate.split('T')[0] : (employee.contractEndDate ? employee.contractEndDate.split('T')[0] : new Date().toISOString().split('T')[0]));
+                              setStatusRemarks(employee.statusRemarks || 'Contract / Service Completed');
+                            }}
+                            className="text-xs font-bold text-blue-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                          >
+                            <Award className="h-3.5 w-3.5" />
+                            <span>Service Completed</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator className="my-1" />
+                          <DropdownMenuItem
+                            onClick={() => setEmployeeToDelete(employee)}
+                            className="text-xs font-bold text-rose-600 flex items-center gap-2 cursor-pointer rounded-xl hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete Record</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -1504,6 +1641,93 @@ function StaffDirectoryTab() {
         onOpenChange={setIs89DaySchedulerOpen}
         employee={selected89DayEmp}
       />
+
+      {/* Staff Lifecycle Status & Service Completion Date Dialog */}
+      <Dialog open={!!statusDialogEmp} onOpenChange={(open) => { if (!open) setStatusDialogEmp(null); }}>
+        <DialogContent className="max-w-md rounded-3xl p-6 bg-white text-slate-900 border-none shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-indigo-600" />
+              <span>Update Staff Lifecycle Status</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 font-semibold">
+              Manage separation, resignation, service completion date, or deactivate {statusDialogEmp?.name}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-black uppercase text-slate-500">Lifecycle Status</span>
+              <Select value={newStatus} onValueChange={(val: any) => setNewStatus(val)}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 font-bold border-slate-200">
+                  <SelectValue placeholder="Select Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="Active" className="font-bold text-emerald-700">Active</SelectItem>
+                  <SelectItem value="Inactive" className="font-bold text-slate-700">Inactive (Deactivated)</SelectItem>
+                  <SelectItem value="Resigned" className="font-bold text-amber-700">Resigned</SelectItem>
+                  <SelectItem value="Service Completed" className="font-bold text-blue-700">Service Completed</SelectItem>
+                  <SelectItem value="Terminated" className="font-bold text-rose-700">Terminated</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {(newStatus === 'Service Completed' || newStatus === 'Resigned' || newStatus === 'Inactive') && (
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-black uppercase text-indigo-700">Service Completion / Relieving Date</span>
+                <Input
+                  type="date"
+                  value={completionDate}
+                  onChange={(e) => setCompletionDate(e.target.value)}
+                  className="h-10 rounded-xl bg-slate-50 font-bold border-indigo-200"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-black uppercase text-slate-500">Remarks / Reason</span>
+              <Input
+                value={statusRemarks}
+                onChange={(e) => setStatusRemarks(e.target.value)}
+                placeholder="e.g. Tenure completed, Relieved on NOC"
+                className="h-10 rounded-xl bg-slate-50 font-bold border-slate-200"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setStatusDialogEmp(null)} className="rounded-xl font-bold">
+              Cancel
+            </Button>
+            <Button onClick={handleUpdateStatus} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">
+              Save Status
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Alert */}
+      <AlertDialog open={!!employeeToDelete} onOpenChange={(open) => { if (!open) setEmployeeToDelete(null); }}>
+        <AlertDialogContent className="rounded-3xl p-6 bg-white text-slate-900 border-none shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-lg font-black text-rose-600 flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              <span>Delete Staff Record?</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600 font-medium">
+              Are you sure you want to permanently delete the staff record for <strong className="text-slate-900">{employeeToDelete?.name}</strong>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex justify-end gap-2 pt-4">
+            <AlertDialogCancel className="rounded-xl font-bold">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmDelete} className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">
+              Confirm Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

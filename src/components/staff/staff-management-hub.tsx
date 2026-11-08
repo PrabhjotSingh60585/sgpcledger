@@ -48,6 +48,25 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { MoreVertical, CheckCircle, UserMinus, LogOut } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
@@ -93,7 +112,53 @@ export function StaffManagementHub() {
     currentUserRole,
     addEmployeesBatch,
     updateEmployee,
+    deleteEmployee,
   } = useData();
+  const [hubStatusEmp, setHubStatusEmp] = React.useState<Employee | null>(null);
+  const [hubNewStatus, setHubNewStatus] = React.useState<'Active' | 'Inactive' | 'Resigned' | 'Service Completed' | 'Terminated'>('Active');
+  const [hubCompletionDate, setHubCompletionDate] = React.useState('');
+  const [hubStatusRemarks, setHubStatusRemarks] = React.useState('');
+  const [hubEmpToDelete, setHubEmpToDelete] = React.useState<Employee | null>(null);
+
+  const handleHubUpdateStatus = async () => {
+    if (!hubStatusEmp) return;
+    try {
+      await updateEmployee(hubStatusEmp.id, {
+        status: hubNewStatus,
+        serviceCompletionDate: hubCompletionDate ? new Date(hubCompletionDate).toISOString() : undefined,
+        statusRemarks: hubStatusRemarks.trim() || undefined,
+      });
+      toast({
+        title: "Staff Status Updated",
+        description: `${hubStatusEmp.name} status is now ${hubNewStatus}.`,
+      });
+      setHubStatusEmp(null);
+    } catch (e: any) {
+      toast({
+        variant: "destructive",
+        title: "Update Failed",
+        description: e?.message || "Could not update staff status",
+      });
+    }
+  };
+
+  const handleHubDeleteEmployee = async () => {
+    if (!hubEmpToDelete) return;
+    try {
+      await deleteEmployee(hubEmpToDelete.id);
+      toast({
+        title: "Staff Record Deleted",
+        description: `Record for ${hubEmpToDelete.name} has been deleted.`,
+      });
+      setHubEmpToDelete(null);
+    } catch (e: any) {
+      toast({
+        variant: "destructive",
+        title: "Delete Failed",
+        description: e?.message || "Could not delete staff record",
+      });
+    }
+  };
 
   const { toast } = useToast();
 
@@ -1082,9 +1147,11 @@ export function StaffManagementHub() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ALL">All Statuses</SelectItem>
-                    <SelectItem value="Active">Active</SelectItem>
-                    <SelectItem value="Inactive">Inactive</SelectItem>
-                    <SelectItem value="Suspended">Suspended</SelectItem>
+                    <SelectItem value="Active" className="text-emerald-700 font-bold">Active</SelectItem>
+                    <SelectItem value="Inactive" className="text-slate-700 font-bold">Inactive (Deactivated)</SelectItem>
+                    <SelectItem value="Resigned" className="text-amber-700 font-bold">Resigned</SelectItem>
+                    <SelectItem value="Service Completed" className="text-blue-700 font-bold">Service Completed</SelectItem>
+                    <SelectItem value="Suspended" className="text-rose-700 font-bold">Suspended / Terminated</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1143,9 +1210,22 @@ export function StaffManagementHub() {
                           </TableCell>
 
                           <TableCell>
-                            <Badge className={`text-[10px] font-bold ${(!emp.status || emp.status === 'Active') ? 'bg-emerald-500 text-white' : 'bg-slate-400 text-white'}`}>
-                              {emp.status || 'Active'}
-                            </Badge>
+                            <div className="flex flex-col gap-0.5">
+                              <Badge className={`text-[10px] font-bold w-fit ${
+                                (!emp.status || emp.status === 'Active') ? 'bg-emerald-500 text-white' :
+                                emp.status === 'Resigned' ? 'bg-amber-500 text-white' :
+                                emp.status === 'Service Completed' ? 'bg-blue-600 text-white' :
+                                emp.status === 'Terminated' ? 'bg-rose-600 text-white' :
+                                'bg-slate-400 text-white'
+                              }`}>
+                                {emp.status || 'Active'}
+                              </Badge>
+                              {emp.serviceCompletionDate && (
+                                <span className="text-[10px] text-blue-700 font-bold">
+                                  End: {new Date(emp.serviceCompletionDate).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
                           </TableCell>
 
                           {/* Contextual Academic Management Shortcut */}
@@ -1171,14 +1251,90 @@ export function StaffManagementHub() {
                           </TableCell>
 
                           <TableCell className="text-right pr-6">
-                            <StaffDossierDialog
-                              employee={emp}
-                              trigger={
-                                <Button size="sm" variant="outline" className="h-8 rounded-xl font-bold text-xs gap-1.5 shadow-2xs">
-                                  <FileText className="h-3.5 w-3.5 text-indigo-600" /> Open Dossier
-                                </Button>
-                              }
-                            />
+                            <div className="flex items-center justify-end gap-1.5">
+                              <StaffDossierDialog
+                                employee={emp}
+                                trigger={
+                                  <Button size="sm" variant="outline" className="h-8 rounded-xl font-bold text-xs gap-1.5 shadow-2xs">
+                                    <FileText className="h-3.5 w-3.5 text-indigo-600" /> Open Dossier
+                                  </Button>
+                                }
+                              />
+
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0 rounded-xl hover:bg-slate-100 text-slate-600"
+                                    title="Lifecycle Actions"
+                                  >
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-56 p-2 rounded-2xl shadow-2xl border-slate-200 bg-white">
+                                  <DropdownMenuLabel className="text-[10px] font-black uppercase text-slate-400 px-2 py-1">
+                                    Lifecycle & Status
+                                  </DropdownMenuLabel>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setHubStatusEmp(emp);
+                                      setHubNewStatus('Active');
+                                      setHubCompletionDate('');
+                                      setHubStatusRemarks('');
+                                    }}
+                                    className="text-xs font-bold text-emerald-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                                  >
+                                    <CheckCircle className="h-3.5 w-3.5" />
+                                    <span>Activate (Set Active)</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setHubStatusEmp(emp);
+                                      setHubNewStatus('Inactive');
+                                      setHubCompletionDate(emp.serviceCompletionDate ? emp.serviceCompletionDate.split('T')[0] : '');
+                                      setHubStatusRemarks(emp.statusRemarks || '');
+                                    }}
+                                    className="text-xs font-bold text-slate-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                                  >
+                                    <UserMinus className="h-3.5 w-3.5" />
+                                    <span>Deactivate Staff</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setHubStatusEmp(emp);
+                                      setHubNewStatus('Resigned');
+                                      setHubCompletionDate(emp.serviceCompletionDate ? emp.serviceCompletionDate.split('T')[0] : new Date().toISOString().split('T')[0]);
+                                      setHubStatusRemarks(emp.statusRemarks || 'Resigned');
+                                    }}
+                                    className="text-xs font-bold text-amber-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                                  >
+                                    <LogOut className="h-3.5 w-3.5" />
+                                    <span>Mark Resigned</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setHubStatusEmp(emp);
+                                      setHubNewStatus('Service Completed');
+                                      setHubCompletionDate(emp.serviceCompletionDate ? emp.serviceCompletionDate.split('T')[0] : (emp.contractEndDate ? emp.contractEndDate.split('T')[0] : new Date().toISOString().split('T')[0]));
+                                      setHubStatusRemarks(emp.statusRemarks || 'Service Completed');
+                                    }}
+                                    className="text-xs font-bold text-blue-700 flex items-center gap-2 cursor-pointer rounded-xl"
+                                  >
+                                    <Award className="h-3.5 w-3.5" />
+                                    <span>Service Completed</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator className="my-1" />
+                                  <DropdownMenuItem
+                                    onClick={() => setHubEmpToDelete(emp)}
+                                    className="text-xs font-bold text-rose-600 flex items-center gap-2 cursor-pointer rounded-xl hover:bg-rose-50"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <span>Delete Record</span>
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -1837,6 +1993,93 @@ export function StaffManagementHub() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Staff Lifecycle Status & Service Completion Date Dialog */}
+      <Dialog open={!!hubStatusEmp} onOpenChange={(open) => { if (!open) setHubStatusEmp(null); }}>
+        <DialogContent className="max-w-md rounded-3xl p-6 bg-white text-slate-900 border-none shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-indigo-600" />
+              <span>Update Staff Lifecycle Status</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 font-semibold">
+              Manage separation, resignation, service completion date, or deactivate {hubStatusEmp?.name}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-black uppercase text-slate-500">Lifecycle Status</span>
+              <Select value={hubNewStatus} onValueChange={(val: any) => setHubNewStatus(val)}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 font-bold border-slate-200">
+                  <SelectValue placeholder="Select Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="Active" className="font-bold text-emerald-700">Active</SelectItem>
+                  <SelectItem value="Inactive" className="font-bold text-slate-700">Inactive (Deactivated)</SelectItem>
+                  <SelectItem value="Resigned" className="font-bold text-amber-700">Resigned</SelectItem>
+                  <SelectItem value="Service Completed" className="font-bold text-blue-700">Service Completed</SelectItem>
+                  <SelectItem value="Terminated" className="font-bold text-rose-700">Terminated</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {(hubNewStatus === 'Service Completed' || hubNewStatus === 'Resigned' || hubNewStatus === 'Inactive') && (
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-black uppercase text-indigo-700">Service Completion / Relieving Date</span>
+                <Input
+                  type="date"
+                  value={hubCompletionDate}
+                  onChange={(e) => setHubCompletionDate(e.target.value)}
+                  className="h-10 rounded-xl bg-slate-50 font-bold border-indigo-200"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-black uppercase text-slate-500">Remarks / Reason</span>
+              <Input
+                value={hubStatusRemarks}
+                onChange={(e) => setHubStatusRemarks(e.target.value)}
+                placeholder="e.g. Tenure completed, Relieved on NOC"
+                className="h-10 rounded-xl bg-slate-50 font-bold border-slate-200"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setHubStatusEmp(null)} className="rounded-xl font-bold">
+              Cancel
+            </Button>
+            <Button onClick={handleHubUpdateStatus} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">
+              Save Status
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Alert */}
+      <AlertDialog open={!!hubEmpToDelete} onOpenChange={(open) => { if (!open) setHubEmpToDelete(null); }}>
+        <AlertDialogContent className="rounded-3xl p-6 bg-white text-slate-900 border-none shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-lg font-black text-rose-600 flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              <span>Delete Staff Record?</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600 font-medium">
+              Are you sure you want to permanently delete the staff record for <strong className="text-slate-900">{hubEmpToDelete?.name}</strong>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex justify-end gap-2 pt-4">
+            <AlertDialogCancel className="rounded-xl font-bold">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleHubDeleteEmployee} className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">
+              Confirm Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

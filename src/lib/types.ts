@@ -672,7 +672,9 @@ export type Employee = {
   fleet?: VanDetail[];
   workingDays?: number;
   contractType: string;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Resigned' | 'Service Completed' | 'Terminated' | string;
+  serviceCompletionDate?: string;
+  statusRemarks?: string;
   createdBy: string;
   branchId: string;
   branchCode?: string;
