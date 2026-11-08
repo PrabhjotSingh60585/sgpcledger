@@ -665,6 +665,12 @@ export default function AccountsHubPage() {
                   <span>Launch Accounting Module</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
+                <Link href="/dashboard/bills-approval">
+                  <Button variant="outline" className="h-10 w-full rounded-2xl border-rose-300/40 text-rose-100 hover:bg-rose-500/15 hover:text-white font-bold text-xs">
+                    <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                    Financial Approval Centre
+                  </Button>
+                </Link>
                 <Link href="/dashboard/accounts/reports">
                   <Button
                     variant="outline"
