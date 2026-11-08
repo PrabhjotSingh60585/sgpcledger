@@ -207,7 +207,7 @@ export function OnlinePaymentPortal({
     if (!branchId || !auth?.currentUser) return;
     setIsLoadingPosDevices(true);
     try {
-      const token = await auth.currentUser.getIdToken();
+      const token = await auth.currentUser.getIdToken(true);
       const response = await fetch(`/api/pos/management/devices?branchId=${encodeURIComponent(branchId)}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
@@ -226,7 +226,7 @@ export function OnlinePaymentPortal({
     if (!posDeviceName.trim() || !branchId || !auth?.currentUser) return;
     setIsSavingPosDevice(true);
     try {
-      const token = await auth.currentUser.getIdToken();
+      const token = await auth.currentUser.getIdToken(true);
       const response = await fetch('/api/pos/management/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -251,7 +251,7 @@ export function OnlinePaymentPortal({
   const updatePosDeviceStatus = async (device: PosDevice, status: PosDevice['status']) => {
     if (!auth?.currentUser) return;
     try {
-      const token = await auth.currentUser.getIdToken();
+      const token = await auth.currentUser.getIdToken(true);
       const response = await fetch('/api/pos/management/devices', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
