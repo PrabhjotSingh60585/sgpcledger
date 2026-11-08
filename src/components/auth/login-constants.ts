@@ -43,7 +43,7 @@ export const ROLE_PORTAL_DETAILS: Record<
 > = {
   executive: {
     title: 'Secretary Education Login',
-    portalName: 'Secretary Education Portal',
+    portalName: 'Secretary Portal',
     badge: 'Secretary Education Clearance',
     badgeColor: 'bg-emerald-500 text-slate-950 font-black',
     description: 'Secretary Education portal for consolidated oversight, institutional reports and final approvals.',
@@ -54,7 +54,7 @@ export const ROLE_PORTAL_DETAILS: Record<
   },
   branch: {
     title: 'Institution Portal Login',
-    portalName: 'Institution Portal',
+    portalName: 'Institutional Portal',
     badge: 'Institutional Access',
     badgeColor: 'bg-amber-500 text-slate-950 font-black',
     description: 'Secure login for institution and branch administrators, cashiers, and local accounts. Manage cash ledgers, bill verifications, and thermal receipts.',
@@ -65,7 +65,7 @@ export const ROLE_PORTAL_DETAILS: Record<
   },
   admin: {
     title: 'Auditor Login',
-    portalName: 'Auditor Portal',
+    portalName: 'Admin Portal',
     badge: 'Auditor Clearance',
     badgeColor: 'bg-indigo-600 text-white font-black',
     description: 'Central audit and administration portal with the existing Auditor permissions across SGPC institutions.',
