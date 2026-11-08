@@ -85,7 +85,7 @@ export default function AccountsReportsPage() {
     const currentStartYear = Number(fy.label.slice(0, 4));
     return [
       { value: 'ALL', label: 'All financial years' },
-      ...Array.from({ length: 8 }, (_, index) => {
+      ...Array.from({ length: 12 }, (_, index) => {
         const startYear = currentStartYear - index;
         return { value: `${startYear}-${startYear + 1}`, label: `FY ${startYear}-${String(startYear + 1).slice(-2)}` };
       }),
