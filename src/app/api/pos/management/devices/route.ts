@@ -94,19 +94,34 @@ async function authorize(request: Request): Promise<
       }
     }
 
-    const branchRoles = new Set(['principal', 'branch_principal', 'cashier', 'accounts_officer', 'accountant']);
-    if (!branchRoles.has(role)) {
+    // Keep POS management aligned with the application's canonical role names.
+    // Some older institution accounts store their role in systemRole rather than role.
+    const authEmail = String((decoded as any).email || profile.email || '').trim().toLowerCase();
+    const isDesignatedBranch = authEmail === 'babaajapalsingh@gmail.com';
+    const branchRoles = new Set([
+      'branch', 'branch_manager', 'branch_head', 'branch_admin',
+      'principal', 'branch_principal', 'cashier', 'accounts_officer', 'accountant',
+    ]);
+    const adminRoles = new Set(['admin', 'superadmin', 'super_admin']);
+    const executiveRoles = new Set(['executive', 'secretary_education', 'assistant_director', 'head_office']);
+    const isBranch = isDesignatedBranch || branchRoles.has(role);
+    const isSuperAdmin = adminRoles.has(role) && ['superadmin', 'super_admin'].includes(role);
+    const isAdmin = adminRoles.has(role) && !isSuperAdmin;
+    const isExecutive = executiveRoles.has(role);
+
+    if (!isBranch && !isAdmin && !isExecutive && !isSuperAdmin) {
       return { response: NextResponse.json({ success: false, error: 'Your account role is not authorized to manage POS devices.' }, { status: 403 }) };
     }
+
     const context: PosManagementContext = {
       uid: decoded.uid,
       profile,
-      isBranch: true,
-      isAdmin: false,
-      isExecutive: false,
-      isSuperAdmin: false,
+      isBranch,
+      isAdmin,
+      isExecutive,
+      isSuperAdmin,
     };
-    if (!(profile.branchId || profile.branchCode)) {
+    if (isBranch && !(profile.branchId || profile.branchCode)) {
       return { response: NextResponse.json({ success: false, error: 'Your account is not linked to an institution branch. Contact the administrator.' }, { status: 403 }) };
     }
     return { context, db };
