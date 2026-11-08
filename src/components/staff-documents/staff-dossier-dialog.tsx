@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import {
   Dialog,
   DialogContent,
@@ -45,7 +46,10 @@ import {
   FileCheck,
   PlusCircle,
   DollarSign,
-  Award
+  Award,
+  Target,
+  Sparkles,
+  BookOpen
 } from 'lucide-react';
 import type { Employee, StaffDocument } from '@/lib/types';
 import { useData } from '@/context/data-context';
@@ -840,6 +844,52 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
               </div>
             </div>
           </DialogHeader>
+
+          {/* Contextual Academic Management Bridge for Teaching Staff */}
+          {(currentEmp.employeeCategory === 'Teaching' || currentEmp.isTeacher || /teacher|lecturer|professor|instructor|educator/i.test(currentEmp.designation || '')) && (
+            <div className="mx-6 md:mx-8 mt-3 mb-1 p-3 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-white to-blue-50/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-2xs">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <GraduationCap className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+                    Teaching Faculty Academic Management
+                    <Badge variant="outline" className="bg-indigo-100 text-indigo-800 border-indigo-300 text-[9px] font-black py-0">
+                      Live Academic Link
+                    </Badge>
+                  </p>
+                  <p className="text-[10px] text-slate-500 font-medium">Authoritative academic workload, timetable allocations and relief logs in Academic Management</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Link
+                  href={`/dashboard/academics?tab=workload&teacherId=${encodeURIComponent(currentEmp.id)}`}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-white border border-indigo-200 hover:bg-indigo-50 px-2.5 py-1 rounded-xl transition-all shadow-2xs"
+                >
+                  <Target className="h-3 w-3" /> Workload
+                </Link>
+                <Link
+                  href={`/dashboard/academics?tab=mapping&teacherId=${encodeURIComponent(currentEmp.id)}`}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-white border border-indigo-200 hover:bg-indigo-50 px-2.5 py-1 rounded-xl transition-all shadow-2xs"
+                >
+                  <BookOpen className="h-3 w-3" /> Mapped Subjects
+                </Link>
+                <Link
+                  href={`/dashboard/academics?tab=timetable-editor&teacherId=${encodeURIComponent(currentEmp.id)}`}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-white border border-blue-200 hover:bg-blue-50 px-2.5 py-1 rounded-xl transition-all shadow-2xs"
+                >
+                  <CalendarDays className="h-3 w-3" /> Timetable
+                </Link>
+                <Link
+                  href={`/dashboard/academics?tab=substitution&teacherId=${encodeURIComponent(currentEmp.id)}`}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 bg-white border border-amber-200 hover:bg-amber-50 px-2.5 py-1 rounded-xl transition-all shadow-2xs"
+                >
+                  <Sparkles className="h-3 w-3" /> Substitutions
+                </Link>
+              </div>
+            </div>
+          )}
 
           {/* Navigation Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">

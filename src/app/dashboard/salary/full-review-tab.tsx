@@ -374,7 +374,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                 </button>
             </DialogTrigger>
             <DialogContent 
-                className="w-[96vw] max-w-5xl max-h-[92vh] h-auto my-auto rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 overflow-hidden bg-white dark:bg-slate-900 flex flex-col" 
+                className="w-[96vw] max-w-5xl max-h-[90vh] h-auto my-auto rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-0 overflow-hidden bg-white dark:bg-slate-900 flex flex-col min-h-0" 
                 onClick={(e) => e.stopPropagation()}
             >
                 <DialogHeader className={cn("p-4 md:p-5 text-white shrink-0 text-left sticky top-0 z-30 shadow-sm", auditState.bgHeader)}>
@@ -398,7 +398,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                     </div>
                 </DialogHeader>
 
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-3 md:p-5 space-y-4 max-h-[calc(92vh-130px)]">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 md:p-5 space-y-4">
                     {/* Top Net Settlement Highlight Ribbon */}
                     <div className={cn(
                         "rounded-2xl p-3 md:p-4 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3",

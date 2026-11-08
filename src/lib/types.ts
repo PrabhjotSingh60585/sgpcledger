@@ -709,6 +709,8 @@ export type Employee = {
   department?: string;
   category?: string;
   staffCategory?: string;
+  employeeCategory?: 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support' | string;
+  isTeacher?: boolean;
   groupName?: string;
   userEmail?: string;
   privateVanMobile?: string;
@@ -2912,13 +2914,20 @@ export type TeacherSubjectMapping = {
   id: string;
   teacherId: string; // employee id
   teacherName: string;
+  employeeId?: string;
+  department?: string;
   branchId: string;
-  primarySubjects: string[]; // subject names or codes
+  academicYear?: string;
+  primarySubjects: string[]; // primary subject names or codes
   secondarySubjects?: string[];
+  electiveSubjects?: string[]; // optional / elective subjects
+  subjectCategory?: SubjectCategory;
   classes: string[]; // e.g. ["10th-A", "9th-B"]
   sections?: string[];
   maxPeriodsPerWeek?: number;
   maxPeriodsPerDay?: number;
+  assignedPeriodsPerWeek?: number;
+  teachingEligibility?: string[];
   notes?: string;
   updatedAt?: string;
 };
@@ -2931,8 +2940,11 @@ export type TeacherAvailability = {
   availableDays: DayOfWeek[]; // default Monday-Saturday
   maxDailyPeriods: number; // default 6
   maxWeeklyPeriods: number; // default 30
+  minDailyPeriods?: number;
+  preferredFreePeriods?: number[];
   // Day -> array of period numbers that are marked unavailable / free
   unavailablePeriods: Partial<Record<DayOfWeek, number[]>>;
+  workloadStatus?: 'underloaded' | 'balanced' | 'overloaded' | 'unassigned';
   notes?: string;
   updatedAt?: string;
 };
@@ -2968,6 +2980,169 @@ export type TimetableSchedule = {
   createdAt: string;
   updatedAt: string;
   status: 'Draft' | 'Active' | 'Archived';
+};
+
+// ---------------------------------------------------------------------------
+// STAFF MANAGEMENT: NON-TEACHING DUTIES, TASKS, RECRUITMENT, SERVICE BOOK & TRAINING
+// ---------------------------------------------------------------------------
+export type NonTeachingDuty = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  branchId: string;
+  branchName?: string;
+  department: string;
+  dutyTitle: string;
+  description: string;
+  frequency: 'daily' | 'weekly' | 'monthly' | 'as_needed' | 'event_based';
+  assignedDate: string;
+  dueDate?: string;
+  assignedOfficerName: string;
+  assignedOfficerId?: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'overdue' | 'reassigned';
+  reassignedToId?: string;
+  reassignedToName?: string;
+  remarks?: string;
+  supportingDocUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type HrTask = {
+  id: string;
+  title: string;
+  description: string;
+  assignedEmployeeIds: string[];
+  assignedEmployeeNames: string[];
+  branchId: string;
+  department: string;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  dueDate: string;
+  status: 'todo' | 'in_progress' | 'completed' | 'blocked' | 'cancelled';
+  instructions?: string;
+  attachments?: { name: string; url: string }[];
+  progressPercent: number; // 0 - 100
+  completionRemarks?: string;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecruitmentVacancy = {
+  id: string;
+  branchId: string;
+  branchName?: string;
+  title: string;
+  department: string;
+  designation: string;
+  category: 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support';
+  numberOfPositions: number;
+  requiredQualification: string;
+  requiredExperience: string;
+  approvalStatus: 'Draft' | 'Submitted' | 'Approved' | 'Rejected' | 'Closed';
+  approvedBy?: string;
+  approvedDate?: string;
+  jobDescription?: string;
+  applicantsCount?: number;
+  hiredCount?: number;
+  closingDate?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VacancyApplicant = {
+  id: string;
+  vacancyId: string;
+  vacancyTitle: string;
+  branchId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  qualification: string;
+  experienceYears: number;
+  resumeUrl?: string;
+  appliedDate: string;
+  status: 'applied' | 'shortlisted' | 'interview_scheduled' | 'selected' | 'rejected' | 'hired';
+  interviewDate?: string;
+  interviewRemarks?: string;
+  selectionRemarks?: string;
+  convertedEmployeeId?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ServiceBookEntryType =
+  | 'Initial Appointment'
+  | 'Confirmation'
+  | 'Designation Change'
+  | 'Department Transfer'
+  | 'Branch Transfer'
+  | 'Promotion'
+  | 'Annual Increment'
+  | 'Special Pay Increment'
+  | 'Sanctioned Leave'
+  | 'Training & Qualification'
+  | 'Disciplinary Action'
+  | 'Commendation / Award'
+  | 'Retirement / Relieving';
+
+export type EmployeeServiceBookEntry = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  branchId: string;
+  entryType: ServiceBookEntryType;
+  entryDate: string; // YYYY-MM-DD
+  title: string;
+  description: string;
+  orderNumber?: string;
+  previousDesignation?: string;
+  newDesignation?: string;
+  previousBranch?: string;
+  newBranch?: string;
+  previousBasicPay?: number;
+  newBasicPay?: number;
+  authorizedBy: string;
+  supportingDocUrl?: string;
+  remarks?: string;
+  createdAt: string;
+};
+
+export type EmployeeTrainingRecord = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  branchId: string;
+  programmeTitle: string;
+  conductedBy: string;
+  category: 'Pedagogy' | 'Curriculum' | 'Technical / IT' | 'Administrative' | 'Gurmat & Sikh Values' | 'Safety & Compliance';
+  startDate: string;
+  endDate: string;
+  durationHours: number;
+  certificateUrl?: string;
+  remarks?: string;
+  status: 'enrolled' | 'completed' | 'exempted';
+  createdAt: string;
+};
+
+export type EmployeeAppraisalReview = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  branchId: string;
+  reviewPeriod: string; // e.g. "2024-2025 Annual"
+  reviewDate: string;
+  reviewerId: string;
+  reviewerName: string;
+  ratingScore: number; // 1-5 or 1-10
+  strengths: string;
+  areasOfImprovement: string;
+  recommendations: string;
+  promotionRecommended: boolean;
+  incrementRecommended: boolean;
+  status: 'draft' | 'submitted' | 'approved';
+  createdAt: string;
 };
 
 // ---------------------------------------------------------------------------

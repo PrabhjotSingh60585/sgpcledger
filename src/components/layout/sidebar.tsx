@@ -74,6 +74,9 @@ import {
   FileDown,
   AlertCircle,
   Wrench,
+  Briefcase,
+  UserCheck,
+  BarChart3,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -609,7 +612,26 @@ export function AppSidebar() {
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਡੈਸਕ' : 'Salary Desk', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਅਤੇ ਛੁੱਟੀ' : 'Attendance & Leave', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
-        { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਪ੍ਰਬੰਧਨ' : 'Staff Management', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
+        {
+          href: '/dashboard/staff-documents',
+          label: isPunjabi ? 'ਸਟਾਫ਼ ਪ੍ਰਬੰਧਨ' : 'Staff Management',
+          icon: GraduationCap,
+          color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800',
+          notificationCount: pendingDocumentsCount,
+          duty: 'canRequestStaffProfileUpdates',
+          featureId: 'staff_dossiers',
+          subItems: [
+            { href: '/dashboard/staff-documents?tab=overview', label: isPunjabi ? 'ਐਚ.ਆਰ. ਸੰਖੇਪ' : 'HR Overview', icon: BarChart3 },
+            { href: '/dashboard/staff-documents?tab=directory', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਇਰੈਕਟਰੀ' : 'Staff Directory', icon: Users },
+            { href: '/dashboard/staff-documents?tab=non-teaching-duties', label: isPunjabi ? 'ਗੈਰ-ਅਧਿਆਪਨ ਡਿਊਟੀਆਂ' : 'Non-Teaching Duties', icon: Briefcase },
+            { href: '/dashboard/staff-documents?tab=tasks', label: isPunjabi ? 'ਕੰਮ ਅਤੇ ਜ਼ਿੰਮੇਵਾਰੀਆਂ' : 'Duty & Task Allocation', icon: Target },
+            { href: '/dashboard/staff-documents?tab=recruitment', label: isPunjabi ? 'ਭਰਤੀ ਅਤੇ ਅਸਾਮੀਆਂ' : 'Recruitment & Vacancies', icon: UserCheck },
+            { href: '/dashboard/staff-documents?tab=service-book', label: isPunjabi ? 'ਸਰਵਿਸ ਬੁੱਕ' : 'Employee Service Book', icon: BookOpen },
+            { href: '/dashboard/staff-documents?tab=verification', label: isPunjabi ? 'ਦਸਤਾਵੇਜ਼ ਤਸਦੀਕ' : 'Verification Desk', icon: ShieldCheck },
+            { href: '/dashboard/staff-documents?tab=performance', label: isPunjabi ? 'ਸਿਖਲਾਈ ਤੇ ਮੁਲਾਂਕਣ' : 'Performance & Training', icon: Award },
+            { href: '/dashboard/staff-documents?tab=reports', label: isPunjabi ? 'ਵਰਕਫੋਰਸ ਰਿਪੋਰਟਾਂ' : 'Workforce Reports', icon: FileText },
+          ],
+        },
       ]
     },
     {
@@ -659,20 +681,22 @@ export function AppSidebar() {
           ],
         },
         {
-          href: '/dashboard/timetable',
-          label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਡਾਇਰੀ' : 'Timetable & Digital Diary',
+          href: '/dashboard/academics',
+          label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਪ੍ਰਬੰਧਨ' : 'Academic Management',
           icon: CalendarDays,
           color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
           roles: ['admin', 'branch'],
           duty: 'canManageTimetable',
           featureId: 'timetable',
           subItems: [
-            { href: '/dashboard/timetable?tab=substitution', label: isPunjabi ? 'ਅਧਿਆਪਕ ਤਬਦੀਲੀ' : "Teacher's Substitution", icon: Sparkles },
-            { href: '/dashboard/timetable?tab=workload', label: isPunjabi ? 'ਕੰਮ ਦਾ ਬੋਝ' : 'Teacher Workload', icon: Target },
-            { href: '/dashboard/timetable?tab=lectures', label: isPunjabi ? 'ਲੈਕਚਰ ਟ੍ਰੈਕਿੰਗ' : 'Lecture Tracking', icon: Clock },
-            { href: '/dashboard/timetable?tab=class', label: isPunjabi ? 'ਜਮਾਤ ਵਾਰ ਟਾਈਮ ਟੇਬਲ' : 'Class Time Table', icon: CalendarDays },
-            { href: '/dashboard/timetable?tab=teacher', label: isPunjabi ? 'ਅਧਿਆਪਕ ਟਾਈਮ ਟੇਬਲ' : 'Teacher Time Table', icon: Users },
+            { href: '/dashboard/academics?tab=overview', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਸੰਖੇਪ' : 'Academic Overview', icon: BarChart3 },
+            { href: '/dashboard/academics?tab=mapping', label: isPunjabi ? 'ਅਧਿਆਪਕ-ਵਿਸ਼ਾ ਮੈਪਿੰਗ' : 'Teacher–Subject Mapping', icon: BookOpen },
+            { href: '/dashboard/academics?tab=workload', label: isPunjabi ? 'ਅਧਿਆਪਨ ਕੰਮ ਦਾ ਬੋਝ' : 'Teaching Workload', icon: Target },
+            { href: '/dashboard/academics?tab=timetable-editor', label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਪੀਰੀਅਡ' : 'Timetable & Period Allocation', icon: CalendarDays },
+            { href: '/dashboard/academics?tab=substitution', label: isPunjabi ? 'ਅਧਿਆਪਕ ਬਦਲੀ ਤੇ ਰਾਹਤ' : 'Substitution & Relief', icon: Sparkles },
+            { href: '/dashboard/academics?tab=classes', label: isPunjabi ? 'ਜਮਾਤਾਂ ਅਤੇ ਸੈਕਸ਼ਨ' : 'Classes & Sections', icon: Layers },
             { href: '/dashboard/timetable?tab=diary', label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary & Homework', icon: BookOpen },
+            { href: '/dashboard/academics?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Academic Reports', icon: FileText },
           ]
         },
         {
@@ -813,6 +837,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਕੈਂਪਸ ਅਤੇ ਅਕਾਦਮਿਕ ਸੇਵਾਵਾਂ' : 'CAMPUS & ACADEMIC SERVICES',
       items: itemsFor([
+        '/dashboard/academics',
         '/dashboard/reception',
         '/dashboard/library',
         '/dashboard/student-management',
