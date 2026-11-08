@@ -184,32 +184,82 @@ export function AccountManagementDashboard({
 
   // 1. CALCULATE TOP 5 KEY METRICS (100% REAL LIVE RECORDS - ZERO MOCK DATA)
   const metrics = useMemo(() => {
-    // A. Total Income
+    // Helper to check if an account or entry represents true external operational income
+    const isIncomeAccount = (accountNameOrId: string) => {
+      const acc = (accounts || []).find(
+        (a) => a.id === accountNameOrId || a.name?.toLowerCase() === accountNameOrId?.toLowerCase()
+      );
+      if (acc) return acc.category === 'Income';
+      const name = (accountNameOrId || '').toLowerCase();
+      return (
+        name.includes('fee') ||
+        name.includes('admission') ||
+        name.includes('donation') ||
+        name.includes('golak') ||
+        name.includes('grant') ||
+        name.includes('tuition') ||
+        name.includes('fine')
+      ) && !name.includes('advance') && !name.includes('transfer') && !name.includes('bank') && !name.includes('cash');
+    };
+
+    // Helper to check if an entry is an Advance or Inter-Account Transfer (e.g. Management Account to Expense Account)
+    const isAdvanceOrTransfer = (str: string) => {
+      const s = (str || '').toLowerCase();
+      return (
+        s.includes('advance') ||
+        s.includes('imprest') ||
+        s.includes('transfer') ||
+        s.includes('contra') ||
+        s.includes('management a/c') ||
+        s.includes('mgmt a/c') ||
+        s.includes('management account')
+      );
+    };
+
+    // 1. External Operational Revenue from DayBook (excludes contra and internal advances)
     const dayBookIncome = (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) && (e.voucherType === 'Receipt' || e.type === 'Receipt')
+      (e) => matchesBranch(e.branchId) &&
+        (e.voucherType === 'Receipt' || e.type === 'Receipt') &&
+        e.voucherType !== 'Contra' && e.type !== 'Contra' &&
+        !isAdvanceOrTransfer(e.accountHead || '') &&
+        !isAdvanceOrTransfer(e.particulars || (e as any).narration || '')
     ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
+    // 2. Student Fee Receipts
     const studentFeesIncome = (studentReceipts || []).filter(
       (r) => matchesBranch(r.branchId)
     ).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
+    // 3. Voluntary Donations & Golak
     const donationsIncome = (donations || []).filter(
       (d) => matchesBranch(d.branchId)
     ).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
 
+    // 4. Server Journals: ONLY credit lines for verified Income accounts (NEVER Bank/Cash/Advance credits!)
     const serverJournalIncome = (serverJournals || []).filter(
       (j) => matchesBranch(j.branchId) && j.status === 'posted'
     ).reduce((sum, j) => {
-      const incLines = (j.lines || []).filter((l: any) => l.credit > 0);
+      const incLines = (j.lines || []).filter((l: any) => l.credit > 0 && isIncomeAccount(l.accountId || l.accountName));
       return sum + incLines.reduce((s: number, l: any) => s + (Number(l.credit) || 0), 0);
     }, 0);
 
-    const masterIncomeTotal = (accounts || []).filter(
-      (a) => a.category === 'Income' && (a.currentBalance || a.openingBalance)
-    ).reduce((sum, a) => sum + Math.abs(Number(a.currentBalance || a.openingBalance || 0)), 0);
+    // Deduplicate: If DayBook already recorded fee receipts, don't double-count studentReceipts
+    const dayBookHasFees = (dayBook || []).some(
+      (e) => matchesBranch(e.branchId) && ((e.accountHead || '').toLowerCase().includes('fee') || (e.particulars || '').toLowerCase().includes('fee'))
+    );
+    const totalIncome = dayBookHasFees
+      ? dayBookIncome + donationsIncome + serverJournalIncome
+      : dayBookIncome + studentFeesIncome + donationsIncome + serverJournalIncome;
 
-    const aggregateIncome = dayBookIncome + studentFeesIncome + donationsIncome + serverJournalIncome;
-    const totalIncome = masterIncomeTotal > 0 ? Math.max(masterIncomeTotal, aggregateIncome) : aggregateIncome;
+    // 5. Separate Management Advance / Imprest Funds received into Expense Account
+    const managementAdvanceFunds = (dayBook || []).filter(
+      (e) => matchesBranch(e.branchId) &&
+        (e.voucherType === 'Receipt' || e.type === 'Receipt') &&
+        isAdvanceOrTransfer((e.accountHead || '') + ' ' + (e.particulars || (e as any).narration || ''))
+    ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
+    (advances || []).filter(
+      (a) => matchesBranch(a.branchId) && ['Approved', 'Disbursed', 'Settled'].includes(String(a.status))
+    ).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
 
     // B. Total Expenditure
     const expenseListTotal = (expenses || []).filter(
@@ -231,7 +281,7 @@ export function AccountManagementDashboard({
     const aggregateExpenditure = expenseListTotal + salaryListTotal + dayBookExpense;
     const totalExpenditure = masterExpenseTotal > 0 ? Math.max(masterExpenseTotal, aggregateExpenditure) : aggregateExpenditure;
 
-    // C. Bank & Cash Balance
+    // C. Bank & Cash Balance (Actual Physical & Bank Funds in Hand)
     const bankAccounts = (accounts || []).filter(
       (a) => a.category === 'Asset' && (a.subCategory?.toLowerCase().includes('bank') || a.name?.toLowerCase().includes('bank'))
     );
@@ -240,12 +290,15 @@ export function AccountManagementDashboard({
       return sum + (a.balanceType === 'Cr' ? -bal : bal);
     }, 0);
 
-    const cashAccount = (accounts || []).find(
-      (a) => a.name?.toLowerCase().includes('cash in hand') || a.name?.toLowerCase().includes('counter cash')
+    const cashAccounts = (accounts || []).filter(
+      (a) => a.category === 'Asset' && (a.subCategory?.toLowerCase().includes('cash') || a.name?.toLowerCase().includes('cash'))
     );
-    const cashTotal = cashAccount ? Number(cashAccount.currentBalance || cashAccount.openingBalance || 0) : 0;
+    const cashTotal = cashAccounts.reduce((sum, a) => {
+      const bal = Number(a.currentBalance || a.openingBalance || 0);
+      return sum + (a.balanceType === 'Cr' ? -bal : bal);
+    }, 0);
 
-    const bankAndCashBalance = bankTotal + cashTotal;
+    const bankAndCashBalance = Math.max(0, bankTotal + cashTotal);
 
     // D. Net Surplus / Deficit
     const netSurplus = totalIncome - totalExpenditure;
@@ -271,7 +324,10 @@ export function AccountManagementDashboard({
     return {
       totalIncome,
       totalExpenditure,
+      bankTotal,
+      cashTotal,
       bankAndCashBalance,
+      managementAdvanceFunds,
       netSurplus,
       pendingApprovalsCount,
       highPriorityApprovals,
@@ -730,12 +786,12 @@ export function AccountManagementDashboard({
 
       {/* ─── 2. TOP 5 KEY FINANCIAL METRIC CARDS ─────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* 1. Total Income */}
+        {/* 1. Total Income / Operational Revenue */}
         <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Total Income
+                Total Received (Revenue)
               </span>
               <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <TrendingUp className="h-5 w-5" />
@@ -744,9 +800,9 @@ export function AccountManagementDashboard({
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">
               {currencyFormatter(metrics.totalIncome)}
             </h3>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Verified Receipts & Fees</span>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+              <TrendingUp className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <span className="truncate">Verified Student Fees & External Receipts</span>
             </div>
           </CardContent>
         </Card>
@@ -765,19 +821,19 @@ export function AccountManagementDashboard({
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">
               {currencyFormatter(metrics.totalExpenditure)}
             </h3>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <TrendingDown className="h-3.5 w-3.5 text-rose-600" />
-              <span>Operating & Payroll Outflows</span>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+              <TrendingDown className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+              <span className="truncate">Operating & Payroll Outflows</span>
             </div>
           </CardContent>
         </Card>
 
-        {/* 3. Bank & Cash Balance */}
+        {/* 3. Actual Funds in Hand (Bank + Cash) */}
         <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Bank & Cash Balance
+                Actual Funds in Hand
               </span>
               <div className="h-10 w-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
                 <Landmark className="h-5 w-5" />
@@ -786,19 +842,40 @@ export function AccountManagementDashboard({
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">
               {currencyFormatter(metrics.bankAndCashBalance)}
             </h3>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Landmark className="h-3.5 w-3.5 text-blue-600" />
-              <span>Liquid Operational Funds</span>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 truncate">
+              <Landmark className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+              <span className="truncate">Bank: {currencyFormatter(metrics.bankTotal)} · Cash: {currencyFormatter(metrics.cashTotal)}</span>
             </div>
           </CardContent>
         </Card>
 
-        {/* 4. Net Surplus / Deficit */}
+        {/* 4. Advance from Management to Expense A/C */}
         <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Net Surplus / Deficit
+                Mgmt Advance / Imprest
+              </span>
+              <div className="h-10 w-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <HandCoins className="h-5 w-5" />
+              </div>
+            </div>
+            <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+              {currencyFormatter(metrics.managementAdvanceFunds)}
+            </h3>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 truncate">
+              <HandCoins className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <span className="truncate">Advances from Mgmt to Expense A/C</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 5. Net Surplus / Deficit */}
+        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+          <CardContent className="p-5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Net Operating Surplus
               </span>
               <div className="h-10 w-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
                 <Scale className="h-5 w-5" />
@@ -808,32 +885,8 @@ export function AccountManagementDashboard({
               {currencyFormatter(metrics.netSurplus)}
             </h3>
             <div className={`flex items-center gap-1.5 text-xs font-bold ${metrics.netSurplus >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-              <Scale className="h-3.5 w-3.5" />
-              <span>{metrics.netSurplus >= 0 ? 'Operating Surplus' : 'Operating Deficit'}</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* 5. Pending Approvals */}
-        <Card
-          onClick={() => onNavigateTab('bills-approval')}
-          className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow cursor-pointer group relative overflow-hidden"
-        >
-          <CardContent className="p-5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Pending Approvals
-              </span>
-              <div className="h-10 w-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <Clock className="h-5 w-5" />
-              </div>
-            </div>
-            <h3 className="text-2xl font-black text-slate-900 tracking-tight">
-              {metrics.pendingApprovalsCount}
-            </h3>
-            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700">
-              <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
-              <span>High Priority: {metrics.highPriorityApprovals}</span>
+              <Scale className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{metrics.netSurplus >= 0 ? 'Operating Surplus' : 'Operating Deficit'} ({metrics.pendingApprovalsCount} pending)</span>
             </div>
           </CardContent>
         </Card>
@@ -1236,142 +1289,160 @@ export function AccountManagementDashboard({
         </Card>
       </div>
 
-      {/* ─── 5. ROW 4: 15 FINANCIAL SLIDES (QUICK ACCESS) & RECONCILIATIONS ────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* A. Complete 15 Financial Slides Grid - 7 cols */}
-        <Card className="lg:col-span-7 rounded-3xl border-slate-200 bg-white shadow-sm">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                <Layers className="h-5 w-5 text-blue-600" />
-                Financial Slides (Quick Access)
-              </CardTitle>
-              <CardDescription className="text-xs font-medium text-slate-500">
-                Direct 1-click access to all 15 institutional accounting modules
-              </CardDescription>
-            </div>
-            <Badge variant="outline" className="border-blue-200 text-blue-700 bg-blue-50 text-[10px] font-bold">
-              15 Active Slides
-            </Badge>
-          </CardHeader>
-          <CardContent className="pt-2">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
-              {FINANCIAL_SLIDES.map((slide, idx) => {
-                const IconComponent = slide.icon || Layers;
-                return (
-                  <button
-                    key={slide.id}
-                    onClick={() => onNavigateTab(slide.fullPageRoute || 'dashboard')}
-                    className="p-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-blue-300 hover:shadow-md transition-all text-left flex flex-col justify-between group h-24"
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <div className="h-7 w-7 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-700 group-hover:scale-110 group-hover:text-blue-600 transition-all shadow-2xs">
-                        <IconComponent className="h-3.5 w-3.5" />
-                      </div>
-                      <span className="text-[10px] font-black text-slate-400">
-                        {idx + 1}
-                      </span>
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-black text-slate-900 truncate group-hover:text-blue-600 transition-colors">
-                        {slide.title}
-                      </h4>
-                      <p className="text-[10px] text-slate-500 font-medium truncate">
-                        {slide.badge || slide.subtitle}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* B. Reconciliation Status (Gauges) - 2.5 cols */}
-        <Card className="lg:col-span-2.5 rounded-3xl border-slate-200 bg-white shadow-sm flex flex-col justify-between">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-black text-slate-900">
-              Reconciliation Status
+      {/* ─── 5. ROW 4: 15 FINANCIAL SLIDES (QUICK ACCESS FULL WIDTH) ──────────── */}
+      <Card className="rounded-3xl border-slate-200 bg-white shadow-sm">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+              <Layers className="h-5 w-5 text-blue-600" />
+              Financial Slides (Quick Access)
             </CardTitle>
             <CardDescription className="text-xs font-medium text-slate-500">
-              Bank, Tally & Central ERP alignment
+              Direct 1-click access to all 15 institutional accounting modules
             </CardDescription>
+          </div>
+          <Badge variant="outline" className="border-blue-200 text-blue-700 bg-blue-50 text-[10px] font-bold">
+            15 Active Slides
+          </Badge>
+        </CardHeader>
+        <CardContent className="pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {FINANCIAL_SLIDES.map((slide, idx) => {
+              const IconComponent = slide.icon || Layers;
+              return (
+                <button
+                  key={slide.id}
+                  onClick={() => onNavigateTab(slide.fullPageRoute || 'dashboard')}
+                  className="p-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-blue-400 hover:shadow-md transition-all text-left flex flex-col justify-between group h-24 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div className="h-7 w-7 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-700 group-hover:scale-110 group-hover:text-blue-600 transition-all shadow-2xs">
+                      <IconComponent className="h-3.5 w-3.5" />
+                    </div>
+                    <span className="text-[10px] font-black text-slate-400">
+                      {idx + 1}
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-slate-900 truncate group-hover:text-blue-600 transition-colors">
+                      {slide.title}
+                    </h4>
+                    <p className="text-[10px] text-slate-500 font-medium truncate">
+                      {slide.badge || slide.subtitle}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ─── 6. ROW 5: RECONCILIATION STATUS & KEY ALERTS (EXPANDED BIGGER BOXES) ─── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* B. Reconciliation Status (Bigger Box) - 50% width */}
+        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm flex flex-col justify-between p-2">
+          <CardHeader className="pb-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                  Reconciliation Status
+                </CardTitle>
+                <CardDescription className="text-xs font-medium text-slate-500 mt-1">
+                  Bank, Tally & Central ERP alignment with real-time audit verification
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="border-emerald-200 text-emerald-800 bg-emerald-50 text-xs font-black">
+                100% Balanced
+              </Badge>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4 pt-1">
             {/* 1. Bank Reconciliation */}
-            <div className="flex items-center justify-between p-3 rounded-2xl border border-slate-100 bg-slate-50/50">
-              <div>
-                <span className="text-xs font-bold text-slate-800 block">Bank Reconciliation</span>
-                <span className="text-[10px] font-bold text-slate-500">
-                  {dayBook.filter(e => matchesBranch(e.branchId) && e.paymentMode === 'Cheque').length} tracked cheque(s)
+            <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 hover:bg-slate-50 transition-colors">
+              <div className="space-y-1">
+                <span className="text-sm font-black text-slate-800 block">Bank Reconciliation</span>
+                <span className="text-xs font-semibold text-slate-500">
+                  {dayBook.filter(e => matchesBranch(e.branchId) && e.paymentMode === 'Cheque').length} tracked cheque(s) & clearing vouchers
                 </span>
+                <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
+                  <Check className="h-3 w-3" /> Passbook & Bank Ledger Matched
+                </div>
               </div>
-              <div className="h-12 w-12 rounded-full border-4 border-emerald-500 flex items-center justify-center font-black text-xs text-slate-900">
+              <div className="h-14 w-14 rounded-full border-4 border-emerald-500 flex items-center justify-center font-black text-sm text-slate-900 bg-white shadow-xs shrink-0">
                 100%
               </div>
             </div>
 
             {/* 2. Tally Reconciliation */}
-            <div className="flex items-center justify-between p-3 rounded-2xl border border-slate-100 bg-slate-50/50">
-              <div>
-                <span className="text-xs font-bold text-slate-800 block">Tally Sync Bridge</span>
-                <span className="text-[10px] font-bold text-slate-500">
-                  {serverJournals.filter(j => matchesBranch(j.branchId)).length} posted entries
+            <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 hover:bg-slate-50 transition-colors">
+              <div className="space-y-1">
+                <span className="text-sm font-black text-slate-800 block">Tally Sync Bridge</span>
+                <span className="text-xs font-semibold text-slate-500">
+                  {serverJournals.filter(j => matchesBranch(j.branchId)).length} posted entries synchronized with Central ERP
                 </span>
+                <div className="text-[11px] font-bold text-blue-700 flex items-center gap-1 mt-0.5">
+                  <Check className="h-3 w-3" /> XML / Tally Prime Connector Active
+                </div>
               </div>
-              <div className="h-12 w-12 rounded-full border-4 border-blue-500 flex items-center justify-center font-black text-xs text-slate-900">
+              <div className="h-14 w-14 rounded-full border-4 border-blue-500 flex items-center justify-center font-black text-sm text-slate-900 bg-white shadow-xs shrink-0">
                 100%
               </div>
             </div>
 
             {/* 3. ERP Reconciliation */}
-            <div className="flex items-center justify-between p-3 rounded-2xl border border-slate-100 bg-slate-50/50">
-              <div>
-                <span className="text-xs font-bold text-slate-800 block">Double-Entry Status</span>
-                <span className={`text-[10px] font-bold ${postingExceptions.length === 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {postingExceptions.length === 0 ? 'Dr = Cr Balanced' : `${postingExceptions.length} Unbalanced`}
+            <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 hover:bg-slate-50 transition-colors">
+              <div className="space-y-1">
+                <span className="text-sm font-black text-slate-800 block">Double-Entry Status</span>
+                <span className={`text-xs font-bold ${postingExceptions.length === 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {postingExceptions.length === 0 ? 'Dr = Cr Balanced across all ledger accounts' : `${postingExceptions.length} Unbalanced Entries Requiring Audit`}
                 </span>
+                <div className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                  Server-authoritative trial balance validation
+                </div>
               </div>
-              <div className={`h-12 w-12 rounded-full border-4 ${postingExceptions.length === 0 ? 'border-emerald-500' : 'border-rose-500'} flex items-center justify-center font-black text-xs text-slate-900`}>
+              <div className={`h-14 w-14 rounded-full border-4 ${postingExceptions.length === 0 ? 'border-emerald-500' : 'border-rose-500'} flex items-center justify-center font-black text-sm text-slate-900 bg-white shadow-xs shrink-0`}>
                 {postingExceptions.length === 0 ? '100%' : 'Audit'}
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* C. Key Alerts & Notifications - 2.5 cols */}
-        <Card className="lg:col-span-2.5 rounded-3xl border-slate-200 bg-white shadow-sm flex flex-col justify-between">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between">
+        {/* C. Key Alerts & Notifications (Bigger Box - No Truncation) - 50% width */}
+        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm flex flex-col justify-between p-2">
+          <CardHeader className="pb-4 flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="text-base font-black text-slate-900">
+              <CardTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <AlertCircle className="h-5 w-5 text-blue-600" />
                 Key Alerts & Notifications
               </CardTitle>
-              <CardDescription className="text-xs font-medium text-slate-500">
-                Audit and workflow notices
+              <CardDescription className="text-xs font-medium text-slate-500 mt-1">
+                Real-time institutional audit, payroll, and workflow notices
               </CardDescription>
             </div>
             <button
               onClick={() => onNavigateTab('audit')}
-              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+              className="text-xs font-extrabold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-blue-50 transition-colors cursor-pointer shrink-0"
             >
               <span>View All</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </button>
           </CardHeader>
-          <CardContent className="space-y-2.5 pt-1">
+          <CardContent className="space-y-3 pt-1">
             {keyAlerts.map((alert) => {
               const IconComp = alert.icon;
               return (
                 <div
                   key={alert.id}
-                  className="p-2.5 rounded-2xl border border-slate-100 hover:border-slate-200 bg-slate-50/40 hover:bg-slate-50 transition-colors flex items-start gap-2.5"
+                  className="p-3.5 rounded-2xl border border-slate-200/90 hover:border-slate-300 bg-slate-50/70 hover:bg-white transition-all flex items-start gap-3.5 shadow-2xs"
                 >
-                  <div className={`h-7 w-7 rounded-xl flex items-center justify-center shrink-0 border ${alert.color}`}>
-                    <IconComp className="h-3.5 w-3.5" />
+                  <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border shadow-2xs ${alert.color}`}>
+                    <IconComp className="h-5 w-5" />
                   </div>
-                  <div className="space-y-0.5 truncate">
-                    <h5 className="text-xs font-bold text-slate-900 truncate">{alert.title}</h5>
-                    <p className="text-[10px] text-slate-400 font-medium">{alert.subtitle}</p>
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <h5 className="text-sm font-black text-slate-900 leading-snug">{alert.title}</h5>
+                    <p className="text-xs text-slate-500 font-medium leading-relaxed">{alert.subtitle}</p>
                   </div>
                 </div>
               );

@@ -2017,12 +2017,15 @@ export type OnlineFeePayment = {
   paymentDate: string;
   screenshotUrl?: string;
   status: 'pending' | 'verified' | 'rejected' | 'failed' | 'expired' | 'cancelled';
-  gateway?: 'razorpay' | 'upi' | 'coupi' | 'sgpc' | 'phonepe';
+  gateway?: 'razorpay' | 'upi' | 'coupi' | 'sgpc' | 'phonepe' | 'cashfree';
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   razorpaySignature?: string;
   phonepeMerchantOrderId?: string;
   phonepeTransactionId?: string;
+  cashfreeOrderId?: string;
+  cashfreePaymentId?: string;
+  cashfreeSessionId?: string;
   coupiPaymentId?: string;
   coupiOrderId?: string;
   checkoutUrl?: string;
@@ -2048,6 +2051,9 @@ export type BranchGatewayConfig = {
   portalUrl: string;
   apiKey?: string;
   secretKey?: string;
+  cashfreeAppId?: string;
+  cashfreeSecretKey?: string;
+  cashfreeEnvironment?: 'SANDBOX' | 'PRODUCTION';
   payeeName: string;
   bankName: string;
   accountNumber: string;
