@@ -553,8 +553,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
               )}
               <InactivityGuard />
               <ForcePasswordChangeDialog />
-              <MobileNavDock />
-              <MobileQuickActionBar />
               {/* Immersive mode hides the header, so keep an always-reachable exit */}
               {isImmersive && (
                 <Button

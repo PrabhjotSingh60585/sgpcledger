@@ -200,12 +200,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       setRememberMe(true);
       refreshLockout(creds.email);
     } else {
-      const savedEmail = localStorage.getItem('rememberedEmail');
-      if (savedEmail) {
-        setEmail(savedEmail);
-        setRememberMe(true);
-        refreshLockout(savedEmail);
-      }
+      setEmail('');
+      setPassword('');
+      setRememberMe(false);
     }
   }, [activeRole, refreshLockout]);
 
@@ -308,11 +305,11 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
             return;
           }
           clearLoginLockout(email);
-          if (rememberMe) {
-            localStorage.setItem('rememberedEmail', email);
-          } else {
-            localStorage.removeItem('rememberedEmail');
-          }
+          handleRememberMeAndDeviceTrust({
+            portalKey: activeRole,
+            email,
+            rememberMe,
+          });
           toast({
             title: '⚡ Offline Login Successful',
             description: `Welcome back, ${offlineResult.profile.displayName || offlineResult.profile.name || email}! Signed in using local encrypted storage.`,
@@ -690,11 +687,11 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
     // Keep the pending guard active until navigation unmounts this login form.
     setIsTwoFactorOpen(false);
     clearLoginLockout(effectiveEmail);
-    if (rememberMe) {
-      localStorage.setItem('rememberedEmail', effectiveEmail);
-    } else {
-      localStorage.removeItem('rememberedEmail');
-    }
+    handleRememberMeAndDeviceTrust({
+      portalKey: activeRole,
+      email: effectiveEmail,
+      rememberMe,
+    });
     toast({
       title: '2-Step Verification Passed 🟢',
       description: 'Identity verified. Access granted to SGPC Institutional ERP.',

@@ -194,6 +194,17 @@ export function saveStoredTallyBatches(batches: TallyImportBatch[]): void {
   }
 }
 
+export function clearStoredTallyBatches(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(TALLY_BATCHES_STORAGE_KEY);
+    localStorage.removeItem(TALLY_COMPANY_STORAGE_KEY);
+    window.dispatchEvent(new Event('sgpc:tally-batches-updated'));
+  } catch (e) {
+    console.error('Failed to clear tally batches', e);
+  }
+}
+
 /**
  * Decode Tally XML exports using their byte-order mark or UTF-16 byte pattern.
  * File.text() assumes UTF-8, but Tally exports are often UTF-16 LE/BE.

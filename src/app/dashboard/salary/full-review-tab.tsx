@@ -354,6 +354,30 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         }
     });
 
+    const totalDeductionsExpected = financialRows
+        .filter(r => r.isDeduction)
+        .reduce((sum, r) => sum + (parseFloat(String(r.expected).replace(/[^0-9.-]+/g, '')) || 0), 0);
+    const totalDeductionsPrev = previous
+        ? financialRows
+            .filter(r => r.isDeduction)
+            .reduce((sum, r) => sum + (parseFloat(String(r.prev).replace(/[^0-9.-]+/g, '')) || 0), 0)
+        : null;
+    const totalDeductionsCurrent = financialRows
+        .filter(r => r.isDeduction)
+        .reduce((sum, r) => sum + (parseFloat(String(r.current).replace(/[^0-9.-]+/g, '')) || 0), 0);
+
+    if (financialRows.some(r => r.isDeduction)) {
+        financialRows.push({
+            label: 'TOTAL DEDUCTIONS',
+            expected: currencyFormatter.format(totalDeductionsExpected),
+            prev: totalDeductionsPrev !== null ? currencyFormatter.format(totalDeductionsPrev) : 'N/A',
+            current: currencyFormatter.format(totalDeductionsCurrent),
+            isMismatch: totalDeductionsPrev !== null ? Math.round(totalDeductionsCurrent) !== Math.round(totalDeductionsPrev) : false,
+            isHeader: true,
+            isDeduction: true,
+        });
+    }
+
     const auditState = getAuditStatus(current, previous, employee, salaryStructures || []);
     const [open, setOpen] = React.useState(false);
 
@@ -491,9 +515,9 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                                             )}>
                                                 <TableCell className={cn(
                                                     "p-1.5 pl-2 text-xs",
-                                                    row.isHeader ? "font-black text-primary uppercase" : row.isDeduction ? "font-bold text-rose-700" : "font-bold text-slate-700"
+                                                    row.isHeader ? (row.isDeduction ? "font-black text-rose-700 uppercase" : "font-black text-primary uppercase") : row.isDeduction ? "font-bold text-rose-700" : "font-bold text-slate-700"
                                                 )}>
-                                                    {row.isDeduction ? `- ${row.label}` : row.label}
+                                                    {row.isDeduction && !row.isHeader ? `- ${row.label}` : row.label}
                                                 </TableCell>
                                                 <TableCell className="p-1.5 text-right text-xs font-bold text-primary/70">{row.expected}</TableCell>
                                                 <TableCell className="p-1.5 text-right text-xs font-medium text-slate-500 italic">{row.prev}</TableCell>
@@ -508,9 +532,19 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                                     </TableBody>
                                 </Table>
                             </div>
-                            <div className="mt-3 pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] font-black text-slate-900 bg-slate-50 p-2 rounded-xl">
-                                <span>NET PAYABLE DISBURSEMENT</span>
-                                <span className="text-sm font-black text-primary">{currencyFormatter.format(current?.netSalary || 0)}</span>
+                            <div className="mt-3 pt-2 border-t border-slate-200 space-y-1.5 bg-slate-50 p-2.5 rounded-xl">
+                                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                                    <span>EXPECTED DISBURSEMENT</span>
+                                    <span className="font-mono font-bold text-slate-800">{currencyFormatter.format(Math.max(0, (current?.grossSalary || 0) - totalDeductionsExpected))}</span>
+                                </div>
+                                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                                    <span>PREVIOUS DISBURSEMENT</span>
+                                    <span className="font-mono">{previous ? currencyFormatter.format(previous.netSalary || 0) : 'N/A'}</span>
+                                </div>
+                                <div className="flex items-center justify-between text-[11px] font-black text-slate-900 border-t border-slate-200/80 pt-1">
+                                    <span className="uppercase tracking-wider">Current Cycle Net Disbursement</span>
+                                    <span className="text-sm font-black text-primary font-mono">{currencyFormatter.format(current?.netSalary || 0)}</span>
+                                </div>
                             </div>
                         </div>
                     </div>

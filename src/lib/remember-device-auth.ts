@@ -8,14 +8,19 @@ export interface DeviceAuthOptions {
   trustDevice?: boolean;
 }
 
+export function getPortalRememberedEmailKey(portalKey?: string): string {
+  const cleanKey = (portalKey || 'default').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+  return `rememberedEmail_${cleanKey}`;
+}
+
 /**
- * Remember only the username/email. Passwords belong in the browser's
+ * Remember only the username/email per portal. Passwords belong in the browser's
  * password manager, not application-managed localStorage.
  *
  * Device trust is deliberately not granted here: a trusted device must never
  * suppress a configured or policy-required second factor.
  */
-export function loadRememberedCredentials(_portalKey: string): {
+export function loadRememberedCredentials(portalKey: string = 'default'): {
   email: string;
   password?: string;
   rememberMe: boolean;
@@ -46,10 +51,15 @@ export function loadRememberedCredentials(_portalKey: string): {
       }
     }
 
+    const portalEmailKey = getPortalRememberedEmailKey(portalKey);
+    const portalSaved = localStorage.getItem(portalEmailKey);
+    const legacySaved = localStorage.getItem('rememberedEmail');
+    const effectiveEmail = portalSaved || legacySaved || '';
+
     return {
-      email: localStorage.getItem('rememberedEmail') || '',
+      email: effectiveEmail,
       password: '',
-      rememberMe: Boolean(localStorage.getItem('rememberedEmail')),
+      rememberMe: Boolean(effectiveEmail),
       trustDevice: false,
     };
   } catch {
@@ -58,20 +68,25 @@ export function loadRememberedCredentials(_portalKey: string): {
 }
 
 /**
- * Store only the email for convenience. Never persist a password or grant
- * device trust from a login-form checkbox.
+ * Store only the email for convenience, segregated by portal key. Never persist a password
+ * or grant device trust from a login-form checkbox.
  */
 export function handleRememberMeAndDeviceTrust({
+  portalKey = 'default',
   email,
   rememberMe = true,
 }: DeviceAuthOptions): void {
   if (typeof window === 'undefined') return;
 
   try {
+    const portalEmailKey = getPortalRememberedEmailKey(portalKey);
     if (rememberMe && email.trim()) {
-      localStorage.setItem('rememberedEmail', email.trim().toLowerCase());
+      const cleanEmail = email.trim().toLowerCase();
+      localStorage.setItem(portalEmailKey, cleanEmail);
+      // Keep global fallback as well
+      localStorage.setItem('rememberedEmail', cleanEmail);
     } else {
-      localStorage.removeItem('rememberedEmail');
+      localStorage.removeItem(portalEmailKey);
     }
 
     // Remove legacy portal-specific password and trusted-device records.

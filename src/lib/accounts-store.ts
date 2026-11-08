@@ -500,6 +500,16 @@ export function saveStoredAccounts(accounts: AccountHead[]): void {
   }
 }
 
+export function clearStoredAccounts(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify([]));
+    window.dispatchEvent(new Event('sgpc:accounts-updated'));
+  } catch (err) {
+    console.error('Error clearing accounts', err);
+  }
+}
+
 export function getStoredJournalVouchers(): JournalVoucher[] {
   if (typeof window === 'undefined') return DEFAULT_JOURNAL_VOUCHERS;
   try {

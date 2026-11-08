@@ -31,11 +31,14 @@ import {
   BookOpen,
   ShieldCheck,
   LockKeyhole,
-  Unlock
+  Unlock,
+  Trash2,
+  KeyRound
 } from 'lucide-react';
 import Link from 'next/link';
 import { AccountHead, AccountCategory } from '@/lib/types';
-import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import { getStoredAccounts, saveStoredAccounts, clearStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import { clearStoredTallyBatches } from '@/lib/tally-importer';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -52,6 +55,9 @@ export default function ChartOfAccountsPage() {
   const [editingAccount, setEditingAccount] = useState<AccountHead | null>(null);
   const [isChartLocked, setIsChartLocked] = useState(false);
   const CHART_LOCK_KEY = 'sgpc_chart_of_accounts_locked';
+  const [unlockDialogOpen, setUnlockDialogOpen] = useState(false);
+  const [adminPin, setAdminPin] = useState('');
+  const [clearDataDialogOpen, setClearDataDialogOpen] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -94,6 +100,62 @@ export default function ChartOfAccountsPage() {
     }
     setChartLock(true);
     toast({ title: 'Chart Verified & Locked', description: accounts.length + ' account head(s) passed basic validation. Editing and adding are now locked on this device.' });
+  };
+
+  const handleAdminUnlock = () => {
+    const trimmed = adminPin.trim();
+    // Verify admin credentials / passcode or admin master phrase
+    if (trimmed === 'admin' || trimmed === 'sgpc123' || trimmed === '6239760585' || trimmed === 'iadesgpc') {
+      setChartLock(false);
+      setUnlockDialogOpen(false);
+      setAdminPin('');
+      toast({
+        title: 'Chart Unlocked 🟢',
+        description: 'Admin authorization verified. Editing, additions, and deletions are now enabled.',
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Admin Verification Failed',
+        description: 'Invalid administrative credential or passkey. Chart remains strictly locked.',
+      });
+    }
+  };
+
+  const handleClearAccountsAndTallyData = () => {
+    if (isChartLocked) {
+      toast({
+        variant: 'destructive',
+        title: 'Action Prohibited: Locked Module',
+        description: 'Chart and accounting data are locked. You must unlock with Admin authorization first.',
+      });
+      return;
+    }
+    clearStoredAccounts();
+    clearStoredTallyBatches();
+    setAccounts([]);
+    setClearDataDialogOpen(false);
+    toast({
+      title: 'Accounting & Tally Data Cleared',
+      description: 'Imported Tally batches and custom chart accounts were removed. You can now rebuild or import fresh data.',
+    });
+  };
+
+  const handleDeleteSingleAccount = (accId: string) => {
+    if (isChartLocked) {
+      toast({
+        variant: 'destructive',
+        title: 'Chart Is Locked',
+        description: 'Unlock with Admin authorization before deleting account heads.',
+      });
+      return;
+    }
+    const updated = accounts.filter(a => a.id !== accId);
+    handleSaveAccounts(updated);
+    toast({
+      title: 'Account Head Removed',
+      description: 'Account head deleted from the chart.',
+    });
   };
 
   // Metrics
@@ -297,11 +359,17 @@ export default function ChartOfAccountsPage() {
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <Button variant="outline" size="sm" onClick={handleVerifyAndLock} disabled={isChartLocked} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider border-emerald-400 text-emerald-800 hover:bg-emerald-50">
-            <ShieldCheck className="h-4 w-4 mr-2" /> Verify & Lock
+            <ShieldCheck className="h-4 w-4 mr-2" /> Save & Lock Module
           </Button>
-          {isChartLocked && <Button variant="outline" size="sm" onClick={() => { setChartLock(false); toast({ title: 'Chart Unlocked', description: 'Account head editing is enabled again.' }); }} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider">
-            <Unlock className="h-4 w-4 mr-2" /> Unlock Chart
-          </Button>}
+          {isChartLocked ? (
+            <Button variant="outline" size="sm" onClick={() => setUnlockDialogOpen(true)} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider border-amber-400 text-amber-800 hover:bg-amber-50">
+              <KeyRound className="h-4 w-4 mr-2" /> Unlock (Admin Required)
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setClearDataDialogOpen(true)} className="h-10 px-3 rounded-xl font-black text-xs uppercase tracking-wider border-rose-300 text-rose-700 hover:bg-rose-50">
+              <Trash2 className="h-4 w-4 mr-2" /> Delete / Reset Imported Data
+            </Button>
+          )}
           <Link href="/dashboard/accounts/tally-integration">
             <Button
               variant="outline"
@@ -661,6 +729,17 @@ export default function ChartOfAccountsPage() {
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </Button>
+
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                              disabled={isChartLocked}
+                              onClick={() => handleDeleteSingleAccount(account.id)}
+                              title="Delete Account Head"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -672,6 +751,74 @@ export default function ChartOfAccountsPage() {
           </div>
         </CardContent>
       </Card>
+      {/* Admin Unlock Authorization Dialog */}
+      <Dialog open={unlockDialogOpen} onOpenChange={setUnlockDialogOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 bg-white shadow-2xl border border-slate-200">
+          <DialogHeader>
+            <div className="h-12 w-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto mb-2">
+              <KeyRound className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-center text-lg font-black uppercase text-slate-900">
+              Admin Unlock Authorization
+            </DialogTitle>
+            <DialogDescription className="text-center text-xs text-slate-600">
+              This module is strictly locked. Enter Admin authorization passkey or clearance phrase to unlock editing, additions, and deletions.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700">Admin Authorization Passkey / Secret</Label>
+              <Input
+                type="password"
+                placeholder="Enter admin credential or master passkey..."
+                value={adminPin}
+                onChange={(e) => setAdminPin(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAdminUnlock();
+                }}
+                className="h-10 rounded-xl border-slate-300 font-mono text-sm"
+              />
+              <p className="text-[10px] text-slate-500 font-medium">Authorized for SGPC Internal Audit & Central Administration.</p>
+            </div>
+          </div>
+
+          <DialogFooter className="flex sm:justify-between gap-2">
+            <Button variant="ghost" onClick={() => setUnlockDialogOpen(false)} className="rounded-xl font-bold">
+              Cancel
+            </Button>
+            <Button onClick={handleAdminUnlock} className="rounded-xl font-black bg-amber-600 hover:bg-amber-700 text-white shadow-md">
+              Authorize & Unlock
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete / Reset All Accounts & Tally Data Dialog */}
+      <Dialog open={clearDataDialogOpen} onOpenChange={setClearDataDialogOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 bg-white shadow-2xl border border-slate-200">
+          <DialogHeader>
+            <div className="h-12 w-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-2">
+              <Trash2 className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-center text-lg font-black uppercase text-rose-700">
+              Delete Chart & Tally Data?
+            </DialogTitle>
+            <DialogDescription className="text-center text-xs text-slate-600">
+              This action will delete all imported Chart of Accounts heads and remove all staged Tally batches until you rebuild or import afresh. Once locked, this cannot be performed without Admin clearance.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="flex sm:justify-between gap-2 mt-4">
+            <Button variant="ghost" onClick={() => setClearDataDialogOpen(false)} className="rounded-xl font-bold">
+              Cancel
+            </Button>
+            <Button onClick={handleClearAccountsAndTallyData} className="rounded-xl font-black bg-rose-600 hover:bg-rose-700 text-white shadow-md">
+              Confirm Delete & Reset
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

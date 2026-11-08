@@ -712,7 +712,7 @@ export function AccountManagementDashboard({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl md:text-2xl font-black tracking-tight text-slate-900">
-                Accounting Engine &amp; Integration
+                Accounting Centre
               </h1>
               <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50/60 font-bold text-[10px] uppercase px-2 py-0.5">
                 Financial Hub &amp; Integration Engine

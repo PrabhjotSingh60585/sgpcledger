@@ -279,7 +279,7 @@ export default function AuditorControlCentrePage() {
   const visibleApprovals = showAll ? pendingApprovals : pendingApprovals.slice(0, 8);
 
   const links = [
-    { title: 'Accounting Engine & Integration', description: 'Inspect 15 financial slides, live derivative balances, and General Ledger.', href: '/dashboard/accounts', icon: Landmark },
+    { title: 'Accounting Centre', description: 'Inspect 15 financial slides, live derivative balances, and General Ledger.', href: '/dashboard/accounts', icon: Landmark },
     { title: 'Branch approvals', description: 'Review records at the current workflow stage.', href: '/dashboard?tab=approvals', icon: ClipboardCheck },
     { title: 'Salary audit', description: 'Compare payroll submissions and employee records.', href: '/dashboard/reports/salary-audit', icon: Wallet },
     { title: 'Advance review', description: 'Inspect pending advance requests and recoveries.', href: '/dashboard/advances', icon: FileSearch },

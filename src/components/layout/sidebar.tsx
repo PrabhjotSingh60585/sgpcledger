@@ -726,7 +726,7 @@ export function AppSidebar() {
       items: [
         {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਲੇਖਾ ਇੰਜਣ ਅਤੇ ਵਿੱਤੀ ਏਕੀਕਰਣ' : 'Accounting Engine & Integration',
+          label: isPunjabi ? 'ਲੇਖਾ ਕੇਂਦਰ (੧੫ ਸਲਾਈਡਾਂ)' : 'Accounting Centre',
           icon: Building2,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           duty: 'canManageBankDetails',
