@@ -163,6 +163,10 @@ export function AppSidebar() {
   }, [firestore, brandingBranchId]);
 
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
+  const isStudentPortal = portalId === 'student' || pathname?.startsWith('/dashboard/student') || String(currentUserRole || '').toLowerCase() === 'student';
+  if (isStudentPortal) {
+    return null;
+  }
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';

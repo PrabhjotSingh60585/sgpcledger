@@ -597,7 +597,7 @@ export default function AccountsHubPage() {
   ];
 
   // Daily Operations & Statutory Reports (Primary Top Tabs)
-  // Primary Top Navigation Tabs (All key modules elevated to top tabs)
+  // Primary Top Navigation Tabs (All key modules elevated directly to top tabs)
   const dailyNavTabs: {
     id: AccountsActiveTab;
     label: string;
@@ -613,19 +613,9 @@ export default function AccountsHubPage() {
     { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
     { id: 'financial_centre', label: 'Accounting Engine', icon: Layers, count: '15 Slides' },
     { id: 'reports_audit', label: 'Reports', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
+    { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
+    { id: 'tally_reconciliation', label: 'Tally Sync Bridge', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null },
     { id: 'audit', label: 'Branch Audit', icon: ShieldCheck, count: null, isHighlight: true },
-  ];
-
-  // Secondary Modules (kept neatly inside dropdown for setup & integrations)
-  const secondaryModules: {
-    id: AccountsActiveTab;
-    label: string;
-    icon: typeof LayoutGrid;
-    description: string;
-    badge?: string;
-  }[] = [
-    { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, description: 'Master account heads, groups, codes, and balance classification', badge: `${accounts.length} Heads` },
-    { id: 'tally_reconciliation', label: 'Tally Sync Bridge', icon: FileSpreadsheet, description: 'Bank Reconciliation Statements, Cheque Register, and Tally XML Bridge', badge: `${tallyBatches.length} Batches` },
   ];
 
   return (
@@ -704,29 +694,6 @@ export default function AccountsHubPage() {
               </button>
             );
           })}
-
-          {/* More Modules Dropdown (Non-daily modules inside) */}
-          <div className="relative ml-auto pl-2 border-l border-slate-200">
-            <select
-              aria-label="More Accounts Modules"
-              value={secondaryModules.some(m => m.id === activeTab) ? activeTab : ''}
-              onChange={(e) => {
-                if (e.target.value) setActiveTab(e.target.value as any);
-              }}
-              className={`h-10 px-3.5 rounded-2xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
-                secondaryModules.some(m => m.id === activeTab)
-                  ? 'bg-slate-900 text-amber-300 border-amber-400/50 shadow-md ring-2 ring-amber-400/30'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-              }`}
-            >
-              <option value="">⚡ More Modules & Setup...</option>
-              {secondaryModules.map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.label} ({m.badge})
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
       </div>
 

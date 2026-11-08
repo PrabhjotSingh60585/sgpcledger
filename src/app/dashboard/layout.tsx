@@ -273,7 +273,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const immersiveMode = useImmersiveMode();
   // Students and parents use the dashboard as a continuous mobile-friendly page;
   // immersive slide mode is reserved for staff workspaces.
-  const isStudentPortal = normalizePortalRole(currentUserProfile?.role) === 'student' || String(currentUserRole || '').toLowerCase() === 'student';
+  const isStudentRoute = pathname?.startsWith('/dashboard/student');
+  const isStudentPortal = isStudentRoute || normalizePortalRole(currentUserProfile?.role) === 'student' || String(currentUserRole || '').toLowerCase() === 'student' || Boolean((currentUserProfile as any)?.studentId);
   const isImmersive = !isStudentPortal && immersiveMode.isImmersive;
   const exitImmersive = immersiveMode.exitImmersive;
 
@@ -511,8 +512,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
         <KeyboardShortcuts />
         <div className={cn("flex h-full w-full bg-background overflow-hidden", (devSettings.hardwareAcceleration !== false) ? "gpu-accelerate" : "")}>
-          {!isSidebarHidden && !isImmersive && <AppSidebar />}
-          <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", isSidebarHidden && "ml-0")}>
+          {!isSidebarHidden && !isImmersive && !isStudentPortal && <AppSidebar />}
+          <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", (isSidebarHidden || isStudentPortal) && "ml-0")}>
             {!isImmersive && <Header />}
             <GlobalBroadcastBanner />
             <main className="flex-1 overflow-auto custom-scrollbar min-h-0 relative">

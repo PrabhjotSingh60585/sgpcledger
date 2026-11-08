@@ -54,6 +54,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
+import { normalizePortalRole } from '@/lib/portal-access';
 import { Badge } from '../ui/badge';
 import { NotificationCenter } from './notification-center';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -148,11 +149,16 @@ export function Header() {
     const handleUserSelect = (value: string) => {
         setSelectedUserIdForAdmin(value === 'all-users' ? null : value);
     };
+
+    const isStudentPortal = pathname?.startsWith('/dashboard/student') || 
+        normalizePortalRole(currentUserProfile?.role) === 'student' || 
+        String(currentUserRole || '').toLowerCase() === 'student' || 
+        Boolean((currentUserProfile as any)?.studentId);
     
     if (!currentUser) {
         return (
             <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/60 px-6 backdrop-blur-xl no-print">
-                <SidebarTrigger className="hover:bg-muted rounded-full" />
+                {!isStudentPortal && <SidebarTrigger className="hover:bg-muted rounded-full" />}
             </header>
         );
     }
@@ -160,15 +166,17 @@ export function Header() {
     return (
         <header className="sticky top-0 z-30 flex h-16 md:h-20 items-center gap-3 md:gap-5 border-b bg-background/90 px-4 md:px-8 backdrop-blur-xl no-print transition-all duration-300 shadow-sm">
             {/* Left: Sidebar Toggle + Institution identity */}
-            <SidebarTrigger className="hover:bg-primary/5 rounded-xl md:rounded-2xl p-2 h-10 w-10 md:h-11 md:w-11 transition-all active:scale-95 border border-transparent hover:border-primary/10" />
+            {!isStudentPortal && (
+                <SidebarTrigger className="hover:bg-primary/5 rounded-xl md:rounded-2xl p-2 h-10 w-10 md:h-11 md:w-11 transition-all active:scale-95 border border-transparent hover:border-primary/10" />
+            )}
             
             <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2 md:gap-3">
                     <h2 className="font-black text-sm md:text-base tracking-tight truncate max-w-[120px] xs:max-w-[180px] md:max-w-md uppercase text-slate-900 dark:text-slate-100">
-                        {currentUserProfile?.displayName || 'SGPC Staff'}
+                        {currentUserProfile?.displayName || (isStudentPortal ? 'Student / Parent Portal' : 'SGPC Staff')}
                     </h2>
                     <Badge variant="secondary" className="text-[8px] md:text-[10px] uppercase font-black tracking-widest px-1.5 md:px-2 h-4 md:h-5 bg-primary text-white border-none shadow-md">
-                        {currentUserProfile?.role || 'Staff'}
+                        {currentUserProfile?.role || (isStudentPortal ? 'Student' : 'Staff')}
                     </Badge>
                 </div>
                 <div className="flex items-center gap-1 md:gap-2 text-[8px] md:text-[10px] text-muted-foreground uppercase font-black tracking-[0.05em] md:tracking-[0.1em] mt-0.5 opacity-70">
