@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/data-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { getStoredDayBook } from '@/lib/accounts-store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -79,7 +80,7 @@ export function IncomeExpenditureStatement() {
   // DataContextType has no `isAdmin` flag — derive per app-wide convention
   const isAdmin = currentUserRole === 'admin';
 
-  const [selectedFiscalYear, setSelectedFiscalYear] = useState(() => getFiscalYear());
+  const { selectedFinancialYear: selectedFiscalYear, setSelectedFinancialYear: setSelectedFiscalYear } = useFinancialYear();
   const [tallyDayBookEntries, setTallyDayBookEntries] = useState<ReturnType<typeof getStoredDayBook>>([]);
 
   // Keep the statement synchronized with same-tab Tally imports and other tabs.
