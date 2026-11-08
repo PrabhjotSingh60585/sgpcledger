@@ -376,7 +376,7 @@ export function AccountManagementDashboard({
 
     // Populate real income
     (dayBook || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return;
+      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return;
       if (e.voucherType !== 'Receipt' && e.type !== 'Receipt') return;
       const d = new Date(e.date || e.createdAt);
       if (isNaN(d.getTime())) return;
@@ -385,7 +385,7 @@ export function AccountManagementDashboard({
     });
 
     (studentReceipts || []).forEach((r: any) => {
-      if (!matchesBranch(r.branchId) && matchesFinancialYear(r)) return;
+      if (!matchesBranch(r.branchId) || !matchesFinancialYear(r)) return;
       const d = new Date(r.date || r.createdAt);
       if (isNaN(d.getTime())) return;
       const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
@@ -393,7 +393,7 @@ export function AccountManagementDashboard({
     });
 
     (donations || []).forEach((dn: any) => {
-      if (!matchesBranch(dn.branchId) && matchesFinancialYear(dn)) return;
+      if (!matchesBranch(dn.branchId) || !matchesFinancialYear(dn)) return;
       const d = new Date(dn.date || dn.createdAt);
       if (isNaN(d.getTime())) return;
       const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
@@ -402,7 +402,7 @@ export function AccountManagementDashboard({
 
     // Populate real expenditure
     (expenses || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return;
+      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return;
       if (e.status === 'rejected' || e.status === 'cancelled') return;
       const d = new Date(e.date || e.createdAt);
       if (isNaN(d.getTime())) return;
@@ -411,7 +411,7 @@ export function AccountManagementDashboard({
     });
 
     (salaries || []).forEach((s: any) => {
-      if (!matchesBranch(s.branchId) && matchesFinancialYear(s)) return;
+      if (!matchesBranch(s.branchId) || !matchesFinancialYear(s)) return;
       if (s.status === 'draft') return;
       const d = new Date(s.year || now.getFullYear(), (s.month ? s.month - 1 : now.getMonth()), 1);
       if (isNaN(d.getTime())) return;
@@ -420,7 +420,7 @@ export function AccountManagementDashboard({
     });
 
     (dayBook || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return;
+      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return;
       if (e.voucherType !== 'Payment' && e.type !== 'Payment') return;
       const d = new Date(e.date || e.createdAt);
       if (isNaN(d.getTime())) return;
@@ -506,7 +506,7 @@ export function AccountManagementDashboard({
 
     // Grants / Other Receipts
     const otherAmt = (dayBook || []).filter((e) => {
-      if (!matchesBranch(e.branchId) && matchesFinancialYear(e)) return false;
+      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return false;
       if (e.voucherType !== 'Receipt' && e.type !== 'Receipt') return false;
       const narr = (e.particulars || (e as any).narration || '').toLowerCase();
       const head = (e.accountHead || '').toLowerCase();
