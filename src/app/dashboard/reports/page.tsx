@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import * as React from 'react';
 import { Button } from "@/components/ui/button";
@@ -312,14 +312,6 @@ const allReports: Report[] = [
         category: 'Audit & Inventory',
         badge: "Tax / TDS"
     },
-    { 
-        title: "AI Variance & Forecast", 
-        description: "Visual cost analytics, payroll forecasts, and predictive expenditure variance models.", 
-        format: "PDF / LIVE", 
-        href: "/dashboard/reports/variance-forecast", 
-        icon: BarChart, 
-        category: 'Audit & Inventory'
-    },
     // New Additions: Banking, Dak, Assets, Admissions, Concessions, & SGPC Budget
     { 
         title: "Bank Reconciliation Statement (BRS)", 
@@ -392,24 +384,6 @@ const allReports: Report[] = [
         icon: Receipt, 
         category: 'Academic & Revenue',
         badge: "Fee Waiver"
-    },
-    { 
-        title: "Fixed Assets Registry & Depreciation Schedule", 
-        description: "Institutional fixed assets register with category drill-down (Land, Palki Sahib, IT, Vehicles), QR asset codes, purchase histories, and annual depreciation rates.", 
-        format: "PDF / EXCEL / QR", 
-        href: "/dashboard/inventory?tab=fixed_assets", 
-        icon: Building2, 
-        category: 'Audit & Inventory',
-        badge: "Asset Register"
-    },
-    { 
-        title: "Central Warehouse Stock Movement & GRN Ledger", 
-        description: "Consolidated inward Goods Receipt Notes (GRN) and departmental store issue log, minimum reorder thresholds, and unit valuation.", 
-        format: "PDF / EXCEL", 
-        href: "/dashboard/inventory?tab=stock_movement", 
-        icon: Warehouse, 
-        category: 'Audit & Inventory',
-        badge: "GRN Ledger"
     },
 ];
 

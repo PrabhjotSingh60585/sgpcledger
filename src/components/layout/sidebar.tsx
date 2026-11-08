@@ -241,6 +241,9 @@ export function AppSidebar() {
   const [editingGroupKey, setEditingGroupKey] = React.useState<string | null>(null);
   const [editingGroupInput, setEditingGroupInput] = React.useState<string>('');
   const [customSlideOrder, setCustomSlideOrder] = React.useState<Record<string, string[]>>({});
+  const [customSlideNames, setCustomSlideNames] = React.useState<Record<string, string>>({});
+  const [editingSlideHref, setEditingSlideHref] = React.useState<string | null>(null);
+  const [editingSlideInput, setEditingSlideInput] = React.useState<string>('');
   const [reorderModeGroup, setReorderModeGroup] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -249,6 +252,8 @@ export function AppSidebar() {
       if (storedGroupNames) setCustomGroupNames(JSON.parse(storedGroupNames));
       const storedSlideOrder = localStorage.getItem('sgpc_custom_slide_order');
       if (storedSlideOrder) setCustomSlideOrder(JSON.parse(storedSlideOrder));
+      const storedSlideNames = localStorage.getItem('sgpc_custom_slide_names');
+      if (storedSlideNames) setCustomSlideNames(JSON.parse(storedSlideNames));
     } catch (e) {
       console.warn('Failed to load navigation preferences:', e);
     }
@@ -260,6 +265,15 @@ export function AppSidebar() {
     setEditingGroupKey(null);
     try {
       localStorage.setItem('sgpc_custom_group_names', JSON.stringify(updated));
+    } catch (_) {}
+  };
+
+  const handleSaveSlideName = (href: string, newName: string) => {
+    const updated = { ...customSlideNames, [href]: newName.trim() };
+    setCustomSlideNames(updated);
+    setEditingSlideHref(null);
+    try {
+      localStorage.setItem('sgpc_custom_slide_names', JSON.stringify(updated));
     } catch (_) {}
   };
 
@@ -678,7 +692,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/hr-command-centre', label: isPunjabi ? 'ਐਚ.ਆਰ. ਕਮਾਂਡ ਸੈਂਟਰ' : 'HR Command Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800', duty: 'canManageEmployees', featureId: 'salary' },
-        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਡੈਸਕ' : 'Salary Desk', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ' : 'Salary Management', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਅਤੇ ਛੁੱਟੀ' : 'Attendance & Leave', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         {
@@ -933,8 +947,6 @@ export function AppSidebar() {
         { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
         { href: '/dashboard/reports?category=Salary%20%26%20Staff', label: isPunjabi ? 'ਤਨਖਾਹ ਅਤੇ ਸਟਾਫ਼' : 'Salary & Staff', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', duty: 'canAccessReports', featureId: 'report' },
         { href: '/dashboard/reports?category=Advances%20%26%20Finance', label: isPunjabi ? 'ਐਡਵਾਂਸ ਅਤੇ ਵਿੱਤ' : 'Advances & Finance', icon: Coins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/reports?category=Surveys%20%26%20Governance', label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਪ੍ਰਸ਼ਾਸਨ' : 'Surveys & Governance', icon: ClipboardCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800', duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/reports?category=Academic%20%26%20Revenue', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਆਮਦਨ' : 'Academic & Revenue', icon: GraduationCap, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', duty: 'canAccessReports', featureId: 'report' },
         { href: '/dashboard/reports?category=Audit%20%26%20Inventory', label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਸਟਾਕ' : 'Audit & Inventory', icon: Scale, color: 'bg-gradient-to-br from-amber-400 via-orange-600 to-yellow-800', duty: 'canAccessReports', featureId: 'report' },
       ],
     },
@@ -947,7 +959,8 @@ export function AppSidebar() {
     },
   ].filter(group => group.items.length > 0);
 
-  const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
+  const renderItem = ({ href, label: initialLabel, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
+    const label = customSlideNames[href] || initialLabel;
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
     if (isBranchScoped && href === '/dashboard/workflows') return null;
@@ -1234,6 +1247,44 @@ export function AppSidebar() {
           const isEditing = editingGroupKey === groupKey;
 
           const renderedElements = sortedItems.map((item, idx) => {
+            const isEditingSlide = editingSlideHref === item.href;
+            const currentItemLabel = customSlideNames[item.href] || item.label;
+
+            if (isEditingSlide) {
+              return (
+                <div key={item.href} className="flex items-center gap-1.5 p-2 rounded-xl bg-white/10 border border-amber-400/50 my-1">
+                  <input
+                    type="text"
+                    value={editingSlideInput}
+                    onChange={(e) => setEditingSlideInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveSlideName(item.href, editingSlideInput);
+                      if (e.key === 'Escape') setEditingSlideHref(null);
+                    }}
+                    autoFocus
+                    placeholder="Enter slide name..."
+                    className="flex-1 bg-black/50 border border-amber-400/60 rounded px-2 py-1 text-xs text-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSaveSlideName(item.href, editingSlideInput)}
+                    className="p-1 hover:bg-emerald-500/20 text-emerald-400 rounded cursor-pointer"
+                    title={isPunjabi ? 'ਸੰਭਾਲੋ' : 'Save'}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingSlideHref(null)}
+                    className="p-1 hover:bg-rose-500/20 text-rose-400 rounded cursor-pointer"
+                    title={isPunjabi ? 'ਰੱਦ ਕਰੋ' : 'Cancel'}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            }
+
             const rendered = renderItem(item);
             if (!rendered) return null;
             if (!isReorderActive) return <React.Fragment key={item.href}>{rendered}</React.Fragment>;
@@ -1242,7 +1293,20 @@ export function AppSidebar() {
                 <div className="flex-1 min-w-0">
                   {rendered}
                 </div>
-                <div className="flex flex-col gap-0.5 shrink-0 pr-1 z-20">
+                <div className="flex items-center gap-0.5 shrink-0 pr-1 z-20">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setEditingSlideHref(item.href);
+                      setEditingSlideInput(currentItemLabel);
+                    }}
+                    className="p-1 rounded bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white/80 cursor-pointer transition-colors"
+                    title={isPunjabi ? 'ਸਲਾਈਡ ਦਾ ਨਾਮ ਬਦਲੋ' : 'Rename Slide'}
+                  >
+                    <Pencil className="h-2.5 w-2.5" />
+                  </button>
                   <button
                     type="button"
                     disabled={idx === 0}

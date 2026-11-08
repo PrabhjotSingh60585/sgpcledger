@@ -37,43 +37,50 @@ export function Logo({
     <div
       {...rest}
       className={cn(
-        'group transition-all duration-300 select-none shrink-0',
+        'group transition-all duration-300 select-none shrink-0 relative overflow-hidden',
         isVertical
           ? 'inline-flex flex-col items-center text-center gap-2.5 p-3 rounded-3xl'
-          : 'inline-flex items-center gap-3 px-3 py-1.5 rounded-2xl',
+          : 'inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl',
         variant === 'pill' && [
-          'bg-amber-500/10 hover:bg-amber-500/15 dark:bg-slate-900/60 dark:hover:bg-slate-800/80',
-          'border border-amber-500/30 hover:border-amber-400/60 shadow-sm backdrop-blur-md',
+          'bg-gradient-to-r from-amber-500/20 via-white/15 to-amber-500/10 hover:from-amber-500/25 hover:via-white/20 hover:to-amber-500/15',
+          'border border-amber-300/40 hover:border-amber-400/80 shadow-[0_4px_16px_rgba(245,158,11,0.15)] backdrop-blur-xl',
         ],
         variant === 'badge' && [
-          'bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-amber-500/40 backdrop-blur-xl shadow-sm',
+          'bg-white/80 dark:bg-white/10 border border-slate-200 dark:border-white/20 hover:border-amber-500/40 backdrop-blur-xl shadow-sm',
         ],
         variant === 'clean' && 'bg-transparent border-none shadow-none',
         className
       )}
     >
-      {/* SGPC 3D Emblem — full size, crisp rendering */}
-      <div className="relative shrink-0 transition-transform duration-300 group-hover:scale-105 drop-shadow-[0_2px_8px_rgba(217,119,6,0.35)]">
-        <Image
-          src="/sgpc-3d-logo.png"
-          alt="SGPC Ledger Emblem"
-          width={imageSize}
-          height={imageSize}
-          className="object-contain rounded-xl"
-          priority
-        />
+      {/* Animated Light Shimmer / Sheen */}
+      <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
+
+      {/* SGPC 3D Emblem with luminous backdrop glow & smooth breathing float animation */}
+      <div className="relative shrink-0 flex items-center justify-center">
+        {/* Soft radial aura */}
+        <div className="absolute -inset-1 rounded-full bg-amber-400/30 blur-md group-hover:bg-amber-400/50 transition-all duration-500 animate-pulse" />
+        <div className="relative p-1 rounded-xl bg-gradient-to-b from-white/90 to-amber-100/80 shadow-md ring-1 ring-amber-400/50 group-hover:scale-105 transition-transform duration-300">
+          <Image
+            src="/sgpc-3d-logo.png"
+            alt="SGPC Ledger Emblem"
+            width={imageSize}
+            height={imageSize}
+            className="object-contain rounded-lg drop-shadow-[0_2px_6px_rgba(180,83,9,0.4)]"
+            priority
+          />
+        </div>
       </div>
 
       {/* Text block */}
       <div
         className={cn(
-          'flex flex-col leading-tight',
+          'flex flex-col leading-tight z-10',
           isVertical ? 'items-center text-center' : 'items-start text-left'
         )}
       >
         <span
           className={cn(
-            'font-black uppercase whitespace-nowrap text-amber-950 dark:text-transparent dark:bg-clip-text dark:bg-gradient-to-b dark:from-amber-100 dark:via-amber-300 dark:to-amber-500',
+            'font-black uppercase whitespace-nowrap text-amber-950 dark:text-transparent dark:bg-clip-text dark:bg-gradient-to-b dark:from-white dark:via-amber-200 dark:to-amber-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]',
             titleClass
           )}
           style={{
@@ -87,13 +94,13 @@ export function Logo({
           <div className="flex items-center gap-1.5 mt-0.5">
             <span
               className={cn(
-                'font-black uppercase tracking-[0.22em] text-amber-800 dark:text-amber-300/90 whitespace-nowrap',
+                'font-black uppercase tracking-[0.22em] text-amber-900 dark:text-amber-300 font-mono whitespace-nowrap drop-shadow-sm',
                 subtitleClass
               )}
             >
               {subtitleText}
             </span>
-            <span className="h-1 w-1 rounded-full bg-amber-500 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
           </div>
         )}
       </div>

@@ -480,6 +480,28 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (isProfileLoading && !currentUserProfile) {
+    return (
+      <div className="flex flex-col h-svh w-full items-center justify-center bg-background/95 backdrop-blur-md space-y-6 animate-in fade-in duration-300">
+        <div className="relative flex items-center justify-center">
+          <div className="absolute h-24 w-24 rounded-full border-4 border-amber-500/20 animate-ping pointer-events-none" />
+          <div className="h-20 w-20 rounded-full border-4 border-amber-500 border-t-transparent animate-spin" />
+          <div className="absolute flex items-center justify-center">
+            <Loader2 className="h-8 w-8 text-amber-600 animate-spin" />
+          </div>
+        </div>
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-700 dark:text-amber-400">
+            Initializing SGPC Ledger
+          </p>
+          <p className="text-[11px] font-medium text-muted-foreground animate-pulse">
+            Authenticating credentials & synchronizing institutional ledger...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     isStaffSlideHidden ? (
       <div className="flex h-[60svh] w-full items-center justify-center">
@@ -601,10 +623,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   
   if (!mounted || (loading && !activeUser) || !activeUser) {
     return (
-        <div className="flex h-svh w-full items-center justify-center bg-background">
-            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+      <div className="flex flex-col h-svh w-full items-center justify-center bg-background space-y-6">
+        <div className="relative flex items-center justify-center">
+          <div className="absolute h-24 w-24 rounded-full border-4 border-amber-500/20 animate-ping pointer-events-none" />
+          <div className="h-20 w-20 rounded-full border-4 border-amber-500 border-t-transparent animate-spin" />
+          <div className="absolute flex items-center justify-center">
+            <Loader2 className="h-8 w-8 text-amber-600 animate-spin" />
+          </div>
         </div>
-    )
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-700 dark:text-amber-400">
+            SGPC Institutional Ledger
+          </p>
+          <p className="text-[11px] font-medium text-muted-foreground animate-pulse">
+            Connecting to secure financial ledger & loading records...
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return (
