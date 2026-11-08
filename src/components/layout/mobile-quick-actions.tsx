@@ -27,8 +27,13 @@ export function MobileQuickActionBar() {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Hide on banking and brs pages
-  if (pathname?.startsWith('/dashboard/banking') || pathname?.startsWith('/dashboard/brs') || pathname?.startsWith('/dashboard/cheque-register')) {
+  // Hide on banking, brs, and accounts management pages
+  if (
+    pathname?.startsWith('/dashboard/banking') ||
+    pathname?.startsWith('/dashboard/brs') ||
+    pathname?.startsWith('/dashboard/cheque-register') ||
+    pathname?.startsWith('/dashboard/accounts')
+  ) {
     return null;
   }
 

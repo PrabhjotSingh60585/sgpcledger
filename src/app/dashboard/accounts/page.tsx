@@ -45,6 +45,10 @@ import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@
 import { getStoredTallyBatches, TallyImportBatch } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { addDoc } from 'firebase/firestore';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
 import { CoupiBankAccountsManager, isEligibleFeeBankAccount } from '@/components/fees/coupi-bank-accounts-manager';
@@ -83,6 +87,8 @@ export type AccountsActiveTab =
   | 'chart_of_accounts'
   | 'tally_reconciliation'
   | 'reconciliation'
+  | 'brs'
+  | 'cheque_register'
   | 'financial_centre'
   | 'reports_audit'
   | 'reports'
@@ -99,7 +105,7 @@ export type AccountsActiveTab =
 export default function AccountsHubPage() {
   const db = useFirestore();
   const router = useRouter();
-  const { currentUserProfile, currentBranchId } = useData();
+  const { currentUserProfile, currentBranchId, branches, advances, expenses } = useData();
 
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
   const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
@@ -107,6 +113,206 @@ export default function AccountsHubPage() {
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
+  const { toast } = useToast();
+
+  // Branch Audit & Inspection state
+  const [inaccuracySearch, setInaccuracySearch] = useState('');
+  const [noticeTarget, setNoticeTarget] = useState<any | null>(null);
+  const [noticeSubject, setNoticeSubject] = useState('');
+  const [noticeRemarks, setNoticeRemarks] = useState('');
+  const [isDispatchingNotice, setIsDispatchingNotice] = useState(false);
+
+  // Helper to resolve branch name
+  const getBranchName = (bId?: string) => {
+    if (!bId || bId === 'central') return 'Central Institution';
+    const found = (branches || []).find((b: any) => b.id === bId);
+    return (found as any)?.name || (found as any)?.schoolName || (found as any)?.branchName || bId || 'Branch Desk';
+  };
+
+  // Branch-scoped Accounting Inaccuracies Detection
+  const branchInaccuracies = useMemo(() => {
+    const list: Array<{
+      id: string;
+      branchId: string;
+      branchName: string;
+      category: string;
+      severity: 'Critical' | 'High' | 'Medium' | 'Low';
+      title: string;
+      description: string;
+      sourceRef: string;
+      amount?: number;
+      detectedAt: string;
+    }> = [];
+
+    // Filter server journals by current branch if set
+    const relevantJournals = currentBranchId
+      ? (serverJournals || []).filter((j: any) => j.branchId === currentBranchId)
+      : (serverJournals || []);
+
+    const relevantExceptions = currentBranchId
+      ? (postingExceptions || []).filter((ex: any) => ex.branchId === currentBranchId)
+      : (postingExceptions || []);
+
+    const relevantAdvances = currentBranchId
+      ? (advances || []).filter((a: any) => a.branchId === currentBranchId)
+      : (advances || []);
+
+    const relevantExpenses = currentBranchId
+      ? (expenses || []).filter((e: any) => e.branchId === currentBranchId)
+      : (expenses || []);
+
+    // A. Posting Exceptions
+    relevantExceptions.forEach((ex: any) => {
+      list.push({
+        id: `EX-${ex.id}`,
+        branchId: ex.branchId || currentBranchId || 'central',
+        branchName: getBranchName(ex.branchId || currentBranchId),
+        category: 'Posting Exception',
+        severity: 'High',
+        title: ex.errorMessage || ex.reason || 'Server Journal Posting Blocked',
+        description: `Unresolved posting exception on source event ${ex.sourceEventId || ex.id}. Requires chart of account mapping or transaction audit.`,
+        sourceRef: ex.sourceEventId || ex.id,
+        amount: Number(ex.amount) || undefined,
+        detectedAt: ex.createdAt || ex.updatedAt || new Date().toISOString(),
+      });
+    });
+
+    // B. Unbalanced Server Journals
+    relevantJournals.forEach((j: any) => {
+      const debit = Number(j.totalDebit) || 0;
+      const credit = Number(j.totalCredit) || 0;
+      const diff = Math.abs(debit - credit);
+      if (diff > 0.01) {
+        list.push({
+          id: `J-UNB-${j.id}`,
+          branchId: j.branchId || currentBranchId || 'central',
+          branchName: getBranchName(j.branchId || currentBranchId),
+          category: 'Unbalanced Journal',
+          severity: 'Critical',
+          title: `Trial Balance Imbalance: Variance of Rs. ${diff.toLocaleString('en-IN')}`,
+          description: `Journal #${j.voucherNumber || j.id} has Dr: Rs. ${debit.toLocaleString('en-IN')} vs Cr: Rs. ${credit.toLocaleString('en-IN')}. Violated server-authoritative double-entry guarantee.`,
+          sourceRef: j.voucherNumber || j.id,
+          amount: diff,
+          detectedAt: j.createdAt || new Date().toISOString(),
+        });
+      }
+    });
+
+    // C. Overdue or Negative/Irregular Advances
+    relevantAdvances.forEach((adv: any) => {
+      const amt = Number(adv.amount || adv.advanceAmount) || 0;
+      if (amt <= 0) {
+        list.push({
+          id: `ADV-ZERO-${adv.id}`,
+          branchId: adv.branchId || currentBranchId || 'central',
+          branchName: getBranchName(adv.branchId || currentBranchId),
+          category: 'Unreconciled Advance',
+          severity: 'Medium',
+          title: 'Zero/Negative Advance Amount Recorded',
+          description: `Advance request #${adv.id} for employee ${adv.employeeName || adv.staffName || 'Staff'} contains irregular zero/negative amount (Rs. ${amt}).`,
+          sourceRef: adv.id,
+          amount: amt,
+          detectedAt: adv.date || adv.createdAt || new Date().toISOString(),
+        });
+      }
+    });
+
+    // D. Unapproved High-Value Expenses (>= Rs. 5,000 without Stage-3 Clearance)
+    relevantExpenses.forEach((exp: any) => {
+      const amt = Number(exp.amount) || 0;
+      if (amt >= 5000 && (!exp.status || exp.status === 'Draft' || exp.status === 'Pending')) {
+        list.push({
+          id: `EXP-CEIL-${exp.id}`,
+          branchId: exp.branchId || currentBranchId || 'central',
+          branchName: getBranchName(exp.branchId || currentBranchId),
+          category: 'Approval Ceiling Breach',
+          severity: 'High',
+          title: 'Expense >= Rs. 5,000 Pending Multi-Tier Sanction',
+          description: `Expense record #${exp.id} of Rs. ${amt.toLocaleString('en-IN')} under "${exp.category || exp.accountHead || 'General'}" has not completed mandatory Auditor/Secretary Education approval.`,
+          sourceRef: exp.id,
+          amount: amt,
+          detectedAt: exp.date || exp.createdAt || new Date().toISOString(),
+        });
+      }
+    });
+
+    return list;
+  }, [postingExceptions, serverJournals, advances, expenses, branches, currentBranchId]);
+
+  // Filtered branch inaccuracies
+  const filteredBranchInaccuracies = useMemo(() => {
+    return branchInaccuracies.filter((item) => {
+      const q = inaccuracySearch.toLowerCase();
+      return (
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.branchName.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.sourceRef.toLowerCase().includes(q)
+      );
+    });
+  }, [branchInaccuracies, inaccuracySearch]);
+
+  const handleOpenNoticeDialog = (item: any) => {
+    setNoticeTarget(item);
+    setNoticeSubject(`AUDIT OBSERVATION: Discrepancy Found in ${item.category} [Ref: ${item.sourceRef}]`);
+    setNoticeRemarks(
+      `An internal audit inspection detected the following inaccuracy in your branch records:\n\n` +
+      `• Issue: ${item.title}\n` +
+      `• Category: ${item.category}\n` +
+      `• Reference #: ${item.sourceRef}\n` +
+      `• Details: ${item.description}\n\n` +
+      `Please reconcile this voucher immediately in the Branch Accounts desk and submit corrective documentation to the Internal Auditor.`
+    );
+  };
+
+  const handleExecuteDispatchNotice = async () => {
+    if (!noticeTarget || !db) return;
+    setIsDispatchingNotice(true);
+    try {
+      const noticeId = `AUDIT-NOTICE-${Date.now().toString().slice(-6)}`;
+      const payload = {
+        noticeId,
+        branchId: noticeTarget.branchId,
+        branchName: noticeTarget.branchName,
+        recipientType: 'Branch Desk',
+        recipientContact: noticeTarget.branchName,
+        subject: noticeSubject.trim(),
+        message: noticeRemarks.trim(),
+        status: 'Sent',
+        triggerType: 'Audit_Inaccuracy_Inspection',
+        inaccuracyId: noticeTarget.id,
+        severity: noticeTarget.severity,
+        category: noticeTarget.category,
+        sourceRef: noticeTarget.sourceRef,
+        issuedBy: currentUserProfile?.name || currentUserProfile?.displayName || 'Internal Auditor',
+        issuedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      };
+
+      await addDoc(collection(db, 'communication_queue'), payload);
+      await addDoc(collection(db, 'audit_directives'), {
+        ...payload,
+        status: 'DISPATCHED_TO_BRANCH',
+      });
+
+      toast({
+        title: 'Audit Report Dispatched to Branch 🚀',
+        description: `Official discrepancy notice successfully delivered to ${noticeTarget.branchName} communications register.`,
+      });
+
+      setNoticeTarget(null);
+    } catch (err: any) {
+      toast({
+        title: 'Dispatch Failed',
+        description: err.message || 'Could not dispatch notice.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDispatchingNotice(false);
+    }
+  };
 
   // Active Tab state - defaults to Executive Financial Dashboard
   const [activeTab, setActiveTab] = useState<AccountsActiveTab>('dashboard');
@@ -391,6 +597,7 @@ export default function AccountsHubPage() {
   ];
 
   // Daily Operations & Statutory Reports (Primary Top Tabs)
+  // Primary Top Navigation Tabs (All key modules elevated to top tabs)
   const dailyNavTabs: {
     id: AccountsActiveTab;
     label: string;
@@ -398,14 +605,18 @@ export default function AccountsHubPage() {
     count: string | null;
     isHighlight?: boolean;
   }[] = [
-    { id: 'dashboard', label: 'Financial Overview', icon: LayoutGrid, count: null },
-    { id: 'day_book', label: 'Day Book & Expenses', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
-    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount} Banks` : null },
-    { id: 'vouchers', label: 'Journal & Ledger', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
-    { id: 'reports_audit', label: 'Statutory Reports & Audit', icon: ShieldCheck, count: health.balanced ? 'Verified 🟢' : 'Check ⚖️', isHighlight: true },
+    { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
+    { id: 'day_book', label: 'Day / Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
+    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
+    { id: 'vouchers', label: 'Journal Voucher', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
+    { id: 'brs', label: 'BRS', icon: Scale, count: null },
+    { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
+    { id: 'financial_centre', label: 'Accounting Engine', icon: Layers, count: '15 Slides' },
+    { id: 'reports_audit', label: 'Reports', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
+    { id: 'audit', label: 'Branch Audit', icon: ShieldCheck, count: null, isHighlight: true },
   ];
 
-  // Secondary Modules (kept neatly inside dropdown for non-daily configuration)
+  // Secondary Modules (kept neatly inside dropdown for setup & integrations)
   const secondaryModules: {
     id: AccountsActiveTab;
     label: string;
@@ -413,9 +624,8 @@ export default function AccountsHubPage() {
     description: string;
     badge?: string;
   }[] = [
-    { id: 'financial_centre', label: '15 Financial Slides', icon: Layers, description: 'Unified financial module matrix and quick access desk', badge: '15 Slides' },
     { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, description: 'Master account heads, groups, codes, and balance classification', badge: `${accounts.length} Heads` },
-    { id: 'tally_reconciliation', label: 'Tally & BRS', icon: FileSpreadsheet, description: 'Bank Reconciliation Statements, Cheque Register, and Tally XML Bridge', badge: `${tallyBatches.length} Batches` },
+    { id: 'tally_reconciliation', label: 'Tally Sync Bridge', icon: FileSpreadsheet, description: 'Bank Reconciliation Statements, Cheque Register, and Tally XML Bridge', badge: `${tallyBatches.length} Batches` },
   ];
 
   return (
@@ -455,44 +665,6 @@ export default function AccountsHubPage() {
             </div>
           </div>
 
-          {/* QUICK ACTION BUTTONS IN HERO */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              onClick={() => setActiveTab('bank_accounts')}
-              className="h-10 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/25 hover:scale-[1.02] transition-all flex items-center gap-2 border border-emerald-400"
-            >
-              <Landmark className="h-4 w-4 text-slate-950" />
-              <span>🏦 Bank & Cash Desk</span>
-              <Badge className="ml-1 bg-slate-950 text-emerald-300 text-[10px] font-black px-1.5 py-0.2">
-                {bankAndCashStats.bankCount}
-              </Badge>
-            </Button>
-
-            <Button
-              onClick={() => setActiveTab('day_book')}
-              className="h-10 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.02] transition-all flex items-center gap-1.5"
-            >
-              <Calendar className="h-4 w-4 text-slate-950" />
-              <span>Day Book</span>
-            </Button>
-
-            <Link href="/dashboard/accounts/journal-vouchers">
-              <Button variant="outline" className="h-10 px-4 rounded-2xl border-white/25 bg-white/10 text-white backdrop-blur-md hover:bg-white/20 hover:text-white text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5">
-                <Plus className="h-4 w-4 text-orange-400" />
-                <span>New Voucher</span>
-              </Button>
-            </Link>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={loadLocalData}
-              title="Refresh ledger state"
-              className="h-10 w-10 rounded-2xl border border-white/15 bg-white/5 text-slate-300 hover:bg-white/20 hover:text-white"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </Button>
-          </div>
         </div>
       </section>
       )}
@@ -1571,6 +1743,290 @@ export default function AccountsHubPage() {
           <IncomeExpenditureStatement />
         </div>
       )}
+
+      {/* TAB: BANK RECONCILIATION STATEMENT (BRS) */}
+      {activeTab === 'brs' && (
+        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+          <CardHeader className="p-6 border-b border-slate-100 bg-slate-50/70">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-lg font-black text-slate-900">
+                  <Scale className="h-5 w-5 text-cyan-600" />
+                  <span>Bank Reconciliation Statement (BRS)</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 mt-1">
+                  Reconcile imported bank statements against Tally and ERP ledger transactions. Auto-match matching amounts and clear pending items.
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="border-cyan-300 bg-cyan-50 text-cyan-700 font-bold text-xs px-3 py-1">
+                Statement ↔ Ledger
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-6">
+            <BRSClient />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB: CHEQUE REGISTER */}
+      {activeTab === 'cheque_register' && (
+        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+          <CardHeader className="p-6 border-b border-slate-100 bg-slate-50/70">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-lg font-black text-slate-900">
+                  <FileText className="h-5 w-5 text-rose-600" />
+                  <span>Cheque Register & Inward/Outward Clearing</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 mt-1">
+                  Comprehensive audit register tracking issued, deposited, in-clearing, and bounced cheques with cheque leaf serials.
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="border-rose-300 bg-rose-50 text-rose-700 font-bold text-xs px-3 py-1">
+                Cheque Clearance Desk
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-6">
+            <ChequeRegisterClient />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB: BRANCH AUDIT & ACCOUNTING INACCURACIES INSPECTOR */}
+      {activeTab === 'audit' && (
+        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          {/* Header Card */}
+          <div className="rounded-3xl border border-rose-200 bg-gradient-to-r from-rose-50 via-white to-orange-50 p-6 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-rose-600 text-white font-black text-[10px] uppercase tracking-widest px-2.5 py-0.5">
+                    Branch Audit Sentinel
+                  </Badge>
+                  <Badge variant="outline" className="border-slate-300 text-slate-700 text-[10px] font-bold">
+                    {currentBranchId ? getBranchName(currentBranchId) : 'All Branch Desks'}
+                  </Badge>
+                </div>
+                <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight mt-2 flex items-center gap-2">
+                  <ShieldCheck className="h-6 w-6 text-rose-600" />
+                  <span>Branch Accounting Inaccuracies & Inspector</span>
+                </h2>
+                <p className="text-xs text-slate-600 mt-1 max-w-2xl font-medium">
+                  Real-time algorithmic forensic inspector detecting posting exceptions, unbalanced server journals, unapproved high-value expenses (≥ ₹5,000), and irregular advances.
+                </p>
+              </div>
+
+              {/* Status summary pill */}
+              <div className="flex items-center gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-xs">
+                <div className={`h-3 w-3 rounded-full ${branchInaccuracies.length === 0 ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500 animate-ping'}`} />
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Audit Status</div>
+                  <div className="text-sm font-black text-slate-900">
+                    {branchInaccuracies.length === 0 ? 'Zero Inaccuracies Detected 🟢' : `${branchInaccuracies.length} Irregularities Flagged ⚠️`}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Metrics */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card className="rounded-3xl border-slate-200 bg-white p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-slate-500">Total Irregularities</span>
+              <p className="text-2xl font-black text-rose-600 font-mono mt-1">{branchInaccuracies.length}</p>
+              <p className="text-[10px] text-slate-500 mt-1">Requires branch action</p>
+            </Card>
+
+            <Card className="rounded-3xl border-slate-200 bg-white p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-slate-500">Posting Exceptions</span>
+              <p className="text-2xl font-black text-amber-600 font-mono mt-1">
+                {branchInaccuracies.filter((i) => i.category === 'Posting Exception').length}
+              </p>
+              <p className="text-[10px] text-slate-500 mt-1">Blocked journals</p>
+            </Card>
+
+            <Card className="rounded-3xl border-slate-200 bg-white p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-slate-500">Unbalanced Vouchers</span>
+              <p className="text-2xl font-black text-purple-600 font-mono mt-1">
+                {branchInaccuracies.filter((i) => i.category === 'Unbalanced Journal').length}
+              </p>
+              <p className="text-[10px] text-slate-500 mt-1">Debit ≠ Credit</p>
+            </Card>
+
+            <Card className="rounded-3xl border-slate-200 bg-white p-4 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-slate-500">High-Value Ceilings</span>
+              <p className="text-2xl font-black text-indigo-600 font-mono mt-1">
+                {branchInaccuracies.filter((i) => i.category === 'Approval Ceiling Breach').length}
+              </p>
+              <p className="text-[10px] text-slate-500 mt-1">Pending Tier-3 sanction</p>
+            </Card>
+          </div>
+
+          {/* Search and Table */}
+          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-black text-slate-900">
+                  Detected Inaccuracies & Discrepancies
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Every detected anomaly includes automatic provenance and direct notice dispatch capabilities.
+                </CardDescription>
+              </div>
+
+              <div className="relative w-full md:w-72">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder="Filter discrepancies..."
+                  value={inaccuracySearch}
+                  onChange={(e) => setInaccuracySearch(e.target.value)}
+                  className="pl-9 h-9 rounded-xl text-xs"
+                />
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              {filteredBranchInaccuracies.length === 0 ? (
+                <div className="p-12 text-center">
+                  <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto mb-3" />
+                  <h3 className="text-base font-black text-slate-900">Clean Ledger Health</h3>
+                  <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                    No discrepancies, posting exceptions, or unbalanced vouchers found for this branch. The ledger complies with double-entry integrity rules.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="py-3 px-4">Severity</th>
+                        <th className="py-3 px-4">Discrepancy Category</th>
+                        <th className="py-3 px-4">Title & Details</th>
+                        <th className="py-3 px-4">Source Ref</th>
+                        <th className="py-3 px-4">Amount</th>
+                        <th className="py-3 px-4 text-right">Corrective Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredBranchInaccuracies.map((item) => (
+                        <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <Badge
+                              className={`text-[10px] font-black px-2 py-0.5 ${
+                                item.severity === 'Critical'
+                                  ? 'bg-rose-600 text-white'
+                                  : item.severity === 'High'
+                                  ? 'bg-orange-500 text-white'
+                                  : 'bg-amber-100 text-amber-800 border border-amber-300'
+                              }`}
+                            >
+                              {item.severity}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap font-bold text-slate-800">
+                            {item.category}
+                          </td>
+                          <td className="py-3 px-4 max-w-md">
+                            <div className="font-bold text-slate-900">{item.title}</div>
+                            <div className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{item.description}</div>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                            {item.sourceRef}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap font-mono font-bold text-slate-900">
+                            {item.amount !== undefined ? inr(item.amount) : '—'}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap text-right">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenNoticeDialog(item)}
+                              className="h-8 px-3 rounded-xl text-[11px] font-bold border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                            >
+                              Report to Branch
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* DISPATCH AUDIT DISCREPANCY NOTICE DIALOG */}
+      <Dialog open={Boolean(noticeTarget)} onOpenChange={(open) => !open && setNoticeTarget(null)}>
+        <DialogContent className="max-w-lg rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-rose-600" /> Dispatch Audit Inaccuracy Notice
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Transmit official discrepancy report and corrective directive directly to {noticeTarget?.branchName}.
+            </DialogDescription>
+          </DialogHeader>
+
+          {noticeTarget && (
+            <div className="space-y-4 py-2">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">Target Branch:</span>
+                  <span className="font-black text-slate-900">{noticeTarget.branchName}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">Category:</span>
+                  <Badge variant="outline" className="text-[10px] font-bold">{noticeTarget.category}</Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">Reference:</span>
+                  <span className="font-mono text-slate-800">{noticeTarget.sourceRef}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700">Notice Subject</Label>
+                <Input
+                  value={noticeSubject}
+                  onChange={(e) => setNoticeSubject(e.target.value)}
+                  className="h-9 rounded-xl text-xs font-semibold"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700">Official Auditor Directive / Remarks</Label>
+                <textarea
+                  value={noticeRemarks}
+                  onChange={(e) => setNoticeRemarks(e.target.value)}
+                  rows={6}
+                  className="w-full rounded-2xl border border-slate-200 p-3 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setNoticeTarget(null)}
+              className="rounded-xl text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleExecuteDispatchNotice}
+              disabled={isDispatchingNotice || !noticeRemarks.trim()}
+              className="rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+            >
+              {isDispatchingNotice ? 'Dispatching...' : 'Dispatch Notice to Branch Inbox'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* TAB: GENERAL LEDGER & ALL STATEMENTS */}
       {activeTab === 'general_ledger' && (
