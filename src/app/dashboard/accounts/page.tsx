@@ -629,7 +629,7 @@ export default function AccountsHubPage() {
     { id: 'vouchers', label: 'Journal Voucher', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
     { id: 'brs', label: 'BRS', icon: Scale, count: null },
     { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
-    { id: 'financial_centre', label: 'Accounting Centre', icon: Layers, count: '15 Slides' },
+    { id: 'financial_centre', label: 'Accounting Integration', icon: Layers, count: '15 Slides' },
     { id: 'reports_audit', label: 'Reports', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
     { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
     { id: 'tally_reconciliation', label: 'Tally Sync Bridge', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null },
@@ -1628,7 +1628,7 @@ export default function AccountsHubPage() {
         </div>
       )}
 
-      {/* TAB 7: FINANCIAL MANAGEMENT CENTRE (12 SLIDES) */}
+      {/* TAB 7: ACCOUNTING INTEGRATION (15 WORKSPACES) */}
       {activeTab === 'financial_centre' && (
         <div className="animate-in fade-in zoom-in-95 duration-300">
           <FinancialManagementCentre />
