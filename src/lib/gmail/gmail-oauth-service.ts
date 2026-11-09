@@ -376,3 +376,7 @@ export function registerMockOrStagingConnection(record: GmailConnectionRecord, r
   }
 }
 
+// Backward compatibility and named alias exports
+export { getGmailAccessAuditLogs as getGmailAccessLogs };
+export { generateAuthUrl as generateGmailAuthUrl };
+
