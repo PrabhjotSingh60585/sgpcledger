@@ -134,7 +134,33 @@ export function StudentFeeLedger({
   const [customTransportDiscountReason, setCustomTransportDiscountReason] = React.useState<string>('');
   const [isSavingTransportToProfile, setIsSavingTransportToProfile] = React.useState(false);
 
+  // Check if fee counter is settled & closed for collectionDate
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const checkClosed = () => {
+      try {
+        const branchKey = (currentStudent as any)?.branchId || 'central';
+        const dateKey = collectionDate || new Date().toISOString().split('T')[0];
+        const key = 'sgpc_fee_counter_closed_' + branchKey + '_' + dateKey;
+        const key2 = 'sgpc_fee_counter_closed_central_' + dateKey;
+        setIsCounterClosedForDate(!!(localStorage.getItem(key) || localStorage.getItem(key2)));
+      } catch {
+        setIsCounterClosedForDate(false);
+      }
+    };
+
+    checkClosed();
+    const handler = () => checkClosed();
+    window.addEventListener('storage', handler);
+    window.addEventListener('sgpc:counter-settlement-updated', handler);
+    return () => {
+      window.removeEventListener('storage', handler);
+      window.removeEventListener('sgpc:counter-settlement-updated', handler);
+    };
+  }, [collectionDate, currentStudent]);
+
   // Settlement and receipt state
+  const [isCounterClosedForDate, setIsCounterClosedForDate] = React.useState(false);
   const [manualReceiptNo, setManualReceiptNo] = React.useState('');
   const [paymentMode, setPaymentMode] = React.useState<'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay'>('Cash');
   const [receivingBankId, setReceivingBankId] = React.useState('');
@@ -643,6 +669,14 @@ export function StudentFeeLedger({
 
   // Generate Receipt Action
   const handleDepositFee = async () => {
+    if (isCounterClosedForDate) {
+      toast({
+        variant: 'destructive',
+        title: 'Counter Closed For This Date',
+        description: `The fee counter for ${collectionDate} is already closed & settled. Please re-open the counter in Counter Settlement before creating receipts.`,
+      });
+      return;
+    }
     if (!currentStudent || !depositAmount) return;
     if (!manualReceiptNo.trim()) { 
       toast({ variant: 'destructive', title: 'Receipt No. Required' }); 

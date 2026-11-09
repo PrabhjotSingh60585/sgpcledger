@@ -23,12 +23,15 @@ import {
   Lock,
   Unlock,
   Layers,
-  FileCheck2
+  FileCheck2,
+  Download
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Switch } from '@/components/ui/switch';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const inr = (val: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -131,12 +134,211 @@ export function DailyCounterSettlementTab() {
     window.print();
   };
 
+  const handleDownloadPdf = () => {
+    try {
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
+
+      // Top Header
+      doc.setFillColor(15, 23, 42); // slate-900
+      doc.rect(0, 0, 210, 28, 'F');
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text('SGPC INSTITUTIONAL EDUCATION BUREAU', 14, 12);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text('DAILY FEE COUNTER SETTLEMENT & CASH HANDOVER AUDIT CERTIFICATE', 14, 18);
+      doc.text(`Branch ID: ${currentBranchId || 'Central Branch'}  |  Settlement Date: ${settlementDate}`, 14, 23);
+
+      // Meta Information Box
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Cashier In-Charge:', 14, 35);
+      doc.setFont('helvetica', 'normal');
+      doc.text(cashierName, 48, 35);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Handover Authorized To:', 115, 35);
+      doc.setFont('helvetica', 'normal');
+      doc.text(handoverTo, 158, 35);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Counter Status:', 14, 41);
+      doc.setFont('helvetica', 'normal');
+      doc.text(counterClosedState ? 'CLOSED & POSTED TO DAY BOOK' : 'OPEN / IN-PROGRESS', 48, 41);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Audit Timestamp:', 115, 41);
+      doc.setFont('helvetica', 'normal');
+      doc.text(format(new Date(), 'dd MMM yyyy, hh:mm a'), 158, 41);
+
+      // Denominations Table
+      const denomRows = [
+        ['Rs. 500 Notes', String(denominations[500] || 0), inr(500 * (denominations[500] || 0))],
+        ['Rs. 200 Notes', String(denominations[200] || 0), inr(200 * (denominations[200] || 0))],
+        ['Rs. 100 Notes', String(denominations[100] || 0), inr(100 * (denominations[100] || 0))],
+        ['Rs. 50 Notes', String(denominations[50] || 0), inr(50 * (denominations[50] || 0))],
+        ['Rs. 20 Notes', String(denominations[20] || 0), inr(20 * (denominations[20] || 0))],
+        ['Rs. 10 Notes', String(denominations[10] || 0), inr(10 * (denominations[10] || 0))],
+        ['Rs. 5 Notes', String(denominations[5] || 0), inr(5 * (denominations[5] || 0))],
+        ['Coins / Loose Change', String(denominations[1] || 0), inr(1 * (denominations[1] || 0))],
+        ['PHYSICAL CASH TOTAL COUNTED', '', inr(physicalTotal)],
+      ];
+
+      autoTable(doc, {
+        startY: 46,
+        head: [['Currency Denomination', 'Count / Pcs', 'Total Amount (INR)']],
+        body: denomRows,
+        theme: 'striped',
+        headStyles: {
+          fillColor: [30, 41, 59],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 9,
+        },
+        styles: {
+          fontSize: 8.5,
+          cellPadding: 2,
+        },
+        columnStyles: {
+          0: { cellWidth: 80, fontStyle: 'bold' },
+          1: { cellWidth: 40, halign: 'center' },
+          2: { cellWidth: 60, halign: 'right', fontStyle: 'bold' },
+        },
+        didParseCell: (data) => {
+          if (data.row.index === denomRows.length - 1) {
+            data.cell.styles.fillColor = [254, 243, 199]; // amber-100
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.textColor = [15, 23, 42];
+          }
+        },
+      });
+
+      // Collections Summary Table
+      const finalY = (doc as any).lastAutoTable?.finalY || 135;
+
+      const summaryRows = [
+        ['System Cash Collection Receipts', String(dayReceipts.filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash').length), inr(systemCash)],
+        ['System Online / Digital Gateway (UPI, Card, QR, Net Banking)', String(dayReceipts.filter(r => ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length), inr(systemOnline)],
+        ['System Bank Cheques / DD Collection', String(dayReceipts.filter(r => ['cheque', 'dd', 'bank'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length), inr(systemCheque)],
+        ['TOTAL SYSTEM COLLECTIONS', String(dayReceipts.length), inr(systemTotal)],
+        ['PHYSICAL CASH AUDIT VARIANCE', variance === 0 ? 'BALANCED' : 'VARIANCE', variance === 0 ? 'INR 0.00 (Balanced)' : inr(variance)],
+      ];
+
+      autoTable(doc, {
+        startY: finalY + 6,
+        head: [['Collection Source / Registry Stream', 'Transaction Count', 'Amount (INR)']],
+        body: summaryRows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [217, 119, 6], // amber-600
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 9,
+        },
+        styles: {
+          fontSize: 8.5,
+          cellPadding: 2.2,
+        },
+        columnStyles: {
+          0: { cellWidth: 100, fontStyle: 'bold' },
+          1: { cellWidth: 35, halign: 'center' },
+          2: { cellWidth: 45, halign: 'right', fontStyle: 'bold' },
+        },
+        didParseCell: (data) => {
+          if (data.row.index === summaryRows.length - 2) {
+            data.cell.styles.fillColor = [241, 245, 249];
+            data.cell.styles.fontStyle = 'bold';
+          }
+          if (data.row.index === summaryRows.length - 1) {
+            data.cell.styles.fillColor = variance === 0 ? [209, 250, 229] : [254, 226, 226]; // green-100 or red-100
+            data.cell.styles.textColor = variance === 0 ? [6, 95, 70] : [153, 27, 27];
+            data.cell.styles.fontStyle = 'bold';
+          }
+        },
+      });
+
+      // Closing Remarks & Accounting Notes
+      const remarksY = (doc as any).lastAutoTable?.finalY || 205;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text('Auditor / Cashier Remarks & Reconciliation Explanation:', 14, remarksY + 6);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      const remarkText = cashierRemarks.trim() || 'No discrepancy detected. All physical cash and denomination counts match official receipt records.';
+      doc.text(doc.splitTextToSize(remarkText, 180), 14, remarksY + 11);
+
+      // Signatures
+      const sigY = Math.min(remarksY + 30, 270);
+      doc.setDrawColor(148, 163, 184);
+      doc.line(14, sigY, 74, sigY);
+      doc.line(135, sigY, 195, sigY);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Fee Cashier Signature', 14, sigY + 4);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Name: ${cashierName}`, 14, sigY + 8);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Handover Received & Verified By', 135, sigY + 4);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Name: ${handoverTo}`, 135, sigY + 8);
+
+      // Footer
+      doc.setFontSize(7);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Confidential Statutory Settlement Document · Generated from SGPC Institutional Financial Registry', 14, 290);
+
+      doc.save(`Counter_Settlement_${settlementDate}_${currentBranchId || 'Branch'}.pdf`);
+      toast({
+        title: '✅ Settlement PDF Downloaded',
+        description: `Exported official counter settlement certificate for ${settlementDate}.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'PDF Generation Error',
+        description: err.message || 'Failed to download counter settlement PDF.',
+      });
+    }
+  };
+
   const handleCloseCounterAndPost = () => {
     if (systemTotal <= 0) {
       toast({
         variant: 'destructive',
         title: 'Zero Collections',
         description: 'No fee collections recorded for the selected settlement date.',
+      });
+      return;
+    }
+
+    // MANDATORY NOTE & COIN COUNT CHECK
+    if (systemCash > 0 && physicalTotal <= 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Physical Cash Denominations Mandatory',
+        description: 'You must count and enter physical note and coin denominations before closing the fee counter.',
+      });
+      return;
+    }
+
+    // DISCREPANCY REMARK CHECK IF VARIANCE EXISTS
+    if (variance !== 0 && !cashierRemarks.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Discrepancy Remark Required',
+        description: `Cash variance of ${inr(variance)} detected between counted cash and system receipts. Please provide an explanation in Closing Remarks before closing.`,
       });
       return;
     }
@@ -214,11 +416,16 @@ export function DailyCounterSettlementTab() {
         systemOnline,
         total: systemTotal,
         vouchersCount: newVouchers.length,
+        physicalTotal,
+        denominations,
       }));
       setCounterClosedState(true);
 
       window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
       window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
+      window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
+        detail: { date: settlementDate, closed: true, branchId: currentBranchId || 'central' }
+      }));
 
       toast({
         title: '✅ Fee Counter Closed & 2 Summary Vouchers Posted',
@@ -238,6 +445,11 @@ export function DailyCounterSettlementTab() {
   const handleReopenCounter = () => {
     localStorage.removeItem(counterStorageKey);
     setCounterClosedState(false);
+
+    window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
+      detail: { date: settlementDate, closed: false, branchId: currentBranchId || 'central' }
+    }));
+
     toast({
       title: 'Counter Reopened',
       description: `Fee counter for ${settlementDate} has been reopened for modifications.`,
@@ -503,13 +715,23 @@ export function DailyCounterSettlementTab() {
               )}
             </div>
 
-            <Button
-              onClick={handlePrint}
-              className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-md"
-            >
-              <Printer className="h-4 w-4" />
-              Print Cashier Handover Sheet
-            </Button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <Button
+                onClick={handlePrint}
+                variant="outline"
+                className="w-full h-11 rounded-xl border-slate-300 text-slate-800 hover:bg-slate-100 font-black text-xs uppercase tracking-wider gap-2 shadow-xs"
+              >
+                <Printer className="h-4 w-4" />
+                Print Sheet
+              </Button>
+              <Button
+                onClick={handleDownloadPdf}
+                className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-md"
+              >
+                <Download className="h-4 w-4 text-amber-400" />
+                Download PDF
+              </Button>
+            </div>
           </Card>
         </div>
       </div>

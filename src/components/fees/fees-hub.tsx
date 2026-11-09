@@ -52,7 +52,9 @@ import {
     ChevronUp,
     AlertTriangle,
     Coins,
+    Lock,
 } from 'lucide-react';
+import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -162,9 +164,33 @@ export function FeesHub() {
     const [activeAction, setActiveAction] = React.useState<FeeActionTab>('collect');
     const [openAction, setOpenAction] = React.useState<FeeWorkflowAction | null>(null);
     const [feeStudentSearch, setFeeStudentSearch] = React.useState('');
+    const [isCounterClosedToday, setIsCounterClosedToday] = React.useState(false);
 
     const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
     const { selectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
+
+    // Check if daily fee counter is closed
+    React.useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const checkClosed = () => {
+            try {
+                const todayStr = format(new Date(), 'yyyy-MM-dd');
+                const key = 'sgpc_fee_counter_closed_' + (branchId || 'central') + '_' + todayStr;
+                setIsCounterClosedToday(!!localStorage.getItem(key));
+            } catch {
+                setIsCounterClosedToday(false);
+            }
+        };
+
+        checkClosed();
+        const handler = () => checkClosed();
+        window.addEventListener('storage', handler);
+        window.addEventListener('sgpc:counter-settlement-updated', handler);
+        return () => {
+            window.removeEventListener('storage', handler);
+            window.removeEventListener('sgpc:counter-settlement-updated', handler);
+        };
+    }, [branchId]);
 
     // admin & superadmin = audit/read-only view
     // branch & user (staff) = operational controls
@@ -1045,6 +1071,30 @@ export function FeesHub() {
 
                 {/* STAGE 3: DAILY FEE COLLECTION */}
                 <TabsContent value="collect" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    {isCounterClosedToday && (
+                        <div className="rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 shadow-sm flex items-start sm:items-center justify-between gap-3 text-rose-950">
+                            <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                    <Lock className="h-5 w-5" />
+                                </div>
+                                <div>
+                                    <h4 className="text-xs font-black uppercase tracking-wider text-rose-900">
+                                        Fee Counter Closed for Today
+                                    </h4>
+                                    <p className="text-xs text-rose-700 mt-0.5 font-medium">
+                                        Daily counter settlement has been completed and posted. Receipt generation is locked. To record additional collections, re-open the counter in Counter Settlement.
+                                    </p>
+                                </div>
+                            </div>
+                            <Button
+                                size="sm"
+                                onClick={() => setActiveTab('settlement')}
+                                className="shrink-0 bg-rose-700 hover:bg-rose-800 text-white font-black text-xs uppercase tracking-wider rounded-xl h-9"
+                            >
+                                Open Counter Settlement
+                            </Button>
+                        </div>
+                    )}
                     <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden p-6 sm:p-8">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-slate-100 pb-5">
                             <div>

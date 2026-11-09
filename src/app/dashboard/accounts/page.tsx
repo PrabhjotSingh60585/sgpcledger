@@ -704,115 +704,32 @@ export default function AccountsHubPage() {
       </section>
       )}
 
-      {/* 2. MODERN OPERATIONAL LAUNCHBAR & NAVIGATION TABS */}
+      {/* 2. MODERN OPERATIONAL NAVIGATION TABS */}
       <div className="space-y-3 sticky top-4 z-40">
-        {/* Priority Operational Quick Launcher Bar */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-2.5 rounded-3xl shadow-xl border border-slate-700/80 flex flex-wrap items-center justify-between gap-2 text-white">
-          <div className="flex items-center gap-2 overflow-x-auto min-w-0 flex-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400 px-2 shrink-0 flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-              Direct Action:
-            </span>
-
-            {/* Glowing Tally Import & Sync Bridge Action */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('tally_reconciliation')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 border ${
-                activeTab === 'tally_reconciliation'
-                  ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-lg shadow-amber-500/40 ring-2 ring-amber-300'
-                  : 'bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/35 hover:to-orange-500/35 text-amber-300 border-amber-500/40 shadow-sm'
-              }`}
-            >
-              <FileSpreadsheet className="h-4 w-4 text-amber-400" />
-              <span>🚀 Tally Sync &amp; Import Bridge</span>
-              <span className="ml-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-400 text-slate-950">
-                Primary
-              </span>
-            </button>
-
-            {/* 15 Slides Accounting Hub Direct Launcher */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('financial_centre')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 border ${
-                activeTab === 'financial_centre'
-                  ? 'bg-orange-500 text-white border-orange-400 shadow-md ring-2 ring-orange-300'
-                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-              }`}
-            >
-              <Layers className="h-4 w-4 text-orange-400" />
-              <span>Accounting Centre (15 Slides)</span>
-            </button>
-
-            {/* Day / Cash Book Direct Launcher */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('day_book')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 border ${
-                activeTab === 'day_book'
-                  ? 'bg-emerald-600 text-white border-emerald-400 shadow-md'
-                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-              }`}
-            >
-              <Calendar className="h-4 w-4 text-emerald-400" />
-              <span>Day / Cash Book</span>
-            </button>
-
-            {/* Bank & Cash Desk Launcher */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('bank_accounts')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 border ${
-                activeTab === 'bank_accounts'
-                  ? 'bg-blue-600 text-white border-blue-400 shadow-md'
-                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-              }`}
-            >
-              <Landmark className="h-4 w-4 text-blue-400" />
-              <span>Bank &amp; Cash Desk</span>
-            </button>
-
-            {/* BRS Bank Reconciliation Desk */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('brs')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 border ${
-                activeTab === 'brs'
-                  ? 'bg-purple-600 text-white border-purple-400 shadow-md'
-                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-              }`}
-            >
-              <Scale className="h-4 w-4 text-purple-400" />
-              <span>BRS Reconciliation</span>
-            </button>
-          </div>
-
-          {/* Global Branch Filter Selector for Admin & Multi-Branch */}
-          <div className="flex items-center gap-1.5 shrink-0 bg-slate-800/90 border border-slate-700 rounded-2xl px-3 py-1.5 shadow-inner">
-            <Landmark className="h-3.5 w-3.5 text-amber-400" />
-            <Select 
-              value={selectedUserIdForAdmin || 'all-branches'} 
-              onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
-            >
-              <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-black uppercase text-amber-200 p-0 focus:ring-0 w-[170px] md:w-[200px]">
-                <SelectValue placeholder="Branch: All (Consolidated)" />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl shadow-2xl">
-                <SelectItem value="all-branches" className="font-black text-primary">All Branches (Consolidated)</SelectItem>
-                {safeNonAdminUsers.map((u) => (
-                  <SelectItem key={u.uid} value={u.uid} className="font-bold">
-                    {u.displayName || u.schoolName || u.name || u.email}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
         {/* Clean Unified Tab Navigation Bar (Fee Hub inspired design) */}
         <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-2 rounded-3xl shadow-sm flex items-center justify-between gap-2 overflow-x-auto min-w-0">
           <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1">
+            {/* Global Branch Filter Selector for Admin & Multi-Branch */}
+            <div className="flex items-center gap-1.5 shrink-0 bg-slate-900 border border-slate-700 rounded-2xl px-3 py-1.5 shadow-xs mr-1 text-white">
+              <Landmark className="h-3.5 w-3.5 text-amber-400" />
+              <Select 
+                value={selectedUserIdForAdmin || 'all-branches'} 
+                onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
+              >
+                <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-black uppercase text-amber-200 p-0 focus:ring-0 w-[160px] md:w-[190px]">
+                  <SelectValue placeholder="Branch: All (Consolidated)" />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl shadow-2xl">
+                  <SelectItem value="all-branches" className="font-black text-primary">All Branches (Consolidated)</SelectItem>
+                  {safeNonAdminUsers.map((u) => (
+                    <SelectItem key={u.uid} value={u.uid} className="font-bold">
+                      {u.displayName || u.schoolName || u.name || u.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             {dailyNavTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               const Icon = tab.icon;
