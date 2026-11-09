@@ -72,6 +72,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
@@ -456,14 +457,58 @@ export function FinancialManagementCentre() {
     };
   }, [effectiveActiveBranchId]);
 
-  // Selected slide details
-  const activeSlide = useMemo(() => {
-    return FINANCIAL_SLIDES.find((s) => s.id === selectedSlideId) || FINANCIAL_SLIDES[0];
-  }, [selectedSlideId]);
+  // User Preference: Disabled Slide IDs (Option to disable all or individual 15 slides)
+  const [disabledSlideIds, setDisabledSlideIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('sgpc_accounting_slides_disabled_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isSlideManagerOpen, setIsSlideManagerOpen] = useState(false);
 
-  // Slide filtering
+  const toggleSlideVisibility = (slideId: string) => {
+    setDisabledSlideIds((prev) => {
+      const next = prev.includes(slideId) ? prev.filter((id) => id !== slideId) : [...prev, slideId];
+      try {
+        localStorage.setItem('sgpc_accounting_slides_disabled_v1', JSON.stringify(next));
+        window.dispatchEvent(new CustomEvent('sgpc:accounting-slides-visibility-updated'));
+      } catch {}
+      return next;
+    });
+  };
+
+  const disableAllSlides = () => {
+    const allIds = FINANCIAL_SLIDES.map((s) => s.id);
+    setDisabledSlideIds(allIds);
+    try {
+      localStorage.setItem('sgpc_accounting_slides_disabled_v1', JSON.stringify(allIds));
+      window.dispatchEvent(new CustomEvent('sgpc:accounting-slides-visibility-updated'));
+    } catch {}
+  };
+
+  const enableAllSlides = () => {
+    setDisabledSlideIds([]);
+    try {
+      localStorage.setItem('sgpc_accounting_slides_disabled_v1', JSON.stringify([]));
+      window.dispatchEvent(new CustomEvent('sgpc:accounting-slides-visibility-updated'));
+    } catch {}
+  };
+
+  // Selected slide details (auto-fallback if current slide is disabled)
+  const activeSlide = useMemo(() => {
+    const found = FINANCIAL_SLIDES.find((s) => s.id === selectedSlideId && !disabledSlideIds.includes(s.id));
+    if (found) return found;
+    const firstActive = FINANCIAL_SLIDES.find((s) => !disabledSlideIds.includes(s.id));
+    return firstActive || FINANCIAL_SLIDES[0];
+  }, [selectedSlideId, disabledSlideIds]);
+
+  // Slide filtering (excludes disabled slides)
   const visibleSlides = useMemo(() => {
     return FINANCIAL_SLIDES.filter((s) => {
+      if (disabledSlideIds.includes(s.id)) return false;
       if (activeCategoryFilter !== 'ALL' && s.category !== activeCategoryFilter) return false;
       if (searchQuery.trim()) {
         const needle = searchQuery.toLowerCase();
@@ -476,7 +521,7 @@ export function FinancialManagementCentre() {
       }
       return true;
     });
-  }, [activeCategoryFilter, searchQuery]);
+  }, [disabledSlideIds, activeCategoryFilter, searchQuery]);
 
   // Relevant accounts for active slide
   const slideAccounts = useMemo(() => {
@@ -1822,7 +1867,7 @@ export function FinancialManagementCentre() {
                   </Select>
                 </div>
 
-                {/* Category Filter Pills */}
+                {/* Category Filter Pills & Slide Manager */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
                   {['ALL', 'Masters', 'Transactions', 'Accounting', 'Oversight'].map((cat) => (
                     <button
@@ -1836,13 +1881,32 @@ export function FinancialManagementCentre() {
                       {cat}
                     </button>
                   ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsSlideManagerOpen(true)}
+                    className="h-7 rounded-xl border-slate-300 text-xs font-bold gap-1 bg-white hover:bg-slate-50 shrink-0 shadow-2xs"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+                    <span>Slides ({FINANCIAL_SLIDES.length - disabledSlideIds.length}/15)</span>
+                  </Button>
                 </div>
               </div>
             </div>
 
             {/* 15 Slides Ribbon Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
-              {visibleSlides.map((slide) => {
+              {visibleSlides.length === 0 ? (
+                <div className="col-span-full p-8 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 space-y-3">
+                  <p className="text-sm font-bold text-slate-700">All 15 Accounting Centre Slides Are Currently Disabled</p>
+                  <p className="text-xs text-slate-500">You can customize or re-enable any of the 15 slides using the Slide Manager.</p>
+                  <Button size="sm" onClick={enableAllSlides} className="rounded-xl bg-slate-900 text-white font-bold text-xs gap-1.5">
+                    <CheckCheck className="h-3.5 w-3.5" /> Enable All 15 Slides
+                  </Button>
+                </div>
+              ) : (
+                visibleSlides.map((slide) => {
                 const isSelected = slide.id === selectedSlideId;
                 const SlideIcon = slide.icon;
                 return (
@@ -1877,7 +1941,7 @@ export function FinancialManagementCentre() {
                     )}
                   </button>
                 );
-              })}
+              }))}
             </div>
           </section>
 
@@ -2597,6 +2661,114 @@ export function FinancialManagementCentre() {
               className="rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-500 text-white"
             >
               Confirm Reversal
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 6. SLIDE VISIBILITY MANAGER DIALOG (OPTION TO DISABLE ALL / ENABLE ALL 15 SLIDES) */}
+      <Dialog open={isSlideManagerOpen} onOpenChange={setIsSlideManagerOpen}>
+        <DialogContent className="max-w-2xl rounded-3xl p-6">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-5 w-5 text-orange-600" />
+                <DialogTitle className="text-lg font-black uppercase text-slate-900">
+                  Accounting Centre Slide Manager
+                </DialogTitle>
+              </div>
+              <Badge className="bg-slate-900 text-white font-mono text-[11px] px-2.5 py-0.5 rounded-full">
+                {FINANCIAL_SLIDES.length - disabledSlideIds.length} / 15 Active
+              </Badge>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground pt-1">
+              Customize visibility for all 15 operational slides. Disabling slides hides them from the navigation ribbon while preserving all underlying data.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Master One-Click Actions */}
+          <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 mt-2">
+            <span className="text-xs font-bold text-slate-700">Quick Global Actions:</span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={disableAllSlides}
+                className="h-8 rounded-xl font-bold text-xs border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+              >
+                🚫 Disable All 15 Slides
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={enableAllSlides}
+                className="h-8 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white"
+              >
+                ✅ Enable All 15 Slides
+              </Button>
+            </div>
+          </div>
+
+          {/* Individual 15 Slides List */}
+          <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1 pt-2">
+            {FINANCIAL_SLIDES.map((slide) => {
+              const isEnabled = !disabledSlideIds.includes(slide.id);
+              const SlideIcon = slide.icon;
+              return (
+                <div
+                  key={slide.id}
+                  className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all ${
+                    isEnabled
+                      ? 'bg-white border-slate-200 shadow-2xs'
+                      : 'bg-slate-50/70 border-slate-200/60 opacity-60'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`h-8 w-8 rounded-xl flex items-center justify-center text-white bg-gradient-to-br ${slide.color} shadow-sm shrink-0`}
+                    >
+                      <SlideIcon className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-black text-xs text-slate-400">
+                          [{slide.sequence}]
+                        </span>
+                        <span className="font-black text-slate-900 text-xs">
+                          {slide.title}
+                        </span>
+                        <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-slate-200 text-slate-500">
+                          {slide.category}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {slide.punjabi} • <span className="font-normal">{slide.subtitle}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-slate-500">
+                      {isEnabled ? 'Visible' : 'Hidden'}
+                    </span>
+                    <Switch
+                      checked={isEnabled}
+                      onCheckedChange={() => toggleSlideVisibility(slide.id)}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <DialogFooter className="pt-3 border-t">
+            <Button
+              type="button"
+              onClick={() => setIsSlideManagerOpen(false)}
+              className="rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white w-full sm:w-auto"
+            >
+              Done &amp; Apply
             </Button>
           </DialogFooter>
         </DialogContent>

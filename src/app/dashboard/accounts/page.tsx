@@ -143,6 +143,22 @@ export default function AccountsHubPage() {
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const { toast } = useToast();
 
+  // Slide visibility preferences
+  const [disabledSlideIds, setDisabledSlideIds] = useState<string[]>([]);
+  useEffect(() => {
+    const loadDisabled = () => {
+      try {
+        const raw = localStorage.getItem('sgpc_accounting_slides_disabled_v1');
+        setDisabledSlideIds(raw ? JSON.parse(raw) : []);
+      } catch {
+        setDisabledSlideIds([]);
+      }
+    };
+    loadDisabled();
+    window.addEventListener('sgpc:accounting-slides-visibility-updated', loadDisabled);
+    return () => window.removeEventListener('sgpc:accounting-slides-visibility-updated', loadDisabled);
+  }, []);
+
   // Branch Audit & Inspection state
   const [inaccuracySearch, setInaccuracySearch] = useState('');
   const [noticeTarget, setNoticeTarget] = useState<any | null>(null);
@@ -930,34 +946,41 @@ export default function AccountsHubPage() {
                     Complete institutional accounting engine spanning all 15 operational slides: Financial Overview, Chart of Accounts, Income Management, Expense Management, Fee Integration, Bill Management, Advance Management, Purchase Management, Salary & Payroll, Bank & Cash, Reconciliation & BRS, Journal & Ledger, General Ledger, Financial Reports, and Audit & Compliance.
                   </p>
                 </div>
-                {/* 15 Slides Quick Navigation Pills */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                {/* 15 Slides Quick Navigation Pills (Filtered by user preferences) */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   {[
-                    { label: '1. Overview', tab: 'financial_centre' },
-                    { label: '2. Chart of Accounts', tab: 'chart_of_accounts' },
-                    { label: '3. Income', tab: 'financial_centre' },
-                    { label: '4. Expenses', tab: 'day_book' },
-                    { label: '5. Fees', tab: 'financial_centre' },
-                    { label: '6. Bills', tab: 'financial_centre' },
-                    { label: '7. Advances', tab: 'financial_centre' },
-                    { label: '8. Purchases', tab: 'financial_centre' },
-                    { label: '9. Salary', tab: 'financial_centre' },
-                    { label: '10. Bank & Cash', tab: 'bank_accounts' },
-                    { label: '11. BRS & Reconciliation', tab: 'tally_reconciliation' },
-                    { label: '12. Journal Vouchers', tab: 'vouchers' },
-                    { label: '13. General Ledger', tab: 'reports_audit' },
-                    { label: '14. Reports & Statements', tab: 'reports_audit' },
-                    { label: '15. Audit & Compliance', tab: 'financial_centre' },
-                  ].map((s, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setActiveTab(s.tab as AccountsActiveTab)}
-                      className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-200 hover:text-white text-[10px] font-bold transition-all border border-white/5"
-                    >
-                      {s.label}
-                    </button>
-                  ))}
+                    { id: '01', label: '1. Overview', tab: 'financial_centre' },
+                    { id: '02', label: '2. Chart of Accounts', tab: 'chart_of_accounts' },
+                    { id: '03', label: '3. Income', tab: 'financial_centre' },
+                    { id: '04', label: '4. Expenses', tab: 'day_book' },
+                    { id: '05', label: '5. Fees', tab: 'financial_centre' },
+                    { id: '06', label: '6. Bills', tab: 'financial_centre' },
+                    { id: '07', label: '7. Advances', tab: 'financial_centre' },
+                    { id: '08', label: '8. Purchases', tab: 'financial_centre' },
+                    { id: '09', label: '9. Salary', tab: 'financial_centre' },
+                    { id: '10', label: '10. Bank & Cash', tab: 'bank_accounts' },
+                    { id: '11', label: '11. BRS & Reconciliation', tab: 'tally_reconciliation' },
+                    { id: '12', label: '12. Journal Vouchers', tab: 'vouchers' },
+                    { id: '13', label: '13. General Ledger', tab: 'reports_audit' },
+                    { id: '14', label: '14. Reports & Statements', tab: 'reports_audit' },
+                    { id: '15', label: '15. Audit & Compliance', tab: 'financial_centre' },
+                  ]
+                    .filter((s) => !disabledSlideIds.includes(s.id))
+                    .map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setActiveTab(s.tab as AccountsActiveTab)}
+                        className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-200 hover:text-white text-[10px] font-bold transition-all border border-white/5"
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  {disabledSlideIds.length > 0 && (
+                    <span className="text-[10px] text-amber-300 font-bold px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/30">
+                      {15 - disabledSlideIds.length}/15 Active
+                    </span>
+                  )}
                 </div>
               </div>
 

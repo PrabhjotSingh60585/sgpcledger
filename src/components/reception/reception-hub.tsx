@@ -104,8 +104,10 @@ export function ReceptionHub() {
 
   // Quick Database Selectors
   const [gatePassClassFilter, setGatePassClassFilter] = React.useState('ALL');
+  const [gatePassSelectedStudentId, setGatePassSelectedStudentId] = React.useState('');
   const [visitorWhomMeetType, setVisitorWhomMeetType] = React.useState<'Staff' | 'Student'>('Staff');
   const [visitorClassFilter, setVisitorClassFilter] = React.useState('ALL');
+  const [visitorSelectedStudentId, setVisitorSelectedStudentId] = React.useState('');
   const [complaintClassFilter, setComplaintClassFilter] = React.useState('ALL');
   const [callClassFilter, setCallClassFilter] = React.useState('ALL');
 
@@ -1022,24 +1024,32 @@ export function ReceptionHub() {
                 </Select>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
-                  <Select value={visitorClassFilter} onValueChange={setVisitorClassFilter}>
+                  <Select value={visitorClassFilter} onValueChange={(v) => { setVisitorClassFilter(v); setVisitorSelectedStudentId(''); }}>
                     <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="All Classes" /></SelectTrigger>
                     <SelectContent className="rounded-xl max-h-48">
                       <SelectItem value="ALL">All Classes</SelectItem>
                       {availableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select onValueChange={(stId) => {
+                  <Select value={visitorSelectedStudentId} onValueChange={(stId) => {
+                    setVisitorSelectedStudentId(stId);
                     const st = students.find(s => s.id === stId);
-                    if (st) setWhomToMeet(`${st.name} (Class ${st.className || st.currentClass} - ${st.section || 'A'})`);
+                    if (st) setWhomToMeet(`${st.name} (Class: ${st.className || st.currentClass || 'N/A'}${st.section ? ` - ${st.section}` : ''})`);
                   }}>
-                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="Choose Student..." /></SelectTrigger>
-                    <SelectContent className="rounded-xl max-h-48">
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white font-bold"><SelectValue placeholder="Choose Student (Name & Class)..." /></SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-56">
                       {(students || [])
                         .filter(st => visitorClassFilter === 'ALL' || (st.className || st.currentClass || '') === visitorClassFilter)
                         .slice(0, 100)
                         .map(st => (
-                          <SelectItem key={st.id} value={st.id}>{st.name} ({st.admissionNo})</SelectItem>
+                          <SelectItem key={st.id} value={st.id} className="text-xs font-bold py-1.5">
+                            <div className="flex flex-col">
+                              <span className="text-slate-900">{st.name}</span>
+                              <span className="text-[10px] text-teal-700 font-normal">
+                                Class: {st.className || st.currentClass || 'N/A'}{st.section ? ` - ${st.section}` : ''} • Adm: {st.admissionNo || st.id}
+                              </span>
+                            </div>
+                          </SelectItem>
                         ))}
                     </SelectContent>
                   </Select>
@@ -1060,7 +1070,7 @@ export function ReceptionHub() {
       </Dialog>
 
       {/* DIALOG: NEW GATE PASS */}
-      <Dialog open={isNewGatePassOpen} onOpenChange={setIsNewGatePassOpen}>
+      <Dialog open={isNewGatePassOpen} onOpenChange={(open) => { setIsNewGatePassOpen(open); if (!open) setGatePassSelectedStudentId(''); }}>
         <DialogContent className="max-w-md rounded-3xl">
           <DialogHeader>
             <DialogTitle className="font-black text-xl">Issue Gate Pass</DialogTitle>
@@ -1085,30 +1095,41 @@ export function ReceptionHub() {
                   <Badge variant="outline" className="text-[9px] bg-white text-teal-700 border-teal-200">Zero Manual Typing</Badge>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Select value={gatePassClassFilter} onValueChange={setGatePassClassFilter}>
-                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="All Classes" /></SelectTrigger>
+                  <Select value={gatePassClassFilter} onValueChange={(val) => { setGatePassClassFilter(val); setGatePassSelectedStudentId(''); }}>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white font-bold"><SelectValue placeholder="All Classes" /></SelectTrigger>
                     <SelectContent className="rounded-xl max-h-48">
                       <SelectItem value="ALL">All Classes</SelectItem>
                       {availableClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Select onValueChange={(studentId) => {
+                  <Select value={gatePassSelectedStudentId} onValueChange={(studentId) => {
+                    setGatePassSelectedStudentId(studentId);
                     const s = students.find(st => st.id === studentId);
                     if (s) {
                       setPassPersonName(s.name);
-                      setPassClassName(`${s.className || s.currentClass || ''} - ${s.section || 'A'}`.trim());
+                      setPassClassName(`${s.className || s.currentClass || ''}${s.section ? ` - ${s.section}` : ''}`.trim());
                     }
                   }}>
-                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white"><SelectValue placeholder="Select Student..." /></SelectTrigger>
+                    <SelectTrigger className="h-9 rounded-xl text-xs bg-white font-bold"><SelectValue placeholder="Select Student (Name & Class)..." /></SelectTrigger>
                     <SelectContent className="rounded-xl max-h-56">
                       {(students || [])
                         .filter(st => gatePassClassFilter === 'ALL' || (st.className || st.currentClass || '') === gatePassClassFilter)
-                        .slice(0, 100)
-                        .map(st => (
-                          <SelectItem key={st.id} value={st.id}>
-                            {st.name} ({st.admissionNo}) - {st.className || st.currentClass} {st.section}
-                          </SelectItem>
-                        ))}
+                        .slice(0, 150)
+                        .map(st => {
+                          const cls = st.className || st.currentClass || 'Class';
+                          const sec = st.section ? ` - ${st.section}` : '';
+                          const adm = st.admissionNo ? ` • Adm: ${st.admissionNo}` : '';
+                          return (
+                            <SelectItem key={st.id} value={st.id} className="text-xs font-bold py-1.5">
+                              <div className="flex flex-col">
+                                <span className="text-slate-900 font-black">{st.name}</span>
+                                <span className="text-[10px] text-teal-700 font-semibold">
+                                  Class: {cls}{sec}{adm}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          );
+                        })}
                     </SelectContent>
                   </Select>
                 </div>

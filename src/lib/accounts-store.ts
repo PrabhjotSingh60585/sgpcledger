@@ -622,3 +622,81 @@ export function saveStoredEvents(events: EventPlan[]): void {
     console.error('Error saving events', err);
   }
 }
+
+/**
+ * Automatically decrease / synchronize accounting data when an entry is deleted
+ * from any integrated slide (Expenses, Advances, Purchase Orders, Student Fee Receipts).
+ */
+export function removeLinkedAccountingEntries(sourceId: string): { removedCount: number } {
+  if (typeof window === 'undefined' || !sourceId) return { removedCount: 0 };
+  try {
+    const dayBook = getStoredDayBook();
+    const targetId = String(sourceId).trim().toLowerCase();
+
+    const matchedEntries = dayBook.filter(e => {
+      const eId = String(e.id || '').toLowerCase();
+      const sId = String(e.sourceId || '').toLowerCase();
+      const vNum = String(e.voucherNumber || '').toLowerCase();
+      const expId = String((e as any).expenseId || '').toLowerCase();
+      const advId = String((e as any).advanceId || '').toLowerCase();
+      const rcpId = String((e as any).receiptId || '').toLowerCase();
+      return eId === targetId || sId === targetId || vNum.includes(targetId) || expId === targetId || advId === targetId || rcpId === targetId;
+    });
+
+    if (matchedEntries.length === 0) return { removedCount: 0 };
+
+    // 1. Reverse account balance effects in Chart of Accounts
+    const accounts = getStoredAccounts();
+    matchedEntries.forEach(entry => {
+      const amt = Number(entry.amount || 0);
+      if (amt <= 0) return;
+
+      // Reverse Debit account
+      const debitAcc = accounts.find(a => a.name.toLowerCase() === (entry.debitAccount || '').toLowerCase());
+      if (debitAcc) {
+        if (debitAcc.balanceType === 'Dr') {
+          debitAcc.currentBalance = Math.max(0, (debitAcc.currentBalance || 0) - amt);
+        } else {
+          debitAcc.currentBalance = (debitAcc.currentBalance || 0) + amt;
+        }
+      }
+
+      // Reverse Credit account
+      const creditAcc = accounts.find(a => a.name.toLowerCase() === (entry.creditAccount || '').toLowerCase());
+      if (creditAcc) {
+        if (creditAcc.balanceType === 'Cr') {
+          creditAcc.currentBalance = Math.max(0, (creditAcc.currentBalance || 0) - amt);
+        } else {
+          creditAcc.currentBalance = (creditAcc.currentBalance || 0) + amt;
+        }
+      }
+    });
+
+    saveStoredAccounts(accounts);
+
+    // 2. Remove from DayBook
+    const remainingDayBook = dayBook.filter(e => !matchedEntries.includes(e));
+    saveStoredDayBook(remainingDayBook);
+
+    // 3. Remove from Journal Vouchers if present
+    const jvs = getStoredJournalVouchers();
+    const remainingJVs = jvs.filter(jv => {
+      const jvId = String(jv.id || '').toLowerCase();
+      const ref = String(jv.referenceNumber || '').toLowerCase();
+      return !jvId.includes(targetId) && !ref.includes(targetId);
+    });
+    if (remainingJVs.length !== jvs.length) {
+      saveStoredJournalVouchers(remainingJVs);
+    }
+
+    // 4. Notify all active listeners across accounting slides
+    window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+    window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
+
+    return { removedCount: matchedEntries.length };
+  } catch (err) {
+    console.error('Error removing linked accounting entries:', err);
+    return { removedCount: 0 };
+  }
+}
+

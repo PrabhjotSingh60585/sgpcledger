@@ -29,6 +29,7 @@ import { generateStudentAccessCode } from '@/lib/student-access-code';
 import { safeLocalStorageSet, pruneBloatedLocalStorageKeys } from '@/lib/storage-safety';
 import { postStudentFeeReceiptToAccounts } from '@/lib/academic-accounts-bridge';
 import { getAllMasterAccounts, syncBankAccountToMaster, getMasterBankAccounts, getMasterCashAccounts, getMasterIncomeLedgers, getMasterExpenseLedgers, getMasterAdvanceControlLedgers, getMasterSalaryPayableLedgers } from '@/lib/financial-master-service';
+import { removeLinkedAccountingEntries } from '@/lib/accounts-store';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -2074,7 +2075,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, employees, user, currentUserProfile]);
 
   const addAdvance = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { ...d, id, branchId: branchRootId, adjustedAmount: 0, status: 'Draft' }); } }, [user, db, branchRootId]);
-  const deleteAdvance = React.useCallback(async (id: string, userId: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'advances', id)); }, [db, branchRootId]);
+  const deleteAdvance = React.useCallback(async (id: string, userId: string) => { 
+    if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'advances', id)); 
+    try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
+  }, [db, branchRootId]);
   const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => {
     if (!db || !branchRootId) return;
     if (u.status === 'Approved') {
@@ -2121,7 +2125,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }),
     });
   }, [db, branchRootId, user, currentUserProfile, currentUserRole]);
-  const deleteExpense = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); }, [db, branchRootId]);
+  const deleteExpense = React.useCallback(async (id: string, uid: string) => { 
+    if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); 
+    try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
+  }, [db, branchRootId]);
   const clearAllUtilizedAmounts = React.useCallback(async () => { if (db && branchRootId && parties) { const batch = writeBatch(db); parties.forEach(p => batch.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: 0 })); await batch.commit(); } }, [db, branchRootId, parties]);
 
   const addBankDetail = React.useCallback(async (d: any): Promise<string> => {
@@ -2763,7 +2770,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [user, db, branchRootId, purchaseOrders]);
   const updatePurchaseOrder = React.useCallback(async (id: string, bid: string, u: any) => { if (db) await updateDoc(doc(db, 'purchase_orders', id), u); }, [db]);
-  const deletePurchaseOrder = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'purchase_orders', id)); }, [db]);
+  const deletePurchaseOrder = React.useCallback(async (id: string) => { 
+    if (db) await deleteDoc(doc(db, 'purchase_orders', id)); 
+    try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
+  }, [db]);
 
   const addPurchasePermission = React.useCallback(async (d: any) => {
     if (user && db && branchRootId) {
@@ -3020,7 +3030,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [db, branchRootId, sanitizeUpdate]);
   const updateStudentReceipt = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'student_receipts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
-  const deleteStudentReceipt = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'student_receipts', id)); }, [db]);
+  const deleteStudentReceipt = React.useCallback(async (id: string) => { 
+    if (db) await deleteDoc(doc(db, 'student_receipts', id)); 
+    try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
+  }, [db]);
   const saveDailyClosing = React.useCallback(async (closing: Partial<DailyClosingRecord>) => {
     if (!db || !branchRootId || !closing.closingDate) return;
     const id = closing.id || `CLOSING_${branchRootId}_${closing.closingDate}`;

@@ -19,10 +19,16 @@ import {
   Wallet,
   RotateCcw,
   Landmark,
-  QrCode
+  QrCode,
+  Lock,
+  Unlock,
+  Layers,
+  FileCheck2
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { Switch } from '@/components/ui/switch';
+import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 
 const inr = (val: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -41,6 +47,23 @@ export function DailyCounterSettlementTab() {
   );
   const [handoverTo, setHandoverTo] = React.useState<string>('Accounts Superintendent / Principal');
   const [cashierRemarks, setCashierRemarks] = React.useState<string>('');
+
+  // Consolidated 2-Vouchers Posting Mode & Counter Close State
+  const [consolidatedTwoVouchers, setConsolidatedTwoVouchers] = React.useState<boolean>(true);
+  const [isPostingVouchers, setIsPostingVouchers] = React.useState<boolean>(false);
+  const [counterClosedState, setCounterClosedState] = React.useState<boolean>(false);
+
+  const counterStorageKey = `sgpc_fee_counter_closed_${currentBranchId || 'central'}_${settlementDate}`;
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const closed = localStorage.getItem(counterStorageKey);
+      setCounterClosedState(!!closed);
+    } catch {
+      setCounterClosedState(false);
+    }
+  }, [counterStorageKey]);
 
   // Physical Cash Denominations
   const [denominations, setDenominations] = React.useState<{ [key: number]: number }>({
@@ -106,6 +129,119 @@ export function DailyCounterSettlementTab() {
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleCloseCounterAndPost = () => {
+    if (systemTotal <= 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Zero Collections',
+        description: 'No fee collections recorded for the selected settlement date.',
+      });
+      return;
+    }
+
+    setIsPostingVouchers(true);
+    try {
+      const currentDayBook = getStoredDayBook();
+      const currentAccounts = getStoredAccounts();
+      const newVouchers: any[] = [];
+      const timestamp = Date.now();
+
+      // 1. Voucher 1: Consolidated Cash Fee Receipt
+      if (systemCash > 0) {
+        newVouchers.push({
+          id: `fee-cash-${settlementDate}-${timestamp}`,
+          date: settlementDate,
+          time: '04:00 PM',
+          voucherNumber: `FEE-CASH-${settlementDate.replace(/-/g, '')}`,
+          voucherType: 'Receipt',
+          debitAccount: 'Cash in Hand (General Golak & Counter)',
+          creditAccount: 'Student Fee Collection',
+          particulars: `Consolidated Cash Fee Collection - Settlement ${settlementDate} (${dayReceipts.filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash').length} receipts) - Cashier: ${cashierName}`,
+          paymentMode: 'Cash',
+          amount: systemCash,
+          sourceType: 'fee_counter_settlement',
+          sourceId: `counter_${settlementDate}`,
+          branchId: currentBranchId || 'central',
+        });
+
+        // Debit cash account
+        const cashAcc = currentAccounts.find(a => /cash in hand|counter cash|rokar/i.test(a.name));
+        if (cashAcc) cashAcc.currentBalance = (cashAcc.currentBalance || 0) + systemCash;
+        // Credit student fee account
+        const feeAcc = currentAccounts.find(a => /student fee|fee collection/i.test(a.name));
+        if (feeAcc) feeAcc.currentBalance = (feeAcc.currentBalance || 0) + systemCash;
+      }
+
+      // 2. Voucher 2: Consolidated Online/Bank Fee Receipt
+      if (systemOnline > 0) {
+        newVouchers.push({
+          id: `fee-online-${settlementDate}-${timestamp}`,
+          date: settlementDate,
+          time: '04:00 PM',
+          voucherNumber: `FEE-ONLINE-${settlementDate.replace(/-/g, '')}`,
+          voucherType: 'Receipt',
+          debitAccount: 'Punjab & Sind Bank - Fee A/c',
+          creditAccount: 'Student Fee Collection',
+          particulars: `Consolidated Digital/Online Fee Collection - Settlement ${settlementDate} (${dayReceipts.filter(r => ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length} transactions) - Verified Gateway Inflow`,
+          paymentMode: 'Online',
+          amount: systemOnline,
+          sourceType: 'fee_counter_settlement',
+          sourceId: `counter_${settlementDate}`,
+          branchId: currentBranchId || 'central',
+        });
+
+        // Debit bank account
+        const bankAcc = currentAccounts.find(a => /bank/i.test(a.name));
+        if (bankAcc) bankAcc.currentBalance = (bankAcc.currentBalance || 0) + systemOnline;
+        // Credit student fee account
+        const feeAcc = currentAccounts.find(a => /student fee|fee collection/i.test(a.name));
+        if (feeAcc) feeAcc.currentBalance = (feeAcc.currentBalance || 0) + systemOnline;
+      }
+
+      // Save to DayBook & Accounts
+      saveStoredAccounts(currentAccounts);
+      saveStoredDayBook([...currentDayBook, ...newVouchers]);
+
+      // Save closed state
+      localStorage.setItem(counterStorageKey, JSON.stringify({
+        closedAt: new Date().toISOString(),
+        cashier: cashierName,
+        handoverTo,
+        remarks: cashierRemarks,
+        systemCash,
+        systemOnline,
+        total: systemTotal,
+        vouchersCount: newVouchers.length,
+      }));
+      setCounterClosedState(true);
+
+      window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+      window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
+
+      toast({
+        title: '✅ Fee Counter Closed & 2 Summary Vouchers Posted',
+        description: `Successfully posted ${newVouchers.length} consolidated vouchers (${inr(systemTotal)}) to Accounting Day Book and updated general ledger.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Posting Error',
+        description: err.message || 'Failed to post summary vouchers to accounting.',
+      });
+    } finally {
+      setIsPostingVouchers(false);
+    }
+  };
+
+  const handleReopenCounter = () => {
+    localStorage.removeItem(counterStorageKey);
+    setCounterClosedState(false);
+    toast({
+      title: 'Counter Reopened',
+      description: `Fee counter for ${settlementDate} has been reopened for modifications.`,
+    });
   };
 
   return (
@@ -320,6 +456,51 @@ export function DailyCounterSettlementTab() {
                   {variance === 0 ? '₹0.00 (Balanced)' : inr(variance)}
                 </span>
               </div>
+            </div>
+
+            {/* 2-Voucher Posting & Counter Close Controls */}
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-black text-amber-950 block">Consolidated 2-Voucher Mode</span>
+                  <span className="text-[10px] text-amber-800 font-medium">Post only 2 vouchers: 1 Cash + 1 Online/Bank</span>
+                </div>
+                <Switch
+                  checked={consolidatedTwoVouchers}
+                  onCheckedChange={setConsolidatedTwoVouchers}
+                />
+              </div>
+
+              {counterClosedState ? (
+                <div className="space-y-2">
+                  <div className="p-2.5 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-between text-xs text-emerald-900 font-bold">
+                    <span className="flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-emerald-700" />
+                      Fee Counter Closed ({settlementDate})
+                    </span>
+                    <Badge className="bg-emerald-700 text-white text-[9px]">Posted to Day Book</Badge>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleReopenCounter}
+                    className="w-full h-8 rounded-xl border-amber-300 text-amber-900 hover:bg-amber-100 font-bold text-xs"
+                  >
+                    <Unlock className="h-3.5 w-3.5 mr-1" /> Re-open Fee Counter
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={handleCloseCounterAndPost}
+                  disabled={isPostingVouchers || systemTotal <= 0}
+                  className="w-full h-10 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  {isPostingVouchers ? 'Posting to Accounting...' : `Close Counter & Post 2 Vouchers (${inr(systemTotal)})`}
+                </Button>
+              )}
             </div>
 
             <Button

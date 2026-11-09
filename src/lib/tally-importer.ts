@@ -100,10 +100,54 @@ export function inferVoucherModuleBadges(voucher: ParsedTallyVoucher): {
 }
 
 export function getFinancialYear(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
+  const d = typeof date === 'string' ? new Date(normalizeTallyDate(date)) : date;
   if (!d || isNaN(d.getTime())) return 'Unknown FY';
   const year = d.getFullYear();
   return d.getMonth() >= 3 ? `${year}-${String(year + 1).slice(-2)}` : `${year - 1}-${String(year).slice(-2)}`;
+}
+
+/**
+ * Universal date normalizer for Tally data (XML, Excel, CSV, TSV)
+ * Handles YYYYMMDD, YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY, DD-MMM-YYYY.
+ * Prevents collapsing all imported dates into today's date!
+ */
+export function normalizeTallyDate(raw: unknown): string {
+  if (!raw) return new Date().toISOString().slice(0, 10);
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    return raw.toISOString().slice(0, 10);
+  }
+  const s = String(raw).trim();
+  if (/^\d{8}$/.test(s)) {
+    return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    return s;
+  }
+  const dmyMatch = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmyMatch) {
+    const d = dmyMatch[1].padStart(2, '0');
+    const m = dmyMatch[2].padStart(2, '0');
+    const y = dmyMatch[3];
+    return `${y}-${m}-${d}`;
+  }
+  const months: Record<string, string> = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
+  };
+  const dMmmMatch = s.match(/^(\d{1,2})[-/ ]([A-Za-z]{3})[-/ ](\d{2,4})$/);
+  if (dMmmMatch) {
+    const d = dMmmMatch[1].padStart(2, '0');
+    const mon = dMmmMatch[2].toLowerCase();
+    let y = dMmmMatch[3];
+    if (y.length === 2) y = `20${y}`;
+    const m = months[mon] || '01';
+    return `${y}-${m}-${d}`;
+  }
+  const fallback = new Date(s);
+  if (!isNaN(fallback.getTime())) {
+    return fallback.toISOString().slice(0, 10);
+  }
+  return new Date().toISOString().slice(0, 10);
 }
 
 export interface TallyImportBatch {
@@ -548,15 +592,7 @@ export function parseTallyXml(xmlContent: string): {
       const vchType = vNode.getAttribute('VCHTYPE') || firstTag(vNode, 'VOUCHERTYPENAME')?.textContent || 'Journal';
       const vchNo = firstTag(vNode, 'VOUCHERNUMBER')?.textContent || `TVCH-${vIdx + 1}`;
       const rawDate = firstTag(vNode, 'DATE')?.textContent || firstTag(vNode, 'EFFECTIVEDATE')?.textContent || '';
-      
-      let formattedDate = new Date().toISOString().slice(0, 10);
-      if (rawDate.length === 8 && /^\d{8}$/.test(rawDate)) {
-        // YYYYMMDD
-        formattedDate = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
-      } else if (rawDate.includes('-') || rawDate.includes('/')) {
-        const d = new Date(rawDate);
-        if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
-      }
+      const formattedDate = normalizeTallyDate(rawDate);
 
       const narration = firstTag(vNode, 'NARRATION')?.textContent || `${vchType} Voucher #${vchNo}`;
       const guid = firstTag(vNode, 'GUID')?.textContent || undefined;
@@ -645,13 +681,7 @@ export function parseTallyXml(xmlContent: string): {
 
       dspRecordNodes.forEach((rNode, rIdx) => {
         const rawDate = firstTag(rNode, 'DSPVCHDATE')?.textContent || firstTag(rNode, 'DATE')?.textContent || '';
-        let formattedDate = new Date().toISOString().slice(0, 10);
-        if (rawDate.length === 8 && /^\d{8}$/.test(rawDate)) {
-          formattedDate = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
-        } else if (rawDate.includes('-') || rawDate.includes('/')) {
-          const d = new Date(rawDate);
-          if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
-        }
+        const formattedDate = normalizeTallyDate(rawDate);
 
         const vchType = firstTag(rNode, 'DSPVCHTYPE')?.textContent || firstTag(rNode, 'VOUCHERTYPENAME')?.textContent || 'Payment';
         const vchNo = firstTag(rNode, 'DSPVCHNO')?.textContent || firstTag(rNode, 'DSPEXPLVCHNO')?.textContent || `TVCH-${rIdx + 1}`;
@@ -843,14 +873,7 @@ export function parseTallyXmlViaRegex(rawXml: string, defaultCompany: string = '
     const vchType = getAttr(snippet, 'VCHTYPE') || getTag(snippet, 'VOUCHERTYPENAME') || 'Journal';
     const vchNo = getTag(snippet, 'VOUCHERNUMBER') || `TVCH-${vIdx + 1}`;
     const rawDate = getTag(snippet, 'DATE') || getTag(snippet, 'EFFECTIVEDATE') || '';
-
-    let formattedDate = new Date().toISOString().slice(0, 10);
-    if (rawDate.length === 8 && /^\d{8}$/.test(rawDate)) {
-      formattedDate = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
-    } else if (rawDate.includes('-') || rawDate.includes('/')) {
-      const d = new Date(rawDate);
-      if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
-    }
+    const formattedDate = normalizeTallyDate(rawDate);
 
     const narration = getTag(snippet, 'NARRATION') || `${vchType} Voucher #${vchNo}`;
     const guid = getTag(snippet, 'GUID') || undefined;
@@ -921,13 +944,7 @@ export function parseTallyXmlViaRegex(rawXml: string, defaultCompany: string = '
     const dspMatches = rawXml.match(/<(?:DSPRECORD|DSPVCHRECORD|RECORD)[^>]*>[\s\S]*?<\/(?:DSPRECORD|DSPVCHRECORD|RECORD)>/gi) || [];
     dspMatches.forEach((snippet, rIdx) => {
       const rawDate = getTag(snippet, 'DSPVCHDATE') || getTag(snippet, 'DATE') || '';
-      let formattedDate = new Date().toISOString().slice(0, 10);
-      if (rawDate.length === 8 && /^\d{8}$/.test(rawDate)) {
-        formattedDate = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
-      } else if (rawDate.includes('-') || rawDate.includes('/')) {
-        const d = new Date(rawDate);
-        if (!isNaN(d.getTime())) formattedDate = d.toISOString().slice(0, 10);
-      }
+      const formattedDate = normalizeTallyDate(rawDate);
 
       const vchType = getTag(snippet, 'DSPVCHTYPE') || getTag(snippet, 'VOUCHERTYPENAME') || 'Payment';
       const vchNo = getTag(snippet, 'DSPVCHNO') || getTag(snippet, 'DSPEXPLVCHNO') || `TVCH-${rIdx + 1}`;
@@ -1010,10 +1027,7 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
       const excelDate = XLSX.SSF.parse_date_code(value);
       if (excelDate) return `${excelDate.y}-${String(excelDate.m).padStart(2, '0')}-${String(excelDate.d).padStart(2, '0')}`;
     }
-    const raw = String(value ?? '').trim();
-    if (/^\d{8}$/.test(raw)) return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
-    const parsed = raw ? new Date(raw) : new Date(NaN);
-    return !Number.isNaN(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : '';
+    return normalizeTallyDate(value);
   };
   const addLedger = (name: string, side: 'Dr' | 'Cr' = 'Dr', parent = 'Unclassified — map before posting', openingBalance = 0) => {
     const clean = name.trim();
@@ -1602,12 +1616,29 @@ export async function commitTallyImportBatch({
   const updatedAccounts = replaceDefaultChartOfAccounts ? [] : currentAccounts.map(account => ({ ...account }));
   const createdAccountIds: string[] = [];
   const inferCategory = (parent: string, name: string): AccountHead['category'] => {
-    const text = (parent + ' ' + name).toLowerCase();
-    if (/capital|equity|reserve|retained earnings/.test(text)) return 'Equity';
-    if (/interest paid|borrowing cost|bank charges|finance charges/.test(text)) return 'Expense';
-    if (/income|revenue|sales|grant|donation|offering|fee collection|interest|interst|intt|dividend|gain|discount received/.test(text)) return 'Income';
-    if (/expense|purchase|cost|salary|wages|rent|repair|utility|charges|fee paid|loss|discount allowed/.test(text)) return 'Expense';
-    if (/liabilit|creditor|payable|loan|deposit|duties|overdraft|\bod\b/.test(text)) return 'Liability';
+    const p = (parent || '').trim().toLowerCase();
+    const n = (name || '').trim().toLowerCase();
+    const text = (p + ' ' + n).toLowerCase();
+
+    // 1. Explicit Tally parent groups
+    if (/direct income|indirect income|income \(direct\)|income \(indirect\)|revenue|sales account|fee collection|incomes/i.test(p)) return 'Income';
+    if (/direct expense|indirect expense|expense \(direct\)|expense \(indirect\)|purchase account|expenses/i.test(p)) return 'Expense';
+    if (/bank account|cash-in-hand|cash in hand|current asset|fixed asset|stock-in-hand|deposits \(asset\)|loans & advances \(asset\)/i.test(p)) {
+      if (/bank od|bank occ|overdraft/i.test(p)) return 'Liability';
+      return 'Asset';
+    }
+    if (/capital account|reserves & surplus/i.test(p)) return 'Equity';
+    if (/current liabilit|duties & taxes|provisions|sundry creditor/i.test(p)) return 'Liability';
+    if (/sundry debtor/i.test(p)) return 'Asset';
+
+    // 2. Name-based heuristics
+    if (/capital|equity|reserve|retained earnings/i.test(text)) return 'Equity';
+    if (/interest paid|borrowing cost|bank charges|finance charges/i.test(text)) return 'Expense';
+    if (/income|revenue|sales|grant|donation|offering|golak|fee|fees|fine|fines|tuition|admission|fund|collection|interest|interst|intt|dividend|gain|discount received|receipt/i.test(text) && !/fee paid|charges paid|rent paid|salary|expense/i.test(text)) {
+      return 'Income';
+    }
+    if (/expense|purchase|cost|salary|wages|rent|repair|utility|charges|fee paid|loss|discount allowed/i.test(text)) return 'Expense';
+    if (/liabilit|creditor|payable|loan|deposit|duties|overdraft|\bod\b/i.test(text)) return 'Liability';
     return 'Asset';
   };
 
@@ -1828,6 +1859,57 @@ export async function commitTallyImportBatch({
       // If user strictly selected only Cash Book (and not Day Book), skip non-cash
       if (!shouldPostDayBook && shouldPostCashBook && !isCashVoucher) {
         continue;
+      }
+
+      // PREVENT DOUBLING: Check if this expense, purchase, or advance was ALREADY recorded earlier in the app
+      const duplicateExistingEntry = currentDayBook.find(existing => {
+        // 1. Amount match (within ₹1)
+        const amtMatch = Math.abs((Number(existing.amount) || 0) - voucher.totalDebit) < 1;
+        if (!amtMatch) return false;
+
+        // 2. Date match (within 3 days to allow clearing/recording delays)
+        const d1 = new Date(existing.date).getTime();
+        const d2 = new Date(voucher.date).getTime();
+        if (isNaN(d1) || isNaN(d2)) return false;
+        const diffDays = Math.abs(d1 - d2) / (1000 * 60 * 60 * 24);
+        if (diffDays > 3) return false;
+
+        // 3. Name or reference match
+        const vchMatch = !!(voucher.voucherNumber && existing.voucherNumber &&
+          existing.voucherNumber.toLowerCase() === voucher.voucherNumber.toLowerCase());
+        const partyMatch = drLines.some(dr => (existing.debitAccount || '').toLowerCase().includes(dr.name.toLowerCase()) || (existing.particulars || '').toLowerCase().includes(dr.name.toLowerCase())) ||
+                           crLines.some(cr => (existing.creditAccount || '').toLowerCase().includes(cr.name.toLowerCase()));
+
+        return vchMatch || partyMatch;
+      });
+
+      if (duplicateExistingEntry) {
+        // Pre-existing recorded expense/advance/purchase found! Route to reconciliation instead of doubling.
+        try {
+          if (typeof window !== 'undefined') {
+            const rawRecs = localStorage.getItem('sgpc_tally_matched_reconciliations_v1');
+            const recList = rawRecs ? JSON.parse(rawRecs) : [];
+            recList.unshift({
+              id: 'tmatch-' + batchId + '-' + voucher.id,
+              batchId,
+              date: voucher.date,
+              voucherNumber: voucher.voucherNumber,
+              amount: voucher.totalDebit,
+              voucherType: vType,
+              tallyLedger: drLines[0]?.name || crLines[0]?.name || 'Ledger',
+              existingVoucherNumber: duplicateExistingEntry.voucherNumber,
+              existingDate: duplicateExistingEntry.date,
+              existingParticulars: duplicateExistingEntry.particulars,
+              status: 'MATCHED_ALREADY_RECORDED',
+              notes: `Matched with pre-existing ${duplicateExistingEntry.voucherType || 'recorded'} voucher on ${duplicateExistingEntry.date}. Double-entry insertion skipped to prevent doubling.`,
+              matchedAt: new Date().toISOString(),
+            });
+            localStorage.setItem('sgpc_tally_matched_reconciliations_v1', JSON.stringify(recList.slice(0, 200)));
+          }
+        } catch (e) {
+          console.warn('Reconciliation match logging notice:', e);
+        }
+        continue; // Skip inserting duplicate into DayBook!
       }
 
       if (drLines.length === 1 && crLines.length === 1) {

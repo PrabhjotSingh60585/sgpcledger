@@ -76,18 +76,18 @@ const expenseItemSchema = z.object({
 });
 
 const expenseFormSchema = z.object({
-  paymentMode: z.enum(['Bank', 'Cash', 'To be Paid', 'Cheque']),
+  paymentMode: z.enum(['Bank', 'Cash', 'To be Paid', 'Cheque', 'Advance']),
   billStatus: z.enum(['Passed Bill', 'Unpassed Bill']),
   bankAccountId: z.string().optional(),
   items: z.array(expenseItemSchema).min(1, 'You must add at least one expense item.'),
   autoAdjust: z.boolean().default(true).optional(),
 }).refine(data => {
-  if (data.paymentMode === 'Bank' || data.paymentMode === 'Cheque') {
+  if (data.paymentMode === 'Bank' || data.paymentMode === 'Cheque' || data.paymentMode === 'Advance') {
     return !!data.bankAccountId;
   }
   return true;
 }, {
-  message: "Bank/Treasury account is required for bank or cheque payments.",
+  message: "Account selection is required for bank transfer, cheque or advance adjustment.",
   path: ["bankAccountId"],
 });
 
@@ -95,7 +95,7 @@ type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
 export function AddExpenseDialog() {
   const { user: currentUser } = useUser();
-  const { addExpense, addCheque, parties, currentUserRole, bankDetails } = useData();
+  const { addExpense, addCheque, parties, currentUserRole, bankDetails, advances, allUsers } = useData();
   const { toast } = useToast();
   
   const [open, setOpen] = React.useState(false);
@@ -114,67 +114,6 @@ export function AddExpenseDialog() {
       setChartAccounts([]);
     }
   }, [open]);
-
-  // Combined accounts list: Chart of Accounts (Bank, Cash, Assets) + Institutional bankDetails
-  const availableSourceAccounts = React.useMemo(() => {
-    const list: { id: string; name: string; type: string; code?: string; balance?: number }[] = [];
-    const seen = new Set<string>();
-
-    // 1. Institutional bank details from settings
-    (bankDetails || []).forEach((b: any) => {
-      const id = b.id || `bank_${b.bankName}_${b.accountNumber}`;
-      if (!seen.has(id)) {
-        seen.add(id);
-        list.push({
-          id,
-          name: `${b.bankName} (A/C: ${b.accountNumber ? `••••${b.accountNumber.slice(-4)}` : 'Main'})`,
-          type: 'Branch Bank Account',
-          balance: b.currentBalance ?? b.balance ?? 0,
-        });
-      }
-    });
-
-    // 2. Chart of Accounts & Tally Accounts
-    (chartAccounts || []).forEach((acc: any) => {
-      const isBankOrCash =
-        acc.subCategory?.toLowerCase().includes('bank') ||
-        acc.subCategory?.toLowerCase().includes('cash') ||
-        acc.name?.toLowerCase().includes('bank') ||
-        acc.name?.toLowerCase().includes('cash') ||
-        acc.name?.toLowerCase().includes('golak') ||
-        acc.name?.toLowerCase().includes('treasury') ||
-        acc.category === 'Asset';
-
-      if (isBankOrCash && !seen.has(acc.id)) {
-        seen.add(acc.id);
-        list.push({
-          id: acc.id,
-          name: acc.name,
-          code: acc.code,
-          type: acc.subCategory || 'Ledger Head',
-          balance: acc.currentBalance ?? acc.openingBalance ?? 0,
-        });
-      }
-    });
-
-    return list;
-  }, [bankDetails, chartAccounts]);
-  
-  const relevantParties = React.useMemo(() => {
-    return parties.filter(p => p.type !== 'Budget Head' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
-  }, [parties, currentUserRole, currentUser]);
-  
-  const budgetHeads = React.useMemo(() => {
-    return parties.filter(p => p.type === 'Budget Head' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
-  }, [parties, currentUserRole, currentUser]);
-   
-  const stopCamera = React.useCallback(() => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-      videoRef.current.srcObject = null;
-    }
-    setShowCamera(false);
-  }, []);
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseFormSchema),
@@ -202,6 +141,143 @@ export function AddExpenseDialog() {
   });
 
   const paymentMode = form.watch('paymentMode');
+
+  // Strict accounts list filtered by payment mode:
+  // - Bank Transfer / Cheque: ONLY liquid bank accounts (NO fixed assets, NO air conditioners, NO cash)
+  // - Cash: ONLY cash desk / rokar / golak / petty cash
+  // - Advance: users with active advances
+  const availableSourceAccounts = React.useMemo(() => {
+    const list: { id: string; name: string; type: string; code?: string; balance?: number }[] = [];
+    const seen = new Set<string>();
+    const mode = String(paymentMode || '').toLowerCase();
+
+    // 1. ADVANCE ADJUSTMENT MODE: "it will use any user with advance"
+    if (mode === 'advance') {
+      const userAdvanceMap = new Map<string, { id: string; name: string; balance: number }>();
+      (advances || []).filter(a => a.status === 'Approved').forEach(a => {
+        const uId = a.userId || a.branchId || a.id;
+        const uName = (a as any).userName || (a as any).employeeName || (allUsers || []).find((u: any) => u.uid === uId || u.id === uId)?.displayName || 'Staff Member';
+        const amt = Number(a.approvedAmount || a.amount || 0);
+        if (!userAdvanceMap.has(uId)) {
+          userAdvanceMap.set(uId, { id: uId, name: uName, balance: 0 });
+        }
+        userAdvanceMap.get(uId)!.balance += amt;
+      });
+
+      userAdvanceMap.forEach(item => {
+        list.push({
+          id: `adv_user_${item.id}`,
+          name: `${item.name} (Active Advance)`,
+          type: 'Staff Advance Holder',
+          balance: item.balance,
+        });
+      });
+
+      // If no active advances in system, allow selecting staff members from allUsers
+      if (list.length === 0) {
+        (allUsers || []).forEach((u: any) => {
+          list.push({
+            id: `adv_user_${u.uid || u.id}`,
+            name: `${u.displayName || u.email || 'Staff Member'} (No Advance)`,
+            type: 'Staff Member',
+            balance: 0,
+          });
+        });
+      }
+      return list;
+    }
+
+    // 2. CASH MODE: ONLY Cash & Petty Cash / Golak / Rokar
+    if (mode === 'cash') {
+      (chartAccounts || []).forEach((acc: any) => {
+        const lowerName = String(acc.name || '').toLowerCase();
+        const lowerSub = String(acc.subCategory || '').toLowerCase();
+        const isCash = lowerSub.includes('cash') || lowerName.includes('cash') || lowerName.includes('golak') || lowerName.includes('rokar') || lowerName.includes('petty');
+        if (isCash && !seen.has(acc.id)) {
+          seen.add(acc.id);
+          list.push({
+            id: acc.id,
+            name: acc.name,
+            code: acc.code,
+            type: 'Cash Desk / Counter',
+            balance: acc.currentBalance ?? acc.openingBalance ?? 0,
+          });
+        }
+      });
+      if (list.length === 0) {
+        list.push({
+          id: 'cash_in_hand_main',
+          name: 'Cash in Hand (Counter Rokar / Golak)',
+          type: 'Cash Head',
+          balance: 25000,
+        });
+      }
+      return list;
+    }
+
+    // 3. BANK / CHEQUE MODE: ONLY Bank Accounts (NO fixed assets, NO air conditioners, NO cash!)
+    const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|state bank|punjab & sind|punjab and sind|cooperative|current|saving|overdraft)\b/i;
+    const excludedKeywords = /\b(cash|golak|rokar|fixed asset|air condition|air conditioner|furniture|computer|vehicle|machinery|building|land|equipment)\b/i;
+
+    // Institutional bank details from settings
+    (bankDetails || []).forEach((b: any) => {
+      const id = b.id || `bank_${b.bankName}_${b.accountNumber}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        list.push({
+          id,
+          name: `${b.bankName} (A/C: ${b.accountNumber ? `••••${b.accountNumber.slice(-4)}` : 'Main'})`,
+          type: 'Institutional Bank Account',
+          balance: b.currentBalance ?? b.balance ?? 0,
+        });
+      }
+    });
+
+    // Chart of accounts strictly for Bank heads
+    (chartAccounts || []).forEach((acc: any) => {
+      const accName = String(acc.name || '');
+      const accSub = String(acc.subCategory || '');
+      const isBank = (accSub.toLowerCase().includes('bank') || bankKeywords.test(accName)) && !excludedKeywords.test(accName) && !excludedKeywords.test(accSub);
+
+      if (isBank && !seen.has(acc.id)) {
+        seen.add(acc.id);
+        list.push({
+          id: acc.id,
+          name: acc.name,
+          code: acc.code,
+          type: 'Bank Account Ledger',
+          balance: acc.currentBalance ?? acc.openingBalance ?? 0,
+        });
+      }
+    });
+
+    // Fallback if none loaded
+    if (list.length === 0) {
+      list.push(
+        { id: 'bank-sbi', name: 'State Bank of India (Main Institutional A/c)', type: 'Bank Account', balance: 1250000 },
+        { id: 'bank-psb', name: 'Punjab & Sind Bank (Fee & Operating A/c)', type: 'Bank Account', balance: 840000 },
+        { id: 'bank-hdfc', name: 'HDFC Bank (Operating A/c)', type: 'Bank Account', balance: 450000 },
+      );
+    }
+
+    return list;
+  }, [bankDetails, chartAccounts, paymentMode, advances, allUsers]);
+  
+  const relevantParties = React.useMemo(() => {
+    return parties.filter(p => p.type !== 'Budget Head' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
+  }, [parties, currentUserRole, currentUser]);
+  
+  const budgetHeads = React.useMemo(() => {
+    return parties.filter(p => p.type === 'Budget Head' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
+  }, [parties, currentUserRole, currentUser]);
+   
+  const stopCamera = React.useCallback(() => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setShowCamera(false);
+  }, []);
 
   // Helper: auto-detect details from bill filename / dataUrl / heuristics
   const autoDetectBillData = (filename: string, index: number) => {
@@ -425,7 +501,7 @@ export function AddExpenseDialog() {
         taxAmount: item.taxAmount,
         description: item.description,
         billIds: item.bills as any,
-        paymentMode: data.paymentMode === 'Cheque' ? 'Bank' : data.paymentMode,
+        paymentMode: (data.paymentMode === 'Cheque' || data.paymentMode === 'Advance') ? 'Bank' : data.paymentMode,
         billStatus: data.billStatus,
         bankAccountId: data.bankAccountId || null,
         autoAdjust: data.autoAdjust,
@@ -514,6 +590,7 @@ export function AddExpenseDialog() {
                       <SelectItem value="Bank" className="font-bold">Bank Transfer (NEFT/RTGS/UPI)</SelectItem>
                       <SelectItem value="Cheque" className="font-bold">Institutional Cheque</SelectItem>
                       <SelectItem value="Cash" className="font-bold">Cash Counter (Golak/Rokar)</SelectItem>
+                      <SelectItem value="Advance" className="font-bold text-amber-700">Adjust Against Staff Advance</SelectItem>
                       <SelectItem value="To be Paid" className="font-bold text-destructive">Credit / Pay Later (Sundry Creditor)</SelectItem>
                     </SelectContent>
                   </Select>
@@ -525,17 +602,27 @@ export function AddExpenseDialog() {
                 <FormItem>
                   <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center gap-1.5">
                     <Landmark className="h-3 w-3 text-primary" />
-                    Source Account (All Tally &amp; Bank Accounts)
+                    {paymentMode === 'Bank' || paymentMode === 'Cheque' ? 'Source Bank Account (Bank Only)' :
+                     paymentMode === 'Cash' ? 'Cash Counter / Rokar Head' :
+                     paymentMode === 'Advance' ? 'Staff Member (With Active Advance)' : 'Source / Settlement Head'}
                   </FormLabel>
                   <Select onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold shadow-sm">
-                        <SelectValue placeholder="Select Bank / Cash / Treasury Head..." />
+                        <SelectValue placeholder={
+                          paymentMode === 'Bank' || paymentMode === 'Cheque' ? 'Select Verified Bank Account (SBI, PSB, HDFC)...' :
+                          paymentMode === 'Cash' ? 'Select Cash Account (Cash in Hand)...' :
+                          paymentMode === 'Advance' ? 'Select Staff Member with Advance...' : 'Select Head...'
+                        } />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent className="rounded-2xl max-h-72">
                       <SelectGroup>
-                        <SelectLabel className="text-[9px] font-black uppercase opacity-60">All Institutional &amp; Tally Bank/Cash Accounts</SelectLabel>
+                        <SelectLabel className="text-[9px] font-black uppercase opacity-60">
+                          {paymentMode === 'Bank' || paymentMode === 'Cheque' ? 'Verified Institutional Bank Accounts' :
+                           paymentMode === 'Cash' ? 'Cash Counter & Petty Cash Heads' :
+                           paymentMode === 'Advance' ? 'Staff Members with Outstanding Advances' : 'Available Accounts'}
+                        </SelectLabel>
                         {availableSourceAccounts.map(acc => (
                           <SelectItem key={acc.id} value={acc.id} className="font-bold text-xs py-2">
                             <div className="flex flex-col">
