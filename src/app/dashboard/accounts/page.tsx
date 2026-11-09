@@ -658,6 +658,7 @@ export default function AccountsHubPage() {
     { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
     { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
     { id: 'brs', label: 'BRS Reconciliation', icon: Scale, count: null },
+    { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
     { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
     { id: 'reports_audit', label: 'Audit Reports', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
     { id: 'audit', label: 'Branch Audit', icon: ShieldCheck, count: null },

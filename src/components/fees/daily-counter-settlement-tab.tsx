@@ -142,6 +142,12 @@ export function DailyCounterSettlementTab() {
         format: 'a4',
       });
 
+      const formatPdfCurrency = (val: number) => {
+        const num = Math.abs(val || 0);
+        const formatted = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(num);
+        return `${val < 0 ? '-' : ''}Rs. ${formatted}`;
+      };
+
       // Top Header
       doc.setFillColor(15, 23, 42); // slate-900
       doc.rect(0, 0, 210, 28, 'F');
@@ -154,46 +160,49 @@ export function DailyCounterSettlementTab() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.text('DAILY FEE COUNTER SETTLEMENT & CASH HANDOVER AUDIT CERTIFICATE', 14, 18);
-      doc.text(`Branch ID: ${currentBranchId || 'Central Branch'}  |  Settlement Date: ${settlementDate}`, 14, 23);
+      doc.text(`Branch: ${currentBranchId || 'Central Branch'}  |  Settlement Date: ${settlementDate}`, 14, 23);
 
-      // Meta Information Box
+      // Meta Information Box (Split text columns to prevent overlapping when cashier name is long)
       doc.setTextColor(30, 41, 59);
-      doc.setFontSize(9);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Cashier In-Charge:', 14, 35);
-      doc.setFont('helvetica', 'normal');
-      doc.text(cashierName, 48, 35);
+      doc.setFontSize(8.5);
 
       doc.setFont('helvetica', 'bold');
-      doc.text('Handover Authorized To:', 115, 35);
+      doc.text('Cashier In-Charge:', 14, 34);
       doc.setFont('helvetica', 'normal');
-      doc.text(handoverTo, 158, 35);
+      const cashierLines = doc.splitTextToSize(cashierName || 'Primary Cashier', 58);
+      doc.text(cashierLines, 45, 34);
 
       doc.setFont('helvetica', 'bold');
-      doc.text('Counter Status:', 14, 41);
+      doc.text('Counter Status:', 14, 43);
       doc.setFont('helvetica', 'normal');
-      doc.text(counterClosedState ? 'CLOSED & POSTED TO DAY BOOK' : 'OPEN / IN-PROGRESS', 48, 41);
+      doc.text(counterClosedState ? 'CLOSED & POSTED TO DAY BOOK' : 'OPEN / IN-PROGRESS', 45, 43);
 
       doc.setFont('helvetica', 'bold');
-      doc.text('Audit Timestamp:', 115, 41);
+      doc.text('Handover Authorized To:', 110, 34);
       doc.setFont('helvetica', 'normal');
-      doc.text(format(new Date(), 'dd MMM yyyy, hh:mm a'), 158, 41);
+      const handoverLines = doc.splitTextToSize(handoverTo || 'Accounts Superintendent / Principal', 55);
+      doc.text(handoverLines, 148, 34);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Audit Timestamp:', 110, 43);
+      doc.setFont('helvetica', 'normal');
+      doc.text(format(new Date(), 'dd MMM yyyy, hh:mm a'), 148, 43);
 
       // Denominations Table
       const denomRows = [
-        ['Rs. 500 Notes', String(denominations[500] || 0), inr(500 * (denominations[500] || 0))],
-        ['Rs. 200 Notes', String(denominations[200] || 0), inr(200 * (denominations[200] || 0))],
-        ['Rs. 100 Notes', String(denominations[100] || 0), inr(100 * (denominations[100] || 0))],
-        ['Rs. 50 Notes', String(denominations[50] || 0), inr(50 * (denominations[50] || 0))],
-        ['Rs. 20 Notes', String(denominations[20] || 0), inr(20 * (denominations[20] || 0))],
-        ['Rs. 10 Notes', String(denominations[10] || 0), inr(10 * (denominations[10] || 0))],
-        ['Rs. 5 Notes', String(denominations[5] || 0), inr(5 * (denominations[5] || 0))],
-        ['Coins / Loose Change', String(denominations[1] || 0), inr(1 * (denominations[1] || 0))],
-        ['PHYSICAL CASH TOTAL COUNTED', '', inr(physicalTotal)],
+        ['Rs. 500 Notes', String(denominations[500] || 0), formatPdfCurrency(500 * (denominations[500] || 0))],
+        ['Rs. 200 Notes', String(denominations[200] || 0), formatPdfCurrency(200 * (denominations[200] || 0))],
+        ['Rs. 100 Notes', String(denominations[100] || 0), formatPdfCurrency(100 * (denominations[100] || 0))],
+        ['Rs. 50 Notes', String(denominations[50] || 0), formatPdfCurrency(50 * (denominations[50] || 0))],
+        ['Rs. 20 Notes', String(denominations[20] || 0), formatPdfCurrency(20 * (denominations[20] || 0))],
+        ['Rs. 10 Notes', String(denominations[10] || 0), formatPdfCurrency(10 * (denominations[10] || 0))],
+        ['Rs. 5 Notes', String(denominations[5] || 0), formatPdfCurrency(5 * (denominations[5] || 0))],
+        ['Coins / Loose Change', String(denominations[1] || 0), formatPdfCurrency(1 * (denominations[1] || 0))],
+        ['PHYSICAL CASH TOTAL COUNTED', '', formatPdfCurrency(physicalTotal)],
       ];
 
       autoTable(doc, {
-        startY: 46,
+        startY: 48,
         head: [['Currency Denomination', 'Count / Pcs', 'Total Amount (INR)']],
         body: denomRows,
         theme: 'striped',
@@ -225,11 +234,11 @@ export function DailyCounterSettlementTab() {
       const finalY = (doc as any).lastAutoTable?.finalY || 135;
 
       const summaryRows = [
-        ['System Cash Collection Receipts', String(dayReceipts.filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash').length), inr(systemCash)],
-        ['System Online / Digital Gateway (UPI, Card, QR, Net Banking)', String(dayReceipts.filter(r => ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length), inr(systemOnline)],
-        ['System Bank Cheques / DD Collection', String(dayReceipts.filter(r => ['cheque', 'dd', 'bank'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length), inr(systemCheque)],
-        ['TOTAL SYSTEM COLLECTIONS', String(dayReceipts.length), inr(systemTotal)],
-        ['PHYSICAL CASH AUDIT VARIANCE', variance === 0 ? 'BALANCED' : 'VARIANCE', variance === 0 ? 'INR 0.00 (Balanced)' : inr(variance)],
+        ['System Cash Collection Receipts', String(dayReceipts.filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash').length), formatPdfCurrency(systemCash)],
+        ['System Online / Digital Gateway (UPI, Card, QR, Net Banking)', String(dayReceipts.filter(r => ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length), formatPdfCurrency(systemOnline)],
+        ['System Bank Cheques / DD Collection', String(dayReceipts.filter(r => ['cheque', 'dd', 'bank'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length), formatPdfCurrency(systemCheque)],
+        ['TOTAL SYSTEM COLLECTIONS', String(dayReceipts.length), formatPdfCurrency(systemTotal)],
+        ['PHYSICAL CASH AUDIT VARIANCE', variance === 0 ? 'BALANCED' : 'VARIANCE', variance === 0 ? 'Rs. 0 (Balanced)' : formatPdfCurrency(variance)],
       ];
 
       autoTable(doc, {
