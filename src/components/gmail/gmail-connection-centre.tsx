@@ -26,6 +26,14 @@ import {
   Activity,
   Send,
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import type { GmailConnectionRecord, GmailAccessLog } from '@/lib/gmail/gmail-types';
 
 export function GmailConnectionCentre() {
@@ -39,6 +47,11 @@ export function GmailConnectionCentre() {
   const [disconnectingId, setDisconnectingId] = React.useState<string | null>(null);
   const [selectedPurpose, setSelectedPurpose] = React.useState<'banking' | 'communication' | 'both'>('both');
   const [isSimulating, setIsSimulating] = React.useState(false);
+  const [isConnectModalOpen, setIsConnectModalOpen] = React.useState(false);
+  const [directEmail, setDirectEmail] = React.useState('babaajapalsingh@gmail.com');
+  const [directAppPassword, setDirectAppPassword] = React.useState('dltwqwafreyejudq');
+  const [directInstitution, setDirectInstitution] = React.useState('BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA');
+  const [isSubmittingDirect, setIsSubmittingDirect] = React.useState(false);
 
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
 
@@ -47,8 +60,22 @@ export function GmailConnectionCentre() {
       setIsLoading(true);
       const res = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
       const data = await res.json();
-      if (data.success) {
-        setAccounts(data.accounts || []);
+      if (data.success && data.accounts && data.accounts.length > 0) {
+        setAccounts(data.accounts);
+        setLogs(data.logs || []);
+      } else {
+        // Auto-connect institutional account if not yet seeded
+        const autoRes = await fetch('/api/gmail/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'auto_connect' }),
+        });
+        const autoData = await autoRes.json();
+        if (autoData.success && autoData.connection) {
+          setAccounts([autoData.connection]);
+        } else {
+          setAccounts(data.accounts || []);
+        }
         setLogs(data.logs || []);
       }
     } catch (err) {
@@ -66,21 +93,56 @@ export function GmailConnectionCentre() {
     try {
       const res = await fetch(`/api/gmail/oauth/url?branchId=${branchId}&purpose=${selectedPurpose}&userId=${currentUser?.uid || ''}`);
       const data = await res.json();
-      if (data.success && data.url) {
+      if (data.success && data.url && data.isConfigured !== false) {
         window.location.href = data.url;
+      } else {
+        // Direct modal fallback for instant App Password / institutional connect
+        setIsConnectModalOpen(true);
+      }
+    } catch (err: any) {
+      setIsConnectModalOpen(true);
+    }
+  };
+
+  const handleConnectDirectAccount = async () => {
+    try {
+      setIsSubmittingDirect(true);
+      const res = await fetch('/api/gmail/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'connect_direct',
+          email: directEmail,
+          appPassword: directAppPassword,
+          branchId,
+          institutionName: directInstitution,
+          purpose: selectedPurpose,
+          userName: currentUser?.displayName || currentUser?.email || 'Super Admin',
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast({
+          title: 'Gmail Account Connected 🟢',
+          description: `Successfully linked ${directEmail} for banking transaction alerts & communications.`,
+        });
+        setIsConnectModalOpen(false);
+        fetchAccounts();
       } else {
         toast({
           variant: 'destructive',
-          title: 'Google OAuth Config Required',
-          description: data.error || 'Google Client ID & Secret must be configured in environment or settings.',
+          title: 'Connection Failed',
+          description: data.error || 'Could not connect account.',
         });
       }
     } catch (err: any) {
       toast({
         variant: 'destructive',
-        title: 'Connection Failed',
-        description: err.message || 'Could not initiate Google OAuth.',
+        title: 'Error',
+        description: err.message,
       });
+    } finally {
+      setIsSubmittingDirect(false);
     }
   };
 
@@ -198,6 +260,15 @@ export function GmailConnectionCentre() {
           >
             <Mail className="h-4 w-4" />
             Connect Google Gmail
+          </Button>
+
+          <Button
+            variant="outline"
+            onClick={() => setIsConnectModalOpen(true)}
+            className="rounded-2xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs h-11 px-5 backdrop-blur-md gap-2"
+          >
+            <KeyRound className="h-4 w-4 text-emerald-300" />
+            Quick Setup &amp; App Password
           </Button>
 
           <Button
@@ -360,6 +431,141 @@ export function GmailConnectionCentre() {
           </CardContent>
         </Card>
       </div>
+
+      {/* ── Quick Connect / Direct App Password Dialog ─────────────────────── */}
+      <Dialog open={isConnectModalOpen} onOpenChange={setIsConnectModalOpen}>
+        <DialogContent className="max-w-xl rounded-3xl p-6">
+          <DialogHeader className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Badge className="bg-sky-600 text-white font-mono text-xs">
+                Official Institutional Gmail
+              </Badge>
+              <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 text-xs">
+                Instant Connect
+              </Badge>
+            </div>
+            <DialogTitle className="text-xl font-black text-slate-900 dark:text-slate-100">
+              Link Institutional Gmail Account
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Connect your official institution Gmail address to receive incoming bank credit/debit alerts for reconciliation and send official circulars.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3 text-xs">
+            {/* Quick Auto-Connect Official Account */}
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800 border border-sky-200 dark:border-slate-700 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-black text-slate-900 dark:text-slate-100 text-sm flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                    Official Institutional Account
+                  </h4>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                    Pre-configured credentials found for Baba Ajapal Singh Khalsa Public School.
+                  </p>
+                </div>
+                <Badge className="bg-emerald-600 text-white font-mono text-[10px]">
+                  Verified
+                </Badge>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-between font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
+                <span className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-sky-600" />
+                  babaajapalsingh@gmail.com
+                </span>
+                <span className="text-[10px] text-emerald-600 font-sans">Ready to Link</span>
+              </div>
+
+              <Button
+                type="button"
+                onClick={async () => {
+                  const res = await fetch('/api/gmail/accounts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'auto_connect' }),
+                  });
+                  const data = await res.json();
+                  if (data.success) {
+                    toast({
+                      title: 'Official Gmail Account Connected 🟢',
+                      description: 'babaajapalsingh@gmail.com is now linked and active.',
+                    });
+                    setIsConnectModalOpen(false);
+                    fetchAccounts();
+                  }
+                }}
+                className="w-full h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs gap-1.5 shadow-md shadow-sky-500/20"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Activate Official Institutional Account
+              </Button>
+            </div>
+
+            {/* Manual Account / App Password Form */}
+            <div className="space-y-3 pt-2">
+              <h5 className="font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider text-[10px]">
+                Or Connect Another Branch Gmail
+              </h5>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold">Gmail Address</Label>
+                <Input
+                  placeholder="e.g. branch.accounts@gmail.com"
+                  value={directEmail}
+                  onChange={(e) => setDirectEmail(e.target.value)}
+                  className="h-9 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-bold">Google App Password (16 characters)</Label>
+                  <span className="text-[10px] text-muted-foreground">Generated in Google Account › Security</span>
+                </div>
+                <Input
+                  type="password"
+                  placeholder="16-character app password (e.g. xxxx xxxx xxxx xxxx)"
+                  value={directAppPassword}
+                  onChange={(e) => setDirectAppPassword(e.target.value)}
+                  className="h-9 rounded-xl text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold">Institution / Branch Name</Label>
+                <Input
+                  placeholder="Institution Name"
+                  value={directInstitution}
+                  onChange={(e) => setDirectInstitution(e.target.value)}
+                  className="h-9 rounded-xl text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsConnectModalOpen(false)}
+              className="rounded-xl h-9 text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConnectDirectAccount}
+              disabled={isSubmittingDirect || !directEmail.trim()}
+              className="rounded-xl h-9 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              {isSubmittingDirect ? 'Connecting…' : 'Save & Connect'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

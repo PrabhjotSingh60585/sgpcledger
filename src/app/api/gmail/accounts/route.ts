@@ -4,6 +4,8 @@ import {
   testGmailConnection,
   disconnectGmailConnection,
   getGmailAccessAuditLogs,
+  connectDirectGmailAccount,
+  ensureDefaultInstitutionalAccount,
 } from '@/lib/gmail/gmail-oauth-service';
 
 export async function GET(request: NextRequest) {
@@ -34,6 +36,27 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { connectionId, action } = body;
+
+    if (action === 'auto_connect') {
+      const record = ensureDefaultInstitutionalAccount();
+      return NextResponse.json({ success: true, connection: record });
+    }
+
+    if (action === 'connect_direct') {
+      const { email, appPassword, branchId, institutionName, purpose, userName } = body;
+      if (!email) {
+        return NextResponse.json({ success: false, error: 'Email address is required.' }, { status: 400 });
+      }
+      const record = connectDirectGmailAccount({
+        email,
+        appPassword,
+        branchId,
+        institutionName,
+        purpose,
+        userName,
+      });
+      return NextResponse.json({ success: true, connection: record });
+    }
 
     if (!connectionId) {
       return NextResponse.json({ success: false, error: 'connectionId is required.' }, { status: 400 });
