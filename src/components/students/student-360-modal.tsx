@@ -64,24 +64,6 @@ export function Student360Modal({
   const { toast } = useToast();
   const [activeTab, setActiveTab] = React.useState('profile');
 
-  if (!student) return null;
-
-  // Compute Fee Ledger Balances
-  const studentFeeGroup = classFees.find(
-    (cf) => cf.className?.toLowerCase() === student.className?.toLowerCase() || cf.className?.toLowerCase() === student.currentClass?.toLowerCase()
-  );
-  const totalAnnualFee = studentFeeGroup 
-    ? (Array.isArray(studentFeeGroup.fees) && studentFeeGroup.fees.length > 0
-        ? studentFeeGroup.fees.reduce((s, f) => s + (Number(f.amount) || 0), 0)
-        : (Number(studentFeeGroup.tuitionFee || 0) + Number(studentFeeGroup.annualCharges || 0) + Number(studentFeeGroup.admissionFee || 0)))
-    : 0;
-  
-  const studentReceiptRecords = (studentReceipts || []).filter(
-    (r) => (r.studentId === student.id || r.admissionNo === student.admissionNo) && r.status !== 'Cancelled'
-  );
-  const totalPaid = studentReceiptRecords.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  const pendingDues = Math.max(0, totalAnnualFee - totalPaid);
-
   // Real Academic & Attendance Cross-Slide Integration
   const [attendanceRecords, setAttendanceRecords] = React.useState<any[]>([]);
   const [examRecords, setExamRecords] = React.useState<StudentExamPerformanceRecord[]>([]);
@@ -163,6 +145,24 @@ export function Student360Modal({
   const attendanceMetrics = React.useMemo(() => {
     return calculateStudentAttendanceMetrics(student?.id || '', attendanceRecords);
   }, [student?.id, attendanceRecords]);
+
+  if (!student) return null;
+
+  // Compute Fee Ledger Balances
+  const studentFeeGroup = classFees.find(
+    (cf) => cf.className?.toLowerCase() === student.className?.toLowerCase() || cf.className?.toLowerCase() === student.currentClass?.toLowerCase()
+  );
+  const totalAnnualFee = studentFeeGroup 
+    ? (Array.isArray(studentFeeGroup.fees) && studentFeeGroup.fees.length > 0
+        ? studentFeeGroup.fees.reduce((s, f) => s + (Number(f.amount) || 0), 0)
+        : (Number(studentFeeGroup.tuitionFee || 0) + Number(studentFeeGroup.annualCharges || 0) + Number(studentFeeGroup.admissionFee || 0)))
+    : 0;
+  
+  const studentReceiptRecords = (studentReceipts || []).filter(
+    (r) => (r.studentId === student.id || r.admissionNo === student.admissionNo) && r.status !== 'Cancelled'
+  );
+  const totalPaid = studentReceiptRecords.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  const pendingDues = Math.max(0, totalAnnualFee - totalPaid);
 
   const attendanceRate = attendanceMetrics.attendancePercentage;
   const isEarlyIntervention = !attendanceMetrics.isAdmitCardEligible;
