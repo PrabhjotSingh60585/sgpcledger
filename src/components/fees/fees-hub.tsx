@@ -77,6 +77,7 @@ import { AIReportGenerator } from './ai-report-generator';
 import FineConfigurationTab from './fine-configuration-tab';
 import { DefaultersDemandNoticesTab } from './defaulters-demand-notices-tab';
 import { DailyCounterSettlementTab } from './daily-counter-settlement-tab';
+import { useFinancialYear } from '@/context/financial-year-context';
 
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -163,6 +164,7 @@ export function FeesHub() {
     const [feeStudentSearch, setFeeStudentSearch] = React.useState('');
 
     const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
+    const { selectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
 
     // admin & superadmin = audit/read-only view
     // branch & user (staff) = operational controls
@@ -207,7 +209,7 @@ export function FeesHub() {
     [students, selectedStudentId]);
 
     const stats = React.useMemo(() => {
-        const receipts = studentReceipts || [];
+        const receipts = React.useMemo(() => (studentReceipts || []).filter(r => isDateInSelectedFinancialYear(r.transactionDate)), [studentReceipts, isDateInSelectedFinancialYear]);
         const totalCollected = receipts.reduce((sum, r) => sum + r.amount, 0);
         const todayStr = new Date().toDateString();
         const todayCollected = receipts

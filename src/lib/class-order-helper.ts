@@ -96,3 +96,4 @@ export function sortItemsByClassSequence<T>(
     return clsA.localeCompare(clsB, undefined, { numeric: true });
   });
 }
+

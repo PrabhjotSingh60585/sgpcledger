@@ -48,6 +48,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Switch } from '@/components/ui/switch';
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -352,6 +353,8 @@ export function StaffManagementHub() {
   ]);
 
   const [isAddDutyOpen, setIsAddDutyOpen] = React.useState(false);
+  const [allowTeachingForDuty, setAllowTeachingForDuty] = React.useState(false);
+  const [dutyCategoryFilter, setDutyCategoryFilter] = React.useState<'ALL' | 'NON_TEACHING' | 'TEACHING'>('ALL');
   const [newDutyForm, setNewDutyForm] = React.useState({
     employeeId: '',
     dutyTitle: '',
@@ -361,6 +364,11 @@ export function StaffManagementHub() {
     dueDate: '',
     assignedOfficerName: 'Principal',
   });
+
+  const dutyEligibleStaff = React.useMemo(() => {
+    if (allowTeachingForDuty) return branchEmployees;
+    return nonTeachingStaff;
+  }, [allowTeachingForDuty, branchEmployees, nonTeachingStaff]);
 
   const handleCreateDuty = () => {
     if (!newDutyForm.dutyTitle.trim() || !newDutyForm.employeeId) {
@@ -431,6 +439,8 @@ export function StaffManagementHub() {
   ]);
 
   const [isAddTaskOpen, setIsAddTaskOpen] = React.useState(false);
+  const [allowTeachingForTask, setAllowTeachingForTask] = React.useState(false);
+  const [taskCategoryFilter, setTaskCategoryFilter] = React.useState<'ALL' | 'NON_TEACHING' | 'TEACHING'>('ALL');
   const [newTaskForm, setNewTaskForm] = React.useState({
     title: '',
     description: '',
@@ -439,6 +449,11 @@ export function StaffManagementHub() {
     priority: 'medium' as HrTask['priority'],
     dueDate: '',
   });
+
+  const taskEligibleStaff = React.useMemo(() => {
+    if (allowTeachingForTask) return branchEmployees;
+    return nonTeachingStaff;
+  }, [allowTeachingForTask, branchEmployees, nonTeachingStaff]);
 
   const handleCreateTask = () => {
     if (!newTaskForm.title.trim() || !newTaskForm.employeeId) {
@@ -1369,6 +1384,42 @@ export function StaffManagementHub() {
                 <CardDescription className="text-xs text-slate-500">
                   Track institutional responsibilities assigned to non-teaching personnel (separate from academic periods)
                 </CardDescription>
+                {/* Category Quick Filter */}
+                <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setDutyCategoryFilter('ALL')}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+                      dutyCategoryFilter === 'ALL'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    All Duties ({duties.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDutyCategoryFilter('NON_TEACHING')}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+                      dutyCategoryFilter === 'NON_TEACHING'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Non-Teaching Staff
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDutyCategoryFilter('TEACHING')}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+                      dutyCategoryFilter === 'TEACHING'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Teaching Faculty Assigned
+                  </button>
+                </div>
               </div>
               <Dialog open={isAddDutyOpen} onOpenChange={setIsAddDutyOpen}>
                 <DialogTrigger asChild>
@@ -1382,15 +1433,30 @@ export function StaffManagementHub() {
                     <DialogDescription className="text-xs">Allocate non-teaching responsibility to staff.</DialogDescription>
                   </DialogHeader>
                   <div className="space-y-3 py-2 text-xs">
+                    {/* Toggle: Option to allocate non-teaching duty to teaching faculty */}
+                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                      <div>
+                        <Label className="text-xs font-bold text-slate-900 block cursor-pointer">
+                          Allow Allocating to Teaching Faculty
+                        </Label>
+                        <span className="text-[10px] text-muted-foreground block mt-0.5">
+                          {allowTeachingForDuty ? 'Active: Showing All Staff (Teaching & Non-Teaching)' : 'Default: Non-Teaching Staff Only'}
+                        </span>
+                      </div>
+                      <Switch checked={allowTeachingForDuty} onCheckedChange={setAllowTeachingForDuty} />
+                    </div>
+
                     <div className="space-y-1">
-                      <Label>Employee</Label>
+                      <Label>Employee ({dutyEligibleStaff.length} available)</Label>
                       <Select value={newDutyForm.employeeId} onValueChange={v => setNewDutyForm(p => ({ ...p, employeeId: v }))}>
                         <SelectTrigger className="h-9 rounded-xl font-bold">
                           <SelectValue placeholder="Select staff member" />
                         </SelectTrigger>
-                        <SelectContent>
-                          {branchEmployees.map(e => (
-                            <SelectItem key={e.id} value={e.id}>{e.name} ({e.designation || 'Staff'})</SelectItem>
+                        <SelectContent className="max-h-56">
+                          {dutyEligibleStaff.map(e => (
+                            <SelectItem key={e.id} value={e.id}>
+                              {e.name} ({e.designation || 'Staff'}) {isTeachingStaff(e) ? '• Teaching Faculty' : '• Non-Teaching'}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -1457,39 +1523,64 @@ export function StaffManagementHub() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {duties.map(d => (
-                    <TableRow key={d.id} className="hover:bg-slate-50/60">
-                      <TableCell className="pl-6 py-3.5">
-                        <p className="font-black text-xs text-slate-900">{d.dutyTitle}</p>
-                        <p className="text-[11px] text-slate-500 font-medium">Assigned: {d.employeeName} · Assigned by {d.assignedOfficerName}</p>
-                      </TableCell>
-                      <TableCell className="text-xs font-bold text-slate-700">{d.department}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-[10px] uppercase font-bold">
-                          {d.frequency}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-600 font-mono">{d.dueDate || 'Ongoing'}</TableCell>
-                      <TableCell>
-                        <Badge className={`text-[10px] font-bold ${d.status === 'completed' ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'}`}>
-                          {d.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right pr-6">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setDuties(prev => prev.map(item => item.id === d.id ? { ...item, status: item.status === 'completed' ? 'pending' : 'completed' } : item));
-                            toast({ title: 'Duty Status Updated' });
-                          }}
-                          className="h-8 text-xs font-bold"
-                        >
-                          {d.status === 'completed' ? 'Reopen' : 'Mark Completed'}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {duties
+                    .filter(d => {
+                      if (dutyCategoryFilter === 'ALL') return true;
+                      const emp = branchEmployees.find(e => e.id === d.employeeId || e.name === d.employeeName);
+                      const isTeaching = emp ? isTeachingStaff(emp) : false;
+                      return dutyCategoryFilter === 'TEACHING' ? isTeaching : !isTeaching;
+                    })
+                    .map(d => {
+                      const assignedEmp = branchEmployees.find(e => e.id === d.employeeId || e.name === d.employeeName);
+                      const isTeaching = assignedEmp ? isTeachingStaff(assignedEmp) : false;
+
+                      return (
+                        <TableRow key={d.id} className="hover:bg-slate-50/60">
+                          <TableCell className="pl-6 py-3.5">
+                            <p className="font-black text-xs text-slate-900">{d.dutyTitle}</p>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span className="text-[11px] text-slate-500 font-medium">
+                                Assigned: {d.employeeName} · Assigned by {d.assignedOfficerName}
+                              </span>
+                              {isTeaching ? (
+                                <Badge variant="outline" className="border-amber-300 text-amber-800 bg-amber-50 text-[9px] font-bold">
+                                  Teaching Faculty
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-[9px] font-bold text-slate-600">
+                                  Non-Teaching Staff
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-bold text-slate-700">{d.department}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[10px] uppercase font-bold">
+                              {d.frequency}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-600 font-mono">{d.dueDate || 'Ongoing'}</TableCell>
+                          <TableCell>
+                            <Badge className={`text-[10px] font-bold ${d.status === 'completed' ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'}`}>
+                              {d.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right pr-6">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setDuties(prev => prev.map(item => item.id === d.id ? { ...item, status: item.status === 'completed' ? 'pending' : 'completed' } : item));
+                                toast({ title: 'Duty Status Updated' });
+                              }}
+                              className="h-8 text-xs font-bold"
+                            >
+                              {d.status === 'completed' ? 'Reopen' : 'Mark Completed'}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                 </TableBody>
               </Table>
             </CardContent>
@@ -1507,6 +1598,42 @@ export function StaffManagementHub() {
                 <CardDescription className="text-xs text-slate-500">
                   Allocate and monitor institutional projects, audits and departmental tasks
                 </CardDescription>
+                {/* Category Quick Filter */}
+                <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setTaskCategoryFilter('ALL')}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+                      taskCategoryFilter === 'ALL'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    All Tasks ({tasks.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaskCategoryFilter('NON_TEACHING')}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+                      taskCategoryFilter === 'NON_TEACHING'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Non-Teaching Staff
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaskCategoryFilter('TEACHING')}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+                      taskCategoryFilter === 'TEACHING'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Teaching Faculty Assigned
+                  </button>
+                </div>
               </div>
               <Dialog open={isAddTaskOpen} onOpenChange={setIsAddTaskOpen}>
                 <DialogTrigger asChild>
@@ -1520,6 +1647,19 @@ export function StaffManagementHub() {
                     <DialogDescription className="text-xs">Assign administrative responsibility with progress tracking.</DialogDescription>
                   </DialogHeader>
                   <div className="space-y-3 py-2 text-xs">
+                    {/* Toggle: Option to allocate task to teaching faculty */}
+                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                      <div>
+                        <Label className="text-xs font-bold text-slate-900 block cursor-pointer">
+                          Allow Allocating to Teaching Faculty
+                        </Label>
+                        <span className="text-[10px] text-muted-foreground block mt-0.5">
+                          {allowTeachingForTask ? 'Active: Showing All Staff (Teaching & Non-Teaching)' : 'Default: Non-Teaching Staff Only'}
+                        </span>
+                      </div>
+                      <Switch checked={allowTeachingForTask} onCheckedChange={setAllowTeachingForTask} />
+                    </div>
+
                     <div className="space-y-1">
                       <Label>Task Title</Label>
                       <Input
@@ -1530,12 +1670,14 @@ export function StaffManagementHub() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label>Assignee</Label>
+                      <Label>Assignee ({taskEligibleStaff.length} available)</Label>
                       <Select value={newTaskForm.employeeId} onValueChange={v => setNewTaskForm(p => ({ ...p, employeeId: v }))}>
                         <SelectTrigger className="h-9 rounded-xl font-bold"><SelectValue placeholder="Select staff member" /></SelectTrigger>
-                        <SelectContent>
-                          {branchEmployees.map(e => (
-                            <SelectItem key={e.id} value={e.id}>{e.name} ({e.designation || 'Staff'})</SelectItem>
+                        <SelectContent className="max-h-56">
+                          {taskEligibleStaff.map(e => (
+                            <SelectItem key={e.id} value={e.id}>
+                              {e.name} ({e.designation || 'Staff'}) {isTeachingStaff(e) ? '• Teaching Faculty' : '• Non-Teaching'}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -1593,34 +1735,63 @@ export function StaffManagementHub() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {tasks.map(t => (
-                    <TableRow key={t.id} className="hover:bg-slate-50/60">
-                      <TableCell className="pl-6 py-3.5">
-                        <p className="font-black text-xs text-slate-900">{t.title}</p>
-                        <p className="text-[11px] text-slate-500 line-clamp-1">{t.description}</p>
-                      </TableCell>
-                      <TableCell className="text-xs font-bold text-slate-700">{t.assignedEmployeeNames.join(', ')}</TableCell>
-                      <TableCell>
-                        <Badge className={`text-[10px] font-black uppercase ${t.priority === 'urgent' || t.priority === 'high' ? 'bg-rose-500 text-white' : 'bg-slate-200 text-slate-800'}`}>
-                          {t.priority}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="w-28 space-y-1">
-                          <div className="flex justify-between text-[10px] font-bold">
-                            <span>{t.progressPercent}%</span>
-                          </div>
-                          <Progress value={t.progressPercent} className="h-1.5" />
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs font-mono text-slate-600">{t.dueDate}</TableCell>
-                      <TableCell className="text-right pr-6">
-                        <Badge className={`text-[10px] font-bold ${t.status === 'completed' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'}`}>
-                          {t.status}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {tasks
+                    .filter(t => {
+                      if (taskCategoryFilter === 'ALL') return true;
+                      const hasTeaching = t.assignedEmployeeIds.some(id => {
+                        const emp = branchEmployees.find(e => e.id === id);
+                        return emp ? isTeachingStaff(emp) : false;
+                      });
+                      return taskCategoryFilter === 'TEACHING' ? hasTeaching : !hasTeaching;
+                    })
+                    .map(t => {
+                      const hasTeaching = t.assignedEmployeeIds.some(id => {
+                        const emp = branchEmployees.find(e => e.id === id);
+                        return emp ? isTeachingStaff(emp) : false;
+                      });
+
+                      return (
+                        <TableRow key={t.id} className="hover:bg-slate-50/60">
+                          <TableCell className="pl-6 py-3.5">
+                            <p className="font-black text-xs text-slate-900">{t.title}</p>
+                            <p className="text-[11px] text-slate-500 line-clamp-1">{t.description}</p>
+                          </TableCell>
+                          <TableCell className="text-xs font-bold text-slate-700">
+                            <div>{t.assignedEmployeeNames.join(', ')}</div>
+                            <div className="mt-1">
+                              {hasTeaching ? (
+                                <Badge variant="outline" className="border-amber-300 text-amber-800 bg-amber-50 text-[9px] font-bold">
+                                  Teaching Faculty Assigned
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-[9px] font-bold text-slate-600">
+                                  Non-Teaching Staff
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={`text-[10px] font-black uppercase ${t.priority === 'urgent' || t.priority === 'high' ? 'bg-rose-500 text-white' : 'bg-slate-200 text-slate-800'}`}>
+                              {t.priority}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-28 space-y-1">
+                              <div className="flex justify-between text-[10px] font-bold">
+                                <span>{t.progressPercent}%</span>
+                              </div>
+                              <Progress value={t.progressPercent} className="h-1.5" />
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-mono text-slate-600">{t.dueDate}</TableCell>
+                          <TableCell className="text-right pr-6">
+                            <Badge className={`text-[10px] font-bold ${t.status === 'completed' ? 'bg-emerald-500 text-white' : 'bg-blue-500 text-white'}`}>
+                              {t.status}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                 </TableBody>
               </Table>
             </CardContent>

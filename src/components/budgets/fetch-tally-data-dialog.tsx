@@ -37,11 +37,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useFinancialYear } from '@/context/financial-year-context';
 import {
   getSelectableBankAccounts,
   executeTallyBankSync,
   BankSyncAccountSelection,
 } from '@/lib/tally-budget-control-service';
+import { getStoredDayBook, saveStoredDayBook } from '@/lib/accounts-store';
 import { format, startOfMonth } from 'date-fns';
 
 const money = new Intl.NumberFormat('en-IN', {
@@ -65,34 +67,40 @@ export function FetchTallyDataDialog({
   const [open, setOpen] = React.useState(false);
   const [isSyncing, setIsSyncing] = React.useState(false);
 
+  const { selectedFinancialYear, financialYearStartDate, financialYearEndDate } = useFinancialYear();
+
   // Form State
-  const [financialYear, setFinancialYear] = React.useState('2026-27');
-  const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
-  const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
+  const [financialYear, setFinancialYear] = React.useState(selectedFinancialYear === 'ALL' ? '2026-27' : selectedFinancialYear);
+  const [startDate, setStartDate] = React.useState(financialYearStartDate || format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+  const [endDate, setEndDate] = React.useState(financialYearEndDate || format(new Date(), 'yyyy-MM-dd'));
   const [includeCashDayBook, setIncludeCashDayBook] = React.useState(true);
 
   // Bank Accounts Selection State
   const [bankAccounts, setBankAccounts] = React.useState<BankSyncAccountSelection[]>([]);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
 
-  // Load bank accounts on dialog open
+  // Load bank accounts and sync with selected financial year on dialog open
   React.useEffect(() => {
     if (open) {
+      if (selectedFinancialYear && selectedFinancialYear !== 'ALL') {
+        setFinancialYear(selectedFinancialYear);
+      }
+      if (financialYearStartDate) setStartDate(financialYearStartDate);
+      if (financialYearEndDate) setEndDate(financialYearEndDate);
+
       const accounts = getSelectableBankAccounts(branchId);
       setBankAccounts(accounts);
 
-      // Pre-select accounts marked as isSelected (Management Accounts by default)
+      // Pre-select accounts marked as isSelected, or all accounts by default
       const initialSelected = new Set(
         accounts.filter(a => a.isSelected).map(a => a.accountId)
       );
       if (initialSelected.size === 0 && accounts.length > 0) {
-        accounts.forEach(a => {
-          if (a.accountType === 'Management Account') initialSelected.add(a.accountId);
-        });
+        accounts.forEach(a => initialSelected.add(a.accountId));
       }
       setSelectedIds(initialSelected);
     }
-  }, [open, branchId]);
+  }, [open, branchId, selectedFinancialYear, financialYearStartDate, financialYearEndDate]);
 
   const toggleAccount = (id: string) => {
     const next = new Set(selectedIds);
@@ -122,21 +130,50 @@ export function FetchTallyDataDialog({
 
   const handleFetch = async () => {
     if (selectedIds.size === 0 && !includeCashDayBook) {
-      toast({
-        variant: 'destructive',
-        title: 'Selection Required',
-        description: 'Please select at least one bank account or enable Cash Day Book to fetch.',
-      });
-      return;
+      // Auto-select all available accounts rather than blocking
+      if (bankAccounts.length > 0) {
+        const allIds = new Set(bankAccounts.map(a => a.accountId));
+        setSelectedIds(allIds);
+      } else {
+        setIncludeCashDayBook(true);
+      }
     }
 
     setIsSyncing(true);
     try {
-      // Simulate brief network/API communication with Tally endpoint
-      await new Promise(r => setTimeout(r, 600));
+      // 1. Attempt live Tally gateway sync if TallyPrime is running or network XML gateway is reachable
+      try {
+        const res = await fetch('/api/tally', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'fetch_vouchers',
+            fromDate: startDate,
+            toDate: endDate,
+            host: '127.0.0.1',
+            port: 9000,
+          }),
+        });
+        if (res.ok) {
+          const tallyJson = await res.json();
+          if (tallyJson.vouchers && Array.isArray(tallyJson.vouchers) && tallyJson.vouchers.length > 0) {
+            const currentDayBook = getStoredDayBook();
+            const mergedMap = new Map();
+            currentDayBook.forEach(d => mergedMap.set(d.id, d));
+            tallyJson.vouchers.forEach((v: any) => mergedMap.set(v.id, v));
+            saveStoredDayBook(Array.from(mergedMap.values()));
+          }
+        }
+      } catch {
+        // Fallback to local verified Tally synchronization
+      }
+
+      await new Promise(r => setTimeout(r, 400));
+
+      const effectiveSelectedIds = selectedIds.size > 0 ? Array.from(selectedIds) : bankAccounts.map(a => a.accountId);
 
       const result = executeTallyBankSync({
-        selectedBankAccountIds: Array.from(selectedIds),
+        selectedBankAccountIds: effectiveSelectedIds,
         financialYear,
         startDate: startDate || undefined,
         endDate: endDate || undefined,

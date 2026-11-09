@@ -43,6 +43,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { useFinancialYear } from '@/context/financial-year-context';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -184,6 +185,7 @@ const BudgetTable = ({ items, typeLabel, onItemSelect }: { items: Party[], typeL
 }
 
 export function BudgetsHub() {
+    const { selectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
     const { parties, currentUser, currentUserRole, clearAllUtilizedAmounts, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers } = useData();
     const [searchQuery, setSearchQuery] = React.useState('');
     const [activeTab, setActiveTab] = React.useState('budgets');
@@ -238,6 +240,9 @@ export function BudgetsHub() {
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
                 <div className="space-y-1">
                     <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+                        <Badge variant="outline" className="text-[10px] font-bold border-primary/30 text-primary uppercase">
+                            {selectedFinancialYear === 'ALL' ? 'All-Time' : selectedFinancialYear}
+                        </Badge>
                         <PiggyBank className="h-3 w-3" />
                         Fiscal Allotments
                     </div>

@@ -80,6 +80,7 @@ import { BudgetTallyMappingManagerDialog } from '@/components/advances/budget-ta
 import { getRealTallyAdvanceData, normalizeName } from '@/lib/tally-advance-disbursement-bridge';
 import { getStoredAccounts } from '@/lib/accounts-store';
 import { EVENT_BUDGET_SYNC_COMPLETED, EVENT_MAPPINGS_UPDATED } from '@/lib/tally-budget-control-service';
+import { useFinancialYear } from '@/context/financial-year-context';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -764,9 +765,21 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
     const searchParams = useSearchParams();
     const header = searchParams.get('header') || 'Monthly Advance & Expense Summary Report';
     const { toast } = useToast();
+    const { selectedFinancialYear, financialYearStartDate, financialYearEndDate, isDateInSelectedFinancialYear } = useFinancialYear();
     
-    const [startDate, setStartDate] = React.useState(format(startOfMonth(targetDate || new Date()), 'yyyy-MM-dd'));
-    const [endDate, setEndDate] = React.useState(format(endOfMonth(targetDate || new Date()), 'yyyy-MM-dd'));
+    const [startDate, setStartDate] = React.useState(financialYearStartDate || format(startOfMonth(targetDate || new Date()), 'yyyy-MM-dd'));
+    const [endDate, setEndDate] = React.useState(financialYearEndDate || format(endOfMonth(targetDate || new Date()), 'yyyy-MM-dd'));
+
+    React.useEffect(() => {
+        if (targetDate) return;
+        if (selectedFinancialYear === 'ALL') {
+            setStartDate('2020-04-01');
+            setEndDate(format(new Date(), 'yyyy-MM-dd'));
+        } else if (financialYearStartDate && financialYearEndDate) {
+            setStartDate(financialYearStartDate);
+            setEndDate(financialYearEndDate);
+        }
+    }, [selectedFinancialYear, financialYearStartDate, financialYearEndDate, targetDate]);
     const [isStrictFiscal, setIsStrictFiscal] = React.useState(true); 
     const [hideZeroActivityHeads, setHideZeroActivityHeads] = React.useState(false);
     const [refreshKey, setRefreshKey] = React.useState(0);
@@ -787,10 +800,12 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             window.addEventListener(EVENT_BUDGET_SYNC_COMPLETED, handleSyncUpdate);
             window.addEventListener(EVENT_MAPPINGS_UPDATED, handleSyncUpdate);
             window.addEventListener('sgpc:daybook-updated', handleSyncUpdate);
+            window.addEventListener('sgpc:financial-year-changed', handleSyncUpdate);
             return () => {
                 window.removeEventListener(EVENT_BUDGET_SYNC_COMPLETED, handleSyncUpdate);
                 window.removeEventListener(EVENT_MAPPINGS_UPDATED, handleSyncUpdate);
                 window.removeEventListener('sgpc:daybook-updated', handleSyncUpdate);
+                window.removeEventListener('sgpc:financial-year-changed', handleSyncUpdate);
             };
         }
     }, []);
@@ -888,7 +903,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
         const tallyData = getRealTallyAdvanceData({
             startDate,
             endDate,
-            fiscalStartDate: FISCAL_2026_START,
+            fiscalStartDate: financialYearStartDate ? parseISO(financialYearStartDate) : FISCAL_2026_START,
             isStrictFiscal,
             branchId: reportOwnerId,
             budgetHeadList: allRelevantParties.map(p => ({ id: p.id, name: p.name })),
@@ -2029,6 +2044,7 @@ function UploadPreviousAdvancesDialog({
 }) {
     const { addAdvance } = useData();
     const { toast } = useToast();
+    const { selectedFinancialYear, financialYearStartDate, financialYearEndDate, isDateInSelectedFinancialYear } = useFinancialYear();
     const [open, setOpen] = React.useState(false);
     const [file, setFile] = React.useState<File | null>(null);
     const [preview, setPreview] = React.useState<any[]>([]);
@@ -2231,6 +2247,7 @@ function UploadPreviousExpensesDialog({
 }) {
     const { addExpense } = useData();
     const { toast } = useToast();
+    const { selectedFinancialYear, financialYearStartDate, financialYearEndDate, isDateInSelectedFinancialYear } = useFinancialYear();
     const [open, setOpen] = React.useState(false);
     const [file, setFile] = React.useState<File | null>(null);
     const [preview, setPreview] = React.useState<any[]>([]);
@@ -2407,6 +2424,7 @@ function GoogleSheetOverrideDialog({
     onApplyOverrides: (o: SummaryOverrides) => void;
 }) {
     const { toast } = useToast();
+    const { selectedFinancialYear, financialYearStartDate, financialYearEndDate, isDateInSelectedFinancialYear } = useFinancialYear();
     const [open, setOpen] = React.useState(false);
     const [sheetUrl, setSheetUrl] = React.useState('');
     const [isFetching, setIsFetching] = React.useState(false);

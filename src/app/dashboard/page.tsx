@@ -27,6 +27,7 @@ import { Wallet, GraduationCap, Database } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { resolvePortalId } from '@/lib/portal-registry';
 import { useLanguage } from '@/context/language-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -100,9 +101,23 @@ export default function DashboardPage() {
       return false;
   };
 
-  const [startDate, setStartDate] = React.useState<string>('2026-04-01');
-  const [endDate, setEndDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
-  const [quickRange, setQuickRange] = React.useState<string>('all-time');
+  const { selectedFinancialYear, financialYearStartDate, financialYearEndDate, isDateInSelectedFinancialYear } = useFinancialYear();
+  const [startDate, setStartDate] = React.useState<string>(financialYearStartDate || '2026-04-01');
+  const [endDate, setEndDate] = React.useState<string>(financialYearEndDate || format(new Date(), 'yyyy-MM-dd'));
+  const [quickRange, setQuickRange] = React.useState<string>('this-year');
+
+  // Dynamically sync date range whenever Financial Year selector changes in header
+  React.useEffect(() => {
+    if (selectedFinancialYear === 'ALL') {
+      setQuickRange('all-time');
+      setStartDate('2020-04-01');
+      setEndDate(format(new Date(), 'yyyy-MM-dd'));
+    } else if (financialYearStartDate && financialYearEndDate) {
+      setQuickRange('this-year');
+      setStartDate(financialYearStartDate);
+      setEndDate(financialYearEndDate);
+    }
+  }, [selectedFinancialYear, financialYearStartDate, financialYearEndDate]);
 
   React.useEffect(() => {
     if (isLoading || quickRange !== 'all-time') return;
@@ -299,7 +314,7 @@ export default function DashboardPage() {
                 {isCentralOversight ? (isPunjabi ? 'ਸੰਸਥਾਗਤ ਕਮਾਂਡ ਹੱਬ' : 'Consolidated Hub') : (isPunjabi ? 'ਸ਼ਾਖਾ ਸੰਖੇਪ ਜਾਣਕਾਰੀ' : 'Branch Overview')}
             </h1>
             <p className="text-muted-foreground font-medium text-base md:text-lg max-w-2xl">
-                Real-time financial performance and audit tracking for Fiscal 2026-27.
+                Real-time financial performance and audit tracking for Fiscal {selectedFinancialYear === 'ALL' ? 'All-Time' : selectedFinancialYear}.
             </p>
         </div>
         
