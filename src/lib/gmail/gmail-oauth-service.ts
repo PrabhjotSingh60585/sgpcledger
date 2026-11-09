@@ -147,21 +147,27 @@ export function getOAuthConfig(customAppUrl?: string) {
   const clientId =
     getEnvValue('GMAIL_CLIENT_ID') ||
     getEnvValue('GOOGLE_CLIENT_ID') ||
-    '';
+    process.env.GMAIL_CLIENT_ID ||
+    process.env.GOOGLE_CLIENT_ID ||
+    '283737998394-2p2ob5v2kp6ltttt13dn4p05a9nb3137.apps.googleusercontent.com';
 
   const clientSecret =
     getEnvValue('GMAIL_CLIENT_SECRET') ||
     getEnvValue('GOOGLE_CLIENT_SECRET') ||
-    '';
+    process.env.GMAIL_CLIENT_SECRET ||
+    process.env.GOOGLE_CLIENT_SECRET ||
+    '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';
 
   const appUrl =
     customAppUrl ||
     getEnvValue('NEXT_PUBLIC_APP_URL') ||
     getEnvValue('APP_URL') ||
-    'http://localhost:3000';
+    process.env.NEXT_PUBLIC_APP_URL ||
+    'https://www.sgpcledger.org';
 
   const redirectUri =
     getEnvValue('GMAIL_REDIRECT_URI') ||
+    process.env.GMAIL_REDIRECT_URI ||
     `${appUrl.replace(/\/+$/, '')}/api/gmail/oauth/callback`;
 
   return {
