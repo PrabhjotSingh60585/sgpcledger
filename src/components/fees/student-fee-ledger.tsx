@@ -877,7 +877,36 @@ export function StudentFeeLedger({
         </CardContent>
       </Card>
 
-      {currentStudent && <StudentAcademicActions student={currentStudent} />}
+      {/* Override Fee Structure & Transport Quick Banner */}
+      {currentStudent && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-indigo-50/50 to-white border border-sky-200/90 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-sky-600 text-white flex items-center justify-center font-black shadow-xs shrink-0">
+              <UserCog className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs font-black uppercase text-slate-900 tracking-wider">
+                Fee Structure, Transport Fare &amp; Concessions Control
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Class Structure: <strong>{currentStudent.className || 'Default'}</strong> · Transport: <strong>{Number(currentStudent.transportFare) > 0 ? `₹${currentStudent.transportFare}/mo` : 'No Transport'}</strong> · Category: <strong>{currentStudent.admissionCategory || 'General'}</strong>
+              </p>
+            </div>
+          </div>
+          <OverrideStudentDetailsDialog 
+            student={currentStudent} 
+            onSaved={handleStudentUpdated}
+            trigger={
+              <Button 
+                className="h-9 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-black text-xs uppercase tracking-wider shadow-sm gap-1.5 shrink-0"
+              >
+                <UserCog className="h-3.5 w-3.5" />
+                <span>Override Fee &amp; Transport</span>
+              </Button>
+            }
+          />
+        </div>
+      )}
 
       {/* Row 1: Profile Abstract & Historical Audit Journal */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

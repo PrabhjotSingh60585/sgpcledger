@@ -32,6 +32,8 @@ import {
   Loader2
 } from 'lucide-react';
 import type { Student } from '@/lib/types';
+import { useFirestore } from '@/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 interface OverrideStudentDetailsDialogProps {
   student: Student;
@@ -48,6 +50,7 @@ export function OverrideStudentDetailsDialog({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
 }: OverrideStudentDetailsDialogProps) {
+  const db = useFirestore();
   const { updateStudent, classFees, transportRoutes, feeStructures, feeDiscounts } = useData();
   const { toast } = useToast();
 
@@ -277,6 +280,44 @@ export function OverrideStudentDetailsDialog({
       };
 
       await updateStudent(student.id, updatedPayload);
+
+      // Persist fee and transport override to fee_audit_logs for audit report trail
+      if (db) {
+        try {
+          await addDoc(collection(db, 'fee_audit_logs'), {
+            studentId: student.id,
+            admissionNo: student.admissionNo || '',
+            studentName: student.name || '',
+            branchId: student.branchId || 'main',
+            action: 'FEE_AND_TRANSPORT_OVERRIDE',
+            timestamp: serverTimestamp(),
+            isoTimestamp: new Date().toISOString(),
+            previousDetails: {
+              feeStructureId: student.feeStructureId || null,
+              feeStructureName: student.feeStructureName || null,
+              discountId: student.discountId || null,
+              discountName: student.discountName || null,
+              transportEnrolled: Boolean(student.transportEnrolled),
+              transportRouteName: student.transportRouteName || null,
+              transportMonthlyFare: (student as any).transportMonthlyFare || (student as any).transportFee || 0,
+              transportPickupPoint: student.transportPickupPoint || null,
+            },
+            newDetails: {
+              feeStructureId: updatedPayload.feeStructureId || null,
+              feeStructureName: updatedPayload.feeStructureName || null,
+              discountId: updatedPayload.discountId || null,
+              discountName: updatedPayload.discountName || null,
+              transportEnrolled: Boolean(updatedPayload.transportEnrolled),
+              transportRouteName: updatedPayload.transportRouteName || null,
+              transportMonthlyFare: (updatedPayload as any).transportMonthlyFare || 0,
+              transportPickupPoint: updatedPayload.transportPickupPoint || null,
+            },
+            summary: `Overrode fee structure (${updatedPayload.feeStructureName || 'Standard'}) & transport (${updatedPayload.transportEnrolled ? (updatedPayload.transportRouteName || 'Bus') + ' - ₹' + ((updatedPayload as any).transportMonthlyFare || 0) : 'Self Commute'}) for ${student.name} (${student.admissionNo}).`
+          });
+        } catch (auditErr) {
+          console.warn('Failed to write fee audit log to firestore:', auditErr);
+        }
+      }
 
       const mergedStudent: Student = {
         ...student,

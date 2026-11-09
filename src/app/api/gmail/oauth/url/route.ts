@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateGmailAuthUrl } from '@/lib/gmail/gmail-oauth-service';
+import { generateAuthUrl } from '@/lib/gmail/gmail-oauth-service';
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || 'central';
     const purpose = (searchParams.get('purpose') as any) || 'both';
-    const institutionName = searchParams.get('institutionName') || undefined;
-    const userId = searchParams.get('userId') || undefined;
+    const institutionName = searchParams.get('institutionName') || 'SGPC Institution';
+    const userId = searchParams.get('userId') || 'system-admin';
 
-    const url = generateGmailAuthUrl({
+    const result = generateAuthUrl({
       branchId,
       purpose,
       institutionName,
       userId,
     });
 
-    return NextResponse.json({ success: true, url });
+    return NextResponse.json({ success: true, url: result.url, isConfigured: result.isConfigured });
   } catch (err: any) {
     console.error('[API /api/gmail/oauth/url] Error:', err);
     return NextResponse.json(
@@ -25,3 +25,4 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+

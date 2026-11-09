@@ -77,7 +77,6 @@ import {
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { normalizeName, isNameMatch, matchEmployee } from '@/lib/attendance-parser';
-import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 
 function AttendanceSpreadsheetSideRibbon({
   totalRows,
@@ -356,7 +355,6 @@ export function AttendanceSpreadsheetDialog({
   const [overrideValueInput, setOverrideValueInput] = React.useState<string>('');
   const [overrideFormulaInput, setOverrideFormulaInput] = React.useState<string>('');
   const [isBiometricSyncing, setIsBiometricSyncing] = React.useState(false);
-  const [isSqlConsoleOpen, setIsSqlConsoleOpen] = React.useState(false);
   const [formulaBarInput, setFormulaBarInput] = React.useState<string>('');
   const spreadsheetScrollRef = React.useRef<HTMLDivElement>(null);
 
@@ -2124,18 +2122,6 @@ export function AttendanceSpreadsheetDialog({
             >
               <RefreshCw className={cn('h-3.5 w-3.5', isBiometricSyncing && 'animate-spin text-emerald-600')} />
               {isBiometricSyncing ? 'Syncing...' : 'Sync Biometric'}
-            </Button>
-
-            {/* Biometric SQL & API Config Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsSqlConsoleOpen(true)}
-              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-cyan-300 text-cyan-800 bg-cyan-50/70 hover:bg-cyan-100/90 shadow-2xs"
-              title="Configure MySQL database connection, webhooks & API settings"
-            >
-              <Database className="h-3.5 w-3.5 text-cyan-600" />
-              SQL & API Settings
             </Button>
 
             {/* Individual Staff Attendance Record Modal */}

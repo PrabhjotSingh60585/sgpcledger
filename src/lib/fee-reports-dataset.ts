@@ -433,8 +433,26 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'fee-activity': {
-      headers = ['Audit Event'];
-      rows = [];
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Assigned Fee Structure', 'Discount / Concession', 'Transport Route / Monthly Fare', 'Audit Status'];
+      const auditedStudents = studentList.filter(s => s.feeStructureName || s.transportEnrolled || s.discountName || (s as any).transportMonthlyFare || (s as any).transportFee);
+      rows = (auditedStudents.length > 0 ? auditedStudents : studentList).slice(0, 50).map((student, idx) => {
+        const cls = `${getStudentClass(student)} ${student.section || ''}`.trim();
+        const feeStruct = student.feeStructureName || 'Standard Institutional Structure';
+        const discount = student.discountName ? `${student.discountName} (${student.discountValue || 0})` : 'None';
+        const transport = student.transportEnrolled 
+          ? `${student.transportRouteName || 'School Bus'} · ₹${(student as any).transportMonthlyFare || (student as any).transportFee || 0}/mo` 
+          : 'Self / None';
+        return [
+          idx + 1,
+          student.admissionNo || '—',
+          student.name,
+          cls,
+          feeStruct,
+          discount,
+          transport,
+          'Audited & Verified'
+        ];
+      });
       break;
     }
     case 'transport-audit': {

@@ -3,7 +3,7 @@ import {
   getBranchGmailConnections,
   testGmailConnection,
   disconnectGmailConnection,
-  getGmailAccessLogs,
+  getGmailAccessAuditLogs,
 } from '@/lib/gmail/gmail-oauth-service';
 
 export async function GET(request: NextRequest) {
@@ -13,11 +13,11 @@ export async function GET(request: NextRequest) {
 
     const [accounts, logs] = await Promise.all([
       getBranchGmailConnections(branchId),
-      getGmailAccessLogs(branchId),
+      getGmailAccessAuditLogs(branchId),
     ]);
 
     // Omit sensitive tokens before returning to client
-    const safeAccounts = accounts.map(({ encryptedRefreshToken, accessToken, ...safe }) => safe);
+    const safeAccounts = accounts.map(({ encryptedRefreshToken, accessToken, ...safe }: any) => safe);
 
     return NextResponse.json({
       success: true,
@@ -68,3 +68,4 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }
+

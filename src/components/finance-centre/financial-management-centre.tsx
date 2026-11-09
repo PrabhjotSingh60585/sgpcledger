@@ -108,6 +108,7 @@ import {
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
+import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
 
 export interface FinancialSlideDefinition {
   id: string;
@@ -357,7 +358,7 @@ export function FinancialManagementCentre() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Top-Level Centre View Mode & Navigation
-  const [centreViewMode, setCentreViewMode] = useState<'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions'>('workspaces');
+  const [centreViewMode, setCentreViewMode] = useState<'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log'>('workspaces');
 
   // Active Slide Workbench Sub-Tabs
   const [workbenchSubTab, setWorkbenchSubTab] = useState<'reconcile' | 'operations' | 'accounts' | 'transactions'>('reconcile');
@@ -1348,6 +1349,7 @@ export function FinancialManagementCentre() {
             { id: 'exceptions', label: 'Quarantine & Exception Desk', icon: AlertOctagon, badge: 'Triage' },
             { id: 'mapping', label: 'COA & Tally Mapping Matrix', icon: GitMerge, badge: 'Master' },
             { id: 'transactions', label: 'Complete Transaction Ledger', icon: FileText, badge: `${unifiedTransactions.length}` },
+            { id: 'event_log', label: 'Accounting Event Log', icon: Cpu, badge: 'Computerized' },
           ].map((mode) => {
             const Icon = mode.icon;
             const isActive = centreViewMode === mode.id;
@@ -1473,6 +1475,7 @@ export function FinancialManagementCentre() {
             { label: '🚨 Quarantine Desk', action: () => setCentreViewMode('exceptions') },
             { label: '🗂️ COA Mapping', action: () => setCentreViewMode('mapping') },
             { label: '⚖️ All Transactions', action: () => setCentreViewMode('transactions') },
+            { label: '🤖 Event Log', action: () => setCentreViewMode('event_log') },
             { label: '➕ Record Entry', action: () => setIsRecordModalOpen(true) },
           ].map((chip, idx) => (
             <button
@@ -1752,6 +1755,11 @@ export function FinancialManagementCentre() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── VIEW 7: ACCOUNTING EVENT LOG (COMPUTERIZED AUDIT STREAM) ────── */}
+      {centreViewMode === 'event_log' && (
+        <AccountingEventLogView onBack={() => setCentreViewMode('workspaces')} />
       )}
 
       {/* ── VIEW 6: 15 WORKSPACES & MODULES (DEFAULT WORKBENCH) ──────────────── */}

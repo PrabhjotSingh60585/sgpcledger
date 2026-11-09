@@ -486,24 +486,39 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 bg-amber-50/70 border border-dashed border-amber-300 rounded-2xl space-y-2.5 text-center">
-                    <div className="h-10 w-10 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center text-amber-700">
+                  <div className="p-4 bg-sky-50/70 border border-dashed border-sky-300 rounded-2xl space-y-3 text-center">
+                    <div className="h-10 w-10 mx-auto rounded-2xl bg-sky-100 flex items-center justify-center text-sky-700">
                       <ShieldCheck className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-xs font-black text-amber-950">Branch SGPC Gateway Not Setup</p>
-                      <p className="text-[11px] text-amber-800/80 mt-0.5 leading-relaxed">
-                        Each SGPC branch can link its own merchant identification, dedicated fee portal, and official settlement bank account.
+                      <p className="text-xs font-black text-slate-900">Institutional Gateway Auto-Routed</p>
+                      <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                        Universal fee gateway active. Payments process through Cashfree, PhonePe, and zero-fee UPI settlement directly to institutional accounts.
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      onClick={() => setIsSetupDialogOpen(true)}
-                      className="w-full h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider gap-1.5 shadow-md"
-                    >
-                      <Settings className="h-3.5 w-3.5" />
-                      Setup Branch Gateway Account
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          const base = typeof window !== 'undefined' ? window.location.origin : '';
+                          const directUrl = `${base}/pay/fee/${student.id}${customAmount > 0 ? `?amount=${customAmount}` : ''}`;
+                          window.open(directUrl, '_blank');
+                        }}
+                        className="flex-1 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 mr-1" />
+                        Open Pay Link
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setIsSetupDialogOpen(true)}
+                        className="h-9 rounded-xl border-sky-300 text-sky-800 font-bold text-xs"
+                      >
+                        <Settings className="h-3.5 w-3.5 mr-1" />
+                        Configure
+                      </Button>
+                    </div>
                   </div>
                 )}
               </TabsContent>

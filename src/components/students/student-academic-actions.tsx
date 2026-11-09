@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { jsPDF } from 'jspdf';
+import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 import { GraduationCap, FileBadge, Download, ArrowRightLeft, Award, FileSpreadsheet } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
@@ -82,6 +83,8 @@ export function StudentAcademicActions({ student }: { student: Student }) {
     const cardWidth = Math.max(70, Math.min(120, Number(documentSettings.idCardWidthMm) || 86));
     const cardHeight = Math.max(45, Math.min(85, Number(documentSettings.idCardHeightMm) || 54));
     const pdf = new jsPDF({ orientation: idCard ? (cardWidth >= cardHeight ? 'landscape' : 'portrait') : 'portrait', unit: 'mm', format: idCard ? [cardWidth, cardHeight] : 'a4' });
+    await ensureGurmukhiPdfFonts(pdf);
+    const pdfFont = getGurmukhiFontName(pdf);
     const w = pdf.internal.pageSize.getWidth(), h = pdf.internal.pageSize.getHeight();
     const title: Record<CertificateId,string> = { bonafide:'BONAFIDE CERTIFICATE', transfer:'TRANSFER CERTIFICATE', character:'CHARACTER CERTIFICATE', 'id-card':'STUDENT ID CARD' };
     const cls = `${currentClass?.name || student.className || '—'}${student.section ? ' - ' + student.section : ''}`;
@@ -90,12 +93,12 @@ export function StudentAcademicActions({ student }: { student: Student }) {
     pdf.setDrawColor(rgb[0],rgb[1],rgb[2]); pdf.setLineWidth(idCard ? 0.8 : 1.2);
     if (documentSettings.borderStyle !== 'none') pdf.roundedRect(8,8,w-16,h-16,3,3);
     if (documentSettings.borderStyle === 'double' && !idCard) pdf.roundedRect(10,10,w-20,h-20,2,2);
-    pdf.setTextColor(rgb[0],rgb[1],rgb[2]); pdf.setFont('helvetica','bold'); pdf.setFontSize(idCard ? 9 : 18);
+    pdf.setTextColor(rgb[0],rgb[1],rgb[2]); pdf.setFont(pdfFont,'bold'); pdf.setFontSize(idCard ? 9 : 18);
     if (documentSettings.headerText) { pdf.setFontSize(idCard ? 5 : 8); pdf.text(String(documentSettings.headerText),w/2,idCard ? 11 : 15,{align:'center',maxWidth:w-24}); }
     pdf.setFontSize(idCard ? 9 : 18); pdf.text(schoolName || 'SGPC School',w/2,idCard ? 18 : 25,{align:'center',maxWidth:w-28});
     pdf.setFontSize(idCard ? 7 : 13); pdf.text(title[kind],w/2,idCard ? 24 : 43,{align:'center'});
     if (documentSettings.showLogo && schoolLogoUrl) { try { const response = await fetch(schoolLogoUrl, { mode: 'cors' }); if (response.ok) { const blob = await response.blob(); const reader = new FileReader(); const dataUrl: string = await new Promise((resolve, reject) => { reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(blob); }); pdf.addImage(dataUrl, 'PNG', 13, idCard ? 10 : 18, idCard ? 10 : 18, idCard ? 10 : 18); } } catch { /* External logo may block cross-origin embedding; other branding still prints. */ } }
-    pdf.setTextColor(35,45,60); pdf.setFont('helvetica','normal');
+    pdf.setTextColor(35,45,60); pdf.setFont(pdfFont,'normal');
     if (idCard) {
       pdf.setFontSize(8); pdf.text(`Name: ${value(student.name)}`,14,30,{maxWidth:w-25}); pdf.text(`Father: ${value(student.fatherName)}`,14,36,{maxWidth:w-25});
       pdf.text(`Class: ${cls}`,14,42,{maxWidth:w-25}); pdf.text(`Admission No: ${value(student.admissionNo)}`,14,48,{maxWidth:w-25});

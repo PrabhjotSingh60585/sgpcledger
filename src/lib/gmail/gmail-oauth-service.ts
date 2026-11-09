@@ -375,3 +375,4 @@ export function registerMockOrStagingConnection(record: GmailConnectionRecord, r
     memoryEncryptedTokens.set(record.id, encryptToken(rawRefreshToken));
   }
 }
+

@@ -3575,8 +3575,8 @@ export default function AttendanceManagementTab() {
       badge: null,
       badgeColor: 'bg-emerald-600 text-white',
       subtabs: [
-        { id: 'spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
         { id: 'detailed-report', label: 'Attendance Matrix Grid', icon: LayoutGrid },
+        { id: 'spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
       ],
     },
     {
@@ -3744,6 +3744,7 @@ export default function AttendanceManagementTab() {
         </TabsContent>
         <TabsContent value="unmapped-mapping" className="m-0 focus-visible:ring-0"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs" className="m-0 focus-visible:ring-0"><LiveLogsTab /></TabsContent>
+        <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
         <TabsContent value="spreadsheet" className="m-0 focus-visible:ring-0">
           <AttendanceSpreadsheetDialog
             isEmbedded={true}
@@ -3752,7 +3753,6 @@ export default function AttendanceManagementTab() {
             onPeriodChange={handleAttendancePeriodChange}
           />
         </TabsContent>
-        <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
         
         {/* DEDICATED PROFESSIONAL SLIDE PRESENTATION FOR LEAVE MANAGEMENT */}
         <TabsContent value="leave-desk" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-right-4 duration-300">

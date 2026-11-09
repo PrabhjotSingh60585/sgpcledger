@@ -1327,9 +1327,6 @@ function StaffDirectoryTab() {
 
           {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
             <div className="flex gap-2">
-              <GenerateSignupCodeDialog />
-              <MapExistingStaffAccountsDialog />
-              <DownloadSignupCodesDialog />
               <ImportEmployeesDialog />
               <AddStaffDossierDialog />
             </div>
@@ -1389,29 +1386,6 @@ function StaffDirectoryTab() {
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-black text-sm uppercase text-slate-800">{employee.name}</span>
-                          {employee.signupCode && (
-                            <Badge variant="outline" className="text-[9px] font-mono font-black uppercase bg-indigo-50/80 text-indigo-700 border-indigo-300 h-4 px-1.5" title={`Staff Signup Code: ${employee.signupCode} (${employee.signupStatus || (employee.userId ? 'Registered' : 'Not Registered')})`}>
-                              {employee.signupCode}
-                            </Badge>
-                          )}
-                          {/* Verification Workflow Status Badge */}
-                          {employee.verificationStatus === 'Fully Verified' ? (
-                            <Badge className="text-[8px] font-black uppercase bg-emerald-600 text-white h-4 px-1.5 shadow-sm">
-                              ✓ Verified
-                            </Badge>
-                          ) : employee.verificationStatus === 'Pending HR Verification' ? (
-                            <Badge variant="outline" className="text-[8px] font-black uppercase bg-amber-50 text-amber-800 border-amber-300 h-4 px-1.5">
-                              Pending HR
-                            </Badge>
-                          ) : employee.verificationStatus === 'Pending Branch Verification' ? (
-                            <Badge variant="outline" className="text-[8px] font-black uppercase bg-blue-50 text-blue-800 border-blue-300 h-4 px-1.5">
-                              Pending Branch
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[8px] font-bold uppercase bg-slate-100 text-slate-600 border-slate-300 h-4 px-1.5">
-                              Unverified
-                            </Badge>
-                          )}
                           {incCount > 0 && (
                             <Badge variant="outline" className="text-[8px] font-black uppercase bg-amber-50 text-amber-700 border-amber-200 h-4 px-1.5">
                               {incCount} {incCount === 1 ? 'Inc' : 'Incs'}

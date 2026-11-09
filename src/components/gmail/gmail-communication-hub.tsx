@@ -332,7 +332,7 @@ export function GmailCommunicationHub() {
                 </div>
                 <div className="text-xs text-muted-foreground space-y-0.5 font-medium">
                   <p><b>From:</b> {selectedMessage.from}</p>
-                  <p><b>To:</b> {selectedMessage.to.join(', ')}</p>
+                  <p><b>To:</b> {Array.isArray(selectedMessage.to) ? selectedMessage.to.join(', ') : selectedMessage.to}</p>
                 </div>
               </div>
 
@@ -428,3 +428,4 @@ export function GmailCommunicationHub() {
     </div>
   );
 }
+

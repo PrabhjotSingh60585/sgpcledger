@@ -38,6 +38,7 @@ import { TeacherAvailabilityView } from './teacher-availability-view';
 import { WorkloadAndReportsView } from './workload-and-reports-view';
 import { SubstitutionCentreView } from './substitution-centre-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
+import { AcademicPromotionsCredentialsView } from './academic-promotions-credentials-view';
 import type { TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, TimetableSubstitutionLog, AcademicSubject } from '@/lib/types';
 
 export function AcademicCommandCentre() {
@@ -169,6 +170,14 @@ export function AcademicCommandCentre() {
             >
               <Users className="h-3.5 w-3.5 text-indigo-500" />
               <span>Students & Admissions</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="promotions_credentials"
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-sky-700 data-[state=active]:shadow-sm"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-sky-600" />
+              <span>Promotions & Credentials</span>
             </TabsTrigger>
 
             <TabsTrigger
@@ -409,6 +418,11 @@ export function AcademicCommandCentre() {
         {/* 2. STUDENTS & ADMISSIONS TAB */}
         <TabsContent value="students" className="space-y-6 m-0">
           <StudentManagementHub />
+        </TabsContent>
+
+        {/* 2B. STUDENT PROMOTIONS & CREDENTIALS TAB */}
+        <TabsContent value="promotions_credentials" className="space-y-6 m-0">
+          <AcademicPromotionsCredentialsView />
         </TabsContent>
 
         {/* 3. CLASSES & SECTIONS TAB */}

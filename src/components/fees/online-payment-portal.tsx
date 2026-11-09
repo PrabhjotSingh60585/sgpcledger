@@ -18,13 +18,14 @@ import {
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
   AlertTriangle, AlertCircle, User, Calendar, Hash, CreditCard, Sparkles,
-  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, History, ArrowRight
+  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark, Building2, History, ArrowRight, Zap
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
 import type { PosDevice } from '@/lib/pos-types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
 import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
 import { PhonePeGatewaySetup } from './phonepe-gateway-setup';
+import { CashfreeGatewaySetup } from './cashfree-gateway-setup';
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
@@ -89,7 +90,7 @@ export function OnlinePaymentPortal({
   const [copied, setCopied] = useState<string | null>(null);
 
   // Filter states
-  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi' | 'phonepe'>('all');
+  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi' | 'phonepe' | 'cashfree'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -699,86 +700,16 @@ export function OnlinePaymentPortal({
               </div>
             </CardHeader>
             <CardContent className="p-5">
-              <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
+              <Tabs defaultValue="coupi" onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
                 <TabsList className="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
-                  <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
-                    Branch Account
-                  </TabsTrigger>
                   <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
                   <TabsTrigger value="phonepe" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-violet-700">PhonePe</TabsTrigger>
-                  <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">POS Setup</TabsTrigger>
+                  <TabsTrigger value="cashfree" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">Cashfree</TabsTrigger>
+                  <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-indigo-700">POS Setup</TabsTrigger>
                 </TabsList>
 
-                {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
-                <TabsContent value="sgpc_branch" className="space-y-4 m-0 focus-visible:ring-0">
-                  {isBranchUser ? (
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                          <Landmark className="h-5 w-5 animate-pulse" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-black text-slate-900">Bank and UPI setup moved to Accounts</p>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-600">Manage Tally bank balances and enter the fee collection UPI ID in the Account Management Centre.</p>
-                          <Link href="/dashboard/accounts" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-amber-800 hover:underline">
-                            Open Account Management Centre <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  ) : <>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs">
-                    <span className="font-bold text-slate-700">Branch Gateway Status:</span>
-                    <Badge variant="outline" className={sgpcBranchConfig ? "border-amber-500 text-amber-800 bg-amber-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
-                      {sgpcBranchConfig ? `🟢 Linked (${sgpcBranchConfig.merchantId})` : '⚪ Not Setup'}
-                    </Badge>
-                  </div>
 
-                  {sgpcBranchConfig ? (
-                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs">
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">Merchant ID:</span>
-                        <span className="font-mono font-bold text-amber-900 bg-amber-100/60 px-1.5 py-0.5 rounded">{sgpcBranchConfig.merchantId}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">Payee Name:</span>
-                        <span className="font-bold text-slate-800 truncate max-w-[180px]">{sgpcBranchConfig.payeeName}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">Settlement A/C:</span>
-                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.accountNumber} ({sgpcBranchConfig.bankName})</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">IFSC:</span>
-                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.ifscCode}</span>
-                      </div>
-                      {sgpcBranchConfig.upiVpa && (
-                        <div className="flex justify-between items-center">
-                          <span className="text-slate-500 text-[10px] font-bold">UPI VPA:</span>
-                          <span className="font-mono font-bold text-emerald-700">{sgpcBranchConfig.upiVpa}</span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1">
-                      <p className="font-bold text-slate-800">No account linked for this branch</p>
-                      <p className="text-[11px] text-slate-500">
-                        Configure your branch merchant ID, payment portal URL, and official bank settlement account.
-                      </p>
-                    </div>
-                  )}
-
-                  <Button
-                    type="button"
-                    onClick={() => setIsBranchGatewaySetupOpen(true)}
-                    className="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
-                  >
-                    <Building2 className="h-4 w-4" />
-                    {sgpcBranchConfig ? 'Edit Branch Gateway Account' : 'Setup Branch Gateway Account'}
-                  </Button>
-                  </>}
-                </TabsContent>
 
                 {/* SGPC GATEWAY CONFIGURATION */}
                 <TabsContent value="coupi" className="space-y-4 m-0 focus-visible:ring-0">
@@ -1072,6 +1003,10 @@ export function OnlinePaymentPortal({
 
                 <TabsContent value="phonepe" className="space-y-4 m-0 focus-visible:ring-0">
                   <PhonePeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
+                </TabsContent>
+
+                <TabsContent value="cashfree" className="space-y-4 m-0 focus-visible:ring-0">
+                  <CashfreeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
                 </TabsContent>
 
                 <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
@@ -1313,7 +1248,7 @@ export function OnlinePaymentPortal({
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-              {(['all', 'coupi', 'razorpay', 'phonepe'] as const).map(gw => (
+                  {(['all', 'coupi', 'razorpay', 'phonepe', 'cashfree'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -1321,7 +1256,7 @@ export function OnlinePaymentPortal({
                         selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'SGPC Gateway (0%)' : 'Razorpay'}
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'Core Gateway (0%)' : gw === 'razorpay' ? 'Razorpay' : gw === 'phonepe' ? 'PhonePe' : 'Cashfree'}
                     </button>
                   ))}
                 </div>
@@ -1392,6 +1327,8 @@ export function OnlinePaymentPortal({
                             </Badge>
                           ) : payment.gateway === 'phonepe' ? (
                             <Badge className="bg-violet-100 text-violet-800 border-violet-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Sparkles className="h-2.5 w-2.5" /> PhonePe</Badge>
+                          ) : payment.gateway === 'cashfree' ? (
+                            <Badge className="bg-sky-100 text-sky-800 border-sky-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Zap className="h-2.5 w-2.5 text-sky-600" /> Cashfree</Badge>
                           ) : payment.gateway === 'razorpay' ? (
                             <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <Sparkles className="h-2.5 w-2.5" /> Razorpay
@@ -1504,86 +1441,16 @@ export function OnlinePaymentPortal({
               </div>
             </CardHeader>
             <CardContent className="p-5">
-              <Tabs defaultValue={isBranchUser ? "coupi" : "sgpc_branch"} onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
+              <Tabs defaultValue="coupi" onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
                 <TabsList className="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
-                  <TabsTrigger value="sgpc_branch" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-amber-600">
-                    Branch Account
-                  </TabsTrigger>
                   <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
                   <TabsTrigger value="phonepe" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-violet-700">PhonePe</TabsTrigger>
-                  <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">POS Setup</TabsTrigger>
+                  <TabsTrigger value="cashfree" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">Cashfree</TabsTrigger>
+                  <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-indigo-700">POS Setup</TabsTrigger>
                 </TabsList>
 
-                {/* TAB: BRANCH SGPC GATEWAY ACCOUNT */}
-                <TabsContent value="sgpc_branch" className="space-y-4 m-0 focus-visible:ring-0">
-                  {isBranchUser ? (
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                          <Landmark className="h-5 w-5 animate-pulse" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-black text-slate-900">Bank and UPI setup moved to Accounts</p>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-600">Manage Tally bank balances and enter the fee collection UPI ID in the Account Management Centre.</p>
-                          <Link href="/dashboard/accounts" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-amber-800 hover:underline">
-                            Open Account Management Centre <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  ) : <>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs">
-                    <span className="font-bold text-slate-700">Branch Gateway Status:</span>
-                    <Badge variant="outline" className={sgpcBranchConfig ? "border-amber-500 text-amber-800 bg-amber-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
-                      {sgpcBranchConfig ? `🟢 Linked (${sgpcBranchConfig.merchantId})` : '⚪ Not Setup'}
-                    </Badge>
-                  </div>
 
-                  {sgpcBranchConfig ? (
-                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs">
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">Merchant ID:</span>
-                        <span className="font-mono font-bold text-amber-900 bg-amber-100/60 px-1.5 py-0.5 rounded">{sgpcBranchConfig.merchantId}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">Payee Name:</span>
-                        <span className="font-bold text-slate-800 truncate max-w-[180px]">{sgpcBranchConfig.payeeName}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">Settlement A/C:</span>
-                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.accountNumber} ({sgpcBranchConfig.bankName})</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-500 text-[10px] font-bold">IFSC:</span>
-                        <span className="font-mono font-bold text-slate-800">{sgpcBranchConfig.ifscCode}</span>
-                      </div>
-                      {sgpcBranchConfig.upiVpa && (
-                        <div className="flex justify-between items-center">
-                          <span className="text-slate-500 text-[10px] font-bold">UPI VPA:</span>
-                          <span className="font-mono font-bold text-emerald-700">{sgpcBranchConfig.upiVpa}</span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-1">
-                      <p className="font-bold text-slate-800">No account linked for this branch</p>
-                      <p className="text-[11px] text-slate-500">
-                        Configure your branch merchant ID, payment portal URL, and official bank settlement account.
-                      </p>
-                    </div>
-                  )}
-
-                  <Button
-                    type="button"
-                    onClick={() => setIsBranchGatewaySetupOpen(true)}
-                    className="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
-                  >
-                    <Building2 className="h-4 w-4" />
-                    {sgpcBranchConfig ? 'Edit Branch Gateway Account' : 'Setup Branch Gateway Account'}
-                  </Button>
-                  </>}
-                </TabsContent>
 
                 {/* SGPC GATEWAY CONFIGURATION */}
                 <TabsContent value="coupi" className="space-y-4 m-0 focus-visible:ring-0">
@@ -1879,6 +1746,10 @@ export function OnlinePaymentPortal({
                   <PhonePeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
                 </TabsContent>
 
+                <TabsContent value="cashfree" className="space-y-4 m-0 focus-visible:ring-0">
+                  <CashfreeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
+                </TabsContent>
+
                 <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
                   <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
                     <div className="flex items-start gap-3">
@@ -2092,7 +1963,7 @@ export function OnlinePaymentPortal({
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-              {(['all', 'coupi', 'razorpay', 'phonepe'] as const).map(gw => (
+                  {(['all', 'coupi', 'razorpay', 'phonepe', 'cashfree'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -2100,7 +1971,7 @@ export function OnlinePaymentPortal({
                         selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'SGPC Gateway (0%)' : 'Razorpay'}
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'Core Gateway (0%)' : gw === 'razorpay' ? 'Razorpay' : gw === 'phonepe' ? 'PhonePe' : 'Cashfree'}
                     </button>
                   ))}
                 </div>
@@ -2171,6 +2042,8 @@ export function OnlinePaymentPortal({
                             </Badge>
                           ) : payment.gateway === 'phonepe' ? (
                             <Badge className="bg-violet-100 text-violet-800 border-violet-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Sparkles className="h-2.5 w-2.5" /> PhonePe</Badge>
+                          ) : payment.gateway === 'cashfree' ? (
+                            <Badge className="bg-sky-100 text-sky-800 border-sky-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Zap className="h-2.5 w-2.5 text-sky-600" /> Cashfree</Badge>
                           ) : payment.gateway === 'razorpay' ? (
                             <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <Sparkles className="h-2.5 w-2.5" /> Razorpay

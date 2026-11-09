@@ -48,6 +48,7 @@ import {
   Receipt,
   Sparkles,
   Mail,
+  Cpu,
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
@@ -70,6 +71,7 @@ import { IncomeExpenditureStatement } from '@/components/accounts/income-expendi
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
+import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
 import { useFinancialYear } from '@/context/financial-year-context';
 
 export const dynamic = 'force-dynamic';
@@ -114,6 +116,7 @@ export type AccountsActiveTab =
   | 'general_ledger'
   | 'audit'
   | 'bank_email_connector'
+  | 'event_log'
   | 'approvals';
 
 export default function AccountsHubPage() {
@@ -642,6 +645,7 @@ export default function AccountsHubPage() {
     { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
     { id: 'tally_reconciliation', label: 'Tally Sync Bridge', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null },
     { id: 'bank_email_connector', label: 'Bank Email Connector', icon: Mail, count: 'Inbox' },
+    { id: 'event_log', label: 'Accounting Event Log', icon: Cpu, count: 'Live' },
     { id: 'audit', label: 'Branch Audit', icon: ShieldCheck, count: null, isHighlight: true },
   ];
 
@@ -1886,6 +1890,11 @@ export default function AccountsHubPage() {
       {/* TAB: BANK EMAIL CONNECTOR & RECONCILIATION DESK */}
       {activeTab === 'bank_email_connector' && (
         <BankEmailReconciliationDesk />
+      )}
+
+      {/* TAB: COMPUTERIZED ACCOUNTING EVENT LOG */}
+      {activeTab === 'event_log' && (
+        <AccountingEventLogView />
       )}
 
       {/* TAB: BRANCH AUDIT & ACCOUNTING INACCURACIES INSPECTOR */}
