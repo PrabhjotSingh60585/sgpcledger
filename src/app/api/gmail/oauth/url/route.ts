@@ -9,11 +9,16 @@ export async function GET(request: NextRequest) {
     const institutionName = searchParams.get('institutionName') || 'SGPC Institution';
     const userId = searchParams.get('userId') || 'system-admin';
 
+    const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+    const proto = request.headers.get('x-forwarded-proto') || (request.url.startsWith('https') ? 'https' : 'http');
+    const runtimeOrigin = host ? `${proto}://${host}` : undefined;
+
     const result = generateAuthUrl({
       branchId,
       purpose,
       institutionName,
       userId,
+      requestOrigin: runtimeOrigin,
     });
 
     return NextResponse.json({ success: true, url: result.url, isConfigured: result.isConfigured });

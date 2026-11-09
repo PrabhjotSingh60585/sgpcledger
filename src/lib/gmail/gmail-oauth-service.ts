@@ -143,7 +143,7 @@ export function connectDirectGmailAccount(params: {
 /**
  * Returns OAuth2 configuration from runtime credentials.
  */
-export function getOAuthConfig() {
+export function getOAuthConfig(customAppUrl?: string) {
   const clientId =
     getEnvValue('GMAIL_CLIENT_ID') ||
     getEnvValue('GOOGLE_CLIENT_ID') ||
@@ -155,6 +155,7 @@ export function getOAuthConfig() {
     '';
 
   const appUrl =
+    customAppUrl ||
     getEnvValue('NEXT_PUBLIC_APP_URL') ||
     getEnvValue('APP_URL') ||
     'http://localhost:3000';
@@ -174,9 +175,10 @@ export function getOAuthConfig() {
 /**
  * Instantiates a Google OAuth2Client.
  */
-export function createOAuth2Client(): OAuth2Client {
+export function createOAuth2Client(customRedirectUri?: string): OAuth2Client {
   const config = getOAuthConfig();
-  return new OAuth2Client(config.clientId, config.clientSecret, config.redirectUri);
+  const redirectUri = customRedirectUri || config.redirectUri;
+  return new OAuth2Client(config.clientId, config.clientSecret, redirectUri);
 }
 
 /**
@@ -188,8 +190,9 @@ export function generateAuthUrl(params: {
   purpose: GmailScopePurpose;
   userId: string;
   userName?: string;
+  requestOrigin?: string;
 }): { url: string; state: string; isConfigured: boolean } {
-  const config = getOAuthConfig();
+  const config = getOAuthConfig(params.requestOrigin);
 
   // Determine minimal scopes for the specified purpose
   const scopes = [GMAIL_SCOPES.USER_EMAIL, GMAIL_SCOPES.USER_PROFILE];
@@ -208,6 +211,7 @@ export function generateAuthUrl(params: {
     purpose: params.purpose,
     userId: params.userId,
     userName: params.userName,
+    redirectUri: config.redirectUri,
     timestamp: Date.now(),
   };
 
@@ -222,7 +226,7 @@ export function generateAuthUrl(params: {
     };
   }
 
-  const oauth2Client = createOAuth2Client();
+  const oauth2Client = createOAuth2Client(config.redirectUri);
 
   const url = oauth2Client.generateAuthUrl({
     access_type: 'offline', // Required to obtain refresh_token
@@ -251,7 +255,7 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
       stateData = { branchId: 'main_branch', purpose: 'both' };
     }
 
-    const oauth2Client = createOAuth2Client();
+    const oauth2Client = createOAuth2Client(stateData.redirectUri);
     const { tokens } = await oauth2Client.getToken(code);
 
     oauth2Client.setCredentials(tokens);
