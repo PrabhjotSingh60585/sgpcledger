@@ -150,7 +150,7 @@ export function Header() {
         setSelectedUserIdForAdmin(value === 'all-users' ? null : value);
     };
 
-    const isStudentPortal = pathname?.startsWith('/dashboard/student') || 
+    const isStudentPortal = pathname === '/dashboard/student' || pathname?.startsWith('/dashboard/student/') || 
         normalizePortalRole(currentUserProfile?.role) === 'student' || 
         String(currentUserRole || '').toLowerCase() === 'student' || 
         Boolean((currentUserProfile as any)?.studentId);

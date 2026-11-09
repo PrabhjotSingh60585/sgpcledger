@@ -438,12 +438,9 @@ export function AttendanceSpreadsheetDialog({
       });
     });
 
-    // If no structure exists, provide standard DA, HRA, EPF, ESI default placeholders if hideUnusedComponents is false
+    // Only show columns for components that exist in active salary structures by default
     if (!hideUnusedComponents && earningsMap.size === 0 && deductionsMap.size === 0) {
-      earningsMap.set('DA', { id: 'da', name: 'DA', type: 'earning', calculationType: 'Percentage', value: 10, isAttendanceBased: true, code: 'DA' });
-      earningsMap.set('HRA', { id: 'hra', name: 'HRA', type: 'earning', calculationType: 'Percentage', value: 10, isAttendanceBased: true, code: 'HRA' });
-      deductionsMap.set('EPF', { id: 'epf', name: 'EPF', type: 'deduction', calculationType: 'Percentage', value: 24, isAttendanceBased: false, code: 'EPF' });
-      deductionsMap.set('ESI', { id: 'esi', name: 'ESI', type: 'deduction', calculationType: 'Percentage', value: 4, isAttendanceBased: false, code: 'ESI' });
+      // Keep strictly clean without phantom columns if no components exist
     }
 
     return {

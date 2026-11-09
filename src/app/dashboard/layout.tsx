@@ -274,7 +274,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const immersiveMode = useImmersiveMode();
   // Students and parents use the dashboard as a continuous mobile-friendly page.
   // Slide toggle is blocked to prevent app freeze / navigation loss.
-  const isStudentRoute = pathname?.startsWith('/dashboard/student');
+  const isStudentRoute = pathname === '/dashboard/student' || pathname?.startsWith('/dashboard/student/');
   const isStudentPortal = isStudentRoute || normalizePortalRole(currentUserProfile?.role) === 'student' || String(currentUserRole || '').toLowerCase() === 'student' || Boolean((currentUserProfile as any)?.studentId);
   const isImmersive = false;
   const exitImmersive = immersiveMode.exitImmersive;
