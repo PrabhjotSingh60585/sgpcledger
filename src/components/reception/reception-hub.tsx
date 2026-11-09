@@ -37,10 +37,13 @@ import {
   AlertCircle,
   HelpCircle,
   Sparkles,
+  FileText,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { cleanFirestoreData } from '@/lib/utils';
 import type { AdmissionEnquiry, VisitorLog, GatePass, CallLog, PostalRecord, FrontDeskComplaint } from '@/lib/types';
+import { downloadGatePassPdf } from '@/lib/gate-pass-pdf';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 
 export function ReceptionHub() {
   const db = useFirestore();
@@ -107,10 +110,8 @@ export function ReceptionHub() {
   const [callClassFilter, setCallClassFilter] = React.useState('ALL');
 
   const availableClasses = React.useMemo(() => {
-    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
     const fromStudents = (students || []).map(s => s.className || s.currentClass || '').filter(Boolean);
-    const combined = Array.from(new Set([...list, ...fromStudents]));
-    return combined.sort();
+    return getOrderedClassList(classFees, fromStudents);
   }, [classFees, students]);
 
   // Form states - Gate Pass
@@ -765,11 +766,12 @@ export function ReceptionHub() {
                     <TableHead className="text-[10px] font-black uppercase">Reason</TableHead>
                     <TableHead className="text-[10px] font-black uppercase">Departure</TableHead>
                     <TableHead className="text-[10px] font-black uppercase text-center">Status</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right pr-6">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {gatePasses.length === 0 ? (
-                    <TableRow><TableCell colSpan={6} className="h-32 text-center text-slate-400 text-xs">No gate passes issued.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={7} className="h-32 text-center text-slate-400 text-xs">No gate passes issued.</TableCell></TableRow>
                   ) : (
                     gatePasses.map(gp => (
                       <TableRow key={gp.id}>
@@ -779,6 +781,20 @@ export function ReceptionHub() {
                         <TableCell className="text-xs">{gp.reason}</TableCell>
                         <TableCell className="text-xs font-mono">{gp.outTime}</TableCell>
                         <TableCell className="text-center"><Badge className="bg-emerald-600 text-white text-[9px]">{gp.status}</Badge></TableCell>
+                        <TableCell className="text-right pr-6">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 px-2.5 rounded-xl font-bold text-xs gap-1.5 border-teal-300 text-teal-700 hover:bg-teal-50 shadow-2xs"
+                            onClick={() => downloadGatePassPdf(gp, {
+                              institutionName: currentUserProfile?.branchName,
+                              branchAddress: (currentUserProfile as any)?.address,
+                            })}
+                          >
+                            <FileText className="h-3.5 w-3.5 text-teal-600" />
+                            <span>PDF</span>
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))
                   )}

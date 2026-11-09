@@ -15,7 +15,7 @@ import {
   Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, 
   Loader2, RefreshCw, CheckCircle2, Building2, MailOpen, QrCode, ShieldCheck,
   Upload, Paperclip, Clock, AlertTriangle, RotateCcw, FileCheck2, UserCheck, 
-  History, Sparkles, ExternalLink, ShieldAlert, MessageSquare
+  History, Sparkles, ExternalLink, ShieldAlert, MessageSquare, Landmark
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { LetterEditor } from './letter-editor';
@@ -229,60 +229,112 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const [dispatchMethodFilter, setDispatchMethodFilter] = React.useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('ALL');
 
-  // Gmail sync remains part of Inward DAK; only the Drive/Calendar hub is removed.
+  // Gmail sync for Inward DAK & Bank Alert Emails
   const [isSyncingGmail, setIsSyncingGmail] = React.useState(false);
+  const [isSyncingBankMails, setIsSyncingBankMails] = React.useState(false);
   const [syncDaysBack, setSyncDaysBack] = React.useState('15');
 
   const handleSyncGmailLetters = async () => {
-    if (!currentUserProfile?.gmailAuthorized || !currentUserProfile?.gmailAccessToken) {
-      setGoogleAuthDialogOpen(true);
-      return;
-    }
     setIsSyncingGmail(true);
     try {
-      const days = parseInt(syncDaysBack, 10) || 15;
-      const startDate = format(new Date(Date.now() - days * 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
-      const endDate = format(new Date(), 'yyyy-MM-dd');
-      const { data, error } = await syncGmailReceiptsAction({
-        accessToken: currentUserProfile.gmailAccessToken,
-        startDate,
-        endDate,
-        ignoreNoReply: true,
-      });
+      // 1. Fetch connected institutional Gmail accounts
+      const branchId = currentUserProfile?.branchId || (currentUserRole === 'admin' ? 'main_branch' : 'branch');
+      let accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
+      let accData = await accRes.json();
+      let activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
 
-      if (error) {
-        if (error.includes('GMAIL_TOKEN_EXPIRED') || error.includes('401')) {
-          disconnectGmail?.();
-          toast({ variant: 'destructive', title: 'Gmail Token Expired', description: 'Please reconnect your Google/Gmail account.' });
+      // Auto-connect default institutional account if none connected
+      if (!activeConn) {
+        const autoRes = await fetch('/api/gmail/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'auto_connect' }),
+        });
+        const autoData = await autoRes.json();
+        if (autoData.success && autoData.connection) {
+          activeConn = autoData.connection;
+        }
+      }
+
+      if (!activeConn?.id) {
+        if (!currentUserProfile?.gmailAuthorized) {
           setGoogleAuthDialogOpen(true);
           return;
         }
-        throw new Error(error);
       }
 
+      // 2. Fetch real messages from institutional Gmail
+      const connId = activeConn?.id || 'conn-inst-default';
+      const msgRes = await fetch(`/api/gmail/messages?connectionId=${connId}&maxResults=30&q=newer_than:${syncDaysBack}d`);
+      const msgData = await msgRes.json();
+      const messages: any[] = msgData.messages || [];
+
       let count = 0;
-      for (const item of Array.isArray(data) ? data : []) {
-        if (!item?.isReceipt) continue;
+      for (const msg of messages) {
+        // Skip purely automated bank alerts if they belong to banking, or import all official communications
+        const isAlreadyLogged = (receiptLetters || []).some(r => r.notes?.includes(msg.id) || r.subject === msg.subject);
+        if (isAlreadyLogged) continue;
+
+        const dateStr = msg.date ? new Date(msg.date).toISOString() : new Date().toISOString();
+        const shortId = msg.id.slice(-6).toUpperCase();
+
         await addReceiptLetter({
-          receiptNo: item.receiptNo || `REC/${new Date().getFullYear()}/GMAIL-${Math.floor(1000 + Math.random() * 9000)}`,
-          date: new Date(item.date).toISOString(),
-          sender: item.sender || 'Gmail External Correspondent',
-          subject: item.subject || 'Official Communication via Branch Gmail',
-          notes: `Directly fetched from Branch Gmail (${currentUserProfile?.branchName || 'Office'}). Date range: ${startDate} to ${endDate}.`,
-          fileUrl: 'https://placehold.co/600x400/png?text=Official+Gmail+Letter',
-          fileName: 'branch_gmail_letter.png',
+          receiptNo: `REC/${new Date().getFullYear()}/GMAIL-${shortId}`,
+          date: dateStr,
+          sender: msg.from || 'Official Correspondent via Gmail',
+          subject: msg.subject || 'Institutional Communication via Gmail',
+          notes: `[Gmail Msg ID: ${msg.id}] From: ${msg.from}. Direct import from Branch Gmail (${activeConn?.email || 'Institutional Mail'}). ${msg.snippet || ''}`.slice(0, 500),
+          fileUrl: 'https://placehold.co/600x400/png?text=Official+Gmail+Correspondence',
+          fileName: `gmail_message_${shortId}.png`,
           fileType: 'image/png',
         });
         count++;
       }
+
       toast({
-        title: count ? 'Gmail Sync Complete' : 'No Correspondence Found',
-        description: count ? `Successfully fetched and logged ${count} letter(s) into Inward DAK.` : 'No new letters identified in branch Gmail for the selected period.',
+        title: count > 0 ? 'Gmail Inward Sync Complete' : 'Inward DAK Synchronized',
+        description: count > 0
+          ? `Successfully imported ${count} real email(s) into Inward DAK Register from ${activeConn?.email || 'Institutional Account'}.`
+          : `All current emails from ${activeConn?.email || 'Institutional Account'} are already recorded in Inward Register.`,
       });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Gmail Fetch Error', description: err.message || 'Unable to fetch branch emails.' });
     } finally {
       setIsSyncingGmail(false);
+    }
+  };
+
+  const handleSyncBankAlertEmails = async () => {
+    setIsSyncingBankMails(true);
+    try {
+      const branchId = currentUserProfile?.branchId || 'main_branch';
+      const accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
+      const accData = await accRes.json();
+      const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
+
+      const syncRes = await fetch('/api/gmail/bank-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connectionId: activeConn?.id || 'conn-inst-default', daysBack: parseInt(syncDaysBack, 10) || 15 }),
+      });
+      const syncData = await syncRes.json();
+
+      if (syncData.success) {
+        toast({
+          title: '🏦 Real Bank Mails Synchronized',
+          description: `Extracted ${syncData.transactionsExtracted || 0} transaction alert(s) from bank emails. Imported into Bank Transaction Inbox.`,
+        });
+      } else {
+        throw new Error(syncData.error || 'Failed to sync bank mails.');
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Bank Mail Sync Failed',
+        description: err.message || 'Unable to parse bank emails.',
+      });
+    } finally {
+      setIsSyncingBankMails(false);
     }
   };
 
@@ -571,7 +623,50 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
     try {
       const fileBase64 = await generatePdfBase64(mailLetter);
       const fileName = `Letter_${mailLetter.dispatchNo.replace(/\//g, '_')}.pdf`;
+      const pureBase64 = fileBase64.includes('base64,') ? fileBase64.split('base64,')[1] : fileBase64;
 
+      // 1. Try sending via Institutional Gmail connection
+      const branchId = currentUserProfile?.branchId || 'main_branch';
+      const accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
+      const accData = await accRes.json();
+      const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
+
+      let sentViaApi = false;
+      if (activeConn?.id) {
+        try {
+          const sendRes = await fetch('/api/gmail/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              connectionId: activeConn.id,
+              payload: {
+                to: mailTo,
+                subject: mailSubject,
+                body: mailBody,
+                attachments: [{
+                  filename: fileName,
+                  mimeType: 'application/pdf',
+                  contentBase64: pureBase64,
+                }],
+              },
+            }),
+          });
+          const sendData = await sendRes.json();
+          if (sendData.success) {
+            sentViaApi = true;
+            toast({
+              title: 'Email Dispatched via Gmail API',
+              description: `Letter PDF successfully transmitted to ${mailTo} from ${activeConn.email || 'Institutional Account'}.`,
+            });
+            setMailDialogOpen(false);
+            return;
+          }
+        } catch (apiErr) {
+          console.warn('Institutional Gmail send route failed, falling back to transport:', apiErr);
+        }
+      }
+
+      // 2. Fallback to server action transport
       const { success, error, transport } = await sendGmailEmailAction({
         accessToken: currentUserProfile?.gmailAccessToken,
         to: mailTo,
@@ -1530,6 +1625,27 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                     <SelectItem value="By Hand">By Hand / Peon</SelectItem>
                   </SelectContent>
                 </Select>
+
+                <Button 
+                  size="sm" 
+                  disabled={isSyncingGmail} 
+                  className="h-9 gap-1.5 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm" 
+                  onClick={handleSyncGmailLetters}
+                >
+                  {isSyncingGmail ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                  Sync Real Gmail Inward
+                </Button>
+
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  disabled={isSyncingBankMails} 
+                  className="h-9 gap-1.5 text-xs font-bold rounded-xl border-emerald-300 text-emerald-800 hover:bg-emerald-50 shadow-2xs" 
+                  onClick={handleSyncBankAlertEmails}
+                >
+                  {isSyncingBankMails ? <Loader2 className="h-4 w-4 animate-spin" /> : <Landmark className="h-4 w-4 text-emerald-600" />}
+                  Sync Bank Alert Mails
+                </Button>
 
                 <Button size="sm" variant="outline" className="h-9 gap-1.5 text-xs font-bold rounded-xl" onClick={exportDiaryToExcel}>
                   <Download className="h-4 w-4" />

@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { collection, doc, onSnapshot, query, where, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,9 +61,8 @@ export function LibraryHub() {
   const [borrowerSearchQuery, setBorrowerSearchQuery] = React.useState('');
 
   const libraryAvailableClasses = React.useMemo(() => {
-    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
     const fromStudents = (students || []).map(s => s.className || s.currentClass || '').filter(Boolean);
-    return Array.from(new Set([...list, ...fromStudents])).sort();
+    return getOrderedClassList(classFees, fromStudents);
   }, [classFees, students]);
 
   // Dialog States

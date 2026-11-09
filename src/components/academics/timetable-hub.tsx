@@ -49,6 +49,7 @@ import { AutomaticSlotSuggestionsView } from './automatic-slot-suggestions-view'
 import { SubstitutionCentreView } from './substitution-centre-view';
 import { WorkloadAndReportsView } from './workload-and-reports-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -455,12 +456,18 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     setSubjects(newSubjects);
   };
 
-  // Synchronize available classes strictly from the institutional Fee Hub (classFees)
+  // Synchronize available classes strictly from the institutional Fee Hub (classFees) respecting srNo order
   const officialClasses = React.useMemo(() => {
-    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
     const fromPeriods = periods.map(p => p.className).filter(Boolean);
-    return Array.from(new Set([...list, ...fromPeriods])).sort();
+    return getOrderedClassList(classFees, fromPeriods);
   }, [classFees, periods]);
+
+  // Default selectedClass to the first ordered class so timetable builder is immediately active
+  React.useEffect(() => {
+    if (selectedClass === 'all' && officialClasses.length > 0) {
+      setSelectedClass(officialClasses[0]);
+    }
+  }, [officialClasses, selectedClass]);
 
   // Set initial form class if available
   React.useEffect(() => {

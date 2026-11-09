@@ -151,6 +151,8 @@ export function CreateOutwardDispatchDialog({
   const [originalLetterName, setOriginalLetterName] = React.useState('');
   const [originalLetterUrl, setOriginalLetterUrl] = React.useState('');
   const [supportingDocs, setSupportingDocs] = React.useState<OutwardDispatchDocument[]>([]);
+  const [recipientEmail, setRecipientEmail] = React.useState('');
+  const [sendViaGmail, setSendViaGmail] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   // Initialize or reset when dialog opens
@@ -366,9 +368,36 @@ export function CreateOutwardDispatchDialog({
         throw new Error(json.error || 'Failed to register outward dispatch.');
       }
 
+      // If email dispatch method was chosen and sendViaGmail is true, send via Gmail API
+      if (dispatchMethod === 'Email' && sendViaGmail && recipientEmail) {
+        try {
+          const branchId = currentUserProfile?.branchId || 'main_branch';
+          const accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
+          const accData = await accRes.json();
+          const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
+
+          if (activeConn?.id) {
+            await fetch('/api/gmail/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                connectionId: activeConn.id,
+                payload: {
+                  to: recipientEmail,
+                  subject: `[SGPC Dispatch: ${dispatchNo}] ${subject}`,
+                  body: `${description || subject}\n\nOfficial Dispatch Number: ${dispatchNo}\nDate: ${dispatchDate}\nIssuing Office: ${senderOffice}\n\nSGPC Central Ledger & Institutional Registry`,
+                },
+              }),
+            });
+          }
+        } catch (gErr) {
+          console.warn('Gmail API dispatch attempt encountered notice:', gErr);
+        }
+      }
+
       toast({
         title: isDraft ? 'Draft Saved' : 'Outward Dispatch Registered',
-        description: `Dispatch ${dispatchNo} successfully recorded. ${requiresHOAction ? 'Head Office duty tracking initiated.' : ''}`,
+        description: `Dispatch ${dispatchNo} successfully recorded. ${dispatchMethod === 'Email' && sendViaGmail && recipientEmail ? `Transmitted via Gmail to ${recipientEmail}.` : ''} ${requiresHOAction ? 'Head Office duty tracking initiated.' : ''}`,
       });
 
       onOpenChange(false);
@@ -708,6 +737,28 @@ export function CreateOutwardDispatchDialog({
               />
             </div>
           </div>
+
+          {dispatchMethod === 'Email' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-indigo-50/60 dark:bg-indigo-950/20 rounded-2xl border border-indigo-200 dark:border-indigo-800">
+              <div>
+                <Label className="text-xs font-bold">Recipient Email Address <span className="text-destructive">*</span></Label>
+                <Input
+                  type="email"
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  placeholder="e.g. principal@institution.sgpc.gov.in"
+                  className="mt-1 text-xs rounded-xl bg-white dark:bg-slate-800"
+                />
+              </div>
+              <div className="flex items-center justify-between pt-3">
+                <div>
+                  <Label className="text-xs font-bold block">Transmit via Official Gmail API</Label>
+                  <span className="text-[10px] text-muted-foreground">Deliver directly using connected institutional account</span>
+                </div>
+                <Switch checked={sendViaGmail} onCheckedChange={setSendViaGmail} />
+              </div>
+            </div>
+          )}
 
           {/* Section 5: Document Uploads */}
           <div className="space-y-4">

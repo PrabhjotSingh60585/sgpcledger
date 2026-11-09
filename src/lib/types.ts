@@ -405,6 +405,10 @@ export type Expense = {
   date: string;
   description: string;
   amount: number;
+  baseAmount?: number;
+  taxType?: string;
+  taxRate?: number;
+  taxAmount?: number;
   billIds: string[];
   adjustments: { advanceId: string; amount: number }[];
   billStatus: 'Passed Bill' | 'Unpassed Bill';

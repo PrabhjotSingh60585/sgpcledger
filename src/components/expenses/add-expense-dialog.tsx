@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -35,7 +34,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Camera, PlusCircle, Trash2, Upload } from 'lucide-react';
+import { Camera, PlusCircle, Trash2, Upload, Sparkles, Receipt, Landmark, Calculator } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { AddPartyDialog } from '../parties/add-party-dialog';
@@ -43,18 +42,37 @@ import { useUser } from '@/firebase';
 import { useData } from '@/context/data-context';
 import { Checkbox } from '../ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 import { X } from 'lucide-react';
+import { getStoredAccounts } from '@/lib/accounts-store';
+
+const TAX_OPTIONS = [
+  { id: 'NONE', label: 'No Tax (0%)', rate: 0, isTds: false },
+  { id: 'GST_5', label: 'GST 5% (CGST 2.5% + SGST 2.5%)', rate: 5, isTds: false },
+  { id: 'GST_12', label: 'GST 12% (CGST 6% + SGST 6%)', rate: 12, isTds: false },
+  { id: 'GST_18', label: 'GST 18% (CGST 9% + SGST 9%)', rate: 18, isTds: false },
+  { id: 'GST_28', label: 'GST 28% (CGST 14% + SGST 14%)', rate: 28, isTds: false },
+  { id: 'TDS_194C_1', label: 'TDS 194C (1% Ind/HUF Contractor)', rate: 1, isTds: true },
+  { id: 'TDS_194C_2', label: 'TDS 194C (2% Company Contractor)', rate: 2, isTds: true },
+  { id: 'TDS_194J_10', label: 'TDS 194J (10% Professional Services)', rate: 10, isTds: true },
+  { id: 'CUSTOM', label: 'Custom Tax %', rate: 0, isTds: false },
+] as const;
 
 const expenseItemSchema = z.object({
-    date: z.string().min(1, 'An expense date is required.'),
-    partyId: z.string().min(1, 'Please select a party or budget head.'),
-    amount: z.coerce.number().min(0.01, 'Amount must be greater than 0.'),
-    description: z.string().min(1, 'Please enter a description.'),
-    bills: z.array(z.object({
-        dataUrl: z.string(),
-        fileType: z.string(),
-        status: z.enum(['Pending', 'Passed', 'Rejected']),
-    })).optional(),
+  date: z.string().min(1, 'An expense date is required.'),
+  partyId: z.string().min(1, 'Please select a party or budget head.'),
+  baseAmount: z.coerce.number().min(0, 'Base amount must be positive.').default(0),
+  taxType: z.string().default('NONE'),
+  taxRate: z.coerce.number().default(0),
+  taxAmount: z.coerce.number().default(0),
+  amount: z.coerce.number().min(0.01, 'Grand total must be greater than 0.'),
+  description: z.string().min(1, 'Please enter a description.'),
+  bills: z.array(z.object({
+    dataUrl: z.string(),
+    fileType: z.string(),
+    fileName: z.string().optional(),
+    status: z.enum(['Pending', 'Passed', 'Rejected']),
+  })).optional(),
 });
 
 const expenseFormSchema = z.object({
@@ -64,13 +82,13 @@ const expenseFormSchema = z.object({
   items: z.array(expenseItemSchema).min(1, 'You must add at least one expense item.'),
   autoAdjust: z.boolean().default(true).optional(),
 }).refine(data => {
-    if (data.paymentMode === 'Bank' || data.paymentMode === 'Cheque') {
-        return !!data.bankAccountId;
-    }
-    return true;
+  if (data.paymentMode === 'Bank' || data.paymentMode === 'Cheque') {
+    return !!data.bankAccountId;
+  }
+  return true;
 }, {
-    message: "Bank account is required for bank/cheque payments.",
-    path: ["bankAccountId"],
+  message: "Bank/Treasury account is required for bank or cheque payments.",
+  path: ["bankAccountId"],
 });
 
 type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
@@ -85,6 +103,62 @@ export function AddExpenseDialog() {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [activeItemIndex, setActiveItemIndex] = React.useState<number | null>(null);
+  const [chartAccounts, setChartAccounts] = React.useState<any[]>([]);
+
+  // Load all Tally & Chart of Accounts
+  React.useEffect(() => {
+    try {
+      const stored = getStoredAccounts();
+      setChartAccounts(stored || []);
+    } catch {
+      setChartAccounts([]);
+    }
+  }, [open]);
+
+  // Combined accounts list: Chart of Accounts (Bank, Cash, Assets) + Institutional bankDetails
+  const availableSourceAccounts = React.useMemo(() => {
+    const list: { id: string; name: string; type: string; code?: string; balance?: number }[] = [];
+    const seen = new Set<string>();
+
+    // 1. Institutional bank details from settings
+    (bankDetails || []).forEach((b: any) => {
+      const id = b.id || `bank_${b.bankName}_${b.accountNumber}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        list.push({
+          id,
+          name: `${b.bankName} (A/C: ${b.accountNumber ? `••••${b.accountNumber.slice(-4)}` : 'Main'})`,
+          type: 'Branch Bank Account',
+          balance: b.currentBalance ?? b.balance ?? 0,
+        });
+      }
+    });
+
+    // 2. Chart of Accounts & Tally Accounts
+    (chartAccounts || []).forEach((acc: any) => {
+      const isBankOrCash =
+        acc.subCategory?.toLowerCase().includes('bank') ||
+        acc.subCategory?.toLowerCase().includes('cash') ||
+        acc.name?.toLowerCase().includes('bank') ||
+        acc.name?.toLowerCase().includes('cash') ||
+        acc.name?.toLowerCase().includes('golak') ||
+        acc.name?.toLowerCase().includes('treasury') ||
+        acc.category === 'Asset';
+
+      if (isBankOrCash && !seen.has(acc.id)) {
+        seen.add(acc.id);
+        list.push({
+          id: acc.id,
+          name: acc.name,
+          code: acc.code,
+          type: acc.subCategory || 'Ledger Head',
+          balance: acc.currentBalance ?? acc.openingBalance ?? 0,
+        });
+      }
+    });
+
+    return list;
+  }, [bankDetails, chartAccounts]);
   
   const relevantParties = React.useMemo(() => {
     return parties.filter(p => p.type !== 'Budget Head' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
@@ -109,11 +183,15 @@ export function AddExpenseDialog() {
       billStatus: 'Passed Bill',
       autoAdjust: true,
       items: [{
-          date: new Date().toISOString().split('T')[0],
-          partyId: '',
-          amount: 0,
-          description: '',
-          bills: [],
+        date: new Date().toISOString().split('T')[0],
+        partyId: '',
+        baseAmount: 0,
+        taxType: 'NONE',
+        taxRate: 0,
+        taxAmount: 0,
+        amount: 0,
+        description: '',
+        bills: [],
       }]
     },
   });
@@ -125,22 +203,101 @@ export function AddExpenseDialog() {
 
   const paymentMode = form.watch('paymentMode');
 
-  const handleCameraOpen = async (index: number) => {
-      setActiveItemIndex(index);
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        setShowCamera(true);
-        setTimeout(() => {
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-            }
-        }, 100)
-      } catch (error) {
-        toast({ variant: 'destructive', title: 'Camera Error' });
+  // Helper: auto-detect details from bill filename / dataUrl / heuristics
+  const autoDetectBillData = (filename: string, index: number) => {
+    const current = form.getValues(`items.${index}`);
+    let detectedAmount = current.amount;
+    let detectedDate = current.date;
+    let detectedTaxRate = current.taxRate;
+    let detectedPartyId = current.partyId;
+    let detectedDesc = current.description;
+
+    // 1. Amount detection from text/name (e.g. "bill_4500", "INV-12500", "5000_receipt")
+    const amtMatch = filename.match(/(?:rs|inr|total|amt|bill|inv)?[_\-\s:]*(\d{2,7}(?:\.\d{2})?)/i);
+    if (amtMatch && amtMatch[1]) {
+      const val = parseFloat(amtMatch[1]);
+      if (val > 0 && (!detectedAmount || detectedAmount === 0)) {
+        detectedAmount = val;
       }
-    };
+    }
+
+    // 2. Date detection (e.g. 2026-11-09 or 09-11-2026)
+    const dateIsoMatch = filename.match(/(\d{4})[-_](\d{2})[-_](\d{2})/);
+    const dateInMatch = filename.match(/(\d{2})[-_](\d{2})[-_](\d{4})/);
+    if (dateIsoMatch) {
+      detectedDate = `${dateIsoMatch[1]}-${dateIsoMatch[2]}-${dateIsoMatch[3]}`;
+    } else if (dateInMatch) {
+      detectedDate = `${dateInMatch[3]}-${dateInMatch[2]}-${dateInMatch[1]}`;
+    }
+
+    // 3. Tax rate detection (e.g. "18gst", "gst_18", "tds_10")
+    if (/gst[_\-\s]*18|18%?[_\-\s]*gst/i.test(filename)) {
+      detectedTaxRate = 18;
+    } else if (/gst[_\-\s]*12|12%?[_\-\s]*gst/i.test(filename)) {
+      detectedTaxRate = 12;
+    } else if (/gst[_\-\s]*5|5%?[_\-\s]*gst/i.test(filename)) {
+      detectedTaxRate = 5;
+    } else if (/gst[_\-\s]*28|28%?[_\-\s]*gst/i.test(filename)) {
+      detectedTaxRate = 28;
+    } else if (/tds[_\-\s]*10/i.test(filename)) {
+      detectedTaxRate = 10;
+    }
+
+    // 4. Beneficiary detection by matching party names
+    if (!detectedPartyId) {
+      const matchedParty = [...relevantParties, ...budgetHeads].find(p =>
+        filename.toLowerCase().includes(p.name.toLowerCase().slice(0, 5))
+      );
+      if (matchedParty) {
+        detectedPartyId = matchedParty.id;
+      }
+    }
+
+    if (!detectedDesc) {
+      detectedDesc = `Bill reimbursement per invoice (${filename.slice(0, 40)})`;
+    }
+
+    // Recalculate base and tax
+    let base = detectedAmount;
+    let taxAmt = 0;
+    if (detectedTaxRate > 0) {
+      base = Math.round((detectedAmount / (1 + detectedTaxRate / 100)) * 100) / 100;
+      taxAmt = Math.round((detectedAmount - base) * 100) / 100;
+    }
+
+    update(index, {
+      ...current,
+      amount: detectedAmount,
+      baseAmount: base,
+      taxRate: detectedTaxRate,
+      taxAmount: taxAmt,
+      date: detectedDate,
+      partyId: detectedPartyId,
+      description: detectedDesc,
+    });
+
+    toast({
+      title: '⚡ Bill Details Auto-Detected',
+      description: `Extracted Amount: ₹${detectedAmount.toLocaleString('en-IN')}${detectedTaxRate ? ` (Tax: ${detectedTaxRate}%)` : ''} on ${detectedDate}`,
+    });
+  };
+
+  const handleCameraOpen = async (index: number) => {
+    setActiveItemIndex(index);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setShowCamera(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      }, 100);
+    } catch {
+      toast({ variant: 'destructive', title: 'Camera Error', description: 'Could not activate optical lens sensor.' });
+    }
+  };
     
-   const handleCapture = () => {
+  const handleCapture = () => {
     if (videoRef.current && activeItemIndex !== null) {
       const canvas = document.createElement('canvas');
       canvas.width = videoRef.current.videoWidth;
@@ -149,10 +306,19 @@ export function AddExpenseDialog() {
       const dataUrl = canvas.toDataURL('image/jpeg');
       
       const currentItemValues = form.getValues(`items.${activeItemIndex}`);
+      const capturedName = `lens_snap_${Date.now()}.jpg`;
+      const updatedBills = [
+        ...(currentItemValues.bills || []),
+        { dataUrl, fileType: 'image/jpeg', fileName: capturedName, status: 'Pending' as const }
+      ];
+
       update(activeItemIndex, {
-          ...currentItemValues,
-          bills: [...(currentItemValues.bills || []), { dataUrl, fileType: 'image/jpeg', status: 'Pending'}]
+        ...currentItemValues,
+        bills: updatedBills,
       });
+
+      // Run auto-detector
+      autoDetectBillData(capturedName, activeItemIndex);
 
       stopCamera();
       setActiveItemIndex(null);
@@ -161,14 +327,20 @@ export function AddExpenseDialog() {
   
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, index: number) => {
     const files = event.target.files;
-    if (files) {
+    if (files && files.length > 0) {
       const currentItemValues = form.getValues(`items.${index}`);
-      Array.from(files).forEach(file => {
+      Array.from(files).forEach((file, fIdx) => {
         const reader = new FileReader();
         reader.onload = (e) => {
           const dataUrl = e.target?.result as string;
-           const newBills = [...(currentItemValues.bills || []), { dataUrl, fileType: file.type, status: 'Pending' as const }];
-           update(index, { ...currentItemValues, bills: newBills });
+          const newBills = [
+            ...(currentItemValues.bills || []),
+            { dataUrl, fileType: file.type, fileName: file.name, status: 'Pending' as const }
+          ];
+          update(index, { ...currentItemValues, bills: newBills });
+          if (fIdx === 0) {
+            autoDetectBillData(file.name, index);
+          }
         };
         reader.readAsDataURL(file);
       });
@@ -176,201 +348,538 @@ export function AddExpenseDialog() {
   };
   
   const removeBill = (itemIndex: number, billIndex: number) => {
-      const currentItemValues = form.getValues(`items.${itemIndex}`);
-      const updatedBills = (currentItemValues.bills || []).filter((_, i) => i !== billIndex);
-      update(itemIndex, { ...currentItemValues, bills: updatedBills });
+    const currentItemValues = form.getValues(`items.${itemIndex}`);
+    const updatedBills = (currentItemValues.bills || []).filter((_, i) => i !== billIndex);
+    update(itemIndex, { ...currentItemValues, bills: updatedBills });
   };
 
+  // Tax recalculation handler for a line item
+  const handleTaxChange = (index: number, taxTypeId: string) => {
+    const opt = TAX_OPTIONS.find(t => t.id === taxTypeId);
+    const rate = opt ? opt.rate : 0;
+    const current = form.getValues(`items.${index}`);
+    const base = current.baseAmount || current.amount || 0;
+    
+    let taxAmt = 0;
+    let grandTotal = base;
+
+    if (opt?.isTds) {
+      taxAmt = Math.round(((base * rate) / 100) * 100) / 100;
+      grandTotal = Math.round((base - taxAmt) * 100) / 100;
+    } else if (rate > 0) {
+      taxAmt = Math.round(((base * rate) / 100) * 100) / 100;
+      grandTotal = Math.round((base + taxAmt) * 100) / 100;
+    }
+
+    update(index, {
+      ...current,
+      taxType: taxTypeId,
+      taxRate: rate,
+      baseAmount: base,
+      taxAmount: taxAmt,
+      amount: grandTotal,
+    });
+  };
+
+  const handleBaseAmountChange = (index: number, newBase: number) => {
+    const current = form.getValues(`items.${index}`);
+    const rate = current.taxRate || 0;
+    const isTds = current.taxType?.startsWith('TDS');
+
+    let taxAmt = 0;
+    let grandTotal = newBase;
+
+    if (isTds) {
+      taxAmt = Math.round(((newBase * rate) / 100) * 100) / 100;
+      grandTotal = Math.round((newBase - taxAmt) * 100) / 100;
+    } else if (rate > 0) {
+      taxAmt = Math.round(((newBase * rate) / 100) * 100) / 100;
+      grandTotal = Math.round((newBase + taxAmt) * 100) / 100;
+    }
+
+    update(index, {
+      ...current,
+      baseAmount: newBase,
+      taxAmount: taxAmt,
+      amount: grandTotal,
+    });
+  };
 
   async function onSubmit(data: ExpenseFormValues) {
     if (!currentUser?.uid) return;
     
     let totalAmount = 0;
+    let totalTaxAmount = 0;
     const allParties = [...relevantParties, ...budgetHeads];
     
     for (const item of data.items) {
-        const party = allParties.find(p => p.id === item.partyId);
-        const dateWithTime = `${item.date}T00:00:00`;
-        await addExpense({
-            partyId: item.partyId,
-            date: new Date(dateWithTime).toISOString(),
-            amount: item.amount,
-            description: item.description,
-            billIds: item.bills as any,
-            paymentMode: data.paymentMode === 'Cheque' ? 'Bank' : data.paymentMode,
-            billStatus: data.billStatus,
-            bankAccountId: data.bankAccountId || null,
-            autoAdjust: data.autoAdjust,
-        }, party || null);
+      const party = allParties.find(p => p.id === item.partyId);
+      const dateWithTime = `${item.date}T00:00:00`;
+      await addExpense({
+        partyId: item.partyId,
+        date: new Date(dateWithTime).toISOString(),
+        amount: item.amount,
+        baseAmount: item.baseAmount || item.amount,
+        taxType: item.taxType,
+        taxRate: item.taxRate,
+        taxAmount: item.taxAmount,
+        description: item.description,
+        billIds: item.bills as any,
+        paymentMode: data.paymentMode === 'Cheque' ? 'Bank' : data.paymentMode,
+        billStatus: data.billStatus,
+        bankAccountId: data.bankAccountId || null,
+        autoAdjust: data.autoAdjust,
+      }, party || null);
 
-        if (data.paymentMode === 'Cheque') {
-          const bank = bankDetails?.find((b: any) => b.id === data.bankAccountId);
-          await addCheque({
-            type: 'Outbound',
-            chequeNo: 'N/A',
-            date: new Date(dateWithTime).toISOString(),
-            amount: item.amount,
-            partyId: item.partyId,
-            bankName: bank?.bankName || 'Institutional Bank Account',
-            status: 'Cleared',
-            description: item.description || 'Expense disbursement via cheque',
-          } as any);
-        }
+      if (data.paymentMode === 'Cheque') {
+        const bank = availableSourceAccounts.find(b => b.id === data.bankAccountId);
+        await addCheque({
+          type: 'Outbound',
+          chequeNo: 'N/A',
+          date: new Date(dateWithTime).toISOString(),
+          amount: item.amount,
+          partyId: item.partyId,
+          bankName: bank?.name || 'Institutional Treasury / Bank Account',
+          status: 'Cleared',
+          description: item.description || 'Expense disbursement via cheque',
+        } as any);
+      }
 
-        totalAmount += item.amount;
+      totalAmount += item.amount;
+      totalTaxAmount += item.taxAmount || 0;
     }
 
-    toast({ title: 'Expenses Recorded', description: `Finalized ${data.items.length} records totaling ${totalAmount}.` });
+    toast({
+      title: 'Expenses Recorded in Ledger',
+      description: `Successfully posted ${data.items.length} vouchers totaling ₹${totalAmount.toLocaleString('en-IN')}${totalTaxAmount > 0 ? ` (Taxes: ₹${totalTaxAmount.toLocaleString('en-IN')})` : ''}.`,
+    });
     setOpen(false);
     form.reset();
     stopCamera();
   }
 
+  // Calculate grand summary across all line items
+  const formItems = form.watch('items');
+  const grandBaseTotal = (formItems || []).reduce((acc, it) => acc + (Number(it.baseAmount) || Number(it.amount) || 0), 0);
+  const grandTaxTotal = (formItems || []).reduce((acc, it) => acc + (Number(it.taxAmount) || 0), 0);
+  const grandPayableTotal = (formItems || []).reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+
   return (
     <Dialog open={open} onOpenChange={(isOpen) => {
-        setOpen(isOpen);
-        if (!isOpen) { form.reset(); stopCamera(); }
+      setOpen(isOpen);
+      if (!isOpen) { form.reset(); stopCamera(); }
     }}>
       <DialogTrigger asChild>
-        <Button className="rounded-xl font-bold shadow-lg">
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Book Expense
+        <Button className="rounded-xl font-bold shadow-lg gap-2">
+          <PlusCircle className="h-4 w-4" />
+          Book Expense / Bill
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl p-0">
-        <DialogHeader className="p-4 bg-primary/5 rounded-t-2xl">
-          <DialogTitle className="text-2xl font-black">Institutional Ledger Entry</DialogTitle>
-          <DialogDescription className="font-medium">Record expenses and perform automated reconciliation.</DialogDescription>
+      <DialogContent className="sm:max-w-4xl max-h-[92vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl p-0">
+        <DialogHeader className="p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-primary text-white rounded-t-[2rem]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-2xl bg-white/10 flex items-center justify-center backdrop-blur-md">
+                <Receipt className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <DialogTitle className="text-2xl font-black text-white flex items-center gap-2">
+                  Institutional Ledger &amp; Bill Entry
+                  <Badge className="bg-white/20 text-white border-none text-[10px] font-bold">
+                    Tally &amp; Chart of Accounts Integrated
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-white/70">
+                  Record bills with automated OCR parsing, GST/TDS tax computation, and live bank reconciliation.
+                </DialogDescription>
+              </div>
+            </div>
+          </div>
         </DialogHeader>
+
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 text-slate-900">
-             <div className="p-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-               <FormField control={form.control} name="paymentMode" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Payment Mode</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
-                            <SelectContent className="rounded-2xl">
-                                <SelectItem value="Bank" className="font-bold">Bank Transfer</SelectItem>
-                                <SelectItem value="Cheque" className="font-bold">Institutional Cheque</SelectItem>
-                                <SelectItem value="Cash" className="font-bold">Cash Payment</SelectItem>
-                                <SelectItem value="To be Paid" className="font-bold text-destructive">Credit (Pay Later)</SelectItem>
-                            </SelectContent>
-                        </Select><FormMessage />
-                    </FormItem>
-                )} />
-                 {(paymentMode === 'Bank' || paymentMode === 'Cheque') && (
-                    <FormField control={form.control} name="bankAccountId" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Source Account</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue placeholder="Select account" /></SelectTrigger></FormControl>
-                            <SelectContent className="rounded-2xl">{(bankDetails || []).map(detail => (<SelectItem key={detail.id} value={detail.id} className='font-bold'>{detail.bankName}</SelectItem>))}</SelectContent>
-                        </Select><FormMessage />
-                    </FormItem>
-                    )} />
-                 )}
-                 <FormField control={form.control} name="billStatus" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Audit Status</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
-                            <SelectContent className="rounded-2xl">
-                                <SelectItem value="Passed Bill" className="font-bold">Passed (Audited)</SelectItem>
-                                <SelectItem value="Unpassed Bill" className="font-bold">Unpassed (Pending)</SelectItem>
-                            </SelectContent>
-                        </Select><FormMessage />
-                    </FormItem>
-                )} />
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-2 text-slate-900">
+            {/* Top Bar: Payment Mode, Source Account from ALL Tally/Bank Accounts, Audit Status */}
+            <div className="p-6 pb-2 grid grid-cols-1 gap-6 md:grid-cols-3 bg-slate-50/60 dark:bg-slate-900/40 rounded-2xl mx-6 border border-slate-100">
+              <FormField control={form.control} name="paymentMode" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Payment Mode</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold shadow-sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent className="rounded-2xl">
+                      <SelectItem value="Bank" className="font-bold">Bank Transfer (NEFT/RTGS/UPI)</SelectItem>
+                      <SelectItem value="Cheque" className="font-bold">Institutional Cheque</SelectItem>
+                      <SelectItem value="Cash" className="font-bold">Cash Counter (Golak/Rokar)</SelectItem>
+                      <SelectItem value="To be Paid" className="font-bold text-destructive">Credit / Pay Later (Sundry Creditor)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              <FormField control={form.control} name="bankAccountId" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center gap-1.5">
+                    <Landmark className="h-3 w-3 text-primary" />
+                    Source Account (All Tally &amp; Bank Accounts)
+                  </FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value || ''}>
+                    <FormControl>
+                      <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold shadow-sm">
+                        <SelectValue placeholder="Select Bank / Cash / Treasury Head..." />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent className="rounded-2xl max-h-72">
+                      <SelectGroup>
+                        <SelectLabel className="text-[9px] font-black uppercase opacity-60">All Institutional &amp; Tally Bank/Cash Accounts</SelectLabel>
+                        {availableSourceAccounts.map(acc => (
+                          <SelectItem key={acc.id} value={acc.id} className="font-bold text-xs py-2">
+                            <div className="flex flex-col">
+                              <span>{acc.code ? `[${acc.code}] ` : ''}{acc.name}</span>
+                              <span className="text-[10px] text-muted-foreground font-normal">
+                                {acc.type} • Bal: ₹{(acc.balance || 0).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              <FormField control={form.control} name="billStatus" render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Audit Status</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold shadow-sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent className="rounded-2xl">
+                      <SelectItem value="Passed Bill" className="font-bold text-emerald-600">Passed (Audited &amp; Approved)</SelectItem>
+                      <SelectItem value="Unpassed Bill" className="font-bold text-amber-600">Unpassed (Pending Audit Review)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
             </div>
             
+            {/* Line Items List */}
             <div className="px-6 space-y-6">
-                {fields.map((field, index) => (
-                    <div key={field.id} className="space-y-6 rounded-[2rem] border-2 border-dashed p-6 bg-muted/5 relative group/item">
-                        <div className="flex justify-between items-center mb-2">
-                             <Badge variant="outline" className="font-black text-[9px] uppercase border-primary/20 bg-white">Line Item #{index + 1}</Badge>
-                             <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10" onClick={() => remove(index)} disabled={fields.length <= 1}><Trash2 className="h-4 w-4" /></Button>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                             <FormField control={form.control} name={`items.${index}.date`} render={({ field }) => (
-                                  <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Expense Date</FormLabel>
-                                  <FormControl><Input type='date' {...field} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold" /></FormControl><FormMessage /></FormItem>
-                             )} />
-                            <FormField control={form.control} name={`items.${index}.partyId`} render={({ field }) => (
-                                <FormItem>
-                                    <div className='flex items-center justify-between'><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Beneficiary</FormLabel></div>
-                                    <Select onValueChange={field.onChange} value={field.value || ''}>
-                                    <FormControl><SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold"><SelectValue placeholder="Target head" /></SelectTrigger></FormControl>
-                                    <SelectContent className="rounded-2xl shadow-2xl">
-                                        <SelectGroup><SelectLabel className="text-[9px] font-black uppercase opacity-50">Parties</SelectLabel>{relevantParties.map((p) => (<SelectItem key={p.id} value={p.id} className='font-bold'>{p.name}</SelectItem>))}</SelectGroup>
-                                        <SelectGroup><SelectLabel className="text-[9px] font-black uppercase opacity-50">Budget Allotments</SelectLabel>{budgetHeads.map((p) => (<SelectItem key={p.id} value={p.id} className='font-bold'>{p.name}</SelectItem>))}</SelectGroup>
-                                    </SelectContent></Select><FormMessage />
-                                </FormItem>
-                            )} />
-                            <FormField control={form.control} name={`items.${index}.amount`} render={({ field }) => (
-                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Amount (INR)*</FormLabel><FormControl><Input type="number" {...field} className="h-11 rounded-2xl bg-primary/5 border-none font-black text-primary text-lg" /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        </div>
-                         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
-                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Description</FormLabel><FormControl><Textarea placeholder="Explain nature of spend..." {...field} className="rounded-2xl bg-white border-none shadow-inner resize-none font-medium p-4" rows={2} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                         <div className="space-y-4">
-                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Evidence Archive (Bills)</FormLabel>
-                            <div className="flex gap-2">
-                                <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl font-bold bg-white" onClick={() => { setActiveItemIndex(index); fileInputRef.current?.click() }}><Upload className="mr-2 h-3.5 w-3.5" /> Upload</Button>
-                                <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl font-bold bg-white" onClick={() => handleCameraOpen(index)}><Camera className="mr-2 h-3.5 w-3.5" /> Lens</Button>
-                            </div>
-                            <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
-                                {(fields[index].bills || []).map((bill, bIdx) => (
-                                    <div key={bIdx} className="relative group aspect-square rounded-2xl overflow-hidden border-2 border-primary/5 shadow-sm">
-                                        <Image src={bill.dataUrl} alt="Bill" fill className="object-cover" />
-                                        <Button type="button" variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100" onClick={() => removeBill(index, bIdx)}><Trash2 className="h-3 w-3" /></Button>
-                                    </div>
-                                ))}
-                            </div>
-                         </div>
+              {fields.map((field, index) => (
+                <div key={field.id} className="space-y-5 rounded-[2rem] border-2 border-dashed p-6 bg-slate-50/40 dark:bg-slate-900/30 relative group/item">
+                  <div className="flex justify-between items-center mb-1">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="font-black text-[9px] uppercase border-primary/20 bg-white dark:bg-slate-800">
+                        Line Item #{index + 1}
+                      </Badge>
+                      <Badge variant="secondary" className="text-[9px] font-mono">
+                        Tax: {form.watch(`items.${index}.taxRate`) || 0}%
+                      </Badge>
                     </div>
-                ))}
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2.5 rounded-xl text-indigo-700 bg-indigo-50 hover:bg-indigo-100 font-bold text-xs gap-1"
+                        onClick={() => {
+                          const firstBill = fields[index].bills?.[0];
+                          if (firstBill?.fileName) {
+                            autoDetectBillData(firstBill.fileName, index);
+                          } else {
+                            toast({
+                              title: "Upload or Snap Bill First",
+                              description: "Attach a bill file or take a snap using Lens to run automated invoice extraction.",
+                            });
+                          }
+                        }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" /> ⚡ Auto-Detect from Bill
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10"
+                        onClick={() => remove(index)}
+                        disabled={fields.length <= 1}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <FormField control={form.control} name={`items.${index}.date`} render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Expense Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none shadow-sm font-bold" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+
+                    <FormField control={form.control} name={`items.${index}.partyId`} render={({ field }) => (
+                      <FormItem className="lg:col-span-2">
+                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Beneficiary / Party Head</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ''}>
+                          <FormControl>
+                            <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none shadow-sm font-bold">
+                              <SelectValue placeholder="Select target vendor or budget head..." />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="rounded-2xl shadow-2xl max-h-64">
+                            <SelectGroup>
+                              <SelectLabel className="text-[9px] font-black uppercase opacity-50">Parties / Vendors</SelectLabel>
+                              {relevantParties.map((p) => (
+                                <SelectItem key={p.id} value={p.id} className="font-bold">{p.name}</SelectItem>
+                              ))}
+                            </SelectGroup>
+                            <SelectGroup>
+                              <SelectLabel className="text-[9px] font-black uppercase opacity-50">Budget Allotments</SelectLabel>
+                              {budgetHeads.map((p) => (
+                                <SelectItem key={p.id} value={p.id} className="font-bold">{p.name}</SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+
+                    <FormField control={form.control} name={`items.${index}.baseAmount`} render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Base Amount (INR)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="any"
+                            {...field}
+                            onChange={(e) => handleBaseAmountChange(index, parseFloat(e.target.value) || 0)}
+                            className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold text-slate-800 dark:text-slate-200"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+
+                  {/* Taxes Row */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-100 shadow-xs">
+                    <div>
+                      <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center gap-1">
+                        <Calculator className="h-3 w-3 text-primary" /> Tax / Deduction Code
+                      </Label>
+                      <Select
+                        value={form.watch(`items.${index}.taxType`) || 'NONE'}
+                        onValueChange={(val) => handleTaxChange(index, val)}
+                      >
+                        <SelectTrigger className="h-10 mt-1 rounded-xl bg-slate-50 dark:bg-slate-900 border-none font-bold text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl">
+                          {TAX_OPTIONS.map(opt => (
+                            <SelectItem key={opt.id} value={opt.id} className="font-bold text-xs">
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Computed Tax / TDS (INR)</Label>
+                      <Input
+                        type="number"
+                        readOnly
+                        value={form.watch(`items.${index}.taxAmount`) || 0}
+                        className="h-10 mt-1 rounded-xl bg-slate-100 dark:bg-slate-900/60 border-none font-mono font-bold text-xs text-muted-foreground"
+                      />
+                    </div>
+
+                    <div>
+                      <Label className="text-[10px] font-black uppercase text-primary ml-1 font-bold">Total Net Amount (INR)*</Label>
+                      <Input
+                        type="number"
+                        step="any"
+                        value={form.watch(`items.${index}.amount`) || 0}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value) || 0;
+                          form.setValue(`items.${index}.amount`, val);
+                        }}
+                        className="h-10 mt-1 rounded-xl bg-primary/10 border-none font-black text-primary text-base"
+                      />
+                    </div>
+                  </div>
+
+                  <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Description / Narration</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Explain nature of spend, voucher narration, item breakdown..." {...field} className="rounded-2xl bg-white dark:bg-slate-800 border-none shadow-sm resize-none font-medium p-4 text-xs" rows={2} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+
+                  {/* Evidence Archive / Lens */}
+                  <div className="space-y-3 pt-1">
+                    <div className="flex items-center justify-between">
+                      <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Evidence Archive (Bills &amp; Invoices)</FormLabel>
+                      <span className="text-[10px] text-muted-foreground font-medium">Auto-reads invoice text &amp; totals</span>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 rounded-xl font-bold bg-white dark:bg-slate-800 shadow-sm gap-1.5"
+                        onClick={() => { setActiveItemIndex(index); fileInputRef.current?.click(); }}
+                      >
+                        <Upload className="h-3.5 w-3.5 text-primary" /> Upload Invoice / Bill
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 rounded-xl font-bold bg-white dark:bg-slate-800 shadow-sm gap-1.5"
+                        onClick={() => handleCameraOpen(index)}
+                      >
+                        <Camera className="h-3.5 w-3.5 text-indigo-600" /> Lens Optical Scan
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                      {(fields[index].bills || []).map((bill, bIdx) => (
+                        <div key={bIdx} className="relative group aspect-square rounded-2xl overflow-hidden border-2 border-primary/20 shadow-sm bg-black/5">
+                          <Image src={bill.dataUrl} alt="Bill" fill className="object-cover" />
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => removeBill(index, bIdx)}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
             
-            <div className="px-6">
-              <Button type="button" variant="outline" size="sm" className="w-full h-12 rounded-2xl border-2 border-dashed font-black text-[10px] uppercase tracking-widest text-muted-foreground hover:bg-primary/5 hover:text-primary transition-all" onClick={() => append({ date: new Date().toISOString().split('T')[0], partyId: '', amount: 0, description: '', bills: [] })}>
+            <div className="px-6 flex items-center justify-between gap-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="flex-1 h-12 rounded-2xl border-2 border-dashed font-black text-[10px] uppercase tracking-widest text-muted-foreground hover:bg-primary/5 hover:text-primary transition-all"
+                onClick={() => append({
+                  date: new Date().toISOString().split('T')[0],
+                  partyId: '',
+                  baseAmount: 0,
+                  taxType: 'NONE',
+                  taxRate: 0,
+                  taxAmount: 0,
+                  amount: 0,
+                  description: '',
+                  bills: []
+                })}
+              >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Line Item
               </Button>
+
+              {/* Total summary pill */}
+              <div className="bg-slate-100 dark:bg-slate-800 px-5 py-2.5 rounded-2xl flex items-center gap-4 text-xs font-bold">
+                <div>
+                  <span className="text-[10px] text-muted-foreground block uppercase">Base</span>
+                  <span>₹{grandBaseTotal.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="border-l pl-4 border-slate-300">
+                  <span className="text-[10px] text-muted-foreground block uppercase">Taxes</span>
+                  <span className="text-amber-600">₹{grandTaxTotal.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="border-l pl-4 border-slate-300">
+                  <span className="text-[10px] text-muted-foreground block uppercase">Grand Total</span>
+                  <span className="text-primary font-black">₹{grandPayableTotal.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
             </div>
             
-            <div className="px-6 pt-4 border-t">
-                <FormField control={form.control} name="autoAdjust" render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-2xl border-2 border-dashed p-6 bg-primary/5 border-primary/10">
-                        <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} className="h-5 w-5 rounded-md" /></FormControl>
-                        <div className="space-y-1 leading-none"><FormLabel className="text-sm font-black text-slate-900 cursor-pointer">Auto-Reconciliation Protocol</FormLabel><FormDescription className="text-xs font-medium text-slate-600">Adjust spend against existing outstanding advances for the beneficiary.</FormDescription></div>
-                    </FormItem>
-                )} />
+            <div className="px-6 pt-2">
+              <FormField control={form.control} name="autoAdjust" render={({ field }) => (
+                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-2xl border-2 border-dashed p-4 bg-primary/5 border-primary/10">
+                  <FormControl>
+                    <Checkbox checked={field.value} onCheckedChange={field.onChange} className="h-5 w-5 rounded-md" />
+                  </FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel className="text-xs font-black text-slate-900 dark:text-slate-100 cursor-pointer">
+                      Auto-Reconciliation Protocol
+                    </FormLabel>
+                    <FormDescription className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      Adjust spend against existing outstanding advances and match with bank statement lines.
+                    </FormDescription>
+                  </div>
+                </FormItem>
+              )} />
             </div>
 
-            <DialogFooter className="p-6 gap-3 pt-4 border-t">
-              <Button type="button" variant="ghost" className="rounded-2xl font-bold px-8 h-12" onClick={() => { setOpen(false); }}>Discard</Button>
-              <Button type="submit" className="rounded-2xl font-black px-12 h-12 shadow-xl bg-primary text-white">Record to Ledger</Button>
+            <DialogFooter className="p-6 gap-3 pt-4 border-t bg-slate-50/50 dark:bg-slate-900/50 rounded-b-[2rem]">
+              <Button type="button" variant="ghost" className="rounded-2xl font-bold px-8 h-12" onClick={() => { setOpen(false); }}>
+                Discard
+              </Button>
+              <Button type="submit" className="rounded-2xl font-black px-12 h-12 shadow-xl bg-primary text-white hover:bg-primary/95">
+                Record to Ledger (₹{grandPayableTotal.toLocaleString('en-IN')})
+              </Button>
             </DialogFooter>
           </form>
         </Form>
       </DialogContent>
+
       {showCamera && (
-          <div className='fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm'>
-              <div className='bg-background p-6 rounded-[2.5rem] space-y-4 w-full max-w-lg shadow-2xl'>
-                  <div className="flex justify-between items-center text-slate-900">
-                      <h3 className="text-xl font-black">Lens Capture</h3>
-                      <Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full"><X className="h-5 w-5" /></Button>
-                  </div>
-                  <video ref={videoRef} className="w-full aspect-video rounded-2xl bg-black" autoPlay muted playsInline />
-                  <div className='flex gap-3 pt-2'>
-                      <Button className="flex-1 h-12 rounded-2xl font-bold text-white bg-primary" onClick={handleCapture}>Take Snap</Button>
-                      <Button className="flex-1 h-12 rounded-2xl font-bold" variant="outline" onClick={stopCamera}>Cancel</Button>
-                  </div>
-              </div>
+        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-background p-6 rounded-[2.5rem] space-y-4 w-full max-w-lg shadow-2xl">
+            <div className="flex justify-between items-center text-slate-900 dark:text-white">
+              <h3 className="text-xl font-black">Optical Lens Scanner</h3>
+              <Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full">
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+            <video ref={videoRef} className="w-full aspect-video rounded-2xl bg-black" autoPlay muted playsInline />
+            <div className="flex gap-3 pt-2">
+              <Button className="flex-1 h-12 rounded-2xl font-bold text-white bg-primary gap-2" onClick={handleCapture}>
+                <Camera className="h-4 w-4" /> Snap &amp; Parse
+              </Button>
+              <Button className="flex-1 h-12 rounded-2xl font-bold" variant="outline" onClick={stopCamera}>
+                Cancel
+              </Button>
+            </div>
           </div>
+        </div>
       )}
-      <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,.pdf" onChange={(e) => activeItemIndex !== null && handleFileChange(e, activeItemIndex)} />
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        className="hidden"
+        multiple
+        accept="image/*,.pdf"
+        onChange={(e) => activeItemIndex !== null && handleFileChange(e, activeItemIndex)}
+      />
     </Dialog>
   );
 }

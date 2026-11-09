@@ -33,6 +33,9 @@ export function StudentAcademicActions({ student }: { student: Student }) {
   const [schoolEmail, setSchoolEmail] = React.useState('');
   const [schoolLogoUrl, setSchoolLogoUrl] = React.useState('');
   const { toast } = useToast();
+  const orderedClassFees = React.useMemo(() => {
+    return [...(classFees || [])].sort((a, b) => (a.srNo ?? 9999) - (b.srNo ?? 9999) || (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }));
+  }, [classFees]);
   const currentClass = classFees?.find(item => item.id === student.classId);
   const [targetClassId, setTargetClassId] = React.useState(student.classId || '');
   const [targetSection, setTargetSection] = React.useState(student.section || 'A');
@@ -128,7 +131,7 @@ export function StudentAcademicActions({ student }: { student: Student }) {
       <CardContent className="space-y-4">
         <div className="rounded-xl bg-slate-50 p-3 text-sm"><p className="text-slate-500">Current class and session</p><p className="font-bold">{currentClass?.name || student.className || 'Class not set'} · Section {student.section || 'A'} · {student.academicYear || 'Academic year not set'}</p></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5"><Label>Promote to class</Label><Select value={targetClassId} onValueChange={setTargetClassId}><SelectTrigger><SelectValue placeholder="Choose class"/></SelectTrigger><SelectContent>{(classFees || []).map(item=><SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1.5"><Label>Promote to class</Label><Select value={targetClassId} onValueChange={setTargetClassId}><SelectTrigger><SelectValue placeholder="Choose class"/></SelectTrigger><SelectContent>{orderedClassFees.map(item=><SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
           <div className="space-y-1.5"><Label>Section</Label><Input value={targetSection} onChange={e=>setTargetSection(e.target.value)} maxLength={8} placeholder="A"/></div>
           <div className="space-y-1.5"><Label>Academic year</Label><Input value={academicYear} onChange={e=>setAcademicYear(e.target.value)} placeholder="2026-27"/></div>
         </div>
