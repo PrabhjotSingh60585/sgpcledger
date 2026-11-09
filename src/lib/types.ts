@@ -878,6 +878,11 @@ export type Salary = {
   showDescriptionOnAttendanceSheet?: boolean;
   forceZeroSalary?: boolean;
   adminCharge?: number;
+  arrearsAmount?: number;
+  arrearsType?: string;
+  arrearsMonths?: number;
+  arrearsRemarks?: string;
+  arrearsPfApplicable?: boolean;
   hraValue?: number;
   daValue?: number;
   proofs?: AdvanceProof[];

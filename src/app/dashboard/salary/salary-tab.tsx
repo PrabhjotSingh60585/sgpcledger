@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, Increment, ContractType } from '@/lib/types';
-import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download } from 'lucide-react';
+import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download, Coins } from 'lucide-react';
 import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
@@ -110,6 +110,16 @@ const salaryFormSchema = z.object({
     percentage: z.coerce.number().min(0).max(100).default(0),
     amount: z.coerce.number().min(0).default(0),
   }).optional(),
+  arrears: z.object({
+    enabled: z.boolean().default(false),
+    type: z.string().default('DA Arrears'),
+    calcMode: z.enum(['monthly', 'lumpsum']).default('monthly'),
+    monthlyRate: z.coerce.number().min(0).default(0),
+    monthsCount: z.coerce.number().min(1).default(1),
+    amount: z.coerce.number().min(0).default(0),
+    pfApplicable: z.boolean().default(false),
+    remarks: z.string().optional(),
+  }).optional(),
 });
 
 type SalaryFormValues = z.infer<typeof salaryFormSchema>;
@@ -150,6 +160,16 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       showDescriptionOnSalaryBill: false,
       showDescriptionOnAttendanceSheet: false,
       salaryAdjustment: { type: 'increase', percentage: 0, amount: 0 },
+      arrears: {
+        enabled: false,
+        type: 'DA Arrears',
+        calcMode: 'monthly',
+        monthlyRate: 0,
+        monthsCount: 1,
+        amount: 0,
+        pfApplicable: false,
+        remarks: '',
+      },
     },
   });
 
@@ -314,6 +334,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
             calculatedDeductions: finalDeductions,
             proratedBasic: roundValue(totalPayableSum),
             totalEarnings: roundValue(totalPayableSum),
+            computedArrears: 0,
             adminCharge: 0,
             effectiveBaseAmount: totalMonthlyRentSum,
             fleetBreakdown
@@ -396,7 +417,24 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         }
     }
 
-    const totalEarningsVal = roundValue(proratedBasic + appliedEarningsSum + employerEpf + employerEsi);
+    // Professional Arrears Calculation
+    const arrearsVal = (watchedValues as any).arrears;
+    let computedArrears = 0;
+    if (arrearsVal?.enabled) {
+      if (arrearsVal.calcMode === 'monthly') {
+        computedArrears = roundValue((Number(arrearsVal.monthlyRate) || 0) * (Number(arrearsVal.monthsCount) || 1));
+      } else {
+        computedArrears = roundValue(Number(arrearsVal.amount) || 0);
+      }
+      if (computedArrears > 0) {
+        calculatedEarnings.push({
+          name: `Arrears (${arrearsVal.type || 'Salary Arrears'})`,
+          value: computedArrears,
+        });
+      }
+    }
+
+    const totalEarningsVal = roundValue(proratedBasic + appliedEarningsSum + employerEpf + employerEsi + computedArrears);
 
     let calculatedDeductions: {name: string, value: number}[] = [];
     let epfD = 0;
@@ -410,12 +448,15 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
         if (nameLower === 'epf') {
             const epfRate = dVal || 24;
+            const effectiveEpfWage = (arrearsVal?.enabled && arrearsVal?.pfApplicable)
+              ? proratedBasic + computedArrears
+              : proratedBasic;
             if (cap > 0) {
-                const epfBase = Math.min(proratedBasic, cap);
-                amount = proratedBasic > 0 ? roundValue(epfBase * (epfRate / 100)) : 0;
+                const epfBase = Math.min(effectiveEpfWage, cap);
+                amount = effectiveEpfWage > 0 ? roundValue(epfBase * (epfRate / 100)) : 0;
             } else {
                 // Uncapped
-                amount = proratedBasic > 0 ? roundValue(proratedBasic * (epfRate / 100)) : 0;
+                amount = effectiveEpfWage > 0 ? roundValue(effectiveEpfWage * (epfRate / 100)) : 0;
             }
         } else if (nameLower === 'esi') {
             const esiRate = dVal || 0.75;
@@ -442,7 +483,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     const netSalary = totalEarningsVal - totalDeductionsVal;
     const adminCharge = roundValue(epfD / 24);
 
-    return { grossSalary: totalEarningsVal, totalDeductions: totalDeductionsVal, netSalary: roundValue(netSalary), payableDays, calculatedEarnings, calculatedDeductions, proratedBasic: roundValue(proratedBasic), totalEarnings: totalEarningsVal, adminCharge, effectiveBaseAmount, fleetBreakdown: [] };
+    return { grossSalary: totalEarningsVal, totalDeductions: totalDeductionsVal, netSalary: roundValue(netSalary), payableDays, calculatedEarnings, calculatedDeductions, proratedBasic: roundValue(proratedBasic), totalEarnings: totalEarningsVal, computedArrears, adminCharge, effectiveBaseAmount, fleetBreakdown: [] };
   }, [watchedValues, selectedEmployee, isManualEdit, roundValue, salaryStructures, showAdjustment]);
 
   const handleEmployeeChange = React.useCallback((employeeId: string) => {
@@ -656,6 +697,11 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
             : 0)
         ),
         totalDeductions: roundValue(totals.totalDeductions),
+        arrearsAmount: (totals.computedArrears || 0) > 0 ? totals.computedArrears : undefined,
+        arrearsType: data.arrears?.enabled ? data.arrears.type : undefined,
+        arrearsMonths: (data.arrears?.enabled && data.arrears.calcMode === 'monthly') ? Number(data.arrears.monthsCount || 0) : undefined,
+        arrearsRemarks: data.arrears?.enabled ? data.arrears.remarks : undefined,
+        arrearsPfApplicable: data.arrears?.enabled ? Boolean(data.arrears.pfApplicable) : undefined,
         salaryAdjustment: (showAdjustment && isEligibleForIncrements) ? data.salaryAdjustment : null, fleetBreakdown: totals.fleetBreakdown,
         description: data.description || '', showDescriptionOnSalaryBill: data.showDescriptionOnSalaryBill || false,
         showDescriptionOnAttendanceSheet: data.showDescriptionOnAttendanceSheet || false,
@@ -733,21 +779,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                         setValue('month', m);
                                         setValue('year', y);
                                     }}
-                                />
-                                <ExportStaffExcelDialog
-                                    month={selectedMonth}
-                                    year={selectedYear}
-                                    trigger={
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-9 px-3 rounded-xl border-emerald-400/60 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-black text-[11px] flex items-center gap-1.5 shadow-sm"
-                                        >
-                                            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                                            <span>Export Excel</span>
-                                        </Button>
-                                    }
                                 />
                                 <Select value={String(selectedMonth)} onValueChange={(v) => setValue('month', parseInt(v))}>
                                     <SelectTrigger className="h-9 flex-1 sm:w-32 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>
@@ -1086,6 +1117,190 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                     <div className="text-xl md:text-2xl font-black tracking-tighter">{currencyFormatter.format(calculatedTotals.effectiveBaseAmount)}</div>
                                 </div>
                              </div>
+                        </CardContent>
+                    )}
+                </Card>
+
+                {/* Professional Salary Arrears & Retrospective Wage Revision Desk */}
+                <Card className="rounded-3xl md:rounded-[2.5rem] border-none shadow-xl overflow-hidden text-slate-900 bg-white">
+                    <CardHeader className="bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-transparent border-b py-4 md:py-6 text-slate-900">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <CardTitle className="text-lg md:text-xl font-black text-slate-900 flex items-center gap-2">
+                                        <Coins className="h-5 w-5 text-amber-600" />
+                                        Salary Arrears & Retrospective Revisions
+                                    </CardTitle>
+                                    <Badge variant="outline" className="text-[10px] font-black uppercase border-amber-300 text-amber-800 bg-amber-50">
+                                        Professional Desk
+                                    </Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground font-semibold mt-1">
+                                    Record retrospective increments, DA differences, promotion adjustments, or scale revisions with audit authority remarks.
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <Label htmlFor="arrears-enable-toggle" className="text-xs font-black uppercase text-amber-900 cursor-pointer">
+                                    {form.watch('arrears.enabled') ? 'Arrears Active' : 'Enable Arrears'}
+                                </Label>
+                                <Switch
+                                    id="arrears-enable-toggle"
+                                    checked={form.watch('arrears.enabled') || false}
+                                    onCheckedChange={(checked) => setValue('arrears.enabled', checked)}
+                                />
+                            </div>
+                        </div>
+                    </CardHeader>
+                    {form.watch('arrears.enabled') && (
+                        <CardContent className="p-4 md:p-8 space-y-6 animate-in slide-in-from-top-3 duration-300">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                                <FormField control={form.control} name="arrears.type" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+                                            Arrears Category
+                                        </FormLabel>
+                                        <Select onValueChange={field.onChange} value={field.value || 'da_arrears'}>
+                                            <FormControl>
+                                                <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-white border border-slate-200 shadow-sm font-bold text-xs md:text-sm text-slate-900">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
+                                                <SelectItem value="da_arrears" className="font-bold">Dearness Allowance (DA) Arrears</SelectItem>
+                                                <SelectItem value="increment_arrears" className="font-bold">Annual Increment Difference</SelectItem>
+                                                <SelectItem value="promotion_arrears" className="font-bold">Promotion / Grade Pay Arrears</SelectItem>
+                                                <SelectItem value="scale_revision" className="font-bold">Pay Commission / Scale Revision</SelectItem>
+                                                <SelectItem value="special_arrears" className="font-bold">Special Management Allowance</SelectItem>
+                                                <SelectItem value="other" className="font-bold">Other Retrospective Adjustment</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </FormItem>
+                                )} />
+
+                                <FormField control={form.control} name="arrears.calcMode" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+                                            Computation Mode
+                                        </FormLabel>
+                                        <Select onValueChange={field.onChange} value={field.value || 'monthly'}>
+                                            <FormControl>
+                                                <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-white border border-slate-200 shadow-sm font-bold text-xs md:text-sm text-slate-900">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
+                                                <SelectItem value="monthly" className="font-bold">Monthly Difference × Months</SelectItem>
+                                                <SelectItem value="lumpsum" className="font-bold">Fixed Lump-Sum Amount</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </FormItem>
+                                )} />
+
+                                {form.watch('arrears.calcMode') === 'monthly' ? (
+                                    <>
+                                        <FormField control={form.control} name="arrears.monthlyRate" render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+                                                    Monthly Diff (₹)
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        type="number"
+                                                        {...field}
+                                                        placeholder="e.g. 1500"
+                                                        className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-white border border-slate-200 shadow-sm font-black text-base md:text-lg text-slate-900"
+                                                    />
+                                                </FormControl>
+                                            </FormItem>
+                                        )} />
+                                    </>
+                                ) : (
+                                    <FormField control={form.control} name="arrears.amount" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+                                                Lump Sum Total (₹)
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="number"
+                                                    {...field}
+                                                    placeholder="e.g. 5000"
+                                                    className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-white border border-slate-200 shadow-sm font-black text-base md:text-lg text-slate-900"
+                                                />
+                                            </FormControl>
+                                        </FormItem>
+                                    )} />
+                                )}
+                            </div>
+
+                            {form.watch('arrears.calcMode') === 'monthly' && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                    <FormField control={form.control} name="arrears.monthsCount" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+                                                Number of Retrospective Months
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="number"
+                                                    min="1"
+                                                    max="48"
+                                                    {...field}
+                                                    placeholder="e.g. 3"
+                                                    className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-white border border-slate-200 shadow-sm font-black text-base md:text-lg text-slate-900"
+                                                />
+                                            </FormControl>
+                                        </FormItem>
+                                    )} />
+
+                                    <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 self-end">
+                                        <Switch
+                                            id="arrears-pf-toggle"
+                                            checked={form.watch('arrears.pfApplicable') || false}
+                                            onCheckedChange={(c) => setValue('arrears.pfApplicable', c)}
+                                        />
+                                        <div>
+                                            <Label htmlFor="arrears-pf-toggle" className="text-xs font-bold text-slate-800 cursor-pointer">
+                                                Statutory EPF Applicability
+                                            </Label>
+                                            <p className="text-[10px] text-muted-foreground">
+                                                Include arrears earnings in statutory Provident Fund calculation base.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <FormField control={form.control} name="arrears.remarks" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-wider">
+                                        Sanction Order / Resolution Reference (Audit Note)
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            {...field}
+                                            placeholder="e.g. SGPC Trust Res. No. 42/2026, 6th CPC DA difference from Aug-2026 to Oct-2026"
+                                            className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-white border border-slate-200 shadow-sm font-medium text-xs md:text-sm text-slate-900"
+                                        />
+                                    </FormControl>
+                                </FormItem>
+                            )} />
+
+                            {(calculatedTotals.computedArrears || 0) > 0 && (
+                                <div className="p-3.5 md:p-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg flex items-center justify-between">
+                                    <div>
+                                        <div className="text-[10px] font-black uppercase tracking-widest text-white/80">
+                                            Computed Arrears Addition
+                                        </div>
+                                        <div className="text-xs font-semibold text-white/90">
+                                            Added directly to Gross Earnings &amp; Net Pay in live payroll matrix
+                                        </div>
+                                    </div>
+                                    <div className="text-xl md:text-2xl font-black tracking-tight">
+                                        +{currencyFormatter.format(calculatedTotals.computedArrears || 0)}
+                                    </div>
+                                </div>
+                            )}
                         </CardContent>
                     )}
                 </Card>

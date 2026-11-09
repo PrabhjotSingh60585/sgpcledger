@@ -2259,21 +2259,63 @@ export function FinancialManagementCentre() {
               {/* ── SUB-TAB 3: CONNECTED MASTER ACCOUNTS ──────────────────────── */}
               {workbenchSubTab === 'accounts' && (
                 <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-black uppercase text-slate-900 tracking-tight flex items-center gap-2">
                         <Building2 className="h-4 w-4 text-orange-600" />
                         Connected Master Accounts &amp; Ledger Identities ({slideAccounts.length})
                       </h3>
                       <p className="text-xs text-muted-foreground">
-                        Retrieved directly from Account Management master database. No separate account lists allowed.
+                        Retrieved directly from Account Management master database. Master activation toggle affects all ledger postings.
                       </p>
                     </div>
-                    <Link href="/dashboard/accounts/chart-of-accounts">
-                      <Button variant="ghost" size="sm" className="text-xs font-bold text-orange-600">
-                        Manage Chart of Accounts <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (slideAccounts.length === 0) return;
+                          slideAccounts.forEach(acc => {
+                            setAccountStatus(acc.id, 'Inactive', currentUserProfile?.name || 'Administrator', `Batch disabled via Slide ${activeSlide.sequence} Master Control`);
+                          });
+                          refreshAllRecords();
+                          toast({
+                            title: '⛔ All Connected Accounts Disabled',
+                            description: `All ${slideAccounts.length} master account heads connected to Slide ${activeSlide.sequence} (${activeSlide.title}) have been marked Inactive.`,
+                          });
+                        }}
+                        className="h-8 px-3 rounded-xl border-red-200 bg-red-50 hover:bg-red-100 text-red-800 font-black text-xs flex items-center gap-1.5 shadow-sm"
+                      >
+                        <Lock className="h-3.5 w-3.5 text-red-600" />
+                        <span>Disable All in Slide</span>
                       </Button>
-                    </Link>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (slideAccounts.length === 0) return;
+                          slideAccounts.forEach(acc => {
+                            setAccountStatus(acc.id, 'Active', currentUserProfile?.name || 'Administrator', `Batch enabled via Slide ${activeSlide.sequence} Master Control`);
+                          });
+                          refreshAllRecords();
+                          toast({
+                            title: '🟢 All Connected Accounts Activated',
+                            description: `All ${slideAccounts.length} master account heads connected to Slide ${activeSlide.sequence} (${activeSlide.title}) are now Active.`,
+                          });
+                        }}
+                        className="h-8 px-3 rounded-xl border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-black text-xs flex items-center gap-1.5 shadow-sm"
+                      >
+                        <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Enable All in Slide</span>
+                      </Button>
+                      <Link href="/dashboard/accounts/chart-of-accounts">
+                        <Button variant="ghost" size="sm" className="text-xs font-bold text-orange-600">
+                          Chart of Accounts <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
 
                   <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
