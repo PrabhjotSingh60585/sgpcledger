@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useData } from '@/context/data-context';
+import { getStoredAccounts } from '@/lib/accounts-store';
 import { 
   GitMerge, 
   Search, 
@@ -42,81 +43,32 @@ export function AccountMappingMatrix() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Core Chart of Accounts mapping state
-  const [mappingRows, setMappingRows] = useState<LedgerMappingRow[]>([
-    {
-      internalCode: 'ACC-1010',
-      internalName: 'Bank of Baroda - Management A/c',
-      accountCategory: 'Asset',
-      externalTallyLedger: 'BOB Mgmt A/c 2049',
-      dimensionDepartment: 'Administration',
-      dimensionCostCentre: 'General Fund',
-      isMapped: true,
-    },
-    {
-      internalCode: 'ACC-1020',
-      internalName: 'State Bank of India - Daily Expense A/c',
-      accountCategory: 'Asset',
-      externalTallyLedger: 'SBI Expense 8812',
-      dimensionDepartment: 'Accounts Branch',
-      dimensionCostCentre: 'Operating Exp',
-      isMapped: true,
-    },
-    {
-      internalCode: 'ACC-3010',
-      internalName: 'Tuition Fee Collection Head',
-      accountCategory: 'Income',
-      externalTallyLedger: 'School Tuition Fee Ledger',
-      dimensionDepartment: 'Academics',
-      dimensionCostCentre: 'Fee Hub',
-      isMapped: true,
-    },
-    {
-      internalCode: 'ACC-3020',
-      internalName: 'Annual Building & Infrastructure Fund',
-      accountCategory: 'Income',
-      externalTallyLedger: 'Building Fund Ingress',
-      dimensionDepartment: 'Estate Management',
-      dimensionCostCentre: 'Capital Fund',
-      isMapped: true,
-    },
-    {
-      internalCode: 'ACC-4010',
-      internalName: 'Teaching Faculty Gross Salaries',
-      accountCategory: 'Expense',
-      externalTallyLedger: 'Salary - Teaching Staff',
-      dimensionDepartment: 'Teaching Wing',
-      dimensionCostCentre: 'Academic Payroll',
-      isMapped: true,
-    },
-    {
-      internalCode: 'ACC-4020',
-      internalName: 'Non-Teaching / Support Staff Salaries',
-      accountCategory: 'Expense',
-      externalTallyLedger: 'Salary - Administrative Staff',
-      dimensionDepartment: 'Support Wing',
-      dimensionCostCentre: 'Admin Payroll',
-      isMapped: true,
-    },
-    {
-      internalCode: 'ACC-4050',
-      internalName: 'Electricity & Municipal Utility Bills',
-      accountCategory: 'Expense',
-      externalTallyLedger: '',
-      dimensionDepartment: 'Operations',
-      dimensionCostCentre: 'Utilities',
-      isMapped: false,
-    },
-    {
-      internalCode: 'ACC-2010',
-      internalName: 'Staff Advance Control Clearing Account',
-      accountCategory: 'Asset',
-      externalTallyLedger: 'Advance to Staff Control',
-      dimensionDepartment: 'Bursar',
-      dimensionCostCentre: 'Advances',
-      isMapped: true,
-    },
-  ]);
+  // Dynamic Chart of Accounts mapping state connected to actual master accounts
+  const [mappingRows, setMappingRows] = useState<LedgerMappingRow[]>([]);
+
+  // Populate from real Master Accounts on mount
+  React.useEffect(() => {
+    try {
+      const masterAccounts = getStoredAccounts();
+      if (masterAccounts && masterAccounts.length > 0) {
+        setMappingRows(
+          masterAccounts.map((acc) => ({
+            internalCode: acc.code || `ACC-${acc.id}`,
+            internalName: acc.name,
+            accountCategory: acc.category,
+            externalTallyLedger: '', // Starts clean for user input / actual Tally mapping
+            dimensionDepartment: acc.subCategory || 'General',
+            dimensionCostCentre: 'Campus Fund',
+            isMapped: false,
+          }))
+        );
+      } else {
+        setMappingRows([]);
+      }
+    } catch {
+      setMappingRows([]);
+    }
+  }, []);
 
   const filteredRows = useMemo(() => {
     return mappingRows.filter((r) => {

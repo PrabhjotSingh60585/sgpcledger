@@ -642,27 +642,25 @@ export default function AccountsHubPage() {
   ];
 
   // Daily Operations & Statutory Reports (Primary Top Tabs)
-  // Primary Top Navigation Tabs (All key modules elevated directly to top tabs)
+  // Streamlined Top Navigation Tabs (clean, organized, easy to remember like Fee Hub)
   const dailyNavTabs: {
     id: AccountsActiveTab;
     label: string;
     icon: typeof LayoutGrid;
     count: string | null;
     isHighlight?: boolean;
+    badgeColor?: string;
   }[] = [
     { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
+    { id: 'tally_reconciliation', label: 'Tally Import & Sync', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null, isHighlight: true, badgeColor: 'bg-amber-400 text-slate-950' },
+    { id: 'financial_centre', label: 'Accounting Hub (15 Slides)', icon: Layers, count: '15 Slides', isHighlight: true },
     { id: 'day_book', label: 'Day / Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
     { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
-    { id: 'vouchers', label: 'Journal Voucher', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
-    { id: 'brs', label: 'BRS', icon: Scale, count: null },
-    { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
-    { id: 'financial_centre', label: 'Accounting Centre', icon: Layers, count: '15 Slides' },
-    { id: 'reports_audit', label: 'Reports', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
+    { id: 'vouchers', label: 'Journal Vouchers', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
+    { id: 'brs', label: 'BRS Reconciliation', icon: Scale, count: null },
     { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
-    { id: 'tally_reconciliation', label: 'Tally Sync Bridge', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null },
-    { id: 'bank_email_connector', label: 'Bank Email Connector', icon: Mail, count: 'Inbox' },
-    { id: 'event_log', label: 'Accounting Event Log', icon: Cpu, count: 'Live' },
-    { id: 'audit', label: 'Branch Audit', icon: ShieldCheck, count: null, isHighlight: true },
+    { id: 'reports_audit', label: 'Audit Reports', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
+    { id: 'audit', label: 'Branch Audit', icon: ShieldCheck, count: null },
   ];
 
   return (
@@ -812,42 +810,74 @@ export default function AccountsHubPage() {
           </div>
         </div>
 
-        {/* Secondary Detailed Tab Strip */}
-        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-1.5 rounded-2xl shadow-sm flex items-center gap-1 overflow-x-auto min-w-0">
-          {dailyNavTabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all shrink-0 ${
-                  isActive
-                    ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
-                    : tab.isHighlight
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
-                {tab.count && (
-                  <span
-                    className={`ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-black ${
-                      isActive
-                        ? 'bg-white/20 text-white'
-                        : tab.isHighlight
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-200 text-slate-800'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        {/* Clean Unified Tab Navigation Bar (Fee Hub inspired design) */}
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-2 rounded-3xl shadow-sm flex items-center justify-between gap-2 overflow-x-auto min-w-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1">
+            {dailyNavTabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 ${
+                    isActive
+                      ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 ring-1 ring-orange-400'
+                      : tab.isHighlight
+                        ? 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{tab.label}</span>
+                  {tab.count && (
+                    <span
+                      className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : (tab as any).badgeColor
+                            ? (tab as any).badgeColor
+                            : tab.isHighlight
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-slate-200 text-slate-800'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick Shortcuts: Email Connector & Event Log */}
+          <div className="flex items-center gap-1.5 shrink-0 pl-2 border-l border-slate-200">
+            <button
+              type="button"
+              onClick={() => setActiveTab('bank_email_connector')}
+              title="Bank Email Connector"
+              className={`p-2 rounded-xl text-xs font-bold transition-all ${
+                activeTab === 'bank_email_connector'
+                  ? 'bg-orange-500 text-white'
+                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+              }`}
+            >
+              <Mail className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('event_log')}
+              title="Accounting Event Log"
+              className={`p-2 rounded-xl text-xs font-bold transition-all ${
+                activeTab === 'event_log'
+                  ? 'bg-orange-500 text-white'
+                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+              }`}
+            >
+              <Cpu className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
 
