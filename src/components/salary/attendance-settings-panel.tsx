@@ -299,10 +299,10 @@ export function AttendanceSettingsPanel() {
         </div>
       </div>
 
-      {/* ── 2-Column Rules & Cutoffs Layout (Fills Widescreen Cleanly) ───────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full items-start">
+      {/* ── 3-Column Responsive Rules & Cutoffs Layout (Fills Widescreen with Zero Empty Space) ───────── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 w-full items-start">
         {/* ── Section 1: Basic Attendance Rules ──────────────────────────────── */}
-        <Card className="rounded-2xl border shadow-sm flex flex-col justify-between">
+        <Card className="rounded-2xl border shadow-sm flex flex-col justify-between h-full bg-white dark:bg-slate-900">
           <CardHeader className="pb-2 pt-5 px-6">
             <SectionHeader
               icon={CalendarDays}
@@ -372,8 +372,8 @@ export function AttendanceSettingsPanel() {
               </Select>
             </SettingRow>
 
-            <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80 text-blue-900 text-xs">
-              <p className="font-black text-[11px] uppercase tracking-wider mb-1 text-blue-800">Rule Logic Preview</p>
+            <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs">
+              <p className="font-black text-[11px] uppercase tracking-wider mb-1 text-blue-800 dark:text-blue-300">Rule Logic Preview</p>
               <p className="text-[11px] leading-relaxed">
                 Staff with single punch get marked as <strong>{policy.singlePunchPolicy.replace('_', ' ')}</strong>.
                 Work hours below <strong>{policy.halfDayThresholdHours}h</strong> count as Absent.
@@ -385,8 +385,8 @@ export function AttendanceSettingsPanel() {
 
         {/* ── Section 2: Time-Limit Enforcement ──────────────────────────────── */}
         <Card className={cn(
-          'rounded-2xl border shadow-sm transition-all duration-300 flex flex-col',
-          policy.enforceTimeLimits ? 'border-amber-300 bg-amber-50/30' : ''
+          'rounded-2xl border shadow-sm transition-all duration-300 flex flex-col h-full bg-white dark:bg-slate-900',
+          policy.enforceTimeLimits ? 'border-amber-300 dark:border-amber-700 bg-amber-50/30 dark:bg-amber-950/20' : ''
         )}>
           <CardHeader className="pb-2 pt-5 px-6">
             <SectionHeader
@@ -403,7 +403,7 @@ export function AttendanceSettingsPanel() {
               />
               <Label htmlFor="att-enforce-time" className="font-black text-sm cursor-pointer">
                 {policy.enforceTimeLimits ? (
-                  <span className="text-amber-700 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Enforcement ON</span>
+                  <span className="text-amber-700 dark:text-amber-400 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Enforcement ON</span>
                 ) : (
                   <span className="text-muted-foreground">Enforcement OFF</span>
                 )}
@@ -485,9 +485,9 @@ export function AttendanceSettingsPanel() {
               </SettingRow>
 
               {/* Visual summary */}
-              <div className="mt-3 p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-                <p className="text-[10px] font-black uppercase tracking-widest text-amber-700">Active Policy Summary</p>
-                <div className="grid grid-cols-2 gap-2 text-xs font-bold text-amber-900">
+              <div className="mt-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">Active Policy Summary</p>
+                <div className="grid grid-cols-2 gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
                   <span>Late after</span>            <span>{policy.maxInTime}</span>
                   <span>Half-day if after</span>     <span>{policy.halfDayInTimeCutoff}</span>
                   <span>Must leave after</span>      <span>{policy.minOutTime}</span>
@@ -500,7 +500,7 @@ export function AttendanceSettingsPanel() {
 
           {!policy.enforceTimeLimits && (
             <CardContent className="px-6 pb-5">
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                 <Info className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
                 <p className="text-xs text-muted-foreground font-medium leading-relaxed">
                   Time-limit enforcement is <strong>OFF</strong>. Attendance is determined purely
@@ -511,33 +511,69 @@ export function AttendanceSettingsPanel() {
             </CardContent>
           )}
         </Card>
-      </div>
 
-      {/* ── Quick Reference ─────────────────────────────────────────────────── */}
-      <Card className="rounded-2xl border border-dashed shadow-none bg-slate-50">
-        <CardContent className="px-6 py-4">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-3">
-            Attendance Status Key
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold">
-            {[
-              { code: 'P',   label: 'Present',       color: 'bg-emerald-100 text-emerald-800' },
-              { code: 'HD',  label: 'Half Day',       color: 'bg-yellow-100 text-yellow-800' },
-              { code: 'OD',  label: 'On Duty',        color: 'bg-blue-100 text-blue-800' },
-              { code: 'WO',  label: 'Weekly Off',     color: 'bg-slate-100 text-slate-700' },
-              { code: 'H',   label: 'Holiday',        color: 'bg-violet-100 text-violet-800' },
-              { code: 'A',   label: 'Absent',         color: 'bg-red-100 text-red-800' },
-              { code: 'LWP', label: 'Leave W/o Pay',  color: 'bg-orange-100 text-orange-800' },
-              { code: 'CL',  label: 'Casual Leave',   color: 'bg-teal-100 text-teal-800' },
-            ].map(({ code, label, color }) => (
-              <div key={code} className={cn('flex items-center gap-1.5 px-2 py-1.5 rounded-lg', color)}>
-                <span className="font-black text-[10px]">{code}</span>
-                <span className="text-[10px]">{label}</span>
+        {/* ── Section 3: Policy Simulator & Attendance Codes (Fills Empty Right Column) ─── */}
+        <Card className="rounded-2xl border shadow-sm flex flex-col justify-between h-full bg-white dark:bg-slate-900">
+          <CardHeader className="pb-2 pt-5 px-6">
+            <SectionHeader
+              icon={Fingerprint}
+              title="Shift Timings & Status Matrix"
+              description="Official institutional shifts and standard biometric attendance codes."
+              accent="emerald"
+            />
+          </CardHeader>
+          <CardContent className="px-6 pb-5 space-y-4">
+            {/* Standard SGPC Institutional Shift Hours */}
+            <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+                <span>Standard Institutional Shift</span>
+                <Badge variant="outline" className="bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 border-emerald-300 text-[9px] font-black">
+                  General Faculty
+                </Badge>
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                <div>
+                  <span className="text-[10px] text-muted-foreground uppercase block font-semibold">Morning In-Window</span>
+                  <span className="font-mono text-sm font-black text-emerald-700 dark:text-emerald-400">08:30 – 09:10</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-muted-foreground uppercase block font-semibold">Evening Out-Window</span>
+                  <span className="font-mono text-sm font-black text-emerald-700 dark:text-emerald-400">14:15 – 15:30</span>
+                </div>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+            </div>
+
+            {/* Attendance Status Key Grid */}
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2.5">
+                Attendance Status Classification
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                {[
+                  { code: 'P',   label: 'Present',       color: 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' },
+                  { code: 'HD',  label: 'Half Day',       color: 'bg-yellow-100 dark:bg-yellow-950/50 text-yellow-800 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800' },
+                  { code: 'OD',  label: 'On Duty',        color: 'bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800' },
+                  { code: 'WO',  label: 'Weekly Off',     color: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700' },
+                  { code: 'H',   label: 'Holiday',        color: 'bg-violet-100 dark:bg-violet-950/50 text-violet-800 dark:text-violet-300 border border-violet-200 dark:border-violet-800' },
+                  { code: 'A',   label: 'Absent',         color: 'bg-red-100 dark:bg-red-950/50 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800' },
+                  { code: 'LWP', label: 'Leave W/o Pay',  color: 'bg-orange-100 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800' },
+                  { code: 'CL',  label: 'Casual Leave',   color: 'bg-teal-100 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800' },
+                ].map(({ code, label, color }) => (
+                  <div key={code} className={cn('flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs', color)}>
+                    <span className="font-mono font-black text-xs px-1.5 py-0.5 rounded-md bg-white/60 dark:bg-black/30 shrink-0">{code}</span>
+                    <span className="text-[11px] truncate">{label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Statutory Compliance Note */}
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[10px] text-muted-foreground leading-relaxed">
+              <strong>Statutory Note:</strong> Authorized CL and ML days are paid leaves and are protected from LWP salary deductions. Biometric anomalies can be audited in the Attendance Reconciliation Desk.
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
     </div>
   );

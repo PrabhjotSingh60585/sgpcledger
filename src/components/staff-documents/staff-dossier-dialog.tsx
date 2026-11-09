@@ -277,7 +277,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
               days = Math.max(1, differenceInCalendarDays(end, start) + 1);
             }
           }
-        } catch (_) {}
+        } catch (_) { }
 
         if (l.type === 'CL') cl += days;
         else if (l.type === 'ML') ml += days;
@@ -479,9 +479,9 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
       <body>
         <div class="header">
           <div class="photo-box">
-            ${currentEmp.photoUrl 
-              ? `<img src="${currentEmp.photoUrl}" style="width:100%; height:100%; object-fit:cover; border-radius:3px;" />` 
-              : 'Affix Staff<br>Passport<br>Photograph'}
+            ${currentEmp.photoUrl
+        ? `<img src="${currentEmp.photoUrl}" style="width:100%; height:100%; object-fit:cover; border-radius:3px;" />`
+        : 'Affix Staff<br>Passport<br>Photograph'}
           </div>
           <div class="inst-punjabi">ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ</div>
           <div class="inst-eng">${branchName}</div>
@@ -554,11 +554,11 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
             <th>${(currentEmp.facultyType === 'Driver' || currentEmp.isDriver) ? 'Assigned Vehicle / Van' : currentEmp.facultyType === 'Teaching' ? 'Assigned Subjects' : 'Staff Role / Wing'}</th>
             <td colspan="3" class="val">
               ${(currentEmp.facultyType === 'Driver' || currentEmp.isDriver)
-                ? `<b>Registration: ${currentEmp.assignedVehicleRegistration || 'Assigned Driver'}</b>${currentEmp.assignedVehicleModel ? ` | Model: ${currentEmp.assignedVehicleModel}` : ''}${currentEmp.drivingLicenseNumber ? ` | DL No: ${currentEmp.drivingLicenseNumber}` : ''}${currentEmp.assignedRoute ? ` | Route: ${currentEmp.assignedRoute}` : ''}`
-                : currentEmp.facultyType === 'Teaching'
-                ? `<b>Primary: ${currentEmp.primarySubject || 'N/A'}</b>${currentEmp.subjects && currentEmp.subjects.length > 0 ? ` | All: ${currentEmp.subjects.join(', ')}` : ''}`
-                : `<b>${currentEmp.facultyType || 'Non-Teaching'} Staff Member</b>`
-              }
+        ? `<b>Registration: ${currentEmp.assignedVehicleRegistration || 'Assigned Driver'}</b>${currentEmp.assignedVehicleModel ? ` | Model: ${currentEmp.assignedVehicleModel}` : ''}${currentEmp.drivingLicenseNumber ? ` | DL No: ${currentEmp.drivingLicenseNumber}` : ''}${currentEmp.assignedRoute ? ` | Route: ${currentEmp.assignedRoute}` : ''}`
+        : currentEmp.facultyType === 'Teaching'
+          ? `<b>Primary: ${currentEmp.primarySubject || 'N/A'}</b>${currentEmp.subjects && currentEmp.subjects.length > 0 ? ` | All: ${currentEmp.subjects.join(', ')}` : ''}`
+          : `<b>${currentEmp.facultyType || 'Non-Teaching'} Staff Member</b>`
+      }
             </td>
           </tr>
           <tr>
@@ -633,9 +633,9 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
           <tr>
             <th>Verified Documents on File</th>
             <td colspan="3" class="val">
-              ${employeeDocs.length > 0 
-                ? employeeDocs.map(d => `${d.documentType} (${d.status})`).join('; ')
-                : 'Pending physical document submission in institutional file.'}
+              ${employeeDocs.length > 0
+        ? employeeDocs.map(d => `${d.documentType} (${d.status})`).join('; ')
+        : 'Pending physical document submission in institutional file.'}
             </td>
           </tr>
         </table>
@@ -694,17 +694,16 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                     Index #{currentEmp.srNo || 'N/A'}
                   </Badge>
                   <Badge
-                    className={`text-[9px] font-black uppercase ${
-                      (currentEmp.status || 'Active') === 'Active'
-                        ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
-                        : currentEmp.status === 'Resigned'
+                    className={`text-[9px] font-black uppercase ${(currentEmp.status || 'Active') === 'Active'
+                      ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
+                      : currentEmp.status === 'Resigned'
                         ? 'bg-amber-500/15 text-amber-700 border-amber-500/30'
                         : currentEmp.status === 'Service Completed'
-                        ? 'bg-blue-500/15 text-blue-700 border-blue-500/30'
-                        : currentEmp.status === 'Terminated'
-                        ? 'bg-red-500/15 text-red-700 border-red-500/30'
-                        : 'bg-slate-200 text-slate-700'
-                    }`}
+                          ? 'bg-blue-500/15 text-blue-700 border-blue-500/30'
+                          : currentEmp.status === 'Terminated'
+                            ? 'bg-red-500/15 text-red-700 border-red-500/30'
+                            : 'bg-slate-200 text-slate-700'
+                      }`}
                   >
                     {currentEmp.status || 'Active'}
                   </Badge>
@@ -1786,13 +1785,12 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                             <p className="text-[11px] text-muted-foreground">{l.reason || 'Personal reasons'}</p>
                           </div>
                           <Badge
-                            className={`text-[9px] font-black uppercase ${
-                              l.status === 'Approved'
-                                ? 'bg-emerald-500/15 text-emerald-700'
-                                : l.status === 'Rejected'
+                            className={`text-[9px] font-black uppercase ${l.status === 'Approved'
+                              ? 'bg-emerald-500/15 text-emerald-700'
+                              : l.status === 'Rejected'
                                 ? 'bg-destructive/15 text-destructive'
                                 : 'bg-amber-500/15 text-amber-700'
-                            }`}
+                              }`}
                           >
                             {l.status}
                           </Badge>
@@ -1833,15 +1831,14 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                     return (
                       <div
                         key={item.name}
-                        className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${
-                          isVerified
-                            ? 'bg-emerald-500/10 border-emerald-500/30'
-                            : isPending
+                        className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${isVerified
+                          ? 'bg-emerald-500/10 border-emerald-500/30'
+                          : isPending
                             ? 'bg-amber-500/10 border-amber-500/30'
                             : isRejected
-                            ? 'bg-destructive/10 border-destructive/30'
-                            : 'bg-muted/30 border-dashed opacity-60'
-                        }`}
+                              ? 'bg-destructive/10 border-destructive/30'
+                              : 'bg-muted/30 border-dashed opacity-60'
+                          }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -1895,13 +1892,12 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
 
                           <div className="flex items-center gap-2 shrink-0">
                             <Badge
-                              className={`text-[9px] font-black uppercase ${
-                                doc.status === 'Verified'
-                                  ? 'bg-emerald-500/15 text-emerald-700'
-                                  : doc.status === 'Rejected'
+                              className={`text-[9px] font-black uppercase ${doc.status === 'Verified'
+                                ? 'bg-emerald-500/15 text-emerald-700'
+                                : doc.status === 'Rejected'
                                   ? 'bg-destructive/15 text-destructive'
                                   : 'bg-amber-500/15 text-amber-700'
-                              }`}
+                                }`}
                             >
                               {doc.status}
                             </Badge>

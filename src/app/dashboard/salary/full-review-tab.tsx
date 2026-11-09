@@ -483,7 +483,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
                                     Current Cycle Net Disbursement: <span className="text-base md:text-lg font-black">{currencyFormatter.format(current?.netSalary || 0)}</span>
                                 </div>
                                 <div className="text-[11px] font-medium opacity-80">
-                                    Previous Cycle: {previous ? currencyFormatter.format(previous.netSalary || 0) : 'N/A'} · Variance: {previous ? currencyFormatter.format((current?.netSalary || 0) - (previous?.netSalary || 0)) : '0'}
+                                    Previous Cycle: {previous ? currencyFormatter.format(previous.netSalary || 0) : `${currencyFormatter.format(expectedNetDisbursement)} (Base)`} · Variance: {previous ? currencyFormatter.format((current?.netSalary || 0) - (previous?.netSalary || 0)) : currencyFormatter.format((current?.netSalary || 0) - expectedNetDisbursement)}
                                 </div>
                             </div>
                         </div>

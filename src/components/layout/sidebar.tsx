@@ -163,7 +163,7 @@ export function AppSidebar() {
   }, [firestore, brandingBranchId]);
 
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
-  const isStudentPortal = portalId === 'student' || pathname?.startsWith('/dashboard/student') || String(currentUserRole || '').toLowerCase() === 'student';
+  const isStudentPortal = portalId === 'student' || pathname === '/dashboard/student' || pathname?.startsWith('/dashboard/student/') || String(currentUserRole || '').toLowerCase() === 'student';
   if (isStudentPortal) {
     return null;
   }
@@ -882,6 +882,8 @@ export function AppSidebar() {
             { href: '/dashboard/communication?tab=surveys', label: isPunjabi ? 'ਸਰਵੇਖਣ ਤੇ ਫਾਰਮ' : 'Surveys & Forms' },
             { href: '/dashboard/communication?tab=permissions_duties', label: isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders' },
             { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
+            { href: '/dashboard/communication?tab=gmail_inbox', label: isPunjabi ? 'ਜੀਮੇਲ ਇੰਸਟੀਚਿਊਸ਼ਨਲ ਡਾਕ' : 'Gmail Institutional Mail' },
+            { href: '/dashboard/communication?tab=gmail_settings', label: isPunjabi ? 'ਜੀਮੇਲ ਕਨੈਕਸ਼ਨ ਸੈਟਿੰਗਜ਼' : 'Gmail Connection Centre' },
           ]
         },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (canAccessApprovals ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'workflows' },

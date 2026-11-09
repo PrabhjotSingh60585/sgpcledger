@@ -260,7 +260,7 @@ export function StudentRankingHub() {
           recordData: newEval,
         }),
       });
-    } catch {}
+    } catch { }
   };
 
   const handleExportRankings = () => {
@@ -506,52 +506,52 @@ export function StudentRankingHub() {
                       </td>
                     </tr>
                   ) : visibleRankings.map((r) => (
-                      <tr key={r.studentId} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-4 font-black">
-                          <div className="flex items-center gap-1.5">
-                            {r.rank === 1 ? (
-                              <Badge className="bg-yellow-500 text-slate-950 font-black text-xs px-2.5 py-0.5">
-                                🥇 1st
-                              </Badge>
-                            ) : r.rank === 2 ? (
-                              <Badge className="bg-slate-300 text-slate-950 font-black text-xs px-2.5 py-0.5">
-                                🥈 2nd
-                              </Badge>
-                            ) : r.rank === 3 ? (
-                              <Badge className="bg-amber-700 text-white font-black text-xs px-2.5 py-0.5">
-                                🥉 3rd
-                              </Badge>
-                            ) : (
-                              <span className="text-sm font-bold text-slate-600">#{r.rank}</span>
-                            )}
-                            {r.isJointRank && (
-                              <span className="text-[9px] text-slate-400 uppercase tracking-tighter">
-                                (Joint)
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <div>
-                            <span className="font-bold text-slate-900 text-sm">{r.studentName}</span>
-                            <p className="text-[11px] text-slate-400 font-mono">Roll: {r.rollNumber}</p>
-                          </div>
-                        </td>
-                        <td className="p-4 font-mono font-bold text-blue-700">{r.academicScore}%</td>
-                        <td className="p-4 font-mono font-bold text-emerald-700">{r.behaviourScore}%</td>
-                        <td className="p-4 font-mono font-bold text-purple-700">{r.classworkScore}%</td>
-                        <td className="p-4 font-mono font-bold text-indigo-700">{r.homeworkScore}%</td>
-                        <td className="p-4 font-mono font-bold text-teal-700">{r.attendanceScore}%</td>
-                        <td className="p-4">
-                          <Badge className="bg-amber-500/20 text-amber-800 border border-amber-500/30 font-black font-mono text-xs">
-                            {r.overallScore}%
-                          </Badge>
-                        </td>
-                        <td className="p-4 text-[11px] text-slate-500 max-w-xs truncate">
-                          {r.coordinatorRemarks || 'Satisfactory progress.'}
-                        </td>
-                      </tr>
-                    ))}
+                    <tr key={r.studentId} className="hover:bg-slate-50 transition-colors">
+                      <td className="p-4 font-black">
+                        <div className="flex items-center gap-1.5">
+                          {r.rank === 1 ? (
+                            <Badge className="bg-yellow-500 text-slate-950 font-black text-xs px-2.5 py-0.5">
+                              🥇 1st
+                            </Badge>
+                          ) : r.rank === 2 ? (
+                            <Badge className="bg-slate-300 text-slate-950 font-black text-xs px-2.5 py-0.5">
+                              🥈 2nd
+                            </Badge>
+                          ) : r.rank === 3 ? (
+                            <Badge className="bg-amber-700 text-white font-black text-xs px-2.5 py-0.5">
+                              🥉 3rd
+                            </Badge>
+                          ) : (
+                            <span className="text-sm font-bold text-slate-600">#{r.rank}</span>
+                          )}
+                          {r.isJointRank && (
+                            <span className="text-[9px] text-slate-400 uppercase tracking-tighter">
+                              (Joint)
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <div>
+                          <span className="font-bold text-slate-900 text-sm">{r.studentName}</span>
+                          <p className="text-[11px] text-slate-400 font-mono">Roll: {r.rollNumber}</p>
+                        </div>
+                      </td>
+                      <td className="p-4 font-mono font-bold text-blue-700">{r.academicScore}%</td>
+                      <td className="p-4 font-mono font-bold text-emerald-700">{r.behaviourScore}%</td>
+                      <td className="p-4 font-mono font-bold text-purple-700">{r.classworkScore}%</td>
+                      <td className="p-4 font-mono font-bold text-indigo-700">{r.homeworkScore}%</td>
+                      <td className="p-4 font-mono font-bold text-teal-700">{r.attendanceScore}%</td>
+                      <td className="p-4">
+                        <Badge className="bg-amber-500/20 text-amber-800 border border-amber-500/30 font-black font-mono text-xs">
+                          {r.overallScore}%
+                        </Badge>
+                      </td>
+                      <td className="p-4 text-[11px] text-slate-500 max-w-xs truncate">
+                        {r.coordinatorRemarks || 'Satisfactory progress.'}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -660,15 +660,14 @@ export function StudentRankingHub() {
                           <span className="text-slate-600">{subj}</span>
                           <Badge
                             variant="outline"
-                            className={`text-[9px] font-bold ${
-                              lvl.includes('Enrichment')
-                                ? 'text-yellow-800 border-yellow-400/40 bg-yellow-500/10'
-                                : lvl.includes('Advanced')
+                            className={`text-[9px] font-bold ${lvl.includes('Enrichment')
+                              ? 'text-yellow-800 border-yellow-400/40 bg-yellow-500/10'
+                              : lvl.includes('Advanced')
                                 ? 'text-purple-700 border-purple-400/40 bg-purple-500/10'
                                 : lvl.includes('Developing')
-                                ? 'text-amber-700 border-amber-400/40 bg-amber-500/10'
-                                : 'text-blue-700 border-blue-400/40 bg-blue-500/10'
-                            }`}
+                                  ? 'text-amber-700 border-amber-400/40 bg-amber-500/10'
+                                  : 'text-blue-700 border-blue-400/40 bg-blue-500/10'
+                              }`}
                           >
                             {lvl}
                           </Badge>
@@ -698,11 +697,10 @@ export function StudentRankingHub() {
                       <span className="text-sm font-bold text-slate-900">{ev.studentName}</span>
                       <Badge className="bg-white/10 text-slate-900 text-[10px]">Roll: {ev.rollNumber}</Badge>
                       <Badge
-                        className={`text-[10px] ${
-                          ev.status === 'Approved'
-                            ? 'bg-emerald-500/20 text-emerald-700 border-emerald-500/30'
-                            : 'bg-amber-500/20 text-amber-800 border-amber-500/30'
-                        }`}
+                        className={`text-[10px] ${ev.status === 'Approved'
+                          ? 'bg-emerald-500/20 text-emerald-700 border-emerald-500/30'
+                          : 'bg-amber-500/20 text-amber-800 border-amber-500/30'
+                          }`}
                       >
                         {ev.status}
                       </Badge>

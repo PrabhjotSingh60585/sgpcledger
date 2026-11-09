@@ -46,8 +46,10 @@ import {
   FileText,
   AlertTriangle,
   Receipt,
-  Sparkles
+  Sparkles,
+  Mail,
 } from 'lucide-react';
+import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
@@ -111,6 +113,7 @@ export type AccountsActiveTab =
   | 'salary'
   | 'general_ledger'
   | 'audit'
+  | 'bank_email_connector'
   | 'approvals';
 
 export default function AccountsHubPage() {
@@ -638,6 +641,7 @@ export default function AccountsHubPage() {
     { id: 'reports_audit', label: 'Reports', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
     { id: 'chart_of_accounts', label: 'Chart of Accounts', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
     { id: 'tally_reconciliation', label: 'Tally Sync Bridge', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null },
+    { id: 'bank_email_connector', label: 'Bank Email Connector', icon: Mail, count: 'Inbox' },
     { id: 'audit', label: 'Branch Audit', icon: ShieldCheck, count: null, isHighlight: true },
   ];
 
@@ -1877,6 +1881,11 @@ export default function AccountsHubPage() {
             <ChequeRegisterClient />
           </CardContent>
         </Card>
+      )}
+
+      {/* TAB: BANK EMAIL CONNECTOR & RECONCILIATION DESK */}
+      {activeTab === 'bank_email_connector' && (
+        <BankEmailReconciliationDesk />
       )}
 
       {/* TAB: BRANCH AUDIT & ACCOUNTING INACCURACIES INSPECTOR */}

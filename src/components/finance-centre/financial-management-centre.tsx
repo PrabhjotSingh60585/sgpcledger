@@ -340,13 +340,13 @@ export const FINANCIAL_SLIDES: FinancialSlideDefinition[] = [
 export function FinancialManagementCentre() {
   const { toast } = useToast();
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
-  const { 
-    currentUserProfile, 
-    currentBranchId, 
+  const {
+    currentUserProfile,
+    currentBranchId,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     safeNonAdminUsers = [],
-    branches = [] 
+    branches = []
   } = useData();
 
   const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
@@ -941,9 +941,8 @@ export function FinancialManagementCentre() {
       </div>
 
       {budgetCheckResult && (
-        <div className={`p-4 rounded-xl border text-xs space-y-2 ${
-          budgetCheckResult.isAllowed ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : 'bg-rose-50/80 border-rose-200 text-rose-950'
-        }`}>
+        <div className={`p-4 rounded-xl border text-xs space-y-2 ${budgetCheckResult.isAllowed ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950' : 'bg-rose-50/80 border-rose-200 text-rose-950'
+          }`}>
           <div className="flex items-center justify-between font-bold flex-wrap gap-2">
             <span className="flex items-center gap-1.5">
               {budgetCheckResult.isAllowed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-rose-600" />}
@@ -1283,7 +1282,7 @@ export function FinancialManagementCentre() {
       {/* ── TOP COMMAND HEADER & VIEW MODE SELECTOR ───────────────────────────── */}
       <section className="rounded-3xl border border-slate-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-xl relative overflow-hidden">
         <div className="absolute -top-16 -right-16 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
-        
+
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
@@ -1694,9 +1693,8 @@ export function FinancialManagementCentre() {
                       filteredAllTransactions.map((tx) => (
                         <tr
                           key={tx.transactionId}
-                          className={`hover:bg-slate-50/80 transition-colors ${
-                            tx.isReversed ? 'bg-rose-50/40 text-slate-400 line-through' : ''
-                          }`}
+                          className={`hover:bg-slate-50/80 transition-colors ${tx.isReversed ? 'bg-rose-50/40 text-slate-400 line-through' : ''
+                            }`}
                         >
                           <td className="p-3 whitespace-nowrap">
                             <p className="font-bold text-slate-900">{tx.transactionDate}</p>
@@ -1798,8 +1796,8 @@ export function FinancialManagementCentre() {
                 {/* Branch Context Selector */}
                 <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-xs">
                   <Building2 className="h-3.5 w-3.5 text-primary" />
-                  <Select 
-                    value={selectedUserIdForAdmin || 'all-branches'} 
+                  <Select
+                    value={selectedUserIdForAdmin || 'all-branches'}
                     onValueChange={(val) => setSelectedUserIdForAdmin && setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
                   >
                     <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[150px]">
@@ -1823,8 +1821,8 @@ export function FinancialManagementCentre() {
                       key={cat}
                       onClick={() => setActiveCategoryFilter(cat)}
                       className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${activeCategoryFilter === cat
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
                     >
                       {cat}
@@ -1844,8 +1842,8 @@ export function FinancialManagementCentre() {
                     key={slide.id}
                     onClick={() => setSelectedSlideId(slide.id)}
                     className={`flex flex-col text-left p-3 rounded-2xl border transition-all text-xs relative overflow-hidden group ${isSelected
-                        ? 'border-orange-500 bg-orange-50/50 shadow-md ring-2 ring-orange-400/40'
-                        : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      ? 'border-orange-500 bg-orange-50/50 shadow-md ring-2 ring-orange-400/40'
+                      : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50'
                       }`}
                   >
                     <div className="flex items-center justify-between w-full mb-1.5">

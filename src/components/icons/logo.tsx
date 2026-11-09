@@ -57,14 +57,15 @@ export function Logo({
 
       {/* SGPC 3D Emblem with crisp framing */}
       <div className="relative shrink-0 flex items-center justify-center">
-        <div className="relative p-1 rounded-xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-amber-400/40 group-hover:scale-105 transition-transform duration-300">
+        <div className="relative p-1 rounded-xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-amber-400/50 group-hover:scale-105 transition-transform duration-300">
           <Image
             src="/sgpc-3d-logo.png"
             alt="SGPC Ledger Emblem"
             width={imageSize}
             height={imageSize}
-            className="object-contain rounded-lg"
+            className="object-contain rounded-lg [image-rendering:crisp-edges]"
             priority
+            unoptimized
           />
         </div>
       </div>
@@ -72,18 +73,20 @@ export function Logo({
       {/* Text block - Razor sharp, high contrast, crisp typography */}
       <div
         className={cn(
-          'flex flex-col leading-tight z-10',
+          'flex flex-col leading-tight z-10 antialiased',
           isVertical ? 'items-center text-center' : 'items-start text-left'
         )}
+        style={{ textRendering: 'optimizeLegibility', WebkitFontSmoothing: 'antialiased' }}
       >
         <span
           className={cn(
-            'font-black uppercase whitespace-nowrap tracking-wider text-amber-900 dark:text-amber-300',
+            'font-black uppercase whitespace-nowrap tracking-wider text-slate-950 dark:text-white drop-shadow-none',
             titleClass
           )}
           style={{
             fontFamily:
               'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            textShadow: 'none',
           }}
         >
           SGPC LEDGER
@@ -92,13 +95,14 @@ export function Logo({
           <div className="flex items-center gap-1.5 mt-0.5">
             <span
               className={cn(
-                'font-black uppercase tracking-[0.22em] text-amber-700 dark:text-amber-400 font-mono whitespace-nowrap',
+                'font-extrabold uppercase tracking-[0.25em] text-amber-800 dark:text-amber-400 font-mono whitespace-nowrap',
                 subtitleClass
               )}
+              style={{ textShadow: 'none' }}
             >
               {subtitleText}
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-sm" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 shadow-sm shrink-0" />
           </div>
         )}
       </div>

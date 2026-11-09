@@ -25,8 +25,8 @@
  * the read-only install directory and never the git working tree, so secrets are
  * not committed to the repository.
  */
-import fs from 'fs';
-import path from 'path';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const ENV_FILE_NAME = '.env.local';
 
