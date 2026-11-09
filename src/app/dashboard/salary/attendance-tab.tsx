@@ -312,7 +312,19 @@ function BiometricUploadCard({
   // Holiday Management & Calendar State
   const [holidayManagerOpen, setHolidayManagerOpen] = React.useState<boolean>(false);
   const [isSyncingGoogleHolidays, setIsSyncingGoogleHolidays] = React.useState<boolean>(false);
-  const [calendarMonth, setCalendarMonth] = React.useState<Date>(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [calendarMonth, setCalendarMonth] = React.useState<Date>(() => {
+    if (year && month) {
+      return new Date(year, month - 1, 1);
+    }
+    return new Date(today.getFullYear(), today.getMonth(), 1);
+  });
+
+  // Sync calendar month whenever the parent period changes
+  React.useEffect(() => {
+    if (year && month) {
+      setCalendarMonth(new Date(year, month - 1, 1));
+    }
+  }, [year, month]);
   // Spreadsheet & Formula Dialog State
   const [spreadsheetDialogOpen, setSpreadsheetDialogOpen] = React.useState<boolean>(false);
 
@@ -1340,6 +1352,12 @@ function BiometricUploadCard({
         }
       }
     }
+    // Also include any holiday items registered in holidayItems for this month
+    for (const item of allItems) {
+      if (item.date && item.date.startsWith(prefix) && !list.some(l => l.date === item.date)) {
+        list.push(item);
+      }
+    }
     return list.sort((a, b) => a.date.localeCompare(b.date));
   }, [holidays, calendarMonth]);
 
@@ -1934,11 +1952,14 @@ function BiometricUploadCard({
                   </Button>
                 </div>
                 <DayPickerCalendar
+                  key={`daypicker-${calendarMonth.getFullYear()}-${calendarMonth.getMonth()}`}
                   mode="multiple"
                   selected={selectedHolidayDateObjects}
                   onSelect={handleInlineCalendarSelect}
                   month={calendarMonth}
-                  onMonthChange={setCalendarMonth}
+                  onMonthChange={(newMonth) => {
+                    if (newMonth) setCalendarMonth(newMonth);
+                  }}
                   className="rounded-md"
                 />
               </div>

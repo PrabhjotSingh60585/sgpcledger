@@ -29,6 +29,7 @@ import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { generateSecurePdf } from '@/lib/secure-export';
+import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 
 export const dynamic = 'force-dynamic';
 
@@ -308,7 +309,12 @@ const EditableSalaryRow = ({
                     {currencyFormatter.format(revisedBase)}
                 </TableCell>
                 <TableCell className="text-center">
-                    <Input type="number" value={localSalary.payableDays} onChange={e => handleUpdateField('payableDays', e.target.value)} className={inputClasses} />
+                    <Input 
+                        type="number" 
+                        value={localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))} 
+                        onChange={e => handleUpdateField('payableDays', e.target.value)} 
+                        className={inputClasses} 
+                    />
                 </TableCell>
                 <TableCell className="text-center">
                     <Input type="number" value={localSalary.basicSalary} onChange={e => handleUpdateField('basicSalary', e.target.value)} className={cn(inputClasses, "bg-primary/5 text-primary")} />
@@ -754,12 +760,14 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         if (filteredSalaries.length === 0) return;
         const docState = exportState; // 'Draft' | 'Submitted' | 'Approved'
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
+        const hasGurmukhi = await ensureGurmukhiPdfFonts(doc);
+        const fontMain = hasGurmukhi ? getGurmukhiFontName(doc) : 'helvetica';
         const pageWidth = doc.internal.pageSize.getWidth();
         const pageHeight = doc.internal.pageSize.getHeight();
         const reportPeriod = currentReportPeriod;
 
         doc.setFontSize(14);
-        doc.setFont('helvetica', 'bold');
+        doc.setFont(fontMain, 'bold');
         doc.text((currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 28, { align: 'center' });
         
         doc.setFontSize(11);
@@ -840,6 +848,12 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             }
             const revisedBase = baseAmount + incrementAmount;
 
+            const totalD = Number(s.totalDays) || 30;
+            const lwpD = Number(s.lwp || 0);
+            const computedPayableDays = (s.payableDays !== undefined && s.payableDays !== null && Number(s.payableDays) > 0)
+                ? Number(s.payableDays)
+                : Math.max(0, totalD - lwpD);
+
             const row: any[] = [
                 idx + 1,
                 (emp?.name || 'Staff').toUpperCase(),
@@ -848,7 +862,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 Math.round(baseAmount),
                 Math.round(incrementAmount),
                 Math.round(revisedBase),
-                s.payableDays || 0,
+                computedPayableDays,
                 Math.round(s.basicSalary || 0),
                 isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0),
                 isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0),
@@ -891,6 +905,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         (doc as any).autoTable({
             head, body, startY: 65, theme: 'grid',
             styles: { 
+                font: fontMain,
                 fontSize: pdfSettings.fontSize, 
                 cellPadding: pdfSettings.cellPadding, 
                 lineWidth: pdfSettings.lineWidth || 0.1, 
@@ -899,7 +914,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 fontStyle: pdfSettings.isAllTextBold ? 'bold' : 'normal',
                 minCellHeight: pdfSettings.minCellHeight
             },
-            headStyles: { fontStyle: pdfSettings.isHeaderBold ? 'bold' : 'normal', halign: 'center', textColor: [0, 0, 0] },
+            headStyles: { font: fontMain, fontStyle: pdfSettings.isHeaderBold ? 'bold' : 'normal', halign: 'center', textColor: [0, 0, 0] },
         });
 
         const finalY = (doc as any).lastAutoTable.finalY + 25;
@@ -912,8 +927,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 ['EPF Admin Charges (EPF / 24)', adminCharge], 
                 ['Grand Institutional Cost', Math.round(reportTotals.gross) + adminCharge]
             ],
-            startY: finalY, tableWidth: 250, theme: 'grid', styles: { fontSize: 8 },
-            headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0] }
+            startY: finalY, tableWidth: 250, theme: 'grid', styles: { font: fontMain, fontSize: 8 },
+            headStyles: { font: fontMain, fillColor: [240, 240, 240], textColor: [0, 0, 0] }
         });
 
         const fundsToSubmitBody: any[] = [
@@ -931,13 +946,13 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         (doc as any).autoTable({
             head: [[hasTds ? 'Funds to Submit (EPF/ESI/TDS)' : 'Funds to Submit (EPF/ESI)', 'Amount (INR)']],
             body: fundsToSubmitBody,
-            startY: finalY, margin: { left: 350 }, tableWidth: 250, theme: 'grid', styles: { fontSize: 8 },
-            headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0] }
+            startY: finalY, margin: { left: 350 }, tableWidth: 250, theme: 'grid', styles: { font: fontMain, fontSize: 8 },
+            headStyles: { font: fontMain, fillColor: [240, 240, 240], textColor: [0, 0, 0] }
         });
 
         // Draw Main Salary Bill Signatures on the Main Bill Page based on state
         const sigY = doc.internal.pageSize.getHeight() - 40;
-        doc.setFontSize(9); doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9); doc.setFont(fontMain, 'bold');
         doc.setTextColor(0, 0, 0);
 
         if (docState === 'Draft') {
@@ -1292,6 +1307,12 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                     ? { t: 'n', f: `IF(I${rowIndex}<=21000, ROUND(I${rowIndex}*${empEsiRate}, 0)`, v: empEsi }
                     : 0);
 
+            const totalDaysVal = Number(s.totalDays) || 30;
+            const lwpVal = Number(s.lwp || 0);
+            const computedExcelPayableDays = (s.payableDays !== undefined && s.payableDays !== null && Number(s.payableDays) > 0)
+                ? Number(s.payableDays)
+                : Math.max(0, totalDaysVal - lwpVal);
+
             const row = [
                 i + 1,
                 emp?.name || 'Staff',
@@ -1300,7 +1321,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 baseAmount,
                 inc,
                 { t: 'n', f: `E${rowIndex}+F${rowIndex}`, v: revisedBase },
-                s.payableDays || 0,
+                computedExcelPayableDays,
                 { t: 'n', f: `ROUND(G${rowIndex}*(H${rowIndex}/${s.totalDays || 30}), 0)`, v: prorated },
                 employerEpfCell,
                 employerEsiCell,

@@ -11,6 +11,7 @@ import { firestore } from '@/firebase/firebase';
 import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
 import { generateChecksum } from '@/lib/secure-export';
 import { getSalaryPdfDensityScale, getSalaryPdfLayoutSettings } from '@/lib/salary-pdf-settings';
+import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 
 export interface SalaryExportOptions {
   title: string;
@@ -658,6 +659,8 @@ export async function exportSalariesToPdf(
   const isAllTextBold = !!userPdfSettings?.isAllTextBold;
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: layoutSettings.pageSize });
+  const hasGurmukhi = await ensureGurmukhiPdfFonts(doc);
+  const fontMain = hasGurmukhi ? getGurmukhiFontName(doc) : 'helvetica';
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
@@ -702,7 +705,7 @@ export async function exportSalariesToPdf(
 
   // Left: SGPC doc info
   doc.setFontSize(6.5);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(fontMain, 'normal');
   doc.setTextColor(...WHITE);
   const qrLeft = 12;
   const textLeft = qrLeft + (qrDataUrl ? 58 : 0);
@@ -713,12 +716,12 @@ export async function exportSalariesToPdf(
   // Center: Institution Name + Bill Type
   const centerX = pageWidth / 2;
   doc.setFontSize(14);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(fontMain, 'bold');
   doc.setTextColor(...WHITE);
   doc.text(institution, centerX, 22, { align: 'center' });
 
   doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(fontMain, 'bold');
   const billLabel = options.statusType === 'Draft'
     ? 'PRELIMINARY SALARY BILL (DRAFT WORKING ESTIMATE - NOT SANCTIONED)'
     : options.statusType === 'Submitted'
@@ -727,7 +730,7 @@ export async function exportSalariesToPdf(
   doc.text(billLabel, centerX, 36, { align: 'center' });
 
   doc.setFontSize(7.5);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(fontMain, 'normal');
   doc.text(`OFFICIAL DISBURSEMENT ORDER  |  PERIOD: ${options.periodText}  |  DOCUMENT STATUS: [${options.statusType.toUpperCase()}]`, centerX, 49, { align: 'center' });
 
   // Right: QR Code
@@ -744,7 +747,7 @@ export async function exportSalariesToPdf(
 
   const headCol1: any[] = [
     { content: 'EMPLOYEE DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
-    { content: 'SALARY MATRIX', colSpan: 2 + allowanceCols.length, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
+    { content: 'SALARY MATRIX', colSpan: 3 + allowanceCols.length, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
     ...(employerCols.length > 0 ? [{ content: 'EMPLOYER SHARE', colSpan: employerCols.length, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }] : []),
     { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
     ...(deductionCols.length > 0 ? [{ content: 'DEDUCTIONS', colSpan: deductionCols.length, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }] : []),
@@ -754,7 +757,7 @@ export async function exportSalariesToPdf(
 
   const headCol2: string[] = [
     'SR.', 'NAME', 'DESIG', 'CONTRACT',
-    'BASIC', 'PRORATED',
+    'BASIC', 'PAYABLE DAYS', 'PRORATED',
     ...allowanceCols.map(c => c.shortHeader),
     ...employerCols.map(c => c.shortHeader),
     'GROSS',
@@ -771,12 +774,20 @@ export async function exportSalariesToPdf(
     const employerVals = employerCols.map(c => c.getValue(s, r));
     const deductionVals = deductionCols.map(c => c.getValue(s, r));
 
+    const totalDays = Number(r.totalDays) || 30;
+    const lwp = Number(r.lwp) || 0;
+    const breakDays = Number((s as any)?.breakDays) || 0;
+    const payableDays = (r.payableDays !== undefined && r.payableDays !== null && Number(r.payableDays) > 0)
+      ? Number(r.payableDays)
+      : Math.max(0, totalDays - lwp - breakDays);
+
     return [
       r.empSrNo,
       r.name,
       r.designation,
       r.contract,
       r.baseAmount || 0,
+      payableDays,
       r.basicSalary || 0,
       ...allowanceVals,
       ...employerVals,
@@ -808,6 +819,7 @@ export async function exportSalariesToPdf(
     { content: `TOTAL`, colSpan: 1, styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
     { content: '', colSpan: 3, styles: { fontStyle: 'bold', halign: 'left', fillColor: SLATE_LIGHT } },
     { content: totalBase, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: '-', styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
     { content: totalBasic, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     ...totalAllowanceVals.map(val => ({ content: val, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } })),
     ...totalEmployerVals.map(val => ({ content: val, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } })),
@@ -827,6 +839,8 @@ export async function exportSalariesToPdf(
   for (let c = 4; c < headCol2.length; c++) {
     columnStyles[c] = { halign: 'right' };
   }
+  // Payable days column centered
+  columnStyles[5] = { halign: 'center', fontStyle: 'bold' };
 
   (doc as any).autoTable({
     head,
@@ -839,11 +853,12 @@ export async function exportSalariesToPdf(
       lineWidth: effectiveLineWidth,
       lineColor: [180, 210, 210],
       textColor: SLATE_DARK,
-      font: 'helvetica',
+      font: fontMain,
       fontStyle: isAllTextBold ? 'bold' : 'normal',
       minCellHeight: userPdfSettings?.minCellHeight || 0,
     },
     headStyles: {
+      font: fontMain,
       fontStyle: isHeaderBold ? 'bold' : 'normal',
       halign: 'center',
       textColor: SLATE_DARK,

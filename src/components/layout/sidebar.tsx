@@ -369,7 +369,7 @@ export function AppSidebar() {
       <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
           <Link href="/dashboard/super-admin" className="block group-data-[collapsible=icon]:hidden">
-            <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
+            <Logo theme="dark" className="w-full transform hover:scale-[1.03] transition-transform duration-500 ease-out cursor-pointer" />
           </Link>
         </SidebarHeader>
 
@@ -453,7 +453,7 @@ export function AppSidebar() {
     return (
       <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
-          <Link href="/dashboard/head-office" className="block group-data-[collapsible=icon]:hidden"><Logo className="w-full" /></Link>
+          <Link href="/dashboard/head-office" className="block group-data-[collapsible=icon]:hidden"><Logo theme="dark" className="w-full" /></Link>
           <div className="px-2 pt-3 text-xs font-black uppercase tracking-widest text-violet-500 group-data-[collapsible=icon]:hidden">Head Office Portal</div>
         </SidebarHeader>
         <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-4 pt-2">
@@ -476,7 +476,7 @@ export function AppSidebar() {
     const principalActive = pathname === '/dashboard/principal';
     return (
       <Sidebar className="hidden md:flex border-r-0">
-        <SidebarHeader className="p-6"><div className="group-data-[collapsible=icon]:hidden"><Logo /></div></SidebarHeader>
+        <SidebarHeader className="p-6"><div className="group-data-[collapsible=icon]:hidden"><Logo theme="dark" /></div></SidebarHeader>
         <SidebarContent className="px-3">
           <SidebarGroup>
             <SidebarGroupLabel className="text-white/50 text-[10px] font-black tracking-[0.2em]">PRINCIPAL PORTAL</SidebarGroupLabel>
@@ -601,7 +601,7 @@ export function AppSidebar() {
       <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
           <Link href={executivePortalPath} className="block group-data-[collapsible=icon]:hidden">
-            <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
+            <Logo theme="dark" className="w-full transform hover:scale-[1.03] transition-transform duration-500 ease-out cursor-pointer" />
           </Link>
         </SidebarHeader>
 
@@ -757,6 +757,7 @@ export function AppSidebar() {
           subItems: [
             { href: '/dashboard/academics?tab=overview', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਸੰਖੇਪ' : 'Academic Overview', icon: BarChart3 },
             { href: '/dashboard/academics?tab=students', label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਦਾਖ਼ਲਾ' : 'Students & Admissions', icon: Users },
+            { href: '/dashboard/academics?tab=promotions_credentials', label: isPunjabi ? 'ਤਰੱਕੀ ਅਤੇ ਸਰਟੀਫਿਕੇਟ' : 'Promotions & Certificates', icon: Award },
             { href: '/dashboard/academics?tab=classes', label: isPunjabi ? 'ਜਮਾਤਾਂ ਅਤੇ ਸੈਕਸ਼ਨ' : 'Classes & Sections', icon: Layers },
             { href: '/dashboard/academics?tab=mapping', label: isPunjabi ? 'ਅਧਿਆਪਕ-ਵਿਸ਼ਾ ਮੈਪਿੰਗ' : 'Teacher–Subject Mapping', icon: BookOpen },
             { href: '/dashboard/academics?tab=workload', label: isPunjabi ? 'ਅਧਿਆਪਨ ਕੰਮ ਦਾ ਬੋਝ' : 'Teaching Workload', icon: Target },
@@ -1191,7 +1192,7 @@ export function AppSidebar() {
     <Sidebar className="hidden md:flex border-r-0">
       <SidebarHeader className="p-6 md:p-8">
         <Link href="/dashboard" className="block group-data-[collapsible=icon]:hidden">
-          <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
+          <Logo theme="dark" className="w-full transform hover:scale-[1.03] transition-transform duration-500 ease-out cursor-pointer" />
         </Link>
       </SidebarHeader>
 

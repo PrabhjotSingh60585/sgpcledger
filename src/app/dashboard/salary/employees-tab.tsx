@@ -92,9 +92,6 @@ import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-d
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { LinkStaffAccountDialog } from '@/components/staff-documents/link-staff-account-dialog';
-import { DownloadSignupCodesDialog } from '@/components/staff-documents/download-signup-codes-dialog';
-import { MapExistingStaffAccountsDialog } from '@/components/staff-documents/map-existing-staff-accounts-dialog';
-import { GenerateSignupCodeDialog } from '@/components/staff-documents/generate-signup-code-dialog';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
 import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
@@ -1494,20 +1491,6 @@ function StaffDirectoryTab() {
                   <TableCell className="text-center">{(employee.fleet || []).length > 0 ? <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" className="h-7 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-black text-[9px] uppercase px-3">{(employee.fleet || []).length} Vans</Button></PopoverTrigger><PopoverContent className="w-80 rounded-2xl shadow-2xl border-indigo-100 p-6 bg-white text-slate-900"><div className="space-y-4"><p className="text-[10px] font-black uppercase tracking-widest text-indigo-400">Contractor Fleet Summary</p><div className="space-y-2">{(employee.fleet || []).map((van, i) => (<div key={i} className="flex items-center justify-between p-2 rounded-xl bg-indigo-50/50 border border-indigo-100/50"><Badge variant="outline" className="bg-white border-indigo-100 text-indigo-700 font-black text-[10px] h-6">{van.vanNumber}</Badge><span className="text-[11px] font-black text-indigo-900">{currencyFormatter.format(van.amount)}</span></div>))}</div><div className="pt-2 border-t flex justify-between items-center"><span className="text-[9px] font-black uppercase opacity-40">Aggregate Rent</span><span className="text-sm font-black text-indigo-600">{currencyFormatter.format(totalFleetRent)}</span></div></div></PopoverContent></Popover> : <span className="text-[9px] font-black uppercase opacity-20 italic">No Fleet</span>}</TableCell>
                   <TableCell className="text-right pr-8">
                     <div className="flex justify-end items-center gap-1.5">
-                      <GenerateSignupCodeDialog
-                        targetEmployee={employee}
-                        trigger={
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            title={`Generate / Regenerate Signup Code for ${employee.name}`}
-                            className="h-8 px-2.5 rounded-xl border-amber-200 bg-amber-50/80 hover:bg-amber-100 text-amber-700 font-bold text-xs flex items-center gap-1 shadow-xs"
-                          >
-                            <KeyRoundIcon className="h-3.5 w-3.5 text-amber-600" />
-                            <span>Code</span>
-                          </Button>
-                        }
-                      />
                       <AddStaffDossierDialog
                         employeeToEdit={employee}
                         trigger={

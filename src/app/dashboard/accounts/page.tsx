@@ -983,82 +983,30 @@ export default function AccountsHubPage() {
             </div>
           </div>
 
-          {/* B. IMPORTANT FUNCTIONS AT A GLANCE (CORE WORKFLOW LAUNCHERS - FEE HUB COMPLIANT) */}
-          <Card className="rounded-3xl border border-slate-200/90 bg-gradient-to-b from-slate-50/50 to-white shadow-sm overflow-hidden">
-            <CardHeader className="py-4 px-6 border-b border-slate-200/70 bg-white flex flex-row items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="h-9 w-9 rounded-2xl bg-orange-500 text-white flex items-center justify-center font-black shadow-sm">
-                  <Sparkles className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-sm font-black text-slate-900">
-                      Important Accounting Functions At A Glance
-                    </CardTitle>
-                    <Badge variant="outline" className="text-[10px] font-black border-orange-300 bg-orange-50 text-orange-800">
-                      Quick Launch Desk
-                    </Badge>
-                  </div>
-                  <CardDescription className="text-xs text-slate-500 mt-0.5">
-                    Direct access to core daily financial workflows, ledger management, and statutory reports.
-                  </CardDescription>
-                </div>
+          {/* B. ACCOUNTING EVENT LOG - RECENT COMPUTERIZED / AUTOMATED WORK DONE BY SYSTEM */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <Cpu className="h-4 w-4 text-primary" />
+                  <span>Automated Accounting Event Log & System Audits</span>
+                </h3>
+                <p className="text-xs text-muted-foreground font-medium">
+                  Continuous verified audit trail of all background computerized tasks: fee journals, payroll accruals, and auto-balancing.
+                </p>
               </div>
-            </CardHeader>
-
-            <CardContent className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {coreWorkflows.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.id}
-                      className="p-5 rounded-3xl border border-slate-200/90 bg-white hover:border-orange-300 hover:shadow-md transition-all flex flex-col justify-between group"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div className={`h-11 w-11 rounded-2xl flex items-center justify-center font-black shadow-xs transition-transform group-hover:scale-105 ${item.accent === 'emerald' ? 'bg-emerald-100 text-emerald-800' :
-                              item.accent === 'amber' ? 'bg-amber-100 text-amber-800' :
-                                item.accent === 'blue' ? 'bg-blue-100 text-blue-800' : item.accent === 'indigo' ? 'bg-indigo-100 text-indigo-800' :
-                                  item.accent === 'orange' ? 'bg-orange-100 text-orange-800' :
-                                    item.accent === 'cyan' ? 'bg-cyan-100 text-cyan-800' :
-                                      'bg-purple-100 text-purple-800'
-                            }`}>
-                            <Icon className="h-5 w-5" />
-                          </div>
-                          <Badge variant="outline" className="text-[10px] font-bold border-slate-200 bg-slate-50">
-                            {item.badge}
-                          </Badge>
-                        </div>
-
-                        <div>
-                          <h4 className="text-sm font-black text-slate-900 leading-snug">
-                            {item.title}
-                          </h4>
-                          <p className="text-[11px] font-bold text-amber-700 mt-0.5">
-                            {item.punjabi}
-                          </p>
-                          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed line-clamp-2">
-                            {item.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setActiveTab(item.tabTarget)}
-                        className="mt-4 w-full h-9 rounded-xl text-xs font-black uppercase tracking-wider border-slate-200 hover:border-orange-500 hover:text-orange-700 hover:bg-orange-50/50 flex items-center justify-center gap-1.5 transition-all"
-                      >
-                        <span>{item.actionLabel}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-orange-600 group-hover:translate-x-0.5 transition-all" />
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveTab('event_log')}
+                className="h-8 rounded-xl font-bold text-xs gap-1.5"
+              >
+                <span>Open Full Sentinel Log</span>
+                <ArrowRight className="h-3 w-3" />
+              </Button>
+            </div>
+            <AccountingEventLogView />
+          </div>
 
           {/* C. TODAY'S RECENT ACTIVITY & DAY BOOK TRANSACTIONS FEED */}
           <Card className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
