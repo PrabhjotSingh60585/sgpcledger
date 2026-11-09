@@ -208,8 +208,12 @@ export function FeesHub() {
         students?.find(s => s.id === selectedStudentId) || null, 
     [students, selectedStudentId]);
 
+    const receipts = React.useMemo(
+        () => (studentReceipts || []).filter(r => isDateInSelectedFinancialYear(r.transactionDate)),
+        [studentReceipts, isDateInSelectedFinancialYear]
+    );
+
     const stats = React.useMemo(() => {
-        const receipts = React.useMemo(() => (studentReceipts || []).filter(r => isDateInSelectedFinancialYear(r.transactionDate)), [studentReceipts, isDateInSelectedFinancialYear]);
         const totalCollected = receipts.reduce((sum, r) => sum + r.amount, 0);
         const todayStr = new Date().toDateString();
         const todayCollected = receipts
@@ -271,7 +275,7 @@ export function FeesHub() {
             receiptsCount: receipts.length,
             activeStructures: feeStructures?.length || 0
         };
-    }, [students, studentReceipts, feeStructures, classFees]);
+    }, [students, receipts, feeStructures, classFees]);
 
     const filteredStudents = React.useMemo(() => {
         let list = [...(students || [])];
