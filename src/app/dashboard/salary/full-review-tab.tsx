@@ -348,8 +348,12 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         expectedGrossAmount = Number(current?.grossSalary) || Number(current?.baseAmount) || 0;
     }
 
-    const prevGrossAmount = previous ? (Number(previous.grossSalary) || 0) : expectedGrossAmount;
-    const currentGrossAmount = Number(current?.grossSalary) || 0;
+    const prevGrossAmount = previous ? (Number(previous.grossSalary) || expectedGrossAmount) : expectedGrossAmount;
+
+    // Precise Double-Entry Arithmetic: Gross must equal Prorated Basic + Earnings, Deductions must equal sum of Deductions, and Net must equal Gross - Deductions
+    const currentGrossAmount = (current?.earnings && current.earnings.length > 0)
+        ? (Number(current?.basicSalary || 0) + (current.earnings || []).reduce((sum, e) => sum + (Number(e.value) || 0), 0))
+        : (Number(current?.grossSalary) || Number(current?.basicSalary) || Number(current?.baseAmount) || 0);
 
     financialRows.push({ 
         label: 'GROSS AUTHORIZED', 
@@ -411,9 +415,11 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
         });
     }
 
+    // Accurate Net Payable Disbursement arithmetic
     const expectedNetDisbursement = Math.max(0, expectedGrossAmount - totalDeductionsExpected);
-    const prevNetDisbursement = previous ? (Number(previous.netSalary) || 0) : expectedNetDisbursement;
-    const currentNetDisbursement = Number(current?.netSalary) || 0;
+    const prevNetDisbursement = previous ? (Number(previous.netSalary) || Math.max(0, prevGrossAmount - totalDeductionsPrev)) : expectedNetDisbursement;
+    // Calculate mathematically exact current Net: Gross Authorized minus Total Deductions
+    const currentNetDisbursement = Math.max(0, currentGrossAmount - totalDeductionsCurrent);
 
     financialRows.push({
         label: 'NET PAYABLE DISBURSEMENT',
