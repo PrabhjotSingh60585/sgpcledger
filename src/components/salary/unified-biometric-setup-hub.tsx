@@ -140,8 +140,8 @@ export function UnifiedBiometricSetupHub({
     return { Authorization: `Bearer ${token}` };
   };
 
-  // Navigation / active section on the single setup page
-  const [activeMethod, setActiveMethod] = useState<string>('adms');
+  // Navigation / active section on the single setup page (Method 1: Offline Upload as default)
+  const [activeMethod, setActiveMethod] = useState<string>('usb');
 
   // Dates for universal & individual pulls
   const today = new Date();
@@ -1170,9 +1170,32 @@ if __name__ == "__main__":
           </div>
         </div>
 
-        {/* ─── 6 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-6 border-t border-emerald-200">
-          {/* Method 1: ADMS */}
+        {/* ─── 5 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-emerald-200">
+          {/* Method 1: Offline File / USB / PDF */}
+          <button
+            type="button"
+            onClick={() => setActiveMethod('usb')}
+            className={`order-1 text-left p-3 rounded-2xl border transition-all ${
+              activeMethod === 'usb'
+                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
+                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
+                <HardDrive className="h-4 w-4" />
+              </span>
+              <Badge className="bg-emerald-500/20 text-emerald-800 border-emerald-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
+                100% Offline
+              </Badge>
+            </div>
+            <div className="text-[11px] font-black uppercase text-slate-900">1. Offline Upload</div>
+            <div className="text-[10px] text-emerald-700 font-bold">EASIEST · USB / Excel / PDF</div>
+            <div className="text-[10px] text-slate-500 font-mono">.dat, .xlsx, .pdf, .txt</div>
+          </button>
+
+          {/* Method 2: ADMS Cloud Push */}
           <button
             type="button"
             onClick={() => setActiveMethod('adms')}
@@ -1189,46 +1212,17 @@ if __name__ == "__main__":
               <Badge
                 className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
                   devices.length > 0
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                    : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                    ? 'bg-emerald-500/20 text-emerald-800 border-emerald-500/40'
+                    : 'bg-amber-500/20 text-amber-800 border-amber-500/40'
                 }`}
               >
                 {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Ready'}
               </Badge>
             </div>
             <div className="text-[11px] font-black uppercase text-slate-900">2. ADMS Cloud Push</div>
-            <div className="text-[10px] text-indigo-600 font-bold">EASY · automatic cloud connection</div>
+            <div className="text-[10px] text-indigo-600 font-bold">AUTOMATIC · device push</div>
             <div className="text-[10px] text-slate-500 font-mono">Port 80/443 Wire</div>
           </button>
-
-          {/* Method 2: Direct LAN Socket */}
-          {directLanPullAvailable && <button
-            type="button"
-            onClick={() => setActiveMethod('lan')}
-            className={`order-4 text-left p-3 rounded-2xl border transition-all ${
-              activeMethod === 'lan'
-                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-sky-100 text-sky-700">
-                <Wifi className="h-4 w-4" />
-              </span>
-              <Badge
-                className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                  lanStatus === 'online'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                    : 'bg-slate-700 text-slate-300 border-slate-600'
-                }`}
-              >
-                {lanStatus === 'online' ? 'Online' : 'Port 4370'}
-              </Badge>
-            </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">4. Direct LAN Socket</div>
-            <div className="text-[10px] text-sky-700 font-bold">TECHNICAL · local network setup</div>
-            <div className="text-[10px] text-slate-500 font-mono">{lanIp}</div>
-          </button>}
 
           {/* Method 3: Local SQL Database */}
           <button
@@ -1247,46 +1241,52 @@ if __name__ == "__main__":
               <Badge
                 className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
                   sqlStatus === 'connected'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                    : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                    ? 'bg-emerald-500/20 text-emerald-800 border-emerald-500/40'
+                    : 'bg-amber-500/20 text-amber-800 border-amber-500/40'
                 }`}
               >
                 {sqlStatus === 'connected' ? 'Connected' : 'Standby / Opt'}
               </Badge>
             </div>
             <div className="text-[11px] font-black uppercase text-slate-900">3. SQL Database Sync</div>
-            <div className="text-[10px] text-violet-700 font-bold">ADVANCED · database access needed</div>
-            <div className="text-[10px] text-slate-500 font-mono">MySQL</div>
+            <div className="text-[10px] text-violet-700 font-bold">ADVANCED · local MySQL/DB</div>
+            <div className="text-[10px] text-slate-500 font-mono">MySQL / ODBC</div>
           </button>
 
-          {/* Method 4: Offline File / USB */}
-          <button
+          {/* Method 4: Direct LAN Socket */}
+          {directLanPullAvailable && <button
             type="button"
-            onClick={() => setActiveMethod('usb')}
-            className={`order-1 text-left p-3 rounded-2xl border transition-all ${
-              activeMethod === 'usb'
+            onClick={() => setActiveMethod('lan')}
+            className={`order-4 text-left p-3 rounded-2xl border transition-all ${
+              activeMethod === 'lan'
                 ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
                 : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
             }`}
           >
             <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
-                <HardDrive className="h-4 w-4" />
+              <span className="p-1.5 rounded-lg bg-sky-100 text-sky-700">
+                <Wifi className="h-4 w-4" />
               </span>
-              <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                100% Offline
+              <Badge
+                className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
+                  lanStatus === 'online'
+                    ? 'bg-emerald-500/20 text-emerald-800 border-emerald-500/40'
+                    : 'bg-slate-700 text-slate-300 border-slate-600'
+                }`}
+              >
+                {lanStatus === 'online' ? 'Online' : 'Port 4370'}
               </Badge>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">1. Offline Upload</div>
-            <div className="text-[10px] text-emerald-700 font-bold">EASIEST · import a file from USB</div>
-            <div className="text-[10px] text-slate-500 font-mono">.dat, .txt, .xlsx</div>
-          </button>
+            <div className="text-[11px] font-black uppercase text-slate-900">4. Direct LAN Socket</div>
+            <div className="text-[10px] text-sky-700 font-bold">TECHNICAL · LAN pull</div>
+            <div className="text-[10px] text-slate-500 font-mono">{lanIp || '192.168.x.x'}</div>
+          </button>}
 
           {/* Method 5: Biometric API Server */}
           <button
             type="button"
             onClick={() => setActiveMethod('server')}
-            className={`text-left p-3 rounded-2xl border transition-all ${
+            className={`order-5 text-left p-3 rounded-2xl border transition-all ${
               activeMethod === 'server'
                 ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
                 : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
@@ -1296,36 +1296,14 @@ if __name__ == "__main__":
               <span className="p-1.5 rounded-lg bg-amber-100 text-amber-700">
                 <Key className="h-4 w-4" />
               </span>
-              <Badge className="bg-cyan-500/20 text-cyan-300 border-cyan-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
+              <Badge className="bg-cyan-500/20 text-cyan-800 border-cyan-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
                 REST Active
               </Badge>
             </div>
             <div className="text-[11px] font-black uppercase text-slate-900">5. Server API</div>
+            <div className="text-[10px] text-amber-700 font-bold">API / Webhook / Daemon</div>
             <div className="text-[10px] text-slate-500 font-mono">/api/biometric/sync</div>
           </button>
-
-          {/* Method 6: Realtime FK Server */}
-          <button
-            type="button"
-            onClick={() => setActiveMethod('fkserver')}
-            className={`text-left p-3 rounded-2xl border transition-all ${
-              activeMethod === 'fkserver'
-                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-violet-100 text-violet-700">
-                <Server className="h-4 w-4" />
-              </span>
-              <Badge className="text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border-amber-500/40">
-                {fkServerConfigured ? 'URLs Saved' : 'Setup'}
-              </Badge>
-            </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">6. Realtime FK Server</div>
-            <div className="text-[10px] text-slate-500 font-mono">ASP.NET / IIS API</div>
-          </button>
-
         </div>
 
         {/* Summary Feedback Banner */}
@@ -1464,13 +1442,7 @@ if __name__ == "__main__":
                   <div className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-950"><b>Security:</b> never paste API keys into screenshots, shared documents or public support chats. Only authorised systems should send punches.</div>
                 </div>
 
-                <div className="rounded-2xl border border-rose-200 p-5">
-                  <div className="flex items-center gap-2"><span className="rounded-lg bg-rose-50 p-2"><Server className="h-5 w-5 text-rose-700"/></span><h3 className="font-black text-slate-900">Step 6 – Realtime FK Server</h3></div>
-                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
-                    <li>Install the Realtime FK Server on a Windows computer on the school's network, following the vendor's instructions.</li><li>Install the required IIS and ASP.NET hosting components for the exact FK Server build.</li><li>Configure its database and publish/start the service in IIS.</li><li>Test that the FK Server is reachable from another authorised computer on the LAN.</li><li>Enter the base URL and attendance API URL in this panel and save them.</li><li>Obtain the vendor's API authentication, endpoint and response documentation before treating FK Server as a live punch source.</li>
-                  </ol>
-                  <div className="mt-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-950"><b>Current limitation:</b> saving the FK Server URLs only stores configuration. It does not itself prove that attendance retrieval is connected; the vendor API adapter must be implemented and tested.</div>
-                </div>
+
               </div>
 
               <div className="rounded-2xl border border-slate-200 p-5">
@@ -2034,7 +2006,7 @@ if __name__ == "__main__":
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".dat,.txt,.log,.tsv,.csv,.xlsx,.xls"
+                  accept=".dat,.txt,.log,.tsv,.csv,.xlsx,.xls,.pdf"
                   onChange={handleUsbFileChange}
                   className="hidden"
                 />
@@ -2043,10 +2015,10 @@ if __name__ == "__main__":
                 </div>
                 <div>
                   <p className="text-sm font-black text-slate-900">
-                    {usbFile ? usbFile.name : 'Click to select or drag & drop USB biometric log file'}
+                    {usbFile ? usbFile.name : 'Click to select or drag & drop attendance report / biometric log file'}
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Supports ZKTeco <code className="text-emerald-700 font-mono font-bold">attlog.dat</code>, Realtime <code className="text-emerald-700 font-mono font-bold">.txt/.log</code>, Excel <code className="text-emerald-700 font-mono font-bold">.xlsx</code>, CSV, or TSV
+                    Supports PDF reports <code className="text-emerald-700 font-mono font-bold">.pdf</code>, ZKTeco <code className="text-emerald-700 font-mono font-bold">attlog.dat</code>, Realtime <code className="text-emerald-700 font-mono font-bold">.txt/.log</code>, Excel <code className="text-emerald-700 font-mono font-bold">.xlsx</code>, CSV, or TSV
                   </p>
                   <p className="mt-2 text-[11px] font-medium text-slate-600">
                     Internet is required to save to the Attendance Matrix. After parsing, review suggested staff matches for each device ID before syncing.
@@ -2240,59 +2212,7 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
-        {/* Method 6: Realtime FK Server integration */}
-        <TabsContent value="fkserver" className="space-y-6 mt-0">
-          <Card className="rounded-3xl border shadow-sm overflow-hidden">
-            <CardHeader className="bg-violet-50/70 border-b border-violet-100 p-6">
-              <div className="flex items-center gap-3">
-                <span className="p-2.5 rounded-xl bg-violet-100 text-violet-800"><Server className="h-5 w-5" /></span>
-                <div>
-                  <CardTitle className="text-lg font-black text-slate-900">Realtime Biometrics · FK Server</CardTitle>
-                  <CardDescription className="text-xs text-slate-600">Save the separate Realtime ASP.NET / IIS FK Server URLs. Attendance connection is not active.</CardDescription>
-                </div>
-                <Badge className="ml-auto" variant="outline">{fkServerConfigured ? 'URLs saved · not connected' : 'Not configured'}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="p-6 space-y-5">
-              <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 space-y-2 text-xs text-violet-950">
-                <div className="font-black flex items-center gap-2"><Info className="h-4 w-4" /> Separate server deployment required</div>
-                <p>The FK_Server folder in the project is a legacy ASP.NET Web Forms application. It is not hosted by the SGPC Ledger Vercel deployment. Deploy it separately on Windows IIS and enter the reachable server and attendance API URLs below.</p>
-                <p className="font-semibold">The exact attendance API route and response format must be confirmed from the Realtime vendor/API documentation. The project files do not currently identify a verified FK attendance endpoint, so this setup will not guess one or report a false connection.</p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>FK Server Base URL</Label>
-                  <Input value={fkServerBaseUrl} onChange={(e) => setFkServerBaseUrl(e.target.value)} placeholder="https://biometric-server.example.com/FK_server" className="h-11 font-mono text-xs" />
-                  <p className="text-[10px] text-slate-500">The externally reachable IIS application URL.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label>Attendance API Endpoint URL</Label>
-                  <Input value={fkServerAttendanceApiUrl} onChange={(e) => setFkServerAttendanceApiUrl(e.target.value)} placeholder="https://.../api/attendance (vendor-confirmed URL)" className="h-11 font-mono text-xs" />
-                  <p className="text-[10px] text-slate-500">Enter the exact API endpoint provided by Realtime; do not use the website home page.</p>
-                </div>
-              </div>
-              <div className="flex items-center justify-between rounded-2xl border p-4 gap-4">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">Attendance connection unavailable</div>
-                  <p className="text-[11px] text-slate-500">The API route and response format are not verified, and this app does not fetch attendance from FK Server. URLs are saved for setup only; connection cannot be enabled.</p>
-                </div>
-                <Badge variant="outline">Not connected</Badge>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={handleSaveFkServerConfig} disabled={isSavingFkServer || !activeBranchId} className="h-10 rounded-xl font-bold">
-                  {isSavingFkServer ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                  Save URLs (not connected)
-                </Button>
-                <Button type="button" variant="outline" onClick={() => { setFkServerBaseUrl(''); setFkServerAttendanceApiUrl(''); }} className="h-10 rounded-xl">
-                  Clear Form
-                </Button>
-              </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
-                <b>Security:</b> Do not paste SQL passwords or vendor secrets into these URL fields. Credentials and API authentication will be added only after the vendor's supported authentication method is confirmed. Use HTTPS for internet-facing servers.
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+
 
 
       </Tabs>

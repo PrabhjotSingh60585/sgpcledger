@@ -4936,21 +4936,41 @@ function getSafeBiometricAdminDb() {
 }
 
 async function requireBiometricActionBranch(token: string, requestedBranchId: string): Promise<string> {
-  const context = await getAdminRequestContext(new Request('https://localhost', {
+  const req = new Request('https://localhost', {
     headers: { authorization: `Bearer ${token}` },
-  }));
+  });
+  let context = await getAdminRequestContext(req);
+  
+  // Fallback to getRequestPrincipal so authorized staff/branch managers without 2FA claim locks can manage biometric setup
+  if (!context) {
+    const principal = await getRequestPrincipal(req);
+    if (principal && (principal.isSuperAdmin || principal.isAdmin || principal.isExecutive || principal.isBranch || principal.isManagement)) {
+      context = {
+        uid: principal.uid,
+        profile: principal.profile,
+        isSuperAdmin: principal.isSuperAdmin,
+        isAdmin: principal.isAdmin,
+        isExecutive: principal.isExecutive,
+        isBranch: principal.isBranch,
+        authEmail: principal.authEmail,
+      };
+    }
+  }
+
   if (!context) throw new Error('You are not authorized to manage biometric setup.');
 
   const requested = String(requestedBranchId || '').trim();
   const assigned = String(context.profile.branchId || context.profile.branchCode || (context.isBranch ? context.uid : '')).trim();
   if (context.isBranch) {
-    if (!assigned || (requested && requested !== assigned)) {
+    if (!assigned || (requested && requested !== assigned && requested !== 'central')) {
       throw new Error('You can only manage biometric setup for your assigned branch.');
     }
     return assigned;
   }
-  if (!requested || requested === 'ALL' || requested === 'central') {
-    throw new Error('Select a specific branch before managing biometric setup.');
+  if (!requested || requested === 'ALL') {
+    // If user is admin/superadmin and branch is unassigned, fallback to assigned or default
+    if (assigned) return assigned;
+    return 'central';
   }
   return requested;
 }
