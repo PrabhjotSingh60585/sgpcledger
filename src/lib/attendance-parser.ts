@@ -828,18 +828,9 @@ export function evaluateAttendanceRules(
       }
     }
 
-    // Auto-allocate only absence dates bracketed by attendance records.
-    // The first punch after a no-punch run is the inferred rejoining date.
-    const recordedDates = Object.keys(empRecords).sort();
-    const gapDates = new Set<string>();
-    if (recordedDates.length >= 2) {
-      for (let day = 1; day <= daysToEvaluate; day++) {
-        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const hasPriorAttendance = recordedDates.some(recordedDate => recordedDate < dateStr);
-        const hasRejoiningAttendance = recordedDates.some(recordedDate => recordedDate > dateStr);
-        if (hasPriorAttendance && hasRejoiningAttendance && dailyStatus[day]?.status === 'A') gapDates.add(dateStr);
-      }
-    }
+    // The first punch after a run of missing punches is treated as the inferred
+    // rejoining date. Apply CL/LWP to eligible absence dates from employment start.
+    const employmentStartDate = emp.joiningDate || emp.appointmentDate || emp.contractStartDate || '';
     const annualClEntitlement = Math.max(0, Number(emp.allowedCL ?? 0));
     const carriedBalance = Math.max(0, Number(emp.openingCLBalance ?? 0) + Number(emp.carriedForwardLeaves ?? 0));
     const annualBalance = Math.max(0, Number(emp.remainingCL ?? (annualClEntitlement + carriedBalance - Number(emp.usedCL ?? 0))));
@@ -848,13 +839,13 @@ export function evaluateAttendanceRules(
     let lwp = 0;
     for (let day = 1; day <= daysToEvaluate; day++) {
       const item = dailyStatus[day];
-      if (!item || item.status !== 'A' || !gapDates.has(item.date)) continue;
+      if (!item || item.status !== 'A' || (employmentStartDate && item.date < employmentStartDate)) continue;
       if (clUnitsAvailable >= 1) {
-        dailyStatus[day] = { ...item, status: 'CL', remarks: 'Automatically adjusted against available Casual Leave; rejoined on the next recorded attendance date' };
+        dailyStatus[day] = { ...item, status: 'CL', remarks: 'Automatically adjusted against available Casual Leave; the next attendance punch confirms rejoining' };
         casualLeaves += 1;
         clUnitsAvailable -= 1;
       } else {
-        dailyStatus[day] = { ...item, status: 'LWP', remarks: 'Gap before rejoining; available CL exhausted' };
+        dailyStatus[day] = { ...item, status: 'LWP', remarks: 'Absence gap; available CL exhausted' };
         lwp += 1;
       }
       unexcusedAbsents = Math.max(0, unexcusedAbsents - 1);
@@ -863,8 +854,7 @@ export function evaluateAttendanceRules(
     const halfDayClUsed = Math.min(clUnitsAvailable, halfDayUnits);
     clUnitsAvailable -= halfDayClUsed;
     lwp += Math.max(0, halfDayUnits - halfDayClUsed);
-    const totalAbsenceUnits = casualLeaves + lwp + halfDayClUsed;
-    unexcusedAbsents = 0;
+    const totalAbsenceUnits = casualLeaves + lwp + halfDayClUsed + unexcusedAbsents;
     const allowedLeaves = monthlyAllowance;
     const payableDays = Math.max(0, totalDays - lwp - breakDays);
 
