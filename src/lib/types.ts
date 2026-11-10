@@ -893,6 +893,8 @@ export type Salary = {
     percentage: number;
     amount: number;
   } | null;
+  salaryAdjustmentNewBaseAmount?: number | null;
+  salaryIncrementAppliedAt?: string;
   fleetBreakdown?: { vanNumber: string; routeNo?: string; amount: number; daysWorked: number; amountPayable: number; tds: number; net: number }[];
   isHistoricalImport?: boolean;
   approvalStatus?: string;

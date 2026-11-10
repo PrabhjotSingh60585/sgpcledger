@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, Increment, ContractType } from '@/lib/types';
+import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, ContractType } from '@/lib/types';
 import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download, Coins } from 'lucide-react';
 import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
@@ -129,7 +129,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const firestore = useFirestore();
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const { employees, salaries, isLoading: employeesLoading, salaryStructures, employeeGroups, updateSalaryStatus, currentUserProfile, currentUserRole, biometricData, holidays, addEmployeeIncrement, leaveRequests } = useData();
+  const { employees, salaries, isLoading: employeesLoading, salaryStructures, employeeGroups, updateSalaryStatus, currentUserProfile, currentUserRole, biometricData, holidays, leaveRequests } = useData();
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [isEmployeeLocked, setIsEmployeeLocked] = React.useState(false);
   const [isManualEdit, setIsManualEdit] = React.useState(false);
@@ -685,6 +685,10 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       const data = form.getValues(); const totals = calculatedTotals; const branchId = currentUserProfile.branchId || user.uid;
       const isEligibleForIncrements = incrementEligibility.isEligible;
       const arrearsEnabled = Boolean(data.arrears?.enabled);
+      const hasSalaryIncrement = Boolean(
+        showAdjustment && isEligibleForIncrements &&
+        (data.salaryAdjustment?.percentage || data.salaryAdjustment?.amount)
+      );
       const updatedSalaryData: Partial<Salary> = {
         employeeId: data.employeeId, month: data.month, year: data.year, totalDays: data.totalDays,
         cl: data.cl, ml: data.ml, lwp: data.lwp, breakDays: data.breakDays || 0,
@@ -707,32 +711,25 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
           : null,
         arrearsRemarks: arrearsEnabled ? (data.arrears?.remarks || '') : null,
         arrearsPfApplicable: arrearsEnabled ? Boolean(data.arrears?.pfApplicable) : false,
-        salaryAdjustment: (showAdjustment && isEligibleForIncrements) ? data.salaryAdjustment : null, fleetBreakdown: totals.fleetBreakdown,
+        salaryAdjustment: hasSalaryIncrement ? data.salaryAdjustment : null,
+        salaryAdjustmentNewBaseAmount: hasSalaryIncrement ? roundValue(totals.effectiveBaseAmount) : null,
+        fleetBreakdown: totals.fleetBreakdown,
         description: data.description || '', showDescriptionOnSalaryBill: data.showDescriptionOnSalaryBill || false,
         showDescriptionOnAttendanceSheet: data.showDescriptionOnAttendanceSheet || false,
       };
 
-      if (showAdjustment && isEligibleForIncrements && (data.salaryAdjustment?.percentage || data.salaryAdjustment?.amount)) {
-          const incrementId = uuidv4();
-          const newIncrement: Increment = {
-              id: incrementId,
-              date: new Date().toISOString(),
-              previousAmount: data.basicSalary,
-              newAmount: totals.effectiveBaseAmount,
-              type: data.salaryAdjustment.type,
-              changeType: (data.salaryAdjustment.amount || 0) > 0 ? 'fixed' : 'percentage',
-              changeValue: (data.salaryAdjustment.amount || 0) > 0 ? data.salaryAdjustment.amount : data.salaryAdjustment.percentage,
-              effectiveDate: new Date(data.year, data.month - 1, 1).toISOString(),
-              remarks: `Automated from Salary Hub (${data.month}/${data.year})`
-          };
-          
-          await addEmployeeIncrement(selectedEmployee.id, newIncrement);
-      }
-
-      if (existingSalaryInfo?.id) await updateDoc(doc(firestore, 'salaries', existingSalaryInfo.id), updatedSalaryData);
-      else { const id = uuidv4(); await setDoc(doc(firestore, 'salaries', id), { ...updatedSalaryData, id }); }
+      const salaryId = existingSalaryInfo?.id || uuidv4();
+      const salarySaveData = { ...updatedSalaryData, status: status === 'approved' ? 'draft' : status };
+      if (existingSalaryInfo?.id) await updateDoc(doc(firestore, 'salaries', salaryId), salarySaveData);
+      else await setDoc(doc(firestore, 'salaries', salaryId), { ...salarySaveData, id: salaryId });
+      if (status === 'approved') await updateSalaryStatus(salaryId, 'approved');
       
-      toast({ title: 'Success', description: `Salary record ${status === 'approved' ? 'approved' : 'saved'}. Staff registry updated with new base.` });
+      toast({
+        title: 'Success',
+        description: status === 'approved'
+          ? 'Salary approved. The approved increment is now applied to the staff basic salary.'
+          : 'Salary saved as a draft. The staff basic salary and increment history will update after approval.',
+      });
       
       if (isEmployeeLocked) {
         // Keep the same employee selected and advance the payroll period.

@@ -2241,76 +2241,114 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [user]);
 
-  const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => {
-    if (!db) return;
-    const priorSalary = (salaries || []).find(item => item.id === id);
-    const wasAlreadyApproved = priorSalary?.status === 'approved';
-    await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
-    if (s === 'approved') await syncApprovedSalaryAccrual([id]);
-    // Balance reconciliation is a one-time transition, not a side effect of
-    // every retry/re-open of an already approved salary record.
-    if (s === 'approved' && !wasAlreadyApproved && salaries && employees) {
-      const sal = salaries.find(item => item.id === id);
-      if (sal) {
-        const emp = employees.find(e => e.id === sal.employeeId);
-        const clTaken = Number(sal.cl) || 0;
-        const mlTaken = Number(sal.ml) || 0;
-        if (emp && (clTaken > 0 || mlTaken > 0)) {
-          const newUsedCL = (emp.usedCL || 0) + clTaken;
-          const newUsedML = (emp.usedML || 0) + mlTaken;
-          const totalAllowedCL = (emp.allowedCL ?? 12) + (emp.carriedForwardLeaves ?? 0);
-          const totalAllowedML = emp.allowedML ?? 10;
-          await updateDoc(doc(db, 'employees', emp.id), {
+  const approveSalaryRecord = React.useCallback(async (id: string, updates?: any) => {
+    if (!db) return false;
+    const salaryRef = doc(db, 'salaries', id);
+
+    return runTransaction(db, async transaction => {
+      const salarySnapshot = await transaction.get(salaryRef);
+      if (!salarySnapshot.exists()) throw new Error('Salary record not found. Refresh and try again.');
+      const salary = { ...salarySnapshot.data(), id: salarySnapshot.id } as Salary;
+      if (salary.status === 'approved') return false;
+
+      const employeeRef = doc(db, 'employees', salary.employeeId);
+      const employeeSnapshot = await transaction.get(employeeRef);
+      const now = new Date().toISOString();
+      const salaryUpdates: Record<string, any> = {
+        ...(updates || {}),
+        status: 'approved',
+        approvedAt: now,
+        approvedBy: user?.uid || currentUserProfile?.uid || 'system',
+      };
+      const employeeUpdates: Record<string, any> = {};
+
+      if (employeeSnapshot.exists()) {
+        const employee = employeeSnapshot.data() as Employee;
+        const clTaken = Number(salary.cl) || 0;
+        const mlTaken = Number(salary.ml) || 0;
+        if (clTaken > 0 || mlTaken > 0) {
+          const newUsedCL = (Number(employee.usedCL) || 0) + clTaken;
+          const newUsedML = (Number(employee.usedML) || 0) + mlTaken;
+          const totalAllowedCL = (employee.allowedCL ?? 12) + (employee.carriedForwardLeaves ?? 0);
+          const totalAllowedML = employee.allowedML ?? 10;
+          Object.assign(employeeUpdates, {
             usedCL: newUsedCL,
             usedML: newUsedML,
             remainingCL: Math.max(0, totalAllowedCL - newUsedCL),
             remainingML: Math.max(0, totalAllowedML - newUsedML),
           });
         }
+
+        const adjustment = salary.salaryAdjustment;
+        const changeAmount = Number(adjustment?.amount) || 0;
+        const changePercentage = Number(adjustment?.percentage) || 0;
+        if (adjustment && (changeAmount !== 0 || changePercentage !== 0)) {
+          const effectiveDate = new Date(salary.year, salary.month - 1, 1).toISOString();
+          const remarks = `Automated from Salary Hub (${salary.month}/${salary.year})`;
+          const increments = employee.increments || [];
+          const legacyIncrementAlreadyRecorded = increments.some(increment =>
+            increment.remarks === remarks && increment.effectiveDate === effectiveDate
+          );
+
+          if (!salary.salaryIncrementAppliedAt && !legacyIncrementAlreadyRecorded) {
+            const previousAmount = Number(employee.amount) || Number(salary.baseAmount) || 0;
+            const direction = adjustment.type === 'decrease' ? -1 : 1;
+            const calculatedNewAmount = previousAmount + direction * (
+              changeAmount + previousAmount * changePercentage / 100
+            );
+            const savedNewAmount = salary.salaryAdjustmentNewBaseAmount;
+            const newAmount = savedNewAmount != null && Number.isFinite(Number(savedNewAmount))
+              ? Number(savedNewAmount)
+              : Math.round(calculatedNewAmount);
+            const incrementId = `salary-${salary.id}`;
+            const benefitsTotal = (employee.extraBenefits || []).reduce(
+              (sum, benefit) => sum + (Number(benefit.amount) || 0),
+              0
+            );
+            const appliedIncrement: Increment = {
+              id: incrementId,
+              date: now,
+              previousAmount,
+              newAmount,
+              type: adjustment.type,
+              changeType: changeAmount > 0 ? 'fixed' : 'percentage',
+              changeValue: changeAmount > 0 ? changeAmount : changePercentage,
+              effectiveDate,
+              remarks,
+              extraBenefits: employee.extraBenefits || [],
+              extraBenefitsTotal: benefitsTotal,
+              newGrossAmount: newAmount + benefitsTotal,
+            };
+            employeeUpdates.amount = newAmount;
+            employeeUpdates.increments = [...increments, appliedIncrement];
+          }
+
+          salaryUpdates.salaryIncrementAppliedAt = now;
+        }
       }
+
+      transaction.update(salaryRef, salaryUpdates);
+      if (Object.keys(employeeUpdates).length > 0) transaction.update(employeeRef, employeeUpdates);
+      return true;
+    });
+  }, [db, user, currentUserProfile]);
+
+  const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => {
+    if (!db) return;
+    if (s === 'approved') {
+      await approveSalaryRecord(id, u);
+      await syncApprovedSalaryAccrual([id]);
+      return;
     }
-  }, [db, salaries, employees, syncApprovedSalaryAccrual]);
+    await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
+  }, [db, approveSalaryRecord, syncApprovedSalaryAccrual]);
   const lockSalary = React.useCallback(async (id: string, locked = true) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: locked }); }, [db]);
   const approveAllSalaries = React.useCallback(async () => {
-    if (db && salaries) {
-      const batch = writeBatch(db);
-      const submitted = salaries.filter(s => s.status === 'submitted');
-      submitted.forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'approved' }));
-
-      if (employees) {
-        const empLeaveDeductionMap: Record<string, { cl: number; ml: number }> = {};
-        for (const s of submitted) {
-          const cl = Number(s.cl) || 0;
-          const ml = Number(s.ml) || 0;
-          if (cl > 0 || ml > 0) {
-            if (!empLeaveDeductionMap[s.employeeId]) {
-              empLeaveDeductionMap[s.employeeId] = { cl: 0, ml: 0 };
-            }
-            empLeaveDeductionMap[s.employeeId].cl += cl;
-            empLeaveDeductionMap[s.employeeId].ml += ml;
-          }
-        }
-
-        for (const [empId, ded] of Object.entries(empLeaveDeductionMap)) {
-          const emp = employees.find(e => e.id === empId);
-          if (emp) {
-            const newUsedCL = (emp.usedCL || 0) + ded.cl;
-            const newUsedML = (emp.usedML || 0) + ded.ml;
-            const totalAllowedCL = (emp.allowedCL ?? 12) + (emp.carriedForwardLeaves ?? 0);
-            const totalAllowedML = emp.allowedML ?? 10;
-            batch.update(doc(db, 'employees', emp.id), {
-              usedCL: newUsedCL,
-              usedML: newUsedML,
-              remainingCL: Math.max(0, totalAllowedCL - newUsedCL),
-              remainingML: Math.max(0, totalAllowedML - newUsedML),
-            });
-          }
-        }
-      }
-      await batch.commit();
-      if (submitted.length) await syncApprovedSalaryAccrual(submitted.map(s => s.id));
-    }
-  }, [db, salaries, employees, syncApprovedSalaryAccrual]);
+    if (!db || !salaries) return;
+    const submitted = salaries.filter(s => s.status === 'submitted');
+    for (const salary of submitted) await approveSalaryRecord(salary.id);
+    if (submitted.length) await syncApprovedSalaryAccrual(submitted.map(s => s.id));
+  }, [db, salaries, approveSalaryRecord, syncApprovedSalaryAccrual]);
   const submitAllDraftsForApproval = React.useCallback(async () => {
     if (db && salaries && user) {
       const batch = writeBatch(db);
