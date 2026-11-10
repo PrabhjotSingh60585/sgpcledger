@@ -18,7 +18,7 @@ export function EmailIntegrationSlide() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl space-y-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-sky-200"><Mail className="h-4 w-4"/> Institutional Services</div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Email Integration & Control Centre</h1>
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Gmail Integration & Control Centre</h1>
             <p className="text-sm leading-6 text-slate-300">Manage institutional Gmail connections, communication, bank transaction review, and official inward/outward Dak from one dedicated workspace.</p>
           </div>
           <Badge className="border border-emerald-300/30 bg-emerald-400/15 text-emerald-200">Gmail API workspace</Badge>

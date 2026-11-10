@@ -583,7 +583,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             )}
           >
             <Mail className="w-4 h-4 text-sky-400" />
-            <span>{isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ' : 'Email Integration'}</span>
+            <span>{isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ' : 'Gmail Integration'}</span>
           </button>
         </div>
 
