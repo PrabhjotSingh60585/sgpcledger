@@ -879,10 +879,10 @@ export type Salary = {
   forceZeroSalary?: boolean;
   adminCharge?: number;
   arrearsAmount?: number;
-  arrearsType?: string;
-  arrearsMonths?: number;
-  arrearsRemarks?: string;
-  arrearsPfApplicable?: boolean;
+  arrearsType?: string | null;
+  arrearsMonths?: number | null;
+  arrearsRemarks?: string | null;
+  arrearsPfApplicable?: boolean | null;
   hraValue?: number;
   daValue?: number;
   proofs?: AdvanceProof[];

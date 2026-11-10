@@ -684,6 +684,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     try {
       const data = form.getValues(); const totals = calculatedTotals; const branchId = currentUserProfile.branchId || user.uid;
       const isEligibleForIncrements = incrementEligibility.isEligible;
+      const arrearsEnabled = Boolean(data.arrears?.enabled);
       const updatedSalaryData: Partial<Salary> = {
         employeeId: data.employeeId, month: data.month, year: data.year, totalDays: data.totalDays,
         cl: data.cl, ml: data.ml, lwp: data.lwp, breakDays: data.breakDays || 0,
@@ -697,11 +698,15 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
             : 0)
         ),
         totalDeductions: roundValue(totals.totalDeductions),
-        arrearsAmount: (totals.computedArrears || 0) > 0 ? totals.computedArrears : undefined,
-        arrearsType: data.arrears?.enabled ? data.arrears.type : undefined,
-        arrearsMonths: (data.arrears?.enabled && data.arrears.calcMode === 'monthly') ? Number(data.arrears.monthsCount || 0) : undefined,
-        arrearsRemarks: data.arrears?.enabled ? data.arrears.remarks : undefined,
-        arrearsPfApplicable: data.arrears?.enabled ? Boolean(data.arrears.pfApplicable) : undefined,
+        // Firestore updateDoc rejects undefined values. Store explicit defaults
+        // so saving a salary without arrears (or clearing old arrears) succeeds.
+        arrearsAmount: Number(totals.computedArrears) || 0,
+        arrearsType: arrearsEnabled ? (data.arrears?.type || 'DA Arrears') : null,
+        arrearsMonths: arrearsEnabled && data.arrears?.calcMode === 'monthly'
+          ? Number(data.arrears.monthsCount) || 1
+          : null,
+        arrearsRemarks: arrearsEnabled ? (data.arrears?.remarks || '') : null,
+        arrearsPfApplicable: arrearsEnabled ? Boolean(data.arrears?.pfApplicable) : false,
         salaryAdjustment: (showAdjustment && isEligibleForIncrements) ? data.salaryAdjustment : null, fleetBreakdown: totals.fleetBreakdown,
         description: data.description || '', showDescriptionOnSalaryBill: data.showDescriptionOnSalaryBill || false,
         showDescriptionOnAttendanceSheet: data.showDescriptionOnAttendanceSheet || false,
