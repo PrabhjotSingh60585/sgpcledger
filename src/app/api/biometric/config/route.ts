@@ -216,6 +216,27 @@ export async function POST(req: Request) {
     const authorization = await authorizeBiometricSetupRequest(req, branchId);
     if (!authorization.authorized) return authorization.response;
 
+    const hasConnectorFields = ['ip', 'port', 'mysqlHost', 'mysqlUser', 'mysqlPassword', 'mysqlDatabase', 'mysqlPort', 'mysqlTable', 'apiKey', 'timeLimits']
+      .some((field) => Object.prototype.hasOwnProperty.call(body, field));
+    if (!hasConnectorFields && (Array.isArray(allowedIPs) || typeof enforceIpWhitelist === 'boolean')) {
+      const db = getAdminDb();
+      if (!db) return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
+      const safeAllowedIPs = Array.isArray(allowedIPs)
+        ? allowedIPs.map((value: unknown) => String(value).trim()).filter(Boolean).slice(0, 100)
+        : undefined;
+      if (safeAllowedIPs?.some((value: string) => value.length > 128)) {
+        return NextResponse.json({ success: false, error: 'Each allowed IP or prefix must be 128 characters or fewer.' }, { status: 400 });
+      }
+      const policy = {
+        branchId: authorization.branchId,
+        ...(safeAllowedIPs ? { allowedIPs: safeAllowedIPs } : {}),
+        ...(typeof enforceIpWhitelist === 'boolean' ? { enforceIpWhitelist } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      await db.collection('system_settings').doc(`biometric_config_${authorization.branchId}`).set(policy, { merge: true });
+      return NextResponse.json({ success: true, message: 'Biometric API IP policy saved.', data: policy });
+    }
+
     const baseConfig = getResolvedConfig();
 
     const updatedConfig = {

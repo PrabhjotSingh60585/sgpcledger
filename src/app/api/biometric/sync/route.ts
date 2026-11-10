@@ -119,6 +119,8 @@ export async function POST(req: Request) {
         record.DeviceipAddress ||
         record.DeviceId ||
         record.DevicesId ||
+        record.SerialNo ||
+        record.DeviceName ||
         record.deviceNo ||
         record.MachineNo ||
         record.TerminalId ||

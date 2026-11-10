@@ -55,6 +55,7 @@ import {
   Eye,
   EyeOff,
   Plus,
+  Loader2,
 } from 'lucide-react';
 import type { BiometricDevice, BiometricRecord, Employee } from '@/lib/types';
 import {
@@ -227,6 +228,9 @@ export function UnifiedBiometricSetupHub({
   // METHOD 5: Cloud Webhook & REST API State
   // -------------------------------------------------------------
   const [apiKey, setApiKey] = useState<string>('');
+  const [apiAllowedIpText, setApiAllowedIpText] = useState('');
+  const [enforceApiIpAllowlist, setEnforceApiIpAllowlist] = useState(false);
+  const [isSavingApiPolicy, setIsSavingApiPolicy] = useState(false);
   const [showApiKey, setShowApiKey] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
   const [copiedCurl, setCopiedCurl] = useState<boolean>(false);
@@ -284,6 +288,12 @@ export function UnifiedBiometricSetupHub({
     // 2. SQL config from /api/biometric/sql-webhook
     try {
       const headers = await getAuthHeaders();
+      const policyResponse = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(activeBranchId)}`, { headers });
+      const policyJson = await policyResponse.json().catch(() => ({}));
+      if (policyResponse.ok && policyJson.success && policyJson.data) {
+        setApiAllowedIpText(Array.isArray(policyJson.data.allowedIPs) ? policyJson.data.allowedIPs.join(', ') : '');
+        setEnforceApiIpAllowlist(policyJson.data.enforceIpWhitelist === true);
+      }
       const sqlRes = await fetch(`/api/biometric/sql-webhook?limit=1&branchId=${encodeURIComponent(activeBranchId)}`, {
         headers,
       });
@@ -981,6 +991,36 @@ if __name__ == "__main__":
     } finally {
       setIsGeneratingKey(false);
     }
+  };
+
+  const handleSaveApiPolicy = async () => {
+    const allowedIPs = apiAllowedIpText.split(',').map(value => value.trim()).filter(Boolean);
+    if (enforceApiIpAllowlist && !allowedIPs.length) {
+      toast({ variant: 'destructive', title: 'IP list required', description: 'Add at least one source IP or disable IP allowlist enforcement.' });
+      return;
+    }
+    setIsSavingApiPolicy(true);
+    try {
+      const response = await fetch('/api/biometric/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({ branchId: activeBranchId, allowedIPs, enforceIpWhitelist: enforceApiIpAllowlist }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not save the source IP policy.');
+      toast({ title: 'API access policy saved', description: 'The branch biometric API source IP settings are updated.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'API policy not saved', description: error.message || 'Could not save the IP policy.' });
+    } finally {
+      setIsSavingApiPolicy(false);
+    }
+  };
+
+  const addDeviceSourceIp = () => {
+    const ip = '124.253.7.7';
+    const entries = apiAllowedIpText.split(',').map(value => value.trim()).filter(Boolean);
+    if (!entries.includes(ip)) setApiAllowedIpText([...entries.filter(value => value !== '*'), ip].join(', '));
+    setEnforceApiIpAllowlist(true);
   };
 
   const copyToClipboard = (text: string, type: 'key' | 'curl') => {
@@ -2177,6 +2217,22 @@ if __name__ == "__main__":
                 </div>
               </div>
 
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-wide text-amber-950">Webhook source IP access</p>
+                  <p className="mt-1 text-xs text-amber-900">The device reported public IP 124.253.7.7. Add it and save to authorize that source for this branch.</p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input aria-label="Allowed biometric webhook IP addresses" value={apiAllowedIpText} onChange={event => setApiAllowedIpText(event.target.value)} placeholder="124.253.7.7, 203.0.113.10" className="font-mono text-xs" />
+                  <Button type="button" variant="outline" size="sm" onClick={addDeviceSourceIp} className="shrink-0">Add device IP</Button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-amber-950"><Switch checked={enforceApiIpAllowlist} onCheckedChange={setEnforceApiIpAllowlist} aria-label="Enforce webhook IP allowlist" />Enforce this branch IP allowlist</label>
+                  <Button type="button" size="sm" onClick={handleSaveApiPolicy} disabled={isSavingApiPolicy}>{isSavingApiPolicy ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ShieldCheck className="mr-2 h-4 w-4"/>}Save IP Policy</Button>
+                </div>
+                <p className="text-[10px] text-amber-800">The branch API key is still required when IP filtering is disabled.</p>
+              </div>
+
               {/* cURL Sample Box */}
               <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 space-y-2 text-white">
                 <div className="flex items-center justify-between">
@@ -2187,7 +2243,7 @@ if __name__ == "__main__":
                     type="button"
                     onClick={() =>
                       copyToClipboard(
-                        `curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync" \\\n  -H "Content-Type: application/json" \\\n  -H "X-API-Key: ${apiKey || 'YOUR_KEY'}" \\\n  -d '{"branchId":"${activeBranchId}","punches":[{"EmployeeCode":"1001","LogDate":"${today.toISOString().split('T')[0]}","LogTime":"09:00:00","Direction":"In","DeviceId":"SYNC_DAEMON"}]}'`,
+                        `curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${apiKey || 'YOUR_KEY'}" \\\n  -d '{"branchId":"${activeBranchId}","punches":[{"EmployeeCode":"1001","LogDate":"${today.toISOString().split('T')[0]}","LogTime":"09:00:00","Direction":"In","DeviceId":"SYNC_DAEMON"}]}'`,
                         'curl'
                       )
                     }
@@ -2199,7 +2255,7 @@ if __name__ == "__main__":
                 <pre className="text-[11px] font-mono text-slate-300 overflow-x-auto p-2 bg-slate-900 rounded-xl">
 {`curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync" \\
   -H "Content-Type: application/json" \\
-  -H "X-API-Key: ${apiKey || 'YOUR_KEY'}" \\
+  -H "Authorization: Bearer ${apiKey || 'YOUR_KEY'}" \\
   -d '{
     "branchId": "${activeBranchId}",
     "punches": [
