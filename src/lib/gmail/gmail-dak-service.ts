@@ -134,8 +134,9 @@ export async function syncGmailDak(params: {
   direction: DakDirection;
   startDate: string;
   endDate: string;
+  attachmentsOnly?: boolean;
 }): Promise<{ success: boolean; scanned: number; imported: number; duplicates: number; skipped: number; records: any[]; message: string }> {
-  const { branchId, connectionId, direction, startDate, endDate } = params;
+  const { branchId, connectionId, direction, startDate, endDate, attachmentsOnly = true } = params;
   const db = getAdminDb();
   const admin = initFirebaseAdmin();
   if (!db || !admin) throw new Error('Firebase Admin is unavailable. Dak sync requires durable Firestore and Storage.');
@@ -164,12 +165,11 @@ export async function syncGmailDak(params: {
     senderFilter = '(' + senders.map(sender => sender.includes('@') ? 'from:' + sender : 'from:' + sender.replace(/^@/, '')).join(' OR ') + ')';
   }
 
-  const query = [direction === 'INWARD' ? 'in:anywhere -in:sent' : 'in:sent', 'after:' + after, 'before:' + before, 'has:attachment', senderFilter].filter(Boolean).join(' ');
+  const query = [direction === 'INWARD' ? 'in:anywhere -in:sent' : 'in:sent', 'after:' + after, 'before:' + before, attachmentsOnly ? 'has:attachment' : '', senderFilter].filter(Boolean).join(' ');
   const list = await gmail.users.messages.list({ userId: 'me', q: query, maxResults: 100 });
   const messages = list.data.messages || [];
   const bucketName = getStorageBucketName(admin);
-  if (!bucketName) throw new Error('Firebase Storage bucket is unavailable to this deployment. Set FIREBASE_STORAGE_BUCKET or NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET for the Production environment in Vercel, then redeploy.');
-  const bucket = getStorage(admin.app).bucket(bucketName);
+  const bucket = bucketName ? getStorage(admin.app).bucket(bucketName) : null;
   const records: any[] = [];
   let duplicates = 0;
   let skipped = 0;
@@ -191,6 +191,7 @@ export async function syncGmailDak(params: {
       const attachmentRecords: any[] = [];
       const walk = async (part: any) => {
         if (part?.filename && part.body?.attachmentId && ALLOWED_MIME.has(part.mimeType || '')) {
+          if (!bucket || !bucketName) throw new Error('Firebase Storage bucket is unavailable to this deployment. Set FIREBASE_STORAGE_BUCKET or NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET for Production, then redeploy.');
           const size = Number(part.body.size || 0);
           if (size > MAX_ATTACHMENT_BYTES) { skipped++; return; }
           const attachment = await gmail.users.messages.attachments.get({ userId: 'me', messageId: item.id!, id: part.body.attachmentId });
@@ -215,7 +216,7 @@ export async function syncGmailDak(params: {
         for (const child of part?.parts || []) await walk(child);
       };
       await walk(full.data.payload);
-      if (!attachmentRecords.length) { skipped++; continue; }
+      if (attachmentsOnly && !attachmentRecords.length) { skipped++; continue; }
       const classification = classifyDak(subject + ' ' + extractedText);
       const letterNumber = (subject + ' ' + extractedText).match(/(?:letter|memo|reference|ref)\s*(?:no\.?|number|#)?\s*[:/-]?\s*([A-Z0-9/-]{5,30})/i)?.[1];
       const letterDate = findDate(extractedText);

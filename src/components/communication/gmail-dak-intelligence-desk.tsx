@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { RefreshCw, FileText, Download, CheckCircle2, Inbox, Send, Loader2, ExternalLink } from 'lucide-react';
 
@@ -17,7 +18,7 @@ type DakRecord = {
   category: string; suggestedPurpose: string; urgency: string; status: string; attachments: Array<{filename:string;mimeType:string;size:number;storagePath:string;ocrStatus:string}>;
 };
 
-export function GmailDakIntelligenceDesk() {
+export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDirection = false }: { initialDirection?: 'INWARD' | 'OUTWARD'; lockDirection?: boolean }) {
   const { currentUser, currentUserProfile, currentUserRole, addReceiptLetter, addDispatchLetter, dispatchLetters = [], receiptLetters = [] } = useData();
   const { toast } = useToast();
   const branchId = currentUserProfile?.branchId || ((currentUserRole === 'admin' || currentUserRole === 'superadmin') ? 'central' : '');
@@ -25,13 +26,15 @@ export function GmailDakIntelligenceDesk() {
   const fyStart = new Date().getMonth() >= 3 ? thisYear : thisYear - 1;
   const [startDate, setStartDate] = React.useState(fyStart + '-04-01');
   const [endDate, setEndDate] = React.useState((fyStart + 1) + '-03-31');
-  const [direction, setDirection] = React.useState<'INWARD'|'OUTWARD'>('INWARD');
+  const [direction, setDirection] = React.useState<'INWARD'|'OUTWARD'>(initialDirection);
   const [records, setRecords] = React.useState<DakRecord[]>([]);
   const [connectionId, setConnectionId] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [syncing, setSyncing] = React.useState(false);
   const [registering, setRegistering] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState('ALL');
+  const [attachmentsOnly, setAttachmentsOnly] = React.useState(true);
+  const [selectedMailIds, setSelectedMailIds] = React.useState<string[]>([]);
   const [senderConfigs, setSenderConfigs] = React.useState<any[]>([]);
   const [senderValue, setSenderValue] = React.useState('');
   const [senderLabel, setSenderLabel] = React.useState('');
@@ -93,12 +96,12 @@ export function GmailDakIntelligenceDesk() {
         const account = (accountData.accounts || []).find((item: any) => item.status === 'Connected' && item.hasRefreshToken && (item.purpose === 'both' || item.purpose === 'banking'));
         if (!account) throw new Error('Connect a Gmail account for Banking or Banking + Communication. Reading Dak requires Gmail read access; a Communication-only connection cannot read mail.');
         setConnectionId(account.id);
-        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId: account.id, direction, startDate, endDate }) });
+        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId: account.id, direction, startDate, endDate, attachmentsOnly }) });
         const json = await response.json();
         if (!response.ok || !json.success) throw new Error(json.error || json.message || 'Dak sync failed.');
         toast({ title: 'Gmail Dak sync completed', description: json.message + ' Imported: ' + json.imported + ', duplicates: ' + json.duplicates + ', skipped: ' + json.skipped + '.' });
       } else {
-        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId, direction, startDate, endDate }) });
+        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId, direction, startDate, endDate, attachmentsOnly }) });
         const json = await response.json();
         if (!response.ok || !json.success) throw new Error(json.error || json.message || 'Dak sync failed.');
         toast({ title: 'Gmail Dak sync completed', description: json.message + ' Imported: ' + json.imported + ', duplicates: ' + json.duplicates + ', skipped: ' + json.skipped + '.' });
@@ -179,11 +182,22 @@ export function GmailDakIntelligenceDesk() {
       if (!response.ok || !json.success) throw new Error(json.error || 'Unable to register Dak.');
       toast({ title: record.direction === 'INWARD' ? 'Inward Dak registered' : 'Outward correspondence reviewed', description: 'The original Gmail record and attachment metadata remain available for audit.' });
       await load();
+      setSelectedMailIds(current => current.filter(id => id !== record.id));
+      return true;
     } catch (error: any) { toast({ title: 'Registration failed', description: error.message, variant: 'destructive' }); }
     finally { setRegistering(null); }
+    return false;
   };
 
-  const visible = records.filter(record => filter === 'ALL' || record.category === filter || record.status === filter);
+  const visible = records.filter(record => (!attachmentsOnly || (record.attachments || []).length > 0) && (filter === 'ALL' || record.category === filter || record.status === filter));
+  const selectableRecords = visible.filter(record => record.status !== 'REGISTERED');
+  const registerSelected = async () => {
+    const selected = selectableRecords.filter(record => selectedMailIds.includes(record.id));
+    if (!selected.length) return;
+    let registered = 0;
+    for (const record of selected) if (await register(record)) registered++;
+    toast({ title: 'Selected mail processed', description: `${registered} of ${selected.length} selected email(s) registered.` });
+  };
   const categories = Array.from(new Set(records.map(record => record.category)));
   return (
     <Card className="border-border/70">
@@ -211,8 +225,8 @@ export function GmailDakIntelligenceDesk() {
             </div>
           </div>
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <div className="space-y-1"><Label>Direction</Label><Select value={direction} onValueChange={(value: any) => setDirection(value)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="INWARD">Inward – Head Office / senders</SelectItem><SelectItem value="OUTWARD">Outward – Sent mail</SelectItem></SelectContent></Select></div>
+        <div className={`grid grid-cols-1 gap-3 ${lockDirection ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
+          {!lockDirection && <div className="space-y-1"><Label>Direction</Label><Select value={direction} onValueChange={(value: any) => setDirection(value)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="INWARD">Inward – Head Office / senders</SelectItem><SelectItem value="OUTWARD">Outward – Sent mail</SelectItem></SelectContent></Select></div>}
           <div className="space-y-1"><Label>From date</Label><Input type="date" value={startDate} max={endDate} onChange={event => setStartDate(event.target.value)}/></div>
           <div className="space-y-1"><Label>To date</Label><Input type="date" value={endDate} min={startDate} onChange={event => setEndDate(event.target.value)}/></div>
           <div className="flex items-end"><Button className="w-full" onClick={sync} disabled={syncing || loading || !branchId || !startDate || !endDate || startDate > endDate}>{syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <RefreshCw className="mr-2 h-4 w-4"/>} Sync Gmail</Button></div>
@@ -220,6 +234,16 @@ export function GmailDakIntelligenceDesk() {
         <div className="flex flex-wrap items-center gap-2">
           <Label>Filter</Label>
           <Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-56"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="ALL">All categories and status</SelectItem><SelectItem value="NEEDS_REVIEW">Needs review</SelectItem>{categories.map(category => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent></Select>
+          <label className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+            <Checkbox checked={attachmentsOnly} onCheckedChange={checked => setAttachmentsOnly(checked === true)} />
+            Only mail with attachments
+          </label>
+          <Button variant="outline" size="sm" onClick={() => setSelectedMailIds(current => current.length === selectableRecords.length ? [] : selectableRecords.map(record => record.id))} disabled={selectableRecords.length === 0}>
+            {selectableRecords.length > 0 && selectableRecords.every(record => selectedMailIds.includes(record.id)) ? 'Clear selection' : 'Select all visible'}
+          </Button>
+          <Button size="sm" onClick={registerSelected} disabled={registering !== null || !selectedMailIds.some(id => selectableRecords.some(record => record.id === id))}>
+            <CheckCircle2 className="mr-2 h-4 w-4"/>Register selected ({selectedMailIds.filter(id => selectableRecords.some(record => record.id === id)).length})
+          </Button>
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Refresh list'}</Button>
         </div>
         {visible.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading correspondence…' : 'No Gmail Dak records in this date range. Sync an authorised mailbox to begin.'}</div> : (
@@ -227,9 +251,18 @@ export function GmailDakIntelligenceDesk() {
             {visible.map(record => (
               <div key={record.id} className="rounded-lg border p-4 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold">{record.subject}</div>
-                    <div className="text-xs text-muted-foreground">{record.direction === 'INWARD' ? 'From: ' + record.sender : 'To: ' + record.recipient} · {new Date(record.emailReceivedAt).toLocaleString()}</div>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <Checkbox
+                      checked={selectedMailIds.includes(record.id)}
+                      disabled={record.status === 'REGISTERED'}
+                      aria-label={`Select email ${record.gmailMessageId || record.id}`}
+                      onCheckedChange={checked => setSelectedMailIds(current => checked === true ? [...new Set([...current, record.id])] : current.filter(id => id !== record.id))}
+                    />
+                    <div className="min-w-0">
+                      <div className="font-semibold">{record.subject}</div>
+                      <div className="text-xs text-muted-foreground">{record.direction === 'INWARD' ? 'From: ' + record.sender : 'To: ' + record.recipient} · {new Date(record.emailReceivedAt).toLocaleString()}</div>
+                      {record.gmailMessageId && <div className="mt-1 break-all font-mono text-[10px] text-muted-foreground">Mail ID: {record.gmailMessageId}</div>}
+                    </div>
                   </div>
                   <div className="flex gap-2"><Badge variant={record.urgency === 'URGENT' ? 'destructive' : 'secondary'}>{record.urgency}</Badge><Badge variant="outline">{record.status}</Badge></div>
                 </div>

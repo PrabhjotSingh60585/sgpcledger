@@ -863,6 +863,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
         </div>
 
         <TabsContent value="inbox" className="m-0 focus-visible:ring-0 space-y-4">
+            <GmailDakIntelligenceDesk initialDirection="INWARD" lockDirection />
             <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
                 <CardHeader className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 py-5 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
@@ -971,6 +972,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
         </TabsContent>
 
         <TabsContent value="register" className="m-0 focus-visible:ring-0 space-y-4">
+            <GmailDakIntelligenceDesk initialDirection="OUTWARD" lockDirection />
             <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden bg-white dark:bg-slate-900">
                 <CardHeader className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 py-6 px-8 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
                     <div>

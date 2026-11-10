@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { action, branchId, connectionId, direction, startDate, endDate, storagePath, recordId, category, purpose, urgency, register, registerReference, registerType } = body;
+    const { action, branchId, connectionId, direction, startDate, endDate, attachmentsOnly, storagePath, recordId, category, purpose, urgency, register, registerReference, registerType } = body;
     if (!branchId) return NextResponse.json({ success: false, error: 'branchId is required.' }, { status: 400 });
     const principal = await authorize(request, branchId);
     if (['add-sender', 'remove-sender'].includes(action) && !canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can change approved Dak senders.' }, { status: 403 });
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     }
     if (action === 'sync') {
       if (!connectionId || !['INWARD', 'OUTWARD'].includes(direction) || !validDate(startDate) || !validDate(endDate) || startDate > endDate) return NextResponse.json({ success: false, error: 'Connection, direction and valid date range are required.' }, { status: 400 });
-      const result = await syncGmailDak({ branchId, connectionId, direction, startDate, endDate });
+      const result = await syncGmailDak({ branchId, connectionId, direction, startDate, endDate, attachmentsOnly: attachmentsOnly !== false });
       return NextResponse.json(result);
     }
     if (action === 'attachment-url') {
