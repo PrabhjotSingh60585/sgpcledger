@@ -2746,6 +2746,9 @@ export type JournalVoucher = {
   approvedBy?: string;
   branchId?: string;
   createdAt: string;
+  isLocked?: boolean;
+  lockedAt?: string;
+  lockedBy?: string;
 };
 
 export type DayBookEntry = {
