@@ -18,6 +18,12 @@ const SESSION_TIMESTAMP_KEY = 'sgpc_2fa_session_timestamp';
 export function isSession2FaVerified(uid?: string | null, email?: string | null): boolean {
   if (typeof window === 'undefined') return false;
   
+  // Whitelist: 2FA disabled for babaajapalsingh
+  const cleanEmail = (email || '').toLowerCase().trim();
+  if (cleanEmail === 'babaajapalsingh@gmail.com' || cleanEmail === 'babaajapalsingh@gamil.com' || uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+    return true;
+  }
+
   if (uid && window.sessionStorage.getItem(`${SESSION_KEY_PREFIX}${uid}`) === 'true') {
     return true;
   }
