@@ -75,11 +75,6 @@ export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeLifecycleStage, setActiveLifecycleStage] = useState<number>(1);
 
-  // Leadership portraits supplied for the homepage.
-  const presidentPortrait = 'data:image/webp;base64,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';
-  const secretaryEducationPortrait = '/secretary-education.jpg';
-
-
   const lifecycleStages = [
     {
       num: 1,
@@ -460,61 +455,6 @@ export default function HomePage() {
 
       </section>
 
-
-      {/* INSTITUTIONAL LEADERSHIP */}
-      <section id="institutional-leadership" className="relative z-10 overflow-hidden py-20 sm:py-24 bg-gradient-to-b from-slate-100 via-slate-50 to-slate-100 dark:from-[#00141c] dark:via-[#00171f] dark:to-[#00141c] border-y border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-slate-100">
-        <div className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
-        <div className="relative mx-auto w-full max-w-6xl px-4 sm:px-8">
-          <div className="mx-auto mb-12 max-w-3xl text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <Badge className="border border-amber-300 dark:border-amber-700/60 bg-amber-100 dark:bg-amber-950/60 px-4 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-900 dark:text-amber-300 shadow-sm">
-              Institutional Leadership • ਸੰਸਥਾਗਤ ਅਗਵਾਈ
-            </Badge>
-            <h2 className="mt-4 text-3xl font-black uppercase tracking-tight text-slate-950 dark:text-white sm:text-5xl">
-              Leadership <span className="text-amber-700"> & Governance</span>
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-bold font-bold sm:text-base">
-              Office bearers of the Shiromani Gurdwara Parbandhak Committee, Sri Amritsar.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-7 md:grid-cols-2 md:gap-8">
-            <article className="group relative mx-auto w-full max-w-xl animate-in fade-in slide-in-from-bottom-6 duration-700">
-              <div className="absolute -inset-[1px] rounded-[2rem] bg-gradient-to-br from-amber-300/70 via-white/20 to-sky-300/60 opacity-60 blur-sm transition duration-500 group-hover:opacity-100 group-hover:blur-md" />
-              <div className="relative flex h-full flex-col items-center rounded-[2rem] border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-6 py-9 text-center shadow-xl transition duration-500 group-hover:-translate-y-2 sm:px-10 sm:py-11">
-                <div className="relative mb-7 h-52 w-52 overflow-hidden rounded-2xl bg-slate-100 shadow-xl ring-4 ring-amber-300/70 transition duration-500 group-hover:scale-[1.03] group-hover:ring-amber-400 sm:h-60 sm:w-60">
-                  <Image src={presidentPortrait} alt="Adv. Harjinder Singh Dhami, President" fill sizes="(max-width: 640px) 208px, 240px" unoptimized className="object-cover transition-transform duration-700 group-hover:scale-110" />
-                </div>
-                <p className="text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">Adv. Harjinder Singh Dhami</p>
-                <div className="mt-3 inline-flex items-center rounded-full bg-[#082f68]/[0.08] dark:bg-sky-950/60 border border-[#082f68]/20 dark:border-sky-500/30 px-5 py-2 text-sm font-black tracking-[0.16em] text-[#082f68] dark:text-sky-300 sm:text-base">
-                  PRESIDENT
-                </div>
-                <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-bold font-bold sm:text-base">
-                  Shiromani Gurdwara Parbandhak Committee,<br />Sri Amritsar
-                </p>
-                <div className="mt-6 h-1 w-16 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-500 group-hover:w-28" />
-              </div>
-            </article>
-
-            <article className="group relative mx-auto w-full max-w-xl animate-in fade-in slide-in-from-bottom-8 duration-1000">
-              <div className="absolute -inset-[1px] rounded-[2rem] bg-gradient-to-br from-sky-300/70 via-white/20 to-amber-300/60 opacity-60 blur-sm transition duration-500 group-hover:opacity-100 group-hover:blur-md" />
-              <div className="relative flex h-full flex-col items-center rounded-[2rem] border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 px-6 py-9 text-center shadow-xl transition duration-500 group-hover:-translate-y-2 sm:px-10 sm:py-11">
-                <div className="relative mb-7 h-52 w-52 overflow-hidden rounded-2xl bg-slate-100 shadow-xl ring-4 ring-sky-300/70 transition duration-500 group-hover:scale-[1.03] group-hover:ring-sky-400 sm:h-60 sm:w-60">
-                  <Image src={secretaryEducationPortrait} alt="Er. Sukhminder Singh, Secretary Education" fill sizes="(max-width: 640px) 208px, 240px" unoptimized className="object-cover transition-transform duration-700 group-hover:scale-110" />
-                </div>
-                <p className="text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">Er. Sukhminder Singh</p>
-                <div className="mt-3 inline-flex items-center rounded-full bg-[#082f68]/[0.08] dark:bg-sky-950/60 border border-[#082f68]/20 dark:border-sky-500/30 px-5 py-2 text-sm font-black tracking-[0.16em] text-[#082f68] dark:text-sky-300 sm:text-base">
-                  SECRETARY EDUCATION
-                </div>
-                <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-800 dark:text-slate-300 font-bold font-bold sm:text-base">
-                  Shiromani Gurdwara Parbandhak Committee,<br />Sri Amritsar
-                </p>
-                <div className="mt-6 h-1 w-16 rounded-full bg-gradient-to-r from-sky-400 to-blue-600 transition-all duration-500 group-hover:w-28" />
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
 
       {/* SGPC SCHOOLS DIRECTORY (53 INSTITUTIONS) - POSITIONED DIRECTLY BELOW LEADERSHIP */}
       <SchoolsDirectorySection />

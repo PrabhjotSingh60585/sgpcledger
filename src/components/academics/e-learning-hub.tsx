@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 import {
   BookOpen,
   Sparkles,
@@ -158,11 +159,10 @@ export function ELearningChapterHub() {
   const { isPunjabi } = useLanguage();
   const { classFees, currentUserProfile } = useData();
 
-  // Canonical classes derived from classFees or standard registry
+  // Canonical classes derived from classFees or standard registry respecting srNo sequence
   const availableClasses = useMemo(() => {
-    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
-    const unique = Array.from(new Set(list));
-    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th', 'Class 6th'];
+    const list = getOrderedClassList(classFees);
+    return list.length > 0 ? list : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th', 'Class 6th'];
   }, [classFees]);
 
   const availableSubjects = useMemo(() => [

@@ -20,6 +20,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BatchModuleJob } from '@/lib/types';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 import { useAuth } from '@/firebase/provider';
 
 function parseChapterRoster(text: string) {
@@ -72,11 +73,10 @@ export function BatchModuleCreatorHub() {
   const { currentUserProfile, currentBranchId, classFees } = useData();
   const auth = useAuth();
 
-  // Derived genuine classes
+  // Derived genuine classes respecting master srNo sequence
   const availableClasses = React.useMemo(() => {
-    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
-    const unique = Array.from(new Set(list));
-    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th'];
+    const list = getOrderedClassList(classFees);
+    return list.length > 0 ? list : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th'];
   }, [classFees]);
 
   const institutionalSubjects = React.useMemo(() => [

@@ -23,6 +23,7 @@ import {
   DialogTrigger,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 import {
   BookOpen,
   CalendarDays,
@@ -57,11 +58,9 @@ export function AcademicPlannerHub() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // Derive genuine classes from classFees / Section registry
+  // Derive genuine classes from classFees / Section registry respecting master srNo sequence
   const availableClasses = useMemo(() => {
-    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
-    const unique = Array.from(new Set(list));
-    return unique.sort();
+    return getOrderedClassList(classFees);
   }, [classFees]);
 
   // Unified institutional subjects
