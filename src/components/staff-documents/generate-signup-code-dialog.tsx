@@ -237,7 +237,7 @@ export function GenerateSignupCodeDialog({
               <div class="row"><span class="label">Staff ID:</span><span class="val">${result.staffId}</span></div>
               <div class="row"><span class="label">Issue Date:</span><span class="val">${formattedDate}</span></div>
               <div class="row"><span class="label">Valid Until:</span><span class="val">${formattedExpiry}</span></div>
-              <div class="row"><span class="label">Portal:</span><span class="val">https://sgpcledger.org/login/staff</span></div>
+              <div class="row"><span class="label">Portal:</span><span class="val">https://www.sgpcledger.org/login/staff</span></div>
             </div>
             <div class="footer">
               This code is bound to your authorized personnel dossier and will be permanently consumed upon account activation. Do not share.

@@ -250,7 +250,7 @@ export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }
     let emailSentCount = 0;
     let failedCount = 0;
 
-    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
 
     const resolvedAdminId = isAdmin
       ? currentUser.uid

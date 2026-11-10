@@ -960,7 +960,7 @@ export async function sendEmailInvitationAction(params: SendEmailInvitationParam
             temporaryPassword,
             presetName = 'Institutional Staff',
             inviterName = 'Administration',
-            portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login',
+            portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login',
             senderGmailAccessToken,
             appGmailUser
         } = params;

@@ -1163,7 +1163,7 @@ export function buildSalaryRejectionEmailHtml(params: {
     reason,
     reviewerName,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/salary',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/salary',
   } = params;
 
   return `
@@ -1280,7 +1280,7 @@ export function buildSalaryStatusUpdateEmailHtml(params: {
     actionRequired,
     senderName,
     recipientName,
-    portalUrl = 'https://sgpcledger.org/dashboard/salary',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/salary',
   } = params;
 
   return `
@@ -1388,7 +1388,7 @@ export function buildLeaveStatusEmailHtml(params: {
     remarks,
     approverName,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/leaves',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/leaves',
   } = params;
 
   const isApproved = status === 'Approved';
@@ -1506,7 +1506,7 @@ export function build89DayBreakReminderEmailHtml(params: {
     breakEndDate,
     nextCycleStartDate,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/salary',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/salary',
   } = params;
 
   return `
@@ -1612,7 +1612,7 @@ export function build89DayJoiningReminderEmailHtml(params: {
     nextCycleStartDate,
     reportingTime = '09:00 AM',
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/salary',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/salary',
   } = params;
 
   return `
@@ -1714,7 +1714,7 @@ export function buildStaffSubmissionAlertEmailHtml(params: {
     summary,
     hrOfficerName = 'HR & Payroll Officer',
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/leaves',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/leaves',
   } = params;
 
   return `
@@ -1815,7 +1815,7 @@ export function buildHRVerificationAlertEmailHtml(params: {
     hrRemarks,
     summary,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/leaves',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/leaves',
   } = params;
 
   return `
@@ -1916,7 +1916,7 @@ export function buildProfileUpdateStatusEmailHtml(params: {
     rejectionReason,
     approverName,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard',
+    portalUrl = 'https://www.sgpcledger.org/dashboard',
   } = params;
 
   const isApproved = status === 'Approved';
@@ -2019,7 +2019,7 @@ export function buildPOStoreReceiptEmailHtml(params: {
     receivedDate,
     grnNumber,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/bill-management',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/bill-management',
   } = params;
 
   return `
@@ -2116,7 +2116,7 @@ export function buildPaymentConfirmationEmailHtml(params: {
     transactionRef,
     paymentDate,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/bill-management',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/bill-management',
   } = params;
 
   return `
@@ -2219,7 +2219,7 @@ export function buildBudgetAllocationEmailHtml(params: {
     branchName = 'Central Administrative Branch',
     fiscalYear = '2026-2027',
     allocatingAuthority = 'Central Finance Directorate',
-    portalUrl = 'https://sgpcledger.org/dashboard/budgets',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/budgets',
   } = params;
 
   return `
@@ -2304,7 +2304,7 @@ export function buildAdvanceSummarySanctionEmailHtml(params: {
     totalRequisitions,
     totalSanctionedAmount,
     sanctionedBy,
-    portalUrl = 'https://sgpcledger.org/dashboard/advances',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/advances',
   } = params;
 
   return `
@@ -2392,7 +2392,7 @@ export function buildAdvanceSettlementEmailHtml(params: {
     remainingBalance,
     settledBy,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/advances',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/advances',
   } = params;
 
   return `
@@ -2479,7 +2479,7 @@ export function buildPayrollBatchDisbursalEmailHtml(params: {
     totalStaff,
     totalNetSalary,
     sanctionedBy,
-    portalUrl = 'https://sgpcledger.org/dashboard/salary',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/salary',
   } = params;
 
   return `
@@ -2565,7 +2565,7 @@ export function buildPOIndentCreatedEmailHtml(params: {
     itemsCount,
     createdBy,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/bill-management',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/bill-management',
   } = params;
 
   return `
@@ -2650,7 +2650,7 @@ export function buildPOBranchAuthorizedEmailHtml(params: {
     totalAmount,
     authorizedBy,
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/bill-management',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/bill-management',
   } = params;
 
   return `
@@ -2738,7 +2738,7 @@ export function buildPOFinalExecutiveSanctionEmailHtml(params: {
     presidentSecretaryName,
     branchName = 'Central Administrative Branch',
     deliveryTerms = 'Prompt supply in accordance with institutional specifications.',
-    portalUrl = 'https://sgpcledger.org/dashboard/bill-management',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/bill-management',
   } = params;
 
   return `
@@ -2827,7 +2827,7 @@ export function buildStoreStockIssuanceEmailHtml(params: {
     issuedBy,
     branchName = 'Central Store Directorate',
     remarks,
-    portalUrl = 'https://sgpcledger.org/dashboard/store',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/store',
   } = params;
 
   return `
@@ -2906,7 +2906,7 @@ export function buildLowStockCriticalAlertEmailHtml(params: {
     minStockLevel,
     branchName = 'Central Store Directorate',
     storeKeeperName = 'Store Incharge',
-    portalUrl = 'https://sgpcledger.org/dashboard/store',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/store',
   } = params;
 
   return `
@@ -2990,7 +2990,7 @@ export function buildGrantSanctionOrderEmailHtml(params: {
     branchName = 'Central Administrative Branch',
     sanctionedBy,
     purpose = 'Institutional Scheme & Relief Corpus',
-    portalUrl = 'https://sgpcledger.org/dashboard/admin-grant-management',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/admin-grant-management',
   } = params;
 
   return `
@@ -3076,7 +3076,7 @@ export function buildGrantPurchasePermissionEmailHtml(params: {
     sanctionedBy,
     validUntil = 'End of Current Financial Year',
     branchName = 'Central Administrative Branch',
-    portalUrl = 'https://sgpcledger.org/dashboard/grant',
+    portalUrl = 'https://www.sgpcledger.org/dashboard/grant',
   } = params;
 
   return `

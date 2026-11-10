@@ -369,7 +369,7 @@ export const DEFAULT_WORKFLOW_TEMPLATES: Record<string, WorkflowSmtpTemplate> = 
     variables: [
       { key: 'role', label: 'Assigned Role', example: 'Branch Manager' },
       { key: 'branch', label: 'Branch / Gurdwara', example: 'Sri Damdama Sahib' },
-      { key: 'portalUrl', label: 'Portal Link', example: 'https://sgpcledger.org/login' },
+      { key: 'portalUrl', label: 'Portal Link', example: 'https://www.sgpcledger.org/login' },
     ],
   },
 

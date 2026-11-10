@@ -780,7 +780,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
   const handleSendAppGmail = async (userItem: any) => {
     setSendingGmailId(userItem.id);
     try {
-      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
       const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
 
       const res = await sendEmailInvitationAction({
@@ -838,7 +838,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
     let sentCount = 0;
     let failCount = 0;
 
-    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
     const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
 
     for (let i = 0; i < pendingInvites.length; i++) {

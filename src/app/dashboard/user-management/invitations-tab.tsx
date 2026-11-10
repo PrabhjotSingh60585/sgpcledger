@@ -71,7 +71,7 @@ export function InvitationsTab({
   const handleSendInvite = async (userItem: DirectoryUserRecord) => {
     setSendingId(userItem.id);
     try {
-      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
       const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Institutional Branch';
 
       const res = await sendEmailInvitationAction({
@@ -117,7 +117,7 @@ export function InvitationsTab({
   };
 
   const handleCopyCredentials = (userItem: DirectoryUserRecord) => {
-    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
     const text = `Official Invitation: SGPC Institutional Ledger Workspace
 
 Dear ${userItem.name},
@@ -152,7 +152,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
     let sentCount = 0;
     let failCount = 0;
 
-    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
     const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Institutional Branch';
 
     for (let i = 0; i < pendingQueue.length; i++) {

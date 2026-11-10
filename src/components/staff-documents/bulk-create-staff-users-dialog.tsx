@@ -379,7 +379,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
 
     setIsSubmitting(true);
     const creationResults: CreationResult[] = [];
-    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
     const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Institutional Branch';
 
     for (let i = 0; i < selectedRows.length; i++) {
@@ -469,7 +469,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
       'Status': r.status,
       'Gmail Invitation Dispatched': r.emailDispatched ? 'YES (Delivered to Inbox)' : 'NO / Offline',
       'Must Reset Password': forcePasswordReset ? 'YES (On First Sign-In)' : 'NO',
-      'Portal URL': typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login',
+      'Portal URL': typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login',
       'Notes': r.message || 'Account active. Use temporary password on portal to configure permanent password.',
     }));
 

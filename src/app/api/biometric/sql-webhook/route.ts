@@ -355,11 +355,11 @@ export async function GET(req: Request) {
     const mappedCount = liveRows.filter((r) => r.isMapped).length;
     const unmappedPunchesCount = liveRows.length - mappedCount;
 
-    let origin = 'https://sgpcledger.org';
+    let origin = 'https://www.sgpcledger.org';
     try {
       if (req.url) origin = new URL(req.url).origin;
     } catch (_) {
-      origin = req.headers.get('origin') || 'https://sgpcledger.org';
+      origin = req.headers.get('origin') || 'https://www.sgpcledger.org';
     }
     const webhookEndpoint = `${origin}/api/biometric/sql-webhook`;
 

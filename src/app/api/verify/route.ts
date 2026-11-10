@@ -21,7 +21,7 @@ function cleanDocumentId(rawId: string | null): string {
   // If input is a URL or query string, extract the target param
   if (id.includes('?') || id.startsWith('http://') || id.startsWith('https://')) {
     try {
-      const urlToParse = id.startsWith('http') ? id : `https://sgpcledger.org/${id.replace(/^\//, '')}`;
+      const urlToParse = id.startsWith('http') ? id : `https://www.sgpcledger.org/${id.replace(/^\//, '')}`;
       const parsedUrl = new URL(urlToParse);
       const extracted = parsedUrl.searchParams.get('id') || parsedUrl.searchParams.get('docId') || parsedUrl.searchParams.get('code');
       if (extracted) {

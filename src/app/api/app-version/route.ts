@@ -14,7 +14,7 @@ export async function GET() {
       institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
       division: 'SGPC IT & Digital Systems Architecture',
     },
-    cloudUrl: 'https://sgpcledger.org',
+    cloudUrl: 'https://www.sgpcledger.org',
     otaSync: {
       enabled: true,
       restartRequired: false,
