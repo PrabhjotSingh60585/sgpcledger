@@ -888,6 +888,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                               contractorId: 'none',
                               phoneNumber: '',
                               alternateMobile: '',
+                              contactDate: '',
                               personalEmail: '',
                               officialEmail: '',
                               currentAddress: '',
