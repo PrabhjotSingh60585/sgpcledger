@@ -53,6 +53,7 @@ import {
     AlertTriangle,
     Coins,
     Lock,
+    Unlock,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
@@ -80,6 +81,7 @@ import FineConfigurationTab from './fine-configuration-tab';
 import { DefaultersDemandNoticesTab } from './defaulters-demand-notices-tab';
 import { DailyCounterSettlementTab } from './daily-counter-settlement-tab';
 import { useFinancialYear } from '@/context/financial-year-context';
+import { useToast } from '@/hooks/use-toast';
 
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -150,7 +152,8 @@ const feeActionTabs: {
 
 export function FeesHub() {
     const db = useFirestore();
-    const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile, currentUser, allUsers, employees } = useData();
+    const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile, currentUser, allUsers, employees, updateFeeStructure } = useData();
+    const { toast } = useToast();
     const [activeTab, setActiveTab] = React.useState('fee_dashboard');
     const [configTab, setConfigTab] = React.useState('fee_structures');
     const [admissionsTab, setAdmissionsTab] = React.useState<'matrix' | 'admission' | 'bulk-admission'>('matrix');
@@ -165,6 +168,18 @@ export function FeesHub() {
     const [openAction, setOpenAction] = React.useState<FeeWorkflowAction | null>(null);
     const [feeStudentSearch, setFeeStudentSearch] = React.useState('');
     const [isCounterClosedToday, setIsCounterClosedToday] = React.useState(false);
+
+    const toggleFeeStructureLock = async (structure: NonNullable<typeof feeStructures>[number]) => {
+        try {
+            await updateFeeStructure(structure.id, { isLocked: !structure.isLocked });
+            toast({
+                title: structure.isLocked ? 'Template unlocked' : 'Template locked',
+                description: structure.isLocked ? 'The fee structure can now be edited or deleted.' : 'The fee structure is protected from edits and deletion.',
+            });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Lock change failed', description: error instanceof Error ? error.message : 'Could not update the template lock.' });
+        }
+    };
 
     const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
     const { selectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
@@ -964,9 +979,17 @@ export function FeesHub() {
                                                     </TableCell>
                                                     <TableCell className="font-bold text-xs text-slate-600">{fs.admissionType}</TableCell>
                                                     <TableCell className="text-right pr-6">
-                                                        <Button variant="ghost" size="sm" className="h-8 rounded-xl font-bold uppercase text-[10px] text-orange-600 hover:bg-orange-50">
-                                                            Edit Template
-                                                        </Button>
+                                                        <div className="flex items-center justify-end gap-2">
+                                                            {fs.isLocked && <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-[9px] font-black uppercase text-amber-800"><Lock className="h-3 w-3" /> Locked</Badge>}
+                                                            <FeeStructureDialog
+                                                                structure={fs}
+                                                                trigger={<Button variant="ghost" size="sm" disabled={fs.isLocked} className="h-8 rounded-xl font-bold uppercase text-[10px] text-orange-600 hover:bg-orange-50">Edit Template</Button>}
+                                                            />
+                                                            <Button type="button" variant="outline" size="sm" onClick={() => void toggleFeeStructureLock(fs)} className="h-8 rounded-xl font-bold text-[10px]" aria-label={fs.isLocked ? 'Unlock fee template' : 'Lock fee template'}>
+                                                                {fs.isLocked ? <Unlock className="mr-1 h-3.5 w-3.5" /> : <Lock className="mr-1 h-3.5 w-3.5" />}
+                                                                {fs.isLocked ? 'Unlock' : 'Lock'}
+                                                            </Button>
+                                                        </div>
                                                     </TableCell>
                                                 </TableRow>
                                             )) : (

@@ -10,7 +10,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -27,7 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PlusCircle, Trash2, Loader2, Save, X } from 'lucide-react';
+import { PlusCircle, Trash2, Loader2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import type { FeeStructure } from '@/lib/types';
 
@@ -60,7 +59,7 @@ const DEFAULT_HEADS = [
 ];
 
 export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStructure; trigger?: React.ReactNode }) {
-  const { addFeeStructure, updateFeeStructure, deleteFeeStructure, classFees } = useData();
+  const { addFeeStructure, updateFeeStructure, deleteFeeStructure, classFees, currentBranchId } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -122,13 +121,17 @@ export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStru
   }, [open, structure, form]);
 
   async function onSubmit(data: FormValues) {
+    if (structure?.isLocked) {
+      toast({ variant: 'destructive', title: 'Template is locked', description: 'Unlock this fee structure before editing it.' });
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (structure) {
         await updateFeeStructure(structure.id, data);
-        toast({ title: 'Success', description: 'Fee structure template updated.' });
+        toast({ title: 'Fee structure saved', description: 'Template changes have been saved.' });
       } else {
-        await addFeeStructure(data);
+        await addFeeStructure({ ...data, branchId: currentBranchId || undefined });
         toast({ title: 'Success', description: 'Fee structure master template saved.' });
       }
       setOpen(false);
@@ -142,6 +145,10 @@ export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStru
 
   async function onDelete() {
     if (!structure) return;
+    if (structure.isLocked) {
+      toast({ variant: 'destructive', title: 'Template is locked', description: 'Unlock this fee structure before deleting it.' });
+      return;
+    }
     setIsSubmitting(true);
     try {
       await deleteFeeStructure(structure.id);
@@ -157,14 +164,14 @@ export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStru
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="rounded-2xl font-black shadow-xl bg-orange-500 hover:bg-orange-600 text-white">
+        {trigger || <Button className="rounded-2xl font-black shadow-xl bg-orange-500 hover:bg-orange-600 text-white">
           <PlusCircle className="mr-2 h-4 w-4" /> Setup Fee Structure
-        </Button>
+        </Button>}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[95vw] w-full max-h-[95vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-black">Fee Structure Master</DialogTitle>
-          <DialogDescription>Define monthly fee expectations for specific student categories and classes.</DialogDescription>
+          <DialogTitle className="text-2xl font-black">{structure ? 'Edit Fee Structure Template' : 'Fee Structure Master'}</DialogTitle>
+          <DialogDescription>{structure?.isLocked ? 'This template is locked. Unlock it in the fee structure list to edit or delete it.' : 'Define monthly fee expectations for specific student categories and classes.'}</DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
@@ -249,10 +256,20 @@ export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStru
               <PlusCircle className="mr-2 h-4 w-4" /> Add Custom Head
             </Button>
 
-            <div className="flex justify-center pt-6">
-              <Button type="submit" className="rounded-xl font-black px-12 h-12 shadow-xl bg-orange-500 hover:bg-orange-600 text-white" disabled={isSubmitting}>
+            <div className="flex flex-wrap justify-between gap-3 pt-6">
+              <div>
+                {structure && !confirmDelete && <Button type="button" variant="outline" className="rounded-xl font-bold text-destructive border-destructive/30" disabled={isSubmitting || structure.isLocked} onClick={() => setConfirmDelete(true)}>
+                  <Trash2 className="mr-2 h-4 w-4" /> Delete Template
+                </Button>}
+                {structure && confirmDelete && <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-destructive">Delete this template?</span>
+                  <Button type="button" variant="destructive" className="rounded-xl font-bold" disabled={isSubmitting || structure.isLocked} onClick={onDelete}>Confirm Delete</Button>
+                  <Button type="button" variant="ghost" className="rounded-xl" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+                </div>}
+              </div>
+              <Button type="submit" className="rounded-xl font-black px-12 h-12 shadow-xl bg-orange-500 hover:bg-orange-600 text-white" disabled={isSubmitting || structure?.isLocked}>
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                SUBMIT
+                {structure ? 'Save Changes' : 'Save Template'}
               </Button>
             </div>
           </form>

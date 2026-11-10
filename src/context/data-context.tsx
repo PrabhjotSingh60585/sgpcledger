@@ -3042,9 +3042,22 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, sanitizeUpdate]);
   const updateStudent = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'students', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
 
-  const addFeeStructure = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_structures', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
-  const updateFeeStructure = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_structures', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
-  const deleteFeeStructure = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_structures', id)); }, [db]);
+  const addFeeStructure = React.useCallback(async (d: any) => {
+    if (!db) throw new Error('Fee structure database is unavailable. Check your connection and try again.');
+    const targetBranchId = String(d?.branchId || branchRootId || '').trim();
+    if (!targetBranchId || targetBranchId.toLowerCase() === 'all') throw new Error('Select a specific branch before saving a fee structure.');
+    const id = uuidv4();
+    await setDoc(doc(db, 'fee_structures', id), { ...sanitizeUpdate(d), id, branchId: targetBranchId });
+    return id;
+  }, [db, branchRootId, sanitizeUpdate]);
+  const updateFeeStructure = React.useCallback(async (id: string, u: any) => {
+    if (!db) throw new Error('Fee structure database is unavailable. Check your connection and try again.');
+    await updateDoc(doc(db, 'fee_structures', id), sanitizeUpdate(u));
+  }, [db, sanitizeUpdate]);
+  const deleteFeeStructure = React.useCallback(async (id: string) => {
+    if (!db) throw new Error('Fee structure database is unavailable. Check your connection and try again.');
+    await deleteDoc(doc(db, 'fee_structures', id));
+  }, [db]);
   const addFeeDiscount = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_discounts', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
   const updateFeeDiscount = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_discounts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteFeeDiscount = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_discounts', id)); }, [db]);

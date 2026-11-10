@@ -1957,6 +1957,7 @@ export type ClassFee = {
 
 export type FeeStructure = {
   id: string;
+  isLocked?: boolean;
   name?: string;
   className?: string;
   branchId: string;
