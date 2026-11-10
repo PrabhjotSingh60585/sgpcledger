@@ -434,9 +434,9 @@ export function aggregatePunchesIntoRecords(
     const emp = matchEmployee(item.employeeId, item.staffName, employees);
     const empName = emp?.name || item.staffName || `Staff ID ${item.employeeId}`;
     const assignedShift = emp?.shiftId ? options.shifts?.find(shift => shift.id === emp.shiftId) : undefined;
-    const shiftClockTimes = String(assignedShift?.timing || '').match(/\\d{1,2}:\\d{2}\\s*(?:AM|PM)?/gi) || [];
+    const shiftClockTimes = String(assignedShift?.timing || '').match(/\d{1,2}:\d{2}\s*(?:AM|PM)?/gi) || [];
     const parseShiftClock = (value: string): number | null => {
-      const match = value.trim().match(/^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$/i);
+      const match = value.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
       if (!match) return null;
       let hours = Number(match[1]);
       const minutes = Number(match[2]);
