@@ -87,42 +87,21 @@ export function isApprovedBankSender(
   fromEmail: string,
   approvedSenders: BankSenderConfig[] = DEFAULT_APPROVED_BANK_SENDERS
 ): { isApproved: boolean; bankName?: string } {
-  const cleanFrom = fromEmail.toLowerCase();
+  const header = String(fromEmail || '').toLowerCase();
+  const address = (header.match(/<\s*([^>]+)\s*>/)?.[1] || header.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/)?.[0] || '').trim();
+  const separator = address.lastIndexOf('@');
+  if (separator < 1) return { isApproved: false };
+  const email = address.slice(0, separator + 1) + address.slice(separator + 1).replace(/\.$/, '');
+  const domain = email.slice(email.lastIndexOf('@') + 1);
 
   for (const config of approvedSenders) {
     if (!config.active) continue;
-
-    // Check exact email match
-    if (config.senderEmails.some((e) => cleanFrom.includes(e.toLowerCase()))) {
-      return { isApproved: true, bankName: config.bankName };
-    }
-
-    // Check domain pattern match
-    if (cleanFrom.includes(config.domainPattern.toLowerCase())) {
-      return { isApproved: true, bankName: config.bankName };
-    }
+    const exactEmails = config.senderEmails.map(value => value.toLowerCase());
+    if (exactEmails.includes(email)) return { isApproved: true, bankName: config.bankName };
+    if (domain === config.domainPattern.toLowerCase()) return { isApproved: true, bankName: config.bankName };
   }
-
-  // Generic keyword match in sender name (e.g. "HDFC Bank Alert <alerts@hdfc...>")
-  if (cleanFrom.includes('sbi') || cleanFrom.includes('state bank')) {
-    return { isApproved: true, bankName: 'State Bank of India' };
-  }
-  if (cleanFrom.includes('pnb') || cleanFrom.includes('punjab national')) {
-    return { isApproved: true, bankName: 'Punjab National Bank' };
-  }
-  if (cleanFrom.includes('hdfc')) {
-    return { isApproved: true, bankName: 'HDFC Bank' };
-  }
-  if (cleanFrom.includes('icici')) {
-    return { isApproved: true, bankName: 'ICICI Bank' };
-  }
-  if (cleanFrom.includes('axis bank')) {
-    return { isApproved: true, bankName: 'Axis Bank' };
-  }
-
   return { isApproved: false };
 }
-
 /**
  * Cleans HTML tags, &nbsp;, and excessive whitespace into plain text.
  */

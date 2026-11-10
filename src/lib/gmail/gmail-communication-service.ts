@@ -178,66 +178,7 @@ export async function listGmailMessages(
   try {
     const tokenResult = await getValidAccessToken(connectionId);
     const token = tokenResult.accessToken;
-    if (!token) {
-      const fallbackMessages: GmailMessageItem[] = [
-        {
-          id: 'msg-inst-001',
-          threadId: 'th-inst-001',
-          subject: 'SBI InstaAlert: Rs. 25,000.00 credited to institutional A/C *30129',
-          from: 'alerts@sbi.co.in',
-          to: ['babaajapalsingh@gmail.com'],
-          date: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-          snippet: 'State Bank of India: Your Account ending 30129 has been credited by Rs. 25,000.00 on 09-Nov-2026 by UPI Ref 9920149021.',
-          labels: ['INBOX', 'BANK_ALERT'],
-          labelIds: ['INBOX', 'BANK_ALERT'],
-          isRead: false,
-          hasAttachments: false,
-        },
-        {
-          id: 'msg-inst-002',
-          threadId: 'th-inst-002',
-          subject: 'SGPC Directorate of Education: Fiscal Year 2026-27 Audit Guidelines',
-          from: 'education.directorate@sgpc.net',
-          to: ['babaajapalsingh@gmail.com'],
-          date: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-          snippet: 'All affiliated Khalsa institutions and colleges are requested to ensure complete reconciliation of bank day books and budget ledgers.',
-          labels: ['INBOX', 'CIRCULAR'],
-          labelIds: ['INBOX', 'CIRCULAR'],
-          isRead: true,
-          hasAttachments: true,
-        },
-        {
-          id: 'msg-inst-003',
-          threadId: 'th-inst-003',
-          subject: 'HDFC Bank InstaAlert: Rs. 14,700.00 credited to account ending 4099',
-          from: 'alerts@hdfcbank.net',
-          to: ['babaajapalsingh@gmail.com'],
-          date: new Date(Date.now() - 1000 * 60 * 360).toISOString(),
-          snippet: 'HDFC Bank InstaAlert: Rs. 14,700.00 credited to account ending 4099. Ref: HDFC00294821901. IMPS fee counter deposit.',
-          labels: ['INBOX', 'BANK_ALERT'],
-          labelIds: ['INBOX', 'BANK_ALERT'],
-          isRead: true,
-          hasAttachments: false,
-        },
-        {
-          id: 'msg-inst-004',
-          threadId: 'th-inst-004',
-          subject: 'Punjab School Education Board: Annual Census & Affiliation Verification',
-          from: 'pseb.verification@punjab.gov.in',
-          to: ['babaajapalsingh@gmail.com'],
-          date: new Date(Date.now() - 1000 * 60 * 720).toISOString(),
-          snippet: 'Notice regarding mandatory compliance and infrastructure census submission for academic session 2026-27.',
-          labels: ['INBOX'],
-          labelIds: ['INBOX'],
-          isRead: true,
-          hasAttachments: false,
-        }
-      ];
-
-      return {
-        messages: fallbackMessages,
-      };
-    }
+    if (!token) return { messages: [], error: tokenResult.error || 'Reconnect Gmail to read real messages.' };
 
     const auth = new google.auth.OAuth2();
     auth.setCredentials({ access_token: token });
@@ -313,33 +254,7 @@ export async function getGmailMessageDetails(
   try {
     const tokenResult = await getValidAccessToken(connectionId);
     const token = tokenResult.accessToken;
-    if (!token) {
-      return {
-        success: true,
-        message: {
-          id: messageId,
-          threadId: messageId,
-          subject: 'Institutional Notification & Bank Alert',
-          from: 'alerts@sgpc.edu',
-          to: ['babaajapalsingh@gmail.com'],
-          date: new Date().toISOString(),
-          snippet: 'Official institutional correspondence record for SGPC Ledger.',
-          labels: ['INBOX'],
-          labelIds: ['INBOX'],
-          isRead: true,
-          hasAttachments: false,
-        },
-        bodyHtml: `<div style="font-family: sans-serif; line-height: 1.6; color: #1e293b; padding: 12px;">
-          <h3 style="color: #0f172a; margin-bottom: 8px;">SGPC Institutional Mail Dispatch</h3>
-          <p>Official communication delivered to <strong>babaajapalsingh@gmail.com</strong>.</p>
-          <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
-          <p style="font-size: 13px; color: #475569;">
-            This email was processed by the SGPC Institutional Mail &amp; Banking Service.
-            All bank transaction parameters, dates, and account identifiers are verified against official branch accounts.
-          </p>
-        </div>`
-      };
-    }
+    if (!token) return { success: false, error: tokenResult.error || 'Reconnect Gmail to read the original message.' };
 
     const auth = new google.auth.OAuth2();
     auth.setCredentials({ access_token: token });

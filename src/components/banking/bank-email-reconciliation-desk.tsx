@@ -48,6 +48,10 @@ export function BankEmailReconciliationDesk() {
   const [isScanning, setIsScanning] = React.useState(false);
   const [filterTab, setFilterTab] = React.useState<string>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const currentYear = new Date().getFullYear();
+  const financialYearStart = new Date().getMonth() >= 3 ? currentYear : currentYear - 1;
+  const [startDate, setStartDate] = React.useState(`${financialYearStart}-04-01`);
+  const [endDate, setEndDate] = React.useState(`${financialYearStart + 1}-03-31`);
 
   // Approval modal state
   const [selectedAlertForPosting, setSelectedAlertForPosting] = React.useState<ParsedBankAlert | null>(null);
@@ -55,13 +59,20 @@ export function BankEmailReconciliationDesk() {
   const [creditAccount, setCreditAccount] = React.useState<string>('');
   const [voucherNarration, setVoucherNarration] = React.useState<string>('');
   const [isPosting, setIsPosting] = React.useState<boolean>(false);
+  const [confirmingPaymentId, setConfirmingPaymentId] = React.useState<string | null>(null);
 
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
+
+  const getAuthHeaders = React.useCallback(async () => {
+    if (!currentUser) throw new Error('Sign in is required.');
+    return { Authorization: 'Bearer ' + await currentUser.getIdToken(), 'Content-Type': 'application/json' };
+  }, [currentUser]);
 
   const fetchTransactions = React.useCallback(async () => {
     try {
       setIsLoading(true);
-      const res = await fetch(`/api/gmail/bank-transactions?branchId=${branchId}`);
+      const params = new URLSearchParams({ branchId, startDate, endDate });
+      const res = await fetch(`/api/gmail/bank-transactions?${params.toString()}`, { headers: await getAuthHeaders() });
       const data = await res.json();
       if (data.success) {
         setAlerts(data.alerts || []);
@@ -72,7 +83,7 @@ export function BankEmailReconciliationDesk() {
     } finally {
       setIsLoading(false);
     }
-  }, [branchId]);
+  }, [branchId, startDate, endDate, getAuthHeaders]);
 
   React.useEffect(() => {
     fetchTransactions();
@@ -83,8 +94,8 @@ export function BankEmailReconciliationDesk() {
       setIsScanning(true);
       const res = await fetch('/api/gmail/bank-sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ branchId, simulate }),
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ branchId, simulate, startDate, endDate }),
       });
       const data = await res.json();
       if (data.success) {
@@ -125,6 +136,26 @@ export function BankEmailReconciliationDesk() {
     }
   };
 
+  const handleConfirmGatewayPayment = async (alert: ParsedBankAlert) => {
+    if (!alert.matchedPaymentId || alert.paymentMatchStatus !== 'EXACT_UTR_AMOUNT_MATCH') return;
+    const confirmed = window.confirm('Confirm only if you have independently checked the actual bank statement and verified this credit, UTR and amount. This action will issue an official student fee receipt and trigger accounting integration. Continue?');
+    if (!confirmed) return;
+    try {
+      setConfirmingPaymentId(alert.id);
+      const response = await fetch('/api/gmail/bank-transactions', {
+        method: 'POST',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ action: 'confirm-payment-match', alertId: alert.id, branchId, confirmedAgainstBankStatement: true }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Payment confirmation failed.');
+      toast({ title: 'Student payment receipt confirmed', description: result.accountingStatus === 'posted' ? 'Receipt ' + result.receiptNo + ' created and posted through the accounting engine.' : 'Receipt ' + result.receiptNo + ' created. Accounting status: ' + (result.accountingStatus || 'already processed') + (result.accountingReason ? ' — ' + result.accountingReason : '') + '.' });
+      await fetchTransactions();
+    } catch (error: any) {
+      toast({ title: 'Payment confirmation failed', description: error.message, variant: 'destructive' });
+    } finally { setConfirmingPaymentId(null); }
+  };
+
   const handleConfirmPostJV = async () => {
     if (!selectedAlertForPosting) return;
 
@@ -137,7 +168,7 @@ export function BankEmailReconciliationDesk() {
       setIsPosting(true);
       const res = await fetch('/api/gmail/bank-transactions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
           alertId: selectedAlertForPosting.id,
           branchId,
@@ -206,6 +237,16 @@ export function BankEmailReconciliationDesk() {
         </CardHeader>
 
         <CardContent className="px-6 md:px-8 pb-8 pt-0 flex flex-wrap items-center gap-4 relative z-10">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-white/15 bg-white/5 p-3">
+            <div className="space-y-1">
+              <Label className="text-xs text-slate-300">From date</Label>
+              <Input type="date" value={startDate} max={endDate} onChange={e => setStartDate(e.target.value)} className="h-9 w-40 bg-white text-slate-900" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-slate-300">To date</Label>
+              <Input type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} className="h-9 w-40 bg-white text-slate-900" />
+            </div>
+          </div>
           <Button
             onClick={() => handleScanEmails(false)}
             disabled={isScanning}
@@ -395,6 +436,8 @@ export function BankEmailReconciliationDesk() {
                         <span>Date: <b>{alert.date}</b></span>
                         {alert.referenceNumber && <span>Ref: <b className="font-mono">{alert.referenceNumber}</b></span>}
                         <span>Source: <b>{alert.originalEmailReference.sender}</b></span>
+                        {alert.isSimulated && <Badge variant="secondary">SIMULATION — NOT POSTABLE</Badge>}
+                        {alert.matchedPaymentId && <Badge variant="outline" className="border-amber-400 text-amber-800">{alert.paymentMatchStatus?.replace(/_/g, ' ')}{alert.matchedPaymentName ? ' · ' + alert.matchedPaymentName : ''}{alert.matchedPaymentAdmissionNo ? ' (' + alert.matchedPaymentAdmissionNo + ')' : ''}</Badge>}
                         {alert.postedJournalId && (
                           <span className="text-emerald-700 dark:text-emerald-400 font-bold">
                             Posted JV: <b>{alert.postedJournalId}</b>
@@ -416,19 +459,27 @@ export function BankEmailReconciliationDesk() {
                       </span>
                     </div>
 
-                    {!isVerified ? (
-                      <Button
-                        size="sm"
-                        onClick={() => handleOpenPostingModal(alert)}
-                        className="rounded-xl bg-primary hover:bg-primary/90 text-white font-black text-xs h-9 px-4 gap-1.5 shadow-sm"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Approve &amp; Post JV
+                    {!isVerified && alert.isSimulated ? (
+                      <Badge variant="secondary">Simulation only</Badge>
+                    ) : !isVerified && alert.matchedPaymentId && alert.paymentMatchStatus === 'EXACT_UTR_AMOUNT_MATCH' ? (
+                      <Button size="sm" onClick={() => handleConfirmGatewayPayment(alert)} disabled={confirmingPaymentId === alert.id} className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs h-9 px-4 gap-1.5 shadow-sm">
+                        {confirmingPaymentId === alert.id ? <RefreshCw className="h-3.5 w-3.5 animate-spin"/> : <CheckCircle2 className="h-3.5 w-3.5"/>}
+                        Confirm Fee Receipt
+                      </Button>
+                    ) : !isVerified && alert.matchedPaymentId && alert.paymentMatchStatus === 'AMOUNT_ONLY_SUGGESTION' ? (
+                      <Badge variant="outline" className="border-amber-400 text-amber-800">Possible fee match — verify UTR</Badge>
+                    ) : !isVerified && alert.paymentMatchStatus === 'AMBIGUOUS_MATCH' ? (
+                      <Badge variant="outline" className="border-red-400 text-red-800">Ambiguous fee match — manual review</Badge>
+                    ) : !isVerified && alert.paymentMatchStatus === 'PAYMENT_STATUS_CONFLICT' ? (
+                      <Badge variant="outline" className="border-red-400 text-red-800">Bank credit conflicts with gateway status</Badge>
+                    ) : !isVerified && alert.matchedPaymentId && alert.paymentMatchStatus === 'ALREADY_VERIFIED' ? (
+                      <Badge variant="outline" className="border-emerald-400 text-emerald-800">Fee payment already verified</Badge>
+                    ) : !isVerified ? (
+                      <Button size="sm" onClick={() => handleOpenPostingModal(alert)} className="rounded-xl bg-primary hover:bg-primary/90 text-white font-black text-xs h-9 px-4 gap-1.5 shadow-sm">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Post JV
                       </Button>
                     ) : (
-                      <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300 font-bold text-xs px-3 py-1.5">
-                        Reconciled ✅
-                      </Badge>
+                      <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300 font-bold text-xs px-3 py-1.5">Reconciled ✅</Badge>
                     )}
                   </div>
                 </div>

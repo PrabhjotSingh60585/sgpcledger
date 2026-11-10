@@ -36,6 +36,11 @@ service firebase.storage {
         );
     }
 
+    // Gmail Dak attachments are private server-managed originals. Clients must request a short-lived signed URL through the authenticated Dak API.
+    match /gmail-dak/{branchId}/{allPaths=**} {
+      allow read, write: if false;
+    }
+
     match /purchase-orders/{branchId}/{uploaderId}/{fileName} {
       allow read: if canReadBranch(branchId);
       allow create, update: if request.auth != null &&

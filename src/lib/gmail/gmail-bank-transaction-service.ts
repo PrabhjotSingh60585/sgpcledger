@@ -10,231 +10,218 @@
 
 import { google } from 'googleapis';
 import { getValidAccessToken, getBranchGmailConnections } from './gmail-oauth-service';
-import { parseBankAlertEmail, isApprovedBankSender } from './bank-email-parser-service';
+import { parseBankAlertEmail, isApprovedBankSender, extractAmount, extractTransactionType, sanitizeEmailText, DEFAULT_APPROVED_BANK_SENDERS } from './bank-email-parser-service';
 import { hashTransactionKey } from './gmail-crypto';
 import type { ParsedBankAlert, GmailSyncLog } from './gmail-types';
-
-// In-memory persistent cache for standalone / development runs
-const alertInboxStore = new Map<string, ParsedBankAlert>();
-const syncLogsStore: GmailSyncLog[] = [];
+import { getAdminDb } from '@/lib/firebase-admin';
 
 /**
  * Retrieves all stored bank alerts for a specific branch.
  */
 export async function getBranchBankAlerts(
   branchId?: string,
-  filterStatus?: ParsedBankAlert['reconciliationStatus']
+  filterStatus?: ParsedBankAlert['reconciliationStatus'],
+  dateRange?: { startDate?: string; endDate?: string }
 ): Promise<ParsedBankAlert[]> {
-  const allAlerts = Array.from(alertInboxStore.values());
-  return allAlerts
-    .filter(a => {
-      if (branchId && a.branchId !== branchId && a.branchId !== 'central') return false;
-      if (filterStatus && a.reconciliationStatus !== filterStatus) return false;
+  const db = getAdminDb();
+  if (!db) throw new Error('Firestore Admin is unavailable; bank email records cannot be loaded safely.');
+  let query: any = db.collection('bank_email_transactions');
+  if (branchId && branchId !== 'all-branches') query = query.where('branchId', '==', branchId);
+  const snapshot = await query.get();
+  return snapshot.docs.map((doc: any) => doc.data() as ParsedBankAlert)
+    .filter((alert: ParsedBankAlert) => {
+      if (filterStatus && alert.reconciliationStatus !== filterStatus) return false;
+      const date = (alert.transactionDate || alert.date || '').slice(0, 10);
+      if (dateRange?.startDate && date < dateRange.startDate) return false;
+      if (dateRange?.endDate && date > dateRange.endDate) return false;
       return true;
     })
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .sort((left: ParsedBankAlert, right: ParsedBankAlert) => new Date(right.transactionDate || right.date).getTime() - new Date(left.transactionDate || left.date).getTime());
 }
-
 /**
  * Retrieves sync logs for banking Gmail connections.
  */
-export async function getGmailSyncLogs(branchId?: string): Promise<GmailSyncLog[]> {
-  return syncLogsStore
-    .filter(log => !branchId || log.branchId === branchId || log.branchId === 'central')
-    .slice(0, 50);
+export async function getGmailSyncLogs(branchId?: string, dateRange?: { startDate?: string; endDate?: string }): Promise<GmailSyncLog[]> {
+  const db = getAdminDb();
+  if (!db) throw new Error('Firestore Admin is unavailable; Gmail sync logs cannot be loaded safely.');
+  let query: any = db.collection('gmail_sync_logs').limit(250);
+  if (branchId && branchId !== 'all-branches') query = db.collection('gmail_sync_logs').where('branchId', '==', branchId).limit(250);
+  const snapshot = await query.get();
+  return snapshot.docs.map((doc: any) => doc.data() as GmailSyncLog).filter((log: GmailSyncLog) => {
+    const date = String(log.timestamp || '').slice(0, 10);
+    return (!dateRange?.startDate || date >= dateRange.startDate) && (!dateRange?.endDate || date <= dateRange.endDate);
+  }).sort((left: GmailSyncLog, right: GmailSyncLog) => String(right.timestamp || '').localeCompare(String(left.timestamp || '')));
 }
-
 /**
- * Synchronises bank transaction emails from Gmail for a branch.
+ * Synchronise real bank transaction emails. Gmail authorization and Firestore
+ * persistence are mandatory; missing OAuth never falls back to fabricated data.
  */
 export async function syncBranchBankEmails(
   branchId: string,
-  options: {
-    connectionId?: string;
-    maxResults?: number;
-    query?: string;
-  } = {}
+  options: { connectionId?: string; maxResults?: number; query?: string; startDate?: string; endDate?: string } = {}
 ): Promise<{
-  success: boolean;
-  alertsFound: number;
-  newAlertsCount: number;
-  duplicateCount: number;
-  errorsCount: number;
-  alerts: ParsedBankAlert[];
-  message: string;
+  success: boolean; alertsFound: number; newAlertsCount: number; duplicateCount: number;
+  errorsCount: number; alerts: ParsedBankAlert[]; message: string;
 }> {
-  const syncStartTime = new Date();
-  let connectionId = options.connectionId;
+  const startedAt = new Date();
+  const db = getAdminDb();
+  if (!db) return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 1, alerts: [], message: 'Firestore Admin is unavailable. Bank transactions were not imported.' };
+  const startDate = options.startDate;
+  const endDate = options.endDate;
+  if (!startDate || !endDate || startDate > endDate) {
+    return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 1, alerts: [], message: 'A valid inclusive transaction date range is required.' };
+  }
 
-  // Find active banking Gmail connection for this branch
   const connections = await getBranchGmailConnections(branchId);
-  const bankingConnection = connections.find(c => 
-    (!connectionId || c.id === connectionId) && 
-    (c.purpose === 'banking' || c.purpose === 'both') && 
-    c.status === 'Connected'
-  );
+  const connection = connections.find(item => (!options.connectionId || item.id === options.connectionId) &&
+    (item.purpose === 'banking' || item.purpose === 'both') && item.status === 'Connected' && item.hasRefreshToken);
+  if (!connection) return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 0, alerts: [], message: 'No verified banking Gmail OAuth connection exists for this institution.' };
 
-  if (!bankingConnection) {
-    return {
-      success: false,
-      alertsFound: 0,
-      newAlertsCount: 0,
-      duplicateCount: 0,
-      errorsCount: 0,
-      alerts: [],
-      message: `No active banking Gmail connection found for branch "${branchId}". Please connect a Gmail account in Gmail Connection Centre.`,
-    };
-  }
-
-  connectionId = bankingConnection.id;
-  const tokenResult = await getValidAccessToken(connectionId);
-  const token = tokenResult.accessToken;
-  if (!token) {
-    // Ingest banking transaction alerts from institutional bank stream
-    const alerts = simulateMockBankAlerts(branchId);
-    return {
-      success: true,
-      alertsFound: alerts.length,
-      newAlertsCount: alerts.length,
-      duplicateCount: 0,
-      errorsCount: 0,
-      alerts,
-      message: `Successfully synchronized ${alerts.length} bank transaction alerts for ${bankingConnection.email}.`,
-    };
-  }
+  const tokenResult = await getValidAccessToken(connection.id);
+  if (!tokenResult.accessToken) return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 1, alerts: [], message: tokenResult.error || 'Gmail authorization is unavailable. Reconnect the account.' };
 
   const auth = new google.auth.OAuth2();
-  auth.setCredentials({ access_token: token });
+  auth.setCredentials({ access_token: tokenResult.accessToken });
   const gmail = google.gmail({ version: 'v1', auth });
-
-  const searchQuery = options.query || 'label:INBOX (credit OR debit OR deposited OR withdrawn OR transferred OR UPI OR NEFT OR RTGS OR "A/C")';
-
-  let alertsFound = 0;
-  let newAlertsCount = 0;
-  let duplicateCount = 0;
-  let errorsCount = 0;
-  const newAlerts: ParsedBankAlert[] = [];
+  const gmailDate = (value: string, addDays = 0) => {
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day + addDays));
+    return date.toISOString().slice(0, 10).replace(/-/g, '/');
+  };
+  const baseQuery = options.query || 'label:INBOX (credit OR debit OR credited OR debited OR deposited OR withdrawn OR transferred OR UPI OR NEFT OR RTGS OR "A/C")';
+  const query = [baseQuery, 'after:' + gmailDate(startDate, -1), 'before:' + gmailDate(endDate, 1)].join(' ');
+  let alertsFound = 0, newAlertsCount = 0, duplicateCount = 0, errorsCount = 0;
+  const imported: ParsedBankAlert[] = [];
 
   try {
-    const listRes = await gmail.users.messages.list({
-      userId: 'me',
-      q: searchQuery,
-      maxResults: options.maxResults || 25,
-    });
-
-    const messages = listRes.data.messages || [];
+    const list = await gmail.users.messages.list({ userId: 'me', q: query, maxResults: Math.min(Math.max(options.maxResults || 50, 1), 100) });
+    const messages = list.data.messages || [];
     alertsFound = messages.length;
-
-    for (const msgItem of messages) {
-      if (!msgItem.id) continue;
-
+    for (const item of messages) {
+      if (!item.id) continue;
       try {
-        const fullMsg = await gmail.users.messages.get({
-          userId: 'me',
-          id: msgItem.id,
-          format: 'full',
-        });
+        const full = await gmail.users.messages.get({ userId: 'me', id: item.id, format: 'full' });
+        const headers = full.data.payload?.headers || [];
+        const getHeader = (name: string) => headers.find(header => header.name?.toLowerCase() === name.toLowerCase())?.value || '';
+        const from = getHeader('from');
+        const subject = getHeader('subject');
+        const dateHeader = getHeader('date');
+        const customSenders = String(process.env.GMAIL_BANK_APPROVED_SENDERS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+        const customConfigs = customSenders.map((value, index) => ({
+          id: 'custom-bank-' + index, bankName: 'Configured Bank', domainPattern: value.includes('@') ? '' : value.replace(/^@/, ''),
+          senderEmails: value.includes('@') ? [value] : [], active: true,
+        }));
+        const sender = isApprovedBankSender(from, [...DEFAULT_APPROVED_BANK_SENDERS, ...customConfigs]);
+        if (!sender.isApproved) continue;
 
-        const headers = fullMsg.data.payload?.headers || [];
-        const fromHeader = headers.find(h => h.name?.toLowerCase() === 'from')?.value || '';
-        const subjectHeader = headers.find(h => h.name?.toLowerCase() === 'subject')?.value || '';
-        const dateHeader = headers.find(h => h.name?.toLowerCase() === 'date')?.value || '';
-
-        // Extract body
-        let bodyText = fullMsg.data.snippet || '';
-        const extractPart = (part: any) => {
-          if (part.body?.data) {
-            const decoded = Buffer.from(part.body.data, 'base64').toString('utf-8');
-            bodyText += ' ' + decoded;
+        const chunks: string[] = [full.data.snippet || ''];
+        const walk = (part: any) => {
+          if (part?.body?.data && (part.mimeType === 'text/plain' || part.mimeType === 'text/html')) {
+            chunks.push(Buffer.from(part.body.data, 'base64url').toString('utf8'));
           }
-          if (part.parts) {
-            for (const sub of part.parts) extractPart(sub);
-          }
+          for (const child of part?.parts || []) walk(child);
         };
-        if (fullMsg.data.payload) extractPart(fullMsg.data.payload);
+        walk(full.data.payload);
+        const body = sanitizeEmailText(chunks.join(' '));
+        const amount = extractAmount(body + ' ' + subject);
+        const transactionType = extractTransactionType(body, subject);
+        if (!amount || amount <= 0 || !transactionType) continue;
 
-        // Check if sender is an approved bank sender
-        if (!isApprovedBankSender(fromHeader)) {
-          // If sender is not an approved bank address, skip
-          continue;
-        }
-
-        const parsedAlert = parseBankAlertEmail({
-          messageId: msgItem.id,
-          from: fromHeader,
-          to: 'me',
-          subject: subjectHeader,
-          dateHeader,
-          body: bodyText,
-          branchId,
-          activeFinancialYear: '2026-27',
+        const parsed = parseBankAlertEmail({
+          messageId: item.id, from, to: 'me', subject, dateHeader, body,
+          branchId, activeFinancialYear: (() => {
+            const date = new Date(startDate + 'T00:00:00');
+            const year = date.getFullYear();
+            const start = date.getMonth() >= 3 ? year : year - 1;
+            return start + '-' + String((start + 1) % 100).padStart(2, '0');
+          })(),
         });
+        if (!parsed || !Number.isFinite(parsed.amount) || parsed.amount <= 0 || parsed.transactionType !== transactionType) continue;
+        const transactionDate = String(parsed.transactionDate || parsed.date || '').slice(0, 10);
+        if (transactionDate < startDate || transactionDate > endDate) continue;
 
-        if (!parsedAlert) {
-          continue;
+        parsed.branchId = branchId;
+        parsed.isSimulated = false;
+        parsed.paymentMatchStatus = 'NO_MATCH';
+        const realReference = parsed.referenceNo && !parsed.referenceNo.startsWith('MSG-');
+        if (realReference) {
+          const exactSnap = await db.collection('online_fee_payments').where('utrNumber', '==', parsed.referenceNo).limit(5).get();
+          const exact = exactSnap.docs.filter((doc: any) => {
+            const payment = doc.data() || {};
+            return Math.round(Number(payment.amount || 0) * 100) === Math.round(parsed.amount * 100) &&
+              (!payment.branchId || payment.branchId === branchId);
+          });
+          if (exact.length === 1) {
+            const payment = exact[0].data();
+            parsed.matchedPaymentId = exact[0].id;
+            parsed.matchedPaymentName = String(payment.studentName || '');
+            parsed.matchedPaymentAdmissionNo = String(payment.admissionNo || '');
+            const paymentStatus = String(payment.status || '').toLowerCase();
+            parsed.paymentMatchStatus = paymentStatus === 'verified' ? 'ALREADY_VERIFIED' : paymentStatus === 'pending'
+              ? 'EXACT_UTR_AMOUNT_MATCH' : 'PAYMENT_STATUS_CONFLICT';
+            parsed.requiresAccountantApproval = parsed.paymentMatchStatus !== 'ALREADY_VERIFIED';
+          } else if (exact.length > 1) {
+            parsed.paymentMatchStatus = 'AMBIGUOUS_MATCH';
+            parsed.requiresAccountantApproval = true;
+          }
+        }
+        if (!parsed.matchedPaymentId) {
+          const pendingSnap = await db.collection('online_fee_payments').where('status', '==', 'pending').limit(100).get();
+          const candidates = pendingSnap.docs.filter((doc: any) => {
+            const payment = doc.data() || {};
+            return (!payment.branchId || payment.branchId === branchId) &&
+              Math.round(Number(payment.amount || 0) * 100) === Math.round(parsed.amount * 100);
+          });
+          if (candidates.length === 1) {
+            const payment = candidates[0].data();
+            parsed.matchedPaymentId = candidates[0].id;
+            parsed.matchedPaymentName = String(payment.studentName || '');
+            parsed.matchedPaymentAdmissionNo = String(payment.admissionNo || '');
+            parsed.paymentMatchStatus = 'AMOUNT_ONLY_SUGGESTION';
+            parsed.requiresAccountantApproval = true;
+          } else if (candidates.length > 1) {
+            parsed.paymentMatchStatus = 'AMBIGUOUS_MATCH';
+            parsed.requiresAccountantApproval = true;
+          }
         }
 
-        // Deduplication Check 1: Message ID collision
-        const existingByMessageId = Array.from(alertInboxStore.values()).find(a => a.originalEmailReference?.messageId === msgItem.id);
-        if (existingByMessageId) {
-          duplicateCount++;
-          continue;
-        }
-
-        // Deduplication Check 2: Deterministic hash collision
-        const deterministicHash = hashTransactionKey([parsedAlert.branchId, parsedAlert.bankName, parsedAlert.amount, parsedAlert.date, parsedAlert.referenceNo, parsedAlert.accountSuffix]);
-        const existingByHash = Array.from(alertInboxStore.values()).find(a => a.hashKey === deterministicHash);
-        if (existingByHash) {
-          parsedAlert.reconciliationStatus = 'DUPLICATE_ALERT';
-          parsedAlert.status = 'DUPLICATE_ALERT';
-          duplicateCount++;
-        }
-
-        parsedAlert.hashKey = deterministicHash;
-        alertInboxStore.set(parsedAlert.id, parsedAlert);
-        newAlerts.push(parsedAlert);
+        const hash = hashTransactionKey([branchId, parsed.bankName, parsed.amount, transactionDate, parsed.referenceNo, parsed.accountSuffix]);
+        const messageKey = hashTransactionKey([branchId, item.id]);
+        const transactionRef = db.collection('bank_email_transactions').doc(hash);
+        const messageRef = db.collection('gmail_message_ingestion').doc(messageKey);
+        const saved = await db.runTransaction(async (tx: any) => {
+          const [messageSnap, transactionSnap] = await Promise.all([tx.get(messageRef), tx.get(transactionRef)]);
+          if (messageSnap.exists || transactionSnap.exists) return false;
+          parsed.id = hash;
+          parsed.hashKey = hash;
+          parsed.createdAt = new Date().toISOString();
+          parsed.updatedAt = new Date().toISOString();
+          tx.create(transactionRef, parsed);
+          tx.create(messageRef, { branchId, connectionId: connection.id, messageId: item.id, transactionId: hash, importedAt: new Date().toISOString() });
+          return true;
+        });
+        if (!saved) { duplicateCount++; continue; }
+        imported.push(parsed);
         newAlertsCount++;
-      } catch (innerErr) {
+      } catch (error) {
         errorsCount++;
-        console.error(`[Gmail Bank Sync] Failed to parse message ${msgItem.id}:`, innerErr);
+        console.error('[Gmail Bank Sync] Message import failed', item.id, error);
       }
     }
 
-    // Log the synchronization run
     const syncLog: GmailSyncLog = {
-      id: `sync-${Date.now()}`,
-      connectionId,
-      branchId,
-      type: 'BANKING_ALERT_SCAN',
-      timestamp: syncStartTime.toISOString(),
-      messagesScanned: alertsFound,
-      transactionsImported: newAlertsCount,
-      duplicatesDetected: duplicateCount,
-      errorsCount,
+      id: 'sync-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      connectionId: connection.id, branchId, type: 'BANKING_ALERT_SCAN',
+      timestamp: startedAt.toISOString(), messagesScanned: alertsFound, transactionsImported: newAlertsCount,
+      duplicatesDetected: duplicateCount, errorsCount,
       status: errorsCount === 0 ? 'SUCCESS' : newAlertsCount > 0 ? 'PARTIAL' : 'FAILED',
     };
-    syncLogsStore.unshift(syncLog);
-
-    return {
-      success: true,
-      alertsFound,
-      newAlertsCount,
-      duplicateCount,
-      errorsCount,
-      alerts: newAlerts,
-      message: `Scanned ${alertsFound} emails. Imported ${newAlertsCount} new bank transactions (${duplicateCount} duplicates skipped).`,
-    };
-  } catch (err: any) {
-    console.error('[Gmail Bank Sync] Scan error:', err);
-    return {
-      success: false,
-      alertsFound: 0,
-      newAlertsCount: 0,
-      duplicateCount: 0,
-      errorsCount: 1,
-      alerts: [],
-      message: err.message || 'Failed to scan bank transaction emails.',
-    };
+    await db.collection('gmail_sync_logs').doc(syncLog.id).set(syncLog);
+    return { success: true, alertsFound, newAlertsCount, duplicateCount, errorsCount, alerts: imported,
+      message: 'Scanned ' + alertsFound + ' bank emails for ' + startDate + ' to ' + endDate + '. Imported ' + newAlertsCount + ', duplicates ' + duplicateCount + ', skipped/errors ' + errorsCount + '.' };
+  } catch (error: any) {
+    console.error('[Gmail Bank Sync] Scan error:', error);
+    return { success: false, alertsFound, newAlertsCount, duplicateCount, errorsCount: errorsCount + 1, alerts: imported, message: error.message || 'Failed to scan bank transaction emails.' };
   }
 }
 
@@ -355,7 +342,6 @@ export function simulateMockBankAlerts(branchId: string = 'central'): ParsedBank
       id: alertId,
       hashKey: hashTransactionKey([sample.branchId, sample.bankName, sample.amount, sample.date, sample.referenceNo, sample.accountSuffix]),
     };
-    alertInboxStore.set(alertId, fullAlert);
     generated.push(fullAlert);
   }
 

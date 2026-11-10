@@ -1,0 +1,255 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { RefreshCw, FileText, Download, CheckCircle2, Inbox, Send, Loader2 } from 'lucide-react';
+
+type DakRecord = {
+  id: string; branchId: string; direction: 'INWARD' | 'OUTWARD'; sender: string; recipient: string;
+  subject: string; emailReceivedAt: string; threadId?: string; extractedText?: string; letterDate?: string | null; letterNumber?: string | null;
+  category: string; suggestedPurpose: string; urgency: string; status: string; attachments: Array<{filename:string;mimeType:string;size:number;storagePath:string;ocrStatus:string}>;
+};
+
+export function GmailDakIntelligenceDesk() {
+  const { currentUser, currentUserProfile, currentUserRole, addReceiptLetter, addDispatchLetter, dispatchLetters = [], receiptLetters = [] } = useData();
+  const { toast } = useToast();
+  const branchId = currentUserProfile?.branchId || ((currentUserRole === 'admin' || currentUserRole === 'superadmin') ? 'central' : '');
+  const thisYear = new Date().getFullYear();
+  const fyStart = new Date().getMonth() >= 3 ? thisYear : thisYear - 1;
+  const [startDate, setStartDate] = React.useState(fyStart + '-04-01');
+  const [endDate, setEndDate] = React.useState((fyStart + 1) + '-03-31');
+  const [direction, setDirection] = React.useState<'INWARD'|'OUTWARD'>('INWARD');
+  const [records, setRecords] = React.useState<DakRecord[]>([]);
+  const [connectionId, setConnectionId] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
+  const [syncing, setSyncing] = React.useState(false);
+  const [registering, setRegistering] = React.useState<string | null>(null);
+  const [filter, setFilter] = React.useState('ALL');
+  const [senderConfigs, setSenderConfigs] = React.useState<any[]>([]);
+  const [senderValue, setSenderValue] = React.useState('');
+  const [senderLabel, setSenderLabel] = React.useState('');
+
+  const headers = React.useCallback(async () => {
+    if (!currentUser) throw new Error('Please sign in again.');
+    return { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await currentUser.getIdToken() };
+  }, [currentUser]);
+
+  const load = React.useCallback(async () => {
+    if (!branchId || !startDate || !endDate || startDate > endDate) return;
+    setLoading(true);
+    try {
+      const authHeaders = await headers();
+      const params = new URLSearchParams({ branchId, startDate, endDate, direction });
+      const response = await fetch('/api/gmail/dak?' + params.toString(), { headers: authHeaders });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to load Dak records.');
+      setRecords(json.records || []);
+      setSenderConfigs(json.senderConfigs || []);
+    } catch (error: any) {
+      toast({ title: 'Dak records unavailable', description: error.message, variant: 'destructive' });
+    } finally { setLoading(false); }
+  }, [branchId, startDate, endDate, direction, headers, toast]);
+
+  React.useEffect(() => { load(); }, [load]);
+
+  const addSender = async () => {
+    if (!senderValue.trim()) return;
+    try {
+      const authHeaders = await headers();
+      const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'add-sender', branchId, emailOrDomain: senderValue, label: senderLabel }) });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to save sender.');
+      setSenderValue(''); setSenderLabel('');
+      await load();
+      toast({ title: 'Approved Dak sender added', description: 'Only mail from configured senders will be imported into Inward Dak.' });
+    } catch (error: any) { toast({ title: 'Sender not saved', description: error.message, variant: 'destructive' }); }
+  };
+
+  const removeSender = async (senderId: string) => {
+    try {
+      const authHeaders = await headers();
+      const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'remove-sender', branchId, senderId }) });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to remove sender.');
+      await load();
+    } catch (error: any) { toast({ title: 'Sender not removed', description: error.message, variant: 'destructive' }); }
+  };
+
+  const sync = async () => {
+    if (!branchId) { toast({ title: 'Institution not selected', description: 'Select an institution before syncing.', variant: 'destructive' }); return; }
+    setSyncing(true);
+    try {
+      const authHeaders = await headers();
+      if (!connectionId) {
+        const accountResponse = await fetch('/api/gmail/accounts?branchId=' + encodeURIComponent(branchId), { headers: authHeaders });
+        const accountData = await accountResponse.json();
+        const account = (accountData.accounts || []).find((item: any) => item.status === 'Connected' && item.hasRefreshToken && (item.purpose === 'both' || item.purpose === 'banking' || item.purpose === 'communication'));
+        if (!account) throw new Error('No verified Gmail OAuth connection found for this institution. Connect Gmail first.');
+        setConnectionId(account.id);
+        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId: account.id, direction, startDate, endDate }) });
+        const json = await response.json();
+        if (!response.ok || !json.success) throw new Error(json.error || json.message || 'Dak sync failed.');
+        toast({ title: 'Gmail Dak sync completed', description: json.message + ' Imported: ' + json.imported + ', duplicates: ' + json.duplicates + ', skipped: ' + json.skipped + '.' });
+      } else {
+        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId, direction, startDate, endDate }) });
+        const json = await response.json();
+        if (!response.ok || !json.success) throw new Error(json.error || json.message || 'Dak sync failed.');
+        toast({ title: 'Gmail Dak sync completed', description: json.message + ' Imported: ' + json.imported + ', duplicates: ' + json.duplicates + ', skipped: ' + json.skipped + '.' });
+      }
+      await load();
+    } catch (error: any) {
+      toast({ title: 'Gmail Dak sync failed', description: error.message, variant: 'destructive' });
+    } finally { setSyncing(false); }
+  };
+
+  const openAttachment = async (storagePath: string) => {
+    const previewWindow = window.open('about:blank', '_blank');
+    try {
+      const authHeaders = await headers();
+      const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'attachment-url', branchId, storagePath }) });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to open attachment.');
+      if (previewWindow) previewWindow.location.href = json.url;
+      else window.location.href = json.url;
+    } catch (error: any) {
+      previewWindow?.close();
+      toast({ title: 'Attachment unavailable', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const register = async (record: DakRecord) => {
+    setRegistering(record.id);
+    try {
+      const authHeaders = await headers();
+      let registerReference = '';
+      let registerType = '';
+      const signedAttachments: Array<{ filename: string; mimeType: string; size: number; url: string }> = [];
+      for (const attachment of record.attachments || []) {
+        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'attachment-url', branchId, storagePath: attachment.storagePath }) });
+        const json = await response.json();
+        if (!response.ok || !json.success) throw new Error(json.error || 'Unable to retrieve source attachment.');
+        signedAttachments.push({ filename: attachment.filename, mimeType: attachment.mimeType, size: attachment.size, url: json.url });
+      }
+      const first = signedAttachments[0];
+      if (record.direction === 'INWARD') {
+        const receiptNo = 'REC/' + new Date(record.emailReceivedAt).getFullYear() + '/GMAIL-' + record.id.slice(0, 8).toUpperCase();
+        registerReference = receiptNo; registerType = 'INWARD_RECEIPT';
+        if (!receiptLetters.some((letter: any) => letter.receiptNo === receiptNo)) await addReceiptLetter({
+          receiptNo,
+          date: new Date(record.emailReceivedAt).toISOString(),
+          sender: record.sender || 'Gmail correspondent',
+          subject: record.subject,
+          notes: 'Gmail message: ' + record.id + ' | Letter No: ' + (record.letterNumber || 'Not detected') + ' | Letter date: ' + (record.letterDate || 'Not detected') + ' | Category: ' + record.category + ' | Purpose: ' + record.suggestedPurpose + ' | Storage record: ' + record.id + ' | Attachments: ' + record.attachments.map(item => item.filename).join(', '),
+          fileUrl: first?.url || '',
+          fileName: first?.filename || '',
+          fileType: first?.mimeType || '',
+        });
+      } else {
+        const dispatchNo = 'OUT/GMAIL/' + new Date(record.emailReceivedAt).getFullYear() + '/' + record.id.slice(0, 8).toUpperCase();
+        registerReference = dispatchNo; registerType = 'OUTWARD_DISPATCH';
+        const existing = dispatchLetters.some((letter: any) => letter.dispatchNo === dispatchNo);
+        if (!existing) {
+          const categoryMap: Record<string, string> = {
+            Auction: 'Procurement & Store', Purchase: 'Procurement & Store', 'Financial Sanction': 'Financial / Audit',
+            Audit: 'Financial / Audit', Approval: 'Administrative Directive', Staff: 'Staff Grievance', Student: 'Academic & Faculty',
+          };
+          await addDispatchLetter({
+            dispatchNo, date: new Date(record.emailReceivedAt).toISOString(), recipient: record.recipient || 'Email recipient',
+            subject: record.subject, content: record.extractedText || 'Official correspondence sent through institutional Gmail.',
+            language: 'English', fontFamily: 'Arial', fontSize: '12', createdBy: currentUser?.uid || '', branchId,
+            dispatchTime: record.emailReceivedAt, letterRefNo: record.letterNumber || record.id,
+            letterDate: record.letterDate || record.emailReceivedAt.slice(0, 10),
+            category: categoryMap[record.category] || 'Other', priority: record.urgency === 'URGENT' ? 'Urgent' : 'Routine',
+            dispatchMethod: 'Email', originalLetterUrl: first?.url || '', originalLetterName: first?.filename || '',
+            supportingDocuments: signedAttachments.map((attachment, index) => ({ id: record.id + '-' + index, name: attachment.filename, url: attachment.url, size: attachment.size, type: attachment.mimeType, uploadedAt: new Date().toISOString(), uploadedBy: currentUser?.uid || '' })),
+            remarks: 'Captured from Gmail Sent folder. Original thread: ' + record.threadId,
+            urgent: record.urgency === 'URGENT',
+          });
+        }
+      }
+      const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'review', branchId, recordId: record.id, category: record.category, purpose: record.suggestedPurpose, urgency: record.urgency, register: true, registerReference, registerType }) });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to register Dak.');
+      toast({ title: record.direction === 'INWARD' ? 'Inward Dak registered' : 'Outward correspondence reviewed', description: 'The original Gmail record and attachment metadata remain available for audit.' });
+      await load();
+    } catch (error: any) { toast({ title: 'Registration failed', description: error.message, variant: 'destructive' }); }
+    finally { setRegistering(null); }
+  };
+
+  const visible = records.filter(record => filter === 'ALL' || record.category === filter || record.status === filter);
+  const categories = Array.from(new Set(records.map(record => record.category)));
+  return (
+    <Card className="border-border/70">
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5"/> Gmail Inward &amp; Outward Dak Intelligence</CardTitle>
+            <CardDescription>Fetch original email attachments, classify official correspondence and register only after review.</CardDescription>
+          </div>
+          <Badge variant="outline">{records.length} records</Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {direction === 'INWARD' && (
+          <div className="rounded-lg border bg-muted/20 p-3 space-y-3">
+            <div className="font-semibold text-sm">Approved Head Office / Auction Senders</div>
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+              <Input placeholder="head.office@sgpc.org or sgpc.org" value={senderValue} onChange={event => setSenderValue(event.target.value)} />
+              <Input placeholder="Label (e.g. Head Office / Auction)" value={senderLabel} onChange={event => setSenderLabel(event.target.value)} />
+              <Button type="button" variant="outline" onClick={addSender} disabled={!senderValue.trim()}>Add sender</Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {senderConfigs.map(sender => <Badge key={sender.id} variant="secondary" className="gap-2">{sender.label || sender.emailOrDomain}<button type="button" onClick={() => removeSender(sender.id)} aria-label="Remove sender" className="ml-1 text-destructive">×</button></Badge>)}
+              {senderConfigs.length === 0 && <span className="text-xs text-muted-foreground">No approved senders configured. Add Head Office and auction sender addresses before inward sync.</span>}
+            </div>
+          </div>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <div className="space-y-1"><Label>Direction</Label><Select value={direction} onValueChange={(value: any) => setDirection(value)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="INWARD">Inward – Head Office / senders</SelectItem><SelectItem value="OUTWARD">Outward – Sent mail</SelectItem></SelectContent></Select></div>
+          <div className="space-y-1"><Label>From date</Label><Input type="date" value={startDate} max={endDate} onChange={event => setStartDate(event.target.value)}/></div>
+          <div className="space-y-1"><Label>To date</Label><Input type="date" value={endDate} min={startDate} onChange={event => setEndDate(event.target.value)}/></div>
+          <div className="flex items-end"><Button className="w-full" onClick={sync} disabled={syncing || loading || !branchId || !startDate || !endDate || startDate > endDate}>{syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <RefreshCw className="mr-2 h-4 w-4"/>} Sync Gmail</Button></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Label>Filter</Label>
+          <Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-56"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="ALL">All categories and status</SelectItem><SelectItem value="NEEDS_REVIEW">Needs review</SelectItem>{categories.map(category => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent></Select>
+          <Button variant="outline" size="sm" onClick={load} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Refresh list'}</Button>
+        </div>
+        {visible.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading correspondence…' : 'No Gmail Dak records in this date range. Sync an authorised mailbox to begin.'}</div> : (
+          <div className="space-y-3">
+            {visible.map(record => (
+              <div key={record.id} className="rounded-lg border p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold">{record.subject}</div>
+                    <div className="text-xs text-muted-foreground">{record.direction === 'INWARD' ? 'From: ' + record.sender : 'To: ' + record.recipient} · {new Date(record.emailReceivedAt).toLocaleString()}</div>
+                  </div>
+                  <div className="flex gap-2"><Badge variant={record.urgency === 'URGENT' ? 'destructive' : 'secondary'}>{record.urgency}</Badge><Badge variant="outline">{record.status}</Badge></div>
+                </div>
+                <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+                  <div><span className="text-muted-foreground">Category:</span> {record.category}</div>
+                  <div><span className="text-muted-foreground">Purpose:</span> {record.suggestedPurpose}</div>
+                  <div><span className="text-muted-foreground">Letter ref/date:</span> {record.letterNumber || '—'} / {record.letterDate || '—'}</div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {record.attachments.map((attachment, index) => <Button key={attachment.storagePath} size="sm" variant="outline" onClick={() => openAttachment(attachment.storagePath)}><Download className="mr-1 h-3.5 w-3.5"/>{attachment.filename}</Button>)}
+                </div>
+                <div className="flex justify-end">
+                  <Button size="sm" onClick={() => register(record)} disabled={registering === record.id || record.status === 'REGISTERED'}>{registering === record.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CheckCircle2 className="mr-2 h-4 w-4"/>}{record.status === 'REGISTERED' ? 'Registered' : record.direction === 'INWARD' ? 'Review & register inward' : 'Mark outward reviewed'}</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">OCR is attempted for image attachments when GOOGLE_CLOUD_VISION_API_KEY is configured. PDFs are retained as originals and marked for PDF OCR; no extracted or inferred values are treated as approved facts.</p>
+      </CardContent>
+    </Card>
+  );
+}

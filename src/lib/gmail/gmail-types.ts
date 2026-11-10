@@ -84,6 +84,11 @@ export interface ParsedBankAlert {
   confidenceScore?: number; // 0 to 100
   matchedVoucherId?: string;
   matchedVoucherType?: string;
+  matchedPaymentId?: string;
+  matchedPaymentName?: string;
+  matchedPaymentAdmissionNo?: string;
+  isSimulated?: boolean;
+  paymentMatchStatus?: 'EXACT_UTR_AMOUNT_MATCH' | 'AMOUNT_ONLY_SUGGESTION' | 'AMBIGUOUS_MATCH' | 'PAYMENT_STATUS_CONFLICT' | 'NO_MATCH' | 'ALREADY_VERIFIED';
   postedJournalId?: string;
   approvedBy?: string;
   approvedAt?: string;

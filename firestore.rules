@@ -1141,6 +1141,19 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // --- Server-only Gmail financial and correspondence records ---
+    // OAuth refresh tokens, imported bank emails and official Dak attachments
+    // are accessed exclusively through authenticated server routes using Admin SDK.
+    match /gmail_tokens/{id} { allow read, write: if false; }
+    match /gmail_connections/{id} { allow read, write: if false; }
+    match /gmail_access_audit/{id} { allow read, write: if false; }
+    match /gmail_sync_logs/{id} { allow read, write: if false; }
+    match /gmail_message_ingestion/{id} { allow read, write: if false; }
+    match /bank_email_transactions/{id} { allow read, write: if false; }
+    match /gmail_dak_documents/{id} { allow read, write: if false; }
+    match /gmail_dak_senders/{id} { allow read, write: if false; }
+    match /bank_credit_observations/{id} { allow read, write: if false; }
+
     // --- Authoritative Shared Accounting Ledger & Posting Registry ---
     match /accounting_journal_entries/{id} {
       // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads institution-wide.

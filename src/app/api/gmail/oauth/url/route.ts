@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateAuthUrl } from '@/lib/gmail/gmail-oauth-service';
+import { authorizeGmailBranch } from '@/lib/gmail/gmail-api-auth';
 
 export async function GET(request: NextRequest) {
   try {
@@ -7,7 +8,10 @@ export async function GET(request: NextRequest) {
     const branchId = searchParams.get('branchId') || 'central';
     const purpose = (searchParams.get('purpose') as any) || 'both';
     const institutionName = searchParams.get('institutionName') || 'SGPC Institution';
-    const userId = searchParams.get('userId') || 'system-admin';
+    const principal = await authorizeGmailBranch(request, branchId);
+    if (!['admin', 'superadmin', 'super-admin', 'super_admin', 'head_office', 'secretary_education', 'executive', 'branch_manager', 'principal'].includes(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can connect Gmail.' }, { status: 403 });
+    const userId = principal.uid;
+    if (!['banking', 'communication', 'both'].includes(purpose)) return NextResponse.json({ success: false, error: 'Invalid Gmail permission purpose.' }, { status: 400 });
 
     const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
     const proto = request.headers.get('x-forwarded-proto') || (request.url.startsWith('https') ? 'https' : 'http');

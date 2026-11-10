@@ -59,6 +59,7 @@ import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-di
 import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
 import { GmailCommunicationHub } from '@/components/gmail/gmail-communication-hub';
 import { GmailConnectionCentre } from '@/components/gmail/gmail-connection-centre';
+import { EmailIntegrationSlide } from '@/components/gmail/email-integration-slide';
 
 export type CommunicationTab =
   | 'overview'
@@ -68,7 +69,8 @@ export type CommunicationTab =
   | 'permissions_duties'
   | 'dispatch'
   | 'gmail_inbox'
-  | 'gmail_settings';
+  | 'gmail_settings'
+  | 'email_integration';
 
 interface CommunicationHubProps {
   defaultInitialTab?: CommunicationTab;
@@ -88,7 +90,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
     notifications,
   } = useData();
 
-  const validTabs: CommunicationTab[] = ['overview', 'messages', 'feedback', 'surveys', 'permissions_duties', 'dispatch', 'gmail_inbox', 'gmail_settings'];
+  const validTabs: CommunicationTab[] = ['overview', 'messages', 'feedback', 'surveys', 'permissions_duties', 'dispatch', 'gmail_inbox', 'gmail_settings', 'email_integration'];
   const tabParam = searchParams?.get('tab') as CommunicationTab | null;
   const initialActive = tabParam && validTabs.includes(tabParam)
     ? tabParam
@@ -568,6 +570,20 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           >
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <span>{isPunjabi ? 'ਜੀਮੇਲ ਕਨੈਕਸ਼ਨ ਸੈਟਿੰਗਜ਼' : 'Gmail Connection Centre'}</span>
+          </button>
+
+          {/* Dedicated Email Integration & Control Centre */}
+          <button
+            onClick={() => handleTabChange('email_integration')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
+              activeTab === 'email_integration'
+                ? 'bg-sky-700 text-white shadow-md shadow-sky-700/20'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
+            )}
+          >
+            <Mail className="w-4 h-4 text-sky-400" />
+            <span>{isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ' : 'Email Integration'}</span>
           </button>
         </div>
 
@@ -1068,6 +1084,11 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
       {/* TAB 8: GMAIL CONNECTION CENTRE */}
       {activeTab === 'gmail_settings' && (
         <GmailConnectionCentre />
+      )}
+
+      {/* TAB 9: DEDICATED EMAIL INTEGRATION CONTROL CENTRE */}
+      {activeTab === 'email_integration' && (
+        <EmailIntegrationSlide />
       )}
 
       {/* ─── 5. MODALS & DIALOGS ────────────────────────────────────────────────── */}
