@@ -178,8 +178,31 @@ export function StaffManagementHub() {
 
   // Branch filter
   const isExecutiveOrAdmin = ['executive', 'superadmin', 'admin'].includes(currentUserRole);
-  const defaultBranch = currentUserProfile?.branchId || (branches && branches[0]?.id) || 'main_branch';
+  const profileBranchRefs = [
+    currentUserProfile?.branchId,
+    currentUserProfile?.branchCode,
+    currentUserProfile?.branchName,
+  ].map((value) => String(value || '').trim().toLowerCase()).filter(Boolean);
+  const matchingProfileBranch = (branches || []).find((branch: any) =>
+    [branch.id, branch.branchId, branch.branchCode, branch.branchName, branch.name]
+      .some((value) => profileBranchRefs.includes(String(value || '').trim().toLowerCase()))
+  );
+  // Staff records are saved with the canonical branch root ID. Resolve legacy
+  // profile branch codes/names to that branch ID before applying the roster filter.
+  const defaultBranch = matchingProfileBranch?.id || currentUserProfile?.branchId || (branches && branches[0]?.id) || 'main_branch';
   const [selectedBranchId, setSelectedBranchId] = React.useState<string>(isExecutiveOrAdmin ? 'ALL' : defaultBranch);
+
+  React.useEffect(() => {
+    const canonicalBranchId = matchingProfileBranch?.id;
+    if (
+      !isExecutiveOrAdmin &&
+      canonicalBranchId &&
+      selectedBranchId !== canonicalBranchId &&
+      profileBranchRefs.includes(String(selectedBranchId).trim().toLowerCase())
+    ) {
+      setSelectedBranchId(canonicalBranchId);
+    }
+  }, [isExecutiveOrAdmin, matchingProfileBranch?.id, profileBranchRefs.join('|'), selectedBranchId]);
 
   // Scoped employees
   const branchEmployees = React.useMemo(() => {
