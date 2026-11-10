@@ -313,14 +313,7 @@ export default function PendingSalariesPage() {
             Auto-Fetch from Branch
           </Button>
 
-          <Button
-            variant="outline"
-            onClick={handleExportExcel}
-            className="rounded-xl font-bold h-10 px-4 border-emerald-600/30 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-sm"
-          >
-            <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" />
-            Export Excel (.xlsx)
-          </Button>
+
 
           <Button
             onClick={handleExportPdf}
@@ -486,7 +479,7 @@ export default function PendingSalariesPage() {
                 Staff-Wise Pending Salary Arrears Schedule ({computedEntries.length} Records)
               </CardTitle>
               <CardDescription className="text-xs">
-                Official statement table included in the generated Excel workbook and signed PDF dossier.
+                Official statement table included in the downloadable PDF dossier.
               </CardDescription>
             </div>
 
@@ -587,7 +580,7 @@ export default function PendingSalariesPage() {
         <CardFooter className="p-4 bg-slate-50 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <span>Ready for immediate export to SGPC Directorate in Excel (.xlsx) and printable sign-off PDF format.</span>
+            <span>Ready for immediate PDF download and sign-off.</span>
           </div>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm" className="h-8 font-bold text-xs text-primary">

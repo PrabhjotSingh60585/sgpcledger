@@ -1035,15 +1035,7 @@ export default function IndividualAttendanceTab() {
                       <span>Export CSV</span>
                     </Button>
 
-                    <Button
-                      variant="outline"
-                      onClick={handlePrint}
-                      disabled={dailyPunches.length === 0}
-                      className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm gap-2"
-                    >
-                      <Printer className="h-4 w-4 text-primary" />
-                      <span>Print Statement</span>
-                    </Button>
+
                   </div>
                 </CardContent>
               </Card>

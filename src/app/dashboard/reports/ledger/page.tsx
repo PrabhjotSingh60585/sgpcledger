@@ -288,14 +288,7 @@ function LedgerReportContent() {
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportExcel}
-            className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Export Excel
-          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -304,15 +297,7 @@ function LedgerReportContent() {
           >
             <Download className="h-3.5 w-3.5 mr-2 text-rose-600" /> Export PDF
           </Button>
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => window.print()}
-            className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm"
-            title="Print Ledger Report"
-          >
-            <Printer className="mr-2 h-3.5 w-3.5 text-sky-600" /> Print
-          </Button>
+
         </div>
       </div>
       <Card>

@@ -51,6 +51,7 @@ test('draft and consolidated salary PDFs use the shared saved page and density p
   assert.match(draftTab, /saveSalaryPdfLayoutSettings\(pdfLayoutSettings\)/);
   assert.match(draftTab, /format: currentLayout\.pageSize/);
   assert.match(registerExporter, /format: layoutSettings\.pageSize/);
-  assert.match(registerExporter, /fontSize: 7 \* densityScale/);
+  assert.match(registerExporter, /const effectiveFontSize = userPdfSettings\?\.fontSize \|\| 7 \* densityScale/);
+  assert.match(registerExporter, /fontSize: effectiveFontSize/);
   assert.match(registerExporter, /fontSize: 9 \* densityScale/);
 });

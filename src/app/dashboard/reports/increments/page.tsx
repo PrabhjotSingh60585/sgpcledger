@@ -449,21 +449,8 @@ function IncrementReportContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 no-print">
-          <Button
-            variant="outline"
-            onClick={() => window.print()}
-            className="rounded-xl font-bold h-10 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 shadow-xs"
-          >
-            <Printer className="mr-2 h-4 w-4" /> Print Journal
-          </Button>
-          <Button
-            variant="outline"
-            onClick={handleExportExcel}
-            disabled={filteredData.length === 0}
-            className="rounded-xl font-bold h-10 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-xs"
-          >
-            <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" /> Export Excel
-          </Button>
+
+
           <Button
             onClick={handleExportPdf}
             disabled={filteredData.length === 0}

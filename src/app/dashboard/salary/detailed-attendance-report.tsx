@@ -1214,14 +1214,7 @@ export default function DetailedAttendanceReport({
                             <RefreshCw className={cn("h-4 w-4", isSyncing && "animate-spin text-amber-500")} /> 
                             {isSyncing ? "Syncing..." : "Sync Logs"}
                         </Button>
-                        <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="rounded-2xl font-bold h-11 border-emerald-500/30 text-emerald-700 hover:bg-emerald-50 shadow-sm gap-1.5" 
-                            onClick={handleExportMatrixExcel}
-                        >
-                            <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Export Excel
-                        </Button>
+
                         <Dialog open={isPdfSettingsOpen} onOpenChange={setIsPdfSettingsOpen}>
                             <DialogTrigger asChild><Button variant="outline" className="h-11 rounded-2xl gap-2 font-bold"><Settings2 className="h-4 w-4" /> PDF Format</Button></DialogTrigger>
                             <DialogContent className="max-w-lg">
@@ -1236,14 +1229,7 @@ export default function DetailedAttendanceReport({
                             </DialogContent>
                         </Dialog>
                         <Button variant="outline" className="h-11 rounded-2xl gap-2 font-bold" onClick={handleExportMatrixPdf}><FileDown className="h-4 w-4" /> Export PDF</Button>
-                        <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="rounded-2xl font-bold h-11 border-primary/20 text-primary hover:bg-primary/5 shadow-sm gap-1.5" 
-                            onClick={() => window.print()}
-                        >
-                            <Printer className="h-4 w-4" /> Print Batch
-                        </Button>
+
                         <Button 
                             size="sm"
                             className="rounded-2xl font-black h-11 px-8 shadow-xl bg-primary text-white active:scale-95 transition-all gap-1.5" 

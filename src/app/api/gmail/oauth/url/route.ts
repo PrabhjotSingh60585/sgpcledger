@@ -28,9 +28,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, url: result.url, isConfigured: result.isConfigured });
   } catch (err: any) {
     console.error('[API /api/gmail/oauth/url] Error:', err);
+    const message = String(err?.message || 'Failed to generate OAuth URL.');
+    const isQuotaError = /resource_exhausted|quota exceeded|too many requests/i.test(message);
     return NextResponse.json(
-      { success: false, error: err.message || 'Failed to generate OAuth URL.' },
-      { status: 500 }
+      {
+        success: false,
+        error: isQuotaError
+          ? 'Firebase project quota is temporarily exhausted during the authorization check.'
+          : message,
+      },
+      { status: isQuotaError ? 503 : 500 }
     );
   }
 }

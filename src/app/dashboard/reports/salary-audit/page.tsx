@@ -336,7 +336,7 @@ function SalaryAuditContent() {
                 </div>
                 <div className="flex gap-3">
                     <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={auditDataList.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
-                    <Button variant="outline" className="rounded-2xl font-bold h-12 border-green-200 text-green-600 shadow-sm" onClick={handleExportExcel} disabled={auditDataList.length === 0}><FileSpreadsheet className="mr-2 h-4 w-4" /> Export Excel</Button>
+
                 </div>
             </div>
 

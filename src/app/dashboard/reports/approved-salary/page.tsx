@@ -333,7 +333,7 @@ function ApprovedSalaryReportContent() {
                     <h1 className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Bank Submission Matrix</h1>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> Print Preview</Button>
+
                     <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={handleSaveToDrive} disabled={isSavingToDrive || filteredSalaries.length === 0}>
                         {isSavingToDrive ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <HardDrive className="mr-2 h-4 w-4" />}
                         Save to Drive

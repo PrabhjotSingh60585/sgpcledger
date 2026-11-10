@@ -650,7 +650,7 @@ export async function exportSalariesToPdf(
   const layoutSettings = getSalaryPdfLayoutSettings();
   const densityScale = getSalaryPdfDensityScale(layoutSettings.density);
   const userPdfSettings = options.pdfSettings;
-  const effectiveFontSize = userPdfSettings?.fontSize || (7 * densityScale);
+  const effectiveFontSize = userPdfSettings?.fontSize || 7 * densityScale;
   const effectiveCellPadding = userPdfSettings?.cellPadding !== undefined 
     ? { top: userPdfSettings.cellPadding, bottom: userPdfSettings.cellPadding, left: Math.max(1.5, userPdfSettings.cellPadding * 0.8), right: Math.max(1.5, userPdfSettings.cellPadding * 0.8) }
     : { top: 3 * densityScale, bottom: 3 * densityScale, left: 2.5 * densityScale, right: 2.5 * densityScale };

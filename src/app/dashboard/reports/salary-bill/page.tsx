@@ -671,7 +671,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             }
 
             const empEpf = isVanContractor ? 0 : Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
-            let empEsiOrTds = isVanContractor ? 0 : Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
+            let empEsiOrTds = isVanContractor ? 0 : Math.round((s.deductions || []).filter(d => d.name.toLowerCase() !== 'epf').reduce((sum, d) => sum + (Number(d.value) || 0), 0));
             let empTotalDed = Math.round(empEpf + empEsiOrTds);
 
             let tds = 0;
@@ -686,7 +686,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 empEsiOrTds = vanTds;
                 empTotalDed = vanTds;
             } else {
-                esi = empEsiOrTds;
+                esi = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
                 const tdsDed = s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value;
                 if (tdsDed) tds = Math.round(tdsDed);
             }
@@ -695,7 +695,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             const eEsi = isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
             const basic = Math.round(Number(s.basicSalary) || 0);
             const gross = Math.round(Number(s.grossSalary) || 0);
-            const net = Math.round(Number(s.netSalary) || 0);
+            const net = Math.round(gross - empTotalDed);
             const admin = Math.round(empEpf / 24);
 
             acc.base += base;
@@ -826,7 +826,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             const isVanContractor = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
             
             const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
-            let empEsiOrTds = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
+            let empEsiOrTds = Math.round((s.deductions || []).filter(d => d.name.toLowerCase() !== 'epf').reduce((sum, d) => sum + (Number(d.value) || 0), 0));
             let empTotalDed = Math.round(empEpf + empEsiOrTds);
 
             if (isVanContractor) {
@@ -870,7 +870,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 isVanContractor ? 0 : Math.round(empEpf),
                 Math.round(empEsiOrTds),
                 Math.round(empTotalDed),
-                Math.round(s.netSalary || 0)
+                Math.round((Number(s.grossSalary) || 0) - empTotalDed)
             ];
 
             if (showRemarks) {
@@ -891,7 +891,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             Math.round(reportTotals.eEsi),
             Math.round(reportTotals.gross),
             Math.round(reportTotals.epf),
-            Math.round(reportTotals.esi + reportTotals.tds),
+            Math.round(reportTotals.ded - reportTotals.epf),
             Math.round(reportTotals.ded),
             Math.round(reportTotals.net)
         ];
@@ -1239,7 +1239,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const dataRows: any[] = [];
 
         filteredSalaries.forEach((s, i) => {
-            const rowIndex = i + 2; // Excel row index (1-based, row 1 is header)
+            const rowIndex = i + 3; // Grouped bill heading + column heading precede the employee rows.
             const emp = getEmployeeInfo(s.employeeId);
             const isVanContractor = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
             
@@ -1255,7 +1255,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             const eEsi = isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
             const empEpf = isVanContractor ? 0 : Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
             
-            let empEsi = isVanContractor ? 0 : Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
+            let empEsi = isVanContractor ? 0 : Math.round((s.deductions || []).filter(d => d.name.toLowerCase() !== 'epf').reduce((sum, d) => sum + (Number(d.value) || 0), 0));
             let totalDed = empEpf + empEsi;
 
             if (isVanContractor) {
@@ -1270,22 +1270,23 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
             const prorated = Math.round(s.basicSalary);
             const gross = Math.round(s.grossSalary);
-            const net = Math.round(s.netSalary);
+            const net = Math.round(gross - totalDed);
 
             const epfEarning = s.earnings?.find(e => e.name.toLowerCase() === 'employer epf');
             const hasEmployerEpf = !isVanContractor && (eEpf > 0 || (epfEarning && epfEarning.isApplicable !== false && Number(epfEarning.value) > 0));
-            const epfRate = (Number(epfEarning?.value) || 12) / 100;
+            const prorationBase = Math.max(0, Number(s.basicSalary) || 0);
+            const epfRate = prorationBase > 0 && eEpf > 0 ? eEpf / Math.min(prorationBase, 15000) : (epfEarning && epfEarning.isApplicable !== false ? 0.12 : 0);
 
             const esiEarning = s.earnings?.find(e => e.name.toLowerCase() === 'employer esi');
             const hasEmployerEsi = !isVanContractor && (eEsi > 0 || (esiEarning && esiEarning.isApplicable !== false && Number(esiEarning.value) > 0));
-            const esiRate = (Number(esiEarning?.value) || 4) / 100;
+            const esiRate = prorationBase > 0 && eEsi > 0 ? eEsi / prorationBase : (esiEarning && esiEarning.isApplicable !== false ? 0.04 : 0);
 
             const epfDeduction = s.deductions?.find(d => d.name.toLowerCase() === 'epf');
             const hasEmpEpf = !isVanContractor && (empEpf > 0 || (epfDeduction && epfDeduction.isApplicable !== false));
 
-            const esiDeduction = s.deductions?.find(d => d.name.toLowerCase() === 'esi');
-            const hasEmpEsi = !isVanContractor && (empEsi > 0 || (esiDeduction && esiDeduction.isApplicable !== false));
-            const empEsiRate = (Number(esiDeduction?.value) || 4) / 100;
+            const otherDeductions = s.deductions?.filter(d => d.name.toLowerCase() !== 'epf') || [];
+            const hasEmpEsi = !isVanContractor && otherDeductions.some(d => Number(d.value) > 0 || d.isApplicable !== false);
+            const empEsiRate = prorationBase > 0 && empEsi > 0 ? empEsi / prorationBase : (hasEmpEsi ? 0.04 : 0);
 
             const employerEpfCell = hasEmployerEpf
                 ? { t: 'n', f: `ROUND(MIN(I${rowIndex}, 15000)*${epfRate}, 0)`, v: eEpf }
@@ -1295,17 +1296,14 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 ? { t: 'n', f: `IF(I${rowIndex}<=21000, ROUND(I${rowIndex}*${esiRate}, 0), 0)`, v: eEsi }
                 : 0;
 
+            const employeeEpfRate = prorationBase > 0 && empEpf > 0 ? empEpf / prorationBase : (hasEmpEpf ? 0.24 : 0);
             const employeeEpfCell = hasEmpEpf
-                ? (hasEmployerEpf
-                    ? { t: 'n', f: `ROUND(J${rowIndex}*2, 0)`, v: empEpf }
-                    : { t: 'n', f: `ROUND(MIN(I${rowIndex}, 15000)*0.24, 0)`, v: empEpf })
+                ? { t: 'n', f: `ROUND(MIN(I${rowIndex}, 15000)*${prorationBase > 0 && empEpf > 0 ? empEpf / Math.min(prorationBase, 15000) : employeeEpfRate}, 0)`, v: empEpf }
                 : 0;
 
-            const employeeEsiCell = isVanContractor
-                ? { t: 'n', f: `ROUND(I${rowIndex}*0.01, 0)`, v: empEsi }
-                : (hasEmpEsi
-                    ? { t: 'n', f: `IF(I${rowIndex}<=21000, ROUND(I${rowIndex}*${empEsiRate}, 0)`, v: empEsi }
-                    : 0);
+            const employeeEsiCell = (isVanContractor || hasEmpEsi)
+                ? { t: 'n', f: `ROUND(I${rowIndex}*${(isVanContractor ? (prorationBase > 0 && empEsi > 0 ? empEsi / prorationBase : 0.01) : empEsiRate)}, 0)`, v: empEsi }
+                : 0;
 
             const totalDaysVal = Number(s.totalDays) || 30;
             const lwpVal = Number(s.lwp || 0);
@@ -1328,7 +1326,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 { t: 'n', f: `I${rowIndex}+J${rowIndex}+K${rowIndex}`, v: gross },
                 employeeEpfCell,
                 employeeEsiCell,
-                { t: 'n', f: `M${rowIndex}+N${rowIndex}`, v: totalDed },
+                { t: 'n', f: `SUM(M${rowIndex}:N${rowIndex})`, v: totalDed },
                 { t: 'n', f: `L${rowIndex}-O${rowIndex}`, v: net },
                 (s.status || 'draft').toUpperCase()
             ];
@@ -1340,21 +1338,21 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             dataRows.push(row);
         });
 
-        const totalRowIdx = dataRows.length + 2;
+        const totalRowIdx = dataRows.length + 3;
         const totalRow = [
             'TOTAL', '', '', '',
-            { t: 'n', f: `SUM(E2:E${totalRowIdx - 1})`, v: Math.round(reportTotals.base) },
-            { t: 'n', f: `SUM(F2:F${totalRowIdx - 1})`, v: Math.round(reportTotals.inc) },
-            { t: 'n', f: `SUM(G2:G${totalRowIdx - 1})`, v: Math.round(reportTotals.rev) },
+            { t: 'n', f: `SUM(E3:E${totalRowIdx - 1})`, v: Math.round(reportTotals.base) },
+            { t: 'n', f: `SUM(F3:F${totalRowIdx - 1})`, v: Math.round(reportTotals.inc) },
+            { t: 'n', f: `SUM(G3:G${totalRowIdx - 1})`, v: Math.round(reportTotals.rev) },
             '',
-            { t: 'n', f: `SUM(I2:I${totalRowIdx - 1})`, v: Math.round(reportTotals.pro) },
-            { t: 'n', f: `SUM(J2:J${totalRowIdx - 1})`, v: Math.round(reportTotals.eEpf) },
-            { t: 'n', f: `SUM(K2:K${totalRowIdx - 1})`, v: Math.round(reportTotals.eEsi) },
-            { t: 'n', f: `SUM(L2:L${totalRowIdx - 1})`, v: Math.round(reportTotals.gross) },
-            { t: 'n', f: `SUM(M2:M${totalRowIdx - 1})`, v: Math.round(reportTotals.epf) },
-            { t: 'n', f: `SUM(N2:N${totalRowIdx - 1})`, v: Math.round(reportTotals.esi + reportTotals.tds) },
-            { t: 'n', f: `SUM(O2:O${totalRowIdx - 1})`, v: Math.round(reportTotals.ded) },
-            { t: 'n', f: `SUM(P2:P${totalRowIdx - 1})`, v: Math.round(reportTotals.net) },
+            { t: 'n', f: `SUM(I3:I${totalRowIdx - 1})`, v: Math.round(reportTotals.pro) },
+            { t: 'n', f: `SUM(J3:J${totalRowIdx - 1})`, v: Math.round(reportTotals.eEpf) },
+            { t: 'n', f: `SUM(K3:K${totalRowIdx - 1})`, v: Math.round(reportTotals.eEsi) },
+            { t: 'n', f: `SUM(L3:L${totalRowIdx - 1})`, v: Math.round(reportTotals.gross) },
+            { t: 'n', f: `SUM(M3:M${totalRowIdx - 1})`, v: Math.round(reportTotals.epf) },
+            { t: 'n', f: `SUM(N3:N${totalRowIdx - 1})`, v: Math.round(reportTotals.ded - reportTotals.epf) },
+            { t: 'n', f: `SUM(O3:O${totalRowIdx - 1})`, v: Math.round(reportTotals.ded) },
+            { t: 'n', f: `SUM(P3:P${totalRowIdx - 1})`, v: Math.round(reportTotals.net) },
             docState.toUpperCase()
         ];
         if (showRemarks) {
@@ -1362,6 +1360,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         }
 
         const emptyRow = headers.map(() => '');
+        const groupedHeader = ['EMPLOYEE DETAILS', '', '', '', 'SALARY MATRIX', '', '', '', '', 'EMPLOYER SHARE', '', 'GROSS SALARY', 'DEDUCTIONS', '', 'TOTAL DEDUCTIONS', 'NET PAY', 'STATUS'];
+        if (showRemarks) groupedHeader.push('REMARKS');
 
         // Summary Breakdown section with formulas
         const summaryHeader = ['SALARY BREAKDOWN SUMMARY', 'AMOUNT (INR)'];
@@ -1375,6 +1375,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const remittanceRow3 = ['Total Compliance Fund', { t: 'n', f: `ROUND(M${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0)+N${totalRowIdx}, 0)`, v: Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds) }];
 
         const allSheetRows = [
+            groupedHeader,
             headers,
             ...dataRows,
             totalRow,
@@ -1391,6 +1392,14 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         ];
 
         const ws = XLSX.utils.aoa_to_sheet(allSheetRows);
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+            { s: { r: 0, c: 4 }, e: { r: 0, c: 8 } },
+            { s: { r: 0, c: 9 }, e: { r: 0, c: 10 } },
+            { s: { r: 0, c: 12 }, e: { r: 0, c: 13 } },
+        ];
+        ws['!freeze'] = { xSplit: 4, ySplit: 2, topLeftCell: 'E3', activePane: 'bottomRight', state: 'frozen' };
+        ws['!autofilter'] = { ref: `A2:${showRemarks ? 'R' : 'Q'}${totalRowIdx - 1}` };
 
         // Adjust column widths for clean look
         ws['!cols'] = [
@@ -1575,14 +1584,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 setYear(y);
                             }}
                         />
-                        <Button 
-                            variant="outline" 
-                            className="rounded-2xl font-bold h-12 border-sky-300 text-sky-700 bg-sky-50/60 hover:bg-sky-100 shadow-sm" 
-                            onClick={() => window.print()}
-                            title="Print salary bill directly via printer or save to system PDF"
-                        >
-                            <Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Bill
-                        </Button>
+
                         <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
                         {hasVanContractors && (
                             <Button 
@@ -1593,7 +1595,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 <Bus className="mr-2 h-4 w-4 text-indigo-600" /> Fleet Schedule PDF
                             </Button>
                         )}
-                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-green-200 text-green-600 shadow-sm" onClick={handleExportExcel} disabled={filteredSalaries.length === 0}><FileSpreadsheet className="mr-2 h-4 w-4" /> Excel (With Formulas)</Button>
+
                         {isAdmin && isReviewMode && (
                             <Button className="rounded-2xl font-black h-12 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleCommitAll} disabled={isSavingAll}>
                                 {isSavingAll ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2 text-amber-400" />}

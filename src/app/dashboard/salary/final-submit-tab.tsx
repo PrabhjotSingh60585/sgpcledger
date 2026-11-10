@@ -973,14 +973,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                             >
                               <FileText className="h-3 w-3" /> PDF
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleExportApproved('excel'); }}
-                              className="h-8 rounded-xl font-bold text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                            >
-                              <FileSpreadsheet className="h-3 w-3" /> Excel
-                            </Button>
+
                         </div>
                     )}
                 </div>

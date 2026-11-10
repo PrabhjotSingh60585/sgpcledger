@@ -17,7 +17,7 @@ import DraftsTab from './drafts-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import Link from 'next/link';
-import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight, History } from 'lucide-react';
+import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight, History, Mail } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +26,7 @@ import { isPdf, openDocument } from '@/lib/utils';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { EmailIntegrationSlide } from '@/components/gmail/email-integration-slide';
 
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -97,6 +98,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'gmail_integration', label: 'Gmail Integration', icon: Mail },
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
@@ -106,6 +108,7 @@ export default function SalaryManagementPage() {
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'gmail_integration', label: 'Gmail Integration', icon: Mail },
       ];
     } else {
       return [
@@ -115,6 +118,7 @@ export default function SalaryManagementPage() {
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'gmail_integration', label: 'Gmail Integration', icon: Mail },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
   }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
@@ -286,6 +290,9 @@ export default function SalaryManagementPage() {
             </TabsContent>
             <TabsContent value="audit" className="m-0 focus-visible:ring-0">
                 <SalaryAuditTab />
+            </TabsContent>
+            <TabsContent value="gmail_integration" className="m-0 focus-visible:ring-0">
+                <EmailIntegrationSlide />
             </TabsContent>
         </div>
       </Tabs>

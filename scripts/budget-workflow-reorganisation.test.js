@@ -86,21 +86,24 @@ test('1. Budget Management prioritizes approved budgets and includes the Tally l
   const content = fs.readFileSync(budgetsClientPath, 'utf8');
 
   // Verify slide order in TabsList
-  const orderRegex = /value="06_approved_register"[\s\S]*value="02_budget_vs_actual"[\s\S]*value="01_report_export"[\s\S]*value="03_budget_customisation"[\s\S]*value="04_budget_builder"[\s\S]*value="05_official_proforma"/;
+  const orderRegex = /value="01_approved_budget"[\s\S]*value="02_budget_vs_actual"[\s\S]*value="03_budget_customisation"[\s\S]*value="04_budget_builder"[\s\S]*value="05_official_proforma"[\s\S]*value="07_tally_control"/;
   assert.match(
     content,
     orderRegex,
-    'Tabs must place Approved Budget first, Budget vs Actual second, then report/export and budget preparation tools'
+    'Tabs must place Approved Budget first, followed by actuals, budget setup tools, and Tally Control'
   );
 
   // Verify slide labels
   assert(content.includes('01. Approved Budget'), 'Slide 01 label present');
   assert(content.includes('02. Budget vs Actual'), 'Slide 02 label present');
-  assert(content.includes('03. Report & Export'), 'Slide 03 label present');
-  assert(content.includes('04. Budget Customisation'), 'Slide 04 label present');
-  assert(content.includes('05. Budget Builder'), 'Slide 05 label present');
-  assert(content.includes('06. Official Budget Proforma'), 'Slide 06 label present');
-  assert(content.includes('<InstitutionalBudgetControlCentre budget={activeBudget} branchId={currentBranchId || undefined} />'), 'Budget vs Actual contains the live Tally ledger overview');
+  assert(content.includes('03. Budget Customisation'), 'Slide 03 label present');
+  assert(content.includes('04. Budget Builder'), 'Slide 04 label present');
+  assert(content.includes('05. Official Budget Proforma'), 'Slide 05 label present');
+  assert(content.includes('06. Tally Control'), 'Slide 06 label present');
+  assert(content.includes('value="07_tally_control"'), 'The dedicated Tally Control slide is present');
+  assert(content.includes('<InstitutionalBudgetControlCentre'), 'The live ledger overview component is present');
+  assert(content.includes('budget={activeBudget}'), 'The live ledger overview receives the active budget');
+  assert(content.includes('branchId={currentBranchId || undefined}'), 'The live ledger overview is branch-scoped');
 });
 
 test('Excel exports contain only the selected language or both languages', () => {

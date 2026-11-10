@@ -522,7 +522,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white shadow-xs hover:bg-slate-50 transition-all"
                 >
                   <Settings2 className="h-4 w-4 text-slate-600" />
-                  PDF Formatting & Live Preview
+                  Salary PDF Formatting & Live Preview
                 </Button>
                 <Button
                   type="button"
@@ -544,17 +544,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4 text-amber-300" />}
                   Consolidated Salary Bill (Draft QR)
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleExportExcel}
-                  disabled={userSalaries.length === 0}
-                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                  Excel (.xlsx)
-                </Button>
+
                 <Button
                   type="button"
                   size="sm"
@@ -738,19 +728,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
               </DialogDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="rounded-xl font-bold text-xs gap-1.5 shadow-sm text-slate-800"
-                onClick={() => {
-                  if (!pdfPreviewUrl) return;
-                  const iframe = document.getElementById('draft-pdf-iframe') as HTMLIFrameElement;
-                  iframe?.contentWindow?.print();
-                }}
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Print
-              </Button>
+
               <Button
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 shadow-sm bg-primary text-white"

@@ -558,13 +558,7 @@ function ClassFeeSummaryContent() {
             </Button>
           </div>
 
-          <Button
-            onClick={handleExportExcel}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 shadow-md flex items-center gap-1.5"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            Excel Export
-          </Button>
+
 
           <Button
             onClick={handleExportPDF}

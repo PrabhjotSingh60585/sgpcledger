@@ -579,14 +579,7 @@ export default function PendingSalaryTab({
 
             <div className="flex flex-wrap items-center gap-2.5">
               <PendingSalaryDialog />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => window.print()}
-                className="h-10 rounded-xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 hover:bg-white/20 text-white shadow-xs"
-              >
-                <Printer className="h-4 w-4" /> Print
-              </Button>
+
               <Button
                 variant="outline"
                 size="sm"
@@ -595,13 +588,7 @@ export default function PendingSalaryTab({
               >
                 <FileText className="h-4 w-4 text-rose-400" /> Export PDF
               </Button>
-              <Button
-                size="sm"
-                onClick={handleExportProformaExcel}
-                className="h-10 rounded-xl font-black text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95 transition-all"
-              >
-                <Download className="h-4 w-4" /> Export Proforma (.xlsx)
-              </Button>
+
               {onClose && (
                 <Button
                   variant="ghost"

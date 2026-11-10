@@ -68,7 +68,7 @@ const allReports: Report[] = [
     // Salary & Staff
     { 
         title: "Monthly Attendance Bill", 
-        description: "Live attendance report with an on-screen review, print-ready layout, and formatted PDF export.", 
+        description: "Live attendance report with an on-screen review and formatted PDF download.",
         format: "PDF / LIVE REVIEW", 
         href: "/dashboard/reports/attendance-sheet", 
         icon: CalendarDays, 
@@ -86,8 +86,8 @@ const allReports: Report[] = [
     },
     { 
         title: "Internal Audit Hub", 
-        description: "Upload & synthesize 13 Annexure Internal Audit Report spreadsheets into official SGPC PDF & Excel audit registers.", 
-        format: "PDF / EXCEL", 
+        description: "Upload & synthesize 13 Annexure Internal Audit Report spreadsheets into official SGPC PDF audit registers.",
+        format: "PDF",
         href: "/dashboard/reports/internal-audit-hub", 
         icon: ShieldCheck, 
         category: 'Salary & Staff',
@@ -95,8 +95,8 @@ const allReports: Report[] = [
     },
     { 
         title: "Pending Salaries & Arrears Schedule", 
-        description: "Official SGPC Pending Salary Proforma with direct branch data fetch, arrear multipliers, Excel/PDF exports, and auto-settlement.", 
-        format: "PDF / EXCEL", 
+        description: "Official SGPC Pending Salary Proforma with direct branch data fetch, arrear multipliers, PDF downloads, and auto-settlement.",
+        format: "PDF",
         href: "/dashboard/reports/pending-salaries",
         icon: FileSpreadsheet, 
         category: 'Salary & Staff',
@@ -131,7 +131,7 @@ const allReports: Report[] = [
     { 
         title: "Staff Increment Audit", 
         description: "Permanent registry of all base-rate adjustments, pay scales, grades, extra benefits, and career increments.", 
-        format: "PDF / EXCEL", 
+        format: "PDF",
         href: "/dashboard/reports/increments", 
         icon: TrendingUp, 
         category: 'Salary & Staff' 
@@ -269,8 +269,8 @@ const allReports: Report[] = [
     // Academic & Revenue
     { 
         title: "Fee Reports Suite & QR Audit Hub", 
-        description: "Official 11-in-1 institutional fee audit portal covering SGPC 20-Column Comparative Budget Proforma (2025-26), 16-Column Annual Audit (2024-25), Class Summaries, Student Registers, Paid/Unpaid Defaulters, Head-wise Splits, Discounts, Cheques, Transport, and Multi-Year Arrears with live QR code validation, Excel & PDF exports.", 
-        format: "PDF / EXCEL / QR", 
+        description: "Official 11-in-1 institutional fee audit portal covering SGPC 20-Column Comparative Budget Proforma (2025-26), 16-Column Annual Audit (2024-25), Class Summaries, Student Registers, Paid/Unpaid Defaulters, Head-wise Splits, Discounts, Cheques, Transport, and Multi-Year Arrears with live QR code validation and PDF downloads.",
+        format: "PDF",
         href: "/dashboard/reports/class-fee-summary", 
         icon: Receipt, 
         category: 'Academic & Revenue',
@@ -306,7 +306,7 @@ const allReports: Report[] = [
     { 
         title: "GST, TDS & Tax Compliance Register", 
         description: "Statutory purchase register, invoice GST breakdown (CGST/SGST/IGST), vendor TDS deduction register, and reconciliation reports.", 
-        format: "PDF / EXCEL", 
+        format: "PDF",
         href: "/dashboard/reports/tax-compliance", 
         icon: Receipt, 
         category: 'Audit & Inventory',

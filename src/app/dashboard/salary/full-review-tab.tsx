@@ -1560,17 +1560,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                           {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4 text-emerald-300" />}
                           Consolidated Salary Bill (QR)
                         </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleExportApproved('excel')}
-                          disabled={approvedSalaries.length === 0 && filteredSalaries.length === 0}
-                          className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
-                        >
-                          <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                          Excel (.xlsx)
-                        </Button>
+
                     </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4 text-slate-900">
@@ -1941,19 +1931,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
               </DialogDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="rounded-xl font-bold text-xs gap-1.5 shadow-sm text-slate-800"
-                onClick={() => {
-                  if (!pdfPreviewUrl) return;
-                  const iframe = document.getElementById('full-review-pdf-iframe') as HTMLIFrameElement;
-                  iframe?.contentWindow?.print();
-                }}
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Print
-              </Button>
+
               <Button
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 shadow-sm bg-primary text-white"

@@ -336,25 +336,14 @@ export default function TaxComplianceReportsPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            onClick={handleExportExcel}
-            className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-2 h-11 px-5 shadow-md"
-          >
-            <FileSpreadsheet className="h-4 w-4" /> Export Excel (.xlsx)
-          </Button>
+
           <Button
             onClick={handleExportPdf}
             className="rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs gap-2 h-11 px-5 shadow-md"
           >
             <Download className="h-4 w-4" /> Export PDF (.pdf)
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => window.print()}
-            className="rounded-2xl border-slate-300 hover:bg-slate-100 font-black text-xs gap-2 h-11 px-4 shadow-sm"
-          >
-            <Printer className="h-4 w-4" /> Print
-          </Button>
+
         </div>
       </div>
 

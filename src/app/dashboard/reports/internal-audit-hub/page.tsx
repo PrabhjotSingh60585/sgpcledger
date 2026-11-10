@@ -423,14 +423,7 @@ export default function InternalAuditMakerPage() {
             Fetch Data from Branch
           </Button>
 
-          <Button
-            variant="outline"
-            className="rounded-xl font-bold h-10 px-4 border-slate-300 text-slate-800 hover:bg-slate-50 shadow-sm"
-            onClick={handleExportExcel}
-          >
-            <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" />
-            Export Excel
-          </Button>
+
           <Button
             className="rounded-xl font-bold h-10 px-4 bg-primary text-white hover:bg-primary/90 shadow-md"
             onClick={handleExportPdf}

@@ -302,17 +302,7 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                     {/* Quick Export Buttons for Approved Salaries */}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleExportApproved('excel')}
-                      disabled={approvedSalaries.length === 0}
-                      className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
-                    >
-                      <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                      Export Approved (.xlsx)
-                    </Button>
+
                     <Button
                       type="button"
                       size="sm"
@@ -460,9 +450,7 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
                         </AccordionTrigger>
                         {submittedSalaries.length > 0 && (
                             <div className='flex items-center gap-2 mr-8 text-slate-900'>
-                                <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportSubmitted('excel'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
-                                    <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel
-                                </Button>
+
                                 <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportSubmitted('pdf'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-rose-300 text-rose-800 hover:bg-rose-50">
                                     <FileText className='h-3.5 w-3.5 text-rose-600' /> PDF
                                 </Button>
@@ -487,9 +475,7 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
                         </AccordionTrigger>
                         {approvedSalaries.length > 0 && (
                             <div className='flex items-center gap-2 mr-8 text-slate-900'>
-                                <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportApproved('excel'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
-                                    <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel
-                                </Button>
+
                                 <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportApproved('pdf'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-rose-300 text-rose-800 hover:bg-rose-50">
                                     <FileText className='h-3.5 w-3.5 text-rose-600' /> PDF
                                 </Button>

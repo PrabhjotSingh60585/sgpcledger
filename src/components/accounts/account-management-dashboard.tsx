@@ -67,6 +67,8 @@ import { useFinancialYear } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
+import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 
 interface AccountManagementDashboardProps {
   accounts: AccountHead[];
@@ -100,6 +102,9 @@ export function AccountManagementDashboard({
     salaries = [],
     studentReceipts = [],
     donations = [],
+    golakCounts = [],
+    employees = [],
+    parties = [],
     fiscalBudgets = [],
     currentUserProfile,
     currentUserRole,
@@ -114,6 +119,7 @@ export function AccountManagementDashboard({
   const effectiveScopedBranchId = selectedUserIdForAdmin || currentBranchId || 'ALL';
   const [selectedBranchId, setSelectedBranchId] = useState<string>(effectiveScopedBranchId);
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
+  const tallyErpMappings = useTallyErpMappings();
 
   const matchesFinancialYear = (record: any) => {
     const date = record?.accountingDate || record?.transactionDate || record?.voucherDate || record?.date || record?.paymentDate || record?.createdAt || record?.updatedAt;
@@ -203,26 +209,31 @@ export function AccountManagementDashboard({
     return branchId === selectedBranchId;
   };
 
+  // Use the shared Tally/ERP reconciliation ledger for all dashboard totals and charts.
+  // The previous dashboard independently added module records and their day-book mirrors.
+  const integratedLedger = useMemo(() => buildIntegratedFinancialLedger({
+    studentReceipts,
+    donations,
+    golakCounts,
+    purchaseOrders,
+    expenses,
+    bills,
+    advances,
+    salaries,
+    employees,
+    fiscalBudgets,
+    parties,
+    dayBookEntries: dayBook,
+    tallyErpMappings,
+    branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
+  }), [studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances, salaries, employees, fiscalBudgets, parties, dayBook, tallyErpMappings, selectedBranchId]);
+
+  const reportableTransactions = useMemo(() => integratedLedger.allTransactions.filter(tx =>
+    selectedFinancialYear === 'ALL' || tx.fiscalYear === selectedFinancialYear
+  ), [integratedLedger, selectedFinancialYear]);
+
   // 1. CALCULATE TOP 5 KEY METRICS (100% REAL LIVE RECORDS - ZERO MOCK DATA)
   const metrics = useMemo(() => {
-    // Helper to check if an account or entry represents true external operational income
-    const isIncomeAccount = (accountNameOrId: string) => {
-      const acc = (accounts || []).find(
-        (a) => a.id === accountNameOrId || a.name?.toLowerCase() === accountNameOrId?.toLowerCase()
-      );
-      if (acc) return acc.category === 'Income';
-      const name = (accountNameOrId || '').toLowerCase();
-      return (
-        name.includes('fee') ||
-        name.includes('admission') ||
-        name.includes('donation') ||
-        name.includes('golak') ||
-        name.includes('grant') ||
-        name.includes('tuition') ||
-        name.includes('fine')
-      ) && !name.includes('advance') && !name.includes('transfer') && !name.includes('bank') && !name.includes('cash');
-    };
-
     // Helper to check if an entry is an Advance or Inter-Account Transfer (e.g. Management Account to Expense Account)
     const isAdvanceOrTransfer = (str: string) => {
       const s = (str || '').toLowerCase();
@@ -237,40 +248,8 @@ export function AccountManagementDashboard({
       );
     };
 
-    // 1. External Operational Revenue from DayBook (excludes contra and internal advances)
-    const dayBookIncome = (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) &&
-        (e.voucherType === 'Receipt' || e.type === 'Receipt') &&
-        e.voucherType !== 'Contra' && e.type !== 'Contra' &&
-        !isAdvanceOrTransfer(e.accountHead || '') &&
-        !isAdvanceOrTransfer(e.particulars || (e as any).narration || '')
-    ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-
-    // 2. Student Fee Receipts
-    const studentFeesIncome = (studentReceipts || []).filter(
-      (r) => matchesBranch(r.branchId) && matchesFinancialYear(r)
-    ).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-
-    // 3. Voluntary Donations & Golak
-    const donationsIncome = (donations || []).filter(
-      (d) => matchesBranch(d.branchId) && matchesFinancialYear(d)
-    ).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-
-    // 4. Server Journals: ONLY credit lines for verified Income accounts (NEVER Bank/Cash/Advance credits!)
-    const serverJournalIncome = (serverJournals || []).filter(
-      (j) => matchesBranch(j.branchId) && matchesFinancialYear(j) && j.status === 'posted'
-    ).reduce((sum, j) => {
-      const incLines = (j.lines || []).filter((l: any) => l.credit > 0 && isIncomeAccount(l.accountId || l.accountName));
-      return sum + incLines.reduce((s: number, l: any) => s + (Number(l.credit) || 0), 0);
-    }, 0);
-
-    // Deduplicate: If DayBook already recorded fee receipts, don't double-count studentReceipts
-    const dayBookHasFees = (dayBook || []).some(
-      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && ((e.accountHead || '').toLowerCase().includes('fee') || (e.particulars || '').toLowerCase().includes('fee'))
-    );
-    const totalIncome = dayBookHasFees
-      ? dayBookIncome + donationsIncome + serverJournalIncome
-      : dayBookIncome + studentFeesIncome + donationsIncome + serverJournalIncome;
+    // Revenue and expenditure come from the reconciled ledger shared with financial reports.
+    const totalIncome = reportableTransactions.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + tx.amount, 0);
 
     // 5. Separate Management Advance / Imprest Funds received into Expense Account
     const managementAdvanceFunds = (dayBook || []).filter(
@@ -282,22 +261,7 @@ export function AccountManagementDashboard({
       (a) => matchesBranch(a.branchId) && matchesFinancialYear(a) && ['Approved', 'Disbursed', 'Settled'].includes(String(a.status))
     ).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
 
-    // B. Total Expenditure
-    const expenseListTotal = (expenses || []).filter(
-      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && e.status !== 'rejected' && e.status !== 'cancelled'
-    ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-
-    const salaryListTotal = (salaries || []).filter(
-      (s) => matchesBranch(s.branchId) && matchesFinancialYear(s) && s.status !== 'draft'
-    ).reduce((sum, s) => sum + (Number(s.netSalary || s.basicSalary) || 0), 0);
-
-    const dayBookExpense = (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Payment' || e.type === 'Payment')
-    ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-
-    // Account master balances are point-in-time balances, not annual expenses.
-    // Annual expenditure must be derived only from transactions in the selected FY.
-    const totalExpenditure = expenseListTotal + salaryListTotal + dayBookExpense;
+    const totalExpenditure = reportableTransactions.filter(tx => tx.type === 'expenditure').reduce((sum, tx) => sum + tx.amount, 0);
 
     // C. Bank & Cash Balance (Actual Physical & Bank Funds in Hand)
     const bankAccounts = (accounts || []).filter(
@@ -350,7 +314,7 @@ export function AccountManagementDashboard({
       pendingApprovalsCount,
       highPriorityApprovals,
     };
-  }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId, selectedFinancialYear]);
+  }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId, selectedFinancialYear, reportableTransactions]);
 
   // 2. MONTHLY INCOME VS EXPENDITURE (REAL LAST 6 MONTHS)
   const monthlyData = useMemo(() => {
@@ -371,96 +335,26 @@ export function AccountManagementDashboard({
       });
     }
 
-    // Populate real income
-    (dayBook || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return;
-      if (e.voucherType !== 'Receipt' && e.type !== 'Receipt') return;
-      const d = new Date(e.date || e.createdAt);
+    reportableTransactions.forEach(tx => {
+      const d = new Date(`${tx.date}T00:00:00`);
       if (isNaN(d.getTime())) return;
-      const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
-      if (slot) slot.income += Number(e.amount) || 0;
-    });
-
-    (studentReceipts || []).forEach((r: any) => {
-      if (!matchesBranch(r.branchId) || !matchesFinancialYear(r)) return;
-      const d = new Date(r.date || r.createdAt);
-      if (isNaN(d.getTime())) return;
-      const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
-      if (slot) slot.income += Number(r.amount) || 0;
-    });
-
-    (donations || []).forEach((dn: any) => {
-      if (!matchesBranch(dn.branchId) || !matchesFinancialYear(dn)) return;
-      const d = new Date(dn.date || dn.createdAt);
-      if (isNaN(d.getTime())) return;
-      const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
-      if (slot) slot.income += Number(dn.amount) || 0;
-    });
-
-    // Populate real expenditure
-    (expenses || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return;
-      if (e.status === 'rejected' || e.status === 'cancelled') return;
-      const d = new Date(e.date || e.createdAt);
-      if (isNaN(d.getTime())) return;
-      const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
-      if (slot) slot.expenditure += Number(e.amount) || 0;
-    });
-
-    (salaries || []).forEach((s: any) => {
-      if (!matchesBranch(s.branchId) || !matchesFinancialYear(s)) return;
-      if (s.status === 'draft') return;
-      const d = new Date(s.year || now.getFullYear(), (s.month ? s.month - 1 : now.getMonth()), 1);
-      if (isNaN(d.getTime())) return;
-      const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
-      if (slot) slot.expenditure += Number(s.netSalary || s.basicSalary) || 0;
-    });
-
-    (dayBook || []).forEach((e: any) => {
-      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return;
-      if (e.voucherType !== 'Payment' && e.type !== 'Payment') return;
-      const d = new Date(e.date || e.createdAt);
-      if (isNaN(d.getTime())) return;
-      const slot = months.find((m) => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
-      if (slot) slot.expenditure += Number(e.amount) || 0;
+      const slot = months.find(m => m.year === d.getFullYear() && m.monthIdx === d.getMonth());
+      if (!slot) return;
+      if (tx.type === 'income') slot.income += tx.amount;
+      else slot.expenditure += tx.amount;
     });
 
     return months.map(({ month, income, expenditure }) => ({ month, income, expenditure }));
-  }, [dayBook, studentReceipts, donations, expenses, salaries, selectedBranchId, selectedFinancialYear]);
+  }, [reportableTransactions, selectedFinancialYear]);
 
   // 3. EXPENSE BY ACCOUNT HEAD (REAL OPERATIONAL ALLOCATION)
   const expenseByHeadData = useMemo(() => {
     const categoryTotals: Record<string, number> = {};
-    let total = 0;
-
-    // 1. Salaries
-    const totalSalaries = (salaries || []).filter(
-      (s) => matchesBranch(s.branchId) && matchesFinancialYear(s) && s.status !== 'draft'
-    ).reduce((sum, s) => sum + (Number(s.netSalary || s.basicSalary) || 0), 0);
-    if (totalSalaries > 0) {
-      categoryTotals['Salary & Staff'] = totalSalaries;
-      total += totalSalaries;
-    }
-
-    // 2. Expenses grouped by category
-    (expenses || []).filter(
-      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && e.status !== 'rejected' && e.status !== 'cancelled'
-    ).forEach((e) => {
-      const cat = e.category || 'General Operations';
-      const amt = Number(e.amount) || 0;
-      categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
-      total += amt;
+    reportableTransactions.filter(tx => tx.type === 'expenditure').forEach(tx => {
+      const category = tx.category || tx.budgetHeadName || 'General Operations';
+      categoryTotals[category] = (categoryTotals[category] || 0) + tx.amount;
     });
-
-    // 3. DayBook payments if categorized
-    (dayBook || []).filter(
-      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Payment' || e.type === 'Payment')
-    ).forEach((e) => {
-      const cat = e.accountHead || (e as any).category || 'Voucher Payments';
-      const amt = Number(e.amount) || 0;
-      categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
-      total += amt;
-    });
+    const total = Object.values(categoryTotals).reduce((sum, amount) => sum + amount, 0);
 
     if (total === 0) return [];
 
@@ -474,45 +368,21 @@ export function AccountManagementDashboard({
         percent: Math.round((value / total) * 100),
         color: palette[idx % palette.length],
       }));
-  }, [expenses, salaries, dayBook, selectedBranchId, selectedFinancialYear]);
+  }, [reportableTransactions]);
 
   // 4. INCOME BY SOURCE (REAL INSTITUTIONAL REVENUE STREAMS)
   const incomeBySourceData = useMemo(() => {
     const sourceTotals: Record<string, number> = {};
-    let total = 0;
-
-    // Fees
-    const feeAmt = (studentReceipts || []).filter((r) => matchesBranch(r.branchId) && matchesFinancialYear(r))
-      .reduce((sum, r) => sum + (Number(r.amount) || 0), 0) +
-      (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Receipt' || e.type === 'Receipt') && (((e.particulars || (e as any).narration || '').toLowerCase().includes('fee')) || (e.accountHead || '').toLowerCase().includes('fee')))
-      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    if (feeAmt > 0) {
-      sourceTotals['Student Fees'] = feeAmt;
-      total += feeAmt;
-    }
-
-    // Donations
-    const donAmt = (donations || []).filter((d) => matchesBranch(d.branchId) && matchesFinancialYear(d))
-      .reduce((sum, d) => sum + (Number(d.amount) || 0), 0) +
-      (dayBook || []).filter((e) => matchesBranch(e.branchId) && matchesFinancialYear(e) && (e.voucherType === 'Receipt' || e.type === 'Receipt') && (((e.particulars || (e as any).narration || '').toLowerCase().includes('donation')) || ((e.particulars || (e as any).narration || '').toLowerCase().includes('golak'))))
-      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    if (donAmt > 0) {
-      sourceTotals['Donations & Golak'] = donAmt;
-      total += donAmt;
-    }
-
-    // Grants / Other Receipts
-    const otherAmt = (dayBook || []).filter((e) => {
-      if (!matchesBranch(e.branchId) || !matchesFinancialYear(e)) return false;
-      if (e.voucherType !== 'Receipt' && e.type !== 'Receipt') return false;
-      const narr = (e.particulars || (e as any).narration || '').toLowerCase();
-      const head = (e.accountHead || '').toLowerCase();
-      return !narr.includes('fee') && !head.includes('fee') && !narr.includes('donation') && !narr.includes('golak');
-    }).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    if (otherAmt > 0) {
-      sourceTotals['Grants & Other Receipts'] = otherAmt;
-      total += otherAmt;
-    }
+    reportableTransactions.filter(tx => tx.type === 'income').forEach(tx => {
+      const particulars = `${tx.category} ${tx.particulars}`.toLowerCase();
+      const source = /fee|tuition|admission/.test(particulars)
+        ? 'Student Fees'
+        : /donation|golak/.test(particulars)
+          ? 'Donations & Golak'
+          : 'Grants & Other Receipts';
+      sourceTotals[source] = (sourceTotals[source] || 0) + tx.amount;
+    });
+    const total = Object.values(sourceTotals).reduce((sum, amount) => sum + amount, 0);
 
     if (total === 0) return [];
 
@@ -524,7 +394,7 @@ export function AccountManagementDashboard({
         percent: Math.round((value / total) * 100),
         color: palette[idx % palette.length],
       }));
-  }, [studentReceipts, donations, dayBook, selectedBranchId, selectedFinancialYear]);
+  }, [reportableTransactions]);
 
   // 5. BUDGET VS ACTUAL (REAL INSTITUTIONAL BUDGETS)
   const budgetVsActualData = useMemo(() => {

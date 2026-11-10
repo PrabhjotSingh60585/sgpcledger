@@ -276,8 +276,8 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
                     </h1>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> Print Preview</Button>
-                    <Button variant="outline" className="rounded-xl font-bold h-10 border-green-200 text-green-600 shadow-sm" onClick={handleExportExcel}><FileSpreadsheet className="mr-2 h-4 w-4" /> Excel</Button>
+
+
                     <Button className="rounded-xl font-black h-10 shadow-lg bg-primary text-white" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
                 </div>
             </div>

@@ -82,10 +82,24 @@ export function GmailConnectionCentre() {
       const headers = await getAuthHeaders();
       const res = await fetch(`/api/gmail/oauth/url?branchId=${encodeURIComponent(branchId)}&purpose=${selectedPurpose}`, { headers });
       const data = await res.json();
-      if (data.success && data.url && data.isConfigured !== false) {
+      if (data.success && data.url && data.isConfigured === true) {
         window.location.href = data.url;
+      } else if (data.success && data.isConfigured === false) {
+        toast({
+          variant: 'destructive',
+          title: 'Gmail OAuth not configured',
+          description: data.error || 'Configure GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_TOKEN_ENCRYPTION_KEY and GMAIL_OAUTH_STATE_SECRET in Vercel.',
+        });
       } else {
-        toast({ variant: 'destructive', title: 'Gmail OAuth not configured', description: data.error || 'Configure GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_TOKEN_ENCRYPTION_KEY and GMAIL_OAUTH_STATE_SECRET in Vercel.' });
+        const serverMessage = String(data.error || 'Unable to start Google OAuth.');
+        const isQuotaError = /resource_exhausted|quota exceeded|too many requests/i.test(serverMessage);
+        toast({
+          variant: 'destructive',
+          title: isQuotaError ? 'Firebase quota temporarily exhausted' : 'Gmail connection unavailable',
+          description: isQuotaError
+            ? 'Firebase rejected the authorization check because a project quota is exhausted. Review Firebase/Google Cloud quota and billing, then retry after capacity is available.'
+            : serverMessage,
+        });
       }
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Gmail connection unavailable', description: err.message || 'Unable to start Google OAuth.' });

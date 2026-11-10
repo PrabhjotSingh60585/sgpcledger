@@ -102,9 +102,7 @@ function AdvanceSummaryContent() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Budget & Grant Summary</h1>
                 <div className="flex items-center gap-3">
-                    <Button variant="outline" onClick={() => window.print()} disabled={budgetSummaries.length === 0} className="border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm font-bold">
-                        <Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Report
-                    </Button>
+
                     <Button onClick={handleDownload} disabled={budgetSummaries.length === 0}>
                         <Download className="mr-2 h-4 w-4" /> Download PDF (Legal)
                     </Button>
