@@ -4,10 +4,20 @@ import { getAdminDb, initFirebaseAdmin } from '@/lib/firebase-admin';
 import { getValidAccessToken } from './gmail-oauth-service';
 import { hashTransactionKey } from './gmail-crypto';
 import { sanitizeEmailText, normalizeDateToIso } from './bank-email-parser-service';
+import { getEnvValue } from '@/lib/runtime-credentials';
 
 export type DakDirection = 'INWARD' | 'OUTWARD';
 const ALLOWED_MIME = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+
+function getStorageBucketName(admin?: { app: { options: { storageBucket?: string } } } | null): string {
+  return String(
+    admin?.app.options.storageBucket ||
+    getEnvValue('FIREBASE_STORAGE_BUCKET') ||
+    getEnvValue('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET') ||
+    '',
+  ).trim();
+}
 
 function classifyDak(text: string): { category: string; purpose: string; urgency: string } {
   const value = text.toLowerCase();
@@ -150,8 +160,8 @@ export async function syncGmailDak(params: {
   const query = [direction === 'INWARD' ? 'in:anywhere -in:sent' : 'in:sent', 'after:' + after, 'before:' + before, 'has:attachment', '(filename:pdf OR filename:jpg OR filename:jpeg OR filename:png)', senderFilter].filter(Boolean).join(' ');
   const list = await gmail.users.messages.list({ userId: 'me', q: query, maxResults: 100 });
   const messages = list.data.messages || [];
-  const bucketName = admin.app.options.storageBucket || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-  if (!bucketName) throw new Error('Firebase Storage bucket is not configured. Set NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET in Vercel.');
+  const bucketName = getStorageBucketName(admin);
+  if (!bucketName) throw new Error('Firebase Storage bucket is unavailable to this deployment. Set FIREBASE_STORAGE_BUCKET or NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET for the Production environment in Vercel, then redeploy.');
   const bucket = getStorage(admin.app).bucket(bucketName);
   const records: any[] = [];
   let duplicates = 0;
@@ -235,7 +245,7 @@ export async function listGmailDak(params: { branchId: string; direction?: DakDi
 
   const snapshot = await query.get();
   const admin = initFirebaseAdmin();
-  const bucketName = admin?.app.options.storageBucket || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || '';
+  const bucketName = getStorageBucketName(admin);
   const bucket = admin && bucketName ? getStorage(admin.app).bucket(bucketName) : null;
   const records = snapshot.docs.map((doc: any) => doc.data()).filter((record: any) => {
     if (params.direction && record.direction !== params.direction) return false;
@@ -278,7 +288,7 @@ export async function createDakAttachmentReadUrl(branchId: string, storagePath: 
   const snapshot = await db.collection('gmail_dak_documents').where('branchId', '==', branchId).get();
   const permitted = snapshot.docs.some(doc => (doc.data().attachments || []).some((attachment: any) => attachment.storagePath === storagePath));
   if (!permitted) throw new Error('Attachment not found or access denied.');
-  const bucketName = admin.app.options.storageBucket || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+  const bucketName = getStorageBucketName(admin);
   if (!bucketName) throw new Error('Firebase Storage bucket is not configured.');
   const [url] = await getStorage(admin.app).bucket(bucketName).file(storagePath).getSignedUrl({ action: 'read', expires: Date.now() + 7 * 24 * 60 * 60 * 1000 });
   return url;

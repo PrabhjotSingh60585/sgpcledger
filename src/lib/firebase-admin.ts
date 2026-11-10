@@ -69,11 +69,17 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
           privateKey,
         }),
         projectId,
+        storageBucket:
+          getEnvValue('FIREBASE_STORAGE_BUCKET') ||
+          getEnvValue('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'),
       });
     } else {
       // Fallback to application default credentials (ADC) or environment-managed credential
       app = initializeApp({
         projectId,
+        storageBucket:
+          getEnvValue('FIREBASE_STORAGE_BUCKET') ||
+          getEnvValue('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'),
       });
     }
 
