@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateAuthUrl } from '@/lib/gmail/gmail-oauth-service';
 import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -25,7 +28,7 @@ export async function GET(request: NextRequest) {
       requestOrigin: runtimeOrigin,
     });
 
-    return NextResponse.json({ success: true, url: result.url, isConfigured: result.isConfigured });
+    return NextResponse.json({ success: true, url: result.url, isConfigured: result.isConfigured, error: result.error });
   } catch (err: any) {
     console.error('[API /api/gmail/oauth/url] Error:', err);
     const message = String(err?.message || 'Failed to generate OAuth URL.');

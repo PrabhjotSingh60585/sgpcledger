@@ -51,19 +51,18 @@ export function ensureDefaultInstitutionalAccount(): GmailConnectionRecord | nul
  * Returns OAuth2 configuration from runtime credentials.
  */
 export function getOAuthConfig(customAppUrl?: string) {
+  const clean = (value: string | undefined) => String(value || '').trim();
   const clientId =
-    getEnvValue('GMAIL_CLIENT_ID') ||
-    getEnvValue('GOOGLE_CLIENT_ID') ||
-    process.env.GMAIL_CLIENT_ID ||
-    process.env.GOOGLE_CLIENT_ID ||
-    '';
+    clean(getEnvValue('GMAIL_CLIENT_ID')) ||
+    clean(getEnvValue('GOOGLE_CLIENT_ID')) ||
+    clean(process.env.GMAIL_CLIENT_ID) ||
+    clean(process.env.GOOGLE_CLIENT_ID);
 
   const clientSecret =
-    getEnvValue('GMAIL_CLIENT_SECRET') ||
-    getEnvValue('GOOGLE_CLIENT_SECRET') ||
-    process.env.GMAIL_CLIENT_SECRET ||
-    process.env.GOOGLE_CLIENT_SECRET ||
-    '';
+    clean(getEnvValue('GMAIL_CLIENT_SECRET')) ||
+    clean(getEnvValue('GOOGLE_CLIENT_SECRET')) ||
+    clean(process.env.GMAIL_CLIENT_SECRET) ||
+    clean(process.env.GOOGLE_CLIENT_SECRET);
 
   const appUrl =
     customAppUrl ||
@@ -104,7 +103,7 @@ export function generateAuthUrl(params: {
   userId: string;
   userName?: string;
   requestOrigin?: string;
-}): { url: string; state: string; isConfigured: boolean } {
+}): { url: string; state: string; isConfigured: boolean; error?: string } {
   const config = getOAuthConfig(params.requestOrigin);
 
   // Determine minimal scopes for the specified purpose
@@ -128,18 +127,25 @@ export function generateAuthUrl(params: {
     timestamp: Date.now(),
   };
 
-  const stateSecret = getEnvValue('GMAIL_OAUTH_STATE_SECRET') || getEnvValue('NEXTAUTH_SECRET') || process.env.GMAIL_OAUTH_STATE_SECRET || process.env.NEXTAUTH_SECRET || '';
-  const tokenEncryptionKey = getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') || process.env.GMAIL_TOKEN_ENCRYPTION_KEY || '';
+  const stateSecret = String(getEnvValue('GMAIL_OAUTH_STATE_SECRET') || getEnvValue('NEXTAUTH_SECRET') || process.env.GMAIL_OAUTH_STATE_SECRET || process.env.NEXTAUTH_SECRET || '').trim();
+  const tokenEncryptionKey = String(getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') || process.env.GMAIL_TOKEN_ENCRYPTION_KEY || '').trim();
   const statePayloadEncoded = Buffer.from(JSON.stringify(statePayload)).toString('base64url');
   const stateSignature = stateSecret.length >= 32 ? createHmac('sha256', stateSecret).update(statePayloadEncoded).digest('base64url') : '';
   const state = stateSignature ? statePayloadEncoded + '.' + stateSignature : '';
 
   if (!config.isConfigured || !stateSignature || tokenEncryptionKey.length < 32) {
+    const missing = [
+      ...(!config.clientId ? ['GMAIL_CLIENT_ID (or GOOGLE_CLIENT_ID)'] : []),
+      ...(!config.clientSecret ? ['GMAIL_CLIENT_SECRET (or GOOGLE_CLIENT_SECRET)'] : []),
+      ...(stateSecret.length < 32 ? ['GMAIL_OAUTH_STATE_SECRET (or NEXTAUTH_SECRET, at least 32 characters)'] : []),
+      ...(tokenEncryptionKey.length < 32 ? ['GMAIL_TOKEN_ENCRYPTION_KEY (at least 32 characters)'] : []),
+    ];
     // Return informative configuration state if credentials not set yet
     return {
       url: `/dashboard/communication?tab=gmail_settings&error=missing_credentials`,
       state,
       isConfigured: false,
+      error: `The running deployment cannot read: ${missing.join(', ')}. Add them to the Vercel project and redeploy the production deployment.`,
     };
   }
 

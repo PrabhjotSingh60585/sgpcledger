@@ -38,7 +38,10 @@ import {
   Sparkles,
   Layers,
   Landmark,
-  FileCheck2
+  FileCheck2,
+  LockKeyhole,
+  UnlockKeyhole,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
@@ -136,6 +139,24 @@ export default function DayBookPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [registerTab, setRegisterTab] = useState<'ALL' | 'CASH' | 'BANK'>('ALL');
+  const lockKey = `sgpc_daybook_locked_${currentBranchId || currentUserProfile?.branchId || 'central'}_${selectedDate}`;
+  const [isDayLocked, setIsDayLocked] = useState(false);
+  useEffect(() => { setIsDayLocked(localStorage.getItem(lockKey) === '1'); }, [lockKey]);
+  const toggleDayLock = () => {
+    const next = !isDayLocked;
+    if (next) localStorage.setItem(lockKey, '1'); else localStorage.removeItem(lockKey);
+    setIsDayLocked(next);
+    toast({ title: next ? 'Day book locked' : 'Day book unlocked', description: `${selectedDate} is ${next ? 'protected from new local entries' : 'open for editing'}.` });
+  };
+  const deleteDisplayedEntries = () => {
+    if (isDayLocked) return;
+    const deletable = dateEntries.filter(entry => !String(entry.id || '').startsWith('accounting-journal:'));
+    if (!deletable.length) return;
+    if (!window.confirm(`Delete ${deletable.length} local voucher(s) from the displayed date range? Server-posted journals are retained.`)) return;
+    const deletedIds = new Set(deletable.map(entry => entry.id));
+    handleSaveEntries(localEntries.filter(entry => !deletedIds.has(entry.id)));
+    toast({ title: 'Displayed vouchers deleted', description: `${deletable.length} local voucher(s) removed.` });
+  };
 
   // Dialog States
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -644,6 +665,10 @@ export default function DayBookPage() {
   // Add Voucher Submit
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isDayLocked) {
+      toast({ variant: 'destructive', title: 'Day book is locked', description: 'Unlock this date before posting a voucher.' });
+      return;
+    }
     const amt = parseFloat(formData.amount);
     const debitAccount = accounts.find(account => account.name === formData.debitAccount);
     const creditAccount = accounts.find(account => account.name === formData.creditAccount);
@@ -877,6 +902,13 @@ export default function DayBookPage() {
 
         {/* TOP ACTION BUTTONS */}
         <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" size="sm" onClick={toggleDayLock} className="h-10 px-3 rounded-xl font-bold text-xs gap-1.5">
+            {isDayLocked ? <UnlockKeyhole className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}
+            {isDayLocked ? `Unlock ${selectedDate}` : `Lock ${selectedDate}`}
+          </Button>
+          <Button variant="outline" size="sm" onClick={deleteDisplayedEntries} disabled={isDayLocked || !dateEntries.some(entry => !String(entry.id || '').startsWith('accounting-journal:'))} className="h-10 px-3 rounded-xl font-bold text-xs gap-1.5 text-destructive border-destructive/30">
+            <Trash2 className="h-4 w-4" /> Delete displayed local entries
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -909,7 +941,7 @@ export default function DayBookPage() {
 
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
-              <Button className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
+              <Button disabled={isDayLocked} className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
                 <Plus className="h-4 w-4" />
                 <span>Post Voucher</span>
               </Button>
