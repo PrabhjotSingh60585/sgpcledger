@@ -145,7 +145,7 @@ export function AddStudentDialog({
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
 } = {}) {
-  const { addStudent, classFees, transportRoutes, currentUserProfile } = useData();
+  const { addStudent, classFees, transportRoutes, currentUserProfile, currentBranchId } = useData();
   const db = useFirestore();
   const { toast } = useToast();
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -270,9 +270,14 @@ export function AddStudentDialog({
     try {
       const selectedR = transportRoutes?.find(r => r.id === data.transportRoute || r.routeName === data.transportRoute);
       const isEnrolled = data.transportRoute !== 'None' && Boolean(data.transportRoute);
-      const studentAccessCode = generateStudentAccessCode(currentUserProfile?.branchCode || currentUserProfile?.branchId, data.admissionNo);
+      const branchId = String(currentBranchId || currentUserProfile?.branchId || '').trim();
+      if (!branchId || branchId.toLowerCase() === 'all') {
+        throw new Error('Select a specific branch in the branch scope before finalizing this admission.');
+      }
+      const studentAccessCode = generateStudentAccessCode(currentUserProfile?.branchCode || branchId, data.admissionNo);
       await addStudent({
         ...data,
+        branchId,
         studentAccessCode,
         photoUrl: photoPreview || null,
         status: 'Active',

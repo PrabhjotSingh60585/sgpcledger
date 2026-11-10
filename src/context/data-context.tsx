@@ -3029,7 +3029,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await batch.commit();
     }
   }, [db]);
-  const addStudent = React.useCallback(async (s: any) => { if (db && branchRootId) { const id = uuidv4(); const studentAccessCode = s.studentAccessCode || generateStudentAccessCode(branchRootId, s.admissionNo); await setDoc(doc(db, 'students', id), { ...sanitizeUpdate(s), id, branchId: branchRootId, studentAccessCode }); } }, [db, branchRootId, sanitizeUpdate]);
+  const addStudent = React.useCallback(async (s: any) => {
+    if (!db) throw new Error('Student registry is unavailable. Check the database connection and try again.');
+    const targetBranchId = String(s?.branchId || branchRootId || '').trim();
+    if (!targetBranchId || targetBranchId.toLowerCase() === 'all') {
+      throw new Error('Select a specific branch before finalizing this admission.');
+    }
+    const id = uuidv4();
+    const studentAccessCode = s.studentAccessCode || generateStudentAccessCode(targetBranchId, s.admissionNo);
+    await setDoc(doc(db, 'students', id), { ...sanitizeUpdate(s), id, branchId: targetBranchId, studentAccessCode });
+    return id;
+  }, [db, branchRootId, sanitizeUpdate]);
   const updateStudent = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'students', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
 
   const addFeeStructure = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_structures', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
