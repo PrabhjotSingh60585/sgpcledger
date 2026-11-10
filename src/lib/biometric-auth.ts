@@ -175,17 +175,18 @@ export async function authenticateBiometricRequest(req: Request): Promise<Biomet
     try {
       const db = getAdminDb();
       if (db) {
-        const apiKeysSnapshot = await db
-          .collection('api_keys')
+        // Keep this to a single-field lookup so newly provisioned projects do
+        // not need a composite Firestore index just to authenticate a device.
+        const apiKeysSnapshot = await db.collection('api_keys')
           .where('key', '==', providedKey)
-          .where('status', '==', 'active')
-          .limit(1)
+          .limit(5)
           .get();
+        const activeApiKey = apiKeysSnapshot.docs.find((doc: any) => doc.data()?.status === 'active');
 
-        if (!apiKeysSnapshot.empty) {
+        if (activeApiKey) {
           authenticated = true;
           via = 'firestore_api_key';
-          const apiKeyDoc = apiKeysSnapshot.docs[0];
+          const apiKeyDoc = activeApiKey;
           branchId = apiKeyDoc.data().branchId || branchId;
           apiKeyDoc.ref.update({ lastUsedAt: new Date().toISOString() }).catch(() => {});
         } else {

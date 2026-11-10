@@ -27,18 +27,18 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   // 3. Fetch Attendance Logs for the month
   const monthStr = month.toString().padStart(2, '0');
   const startDate = `${year}-${monthStr}-01`;
-  const endDate = `${year}-${monthStr}-32`; // safe upper bound for string comparison
+  const nextMonth = new Date(Date.UTC(year, month, 1));
+  const endDate = nextMonth.toISOString().slice(0, 10);
   
   const logsSnapshot = await db.collection('attendance_logs')
     .where('branchId', '==', branchId)
-    .where('punchTime', '>=', startDate)
-    .where('punchTime', '<', endDate)
     .get();
     
   const punches: { employeeId: string; date: string; time: string }[] = [];
   
   logsSnapshot.forEach(doc => {
     const log = doc.data() as AttendanceLog;
+    if (!log.punchTime || log.punchTime < startDate || log.punchTime >= endDate) return;
     // Normalized time to handle 'T' or space
     const normalizedTime = log.punchTime.replace('T', ' ');
     const logDate = normalizedTime.substring(0, 10);

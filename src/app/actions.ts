@@ -4991,10 +4991,10 @@ export async function generateBiometricApiKeyAction(branchId: string, createdBy:
     const db = getSafeBiometricAdminDb();
     if (!db) throw new Error('Biometric key storage is unavailable.');
     const now = new Date().toISOString();
-    const activeKeys = await db.collection('api_keys')
+    const branchKeys = await db.collection('api_keys')
       .where('branchId', '==', authorizedBranchId)
-      .where('status', '==', 'active')
       .get();
+    const activeKeys = { docs: branchKeys.docs.filter((doc: any) => doc.data()?.status === 'active') };
     const batch = db.batch();
     activeKeys.docs.forEach((doc: any) => batch.update(doc.ref, { status: 'revoked', revokedAt: now }));
     const docRef = db.collection('api_keys').doc();
