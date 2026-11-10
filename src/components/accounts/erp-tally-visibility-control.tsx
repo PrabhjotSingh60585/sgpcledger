@@ -72,21 +72,35 @@ export function ErpTallyVisibilityControl({ branchId, erpJournals, tallyEntries,
     (!branchId || entry.branchId === branchId) && Boolean(entry.sourceId) && String(entry.sourceId).startsWith('TBATCH-')
   ), [tallyEntries, branchId]);
 
-  const suggestions = useMemo(() => branchErp.map(journal => {
-    const candidates = branchTally.map(entry => {
+  const suggestions = useMemo(() => {
+    const pairs = branchErp.flatMap(journal => branchTally.map(entry => {
       const amountMatch = Math.abs(amountOf(entry) - Number(journal.totalDebit || 0)) < 0.01 &&
         Math.abs(Number(journal.totalDebit || 0) - Number(journal.totalCredit || 0)) < 0.01;
       const dateMatch = dateOf(entry) === dateOf(journal);
       const voucherMatch = normalize(voucherOf(entry)) !== '' &&
         normalize(voucherOf(entry)) === normalize((journal as any).voucherNumber || journal.sourceRecordId);
-      const narrationMatch = normalize(narrationOf(entry)) !== '' &&
-        (normalize(narrationOf(entry)).includes(normalize(journal.narration)) ||
-          normalize(journal.narration).includes(normalize(narrationOf(entry))));
+      const erpNarration = normalize(journal.narration);
+      const tallyNarration = normalize(narrationOf(entry));
+      const narrationMatch = Boolean(erpNarration && tallyNarration &&
+        (tallyNarration.includes(erpNarration) || erpNarration.includes(tallyNarration)));
       const score = (voucherMatch ? 60 : 0) + (amountMatch ? 25 : 0) + (dateMatch ? 10 : 0) + (narrationMatch ? 5 : 0);
-      return { entry, score, amountMatch, dateMatch, voucherMatch, narrationMatch };
-    }).sort((a, b) => b.score - a.score);
-    return { journal, best: candidates[0], alternatives: candidates.slice(1, 4) };
-  }), [branchErp, branchTally]);
+      return { journal, entry, score, amountMatch, dateMatch, voucherMatch, narrationMatch };
+    })).sort((a, b) => b.score - a.score);
+    const assignedErp = new Set<string>();
+    const assignedTally = new Set<string>();
+    const bestByErp = new Map<string, typeof pairs[number]>();
+    for (const pair of pairs) {
+      if (pair.score < 35 || assignedErp.has(pair.journal.id) || assignedTally.has(pair.entry.id)) continue;
+      assignedErp.add(pair.journal.id);
+      assignedTally.add(pair.entry.id);
+      bestByErp.set(pair.journal.id, pair);
+    }
+    return branchErp.map(journal => ({
+      journal,
+      best: bestByErp.get(journal.id),
+      alternatives: pairs.filter(pair => pair.journal.id === journal.id && !assignedTally.has(pair.entry.id)).slice(0, 3),
+    }));
+  }, [branchErp, branchTally]);
 
   const unresolved = suggestions.filter(item => !decisions[item.journal.id]);
   const approvedCount = suggestions.filter(item => decisions[item.journal.id] === 'approved').length;
