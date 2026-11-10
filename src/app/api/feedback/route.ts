@@ -8,14 +8,37 @@ export async function GET(req: Request) {
     const adminAuth = getAdminAuth();
     const db = getAdminDb();
     if (!adminAuth || !db) return NextResponse.json({ success: false, error: 'Feedback service unavailable.' }, { status: 503 });
-    const decoded = await adminAuth.verifyIdToken(token);
+    let decoded;
+    try {
+      decoded = await adminAuth.verifyIdToken(token);
+    } catch (error: any) {
+      const code = String(error?.code || '');
+      if (code.startsWith('auth/')) {
+        return NextResponse.json({ success: false, error: 'Your session has expired. Please sign in again.' }, { status: 401 });
+      }
+      throw error;
+    }
     const profileDoc = await db.collection('users').doc(decoded.uid).get();
     const profile = profileDoc.exists ? profileDoc.data() || {} : {};
     const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\s-]+/g, '_');
     const portalByRole: Record<string, string> = { branch: 'institution', branch_manager: 'institution', branch_admin: 'institution', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer', superadmin: 'developer', admin: 'head_office', executive: 'secretary_education' };
     const isPrivilegedReviewer = ['developer', 'superadmin', 'admin'].includes(role);
-    const snapshot = await db.collection('staff_grievances').orderBy('createdAt', 'desc').limit(500).get();
-    const tickets = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const grievances = db.collection('staff_grievances');
+    let snapshot;
+    try {
+      snapshot = await grievances.orderBy('createdAt', 'desc').limit(500).get();
+    } catch (queryError) {
+      // The inbox should remain available if its optional sort index is missing or
+      // temporarily unavailable. Sort the bounded fallback result in memory below.
+      console.warn('[Feedback GET] Ordered ticket query failed; using fallback:', queryError);
+      snapshot = await grievances.limit(500).get();
+    }
+    const tickets = snapshot.docs
+      .map((doc) => ({ id: doc.id, ...doc.data() }))
+      .sort((a: any, b: any) => {
+        const dateValue = (value: any) => value?.toDate?.()?.getTime?.() ?? new Date(value || 0).getTime();
+        return dateValue(b.createdAt) - dateValue(a.createdAt);
+      });
     const branchId = String(profile.branchId || profile.branchCode || '').trim();
     const visible = ['branch', 'branch_manager', 'branch_admin'].includes(role)
       ? tickets.filter((ticket: any) => Boolean(branchId) && String(ticket.branchId || '').toLowerCase() === branchId.toLowerCase())
