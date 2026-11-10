@@ -866,8 +866,6 @@ export function AppSidebar() {
             { href: '/dashboard/communication?tab=surveys', label: isPunjabi ? 'ਸਰਵੇਖਣ ਤੇ ਫਾਰਮ' : 'Surveys & Forms' },
             { href: '/dashboard/communication?tab=permissions_duties', label: isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders' },
             { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
-            { href: '/dashboard/communication?tab=gmail_inbox', label: isPunjabi ? 'ਜੀਮੇਲ ਇੰਸਟੀਚਿਊਸ਼ਨਲ ਡਾਕ' : 'Gmail Institutional Mail' },
-            { href: '/dashboard/communication?tab=gmail_settings', label: isPunjabi ? 'ਜੀਮੇਲ ਕਨੈਕਸ਼ਨ ਸੈਟਿੰਗਜ਼' : 'Gmail Connection Centre' },
             { href: '/dashboard/communication?tab=email_integration', label: isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Gmail Integration' },
           ]
         },

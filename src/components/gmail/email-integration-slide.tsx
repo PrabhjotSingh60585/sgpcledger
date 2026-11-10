@@ -10,8 +10,11 @@ import { GmailCommunicationHub } from './gmail-communication-hub';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
 import { GmailDakIntelligenceDesk } from '@/components/communication/gmail-dak-intelligence-desk';
 
-export function EmailIntegrationSlide() {
-  const [activeSection, setActiveSection] = React.useState('connections');
+type IntegrationSection = 'connections' | 'inbox' | 'banking' | 'dak';
+
+export function EmailIntegrationSlide({ initialSection = 'connections' }: { initialSection?: IntegrationSection }) {
+  const [activeSection, setActiveSection] = React.useState<IntegrationSection>(initialSection);
+  React.useEffect(() => setActiveSection(initialSection), [initialSection]);
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-5 text-white shadow-sm sm:p-7">
