@@ -5,7 +5,6 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import React, { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useUser } from '@/firebase';
 import { Logo } from '@/components/icons/logo';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
@@ -1634,14 +1633,8 @@ export default function HomePage() {
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 hover:border-teal-400 transition-all flex flex-col justify-between shadow-xl hover:shadow-2xl text-slate-950 dark:text-white">
             <div className="space-y-4">
               <div className="flex items-center gap-4">
-                <div className="relative w-16 h-16 rounded-2xl overflow-hidden border-2 border-teal-400/50 shadow-lg bg-teal-950/60 shrink-0">
-                  <Image
-                    src="/secretary-education.jpg"
-                    alt="Secretary Education, SGPC"
-                    width={64}
-                    height={64}
-                    className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300"
-                  />
+                <div className="p-3 bg-teal-500/10 rounded-2xl border border-teal-500/20 text-teal-600 dark:text-teal-400">
+                  <ShieldCheck className="w-8 h-8" />
                 </div>
                 <div>
                   <Badge className="bg-teal-500/20 text-teal-300 border-teal-500/40 text-[10px]">
