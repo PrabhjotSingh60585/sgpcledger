@@ -68,6 +68,7 @@ import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
 import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
 import { AccountManagementDashboard } from '@/components/accounts/account-management-dashboard';
+import { ErpTallyVisibilityControl } from '@/components/accounts/erp-tally-visibility-control';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
@@ -141,6 +142,7 @@ export default function AccountsHubPage() {
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
   const [tallyImportsEnabled, setTallyImportsEnabled] = useState(true);
+  const [erpDataVisible, setErpDataVisible] = useState(true);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const { toast } = useToast();
@@ -812,6 +814,7 @@ export default function AccountsHubPage() {
 
       {/* TAB 1: EXECUTIVE FINANCIAL COMMAND CENTRE */}
       {(activeTab === 'dashboard' || activeTab === 'overview') && (
+        erpDataVisible ? (
         <AccountManagementDashboard
           accounts={accounts}
           dayBook={dayBook}
@@ -843,6 +846,42 @@ export default function AccountsHubPage() {
           }}
           onRefreshData={loadLocalData}
         />
+        ) : (
+          <Card className="border-orange-200 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-orange-600" /> Tally-Imported Accounting View</CardTitle>
+              <CardDescription>ERP-generated dashboard data is hidden. This view contains only locally tracked Tally-imported accounting entries.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {(() => {
+                const activeBatchIds = new Set(tallyBatches.filter(batch => batch.status !== 'Rolled Back').map(batch => batch.id));
+                const tallyRows = dayBook.filter(entry => activeBatchIds.has(entry.sourceId || ''));
+                const tallyJournals = vouchers.filter(voucher => [...activeBatchIds].some(id => voucher.id.includes(id)));
+                const total = tallyRows.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+                return (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="rounded-xl border bg-slate-50 p-4"><p className="text-xs text-muted-foreground">Active Tally batches</p><p className="text-2xl font-black">{activeBatchIds.size}</p></div>
+                      <div className="rounded-xl border bg-slate-50 p-4"><p className="text-xs text-muted-foreground">Imported Day Book rows</p><p className="text-2xl font-black">{tallyRows.length}</p></div>
+                      <div className="rounded-xl border bg-slate-50 p-4"><p className="text-xs text-muted-foreground">Imported Journal Vouchers</p><p className="text-2xl font-black">{tallyJournals.length}</p></div>
+                    </div>
+                    <p className="text-sm font-bold">Tally Day Book total: {inr(total)}</p>
+                    <div className="max-h-[420px] overflow-auto rounded-xl border">
+                      <table className="w-full text-xs">
+                        <thead className="sticky top-0 bg-slate-100"><tr><th className="p-3 text-left">Date</th><th className="p-3 text-left">Voucher</th><th className="p-3 text-left">Particulars</th><th className="p-3 text-right">Amount</th><th className="p-3 text-left">Batch</th></tr></thead>
+                        <tbody className="divide-y">
+                          {tallyRows.map(entry => <tr key={entry.id}><td className="p-3">{entry.date}</td><td className="p-3 font-mono">{entry.voucherNumber}</td><td className="p-3">{entry.particulars}</td><td className="p-3 text-right">{inr(Number(entry.amount) || 0)}</td><td className="p-3">{entry.sourceId}</td></tr>)}
+                          {!tallyRows.length && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">No active Tally-imported rows are available in this browser's local accounting store.</td></tr>}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Tally-only view is based on active import batch identifiers. It does not delete ERP records or alter source transactions.</p>
+                  </>
+                );
+              })()}
+            </CardContent>
+          </Card>
+        )
       )}
 
       {/* LEGACY DASHBOARD PANELS (INTERNAL BACKUP) */}
@@ -1561,6 +1600,12 @@ export default function AccountsHubPage() {
       {/* TAB 6: TALLY SYNC & BANK RECONCILIATION */}
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          <ErpTallyVisibilityControl
+            branchId={effectiveActiveBranchId}
+            erpJournals={serverJournals}
+            tallyEntries={dayBook}
+            onModeChange={setErpDataVisible}
+          />
           <Card className="border-slate-200 shadow-sm">
             <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
