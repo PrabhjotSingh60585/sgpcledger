@@ -11,6 +11,7 @@ import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-rec
 import { GmailDakIntelligenceDesk } from '@/components/communication/gmail-dak-intelligence-desk';
 
 type IntegrationSection = 'connections' | 'inbox' | 'banking' | 'dak';
+const integrationSections: IntegrationSection[] = ['connections', 'inbox', 'banking', 'dak'];
 
 export function EmailIntegrationSlide({ initialSection = 'connections' }: { initialSection?: IntegrationSection }) {
   const [activeSection, setActiveSection] = React.useState<IntegrationSection>(initialSection);
@@ -42,7 +43,15 @@ export function EmailIntegrationSlide({ initialSection = 'connections' }: { init
         </div>
       </div>
 
-      <Tabs value={activeSection} onValueChange={setActiveSection} className="space-y-4">
+      <Tabs
+        value={activeSection}
+        onValueChange={(value) => {
+          if (integrationSections.includes(value as IntegrationSection)) {
+            setActiveSection(value as IntegrationSection);
+          }
+        }}
+        className="space-y-4"
+      >
         <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl p-1 sm:grid-cols-4">
           <TabsTrigger value="connections" className="gap-2 py-2.5"><Settings2 className="h-4 w-4"/> Connections & Settings</TabsTrigger>
           <TabsTrigger value="inbox" className="gap-2 py-2.5"><Inbox className="h-4 w-4"/> Email & Communication</TabsTrigger>
