@@ -529,10 +529,9 @@ export function getStoredJournalVouchers(): JournalVoucher[] {
   if (typeof window === 'undefined') return DEFAULT_JOURNAL_VOUCHERS;
   try {
     const data = localStorage.getItem(JV_STORAGE_KEY);
-    if (data) {
+    if (data !== null) {
       const parsed = JSON.parse(data);
-      const cleaned = withoutLegacyDemoRecords<JournalVoucher>(parsed);
-      if (cleaned.length > 0) return cleaned;
+      return Array.isArray(parsed) ? withoutLegacyDemoRecords<JournalVoucher>(parsed) : [];
     }
   } catch (err) {
     console.error('Error reading stored JVs', err);
@@ -553,10 +552,9 @@ export function getStoredDayBook(): DayBookEntry[] {
   if (typeof window === 'undefined') return DEFAULT_DAY_BOOK_ENTRIES;
   try {
     const data = localStorage.getItem(DAY_BOOK_STORAGE_KEY);
-    if (data) {
+    if (data !== null) {
       const parsed = JSON.parse(data);
-      const cleaned = withoutLegacyDemoRecords<DayBookEntry>(parsed);
-      if (cleaned.length > 0) return cleaned;
+      return Array.isArray(parsed) ? withoutLegacyDemoRecords<DayBookEntry>(parsed) : [];
     }
   } catch (err) {
     console.error('Error reading stored day book', err);
@@ -579,10 +577,9 @@ export function getStoredArchivedDayBook(): ArchivedDayBookEntry[] {
   if (typeof window === 'undefined') return DEFAULT_ARCHIVED_DAY_BOOK;
   try {
     const data = localStorage.getItem(ARCHIVED_DAY_BOOK_STORAGE_KEY);
-    if (data) {
+    if (data !== null) {
       const parsed = JSON.parse(data);
-      const cleaned = withoutLegacyDemoRecords<ArchivedDayBookEntry>(parsed);
-      if (cleaned.length > 0) return cleaned;
+      return Array.isArray(parsed) ? withoutLegacyDemoRecords<ArchivedDayBookEntry>(parsed) : [];
     }
   } catch (err) {
     console.error('Error reading stored archived day book', err);

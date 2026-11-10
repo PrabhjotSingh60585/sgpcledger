@@ -50,9 +50,12 @@ import {
   Sparkles,
   Mail,
   Cpu,
+  Lock,
+  Unlock,
+  Trash2,
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
-import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch, getTallyAccountingImportEnabled, setTallyAccountingImportEnabled } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
@@ -1399,12 +1402,77 @@ export default function AccountsHubPage() {
                 </div>
               </div>
 
-              <Link href="/dashboard/accounts/journal-vouchers">
-                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center gap-1.5">
-                  <Plus className="h-4 w-4" />
-                  <span>Create Journal Voucher</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const mutableVouchers = vouchers.filter(v => !String(v.id).startsWith('server-jv:'));
+                    if (mutableVouchers.length === 0) {
+                      toast({ title: 'No Local Vouchers', description: 'No local journal vouchers to lock.' });
+                      return;
+                    }
+                    const updated = vouchers.map(v => String(v.id).startsWith('server-jv:') ? v : { ...v, isLocked: true, lockedAt: new Date().toISOString() });
+                    saveStoredJournalVouchers(updated);
+                    setVouchers(updated);
+                    toast({ title: 'All Vouchers Locked 🔒', description: `Locked ${mutableVouchers.length} local vouchers against modification.` });
+                  }}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 flex items-center gap-1.5"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Lock All</span>
                 </Button>
-              </Link>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const updated = vouchers.map(v => String(v.id).startsWith('server-jv:') ? v : { ...v, isLocked: false, lockedAt: undefined, lockedBy: undefined });
+                    saveStoredJournalVouchers(updated);
+                    setVouchers(updated);
+                    toast({ title: 'All Vouchers Unlocked 🔓', description: 'All editable journal vouchers have been unlocked.' });
+                  }}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-slate-300 text-slate-700 bg-white hover:bg-slate-100 flex items-center gap-1.5"
+                >
+                  <Unlock className="h-3.5 w-3.5" />
+                  <span>Unlock All</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const deletable = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && !v.isLocked);
+                    const lockedCount = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && v.isLocked).length;
+                    if (deletable.length === 0) {
+                      toast({
+                        variant: 'destructive',
+                        title: 'Cannot Delete',
+                        description: lockedCount > 0 ? `All ${lockedCount} vouchers are locked. Unlock them first.` : 'No editable journal vouchers to delete.',
+                      });
+                      return;
+                    }
+                    if (!confirm(`Delete ${deletable.length} unlocked journal vouchers? ${lockedCount > 0 ? `(${lockedCount} locked vouchers will remain safely preserved).` : ''}`)) {
+                      return;
+                    }
+                    const remaining = vouchers.filter(v => String(v.id).startsWith('server-jv:') || v.isLocked);
+                    saveStoredJournalVouchers(remaining);
+                    setVouchers(remaining);
+                    toast({ title: 'Vouchers Deleted', description: `Successfully deleted ${deletable.length} unlocked voucher(s).` });
+                  }}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 flex items-center gap-1.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete All (Unlocked)</span>
+                </Button>
+
+                <Link href="/dashboard/accounts/journal-vouchers">
+                  <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center gap-1.5">
+                    <Plus className="h-4 w-4" />
+                    <span>Create / Manage Vouchers</span>
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
 
             <CardContent className="p-4">
@@ -1418,6 +1486,7 @@ export default function AccountsHubPage() {
                       <th className="p-3 text-left">Status</th>
                       <th className="p-3 text-right">Debit (₹)</th>
                       <th className="p-3 text-right">Credit (₹)</th>
+                      <th className="p-3 text-center w-28">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -1434,27 +1503,88 @@ export default function AccountsHubPage() {
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(j.totalDebit)}</td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(j.totalCredit)}</td>
+                        <td className="p-3 text-center">
+                          <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-500 border-slate-200">
+                            Server Sync
+                          </Badge>
+                        </td>
                       </tr>
                     ))}
                     {/* Local vouchers */}
-                    {vouchers.slice(0, 10).map((v) => (
+                    {vouchers.map((v) => (
                       <tr key={v.id} className="hover:bg-slate-50">
                         <td className="p-3 font-mono text-slate-600">{v.date}</td>
-                        <td className="p-3 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
+                        <td className="p-3 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                          {v.voucherNumber}
+                          {v.isLocked && <Lock className="h-3 w-3 text-amber-600" title="Locked" />}
+                        </td>
                         <td className="p-3 font-medium text-slate-800 truncate max-w-sm">{v.narration}</td>
                         <td className="p-3">
-                          <Badge variant="outline" className="text-[10px]">
-                            {v.status || 'Posted'}
-                          </Badge>
+                          <div className="flex items-center gap-1">
+                            <Badge variant="outline" className="text-[10px]">
+                              {v.status || 'Posted'}
+                            </Badge>
+                            {v.isLocked && (
+                              <Badge className="bg-amber-100 text-amber-800 border-none text-[9px] font-bold">
+                                Locked 🔒
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(v.totalDebit)}</td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(v.totalCredit)}</td>
+                        <td className="p-3 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = vouchers.map(item => item.id === v.id ? { ...item, isLocked: !v.isLocked, lockedAt: !v.isLocked ? new Date().toISOString() : undefined } : item);
+                                saveStoredJournalVouchers(updated);
+                                setVouchers(updated);
+                                toast({
+                                  title: !v.isLocked ? 'Voucher Locked 🔒' : 'Voucher Unlocked 🔓',
+                                  description: `Voucher ${v.voucherNumber} has been ${!v.isLocked ? 'locked' : 'unlocked'}.`,
+                                });
+                              }}
+                              className={`p-1.5 rounded-lg transition-colors ${v.isLocked ? 'text-amber-700 hover:bg-amber-100' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
+                              title={v.isLocked ? 'Unlock voucher' : 'Lock voucher'}
+                            >
+                              {v.isLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (v.isLocked) {
+                                  toast({
+                                    variant: 'destructive',
+                                    title: 'Voucher Locked',
+                                    description: 'This voucher is locked. Unlock it before deleting.',
+                                  });
+                                  return;
+                                }
+                                if (!confirm(`Delete journal voucher ${v.voucherNumber}?`)) return;
+                                const updated = vouchers.filter(item => item.id !== v.id);
+                                saveStoredJournalVouchers(updated);
+                                setVouchers(updated);
+                                toast({
+                                  title: 'Voucher Deleted',
+                                  description: `Voucher ${v.voucherNumber} removed.`,
+                                });
+                              }}
+                              disabled={v.isLocked}
+                              className={`p-1.5 rounded-lg transition-colors ${v.isLocked ? 'text-slate-300 cursor-not-allowed' : 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'}`}
+                              title="Delete voucher"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                     {serverJournals.length === 0 && vouchers.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-muted-foreground font-bold">
-                          No journal vouchers recorded yet. Click &apos;Create Journal Voucher&apos; to begin.
+                        <td colSpan={7} className="p-8 text-center text-muted-foreground font-bold">
+                          No journal vouchers recorded yet. Click &apos;Create / Manage Vouchers&apos; to begin.
                         </td>
                       </tr>
                     )}
