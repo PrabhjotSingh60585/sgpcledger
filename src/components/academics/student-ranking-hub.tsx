@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '@/context/language-context';
 import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
 import {
   Card,
   CardContent,
@@ -58,7 +59,8 @@ const INITIAL_AWARDS: StudentOfTheMonthAward[] = [];
 
 export function StudentRankingHub() {
   const { isPunjabi } = useLanguage();
-  const { currentUserProfile, currentBranchId, students, classFees } = useData();
+  const { currentUser, currentUserProfile, currentBranchId, students, classFees } = useData();
+  const { toast } = useToast();
 
   const [evaluations, setEvaluations] = useState<StudentMonthlyEvaluation[]>(INITIAL_EVALUATIONS);
   const [awards, setAwards] = useState<StudentOfTheMonthAward[]>(INITIAL_AWARDS);
@@ -96,10 +98,12 @@ export function StudentRankingHub() {
     let isMounted = true;
     const fetchAcademicRecords = async () => {
       try {
+        if (!currentUser) return;
+        const headers = { Authorization: `Bearer ${await currentUser.getIdToken()}` };
         const branchParam = currentBranchId ? `&branchId=${currentBranchId}` : currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
         const [evalRes, awardRes] = await Promise.all([
-          fetch(`/api/academics/records?module=student_evaluations${branchParam}`),
-          fetch(`/api/academics/records?module=sotm_awards${branchParam}`)
+          fetch(`/api/academics/records?module=student_evaluations${branchParam}`, { headers }),
+          fetch(`/api/academics/records?module=sotm_awards${branchParam}`, { headers })
         ]);
         if (evalRes.ok) {
           const evalData = await evalRes.json();
@@ -119,11 +123,17 @@ export function StudentRankingHub() {
     };
     fetchAcademicRecords();
     return () => { isMounted = false; };
-  }, [currentBranchId, currentUserProfile?.branchId]);
+  }, [currentUser, currentBranchId, currentUserProfile?.branchId]);
 
   // Dialog State
   const [isNewEvalOpen, setIsNewEvalOpen] = useState(false);
   const [selectedStudentForLevel, setSelectedStudentForLevel] = useState<StudentMonthlyEvaluation | null>(null);
+  const [isAwardDialogOpen, setIsAwardDialogOpen] = useState(false);
+  const [awardStudentId, setAwardStudentId] = useState('');
+  const [awardMonth, setAwardMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [awardCategory, setAwardCategory] = useState<RecognitionCategory>('Academic Excellence');
+  const [awardCitation, setAwardCitation] = useState('');
+  const [isSavingAward, setIsSavingAward] = useState(false);
 
   // New Eval Form
   const [evalStudentName, setEvalStudentName] = useState('');
@@ -252,7 +262,7 @@ export function StudentRankingHub() {
     try {
       await fetch('/api/academics/records', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await currentUser?.getIdToken() || ''}` },
         body: JSON.stringify({
           module: 'student_evaluations',
           action: 'save',
@@ -261,6 +271,51 @@ export function StudentRankingHub() {
         }),
       });
     } catch { }
+  };
+
+  const handleNominateAward = async () => {
+    const student = classStudents.find(item => item.id === awardStudentId);
+    if (!student || !awardCitation.trim() || !awardMonth) {
+      toast({ variant: 'destructive', title: 'Complete the nomination', description: 'Choose a student, award month, and citation before submitting.' });
+      return;
+    }
+    const linkedEvaluation = evaluations.find(item => item.studentId === student.id);
+    const nomination: StudentOfTheMonthAward = {
+      id: `award-${Date.now()}`,
+      studentId: student.id,
+      studentName: student.name,
+      rollNumber: student.rollNo || student.rollNumber || student.admissionNo || '',
+      className: selectedClass,
+      section: student.section || '',
+      branchId: currentBranchId || currentUserProfile?.branchId || student.branchId || '',
+      month: awardMonth,
+      academicSession: `${new Date(awardMonth + '-01').getFullYear()}-${new Date(awardMonth + '-01').getFullYear() + 1}`,
+      category: awardCategory,
+      citation: awardCitation.trim(),
+      nominationScore: Number(linkedEvaluation?.overallScore || 0),
+      status: 'Nominated',
+      certificateGenerated: false,
+      createdAt: new Date().toISOString(),
+    };
+    setIsSavingAward(true);
+    try {
+      const response = await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await currentUser?.getIdToken() || ''}` },
+        body: JSON.stringify({ module: 'sotm_awards', action: 'save', recordId: nomination.id, recordData: nomination }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success === false) throw new Error(result.error || 'The nomination could not be saved.');
+      setAwards(current => [nomination, ...current]);
+      setAwardCitation('');
+      setAwardStudentId('');
+      setIsAwardDialogOpen(false);
+      toast({ title: 'Award nomination saved', description: `${student.name} was nominated for ${awardCategory}.` });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Nomination not saved', description: error instanceof Error ? error.message : 'Unable to save the nomination.' });
+    } finally {
+      setIsSavingAward(false);
+    }
   };
 
   const handleExportRankings = () => {
@@ -560,6 +615,11 @@ export function StudentRankingHub() {
 
         {/* Tab 2: Student of the Month */}
         <TabsContent value="sotm" className="space-y-4 mt-4">
+          <div className="flex justify-end">
+            <Button onClick={() => setIsAwardDialogOpen(true)} className="rounded-xl bg-amber-500 text-slate-950 hover:bg-amber-400 font-bold text-xs">
+              <Plus className="mr-1.5 h-4 w-4" /> Nominate a Student
+            </Button>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {awards.length === 0 ? (
               <div className="md:col-span-2 rounded-3xl border border-dashed border-amber-300 bg-amber-50/60 px-6 py-12 text-center">
@@ -582,7 +642,7 @@ export function StudentRankingHub() {
                     {award.category.toUpperCase()}
                   </Badge>
                   <Badge className="bg-emerald-500/20 text-emerald-700 border border-emerald-500/30 text-[10px] font-bold">
-                    Official Awardee • {award.month}
+                    {award.status} · {award.month}
                   </Badge>
                 </div>
 
@@ -601,13 +661,13 @@ export function StudentRankingHub() {
                   <div className="text-slate-400">
                     Approved by: <strong className="text-slate-600">{award.approvedBy}</strong>
                   </div>
-                  <Button
+                  {(award.status === 'Approved' || award.status === 'Published') && <Button
                     size="sm"
                     className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs gap-1.5 shadow-md shadow-amber-500/20"
                     onClick={() => window.print()}
                   >
                     <Printer className="h-3.5 w-3.5" /> Print Certificate
-                  </Button>
+                  </Button>}
                 </div>
               </Card>
             ))}
@@ -733,6 +793,45 @@ export function StudentRankingHub() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isAwardDialogOpen} onOpenChange={setIsAwardDialogOpen}>
+        <DialogContent className="sm:max-w-lg rounded-3xl bg-white text-slate-900">
+          <DialogHeader>
+            <DialogTitle>Student Award Nomination</DialogTitle>
+            <DialogDescription>Record a student nomination for review. Certificates are available after approval.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="space-y-1.5 text-xs font-bold">Class
+                <select value={selectedClass} onChange={event => setSelectedClass(event.target.value)} className="h-10 w-full rounded-xl border bg-white px-3">
+                  {availableClasses.map(cls => <option key={cls} value={cls}>{cls}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1.5 text-xs font-bold">Award month
+                <Input type="month" value={awardMonth} onChange={event => setAwardMonth(event.target.value)} className="h-10 rounded-xl" />
+              </label>
+            </div>
+            <label className="space-y-1.5 text-xs font-bold">Student
+              <select value={awardStudentId} onChange={event => setAwardStudentId(event.target.value)} className="h-10 w-full rounded-xl border bg-white px-3">
+                <option value="">Select a student</option>
+                {classStudents.map(student => <option key={student.id} value={student.id}>{student.name} · {student.rollNo || student.admissionNo || 'No roll number'}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-xs font-bold">Recognition category
+              <select value={awardCategory} onChange={event => setAwardCategory(event.target.value as RecognitionCategory)} className="h-10 w-full rounded-xl border bg-white px-3">
+                {['Academic Excellence', 'Best Behaviour', 'Best Classwork', 'Best Homework', 'Most Improved Student', 'Consistent Effort', 'All-Round Performance'].map(category => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-xs font-bold">Citation
+              <textarea value={awardCitation} onChange={event => setAwardCitation(event.target.value)} rows={3} maxLength={500} className="w-full rounded-xl border bg-white p-3 text-sm font-normal" placeholder="Describe the student's achievement and reason for recognition." />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAwardDialogOpen(false)}>Cancel</Button>
+            <Button disabled={isSavingAward} onClick={handleNominateAward} className="bg-amber-500 text-slate-950 hover:bg-amber-400">{isSavingAward ? 'Saving…' : 'Save Nomination'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog: Log Monthly Student Evaluation */}
       <Dialog open={isNewEvalOpen} onOpenChange={setIsNewEvalOpen}>

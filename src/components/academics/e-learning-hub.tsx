@@ -55,6 +55,7 @@ import {
   Compass,
   Users,
   Target,
+  Search,
 } from 'lucide-react';
 import {
   AcademicChapter,
@@ -176,6 +177,7 @@ export function ELearningChapterHub() {
   // Primary Selection States
   const [selectedClass, setSelectedClass] = useState<string>(availableClasses[0] || 'Class 10th');
   const [selectedSubject, setSelectedSubject] = useState<string>(availableSubjects[0]);
+  const [chapterSearch, setChapterSearch] = useState('');
   
   // Chapter Workspace State: when activeChapter is null, we display the Chapter Selection Grid
   const [activeChapter, setActiveChapter] = useState<{
@@ -240,8 +242,10 @@ export function ELearningChapterHub() {
     let isMounted = true;
     const fetchChapters = async () => {
       try {
+        const token = await auth?.currentUser?.getIdToken();
+        if (!token) return;
         const branchParam = currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
-        const res = await fetch(`/api/academics/records?module=chapters${branchParam}`);
+        const res = await fetch(`/api/academics/records?module=chapters${branchParam}`, { headers: { Authorization: `Bearer ${token}` } });
         if (res.ok) {
           const data = await res.json();
           if (isMounted && Array.isArray(data.records) && data.records.length > 0) {
@@ -254,7 +258,7 @@ export function ELearningChapterHub() {
     };
     fetchChapters();
     return () => { isMounted = false; };
-  }, [currentUserProfile?.branchId]);
+  }, [currentUserProfile?.branchId, auth?.currentUser]);
 
   // Derived chapters for current Class + Subject
   const displayChapters = useMemo(() => {
@@ -287,6 +291,14 @@ export function ELearningChapterHub() {
     }));
   }, [cloudChapters, selectedClass, selectedSubject]);
 
+  const filteredChapters = useMemo(() => {
+    const query = chapterSearch.trim().toLocaleLowerCase();
+    if (!query) return displayChapters;
+    return displayChapters.filter(ch =>
+      [ch.title, ch.punjabiTitle, ch.description].some(value => String(value || '').toLocaleLowerCase().includes(query))
+    );
+  }, [displayChapters, chapterSearch]);
+
   const isTeacherOrAdmin = currentUserProfile?.role === 'admin' || currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'staff' || !currentUserProfile?.role;
 
   // Actions
@@ -294,7 +306,9 @@ export function ELearningChapterHub() {
     setActiveChapter(chapter);
     setActiveSection('overview');
     try {
-      const res = await fetch(`/api/academics/records?module=chapter_bundles&chapterId=${chapter.id}`);
+      const token = await auth?.currentUser?.getIdToken();
+      if (!token) return;
+      const res = await fetch(`/api/academics/records?module=chapter_bundles&chapterId=${chapter.id}`, { headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         const data = await res.json();
         const existing = (data.records || []).find((r: any) => r.chapterId === chapter.id || r.id === chapter.id);
@@ -698,17 +712,27 @@ export function ELearningChapterHub() {
               <div>
                 <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <BookOpen className="h-5 w-5 text-indigo-600" />
-                  Chapters in {selectedSubject} ({displayChapters.length})
+                  Chapters in {selectedSubject} ({filteredChapters.length})
                 </h2>
                 <p className="text-xs text-slate-500">
                   Showing prescribed syllabus for {selectedClass} {selectedGroupTier !== 'All' ? `• Tier: ${selectedGroupTier}` : ''}
                 </p>
               </div>
+              <div className="relative w-full md:w-72">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  value={chapterSearch}
+                  onChange={event => setChapterSearch(event.target.value)}
+                  placeholder="Search chapters and outcomes"
+                  aria-label="Search chapters and learning outcomes"
+                  className="h-9 rounded-xl bg-white pl-9 text-xs"
+                />
+              </div>
             </div>
 
             {/* Responsive Chapter Card Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {displayChapters.map((ch) => (
+              {filteredChapters.map((ch) => (
                 <Card
                   key={ch.id}
                   className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-md hover:border-indigo-400 dark:hover:border-indigo-500 transition-all flex flex-col justify-between overflow-hidden group cursor-pointer"
@@ -742,22 +766,6 @@ export function ELearningChapterHub() {
                   </CardHeader>
 
                   <CardContent className="p-5 pt-0 space-y-4">
-                    {/* Resource Counts & Badges */}
-                    <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-100 dark:border-slate-800 text-center">
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                        <span className="text-xs font-black text-slate-900 dark:text-white block">2</span>
-                        <span className="text-[10px] text-slate-500 font-semibold">Videos</span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                        <span className="text-xs font-black text-slate-900 dark:text-white block">3</span>
-                        <span className="text-[10px] text-slate-500 font-semibold">Q&amp;A</span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                        <span className="text-xs font-black text-slate-900 dark:text-white block">1</span>
-                        <span className="text-[10px] text-slate-500 font-semibold">Worksheet</span>
-                      </div>
-                    </div>
-
                     {/* Progress Bar */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] font-bold">

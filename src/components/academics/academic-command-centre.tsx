@@ -89,7 +89,7 @@ export function AcademicCommandCentre() {
   // Distinct classes count
   const classCount = React.useMemo(() => {
     const set = new Set((classFees || []).map(c => c.className || c.id));
-    return set.size || 12;
+    return set.size;
   }, [classFees]);
 
   // Approved absent teachers today for substitution alerting
@@ -155,91 +155,24 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm min-w-[950px]">
-            <TabsTrigger
-              value="overview"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              <span>Overview</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="students"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <Users className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Students & Admissions</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="promotions_credentials"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-sky-700 data-[state=active]:shadow-sm"
-            >
-              <GraduationCap className="h-3.5 w-3.5 text-sky-600" />
-              <span>Promotions & Credentials</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="classes"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span>Classes & Sections</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="mapping"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Teacher–Subject Mapping</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="workload"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
-            >
-              <Target className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Teaching Workload</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="timetable-editor"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <CalendarDays className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Timetable & Periods</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="substitution"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              <span>Substitution & Relief</span>
-              {absentTeachersToday.length > 0 && (
-                <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.2 text-[9px] font-black text-white">
-                  {absentTeachersToday.length}
-                </span>
-              )}
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="reports"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-800 data-[state=active]:shadow-sm"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>Academic Reports</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="settings"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-800 data-[state=active]:shadow-sm"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              <span>Setup & Rules</span>
-            </TabsTrigger>
+          <TabsList className="h-auto w-max min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
+            {[
+              { value: 'overview', label: 'Overview', icon: BarChart3 },
+              { value: 'students', label: 'Students & Admissions', icon: Users },
+              { value: 'classes', label: 'Classes & Sections', icon: Layers },
+              { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap },
+              { value: 'timetable-editor', label: 'Timetable & Periods', icon: CalendarDays },
+              { value: 'mapping', label: 'Teacher and Subject Mapping', icon: BookOpen },
+              { value: 'workload', label: 'Teaching Workload', icon: Target },
+              { value: 'substitution', label: 'Substitution & Relief', icon: Sparkles, badge: absentTeachersToday.length },
+              { value: 'reports', label: 'Academic Reports', icon: FileText },
+              { value: 'settings', label: 'Setup & Rules', icon: Settings },
+            ].map(tab => (
+              <TabsTrigger key={tab.value} value={tab.value} className="flex shrink-0 items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm">
+                <tab.icon className="h-3.5 w-3.5" /><span>{tab.label}</span>
+                {'badge' in tab && tab.badge ? <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white">{tab.badge}</span> : null}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </div>
 
@@ -291,8 +224,8 @@ export function AcademicCommandCentre() {
               <CardContent className="p-5 flex items-center justify-between">
                 <div>
                   <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Timetable Status</p>
-                  <p className="text-2xl font-black text-emerald-700 mt-1">Published</p>
-                  <p className="text-xs text-slate-500 font-semibold mt-1">Conflict-free schedule</p>
+                  <p className="text-2xl font-black text-emerald-700 mt-1">{periods.length ? 'Configured' : 'Not configured'}</p>
+                  <p className="text-xs text-slate-500 font-semibold mt-1">Current timetable status</p>
                 </div>
                 <div className="h-12 w-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600">
                   <CheckCircle2 className="h-6 w-6" />

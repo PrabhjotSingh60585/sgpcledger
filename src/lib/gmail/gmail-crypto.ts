@@ -14,16 +14,57 @@ const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12; // Standard for AES-GCM
 const AUTH_TAG_LENGTH = 16;
 
+function getOAuthClientSecret(): string | undefined {
+  const candidates = [
+    getEnvValue('GMAIL_CLIENT_SECRET'),
+    getEnvValue('GOOGLE_CLIENT_SECRET'),
+    process.env.GMAIL_CLIENT_SECRET,
+    process.env.GOOGLE_CLIENT_SECRET,
+  ];
+  return candidates.map(value => String(value || '').trim()).find(value => value.length >= 16);
+}
+
+function deriveGmailKey(secret: string, purpose: string): Buffer {
+  return Buffer.from(crypto.hkdfSync(
+    'sha256',
+    Buffer.from(secret, 'utf8'),
+    Buffer.from('sgpc-ledger-gmail-v1', 'utf8'),
+    Buffer.from(purpose, 'utf8'),
+    32,
+  ));
+}
+
+/** State and token keys use separate HKDF contexts when dedicated secrets are absent. */
+export function getGmailOAuthStateSigningKey(): Buffer | null {
+  const dedicated = String(getEnvValue('GMAIL_OAUTH_STATE_SECRET') || process.env.GMAIL_OAUTH_STATE_SECRET || '').trim();
+  if (dedicated.length >= 32) return Buffer.from(dedicated, 'utf8');
+  const shared = String(getEnvValue('NEXTAUTH_SECRET') || process.env.NEXTAUTH_SECRET || '').trim();
+  if (shared.length >= 32) return deriveGmailKey(shared, 'oauth-state-signing');
+  const clientSecret = getOAuthClientSecret();
+  return clientSecret ? deriveGmailKey(clientSecret, 'oauth-state-signing') : null;
+}
+
 /**
- * Derives a consistent 32-byte encryption key from the dedicated server-only secret.
- * Token encryption is disabled when that secret is missing; no deterministic fallback is allowed.
+ * Derives a stable 32-byte encryption key. A dedicated Gmail key takes priority;
+ * otherwise derive a purpose-specific key from the server-only OAuth client secret.
  */
 function getEncryptionKey(): Buffer {
-  const secret = getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') || process.env.GMAIL_TOKEN_ENCRYPTION_KEY;
-  if (!secret || secret.trim().length < 32) {
-    throw new Error('GMAIL_TOKEN_ENCRYPTION_KEY must be configured with at least 32 characters before Gmail OAuth tokens can be stored.');
+  const dedicated = String(getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') || process.env.GMAIL_TOKEN_ENCRYPTION_KEY || '').trim();
+  if (dedicated.length >= 32) return crypto.createHash('sha256').update(dedicated).digest();
+  const shared = String(getEnvValue('NEXTAUTH_SECRET') || process.env.NEXTAUTH_SECRET || '').trim();
+  if (shared.length >= 32) return deriveGmailKey(shared, 'token-encryption');
+  const clientSecret = getOAuthClientSecret();
+  if (clientSecret) return deriveGmailKey(clientSecret, 'token-encryption');
+  throw new Error('Configure GMAIL_TOKEN_ENCRYPTION_KEY, NEXTAUTH_SECRET, or a valid Google OAuth client secret before storing Gmail tokens.');
+}
+
+export function hasGmailTokenEncryptionKey(): boolean {
+  try {
+    getEncryptionKey();
+    return true;
+  } catch {
+    return false;
   }
-  return crypto.createHash('sha256').update(secret).digest();
 }
 
 export interface EncryptedPayload {

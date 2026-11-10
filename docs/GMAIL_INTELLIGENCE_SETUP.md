@@ -2,15 +2,17 @@
 
 This feature adds server-managed Gmail banking, payment matching, and inward/outward Dak ingestion. All records are institution/branch scoped and accessed through authenticated server routes.
 
-## Required Vercel environment variables
+## Vercel environment variables
+
+Required OAuth credentials are the Google client ID and client secret. The dedicated Gmail token-encryption and OAuth-state secrets below are recommended; the server can derive purpose-separated fallback keys from `NEXTAUTH_SECRET` or the OAuth client secret.
 
 Set these for Production (and Preview if you test there):
 
 - `GMAIL_CLIENT_ID`: Google OAuth web application client ID.
 - `GMAIL_CLIENT_SECRET`: matching Google OAuth client secret.
 - `GMAIL_REDIRECT_URI`: exact callback URL registered in Google Cloud, e.g. `https://www.sgpcledger.org/api/gmail/oauth/callback`.
-- `GMAIL_TOKEN_ENCRYPTION_KEY`: dedicated random secret, at least 32 characters. Used for AES-256-GCM refresh-token encryption.
-- `GMAIL_OAUTH_STATE_SECRET`: separate random secret, at least 32 characters. Signs and validates OAuth state.
+- `GMAIL_TOKEN_ENCRYPTION_KEY`: recommended dedicated random secret, at least 32 characters. Used for AES-256-GCM refresh-token encryption.
+- `GMAIL_OAUTH_STATE_SECRET`: recommended separate random secret, at least 32 characters. Signs and validates OAuth state.
 - `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`: Firebase Storage bucket name, normally `<project-id>.firebasestorage.app` or the bucket shown in Firebase settings.
 - `GOOGLE_CLOUD_VISION_API_KEY`: optional server-only key for image OCR and asynchronous PDF OCR.
 - `GMAIL_DAK_ALLOWED_SENDERS`: optional comma-separated fallback list of approved Head Office / auction sender addresses or domains. Branch-specific sender settings in the Gmail Dak desk are preferred.
@@ -18,7 +20,7 @@ Set these for Production (and Preview if you test there):
 
 Do not reuse SMTP app passwords as Gmail API OAuth credentials. Do not place any of these secrets in `NEXT_PUBLIC_*` variables or commit real values to the repository.
 
-Generate two independent random secrets for the encryption and OAuth-state variables. If `GMAIL_TOKEN_ENCRYPTION_KEY` is rotated, existing encrypted refresh tokens cannot be decrypted; reconnect affected Gmail accounts or perform a controlled token migration first.
+The dedicated Gmail secrets are recommended. If they are omitted, the server derives separate keys from `NEXTAUTH_SECRET`, or from the Google OAuth client secret when `NEXTAUTH_SECRET` is unavailable. These fallback keys are purpose-separated and remain stable across server instances. Prefer dedicated secrets for independent rotation. If `GMAIL_TOKEN_ENCRYPTION_KEY` is rotated, existing encrypted refresh tokens cannot be decrypted; reconnect affected Gmail accounts or perform a controlled token migration first.
 
 ## Google Cloud configuration
 

@@ -13,7 +13,7 @@
 import { OAuth2Client } from 'google-auth-library';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { getEnvValue } from '../runtime-credentials';
-import { encryptToken, decryptToken, EncryptedPayload } from './gmail-crypto';
+import { encryptToken, decryptToken, EncryptedPayload, getGmailOAuthStateSigningKey, hasGmailTokenEncryptionKey } from './gmail-crypto';
 import { GmailConnectionRecord, GmailScopePurpose } from './gmail-types';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { Query } from 'firebase-admin/firestore';
@@ -127,18 +127,18 @@ export function generateAuthUrl(params: {
     timestamp: Date.now(),
   };
 
-  const stateSecret = String(getEnvValue('GMAIL_OAUTH_STATE_SECRET') || getEnvValue('NEXTAUTH_SECRET') || process.env.GMAIL_OAUTH_STATE_SECRET || process.env.NEXTAUTH_SECRET || '').trim();
-  const tokenEncryptionKey = String(getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') || process.env.GMAIL_TOKEN_ENCRYPTION_KEY || '').trim();
+  const stateSecret = getGmailOAuthStateSigningKey();
+  const hasTokenEncryptionKey = hasGmailTokenEncryptionKey();
   const statePayloadEncoded = Buffer.from(JSON.stringify(statePayload)).toString('base64url');
-  const stateSignature = stateSecret.length >= 32 ? createHmac('sha256', stateSecret).update(statePayloadEncoded).digest('base64url') : '';
+  const stateSignature = stateSecret ? createHmac('sha256', stateSecret).update(statePayloadEncoded).digest('base64url') : '';
   const state = stateSignature ? statePayloadEncoded + '.' + stateSignature : '';
 
-  if (!config.isConfigured || !stateSignature || tokenEncryptionKey.length < 32) {
+  if (!config.isConfigured || !stateSignature || !hasTokenEncryptionKey) {
     const missing = [
       ...(!config.clientId ? ['GMAIL_CLIENT_ID (or GOOGLE_CLIENT_ID)'] : []),
       ...(!config.clientSecret ? ['GMAIL_CLIENT_SECRET (or GOOGLE_CLIENT_SECRET)'] : []),
-      ...(stateSecret.length < 32 ? ['GMAIL_OAUTH_STATE_SECRET (or NEXTAUTH_SECRET, at least 32 characters)'] : []),
-      ...(tokenEncryptionKey.length < 32 ? ['GMAIL_TOKEN_ENCRYPTION_KEY (at least 32 characters)'] : []),
+      ...(!stateSecret ? ['GMAIL_OAUTH_STATE_SECRET, NEXTAUTH_SECRET, or Google OAuth client secret'] : []),
+      ...(!hasTokenEncryptionKey ? ['GMAIL_TOKEN_ENCRYPTION_KEY, NEXTAUTH_SECRET, or Google OAuth client secret'] : []),
     ];
     // Return informative configuration state if credentials not set yet
     return {
@@ -171,9 +171,9 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
   error?: string;
 }> {
   try {
-    const stateSecret = getEnvValue('GMAIL_OAUTH_STATE_SECRET') || getEnvValue('NEXTAUTH_SECRET') || process.env.GMAIL_OAUTH_STATE_SECRET || process.env.NEXTAUTH_SECRET || '';
+    const stateSecret = getGmailOAuthStateSigningKey();
     const stateParts = String(state || '').split('.');
-    if (stateSecret.length < 32 || stateParts.length !== 2) throw new Error('Invalid or expired Gmail OAuth state. Restart the connection flow.');
+    if (!stateSecret || stateParts.length !== 2) throw new Error('Invalid or expired Gmail OAuth state. Restart the connection flow.');
     const expectedSignature = createHmac('sha256', stateSecret).update(stateParts[0]).digest();
     const suppliedSignature = Buffer.from(stateParts[1], 'base64url');
     if (suppliedSignature.length !== expectedSignature.length || !timingSafeEqual(suppliedSignature, expectedSignature)) throw new Error('Gmail OAuth state signature is invalid.');

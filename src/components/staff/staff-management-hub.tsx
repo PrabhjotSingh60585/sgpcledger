@@ -77,11 +77,7 @@ import type {
   Employee,
   NonTeachingDuty,
   HrTask,
-  RecruitmentVacancy,
-  VacancyApplicant,
   EmployeeServiceBookEntry,
-  EmployeeTrainingRecord,
-  EmployeeAppraisalReview,
   ServiceBookEntryType,
 } from '@/lib/types';
 import * as XLSX from 'xlsx';
@@ -339,41 +335,7 @@ export function StaffManagementHub() {
   // ---------------------------------------------------------------------------
   // 3. Non-Teaching Duties State & Handlers
   // ---------------------------------------------------------------------------
-  const [duties, setDuties] = React.useState<NonTeachingDuty[]>([
-    {
-      id: 'duty-1',
-      employeeId: branchEmployees[0]?.id || 'emp-1',
-      employeeName: branchEmployees[0]?.name || 'Gurpreet Singh',
-      branchId: selectedBranchId,
-      department: 'Administration',
-      dutyTitle: 'Fee Counter Custodian & Cash Day Book Reconciliation',
-      description: 'Daily collection verification, fee counter register balancing and deposit slip generation.',
-      frequency: 'daily',
-      assignedDate: '2026-11-01',
-      dueDate: '2026-11-30',
-      assignedOfficerName: 'Principal',
-      status: 'in_progress',
-      createdAt: '2026-11-01T09:00:00Z',
-      updatedAt: '2026-11-01T09:00:00Z',
-    },
-    {
-      id: 'duty-2',
-      employeeId: branchEmployees[1]?.id || 'emp-2',
-      employeeName: branchEmployees[1]?.name || 'Manmohan Singh',
-      branchId: selectedBranchId,
-      department: 'Campus & Facilities',
-      dutyTitle: 'Biometric Machine LAN IP Verification & Network Log Backup',
-      description: 'Weekly terminal connectivity diagnostic, LAN IP validation and push log backup to cloud.',
-      frequency: 'weekly',
-      assignedDate: '2026-11-02',
-      dueDate: '2026-11-08',
-      assignedOfficerName: 'IT Superintendent',
-      status: 'completed',
-      remarks: 'LAN connection verified with zero packet loss.',
-      createdAt: '2026-11-02T10:00:00Z',
-      updatedAt: '2026-11-07T16:00:00Z',
-    },
-  ]);
+  const [duties, setDuties] = React.useState<NonTeachingDuty[]>([]);
 
   const [isAddDutyOpen, setIsAddDutyOpen] = React.useState(false);
   const [allowTeachingForDuty, setAllowTeachingForDuty] = React.useState(false);
@@ -424,42 +386,7 @@ export function StaffManagementHub() {
   // ---------------------------------------------------------------------------
   // 4. Tasks & Allocations State
   // ---------------------------------------------------------------------------
-  const [tasks, setTasks] = React.useState<HrTask[]>([
-    {
-      id: 'task-1',
-      title: 'UDISE+ Staff Profile & Qualification Data Audit',
-      description: 'Audit highest qualifications, DMC verifications, and Aadhaar linking for all permanent staff.',
-      assignedEmployeeIds: [branchEmployees[0]?.id || 'emp-1'],
-      assignedEmployeeNames: [branchEmployees[0]?.name || 'Gurpreet Singh'],
-      branchId: selectedBranchId,
-      department: 'Academics & HR',
-      priority: 'high',
-      dueDate: '2026-11-15',
-      status: 'in_progress',
-      progressPercent: 65,
-      createdBy: 'admin',
-      createdByName: 'Office Superintendent',
-      createdAt: '2026-11-05T10:00:00Z',
-      updatedAt: '2026-11-07T12:00:00Z',
-    },
-    {
-      id: 'task-2',
-      title: 'Winter Uniform & Stationery Procurement Inspection',
-      description: 'Inspect physical store stock, check delivery challans, and certify goods receipt.',
-      assignedEmployeeIds: [branchEmployees[1]?.id || 'emp-2'],
-      assignedEmployeeNames: [branchEmployees[1]?.name || 'Manmohan Singh'],
-      branchId: selectedBranchId,
-      department: 'Store & Inventory',
-      priority: 'medium',
-      dueDate: '2026-11-18',
-      status: 'todo',
-      progressPercent: 20,
-      createdBy: 'admin',
-      createdByName: 'Principal',
-      createdAt: '2026-11-06T11:00:00Z',
-      updatedAt: '2026-11-06T11:00:00Z',
-    },
-  ]);
+  const [tasks, setTasks] = React.useState<HrTask[]>([]);
 
   const [isAddTaskOpen, setIsAddTaskOpen] = React.useState(false);
   const [allowTeachingForTask, setAllowTeachingForTask] = React.useState(false);
@@ -508,219 +435,13 @@ export function StaffManagementHub() {
   };
 
   // ---------------------------------------------------------------------------
-  // 5. Recruitment & Vacancies State
-  // ---------------------------------------------------------------------------
-  const [vacancies, setVacancies] = React.useState<RecruitmentVacancy[]>([
-    {
-      id: 'vac-1',
-      branchId: selectedBranchId,
-      title: 'Senior Lecturer in Punjabi & Divinity',
-      department: 'Languages & Gurmat',
-      designation: 'Senior Lecturer',
-      category: 'Teaching',
-      numberOfPositions: 2,
-      requiredQualification: 'M.A. Punjabi (55%+) with B.Ed. & Gurmat Studies certification.',
-      requiredExperience: '3+ Years in SGPC or Affiliated Colleges.',
-      approvalStatus: 'Approved',
-      approvedBy: 'Secretary Education, SGPC',
-      approvedDate: '2026-10-15',
-      jobDescription: 'Conduct senior secondary lectures, lead morning Gurmat assemblies, and evaluate university examination papers.',
-      applicantsCount: 4,
-      hiredCount: 0,
-      closingDate: '2026-11-30',
-      createdAt: '2026-10-15T09:00:00Z',
-      updatedAt: '2026-10-15T09:00:00Z',
-    },
-    {
-      id: 'vac-2',
-      branchId: selectedBranchId,
-      title: 'Junior Accounts Officer & ERP Auditor',
-      department: 'Finance & Accounts',
-      designation: 'Junior Accountant',
-      category: 'Non-Teaching',
-      numberOfPositions: 1,
-      requiredQualification: 'B.Com / M.Com with Tally ERP 9 / Cloud Accounting proficiency.',
-      requiredExperience: '2+ Years in institutional double-entry bookkeeping.',
-      approvalStatus: 'Approved',
-      approvedBy: 'Director Education, SGPC',
-      approvedDate: '2026-10-20',
-      jobDescription: 'Handle student fee reconciliation, day book audits, and journal voucher vouchers.',
-      applicantsCount: 2,
-      hiredCount: 0,
-      closingDate: '2026-11-25',
-      createdAt: '2026-10-20T09:00:00Z',
-      updatedAt: '2026-10-20T09:00:00Z',
-    },
-  ]);
-
-  const [applicants, setApplicants] = React.useState<VacancyApplicant[]>([
-    {
-      id: 'app-1',
-      vacancyId: 'vac-1',
-      vacancyTitle: 'Senior Lecturer in Punjabi & Divinity',
-      branchId: selectedBranchId,
-      fullName: 'Bhavneet Kaur',
-      email: 'bhavneet.punjabi@example.com',
-      phone: '9876543210',
-      qualification: 'M.A. Punjabi, B.Ed. (Gold Medalist)',
-      experienceYears: 4,
-      appliedDate: '2026-10-22',
-      status: 'selected',
-      interviewDate: '2026-11-04',
-      interviewRemarks: 'Strong command over Gurmat sangeet, grammar and pedagogy. Highly recommended for appointment.',
-      selectionRemarks: 'Approved for issuance of offer letter.',
-      createdAt: '2026-10-22T10:00:00Z',
-      updatedAt: '2026-11-04T15:00:00Z',
-    },
-    {
-      id: 'app-2',
-      vacancyId: 'vac-2',
-      vacancyTitle: 'Junior Accounts Officer & ERP Auditor',
-      branchId: selectedBranchId,
-      fullName: 'Amrinder Singh',
-      email: 'amrinder.acc@example.com',
-      phone: '9812345678',
-      qualification: 'M.Com, Tally Certified Pro',
-      experienceYears: 3,
-      appliedDate: '2026-10-25',
-      status: 'interview_scheduled',
-      interviewDate: '2026-11-12',
-      createdAt: '2026-10-25T11:00:00Z',
-      updatedAt: '2026-11-01T12:00:00Z',
-    },
-  ]);
-
-  const [isAddVacancyOpen, setIsAddVacancyOpen] = React.useState(false);
-  const [newVacancyForm, setNewVacancyForm] = React.useState({
-    title: '',
-    department: 'Languages',
-    designation: 'Lecturer',
-    category: 'Teaching' as RecruitmentVacancy['category'],
-    numberOfPositions: 1,
-    requiredQualification: '',
-    requiredExperience: '',
-    closingDate: '',
-  });
-
-  const handleCreateVacancy = () => {
-    if (!newVacancyForm.title.trim() || !newVacancyForm.requiredQualification.trim()) {
-      toast({ variant: 'destructive', title: 'Required Fields', description: 'Enter title and required qualification.' });
-      return;
-    }
-    const item: RecruitmentVacancy = {
-      id: `vac_${Date.now()}`,
-      branchId: selectedBranchId,
-      title: newVacancyForm.title.trim(),
-      department: newVacancyForm.department,
-      designation: newVacancyForm.designation,
-      category: newVacancyForm.category,
-      numberOfPositions: Number(newVacancyForm.numberOfPositions) || 1,
-      requiredQualification: newVacancyForm.requiredQualification.trim(),
-      requiredExperience: newVacancyForm.requiredExperience.trim() || '1+ Years',
-      approvalStatus: 'Approved',
-      approvedBy: 'Director Education, SGPC',
-      approvedDate: todayStr,
-      closingDate: newVacancyForm.closingDate || undefined,
-      applicantsCount: 0,
-      hiredCount: 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    setVacancies(prev => [item, ...prev]);
-    setIsAddVacancyOpen(false);
-    setNewVacancyForm({ title: '', department: 'Languages', designation: 'Lecturer', category: 'Teaching', numberOfPositions: 1, requiredQualification: '', requiredExperience: '', closingDate: '' });
-    toast({ title: 'Vacancy Created', description: `Position "${item.title}" posted successfully.` });
-  };
-
-  // Convert selected applicant to live employee record
-  const handleConvertApplicantToEmployee = async (applicant: VacancyApplicant) => {
-    try {
-      const newEmpId = `EMP-${Date.now().toString().slice(-4)}`;
-      const newEmployee: Partial<Employee> = {
-        name: applicant.fullName,
-        email: applicant.email,
-        phoneNumber: applicant.phone,
-        highestQualification: applicant.qualification,
-        employeeCategory: applicant.vacancyTitle.toLowerCase().includes('lecturer') || applicant.vacancyTitle.toLowerCase().includes('teacher') ? 'Teaching' : 'Non-Teaching',
-        designation: applicant.vacancyTitle.split(' in ')[0] || 'Appointee',
-        department: 'Academics',
-        branchId: selectedBranchId,
-        joiningDate: todayStr,
-        appointmentDate: todayStr,
-        status: 'Active',
-        contractType: 'Regular',
-        allowedCL: 12,
-        allowedML: 10,
-        amount: 32000,
-        staffId: newEmpId,
-      };
-
-      if (addEmployeesBatch) {
-        await addEmployeesBatch([newEmployee as any]);
-      }
-
-      setApplicants(prev => prev.map(a => a.id === applicant.id ? { ...a, status: 'hired', convertedEmployeeId: newEmpId } : a));
-      toast({
-        title: 'Applicant Converted to Employee',
-        description: `Created new staff record for ${applicant.fullName} (${newEmpId}).`,
-      });
-      handleTabChange('directory');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Onboarding Failed', description: e.message || 'Could not create employee record.' });
-    }
-  };
-
-  // ---------------------------------------------------------------------------
-  // 6. Service Book Chronology State
+// 6. Service Book Chronology State
   // ---------------------------------------------------------------------------
   const [selectedServiceBookEmpId, setSelectedServiceBookEmpId] = React.useState<string>(
     branchEmployees[0]?.id || ''
   );
 
-  const [serviceBookEntries, setServiceBookEntries] = React.useState<EmployeeServiceBookEntry[]>([
-    {
-      id: 'sb-1',
-      employeeId: branchEmployees[0]?.id || 'emp-1',
-      employeeName: branchEmployees[0]?.name || 'Gurpreet Singh',
-      branchId: selectedBranchId,
-      entryType: 'Initial Appointment',
-      entryDate: '2020-07-01',
-      title: 'Appointment as Assistant Professor',
-      description: 'Appointed under SGPC Collegiate Board sanction order No. SGPC/EDU/2020/8412.',
-      orderNumber: 'SGPC/EDU/2020/8412',
-      newDesignation: 'Assistant Professor',
-      newBasicPay: 35000,
-      authorizedBy: 'Secretary, SGPC',
-      createdAt: '2020-07-01T09:00:00Z',
-    },
-    {
-      id: 'sb-2',
-      employeeId: branchEmployees[0]?.id || 'emp-1',
-      employeeName: branchEmployees[0]?.name || 'Gurpreet Singh',
-      branchId: selectedBranchId,
-      entryType: 'Confirmation',
-      entryDate: '2021-07-01',
-      title: 'Successful Probation Confirmation',
-      description: 'Satisfactory completion of one-year probationary period certified by College Principal.',
-      orderNumber: 'CONF/SGPC/2021/112',
-      authorizedBy: 'Director Education, SGPC',
-      createdAt: '2021-07-01T09:00:00Z',
-    },
-    {
-      id: 'sb-3',
-      employeeId: branchEmployees[0]?.id || 'emp-1',
-      employeeName: branchEmployees[0]?.name || 'Gurpreet Singh',
-      branchId: selectedBranchId,
-      entryType: 'Annual Increment',
-      entryDate: '2024-07-01',
-      title: 'Annual Performance Increment Sanctioned',
-      description: 'Granted standard 3% annual increment per SGPC 6th Pay Commission structure.',
-      previousBasicPay: 48500,
-      newBasicPay: 50000,
-      authorizedBy: 'Accounts Officer, SGPC',
-      createdAt: '2024-07-01T09:00:00Z',
-    },
-  ]);
+  const [serviceBookEntries, setServiceBookEntries] = React.useState<EmployeeServiceBookEntry[]>([]);
 
   const [isAddServiceBookOpen, setIsAddServiceBookOpen] = React.useState(false);
   const [newServiceEntryForm, setNewServiceEntryForm] = React.useState({
@@ -857,7 +578,7 @@ export function StaffManagementHub() {
               Institutional Staff & Workforce Administration
             </h1>
             <p className="max-w-3xl text-xs md:text-sm text-slate-300 leading-relaxed">
-              Complete employee administration: central staff dossiers, verification, non-teaching duties, task allocations, recruitment, digital service books, and career records.
+              Manage staff dossiers, verification, duty allocations, and digital service books.
             </p>
           </div>
 
@@ -917,13 +638,7 @@ export function StaffManagementHub() {
               <span>Task Allocations</span>
             </TabsTrigger>
 
-            <TabsTrigger
-              value="recruitment"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
-            >
-              <UserCheck className="h-3.5 w-3.5 text-amber-500" />
-              <span>Recruitment & Vacancies</span>
-            </TabsTrigger>
+
 
             <TabsTrigger
               value="service-book"
@@ -946,13 +661,7 @@ export function StaffManagementHub() {
               )}
             </TabsTrigger>
 
-            <TabsTrigger
-              value="performance"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <Award className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Training & Appraisals</span>
-            </TabsTrigger>
+
 
             <TabsTrigger
               value="reports"
@@ -962,13 +671,7 @@ export function StaffManagementHub() {
               <span>Workforce Reports</span>
             </TabsTrigger>
 
-            <TabsTrigger
-              value="settings"
-              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-slate-800 data-[state=active]:shadow-sm"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              <span>HR Settings</span>
-            </TabsTrigger>
+
           </TabsList>
         </div>
 
@@ -982,7 +685,7 @@ export function StaffManagementHub() {
             >
               <p className="text-[10px] font-black uppercase text-slate-500">Total Staff</p>
               <p className="text-2xl font-black text-slate-900 mt-1">{totalStaffCount}</p>
-              <p className="text-[10px] text-indigo-600 font-bold mt-0.5">Full Strength</p>
+              <p className="text-[10px] text-indigo-600 font-bold mt-0.5">Staff Records</p>
             </Card>
 
             <Card
@@ -1021,14 +724,7 @@ export function StaffManagementHub() {
               <p className="text-[10px] text-amber-600 font-bold mt-0.5">Approved Absences</p>
             </Card>
 
-            <Card
-              onClick={() => handleTabChange('recruitment')}
-              className="rounded-2xl border-purple-200 bg-purple-50/40 p-3 shadow-2xs hover:shadow-md cursor-pointer transition-all hover:-translate-y-0.5"
-            >
-              <p className="text-[10px] font-black uppercase text-purple-700">Vacancies</p>
-              <p className="text-2xl font-black text-purple-950 mt-1">{vacancies.length}</p>
-              <p className="text-[10px] text-purple-600 font-bold mt-0.5">Open Positions</p>
-            </Card>
+
 
             <Card
               onClick={() => handleTabChange('verification')}
@@ -1107,12 +803,7 @@ export function StaffManagementHub() {
                 >
                   <BookOpen className="mr-2 h-4 w-4 text-purple-600" /> Print Official Service Book
                 </Button>
-                <Button
-                  onClick={() => handleTabChange('recruitment')}
-                  className="w-full justify-start rounded-xl font-bold text-xs h-10 bg-slate-50 hover:bg-slate-100 text-slate-800 border"
-                >
-                  <UserPlus className="mr-2 h-4 w-4 text-amber-600" /> Post New Job Vacancy
-                </Button>
+
               </div>
             </Card>
           </div>
@@ -1822,138 +1513,7 @@ export function StaffManagementHub() {
         </TabsContent>
 
         {/* 5. RECRUITMENT & VACANCIES TAB */}
-        <TabsContent value="recruitment" className="space-y-6 m-0">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="rounded-3xl border-slate-200 shadow-sm p-6 col-span-1 lg:col-span-2 space-y-4">
-              <div className="flex items-center justify-between border-b pb-3">
-                <div>
-                  <h3 className="text-base font-black text-slate-900">Sanctioned Vacancies & Requisitions</h3>
-                  <p className="text-xs text-slate-500">Recruitment pipeline and authorized positions</p>
-                </div>
-                <Dialog open={isAddVacancyOpen} onOpenChange={setIsAddVacancyOpen}>
-                  <DialogTrigger asChild>
-                    <Button size="sm" className="rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs">
-                      <Plus className="mr-1.5 h-3.5 w-3.5" /> Post Vacancy
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-md rounded-3xl p-6">
-                    <DialogHeader>
-                      <DialogTitle className="text-lg font-black">Post Institutional Vacancy</DialogTitle>
-                      <DialogDescription className="text-xs">Create new requisition with required qualification criteria.</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-3 py-2 text-xs">
-                      <div className="space-y-1">
-                        <Label>Position Title</Label>
-                        <Input
-                          value={newVacancyForm.title}
-                          onChange={e => setNewVacancyForm(p => ({ ...p, title: e.target.value }))}
-                          placeholder="e.g. Lecturer in Mathematics"
-                          className="h-9 rounded-xl"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                          <Label>Category</Label>
-                          <Select value={newVacancyForm.category} onValueChange={(v: any) => setNewVacancyForm(p => ({ ...p, category: v }))}>
-                            <SelectTrigger className="h-9 rounded-xl font-bold"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Teaching">Teaching</SelectItem>
-                              <SelectItem value="Non-Teaching">Non-Teaching</SelectItem>
-                              <SelectItem value="Administrative">Administrative</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1">
-                          <Label>Number of Posts</Label>
-                          <Input
-                            type="number"
-                            value={newVacancyForm.numberOfPositions}
-                            onChange={e => setNewVacancyForm(p => ({ ...p, numberOfPositions: Number(e.target.value) }))}
-                            className="h-9 rounded-xl"
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Required Qualifications</Label>
-                        <Textarea
-                          value={newVacancyForm.requiredQualification}
-                          onChange={e => setNewVacancyForm(p => ({ ...p, requiredQualification: e.target.value }))}
-                          placeholder="e.g. Master's in subject with B.Ed. & 55% aggregate."
-                          rows={2}
-                          className="rounded-xl text-xs"
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setIsAddVacancyOpen(false)}>Cancel</Button>
-                      <Button onClick={handleCreateVacancy} className="bg-amber-600 hover:bg-amber-700 text-white font-bold">Post Vacancy</Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </div>
 
-              <div className="space-y-3">
-                {vacancies.map(v => (
-                  <div key={v.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h4 className="text-sm font-black text-slate-900">{v.title}</h4>
-                        <p className="text-xs text-slate-500 font-medium">{v.department} · {v.category} · {v.numberOfPositions} Open Position(s)</p>
-                      </div>
-                      <Badge className="bg-emerald-600 text-white text-[10px] font-bold">
-                        {v.approvalStatus}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100">
-                      <strong>Qualification:</strong> {v.requiredQualification}
-                    </p>
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 pt-1">
-                      <span>Approved by: {v.approvedBy}</span>
-                      <span>Closing: {v.closingDate || 'Open until filled'}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Applicant Pipeline & One-Click Onboard */}
-            <Card className="rounded-3xl border-slate-200 shadow-sm p-6 space-y-4">
-              <h3 className="text-base font-black text-slate-900 border-b pb-3">Applicant Pipeline</h3>
-              <div className="space-y-3">
-                {applicants.map(app => (
-                  <div key={app.id} className="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-black text-slate-900">{app.fullName}</p>
-                      <Badge className="text-[9px] uppercase font-bold bg-indigo-50 text-indigo-700 border-indigo-200">
-                        {app.status}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-slate-500 font-medium">{app.qualification} ({app.experienceYears} yrs exp)</p>
-                    {app.interviewRemarks && (
-                      <p className="text-[10px] text-slate-600 bg-slate-50 p-2 rounded-lg italic">
-                        "{app.interviewRemarks}"
-                      </p>
-                    )}
-                    {app.status === 'selected' && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleConvertApplicantToEmployee(app)}
-                        className="w-full h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
-                      >
-                        <UserCheck className="mr-1.5 h-3.5 w-3.5" /> Convert to Employee Dossier
-                      </Button>
-                    )}
-                    {app.status === 'hired' && (
-                      <p className="text-[10px] font-bold text-emerald-700 text-center">
-                        ✓ Onboarded to Staff Directory ({app.convertedEmployeeId})
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        </TabsContent>
 
         {/* 6. EMPLOYEE SERVICE BOOK TAB */}
         <TabsContent value="service-book" className="space-y-6 m-0">
@@ -2094,45 +1654,7 @@ export function StaffManagementHub() {
         </TabsContent>
 
         {/* 8. PERFORMANCE & TRAINING TAB */}
-        <TabsContent value="performance" className="space-y-6 m-0">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="rounded-3xl border-slate-200 shadow-sm p-6 space-y-4">
-              <h3 className="text-base font-black text-slate-900 border-b pb-3">Faculty Training & Pedagogy Workshops</h3>
-              <div className="space-y-3">
-                <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Badge className="bg-indigo-600 text-white text-[10px] font-bold">Curriculum & IT</Badge>
-                    <span className="text-xs font-mono text-slate-500">2026-09-15</span>
-                  </div>
-                  <h4 className="text-xs font-black text-slate-900">Digital Classroom & Smart Board Integration</h4>
-                  <p className="text-[11px] text-slate-600">Conducted by Director of Education, SGPC. 12 faculty completed certification.</p>
-                </div>
-                <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Badge className="bg-amber-600 text-white text-[10px] font-bold">Gurmat & Moral Science</Badge>
-                    <span className="text-xs font-mono text-slate-500">2026-10-02</span>
-                  </div>
-                  <h4 className="text-xs font-black text-slate-900">Sikh History & Value-Based Education Workshop</h4>
-                  <p className="text-[11px] text-slate-600">Dharam Prachar Committee certification for institutional teachers.</p>
-                </div>
-              </div>
-            </Card>
 
-            <Card className="rounded-3xl border-slate-200 shadow-sm p-6 space-y-4">
-              <h3 className="text-base font-black text-slate-900 border-b pb-3">Annual Performance Appraisals (ACR)</h3>
-              <div className="space-y-3">
-                <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Badge className="bg-emerald-600 text-white text-[10px] font-bold">Score: 4.8 / 5.0</Badge>
-                    <span className="text-xs font-mono text-slate-500">2025-26 Session</span>
-                  </div>
-                  <h4 className="text-xs font-black text-slate-900">Annual Evaluation Review</h4>
-                  <p className="text-[11px] text-slate-600">Punctuality, syllabus coverage, student feedback, and community engagement verified.</p>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </TabsContent>
 
         {/* 9. WORKFORCE REPORTS TAB */}
         <TabsContent value="reports" className="space-y-6 m-0">
@@ -2175,29 +1697,7 @@ export function StaffManagementHub() {
           </Card>
         </TabsContent>
 
-        {/* 10. HR SETTINGS TAB */}
-        <TabsContent value="settings" className="space-y-6 m-0">
-          <Card className="rounded-3xl border-slate-200 shadow-sm p-6 space-y-4">
-            <h3 className="text-base font-black text-slate-900 border-b pb-3">Workforce Administration Rules</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
-                <p className="text-xs font-black text-slate-900">Standard Casual Leaves (CL)</p>
-                <p className="text-2xl font-black text-indigo-700">12 Days / Year</p>
-                <p className="text-[10px] text-slate-500">Per SGPC Collegiate Service Rules</p>
-              </div>
-              <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
-                <p className="text-xs font-black text-slate-900">Medical Leaves (ML)</p>
-                <p className="text-2xl font-black text-indigo-700">10 Days / Year</p>
-                <p className="text-[10px] text-slate-500">Accumulation allowed up to 180 days</p>
-              </div>
-              <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
-                <p className="text-xs font-black text-slate-900">Probation Period</p>
-                <p className="text-2xl font-black text-indigo-700">1 Year</p>
-                <p className="text-[10px] text-slate-500">Extendable up to 2 years by Secretary</p>
-              </div>
-            </div>
-          </Card>
-        </TabsContent>
+
       </Tabs>
 
       {/* Staff Lifecycle Status & Service Completion Date Dialog */}

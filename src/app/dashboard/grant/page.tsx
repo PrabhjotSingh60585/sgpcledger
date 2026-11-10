@@ -41,10 +41,8 @@ import { EditPartyDialog } from '@/components/parties/edit-party-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GrantExpenseRegister } from './grant-expense-register';
-import PurchasePermissionsTab from './purchase-permissions-tab';
 import { GrantMaterialVerificationTab } from './grant-material-verification-tab';
 import { GrantBranchAllocationsTab } from './grant-branch-allocations-tab';
-import { GrantPendingApprovalsTab } from './grant-pending-approvals-tab';
 import { GrantFinanceLinkageTab } from './grant-finance-linkage-tab';
 import { GrantUtilizationAuditTab } from './grant-utilization-audit-tab';
 import { GrantAdvanceReceivedTab } from './grant-advance-received-tab';
@@ -323,7 +321,7 @@ export default function GrantManagementPage() {
                         Grant Hub
                     </h1>
                     <p className="text-muted-foreground font-medium text-base">
-                        Manage institutional endowments, branch allotments, purchase permissions, verified bills, and finance ledger reconciliations.
+                        Manage institutional endowments, branch allotments, verified bills, and finance ledger reconciliations.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-white dark:bg-slate-900 px-4 py-3 shadow-sm">
@@ -421,21 +419,9 @@ export default function GrantManagementPage() {
                 </Card>
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-amber-700">7. Awaiting Auth</div>
-                    <div className="text-xl font-black text-amber-700 mt-1 font-mono">{portfolioSummary.totalPaymentsAwaitingAuth}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Unpassed vouchers</div>
-                </Card>
-
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
                     <div className="text-[9px] font-black uppercase tracking-wider text-emerald-600">8. Unspent Cash</div>
                     <div className="text-xl font-black text-emerald-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalUnspentCash)}</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">Received minus paid</div>
-                </Card>
-
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-indigo-600">9. Pending Requests</div>
-                    <div className="text-xl font-black text-indigo-600 mt-1 font-mono">{portfolioSummary.totalPendingPermissions > 0 ? currencyFormatter.format(portfolioSummary.totalPendingPermissions) : '0'}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">In approval workflow</div>
                 </Card>
 
                 <Card className={cn(
@@ -455,12 +441,10 @@ export default function GrantManagementPage() {
                         {[
                             { value: 'grants', label: 'Grant Portfolio', icon: Award },
                             { value: 'register', label: 'Detailed Register', icon: FileText },
-                            { value: 'permissions', label: 'Purchase Authorizations', icon: ShieldCheck },
                             { value: 'material-verification', label: 'Material & Bills Verification', icon: PackageCheck },
                             { value: 'finance-linkage', label: 'Finance Linkage & Vouchers', icon: Landmark },
                             { value: 'branch-allocations', label: 'Branch Allocations', icon: Building2 },
                             { value: 'advance-received', label: 'Advance Received', icon: HandCoins },
-                            { value: 'pending-approvals', label: 'Pending Approvals', icon: ShieldAlert },
                             { value: 'utilization-reports', label: 'Utilization & UC Reports', icon: BarChart3 },
                         ].map(tab => (
                             <TabsTrigger 
@@ -524,10 +508,6 @@ export default function GrantManagementPage() {
                         </Card>
                     </TabsContent>
 
-                    {/* Tab 3: Purchase Authorizations */}
-                    <TabsContent value="permissions" className="m-0 focus-visible:ring-0">
-                        <PurchasePermissionsTab />
-                    </TabsContent>
 
                     {/* Tab 4: Material & Bills Verification */}
                     <TabsContent value="material-verification" className="m-0 focus-visible:ring-0">
@@ -552,11 +532,6 @@ export default function GrantManagementPage() {
                           expenses={expenses || []}
                           bills={bills || []}
                         />
-                    </TabsContent>
-
-                    {/* Tab 7: Pending Permissions & Approvals */}
-                    <TabsContent value="pending-approvals" className="m-0 focus-visible:ring-0">
-                        <GrantPendingApprovalsTab grants={grants} />
                     </TabsContent>
 
                     {/* Tab 8: Utilization and Audit Reports */}
