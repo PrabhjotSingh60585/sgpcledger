@@ -7,7 +7,14 @@ import { sanitizeEmailText, normalizeDateToIso } from './bank-email-parser-servi
 import { getEnvValue } from '@/lib/runtime-credentials';
 
 export type DakDirection = 'INWARD' | 'OUTWARD';
-const ALLOWED_MIME = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+const ALLOWED_MIME = new Set([
+  'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain', 'text/csv',
+]);
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 
 function getStorageBucketName(admin?: { app: { options: { storageBucket?: string } } } | null): string {
@@ -157,7 +164,7 @@ export async function syncGmailDak(params: {
     senderFilter = '(' + senders.map(sender => sender.includes('@') ? 'from:' + sender : 'from:' + sender.replace(/^@/, '')).join(' OR ') + ')';
   }
 
-  const query = [direction === 'INWARD' ? 'in:anywhere -in:sent' : 'in:sent', 'after:' + after, 'before:' + before, 'has:attachment', '(filename:pdf OR filename:jpg OR filename:jpeg OR filename:png)', senderFilter].filter(Boolean).join(' ');
+  const query = [direction === 'INWARD' ? 'in:anywhere -in:sent' : 'in:sent', 'after:' + after, 'before:' + before, 'has:attachment', senderFilter].filter(Boolean).join(' ');
   const list = await gmail.users.messages.list({ userId: 'me', q: query, maxResults: 100 });
   const messages = list.data.messages || [];
   const bucketName = getStorageBucketName(admin);

@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   ExternalLink,
-  Sparkles,
   Info,
   Clock,
   Landmark,
@@ -46,7 +45,6 @@ export function GmailConnectionCentre() {
   const [testingId, setTestingId] = React.useState<string | null>(null);
   const [disconnectingId, setDisconnectingId] = React.useState<string | null>(null);
   const [selectedPurpose, setSelectedPurpose] = React.useState<'banking' | 'communication' | 'both'>('both');
-  const [isSimulating, setIsSimulating] = React.useState(false);
 
 
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
@@ -158,30 +156,6 @@ export function GmailConnectionCentre() {
     }
   };
 
-  const handleSimulateBankAlerts = async () => {
-    try {
-      setIsSimulating(true);
-      const now = new Date();
-      const financialYearStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-      const res = await fetch('/api/gmail/bank-sync', {
-        method: 'POST',
-        headers: await getAuthHeaders(),
-        body: JSON.stringify({ branchId, simulate: true, startDate: financialYearStart + '-04-01', endDate: (financialYearStart + 1) + '-03-31' }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast({
-          title: 'Simulation Complete 🏦',
-          description: data.message,
-        });
-      }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message });
-    } finally {
-      setIsSimulating(false);
-    }
-  };
-
   return (
     <div className="space-y-6 w-full max-w-7xl mx-auto">
       {/* ── Top Header Card ─────────────────────────────────────────────────── */}
@@ -223,19 +197,6 @@ export function GmailConnectionCentre() {
             <Mail className="h-4 w-4" />
             Connect Google Gmail
           </Button>
-
-
-
-          <Button
-            variant="outline"
-            onClick={handleSimulateBankAlerts}
-            disabled={isSimulating}
-            className="rounded-2xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs h-11 px-5 backdrop-blur-md gap-2"
-          >
-            <Sparkles className="h-4 w-4 text-amber-300" />
-            {isSimulating ? 'Simulating…' : 'Simulate Bank Alerts (Demo)'}
-          </Button>
-
           <Button
             variant="ghost"
             onClick={fetchAccounts}
@@ -261,7 +222,7 @@ export function GmailConnectionCentre() {
             <Mail className="h-12 w-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
             <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No Gmail Accounts Connected</h4>
             <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-              Click <b>Connect Google Gmail</b> above to authenticate with Google OAuth 2.0, or use the <b>Simulate Bank Alerts</b> button to test bank email reconciliation.
+              Click <b>Connect Google Gmail</b> above to authenticate with Google OAuth 2.0 and import real bank notifications and correspondence.
             </p>
           </Card>
         )}

@@ -181,6 +181,26 @@ export interface TallyImportBatch {
 
 export const TALLY_BATCHES_STORAGE_KEY = 'sgpc_tally_import_batches';
 export const TALLY_COMPANY_STORAGE_KEY = 'sgpc_tally_company_name';
+export const TALLY_ACCOUNTING_IMPORT_ENABLED_KEY = 'sgpc_tally_accounting_import_enabled_v1';
+
+export function getTallyAccountingImportEnabled(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return localStorage.getItem(TALLY_ACCOUNTING_IMPORT_ENABLED_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setTallyAccountingImportEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(TALLY_ACCOUNTING_IMPORT_ENABLED_KEY, enabled ? 'true' : 'false');
+    window.dispatchEvent(new Event('sgpc:tally-import-setting-updated'));
+  } catch (error) {
+    console.error('Failed to save ERP import setting', error);
+  }
+}
 
 export function getStoredTallyCompanyName(fallback = 'Baba Ajapal Singh Khalsa Public School, Nabha'): string {
   if (typeof window === 'undefined') return fallback;
@@ -1548,6 +1568,9 @@ export async function commitTallyImportBatch({
   message: string;
   targetModulesSummary: string;
 }> {
+  if (!getTallyAccountingImportEnabled()) {
+    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: 'ERP/Tally imports are paused in Account Management. Turn on ERP imports to post this batch.', targetModulesSummary: '' };
+  }
   const validYearMatch = /^(\d{4})-(\d{2}|\d{4})$/.exec(financialYear || '');
   const matchedEndYear = validYearMatch ? Number(validYearMatch[2].length === 2 ? `${validYearMatch[1].slice(0, 2)}${validYearMatch[2]}` : validYearMatch[2]) : NaN;
   if (!validYearMatch || matchedEndYear !== Number(validYearMatch[1]) + 1) {

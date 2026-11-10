@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -52,7 +53,7 @@ import {
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
-import { getStoredTallyBatches, TallyImportBatch } from '@/lib/tally-importer';
+import { getStoredTallyBatches, TallyImportBatch, getTallyAccountingImportEnabled, setTallyAccountingImportEnabled } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -139,9 +140,17 @@ export default function AccountsHubPage() {
   const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
+  const [tallyImportsEnabled, setTallyImportsEnabled] = useState(true);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const refreshTallyImportSetting = () => setTallyImportsEnabled(getTallyAccountingImportEnabled());
+    refreshTallyImportSetting();
+    window.addEventListener('sgpc:tally-import-setting-updated', refreshTallyImportSetting);
+    return () => window.removeEventListener('sgpc:tally-import-setting-updated', refreshTallyImportSetting);
+  }, []);
 
   // Slide visibility preferences
   const [disabledSlideIds, setDisabledSlideIds] = useState<string[]>([]);
@@ -1552,6 +1561,37 @@ export default function AccountsHubPage() {
       {/* TAB 6: TALLY SYNC & BANK RECONCILIATION */}
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          <Card className="border-slate-200 shadow-sm">
+            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-bold">ERP / Tally data intake</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {tallyImportsEnabled
+                    ? 'ERP batches can be imported into Account Management.'
+                    : 'Incoming ERP batches are paused. Existing accounting records are unchanged.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className={`text-xs font-bold ${tallyImportsEnabled ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {tallyImportsEnabled ? 'Imports on' : 'Imports paused'}
+                </span>
+                <Switch
+                  checked={tallyImportsEnabled}
+                  aria-label="Allow ERP and Tally data imports into Account Management"
+                  onCheckedChange={(enabled) => {
+                    setTallyAccountingImportEnabled(enabled);
+                    setTallyImportsEnabled(enabled);
+                    toast({
+                      title: enabled ? 'ERP imports enabled' : 'ERP imports paused',
+                      description: enabled
+                        ? 'New Tally batches can be imported into Account Management.'
+                        : 'New Tally batches cannot be posted into Account Management until imports are re-enabled.',
+                    });
+                  }}
+                />
+              </div>
+            </CardContent>
+          </Card>
           {/* Subtabs Pill Switcher */}
           <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
             <button

@@ -9,10 +9,10 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { RefreshCw, FileText, Download, CheckCircle2, Inbox, Send, Loader2 } from 'lucide-react';
+import { RefreshCw, FileText, Download, CheckCircle2, Inbox, Send, Loader2, ExternalLink } from 'lucide-react';
 
 type DakRecord = {
-  id: string; branchId: string; direction: 'INWARD' | 'OUTWARD'; sender: string; recipient: string;
+  id: string; branchId: string; direction: 'INWARD' | 'OUTWARD'; sender: string; recipient: string; gmailMessageId?: string;
   subject: string; emailReceivedAt: string; threadId?: string; extractedText?: string; letterDate?: string | null; letterNumber?: string | null;
   category: string; suggestedPurpose: string; urgency: string; status: string; attachments: Array<{filename:string;mimeType:string;size:number;storagePath:string;ocrStatus:string}>;
 };
@@ -90,8 +90,8 @@ export function GmailDakIntelligenceDesk() {
       if (!connectionId) {
         const accountResponse = await fetch('/api/gmail/accounts?branchId=' + encodeURIComponent(branchId), { headers: authHeaders });
         const accountData = await accountResponse.json();
-        const account = (accountData.accounts || []).find((item: any) => item.status === 'Connected' && item.hasRefreshToken && (item.purpose === 'both' || item.purpose === 'banking' || item.purpose === 'communication'));
-        if (!account) throw new Error('No verified Gmail OAuth connection found for this institution. Connect Gmail first.');
+        const account = (accountData.accounts || []).find((item: any) => item.status === 'Connected' && item.hasRefreshToken && (item.purpose === 'both' || item.purpose === 'banking'));
+        if (!account) throw new Error('Connect a Gmail account for Banking or Banking + Communication. Reading Dak requires Gmail read access; a Communication-only connection cannot read mail.');
         setConnectionId(account.id);
         const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId: account.id, direction, startDate, endDate }) });
         const json = await response.json();
@@ -238,8 +238,13 @@ export function GmailDakIntelligenceDesk() {
                   <div><span className="text-muted-foreground">Purpose:</span> {record.suggestedPurpose}</div>
                   <div><span className="text-muted-foreground">Letter ref/date:</span> {record.letterNumber || '—'} / {record.letterDate || '—'}</div>
                 </div>
+                {record.extractedText && <details className="rounded-md bg-muted/40 px-3 py-2">
+                  <summary className="cursor-pointer text-xs font-semibold">Original email text</summary>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{record.extractedText}</p>
+                </details>}
                 <div className="flex flex-wrap gap-2">
                   {record.attachments.map((attachment, index) => <Button key={attachment.storagePath} size="sm" variant="outline" onClick={() => openAttachment(attachment.storagePath)}><Download className="mr-1 h-3.5 w-3.5"/>{attachment.filename}</Button>)}
+                  {record.gmailMessageId && <Button asChild size="sm" variant="outline"><a href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(record.gmailMessageId)}`} target="_blank" rel="noreferrer"><ExternalLink className="mr-1 h-3.5 w-3.5"/>Open in Gmail</a></Button>}
                 </div>
                 <div className="flex justify-end">
                   <Button size="sm" onClick={() => register(record)} disabled={registering === record.id || record.status === 'REGISTERED'}>{registering === record.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CheckCircle2 className="mr-2 h-4 w-4"/>}{record.status === 'REGISTERED' ? 'Registered' : record.direction === 'INWARD' ? 'Review & register inward' : 'Mark outward reviewed'}</Button>

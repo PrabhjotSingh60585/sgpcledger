@@ -17,7 +17,6 @@ import {
   ArrowUpRight,
   ShieldCheck,
   RefreshCw,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
   Clock,
@@ -89,18 +88,18 @@ export function BankEmailReconciliationDesk() {
     fetchTransactions();
   }, [fetchTransactions]);
 
-  const handleScanEmails = async (simulate = false) => {
+  const handleScanEmails = async () => {
     try {
       setIsScanning(true);
       const res = await fetch('/api/gmail/bank-sync', {
         method: 'POST',
         headers: await getAuthHeaders(),
-        body: JSON.stringify({ branchId, simulate, startDate, endDate }),
+        body: JSON.stringify({ branchId, startDate, endDate }),
       });
       const data = await res.json();
       if (data.success) {
         toast({
-          title: simulate ? 'Simulation Generated 🏦' : 'Sync Complete ✅',
+          title: 'Sync Complete',
           description: data.message,
         });
         fetchTransactions();
@@ -248,22 +247,12 @@ export function BankEmailReconciliationDesk() {
             </div>
           </div>
           <Button
-            onClick={() => handleScanEmails(false)}
+            onClick={handleScanEmails}
             disabled={isScanning}
             className="rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs h-11 px-6 shadow-lg shadow-emerald-500/25 gap-2"
           >
             <RefreshCw className={`h-4 w-4 ${isScanning ? 'animate-spin' : ''}`} />
             {isScanning ? 'Scanning Gmail…' : 'Scan Banking Emails Now'}
-          </Button>
-
-          <Button
-            variant="outline"
-            onClick={() => handleScanEmails(true)}
-            disabled={isScanning}
-            className="rounded-2xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs h-11 px-5 backdrop-blur-md gap-2"
-          >
-            <Sparkles className="h-4 w-4 text-amber-300" />
-            Simulate Bank Alerts (Test Desk)
           </Button>
 
           <span className="text-xs text-slate-400 font-medium ml-auto">
@@ -382,7 +371,7 @@ export function BankEmailReconciliationDesk() {
         <CardContent className="p-0">
           {filteredAlerts.length === 0 && !isLoading && (
             <div className="p-12 text-center text-xs text-muted-foreground font-medium">
-              No transactions match the selected filter. Click <b>Simulate Bank Alerts</b> or <b>Scan Banking Emails</b> above.
+              No transactions match the selected filter. Connect the institution Gmail account and scan banking emails.
             </div>
           )}
 
@@ -431,11 +420,14 @@ export function BankEmailReconciliationDesk() {
                       <p className="text-xs text-muted-foreground font-medium line-clamp-1">
                         {alert.narration || 'No bank narration provided'}
                       </p>
+                      {alert.originalEmailReference?.subject && <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 line-clamp-1">Email: {alert.originalEmailReference.subject}</div>}
+                      {alert.snippet && <p className="text-xs text-muted-foreground line-clamp-2">{alert.snippet}</p>}
 
                       <div className="flex items-center gap-3 text-[11px] text-muted-foreground font-medium flex-wrap">
                         <span>Date: <b>{alert.date}</b></span>
                         {alert.referenceNumber && <span>Ref: <b className="font-mono">{alert.referenceNumber}</b></span>}
                         <span>Source: <b>{alert.originalEmailReference.sender}</b></span>
+                        {!alert.isSimulated && alert.originalEmailReference?.messageId && <a className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(alert.originalEmailReference.messageId)}`} target="_blank" rel="noreferrer">Open original email <ExternalLink className="h-3 w-3" /></a>}
                         {alert.isSimulated && <Badge variant="secondary">SIMULATION — NOT POSTABLE</Badge>}
                         {alert.matchedPaymentId && <Badge variant="outline" className="border-amber-400 text-amber-800">{alert.paymentMatchStatus?.replace(/_/g, ' ')}{alert.matchedPaymentName ? ' · ' + alert.matchedPaymentName : ''}{alert.matchedPaymentAdmissionNo ? ' (' + alert.matchedPaymentAdmissionNo + ')' : ''}</Badge>}
                         {alert.postedJournalId && (

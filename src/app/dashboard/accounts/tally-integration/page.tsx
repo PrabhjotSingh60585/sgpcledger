@@ -80,7 +80,8 @@ import {
   TallyDetectedFormat, 
   TallyBinaryMetadata,
   TallyTargetModule,
-  inferVoucherModuleBadges
+  inferVoucherModuleBadges,
+  getTallyAccountingImportEnabled,
 } from '@/lib/tally-importer';
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
@@ -600,6 +601,10 @@ export default function TallyIntegrationPage() {
   // Stage normalized Tally vouchers in the central immutable review queue.
   // This is deliberately separate from the legacy local import action below.
   const handleStageBatchForCentralReview = async () => {
+    if (!getTallyAccountingImportEnabled()) {
+      toast({ variant: 'destructive', title: 'ERP imports paused', description: 'Turn ERP / Tally data intake back on in Account Management before staging this batch.' });
+      return;
+    }
     if (!currentUser) {
       toast({ variant: 'destructive', title: 'Authentication required', description: 'Sign in again before staging Tally vouchers.' });
       return;
