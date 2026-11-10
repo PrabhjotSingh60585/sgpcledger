@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Settings, Loader2 } from 'lucide-react';
@@ -22,6 +23,8 @@ export function BiometricConfigDialog() {
   const [open, setOpen] = React.useState(false);
   const [ip, setIp] = React.useState('');
   const [port, setPort] = React.useState(4370);
+  const [allowedIPText, setAllowedIPText] = React.useState('');
+  const [enforceIpWhitelist, setEnforceIpWhitelist] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isTesting, setIsTesting] = React.useState(false);
   const [testResults, setTestResults] = React.useState<any>(null);
@@ -47,6 +50,8 @@ export function BiometricConfigDialog() {
           if (json.success && json.data) {
             setIp(json.data.ip || '');
             setPort(json.data.port || 4370);
+            setAllowedIPText(Array.isArray(json.data.allowedIPs) ? json.data.allowedIPs.join(', ') : '');
+            setEnforceIpWhitelist(json.data.enforceIpWhitelist === true);
           } else if (!json.success) {
             throw new Error(json.error || 'Could not load biometric configuration.');
           }
@@ -65,7 +70,13 @@ export function BiometricConfigDialog() {
       const res = await fetch('/api/biometric/config', {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ branchId, ip, port })
+        body: JSON.stringify({
+          branchId,
+          ip,
+          port,
+          allowedIPs: allowedIPText.split(',').map(value => value.trim()).filter(Boolean),
+          enforceIpWhitelist,
+        })
       });
       const json = await res.json();
       if (json.success) {
@@ -127,6 +138,20 @@ export function BiometricConfigDialog() {
               placeholder="e.g. 192.168.1.100"
               className="col-span-3 font-mono"
             />
+          </div>
+          <div className="space-y-2 rounded-lg border p-3">
+            <Label htmlFor="biometric-allowed-ips" className="text-xs font-bold">Webhook allowed public IPs</Label>
+            <Input
+              id="biometric-allowed-ips"
+              value={allowedIPText}
+              onChange={event => setAllowedIPText(event.target.value)}
+              placeholder="124.253.7.7, 203.0.113.10"
+              className="font-mono text-xs"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground">Use exact public IPs; separate multiple entries with commas.</span>
+              <Switch checked={enforceIpWhitelist} onCheckedChange={setEnforceIpWhitelist} aria-label="Enforce biometric webhook IP allowlist" />
+            </div>
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="port" className="text-right font-bold text-xs">

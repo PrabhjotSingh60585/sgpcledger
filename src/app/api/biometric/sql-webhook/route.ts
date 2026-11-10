@@ -21,7 +21,7 @@ import { normalizeName, matchEmployee } from '@/lib/attendance-parser';
 import fs from 'fs';
 import { isIP } from 'node:net';
 import { authenticateBiometricRequest, buildBiometricAuthError } from '@/lib/biometric-auth';
-import { authorizeBiometricSetupRequest } from '@/lib/biometric-setup-auth';
+import { authorizeBiometricPullRequest, authorizeBiometricSetupRequest } from '@/lib/biometric-setup-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -416,7 +416,10 @@ export async function POST(req: Request) {
 
     const { action = 'webhook_push' } = body;
     if (action !== 'webhook_push') {
-      const authorization = await authorizeBiometricSetupRequest(req, body.branchId);
+      const pullActions = new Set(['live_pull_sql', 'live_pull_universal', 'live_pull_adms', 'live_pull_vault', 'live_pull_device']);
+      const authorization = pullActions.has(action)
+        ? await authorizeBiometricPullRequest(req, body.branchId)
+        : await authorizeBiometricSetupRequest(req, body.branchId);
       if (!authorization.authorized) return authorization.response;
       body.branchId = authorization.branchId;
     }

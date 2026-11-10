@@ -122,9 +122,30 @@ export function getIpWhitelistPolicy(): { enforced: boolean; allowedIPs: string[
   return { enforced: false, allowedIPs: [] };
 }
 
-export function isClientIpAllowed(clientIp: string): boolean {
+export async function isClientIpAllowed(clientIp: string, branchId = ''): Promise<boolean> {
   if (!clientIp || clientIp === 'unknown') return true; // Cannot evaluate an unknown client.
-  const policy = getIpWhitelistPolicy();
+  let policy = getIpWhitelistPolicy();
+  try {
+    const db = getAdminDb();
+    if (db) {
+      let cloudConfig: any = null;
+      if (branchId) {
+        const branchConfig = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
+        if (branchConfig.exists) cloudConfig = branchConfig.data();
+      }
+      if (!cloudConfig) {
+        const globalConfig = await db.collection('system_settings').doc('biometric_config').get();
+        if (globalConfig.exists) cloudConfig = globalConfig.data();
+      }
+      if (cloudConfig && Array.isArray(cloudConfig.allowedIPs) && typeof cloudConfig.enforceIpWhitelist === 'boolean') {
+        const allowedIPs = cloudConfig.allowedIPs.map((value: unknown) => String(value).trim()).filter(Boolean);
+        const allowAll = allowedIPs.includes('*');
+        policy = { enforced: cloudConfig.enforceIpWhitelist && !allowAll, allowedIPs };
+      }
+    }
+  } catch (error) {
+    console.warn('[Biometric Auth] Could not read branch IP policy:', error);
+  }
   if (!policy.enforced) return true;
   return policy.allowedIPs.some((prefix) => clientIp.startsWith(prefix));
 }
@@ -186,7 +207,7 @@ export async function authenticateBiometricRequest(req: Request): Promise<Biomet
     return { authenticated: false, branchId, clientIp, via, reason: 'invalid_key' };
   }
 
-  if (!isClientIpAllowed(clientIp)) {
+  if (!(await isClientIpAllowed(clientIp, branchId))) {
     return { authenticated: false, branchId, clientIp, via, reason: 'ip_not_allowed' };
   }
 
@@ -222,7 +243,7 @@ export function buildBiometricAuthError(result: BiometricAuthResult): {
       success: false,
       error: `IP address (${result.clientIp}) is not authorized for biometric sync.`,
       hint:
-        'IP allow-listing is opt-in. Remove BIOMETRIC_ALLOWED_IPS / enforceIpWhitelist, or add this prefix to the list.',
+        'Add the device public IP to the branch Biometric Setup allowlist, or update BIOMETRIC_ALLOWED_IPS in the deployment environment if that variable is configured.',
     };
   }
   if (result.reason === 'missing_key') {

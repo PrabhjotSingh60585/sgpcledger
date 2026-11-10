@@ -87,11 +87,15 @@ function getResolvedConfig() {
   const allowedIPs = process.env.BIOMETRIC_ALLOWED_IPS
     ? process.env.BIOMETRIC_ALLOWED_IPS.split(',').map((s) => s.trim()).filter(Boolean)
     : diskConfig.allowedIPs || ['127.0.0.1', '192.168.', '10.', '*'];
+  const enforceIpWhitelist = process.env.BIOMETRIC_ENFORCE_IP_WHITELIST
+    ? !['false', '0'].includes(process.env.BIOMETRIC_ENFORCE_IP_WHITELIST.toLowerCase())
+    : diskConfig.enforceIpWhitelist === true;
 
   return {
     apiEnabled: diskConfig.apiEnabled !== undefined ? diskConfig.apiEnabled : true,
     apiKey,
     allowedIPs,
+    enforceIpWhitelist,
     ip: machineIp,
     port: machinePort,
     machine: {
@@ -180,6 +184,8 @@ export async function GET(req: Request) {
           if (cloudData.apiKey) {
             baseConfig.apiKey = cloudData.apiKey;
           }
+          if (Array.isArray(cloudData.allowedIPs)) baseConfig.allowedIPs = cloudData.allowedIPs;
+          if (typeof cloudData.enforceIpWhitelist === 'boolean') baseConfig.enforceIpWhitelist = cloudData.enforceIpWhitelist;
           if (cloudData.timeLimits) {
             baseConfig.timeLimits = {
               ...baseConfig.timeLimits,
@@ -206,7 +212,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs, timeLimits } = body;
+    const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs, enforceIpWhitelist, timeLimits } = body;
     const authorization = await authorizeBiometricSetupRequest(req, branchId);
     if (!authorization.authorized) return authorization.response;
 
@@ -217,6 +223,7 @@ export async function POST(req: Request) {
       branchId: authorization.branchId,
       apiKey: apiKey || baseConfig.apiKey,
       allowedIPs: allowedIPs || baseConfig.allowedIPs,
+      enforceIpWhitelist: typeof enforceIpWhitelist === 'boolean' ? enforceIpWhitelist : baseConfig.enforceIpWhitelist,
       timeLimits: timeLimits !== undefined ? timeLimits : baseConfig.timeLimits,
       machine: {
         ip: ip !== undefined ? ip : baseConfig.machine.ip,
