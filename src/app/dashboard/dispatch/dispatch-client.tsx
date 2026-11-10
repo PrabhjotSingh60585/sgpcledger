@@ -42,6 +42,7 @@ import * as XLSX from 'xlsx';
 import { CreateOutwardDispatchDialog } from '@/components/communication/create-outward-dispatch-dialog';
 import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-dialog';
 import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
+import { GmailDakIntelligenceDesk } from '@/components/communication/gmail-dak-intelligence-desk';
 
 interface DispatchClientProps {
   defaultInitialTab?: string;
@@ -79,6 +80,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       { id: 'inbox', label: isPunjabi ? 'ਆਮਦ ਡਾਕ (Inward)' : 'Inward Dak', icon: Inbox },
       canManageDispatch && { id: 'register', label: isPunjabi ? 'ਜਾਵਕ ਡਾਕ (Outward)' : 'Outward Dispatch', icon: Send },
       { id: 'diary_register', label: isPunjabi ? 'ਡਾਇਰੀ ਰਜਿਸਟਰ (Diary)' : 'Dak Diary Register', icon: BookCheck },
+      { id: 'gmail_intelligence', label: isPunjabi ? 'ਜੀਮੇਲ ਡਾਕ ਇੰਟੈਲੀਜੈਂਸ' : 'Gmail Dak Intelligence', icon: MailOpen },
       canManageDispatch && { id: 'editor', label: isPunjabi ? 'ਪੱਤਰ ਨਿਰਮਾਤਾ (Wizard)' : 'Letter Wizard', icon: PlusCircle },
       { id: 'letterheads', label: isPunjabi ? 'ਲੈਟਰਹੈੱਡ (Letterhead)' : 'Branch Letterhead', icon: Building2 },
       { id: 'resolutions', label: isPunjabi ? 'ਸਰਕੂਲਰ / ਮਤੇ' : 'Circulars & Memos', icon: FileText },
@@ -235,87 +237,26 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const [syncDaysBack, setSyncDaysBack] = React.useState('15');
 
   const handleSyncGmailLetters = async () => {
-    setIsSyncingGmail(true);
-    try {
-      // 1. Fetch connected institutional Gmail accounts
-      const branchId = currentUserProfile?.branchId || (currentUserRole === 'admin' ? 'main_branch' : 'branch');
-      let accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
-      let accData = await accRes.json();
-      let activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
-
-      // Auto-connect default institutional account if none connected
-      if (!activeConn) {
-        const autoRes = await fetch('/api/gmail/accounts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'auto_connect' }),
-        });
-        const autoData = await autoRes.json();
-        if (autoData.success && autoData.connection) {
-          activeConn = autoData.connection;
-        }
-      }
-
-      if (!activeConn?.id) {
-        if (!currentUserProfile?.gmailAuthorized) {
-          setGoogleAuthDialogOpen(true);
-          return;
-        }
-      }
-
-      // 2. Fetch real messages from institutional Gmail
-      const connId = activeConn?.id || 'conn-inst-default';
-      const msgRes = await fetch(`/api/gmail/messages?connectionId=${connId}&maxResults=30&q=newer_than:${syncDaysBack}d`);
-      const msgData = await msgRes.json();
-      const messages: any[] = msgData.messages || [];
-
-      let count = 0;
-      for (const msg of messages) {
-        // Skip purely automated bank alerts if they belong to banking, or import all official communications
-        const isAlreadyLogged = (receiptLetters || []).some(r => r.notes?.includes(msg.id) || r.subject === msg.subject);
-        if (isAlreadyLogged) continue;
-
-        const dateStr = msg.date ? new Date(msg.date).toISOString() : new Date().toISOString();
-        const shortId = msg.id.slice(-6).toUpperCase();
-
-        await addReceiptLetter({
-          receiptNo: `REC/${new Date().getFullYear()}/GMAIL-${shortId}`,
-          date: dateStr,
-          sender: msg.from || 'Official Correspondent via Gmail',
-          subject: msg.subject || 'Institutional Communication via Gmail',
-          notes: `[Gmail Msg ID: ${msg.id}] From: ${msg.from}. Direct import from Branch Gmail (${activeConn?.email || 'Institutional Mail'}). ${msg.snippet || ''}`.slice(0, 500),
-          fileUrl: 'https://placehold.co/600x400/png?text=Official+Gmail+Correspondence',
-          fileName: `gmail_message_${shortId}.png`,
-          fileType: 'image/png',
-        });
-        count++;
-      }
-
-      toast({
-        title: count > 0 ? 'Gmail Inward Sync Complete' : 'Inward DAK Synchronized',
-        description: count > 0
-          ? `Successfully imported ${count} real email(s) into Inward DAK Register from ${activeConn?.email || 'Institutional Account'}.`
-          : `All current emails from ${activeConn?.email || 'Institutional Account'} are already recorded in Inward Register.`,
-      });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Gmail Fetch Error', description: err.message || 'Unable to fetch branch emails.' });
-    } finally {
-      setIsSyncingGmail(false);
-    }
+    setActiveTab('gmail_intelligence');
   };
 
   const handleSyncBankAlertEmails = async () => {
     setIsSyncingBankMails(true);
     try {
       const branchId = currentUserProfile?.branchId || 'main_branch';
-      const accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
+      if (!currentUser) throw new Error('Sign in is required.');
+      const authHeaders = { Authorization: 'Bearer ' + await currentUser.getIdToken(), 'Content-Type': 'application/json' };
+      const accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`, { headers: authHeaders });
       const accData = await accRes.json();
-      const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
+      const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Connected' && a.hasRefreshToken && (a.purpose === 'banking' || a.purpose === 'both'));
 
+      const rangeEnd = new Date();
+      const rangeStart = new Date(rangeEnd);
+      rangeStart.setDate(rangeStart.getDate() - (parseInt(syncDaysBack, 10) || 15));
       const syncRes = await fetch('/api/gmail/bank-sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ connectionId: activeConn?.id || 'conn-inst-default', daysBack: parseInt(syncDaysBack, 10) || 15 }),
+        headers: authHeaders,
+        body: JSON.stringify({ branchId, connectionId: activeConn?.id, startDate: rangeStart.toISOString().slice(0, 10), endDate: rangeEnd.toISOString().slice(0, 10) }),
       });
       const syncData = await syncRes.json();
 
@@ -1762,6 +1703,9 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
         {/* Branch Letterhead Management */}
         <TabsContent value="letterheads" className="m-0 focus-visible:ring-0">
           <LetterheadManager />
+        </TabsContent>
+        <TabsContent value="gmail_intelligence" className="m-0 focus-visible:ring-0">
+          <GmailDakIntelligenceDesk />
         </TabsContent>
         </Tabs>
 

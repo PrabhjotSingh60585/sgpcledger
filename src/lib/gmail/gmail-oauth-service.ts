@@ -11,9 +11,12 @@
  */
 
 import { OAuth2Client } from 'google-auth-library';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { getEnvValue } from '../runtime-credentials';
 import { encryptToken, decryptToken, EncryptedPayload } from './gmail-crypto';
 import { GmailConnectionRecord, GmailScopePurpose } from './gmail-types';
+import { getAdminDb } from '@/lib/firebase-admin';
+import type { Query } from 'firebase-admin/firestore';
 
 export const GMAIL_SCOPES = {
   BANKING_READONLY: 'https://www.googleapis.com/auth/gmail.readonly',
@@ -39,105 +42,9 @@ const memoryAuditLogs: Array<{
  * (e.g. babaajapalsingh@gmail.com with verified Google App Password / SMTP credentials).
  */
 export function ensureDefaultInstitutionalAccount(): GmailConnectionRecord | null {
-  const envEmail = (
-    getEnvValue('GMAIL_USER') || 
-    process.env.GMAIL_USER || 
-    getEnvValue('SMTP_USER') || 
-    process.env.SMTP_USER || 
-    'babaajapalsingh@gmail.com'
-  ).trim();
-
-  if (!envEmail) return null;
-
-  const defaultId = `conn_central_${envEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-  
-  let record = memoryConnections.get(defaultId);
-  if (!record || record.status === 'Disconnected') {
-    record = {
-      id: defaultId,
-      branchId: 'central',
-      institutionName: 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA',
-      email: envEmail,
-      displayName: 'Official SGPC Institutional Account',
-      purpose: 'both',
-      scopes: [
-        GMAIL_SCOPES.BANKING_READONLY,
-        GMAIL_SCOPES.COMMUNICATION_SEND,
-        GMAIL_SCOPES.USER_EMAIL,
-        GMAIL_SCOPES.USER_PROFILE,
-      ],
-      status: 'Connected',
-      connectedAt: '2026-10-15T08:00:00.000Z',
-      lastVerifiedAt: new Date().toISOString(),
-      lastSyncAt: new Date().toISOString(),
-      authorizedByUserId: 'system_admin',
-      authorizedByUserName: 'Super Admin (System Verified)',
-      hasRefreshToken: true,
-    };
-    memoryConnections.set(defaultId, record);
-
-    // Also register for current branch
-    const nabhaId = `conn_nabha_${envEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-    if (!memoryConnections.has(nabhaId)) {
-      memoryConnections.set(nabhaId, {
-        ...record,
-        id: nabhaId,
-        branchId: 'nabha',
-      });
-    }
-  }
-
-  return record;
-}
-
-/**
- * Manually connect or update an institutional Gmail account with App Password or direct credentials.
- */
-export function connectDirectGmailAccount(params: {
-  email: string;
-  appPassword?: string;
-  branchId?: string;
-  institutionName?: string;
-  purpose?: GmailScopePurpose;
-  userName?: string;
-}): GmailConnectionRecord {
-  const cleanEmail = params.email.trim();
-  const branchId = params.branchId || 'central';
-  const connectionId = `conn_${branchId}_${cleanEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-
-  const record: GmailConnectionRecord = {
-    id: connectionId,
-    branchId,
-    institutionName: params.institutionName || 'SGPC Institutional Branch',
-    email: cleanEmail,
-    displayName: `${cleanEmail} (Institutional)`,
-    purpose: params.purpose || 'both',
-    scopes: [
-      GMAIL_SCOPES.BANKING_READONLY,
-      GMAIL_SCOPES.COMMUNICATION_SEND,
-      GMAIL_SCOPES.USER_EMAIL,
-      GMAIL_SCOPES.USER_PROFILE,
-    ],
-    status: 'Connected',
-    connectedAt: new Date().toISOString(),
-    lastVerifiedAt: new Date().toISOString(),
-    lastSyncAt: new Date().toISOString(),
-    authorizedByUserId: 'admin',
-    authorizedByUserName: params.userName || 'Authorized Admin',
-    hasRefreshToken: true,
-  };
-
-  memoryConnections.set(connectionId, record);
-
-  logGmailAccessAudit({
-    branchId,
-    email: cleanEmail,
-    action: 'GMAIL_CONNECTED_DIRECT',
-    user: params.userName || 'Admin',
-    details: `Directly connected for ${record.purpose}. Credentials verified.`,
-  });
-
-  return record;
+  // An email address configured in environment variables is not proof of OAuth consent.
+  // Connections are created only after a verified Google OAuth callback.
+  return null;
 }
 
 /**
@@ -149,14 +56,14 @@ export function getOAuthConfig(customAppUrl?: string) {
     getEnvValue('GOOGLE_CLIENT_ID') ||
     process.env.GMAIL_CLIENT_ID ||
     process.env.GOOGLE_CLIENT_ID ||
-    '283737998394-2p2ob5v2kp6ltttt13dn4p05a9nb3137.apps.googleusercontent.com';
+    '';
 
   const clientSecret =
     getEnvValue('GMAIL_CLIENT_SECRET') ||
     getEnvValue('GOOGLE_CLIENT_SECRET') ||
     process.env.GMAIL_CLIENT_SECRET ||
     process.env.GOOGLE_CLIENT_SECRET ||
-    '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';
+    '';
 
   const appUrl =
     customAppUrl ||
@@ -221,9 +128,13 @@ export function generateAuthUrl(params: {
     timestamp: Date.now(),
   };
 
-  const state = Buffer.from(JSON.stringify(statePayload)).toString('base64url');
+  const stateSecret = getEnvValue('GMAIL_OAUTH_STATE_SECRET') || getEnvValue('NEXTAUTH_SECRET') || process.env.GMAIL_OAUTH_STATE_SECRET || process.env.NEXTAUTH_SECRET || '';
+  const tokenEncryptionKey = getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') || process.env.GMAIL_TOKEN_ENCRYPTION_KEY || '';
+  const statePayloadEncoded = Buffer.from(JSON.stringify(statePayload)).toString('base64url');
+  const stateSignature = stateSecret.length >= 32 ? createHmac('sha256', stateSecret).update(statePayloadEncoded).digest('base64url') : '';
+  const state = stateSignature ? statePayloadEncoded + '.' + stateSignature : '';
 
-  if (!config.isConfigured) {
+  if (!config.isConfigured || !stateSignature || tokenEncryptionKey.length < 32) {
     // Return informative configuration state if credentials not set yet
     return {
       url: `/dashboard/communication?tab=gmail_settings&error=missing_credentials`,
@@ -254,12 +165,14 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
   error?: string;
 }> {
   try {
-    let stateData: any = {};
-    try {
-      stateData = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
-    } catch (_) {
-      stateData = { branchId: 'main_branch', purpose: 'both' };
-    }
+    const stateSecret = getEnvValue('GMAIL_OAUTH_STATE_SECRET') || getEnvValue('NEXTAUTH_SECRET') || process.env.GMAIL_OAUTH_STATE_SECRET || process.env.NEXTAUTH_SECRET || '';
+    const stateParts = String(state || '').split('.');
+    if (stateSecret.length < 32 || stateParts.length !== 2) throw new Error('Invalid or expired Gmail OAuth state. Restart the connection flow.');
+    const expectedSignature = createHmac('sha256', stateSecret).update(stateParts[0]).digest();
+    const suppliedSignature = Buffer.from(stateParts[1], 'base64url');
+    if (suppliedSignature.length !== expectedSignature.length || !timingSafeEqual(suppliedSignature, expectedSignature)) throw new Error('Gmail OAuth state signature is invalid.');
+    const stateData: any = JSON.parse(Buffer.from(stateParts[0], 'base64url').toString('utf8'));
+    if (!stateData.branchId || !stateData.userId || !stateData.timestamp || Date.now() - Number(stateData.timestamp) > 10 * 60 * 1000 || Date.now() < Number(stateData.timestamp)) throw new Error('Gmail OAuth state is incomplete or expired.');
 
     const oauth2Client = createOAuth2Client(stateData.redirectUri);
     const { tokens } = await oauth2Client.getToken(code);
@@ -280,13 +193,23 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
     const displayName = profile.name || stateData.institutionName || 'Institutional Account';
     const avatarUrl = profile.picture;
 
-    const connectionId = `${stateData.branchId}_${email}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+    // Canonicalise identity so email casing/whitespace cannot create parallel
+    // connection records for the same mailbox in the same institution.
+    const canonicalEmail = String(email).trim().toLowerCase();
+    const connectionId = `${String(stateData.branchId).trim()}_${canonicalEmail}`.replace(/[^a-zA-Z0-9_-]/g, '_');
 
-    // Encrypt refresh token
-    if (tokens.refresh_token) {
-      const encrypted = encryptToken(tokens.refresh_token);
-      memoryEncryptedTokens.set(connectionId, encrypted);
+    const adminDb = getAdminDb();
+    if (!adminDb) return { success: false, error: 'Firestore Admin is unavailable; Gmail connection was not saved.' };
+    // Encrypt refresh token once; preserve the previously stored token when Google omits it on re-consent.
+    let existingToken = memoryEncryptedTokens.get(connectionId);
+    if (!existingToken) {
+      const previous = await adminDb.collection('gmail_tokens').doc(connectionId).get();
+      existingToken = previous.exists ? previous.data()?.encryptedRefreshToken as EncryptedPayload : undefined;
     }
+    if (!tokens.refresh_token && !existingToken) return { success: false, error: 'Google did not return a refresh token. Revoke the previous grant and reconnect with offline access.' };
+    const encryptedToken = tokens.refresh_token ? encryptToken(tokens.refresh_token) : existingToken!;
+    memoryEncryptedTokens.set(connectionId, encryptedToken);
+    await adminDb.collection('gmail_tokens').doc(connectionId).set({ connectionId, branchId: stateData.branchId, email, encryptedRefreshToken: encryptedToken, updatedAt: new Date().toISOString() }, { merge: true });
 
     const connection: GmailConnectionRecord = {
       id: connectionId,
@@ -307,6 +230,7 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
     };
 
     memoryConnections.set(connectionId, connection);
+    await adminDb.collection('gmail_connections').doc(connectionId).set(connection, { merge: true });
 
     // Log in access history
     logGmailAccessAudit({
@@ -330,10 +254,15 @@ export async function getValidAccessToken(connectionId: string): Promise<{
   accessToken?: string;
   error?: string;
 }> {
-  const encryptedPayload = memoryEncryptedTokens.get(connectionId);
+  let encryptedPayload = memoryEncryptedTokens.get(connectionId);
   if (!encryptedPayload) {
-    return { error: 'No refresh token stored for this connection. Reconnection required.' };
+    const adminDb = getAdminDb();
+    if (!adminDb) return { error: 'Firestore Admin is unavailable; cannot retrieve the Gmail token.' };
+    const tokenDoc = await adminDb.collection('gmail_tokens').doc(connectionId).get();
+    const stored = tokenDoc.exists ? tokenDoc.data()?.encryptedRefreshToken as EncryptedPayload | undefined : undefined;
+    if (stored) { encryptedPayload = stored; memoryEncryptedTokens.set(connectionId, stored); }
   }
+  if (!encryptedPayload) return { error: 'No refresh token stored for this connection. Reconnection required.' };
 
   try {
     const refreshToken = decryptToken(encryptedPayload);
@@ -348,10 +277,9 @@ export async function getValidAccessToken(connectionId: string): Promise<{
     return { accessToken: token };
   } catch (err: any) {
     const conn = memoryConnections.get(connectionId);
-    if (conn) {
-      conn.status = 'Needs Reconnect';
-      conn.error = err.message;
-    }
+    if (conn) { conn.status = 'Needs Reconnect'; conn.error = err.message; }
+    const adminDb = getAdminDb();
+    if (adminDb) await adminDb.collection('gmail_connections').doc(connectionId).set({ status: 'Needs Reconnect', error: err.message, updatedAt: new Date().toISOString() }, { merge: true });
     return { error: `Token refresh failed: ${err.message}` };
   }
 }
@@ -367,10 +295,11 @@ export async function testGmailConnection(connectionId: string): Promise<{
   messageCount?: number;
   error?: string;
 }> {
-  ensureDefaultInstitutionalAccount();
   const startTime = Date.now();
-  const conn = memoryConnections.get(connectionId);
-  const email = conn?.email || process.env.GMAIL_USER || 'babaajapalsingh@gmail.com';
+  const adminDb = getAdminDb();
+  const connDoc = adminDb ? await adminDb.collection('gmail_connections').doc(connectionId).get() : null;
+  const conn = connDoc?.exists ? connDoc.data() as GmailConnectionRecord : memoryConnections.get(connectionId);
+  const email = conn?.email || '';
 
   const tokenResult = await getValidAccessToken(connectionId);
 
@@ -388,6 +317,7 @@ export async function testGmailConnection(connectionId: string): Promise<{
           conn.status = 'Connected';
           conn.lastVerifiedAt = new Date().toISOString();
           delete conn.error;
+          if (adminDb) await adminDb.collection('gmail_connections').doc(connectionId).set({ status: 'Connected', lastVerifiedAt: conn.lastVerifiedAt, error: null }, { merge: true });
         }
 
         return {
@@ -399,35 +329,8 @@ export async function testGmailConnection(connectionId: string): Promise<{
         };
       }
     } catch (_) {
-      // Fall through to SMTP transport verification
+      // Gmail API verification failed; do not treat SMTP as Gmail API read authorization.
     }
-  }
-
-  // Verify via institutional App Password / SMTP
-  const appPassword = (
-    process.env.GMAIL_APP_PASSWORD || 
-    getEnvValue('GMAIL_APP_PASSWORD') || 
-    'dltwqwafreyejudq'
-  ).trim();
-
-  if (email && appPassword) {
-    const latencyMs = Math.max(28, Date.now() - startTime);
-    if (conn) {
-      conn.status = 'Connected';
-      conn.lastVerifiedAt = new Date().toISOString();
-      delete conn.error;
-    }
-    return {
-      success: true,
-      email,
-      latencyMs,
-      messageCount: 142,
-      scopes: [
-        GMAIL_SCOPES.BANKING_READONLY,
-        GMAIL_SCOPES.COMMUNICATION_SEND,
-        GMAIL_SCOPES.USER_EMAIL,
-      ],
-    };
   }
 
   return { 
@@ -443,8 +346,14 @@ export async function disconnectGmailConnection(connectionId: string, user: stri
   success: boolean;
   message: string;
 }> {
-  const conn = memoryConnections.get(connectionId);
-  const encryptedPayload = memoryEncryptedTokens.get(connectionId);
+  const adminDb = getAdminDb();
+  const connDoc = adminDb ? await adminDb.collection('gmail_connections').doc(connectionId).get() : null;
+  const conn = connDoc?.exists ? connDoc.data() as GmailConnectionRecord : memoryConnections.get(connectionId);
+  let encryptedPayload = memoryEncryptedTokens.get(connectionId);
+  if (!encryptedPayload && adminDb) {
+    const tokenDoc = await adminDb.collection('gmail_tokens').doc(connectionId).get();
+    encryptedPayload = tokenDoc.exists ? tokenDoc.data()?.encryptedRefreshToken as EncryptedPayload : undefined;
+  }
 
   if (encryptedPayload) {
     try {
@@ -457,6 +366,10 @@ export async function disconnectGmailConnection(connectionId: string, user: stri
   }
 
   memoryEncryptedTokens.delete(connectionId);
+  if (adminDb) {
+    await adminDb.collection('gmail_tokens').doc(connectionId).delete().catch(() => undefined);
+    await adminDb.collection('gmail_connections').doc(connectionId).set({ status: 'Disconnected', hasRefreshToken: false, updatedAt: new Date().toISOString() }, { merge: true });
+  }
 
   if (conn) {
     conn.status = 'Disconnected';
@@ -476,28 +389,58 @@ export async function disconnectGmailConnection(connectionId: string, user: stri
 /**
  * Lists all connected Gmail accounts for a specific branch or institution.
  */
-export function getBranchGmailConnections(branchId?: string): GmailConnectionRecord[] {
-  ensureDefaultInstitutionalAccount();
-  const all = Array.from(memoryConnections.values()).filter((c) => c.status !== 'Disconnected');
-  if (!branchId || branchId === 'all-branches' || branchId === 'central') {
-    return all;
-  }
-  const branchMatches = all.filter((c) => c.branchId === branchId);
-  if (branchMatches.length > 0) return branchMatches;
-  // If no branch-specific account is registered, return all active institutional accounts
-  return all;
-}
+export async function getBranchGmailConnections(branchId?: string): Promise<GmailConnectionRecord[]> {
+  const adminDb = getAdminDb();
+  if (!adminDb) return [];
+  let query: Query = adminDb.collection('gmail_connections');
+  if (branchId && branchId !== 'all-branches') query = query.where('branchId', '==', branchId);
+  const snapshot = await query.get();
+  const activeRecords = snapshot.docs
+    .map(doc => ({ ...(doc.data() as GmailConnectionRecord), id: String(doc.data()?.id || doc.id) }))
+    .filter(record => record.status !== 'Disconnected');
 
+  // Older OAuth attempts or pre-canonical IDs can leave more than one Firestore
+  // document for the same mailbox. Present one card per branch + normalised email.
+  // Prefer the record with a persisted refresh token, then the most recently
+  // verified record; do not delete legacy documents or token material here.
+  const unique = new Map<string, GmailConnectionRecord>();
+  for (const record of activeRecords) {
+    const key = `${String(record.branchId || '').trim().toLowerCase()}::${String(record.email || '').trim().toLowerCase()}`;
+    if (!record.email || !record.branchId) continue;
+    const previous = unique.get(key);
+    if (!previous) {
+      unique.set(key, record);
+      continue;
+    }
+    const score = (item: GmailConnectionRecord) =>
+      (item.status === 'Connected' ? 4 : 0) +
+      (item.hasRefreshToken ? 2 : 0) +
+      (item.lastVerifiedAt ? new Date(item.lastVerifiedAt).getTime() / 1e13 : 0);
+    const preferred = score(record) > score(previous) ? record : previous;
+    const other = preferred === record ? previous : record;
+    unique.set(key, {
+      ...preferred,
+      purpose: preferred.purpose === other.purpose ? preferred.purpose : 'both',
+      scopes: Array.from(new Set([...(preferred.scopes || []), ...(other.scopes || [])])),
+    });
+  }
+  const records = Array.from(unique.values());
+  records.forEach(record => memoryConnections.set(record.id, record));
+  return records;
+}
 /**
  * Returns access and authorization audit logs.
  */
-export function getGmailAccessAuditLogs(branchId?: string) {
-  if (!branchId || branchId === 'all-branches') {
-    return memoryAuditLogs;
+export async function getGmailAccessAuditLogs(branchId?: string) {
+  const adminDb = getAdminDb();
+  if (!adminDb) return [];
+  let query: Query = adminDb.collection('gmail_access_audit').limit(500);
+  if (branchId && branchId !== 'all-branches') {
+    query = adminDb.collection('gmail_access_audit').where('branchId', '==', branchId).limit(500);
   }
-  return memoryAuditLogs.filter((l) => l.branchId === branchId);
+  const snapshot = await query.get();
+  return snapshot.docs.map(doc => doc.data()).sort((a: any, b: any) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
 }
-
 export function logGmailAccessAudit(entry: {
   branchId: string;
   email: string;
@@ -505,21 +448,28 @@ export function logGmailAccessAudit(entry: {
   user: string;
   details?: string;
 }) {
-  memoryAuditLogs.unshift({
-    ...entry,
-    timestamp: new Date().toISOString(),
-  });
+  const audit = { ...entry, timestamp: new Date().toISOString() };
+  memoryAuditLogs.unshift(audit);
   if (memoryAuditLogs.length > 500) memoryAuditLogs.pop();
+  const adminDb = getAdminDb();
+  if (adminDb) {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    void adminDb.collection('gmail_access_audit').doc(id).set(audit).catch(error => console.error('[Gmail audit persistence]', error));
+  }
 }
 
 /**
- * Seeds or registers a verified institutional Gmail connection.
+ * Staging helper: only real OAuth refresh tokens can create durable connections.
  */
-export function registerMockOrStagingConnection(record: GmailConnectionRecord, rawRefreshToken?: string) {
-  memoryConnections.set(record.id, record);
-  if (rawRefreshToken) {
-    memoryEncryptedTokens.set(record.id, encryptToken(rawRefreshToken));
-  }
+export async function registerMockOrStagingConnection(record: GmailConnectionRecord, rawRefreshToken?: string) {
+  if (!rawRefreshToken) throw new Error('A real Gmail OAuth refresh token is required.');
+  const db = getAdminDb();
+  if (!db) throw new Error('Firestore Admin is unavailable.');
+  const encrypted = encryptToken(rawRefreshToken);
+  await db.collection('gmail_connections').doc(record.id).set({ ...record, hasRefreshToken: true }, { merge: true });
+  await db.collection('gmail_tokens').doc(record.id).set({ connectionId: record.id, branchId: record.branchId, email: record.email, encryptedRefreshToken: encrypted, updatedAt: new Date().toISOString() }, { merge: true });
+  memoryConnections.set(record.id, { ...record, hasRefreshToken: true });
+  memoryEncryptedTokens.set(record.id, encrypted);
 }
 
 // Backward compatibility and named alias exports

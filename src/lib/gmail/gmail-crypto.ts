@@ -15,16 +15,14 @@ const IV_LENGTH = 12; // Standard for AES-GCM
 const AUTH_TAG_LENGTH = 16;
 
 /**
- * Derives a consistent 32-byte encryption key.
- * Uses GMAIL_TOKEN_ENCRYPTION_KEY if set, or securely hashes a local fallback salt.
+ * Derives a consistent 32-byte encryption key from the dedicated server-only secret.
+ * Token encryption is disabled when that secret is missing; no deterministic fallback is allowed.
  */
 function getEncryptionKey(): Buffer {
-  const secret =
-    getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') ||
-    getEnvValue('NEXTAUTH_SECRET') ||
-    getEnvValue('FIREBASE_PRIVATE_KEY') ||
-    'sgpc-ledger-gmail-vault-deterministic-key-2026';
-
+  const secret = getEnvValue('GMAIL_TOKEN_ENCRYPTION_KEY') || process.env.GMAIL_TOKEN_ENCRYPTION_KEY;
+  if (!secret || secret.trim().length < 32) {
+    throw new Error('GMAIL_TOKEN_ENCRYPTION_KEY must be configured with at least 32 characters before Gmail OAuth tokens can be stored.');
+  }
   return crypto.createHash('sha256').update(secret).digest();
 }
 

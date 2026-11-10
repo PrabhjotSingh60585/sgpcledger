@@ -10,6 +10,9 @@
  */
 
 import type { ParsedBankAlert } from './gmail-types';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { validateAccountingSourceEvent } from '@/lib/accounting-integration';
+import { hashTransactionKey } from './gmail-crypto';
 import { getBranchBankAlerts } from './gmail-bank-transaction-service';
 
 export interface BRSLineItem {
@@ -140,81 +143,96 @@ export function reconcileBankAlertWithLedger(
  */
 export async function approveAndPostBankAlertJV(
   alertId: string,
-  options: {
-    approvedBy: string;
-    branchId: string;
-    debitAccount: string;
-    creditAccount: string;
-    narration?: string;
-    financialYear: string;
-  }
-): Promise<{
-  success: boolean;
-  journalVoucherId?: string;
-  error?: string;
-  alert?: ParsedBankAlert;
-}> {
-  // 1. Retrieve alert
+  options: { approvedBy: string; approvedRole?: string; branchId: string; debitAccount: string; creditAccount: string; narration?: string; financialYear: string }
+): Promise<{ success: boolean; journalVoucherId?: string; error?: string; alert?: ParsedBankAlert }> {
+  const db = getAdminDb();
+  if (!db) return { success: false, error: 'Accounting database is unavailable. No journal was posted.' };
   const alerts = await getBranchBankAlerts(options.branchId);
-  const alert = alerts.find(a => a.id === alertId);
-
-  if (!alert) {
-    return { success: false, error: `Bank alert "${alertId}" not found for branch ${options.branchId}.` };
-  }
-
-  if (alert.reconciliationStatus === 'VERIFIED') {
-    return { success: false, error: 'This transaction alert has already been verified and posted.' };
-  }
-
-  // 2. Strict double-entry balance check:
-  // For CREDIT (Receipt): Debit Bank, Credit Income / Ledger
-  // For DEBIT (Payment): Debit Expense / Vendor, Credit Bank
+  const alert = alerts.find(item => item.id === alertId);
+  if (!alert) return { success: false, error: 'Bank alert not found for this institution.' };
+  if (alert.isSimulated) return { success: false, error: 'Simulated bank alerts are for testing only and cannot be posted to the accounting ledger.' };
+  if (alert.reconciliationStatus === 'VERIFIED') return { success: false, error: 'This bank transaction has already been reconciled.' };
+  if (alert.matchedPaymentId || alert.paymentMatchStatus === 'AMBIGUOUS_MATCH') return { success: false, error: 'This credit may relate to an online fee payment. Resolve the fee-payment match before posting a separate journal.' };
   const amount = Number(alert.amount);
-  if (isNaN(amount) || amount <= 0) {
-    return { success: false, error: 'Invalid transaction amount for accounting entry.' };
+  if (!Number.isFinite(amount) || amount <= 0) return { success: false, error: 'A positive bank transaction amount is required.' };
+  if (!options.debitAccount || !options.creditAccount || options.debitAccount === options.creditAccount) return { success: false, error: 'Select two distinct valid ledger accounts.' };
+  const accountingDate = String(alert.transactionDate || alert.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(accountingDate)) return { success: false, error: 'The bank transaction has no valid accounting date.' };
+  const eventId = 'bankadj_' + hashTransactionKey([options.branchId, alert.id]);
+  const sourceRef = db.collection('accounting_source_events').doc(eventId);
+  const journalRef = db.collection('accounting_journal_entries').doc(eventId);
+  const alertRef = db.collection('bank_email_transactions').doc(alert.id);
+  const auditRef = db.collection('audit_logs').doc();
+  const narration = String(options.narration || ('Bank reconciliation: ' + alert.bankName + ' Ref ' + (alert.referenceNumber || 'N/A'))).slice(0, 1000);
+  const lines = [
+    { lineNo: 1, accountId: options.debitAccount, debit: Number(amount.toFixed(2)), credit: 0, narration },
+    { lineNo: 2, accountId: options.creditAccount, debit: 0, credit: Number(amount.toFixed(2)), narration },
+  ];
+  try {
+    const result = await db.runTransaction(async (tx: any) => {
+      const [currentAlertSnap, sourceSnap, journalSnap, periodsSnap] = await Promise.all([
+        tx.get(alertRef), tx.get(sourceRef), tx.get(journalRef),
+        tx.get(db.collection('accounting_periods').where('isLocked', '==', true)),
+      ]);
+      if (!currentAlertSnap.exists || currentAlertSnap.data()?.branchId !== options.branchId) throw new Error('Bank alert no longer exists for this institution.');
+      if (journalSnap.exists) {
+        const existingJournal = journalSnap.data() || {};
+        if (String(existingJournal.branchId || '') !== options.branchId) throw new Error('Existing journal belongs to another institution.');
+        tx.update(alertRef, { reconciliationStatus: 'VERIFIED', status: 'VERIFIED', postedJournalId: journalRef.id, matchedVoucherId: journalRef.id, matchedVoucherType: 'Bank Adjustment Journal', approvedBy: options.approvedBy, approvedAt: new Date().toISOString(), requiresAccountantApproval: false, updatedAt: new Date().toISOString() });
+        return { alreadyPosted: true, journalId: journalRef.id };
+      }
+      if (sourceSnap.exists) throw new Error('An accounting source event exists without its journal. Audit reconciliation is required.');
+      const currentAlert = currentAlertSnap.data() || {};
+      if (currentAlert.reconciliationStatus === 'VERIFIED') throw new Error('Bank transaction was already reconciled.');
+      if (currentAlert.matchedPaymentId) throw new Error('This credit is linked to a student fee payment and cannot be posted as a second journal.');
+      const lockedPeriods = periodsSnap.docs.map((doc: any) => ({ id: doc.id, ...(doc.data() || {}) }))
+        .filter((period: any) => !period.branchId || period.branchId === 'all' || period.branchId === options.branchId);
+      const event = {
+        id: eventId, eventId, sourceModule: 'bank_adjustment' as const, sourceRecordId: alert.id,
+        branchId: options.branchId, accountingDate, currency: 'INR', narration, amount,
+        status: 'approved', postingStatus: 'pending', requiredApprovals: [],
+        completedApprovals: ['bank_reconciliation', 'accountant'], auditReason: 'Accountant-approved Gmail bank transaction reconciliation.',
+        lines,
+      };
+      const validation = validateAccountingSourceEvent(event, { lockedPeriods });
+      if (!validation.ok) throw new Error(validation.error);
+      const now = new Date().toISOString();
+      tx.create(sourceRef, { ...event, postingStatus: 'posted', journalEntryId: journalRef.id, postedAt: now, postedBy: options.approvedBy, createdAt: now, updatedAt: now });
+      tx.create(journalRef, {
+        id: journalRef.id, eventId, sourceModule: 'bank_adjustment', sourceRecordId: alert.id,
+        branchId: options.branchId, accountingDate, currency: 'INR', narration, lines,
+        totalDebit: validation.totalDebit, totalCredit: validation.totalCredit, status: 'posted',
+        postedBy: options.approvedBy, postedRole: options.approvedRole || 'authorised_finance', postedAt: now, createdAt: now, idempotencyKey: eventId,
+      });
+      tx.update(alertRef, {
+        reconciliationStatus: 'VERIFIED', status: 'VERIFIED', postedJournalId: journalRef.id,
+        matchedVoucherId: journalRef.id, matchedVoucherType: 'Bank Adjustment Journal',
+        approvedBy: options.approvedBy, approvedAt: now, requiresAccountantApproval: false, updatedAt: now,
+      });
+      tx.create(auditRef, {
+        action: 'ACCOUNTING_EVENT_POSTED', module: 'bank_reconciliation', recordId: alert.id,
+        accountingEventId: eventId, journalEntryId: journalRef.id, branchId: options.branchId,
+        actor: options.approvedBy, actorRole: options.approvedRole || 'authorised_finance', createdAt: now, narration,
+      });
+      return { alreadyPosted: false, journalId: journalRef.id };
+    });
+    const persistedJournal = await journalRef.get();
+    const persistedData = persistedJournal.data() || {};
+    const debit = Number(persistedData.totalDebit || 0);
+    const credit = Number(persistedData.totalCredit || 0);
+    if (!persistedJournal.exists || persistedData.status !== 'posted' || String(persistedData.branchId || '') !== options.branchId || Math.abs(debit - credit) > 0.005) {
+      await db.collection('accounting_posting_exceptions').doc(eventId).set({
+        eventId, branchId: options.branchId, reason: 'BANK_JOURNAL_POSTING_VERIFICATION_FAILED',
+        status: 'Quarantined', timestamp: new Date().toISOString(),
+      }, { merge: true });
+      return { success: false, error: 'Persisted journal verification failed. The transaction has been quarantined for audit.' };
+    }
+    const updatedAlerts = await getBranchBankAlerts(options.branchId);
+    return { success: true, journalVoucherId: result.journalId, alert: updatedAlerts.find(item => item.id === alertId) || alert };
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Unable to post bank adjustment journal.' };
   }
-
-  // 3. Generate balanced JV payload
-  const jvId = `JV-BNK-${Date.now().toString().slice(-6)}`;
-  const postedDate = alert.date || new Date().toISOString().split('T')[0];
-  const finalNarration = options.narration || 
-    `Automated Bank Settlement: ${alert.bankName} (${alert.accountSuffix}) Ref: ${alert.referenceNumber || 'N/A'}. ${alert.narration || ''}`;
-
-  const debitEntry = {
-    accountId: options.debitAccount,
-    debit: amount,
-    credit: 0,
-    narration: finalNarration,
-  };
-
-  const creditEntry = {
-    accountId: options.creditAccount,
-    debit: 0,
-    credit: amount,
-    narration: finalNarration,
-  };
-
-  // Double-entry validation: Total Debit must equal Total Credit
-  const totalDebit = debitEntry.debit;
-  const totalCredit = creditEntry.credit;
-  if (Math.abs(totalDebit - totalCredit) > 0.001) {
-    return { success: false, error: 'Double-entry integrity violation: Debit amount does not equal Credit amount.' };
-  }
-
-  // 4. Update the alert record
-  alert.reconciliationStatus = 'VERIFIED';
-  alert.postedJournalId = jvId;
-  alert.approvedBy = options.approvedBy;
-  alert.approvedAt = new Date().toISOString();
-  alert.requiresAccountantApproval = false;
-
-  return {
-    success: true,
-    journalVoucherId: jvId,
-    alert,
-  };
 }
-
 /**
  * Computes Bank Reconciliation Statement summary for a branch.
  */
@@ -222,7 +240,11 @@ export async function getBankReconciliationStatement(
   branchId: string,
   financialYear: string = '2026-27'
 ): Promise<BankReconciliationSummary> {
-  const alerts = await getBranchBankAlerts(branchId);
+  const requestedYear = Number(String(financialYear).split('-')[0]);
+  const currentYear = new Date().getFullYear();
+  const currentFinancialYearStart = new Date().getMonth() >= 3 ? currentYear : currentYear - 1;
+  const startYear = Number.isFinite(requestedYear) && requestedYear >= 2000 && requestedYear <= 2100 ? requestedYear : currentFinancialYearStart;
+  const alerts = await getBranchBankAlerts(branchId, undefined, { startDate: startYear + '-04-01', endDate: (startYear + 1) + '-03-31' });
 
   let verifiedInflow = 0;
   let verifiedOutflow = 0;

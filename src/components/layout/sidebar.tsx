@@ -868,6 +868,7 @@ export function AppSidebar() {
             { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
             { href: '/dashboard/communication?tab=gmail_inbox', label: isPunjabi ? 'ਜੀਮੇਲ ਇੰਸਟੀਚਿਊਸ਼ਨਲ ਡਾਕ' : 'Gmail Institutional Mail' },
             { href: '/dashboard/communication?tab=gmail_settings', label: isPunjabi ? 'ਜੀਮੇਲ ਕਨੈਕਸ਼ਨ ਸੈਟਿੰਗਜ਼' : 'Gmail Connection Centre' },
+            { href: '/dashboard/communication?tab=email_integration', label: isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Email Integration & Control Centre' },
           ]
         },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (canAccessApprovals ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'workflows' },

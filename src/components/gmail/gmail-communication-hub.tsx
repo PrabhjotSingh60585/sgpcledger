@@ -31,7 +31,7 @@ import {
 import type { GmailMessageItem, GmailConnectionRecord } from '@/lib/gmail/gmail-types';
 
 export function GmailCommunicationHub() {
-  const { currentBranchId, currentUserProfile } = useData();
+  const { currentBranchId, currentUserProfile, currentUser } = useData();
   const { toast } = useToast();
 
   const [connections, setConnections] = React.useState<Omit<GmailConnectionRecord, 'encryptedRefreshToken'>[]>([]);
@@ -41,6 +41,10 @@ export function GmailCommunicationHub() {
   const [selectedMessageHtml, setSelectedMessageHtml] = React.useState<string>('');
   const [isLoadingMessages, setIsLoadingMessages] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const currentYear = new Date().getFullYear();
+  const fyStart = new Date().getMonth() >= 3 ? currentYear : currentYear - 1;
+  const [startDate, setStartDate] = React.useState(fyStart + '-04-01');
+  const [endDate, setEndDate] = React.useState((fyStart + 1) + '-03-31');
   const [activeFolder, setActiveFolder] = React.useState<'inbox' | 'sent' | 'drafts' | 'circulars'>('inbox');
 
   // Compose state
@@ -51,12 +55,16 @@ export function GmailCommunicationHub() {
   const [isSending, setIsSending] = React.useState(false);
 
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
+  const getAuthHeaders = React.useCallback(async () => {
+    if (!currentUser) throw new Error('Sign in is required.');
+    return { Authorization: 'Bearer ' + await currentUser.getIdToken(), 'Content-Type': 'application/json' };
+  }, [currentUser]);
 
   // Load branch connections
   React.useEffect(() => {
     async function loadAccounts() {
       try {
-        const res = await fetch(`/api/gmail/accounts?branchId=${branchId}`);
+        const res = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers: await getAuthHeaders() });
         const data = await res.json();
         if (data.success && data.accounts?.length > 0) {
           setConnections(data.accounts);
@@ -67,7 +75,7 @@ export function GmailCommunicationHub() {
       }
     }
     loadAccounts();
-  }, [branchId]);
+  }, [branchId, getAuthHeaders]);
 
   // Load messages whenever connection or folder or search changes
   const fetchMessages = React.useCallback(async () => {
@@ -78,8 +86,13 @@ export function GmailCommunicationHub() {
       if (activeFolder === 'sent') q = `label:SENT ${searchQuery}`.trim();
       else if (activeFolder === 'drafts') q = `label:DRAFT ${searchQuery}`.trim();
       else if (activeFolder === 'circulars') q = `(circular OR announcement OR notification) ${searchQuery}`.trim();
+      const from = new Date(startDate + 'T00:00:00Z'); from.setUTCDate(from.getUTCDate() - 1);
+      const to = new Date(endDate + 'T00:00:00Z'); to.setUTCDate(to.getUTCDate() + 1);
+      const gmailDate = (date: Date) => date.toISOString().slice(0, 10).replace(/-/g, '/');
+      q = [q, 'after:' + gmailDate(from), 'before:' + gmailDate(to)].filter(Boolean).join(' ');
 
-      const res = await fetch(`/api/gmail/messages?connectionId=${activeConnectionId}&q=${encodeURIComponent(q)}`);
+      const params = new URLSearchParams({ connectionId: activeConnectionId, q, startDate, endDate });
+      const res = await fetch('/api/gmail/messages?' + params.toString(), { headers: await getAuthHeaders() });
       const data = await res.json();
       if (data.success) {
         setMessages(data.messages || []);
@@ -91,7 +104,7 @@ export function GmailCommunicationHub() {
     } finally {
       setIsLoadingMessages(false);
     }
-  }, [activeConnectionId, activeFolder, searchQuery, toast]);
+  }, [activeConnectionId, activeFolder, searchQuery, startDate, endDate, toast, getAuthHeaders]);
 
   React.useEffect(() => {
     fetchMessages();
@@ -104,7 +117,7 @@ export function GmailCommunicationHub() {
     try {
       const res = await fetch('/api/gmail/messages', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({ connectionId: activeConnectionId, messageId: msg.id }),
       });
       const data = await res.json();
@@ -127,7 +140,7 @@ export function GmailCommunicationHub() {
       setIsSending(true);
       const res = await fetch('/api/gmail/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
           connectionId: activeConnectionId,
           to: composeTo.split(',').map(s => s.trim()),
@@ -266,15 +279,14 @@ export function GmailCommunicationHub() {
             })}
           </div>
 
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search sender, subject or keyword…"
-              className="pl-9 h-9 text-xs rounded-xl font-medium"
-            />
+          {/* Search and mandatory date range */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_180px]">
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search sender, subject or keyword…" className="pl-9 h-9 text-xs rounded-xl font-medium" />
+            </div>
+            <div className="space-y-1"><Label className="text-[10px]">From date</Label><Input type="date" value={startDate} max={endDate} onChange={e => setStartDate(e.target.value)} className="h-9 text-xs"/></div>
+            <div className="space-y-1"><Label className="text-[10px]">To date</Label><Input type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} className="h-9 text-xs"/></div>
           </div>
 
           {/* Messages List Card */}
