@@ -1826,7 +1826,7 @@ if __name__ == "__main__":
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    Pulls from databases reachable by this server. For a database on a local PC behind a hosted web app, use the Python sync daemon.
+                    No Python is needed when SGPC Ledger Desktop runs on the attendance PC or the same local network: it connects to MySQL and pulls punches directly. The hosted website cannot reach a private office database; use ADMS push if the terminal supports it, or the optional local bridge.
                     <span className="text-purple-700 font-semibold ml-1">
                       Independent &amp; Optional: Missing SQL will not block ADMS Cloud or USB imports.
                     </span>
@@ -1838,13 +1838,16 @@ if __name__ == "__main__":
                     variant="outline"
                     className="h-9 rounded-xl text-xs font-bold gap-1.5 border-purple-200 text-purple-800 hover:bg-purple-50"
                   >
-                    <Download className="h-3.5 w-3.5" /> Download Python Daemon
+                    <Download className="h-3.5 w-3.5" /> Optional: Python Bridge
                   </Button>
                 </div>
               </div>
             </CardHeader>
 
             <CardContent className="p-6 space-y-6">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+                <b>Easy setup without Python:</b> Install/open SGPC Ledger Desktop on the attendance computer (or a PC on the same LAN), enter the attendance MySQL details below, choose the table and columns, then select <b>Test SQL Connection</b>, <b>Save SQL Settings</b>, and <b>Universal Smart Pull</b>. Keep the attendance database read-only for this connection.
+              </div>
               {/* Connection Parameters */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
