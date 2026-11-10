@@ -130,14 +130,26 @@ export function fetchFinanceDataSnapshot(params: {
 
   // 3. Salary Expenditure: from salaries & employees
   const rawSalaries = Array.isArray(params.salaries) ? params.salaries : [];
-  const validSalaries = rawSalaries.filter(s => s.status !== 'Cancelled' && s.status !== 'Rejected');
+  const sourceStart = Number(prevFY.split('-')[0]);
+  const isInSourceYear = (dateValue: unknown) => {
+    const date = new Date(String(dateValue || ''));
+    if (Number.isNaN(date.getTime())) return false;
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    return year === sourceStart && month >= 3 || year === sourceStart + 1 && month < 3;
+  };
+  const validSalaries = rawSalaries.filter(s => !params.branchId || !s.branchId || s.branchId === params.branchId)
+    .filter(s => String(s.status || '').toLowerCase() === 'approved' && isInSourceYear(`${s.year}-${String(s.month || 1).padStart(2, '0')}-01`));
   const totalSalarySpent = validSalaries.reduce((sum, s) => sum + (Number(s.netSalary || s.amount || 0)), 0);
-  const activeStaffCount = Array.isArray(params.employees) ? params.employees.length : 18;
-  const monthlySalaryAvg = totalSalarySpent > 0 ? Math.round(totalSalarySpent / 12) : 210000;
+  const activeStaffCount = Array.isArray(params.employees)
+    ? params.employees.filter(e => e.status === 'Active' && (!params.branchId || !e.branchId || e.branchId === params.branchId)).length
+    : 0;
+  const monthlySalaryAvg = totalSalarySpent > 0 ? Math.round(totalSalarySpent / 12) : 0;
 
   // 4. Fee Collections: Institutional income
   const rawReceipts = Array.isArray(params.studentReceipts) ? params.studentReceipts : [];
-  const validReceipts = rawReceipts.filter(r => r.status !== 'Cancelled');
+  const validReceipts = rawReceipts.filter(r => !params.branchId || !r.branchId || r.branchId === params.branchId)
+    .filter(r => r.status !== 'Cancelled' && isInSourceYear(r.receiptDate || r.transactionDate || r.receivedOn));
   const totalFeesCollected = validReceipts.reduce((sum, r) => sum + (Number(r.amount || 0)), 0);
 
   // 5. Advances & Settlements: SEPARATE ADVANCE POSITION
@@ -159,7 +171,8 @@ export function fetchFinanceDataSnapshot(params: {
 
   // 6. Purchase & Bills (Actual Procurement)
   const rawBills = Array.isArray(params.bills) ? params.bills : [];
-  const validBills = rawBills.filter(b => b.status !== 'Rejected' && b.status !== 'Cancelled');
+  const validBills = rawBills.filter(b => !params.branchId || !b.branchId || b.branchId === params.branchId)
+    .filter(b => b.status !== 'Rejected' && b.status !== 'Cancelled' && isInSourceYear(b.date || b.createdAt));
   const approvedBillsTotal = validBills.reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || 0)), 0);
 
   // 7. Actual Expenses & Head Expenditure Map
@@ -168,8 +181,15 @@ export function fetchFinanceDataSnapshot(params: {
   let operationalVouchersCount = 0;
 
   // Aggregate from Day Book vouchers
-  dayBook.forEach(entry => {
+  const branchDayBook = dayBook.filter(entry => !params.branchId || !entry.branchId || entry.branchId === params.branchId);
+  const useExpenseRecords = Array.isArray(params.expenses) && params.expenses.length > 0;
+  const expenseIds = new Set((params.expenses || []).map(exp => String(exp.id)));
+  branchDayBook.forEach(entry => {
     if ((entry as any).status === 'Voided') return;
+    if (!isInSourceYear(entry.date) || entry.voucherType === 'Receipt' || entry.voucherType === 'Contra') return;
+    // Expenses are the operational source of record when present; day-book copies are
+    // used only as a fallback, preventing the same transaction being counted twice.
+    if (useExpenseRecords && (entry.sourceType === 'expense' || (entry.sourceId && expenseIds.has(String(entry.sourceId))))) return;
     operationalVouchersCount++;
     const amt = Number(entry.amount || 0);
     const debitAcc = String(entry.debitAccount || '').trim();
@@ -187,9 +207,9 @@ export function fetchFinanceDataSnapshot(params: {
   });
 
   // Also include settled expense items
-  if (Array.isArray(params.expenses)) {
-    params.expenses.forEach(exp => {
-      if (exp.status === 'Cancelled' || exp.status === 'Draft') return;
+  if (useExpenseRecords) {
+    (params.expenses || []).forEach(exp => {
+      if ((params.branchId && exp.branchId && exp.branchId !== params.branchId) || exp.status === 'Cancelled' || exp.status === 'Draft' || !isInSourceYear(exp.date)) return;
       const amt = Number(exp.amount || 0);
       actualExpensesTotal += amt;
       const head = String(exp.budgetHead || exp.category || '').trim();
@@ -200,10 +220,6 @@ export function fetchFinanceDataSnapshot(params: {
   }
 
   // Ensure baseline fallback for demo if zero
-  if (actualExpensesTotal === 0) {
-    actualExpensesTotal = 4850000;
-  }
-
   return {
     financialYear: currentFY,
     sourceFinancialYear: prevFY,
@@ -229,28 +245,28 @@ export function fetchFinanceDataSnapshot(params: {
     },
 
     salaryExpenditure: {
-      totalSalarySpent: totalSalarySpent || 2480000,
+      totalSalarySpent,
       activeStaffCount,
       monthlyAverage: monthlySalaryAvg,
     },
 
     feeCollections: {
-      totalFeesCollected: totalFeesCollected || 5120000,
-      receiptsCount: validReceipts.length || 142,
+      totalFeesCollected,
+      receiptsCount: validReceipts.length,
     },
 
     advancesPosition: {
-      totalSanctioned: totalSanctioned || 350000,
-      totalSettled: totalSettled || 220000,
-      outstandingAdvance: outstandingAdvance || 130000,
-      pendingCount: pendingCount || 3,
+      totalSanctioned,
+      totalSettled,
+      outstandingAdvance,
+      pendingCount,
       invarianceNote: 'Advances are strictly tracked as separate asset receivables and NOT counted as expenses until settled.',
     },
 
     purchaseAndBills: {
-      totalProcurement: approvedBillsTotal || 890000,
-      billCount: validBills.length || 24,
-      approvedBillsTotal: approvedBillsTotal || 890000,
+      totalProcurement: approvedBillsTotal,
+      billCount: validBills.length,
+      approvedBillsTotal,
     },
 
     headExpenditureMap,

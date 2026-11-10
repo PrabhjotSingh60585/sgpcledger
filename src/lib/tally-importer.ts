@@ -230,8 +230,8 @@ export function getStoredTallyBatches(): TallyImportBatch[] {
 export function saveStoredTallyBatches(batches: TallyImportBatch[]): void {
   if (typeof window === 'undefined') return;
   try {
-    // Keep bounded to latest 5 import batches to prevent exhausting storage quota
-    const bounded = (batches || []).slice(-5);
+    // Keep a full practical audit trail so branch-level rollback remains possible.
+    const bounded = (batches || []).slice(-500);
     localStorage.setItem(TALLY_BATCHES_STORAGE_KEY, JSON.stringify(bounded));
   } catch (e) {
     console.error('Failed to save tally batches', e);
@@ -1548,6 +1548,21 @@ export async function commitTallyImportBatch({
   message: string;
   targetModulesSummary: string;
 }> {
+  const validYearMatch = /^(\d{4})-(\d{2}|\d{4})$/.exec(financialYear || '');
+  const matchedEndYear = validYearMatch ? Number(validYearMatch[2].length === 2 ? `${validYearMatch[1].slice(0, 2)}${validYearMatch[2]}` : validYearMatch[2]) : NaN;
+  if (!validYearMatch || matchedEndYear !== Number(validYearMatch[1]) + 1) {
+    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: 'Select one valid financial year before importing Tally data.', targetModulesSummary: '' };
+  }
+  const startYear = Number(validYearMatch[1]);
+  const selectedStart = `${startYear}-04-01`;
+  const selectedEnd = `${startYear + 1}-03-31`;
+  const outOfYearVoucher = vouchers.find(v => {
+    const date = normalizeTallyDate(v.date);
+    return date < selectedStart || date > selectedEnd;
+  });
+  if (outOfYearVoucher && importMode !== 'OPENING_BALANCES_ONLY') {
+    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: `Import stopped: voucher ${outOfYearVoucher.voucherNumber} dated ${normalizeTallyDate(outOfYearVoucher.date)} is outside FY ${financialYear}.`, targetModulesSummary: '' };
+  }
   const batchId = 'TBATCH-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
   const currentAccounts = getStoredAccounts();
   const currentDayBook = getStoredDayBook();
@@ -2090,12 +2105,13 @@ export async function commitTallyImportBatch({
 /**
  * 7. Safe Rollback of an Imported Tally Batch
  */
-export function rollbackTallyImportBatch(batchId: string, userName?: string): { success: boolean; message: string } {
+export function rollbackTallyImportBatch(batchId: string, userName?: string, expectedBranchId?: string): { success: boolean; message: string } {
   const currentDayBook = getStoredDayBook();
   const currentJVs = getStoredJournalVouchers();
   const batches = getStoredTallyBatches();
   const targetBatch = batches.find(batch => batch.id === batchId);
   if (!targetBatch) return { success: false, message: 'Batch not found.' };
+  if (expectedBranchId && targetBatch.branchId !== expectedBranchId) return { success: false, message: 'Rollback denied: this Tally batch belongs to a different branch.' };
   if (targetBatch.status === 'Rolled Back') return { success: false, message: 'Batch has already been rolled back.' };
 
   const filteredDayBook = currentDayBook.filter(entry => entry.sourceId !== batchId && !entry.id.includes(batchId));
@@ -2134,6 +2150,37 @@ export function rollbackTallyImportBatch(batchId: string, userName?: string): { 
   targetBatch.rolledBackBy = userName || 'Admin Auditor';
   saveStoredTallyBatches(batches);
   return { success: true, message: 'Batch ' + batchId + ' rolled back; imported Journal Vouchers were removed and affected account balances restored.' };
+}
+
+/** Roll back only tracked, active Tally batches belonging to the requested branch. */
+export function rollbackAllTallyBatchesForBranch(branchId: string, userName?: string): { success: boolean; rolledBack: number; message: string } {
+  if (!branchId) return { success: false, rolledBack: 0, message: 'A branch must be selected before Tally data can be removed.' };
+  const branchBatches = getStoredTallyBatches()
+    .filter(batch => batch.branchId === branchId && batch.status === 'Active')
+    .sort((a, b) => b.importedAt.localeCompare(a.importedAt));
+  const knownBatchIds = new Set(getStoredTallyBatches().filter(batch => batch.branchId === branchId).map(batch => batch.id));
+  const untrackedDayBookRows = getStoredDayBook().filter(entry =>
+    entry.branchId === branchId && /^TBATCH-/.test(entry.sourceId || '') && !knownBatchIds.has(entry.sourceId || '')
+  );
+  const untrackedJournals = getStoredJournalVouchers().filter(voucher =>
+    voucher.branchId === branchId && voucher.id.startsWith('tjv-TBATCH-') && ![...knownBatchIds].some(id => voucher.id.startsWith(`tjv-${id}-`))
+  );
+  const untrackedTallyAccounts = getStoredAccounts().filter(account =>
+    account.branchId === branchId && account.id.startsWith('acc-tally-TBATCH-') && ![...knownBatchIds].some(id => account.id.startsWith(`acc-tally-${id}-`))
+  );
+  if (untrackedDayBookRows.length || untrackedJournals.length || untrackedTallyAccounts.length) {
+    return { success: false, rolledBack: 0, message: `Cleanup stopped: ${untrackedDayBookRows.length} Tally Day Book row(s), ${untrackedJournals.length} Journal Voucher(s), and ${untrackedTallyAccounts.length} Tally account(s) belong to this branch but their original batch snapshots are missing. They were preserved because account balances cannot be safely restored without those snapshots.` };
+  }
+  if (!branchBatches.length) return { success: true, rolledBack: 0, message: 'No active, tracked Tally import batches were found for this branch.' };
+  let rolledBack = 0;
+  for (const batch of branchBatches) {
+    const result = rollbackTallyImportBatch(batch.id, userName, branchId);
+    if (!result.success) {
+      return { success: false, rolledBack, message: `${rolledBack} batch(es) rolled back. Stopped at ${batch.id}: ${result.message}` };
+    }
+    rolledBack += 1;
+  }
+  return { success: true, rolledBack, message: `${rolledBack} Tally import batch(es) for this branch were rolled back.` };
 }
 
 /**

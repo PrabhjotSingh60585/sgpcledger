@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { 
@@ -46,7 +47,7 @@ import 'jspdf-autotable';
 import { DayBookEntry } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
-import { parseExcelTallyData, parseTallyXml, autoMapTallyLedgers, commitTallyImportBatch, downloadTallyImportTemplate } from '@/lib/tally-importer';
+import { parseExcelTallyData, parseTallyXml, autoMapTallyLedgers, commitTallyImportBatch, downloadTallyImportTemplate, getFinancialYear } from '@/lib/tally-importer';
 import { resolveAuthenticatedBranchName, isRawIdentifier } from '@/lib/reporting/report-formatters';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -102,6 +103,13 @@ function numberToWordsINR(amount: number): string {
 export default function DayBookPage() {
   const { toast } = useToast();
   const { currentUser, currentUserProfile, currentBranchId, branches } = useData();
+  const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
+  useEffect(() => {
+    if (selectedFinancialYear === 'ALL') {
+      const start = Number(getFinancialYear(new Date()).slice(0, 4));
+      setSelectedFinancialYear(`${start}-${start + 1}`);
+    }
+  }, [selectedFinancialYear, setSelectedFinancialYear]);
 
   // Resolved authoritative branch name (always human-readable school name, never raw ID)
   const resolvedBranchName = useMemo(() => {
@@ -804,9 +812,9 @@ export default function DayBookPage() {
         ledgers: mapped,
         companyName: parsedTallyData.companyName,
         sourceFileName: tallyFile?.name || 'DayBook_Import.xlsx',
-        financialYear: 'ALL',
+        financialYear: selectedFinancialYear === 'ALL' ? `${Number(getFinancialYear(new Date()).slice(0, 4))}-${Number(getFinancialYear(new Date()).slice(0, 4)) + 1}` : selectedFinancialYear,
         formatType: tallyFile?.name.endsWith('.xml') ? 'TALLY_XML' : 'TALLY_EXCEL_CSV',
-        currentBranchId: currentBranchId || undefined,
+        currentBranchId: currentBranchId || currentUserProfile?.branchId || undefined,
         currentUserName: currentUser?.displayName || 'Day Book Accountant',
         importMode: 'BOTH',
         targetModules: targets,
@@ -1539,6 +1547,20 @@ export default function DayBookPage() {
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Financial year for import</Label>
+              <Select value={selectedFinancialYear === 'ALL' ? `${Number(getFinancialYear(new Date()).slice(0, 4))}-${Number(getFinancialYear(new Date()).slice(0, 4)) + 1}` : selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
+                <SelectTrigger className="h-9 rounded-xl font-bold text-xs bg-white"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, index) => {
+                    const start = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0) - index;
+                    const value = `${start}-${start + 1}`;
+                    return <SelectItem key={value} value={value}>FY {value}</SelectItem>;
+                  })}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-slate-500">Only vouchers dated within this financial year can be posted.</p>
+            </div>
             <div className="relative border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/30 rounded-2xl p-6 text-center transition-all cursor-pointer">
               <input
                 type="file"

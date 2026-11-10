@@ -1,0 +1,200 @@
+{
+  "capturedAt": "2026-11-10T07:51:36.611Z",
+  "role": "branch",
+  "screenshotCount": 32,
+  "note": "Screenshots were captured from the running application using an isolated synthetic example account and contain no live institution data.",
+  "results": [
+    {
+      "filename": "institution_login.png",
+      "requestedRoute": "/login/branch",
+      "finalUrl": "http://localhost:3000/login/branch",
+      "captured": true
+    },
+    {
+      "filename": "institution_dashboard.png",
+      "requestedRoute": "/dashboard",
+      "finalUrl": "http://localhost:3000/dashboard",
+      "captured": true
+    },
+    {
+      "filename": "hr_command_centre.png",
+      "requestedRoute": "/dashboard/hr-command-centre",
+      "finalUrl": "http://localhost:3000/dashboard/hr-command-centre",
+      "captured": true
+    },
+    {
+      "filename": "staff_directory.png",
+      "requestedRoute": "/dashboard/staff-documents?tab=directory",
+      "finalUrl": "http://localhost:3000/dashboard/staff-documents?tab=directory",
+      "captured": true
+    },
+    {
+      "filename": "attendance_leave.png",
+      "requestedRoute": "/dashboard/attendance",
+      "finalUrl": "http://localhost:3000/dashboard/attendance",
+      "captured": true
+    },
+    {
+      "filename": "salary_management.png",
+      "requestedRoute": "/dashboard/salary",
+      "finalUrl": "http://localhost:3000/dashboard/salary",
+      "captured": true
+    },
+    {
+      "filename": "salary_pending.png",
+      "requestedRoute": "/dashboard/salary?tab=pending-salary",
+      "finalUrl": "http://localhost:3000/dashboard/salary?tab=pending-salary",
+      "captured": true
+    },
+    {
+      "filename": "accounts_centre.png",
+      "requestedRoute": "/dashboard/accounts",
+      "finalUrl": "http://localhost:3000/dashboard/accounts",
+      "captured": true
+    },
+    {
+      "filename": "fee_management.png",
+      "requestedRoute": "/dashboard/fee-management",
+      "finalUrl": "http://localhost:3000/dashboard/fee-management",
+      "captured": true
+    },
+    {
+      "filename": "budget_management.png",
+      "requestedRoute": "/dashboard/budgets",
+      "finalUrl": "http://localhost:3000/dashboard/budgets",
+      "captured": true
+    },
+    {
+      "filename": "grant_management.png",
+      "requestedRoute": "/dashboard/admin-grant-management",
+      "finalUrl": "http://localhost:3000/dashboard/admin-grant-management",
+      "captured": true
+    },
+    {
+      "filename": "advance_management.png",
+      "requestedRoute": "/dashboard/advances",
+      "finalUrl": "http://localhost:3000/dashboard/advances",
+      "captured": true
+    },
+    {
+      "filename": "purchase_management.png",
+      "requestedRoute": "/dashboard/bill-management",
+      "finalUrl": "http://localhost:3000/dashboard/bill-management",
+      "captured": true
+    },
+    {
+      "filename": "inventory_management.png",
+      "requestedRoute": "/dashboard/inventory",
+      "finalUrl": "http://localhost:3000/dashboard/inventory",
+      "captured": true
+    },
+    {
+      "filename": "transport_management.png",
+      "requestedRoute": "/dashboard/fleet",
+      "finalUrl": "http://localhost:3000/dashboard/fleet",
+      "captured": true
+    },
+    {
+      "filename": "student_management.png",
+      "requestedRoute": "/dashboard/student-management",
+      "finalUrl": "http://localhost:3000/dashboard/student-management",
+      "captured": true
+    },
+    {
+      "filename": "timetable.png",
+      "requestedRoute": "/dashboard/timetable",
+      "finalUrl": "http://localhost:3000/dashboard/timetable",
+      "captured": true
+    },
+    {
+      "filename": "examinations.png",
+      "requestedRoute": "/dashboard/examinations",
+      "finalUrl": "http://localhost:3000/dashboard/examinations",
+      "captured": true
+    },
+    {
+      "filename": "student_id_cards.png",
+      "requestedRoute": "/dashboard/id-cards",
+      "finalUrl": "http://localhost:3000/dashboard/id-cards",
+      "captured": true
+    },
+    {
+      "filename": "certificates.png",
+      "requestedRoute": "/dashboard/certificates",
+      "finalUrl": "http://localhost:3000/dashboard/certificates",
+      "captured": true
+    },
+    {
+      "filename": "dak_dispatch.png",
+      "requestedRoute": "/dashboard/dispatch",
+      "finalUrl": "http://localhost:3000/dashboard/dispatch",
+      "captured": true
+    },
+    {
+      "filename": "surveys.png",
+      "requestedRoute": "/dashboard/surveys",
+      "finalUrl": "http://localhost:3000/dashboard/surveys",
+      "captured": true
+    },
+    {
+      "filename": "reports.png",
+      "requestedRoute": "/dashboard/reports",
+      "finalUrl": "http://localhost:3000/dashboard/reports",
+      "captured": true
+    },
+    {
+      "filename": "profile_settings.png",
+      "requestedRoute": "/dashboard/profile",
+      "finalUrl": "http://localhost:3000/dashboard/profile",
+      "captured": true
+    },
+    {
+      "filename": "user_access.png",
+      "requestedRoute": "/dashboard/user-management",
+      "finalUrl": "http://localhost:3000/dashboard/user-management",
+      "captured": true
+    },
+    {
+      "filename": "help_support.png",
+      "requestedRoute": "/dashboard/help",
+      "finalUrl": "http://localhost:3000/dashboard/help",
+      "captured": true
+    },
+    {
+      "filename": "bus_passes.png",
+      "requestedRoute": "/dashboard/bus-pass",
+      "finalUrl": "http://localhost:3000/dashboard/bus-pass",
+      "captured": true
+    },
+    {
+      "filename": "class_management.png",
+      "requestedRoute": "/dashboard/class-management",
+      "finalUrl": "http://localhost:3000/dashboard/class-management",
+      "captured": true
+    },
+    {
+      "filename": "digital_diary.png",
+      "requestedRoute": "/dashboard/digital-diary",
+      "finalUrl": "http://localhost:3000/dashboard/digital-diary",
+      "captured": true
+    },
+    {
+      "filename": "library.png",
+      "requestedRoute": "/dashboard/library",
+      "finalUrl": "http://localhost:3000/dashboard/library",
+      "captured": true
+    },
+    {
+      "filename": "e_learning.png",
+      "requestedRoute": "/dashboard/e-learning",
+      "finalUrl": "http://localhost:3000/dashboard/e-learning",
+      "captured": true
+    },
+    {
+      "filename": "reception.png",
+      "requestedRoute": "/dashboard/reception",
+      "finalUrl": "http://localhost:3000/dashboard/reception",
+      "captured": true
+    }
+  ]
+}

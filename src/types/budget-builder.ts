@@ -105,6 +105,8 @@ export interface BudgetDocument {
 
   // Rows
   heads: BudgetHeadRow[];
+  /** Institution-specific SGPC Budget 2026-27 proforma schedules and annexures. */
+  officialProformaData?: Record<string, string | number | boolean | null>;
   lockedRows?: string[];
   lockedColumns?: string[];
   lockedByAdminId?: string;

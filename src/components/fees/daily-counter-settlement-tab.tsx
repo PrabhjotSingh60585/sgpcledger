@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -41,14 +42,27 @@ const inr = (val: number) =>
   }).format(val);
 
 export function DailyCounterSettlementTab() {
-  const { studentReceipts, currentUserProfile, currentBranchId } = useData();
+  const { studentReceipts, currentUserProfile, currentBranchId, employees } = useData();
   const { toast } = useToast();
 
-  const [settlementDate, setSettlementDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
-  const [cashierName, setCashierName] = React.useState<string>(
-    currentUserProfile?.displayName || currentUserProfile?.name || 'Fee Cashier'
+  const settlementDate = format(new Date(), 'yyyy-MM-dd');
+  const staffBranchId = currentBranchId || currentUserProfile?.branchId;
+  const settlementBranchId = staffBranchId || 'central';
+  const settlementStaff = React.useMemo(() => (employees || []).filter(employee =>
+    employee.status === 'Active' && Boolean(staffBranchId) && employee.branchId === staffBranchId
+  ), [employees, staffBranchId]);
+  const linkedCashier = settlementStaff.find(employee =>
+    employee.id === currentUserProfile?.linkedEmployeeDocId ||
+    employee.employeeId === currentUserProfile?.employeeId ||
+    employee.id === currentUserProfile?.employeeId
   );
-  const [handoverTo, setHandoverTo] = React.useState<string>('Accounts Superintendent / Principal');
+  const [cashierEmployeeId, setCashierEmployeeId] = React.useState<string>(linkedCashier?.id || '');
+  const [handoverEmployeeId, setHandoverEmployeeId] = React.useState<string>('');
+  React.useEffect(() => {
+    if (!cashierEmployeeId && linkedCashier) setCashierEmployeeId(linkedCashier.id);
+  }, [cashierEmployeeId, linkedCashier]);
+  const cashierName = settlementStaff.find(employee => employee.id === cashierEmployeeId)?.name || '';
+  const handoverTo = settlementStaff.find(employee => employee.id === handoverEmployeeId)?.name || '';
   const [cashierRemarks, setCashierRemarks] = React.useState<string>('');
 
   // Consolidated 2-Vouchers Posting Mode & Counter Close State
@@ -56,7 +70,7 @@ export function DailyCounterSettlementTab() {
   const [isPostingVouchers, setIsPostingVouchers] = React.useState<boolean>(false);
   const [counterClosedState, setCounterClosedState] = React.useState<boolean>(false);
 
-  const counterStorageKey = `sgpc_fee_counter_closed_${currentBranchId || 'central'}_${settlementDate}`;
+  const counterStorageKey = `sgpc_fee_counter_closed_${settlementBranchId}_${settlementDate}`;
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -101,9 +115,9 @@ export function DailyCounterSettlementTab() {
     return (studentReceipts || []).filter(r => {
       if ((r as any).status === 'Cancelled') return false;
       const rDate = String(r.receiptDate || r.transactionDate || r.receivedOn || (r as any).date || (r as any).createdAt || '');
-      return rDate.startsWith(settlementDate);
+      return rDate.startsWith(settlementDate) && r.branchId === settlementBranchId;
     });
-  }, [studentReceipts, settlementDate]);
+  }, [studentReceipts, settlementDate, settlementBranchId]);
 
   // System Collection Aggregates
   const systemCash = React.useMemo(() => {
@@ -160,7 +174,7 @@ export function DailyCounterSettlementTab() {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.text('DAILY FEE COUNTER SETTLEMENT & CASH HANDOVER AUDIT CERTIFICATE', 14, 18);
-      doc.text(`Branch: ${currentBranchId || 'Central Branch'}  |  Settlement Date: ${settlementDate}`, 14, 23);
+      doc.text(`Branch: ${settlementBranchId}  |  Settlement Date: ${settlementDate}`, 14, 23);
 
       // Meta Information Box (Split text columns to prevent overlapping when cashier name is long)
       doc.setTextColor(30, 41, 59);
@@ -308,7 +322,7 @@ export function DailyCounterSettlementTab() {
       doc.setTextColor(100, 116, 139);
       doc.text('Confidential Statutory Settlement Document · Generated from SGPC Institutional Financial Registry', 14, 290);
 
-      doc.save(`Counter_Settlement_${settlementDate}_${currentBranchId || 'Branch'}.pdf`);
+      doc.save(`Counter_Settlement_${settlementDate}_${settlementBranchId}.pdf`);
       toast({
         title: '✅ Settlement PDF Downloaded',
         description: `Exported official counter settlement certificate for ${settlementDate}.`,
@@ -374,7 +388,7 @@ export function DailyCounterSettlementTab() {
           amount: systemCash,
           sourceType: 'fee_counter_settlement',
           sourceId: `counter_${settlementDate}`,
-          branchId: currentBranchId || 'central',
+          branchId: settlementBranchId,
         });
 
         // Debit cash account
@@ -400,7 +414,7 @@ export function DailyCounterSettlementTab() {
           amount: systemOnline,
           sourceType: 'fee_counter_settlement',
           sourceId: `counter_${settlementDate}`,
-          branchId: currentBranchId || 'central',
+          branchId: settlementBranchId,
         });
 
         // Debit bank account
@@ -433,7 +447,7 @@ export function DailyCounterSettlementTab() {
       window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
       window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
       window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
-        detail: { date: settlementDate, closed: true, branchId: currentBranchId || 'central' }
+        detail: { date: settlementDate, closed: true, branchId: settlementBranchId }
       }));
 
       toast({
@@ -456,7 +470,7 @@ export function DailyCounterSettlementTab() {
     setCounterClosedState(false);
 
     window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
-      detail: { date: settlementDate, closed: false, branchId: currentBranchId || 'central' }
+      detail: { date: settlementDate, closed: false, branchId: settlementBranchId }
     }));
 
     toast({
@@ -618,7 +632,7 @@ export function DailyCounterSettlementTab() {
           <Card className="rounded-3xl border-slate-200 bg-white shadow-sm p-6 space-y-5">
             <div>
               <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">Shift &amp; Date Selection</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Select settlement closing period and verifying cashier.</p>
+                <p className="text-xs text-slate-500 mt-0.5">Settlement is locked to today. Select the cashier and staff member receiving the handover.</p>
             </div>
 
             <div className="space-y-3">
@@ -627,27 +641,30 @@ export function DailyCounterSettlementTab() {
                 <Input
                   type="date"
                   value={settlementDate}
-                  onChange={e => setSettlementDate(e.target.value)}
-                  className="h-10 rounded-xl font-bold text-xs"
+                  readOnly
+                  disabled
+                  className="h-10 rounded-xl font-bold text-xs disabled:opacity-100"
                 />
               </div>
 
               <div className="space-y-1">
                 <Label className="text-[10px] font-black uppercase text-slate-500">Closing Cashier</Label>
-                <Input
-                  value={cashierName}
-                  onChange={e => setCashierName(e.target.value)}
-                  className="h-10 rounded-xl font-bold text-xs"
-                />
+                <Select value={cashierEmployeeId} onValueChange={setCashierEmployeeId}>
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs"><SelectValue placeholder="Select active cashier" /></SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {settlementStaff.map(employee => <SelectItem key={employee.id} value={employee.id}>{employee.name} · {employee.designation}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">
                 <Label className="text-[10px] font-black uppercase text-slate-500">Handover Official</Label>
-                <Input
-                  value={handoverTo}
-                  onChange={e => setHandoverTo(e.target.value)}
-                  className="h-10 rounded-xl font-bold text-xs"
-                />
+                <Select value={handoverEmployeeId} onValueChange={setHandoverEmployeeId}>
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs"><SelectValue placeholder="Select receiving staff member" /></SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {settlementStaff.map(employee => <SelectItem key={employee.id} value={employee.id}>{employee.name} · {employee.designation}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">
@@ -715,7 +732,7 @@ export function DailyCounterSettlementTab() {
                 <Button
                   type="button"
                   onClick={handleCloseCounterAndPost}
-                  disabled={isPostingVouchers || systemTotal <= 0}
+                  disabled={isPostingVouchers || systemTotal <= 0 || !cashierName || !handoverTo}
                   className="w-full h-10 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
                 >
                   <Lock className="h-3.5 w-3.5" />

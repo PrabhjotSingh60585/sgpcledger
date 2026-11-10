@@ -194,12 +194,13 @@ export function processSalariesForExport(
     const tdsDeduction = Math.round(getActualAmount(s, 'tds', false));
     const profTax = Math.round(getActualAmount(s, 'professional tax', false));
     const recovery = Math.round(getActualAmount(s, 'recovery', false));
-    const advance = Math.round(getActualAmount(s, 'advance', false));
+    const advance = Math.max(Math.round(getActualAmount(s, 'advance', false)), Math.round(Number(s.advanceDeduction) || 0));
+    const otherDeductions = Math.round(Number(s.otherDeductions) || 0);
 
     const totalDeductions = Math.round(
-      epfDeduction + esiDeduction + tdsDeduction + profTax + recovery + advance
+      epfDeduction + esiDeduction + tdsDeduction + profTax + recovery + advance + otherDeductions
     );
-    const netSalary = Math.round(Number(s.netSalary) || (grossSalary - totalDeductions));
+    const netSalary = Math.round(grossSalary - totalDeductions);
 
     return {
       srNo: index + 1,
@@ -630,6 +631,70 @@ export function exportSalariesToExcel(
   const wb = XLSX.utils.book_new();
   const safeSheetName = options.statusType === 'Draft' ? 'Draft_Salaries' : options.statusType === 'Approved' ? 'Approved_Salaries' : 'Salary_Ledger';
   XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+
+  // Compact payroll bill matching the submitted reference layout. Earnings and
+  // deductions come from the saved payroll records; formulas only total them.
+  const billHeaders = ['SR.', 'STAFF NAME', 'DESIGNATION', 'CONTRACT TYPE', 'BASIC SALARY', 'INCREMENT', 'REVISED BASIC', 'PAYABLE DAYS', 'PRORATED SALARY', 'EMPLOYER EPF', 'EMPLOYER ESI', 'GROSS SALARY', 'EMPLOYEE EPF', 'EMPLOYEE ESI / TDS / OTHER DEDUCTIONS', 'TOTAL DEDUCTIONS', 'NET PAY'];
+  const billRows = processed.map((row, index) => {
+    return [row.srNo, row.name, row.designation, row.contract, row.baseAmount, row.increment,
+      null, row.payableDays, row.grossSalary - row.employerEpf - row.employerEsi,
+      row.employerEpf, row.employerEsi, null, row.epfDeduction,
+      Math.max(0, row.totalDeductions - row.epfDeduction), null, null];
+  });
+  const billTotalRow: any[] = ['TOTAL', `COUNT: ${processed.length}`, '', '', 0, 0, null, '', '', 0, 0, null, 0, 0, null, null];
+  const billData: any[][] = [
+    [institutionTitle],
+    [branchText],
+    [`SALARY BILL | PERIOD: ${options.periodText} | STATUS: ${options.statusType.toUpperCase()}`],
+    [generatedOn],
+    [],
+    billHeaders,
+    ...billRows,
+    billTotalRow,
+  ];
+  const billWs = XLSX.utils.aoa_to_sheet(billData);
+  const firstDataRow = 7;
+  const lastDataRow = firstDataRow + billRows.length - 1;
+  const totalRowNumber = firstDataRow + billRows.length;
+  processed.forEach((row, index) => {
+    const rowNumber = firstDataRow + index;
+    billWs[`G${rowNumber}`] = { t: 'n', f: `E${rowNumber}+F${rowNumber}`, v: row.revisedBase };
+    billWs[`L${rowNumber}`] = { t: 'n', f: `SUM(I${rowNumber}:K${rowNumber})`, v: row.grossSalary };
+    billWs[`O${rowNumber}`] = { t: 'n', f: `SUM(M${rowNumber}:N${rowNumber})`, v: row.totalDeductions };
+    billWs[`P${rowNumber}`] = { t: 'n', f: `L${rowNumber}-O${rowNumber}`, v: row.netSalary };
+  });
+  if (billRows.length) {
+    for (const col of ['E', 'F', 'I', 'J', 'K', 'M', 'N']) {
+      const values = processed.map(row => col === 'E' ? row.baseAmount : col === 'F' ? row.increment : col === 'I' ? row.grossSalary - row.employerEpf - row.employerEsi : col === 'J' ? row.employerEpf : col === 'K' ? row.employerEsi : col === 'M' ? row.epfDeduction : row.totalDeductions - row.epfDeduction);
+      const total = values.reduce((sum, value) => sum + value, 0);
+      billWs[`${col}${totalRowNumber}`] = { t: 'n', f: `SUM(${col}${firstDataRow}:${col}${lastDataRow})`, v: total };
+    }
+    billWs[`G${totalRowNumber}`] = { t: 'n', f: `SUM(G${firstDataRow}:G${lastDataRow})`, v: processed.reduce((sum, row) => sum + row.revisedBase, 0) };
+    billWs[`L${totalRowNumber}`] = { t: 'n', f: `SUM(L${firstDataRow}:L${lastDataRow})`, v: totalGross };
+    billWs[`O${totalRowNumber}`] = { t: 'n', f: `SUM(O${firstDataRow}:O${lastDataRow})`, v: totalDed };
+    billWs[`P${totalRowNumber}`] = { t: 'n', f: `SUM(P${firstDataRow}:P${lastDataRow})`, v: totalNet };
+  }
+  const summaryStart = totalRowNumber + 2;
+  billWs[`A${summaryStart}`] = { v: 'Aggregate Gross Salary' };
+  billWs[`B${summaryStart}`] = { t: 'n', f: `L${totalRowNumber}`, v: totalGross };
+  billWs[`A${summaryStart + 1}`] = { v: 'EPF Admin Charges (EPF / 24)' };
+  const totalEmployeeEpf = processed.reduce((sum, row) => sum + row.epfDeduction, 0);
+  billWs[`B${summaryStart + 1}`] = { t: 'n', f: `ROUND(M${totalRowNumber}/24,0)`, v: Math.round(totalEmployeeEpf / 24) };
+  billWs[`A${summaryStart + 2}`] = { v: 'Grand Institutional Cost' };
+  billWs[`B${summaryStart + 2}`] = { t: 'n', f: `ROUND(B${summaryStart}+B${summaryStart + 1},0)`, v: totalGross + Math.round(totalEmployeeEpf / 24) };
+  billWs['!cols'] = [6, 25, 22, 22, 15, 12, 15, 12, 16, 15, 15, 16, 15, 27, 17, 16].map(wch => ({ wch }));
+  billWs['!autofilter'] = { ref: `A6:P${totalRowNumber}` };
+  billWs['!merges'] = [0, 1, 2, 3].map(row => ({ s: { r: row, c: 0 }, e: { r: row, c: 15 } }));
+  billWs['!freeze'] = { xSplit: 4, ySplit: 6, topLeftCell: 'E7', activePane: 'bottomRight', state: 'frozen' };
+  billWs['!pageSetup'] = { orientation: 'landscape', fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+  billWs['!margins'] = { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
+  for (let row = 7; row <= totalRowNumber; row += 1) {
+    for (const col of ['E', 'F', 'G', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P']) {
+      const cell = billWs[`${col}${row}`];
+      if (cell) cell.z = '#,##0;[Red](#,##0);-';
+    }
+  }
+  XLSX.utils.book_append_sheet(wb, billWs, 'Consolidated Salary Bill');
 
   const safeFilename = options.filename.endsWith('.xlsx') ? options.filename : `${options.filename}.xlsx`;
   XLSX.writeFile(wb, safeFilename);

@@ -726,6 +726,20 @@ export function exportBudgetToExcelFile(
         ? 'Budget Report'
         : 'ਬਜਟ ਰਿਪੋਰਟ - Budget Report'
   );
+  if (budget.officialProformaData && Object.keys(budget.officialProformaData).length) {
+    const proformaRows: (string | number | boolean | null)[][] = [
+      ['Official SGPC Budget Proforma', budget.financialYear],
+      ['Institution', budget.institutionName],
+      ['Financial Year', budget.financialYear],
+      ['Field', 'Value'],
+    ];
+    Object.entries(budget.officialProformaData).forEach(([label, value]) => {
+      proformaRows.push([label, value ?? '']);
+    });
+    const proformaSheet = XLSX.utils.aoa_to_sheet(proformaRows);
+    proformaSheet['!cols'] = [{ wch: 72 }, { wch: 40 }];
+    XLSX.utils.book_append_sheet(wb, proformaSheet, 'Official Proforma');
+  }
   const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   return new Uint8Array(buffer);
 }

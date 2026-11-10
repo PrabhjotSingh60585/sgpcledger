@@ -69,6 +69,7 @@ import {
   validateTallyVouchers, 
   commitTallyImportBatch, 
   rollbackTallyImportBatch, 
+  rollbackAllTallyBatchesForBranch,
   getStoredTallyBatches, 
   downloadTallyImportTemplate,
   getFinancialYear,
@@ -123,6 +124,12 @@ export default function TallyIntegrationPage() {
   // Selected configurations
   const [targetBranch, setTargetBranch] = useState(() => currentUserProfile?.branchName || 'Main Campus');
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
+  useEffect(() => {
+    if (selectedFinancialYear === 'ALL') {
+      const start = Number(getFinancialYear(new Date()).slice(0, 4));
+      setSelectedFinancialYear(`${start}-${start + 1}`);
+    }
+  }, [selectedFinancialYear, setSelectedFinancialYear]);
   const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('BOTH');
   const [selectedTargetModules, setSelectedTargetModules] = useState<TallyTargetModule[]>(['ALL_MODULES']);
   const [moduleFilter, setModuleFilter] = useState<'ALL' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS'>('ALL');
@@ -195,6 +202,7 @@ export default function TallyIntegrationPage() {
   const [importBatches, setImportBatches] = useState<TallyImportBatch[]>([]);
   const [rollbackBatchTarget, setRollbackBatchTarget] = useState<TallyImportBatch | null>(null);
   const [isRollingBack, setIsRollingBack] = useState(false);
+  const [isRollingBackBranch, setIsRollingBackBranch] = useState(false);
 
   // Accounts & Existing Records
   const [existingAccounts, setExistingAccounts] = useState(() => getStoredAccounts());
@@ -209,6 +217,33 @@ export default function TallyIntegrationPage() {
     setImportBatches(getStoredTallyBatches());
   };
 
+  const branchTallyBatches = useMemo(
+    () => importBatches.filter(batch => batch.branchId === (currentBranchId || currentUserProfile?.branchId)),
+    [importBatches, currentBranchId, currentUserProfile?.branchId]
+  );
+
+  const handleRollbackBranchImports = () => {
+    const branchId = currentBranchId || currentUserProfile?.branchId;
+    if (!branchId) {
+      toast({ variant: 'destructive', title: 'Branch required', description: 'Select a branch before removing its Tally imports.' });
+      return;
+    }
+    const activeCount = branchTallyBatches.filter(batch => batch.status === 'Active').length;
+    if (!activeCount) {
+      toast({ title: 'No active branch imports', description: 'This branch has no active, tracked Tally import batches.' });
+      return;
+    }
+    if (!window.confirm(`Roll back ${activeCount} active Tally batch(es) for this branch? Batches used by later accounting activity will be preserved and reported.`)) return;
+    setIsRollingBackBranch(true);
+    try {
+      const result = rollbackAllTallyBatchesForBranch(branchId, currentUserProfile?.name || 'Admin Auditor');
+      refreshRecords();
+      toast({ variant: result.success ? 'default' : 'destructive', title: result.success ? 'Branch Tally rollback complete' : 'Branch rollback stopped', description: result.message });
+    } finally {
+      setIsRollingBackBranch(false);
+    }
+  };
+
   useEffect(() => {
     refreshRecords();
   }, []);
@@ -217,12 +252,9 @@ export default function TallyIntegrationPage() {
     const currentStartYear = Number(getFinancialYear(new Date()).slice(0, 4));
     const years = Array.from({ length: 6 }, (_, index) => {
       const startYear = currentStartYear - 3 + index;
-      return `${startYear}-${String(startYear + 1).slice(-2)}`;
+      return { value: `${startYear}-${startYear + 1}`, label: `FY ${startYear}-${String(startYear + 1).slice(-2)}` };
     });
-    return [
-      { value: 'ALL', label: '✨ All Financial Years (Auto-Detected from Dates)' },
-      ...years.map(y => ({ value: y, label: `FY ${y}` })),
-    ];
+    return years;
   }, []);
 
   // =========================================================================
@@ -530,9 +562,9 @@ export default function TallyIntegrationPage() {
         ledgers: mappedLedgers,
         companyName,
         sourceFileName: currentFile?.name || 'Live Tally Sync',
-        financialYear: selectedFinancialYear,
+        financialYear: selectedFinancialYear === 'ALL' ? `${Number(getFinancialYear(new Date()).slice(0, 4))}-${Number(getFinancialYear(new Date()).slice(0, 4)) + 1}` : selectedFinancialYear,
         formatType: analysisResult?.format || 'TALLY_XML',
-        currentBranchId: currentUserProfile?.branchId || undefined,
+        currentBranchId: currentBranchId || currentUserProfile?.branchId || undefined,
         currentUserName: currentUserProfile?.name || 'Administrator',
         importMode,
         targetModules: selectedTargetModules,
@@ -654,7 +686,7 @@ export default function TallyIntegrationPage() {
     if (!rollbackBatchTarget) return;
     setIsRollingBack(true);
     try {
-      const res = rollbackTallyImportBatch(rollbackBatchTarget.id, currentUserProfile?.name || 'Admin Auditor');
+      const res = rollbackTallyImportBatch(rollbackBatchTarget.id, currentUserProfile?.name || 'Admin Auditor', currentBranchId || currentUserProfile?.branchId || undefined);
       if (res.success) {
         toast({
           title: 'Batch Rolled Back 🔄',
@@ -2784,10 +2816,20 @@ ${bodyData}
                 <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
                 Refresh History
               </Button>
+              <Button
+                onClick={handleRollbackBranchImports}
+                disabled={isRollingBackBranch || !(currentBranchId || currentUserProfile?.branchId)}
+                variant="destructive"
+                size="sm"
+                className="h-9 px-3 rounded-xl font-bold text-xs uppercase"
+              >
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                Roll Back This Branch ({branchTallyBatches.filter(batch => batch.status === 'Active').length})
+              </Button>
             </CardHeader>
 
             <CardContent className="p-0">
-              {importBatches.length === 0 ? (
+              {branchTallyBatches.length === 0 ? (
                 <div className="py-16 text-center text-slate-400 space-y-2">
                   <History className="h-10 w-10 mx-auto opacity-30 text-orange-500" />
                   <p className="font-bold text-xs uppercase tracking-wider text-slate-500">
@@ -2813,7 +2855,7 @@ ${bodyData}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium">
-                      {importBatches.map(b => (
+                      {branchTallyBatches.map(b => (
                         <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="p-3 pl-5 font-mono font-bold text-orange-600">{b.id}</td>
                           <td className="p-3 font-mono text-[11px] text-slate-600">

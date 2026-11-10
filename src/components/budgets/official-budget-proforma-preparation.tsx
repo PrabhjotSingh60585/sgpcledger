@@ -30,6 +30,14 @@ import type { FinanceDataSnapshot } from '@/lib/budget-finance-integration';
 import { useToast } from '@/hooks/use-toast';
 import { exportBudgetToExcelFile, generateBudgetSummaryPdf } from '@/lib/budget-storage';
 
+const PROFORMA_SECTIONS = [
+  { title: 'Institution profile and approvals', fields: ['Full address', 'Email', 'Website', 'Principal name and contact', 'Affiliated university', 'Establishment year', 'Institution type', 'Campus land area', 'Covered area', 'Playground area', 'CLU / building plan / NOC', 'Land ownership', 'Departments and courses'] },
+  { title: 'Staff census and payroll', fields: ['Teaching staff 2023-24: regular / contract / adhoc / guest / other', 'Teaching staff 2024-25: regular / contract / adhoc / guest / other', 'Teaching staff 2025-26: regular / contract / adhoc / guest / other', 'Non-teaching staff 2023-24 by category', 'Non-teaching staff 2024-25 by category', 'Non-teaching staff 2025-26 by category', 'Payroll Nov 2025 by staff category', 'Estimated payroll Apr 2026 by staff category', 'Pending salary as of 1 Jan 2026', 'Salary arrears by cutoff (31 Mar 2022, 2023, 2024, 2025; 31 Dec 2025)', 'SGPC assistance Apr-Dec 2025 by month and purpose', 'Salary paid Apr-Dec 2025 from own funds / SGPC assistance'] },
+  { title: 'Accreditation, students and fees', fields: ['UGC / NAAC / other accreditation details and dates', 'Student census 2023-24 by gender and class', 'Student census 2024-25 by gender and class', 'Student census 2025-26 by gender and class', 'Student census estimate 2026-27 by gender and class', 'Class-wise sections, enrollment and exam candidates 2025-26', 'Fees actual 2024-25 by fee head', 'Fees actual 2025-26 by fee head', 'Fees estimate 2026-27 by fee head', 'Fee arrears 2024-25 at 31 Mar; collected Apr-Dec; scholarships; balance', '2025-26 fee due / received through 31 Dec / balance by class'] },
+  { title: 'Income and expenditure (last three years)', fields: ['Income: tuition and other fees', 'Income: donations and other sources', 'Income: SGPC grant', 'Income: transport fees and other receipts', 'Total income', 'SGPC grant utilization by purpose', 'Expense: teaching regular payroll', 'Expense: non-teaching regular payroll', 'Expense: salary arrears', 'Expense: bus diesel / repair / operations', 'Expense: other recurring', 'Expense: non-recurring', 'Expense: miscellaneous', 'Total expenditure', 'Unit cost per student', 'Annual expense per admission', 'Non-salary expense per admission', 'Pending fees', 'Non-recurring receipts: SGPC / state / other'] },
+  { title: 'Transport, bank, assets and infrastructure', fields: ['Transport 2023-24: students, buses, users, fees, operating costs, surplus / deficit', 'Transport 2024-25: students, buses, users, fees, operating costs, surplus / deficit', 'Transport 2025-26: students, buses, users, fees, operating costs, surplus / deficit', 'Bus register: number, make/model/year, tax/insurance/permit and expiry', 'Bus register: driver/conductor, licence and expiry', 'Bus monthly: diesel, km, mileage, tax, repairs, salaries, uniforms, depreciation', 'Bus monthly: students, fee revenue, total cost and net result', 'Bank accounts at 31 Dec 2025: bank, account, balance, fund type, restrictions', 'Bank statements Oct-Dec 2025 reference', 'SGPC / bank / other assets received 1 Apr 2021-Dec 2025 by date and cost', 'Fee receipts Apr-Dec 2025: receipt count/range, cash, online, bank deposits', 'Fee collection 2025-26 by class: enrollment, receivable, collected, deposited, balance', 'Infrastructure requirement: item, count, amount, funding source, remarks'] },
+];
+
 interface OfficialBudgetProformaPreparationProps {
   budget: BudgetDocument;
   snapshot: FinanceDataSnapshot;
@@ -54,29 +62,49 @@ export function OfficialBudgetProformaPreparation({
 
   // Institution & header details
   const [institutionName, setInstitutionName] = React.useState(budget.institutionName || 'Baba Ajapal Singh Khalsa Public School, Nabha');
-  const [financialYear, setFinancialYear] = React.useState(budget.financialYear || '2027-2028');
+  const [financialYear, setFinancialYear] = React.useState(budget.financialYear || '2026-2027');
   const [budgetPeriod, setBudgetPeriod] = React.useState('1st April to 31st March');
   const [departmentName, setDepartmentName] = React.useState('Directorate of Education, SGPC');
 
   // Establishment / Salary details (Schedule B)
-  const [teachingStaffCount, setTeachingStaffCount] = React.useState(22);
-  const [nonTeachingStaffCount, setNonTeachingStaffCount] = React.useState(12);
-  const [proposedSalaryTotal, setProposedSalaryTotal] = React.useState(2850000);
-  const [epfContribution, setEpfContribution] = React.useState(342000);
-  const [gratuityReserve, setGratuityReserve] = React.useState(150000);
+  const [teachingStaffCount, setTeachingStaffCount] = React.useState(0);
+  const [nonTeachingStaffCount, setNonTeachingStaffCount] = React.useState(0);
+  const [proposedSalaryTotal, setProposedSalaryTotal] = React.useState(0);
+  const [epfContribution, setEpfContribution] = React.useState(0);
+  const [gratuityReserve, setGratuityReserve] = React.useState(0);
 
   // Capital & Infrastructure (Schedule D)
-  const [civilWorksDemand, setCivilWorksDemand] = React.useState(450000);
-  const [itInfrastructureDemand, setItInfrastructureDemand] = React.useState(280000);
-  const [solarPlantDemand, setSolarPlantDemand] = React.useState(350000);
-  const [furnitureLabDemand, setFurnitureLabDemand] = React.useState(180000);
+  const [civilWorksDemand, setCivilWorksDemand] = React.useState(0);
+  const [itInfrastructureDemand, setItInfrastructureDemand] = React.useState(0);
+  const [solarPlantDemand, setSolarPlantDemand] = React.useState(0);
+  const [furnitureLabDemand, setFurnitureLabDemand] = React.useState(0);
 
   // Local state for heads in proforma
   const [heads, setHeads] = React.useState<BudgetHeadRow[]>(budget.heads || []);
+  const [proformaData, setProformaData] = React.useState<Record<string, string | number | boolean | null>>(
+    budget.officialProformaData || {}
+  );
+  const draftHydrated = React.useRef(false);
 
   React.useEffect(() => {
     setHeads(budget.heads || []);
   }, [budget.heads]);
+  React.useEffect(() => setProformaData(budget.officialProformaData || {}), [budget.officialProformaData]);
+  React.useEffect(() => {
+    draftHydrated.current = false;
+    try {
+      const saved = window.localStorage.getItem(`budget-proforma-draft:${budget.id}`);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        if (draft && typeof draft === 'object') setProformaData(prev => ({ ...prev, ...draft }));
+      }
+    } catch { /* Ignore malformed or unavailable local draft storage. */ }
+    draftHydrated.current = true;
+  }, [budget.id]);
+  React.useEffect(() => {
+    if (!draftHydrated.current || isReadOnly) return;
+    try { window.localStorage.setItem(`budget-proforma-draft:${budget.id}`, JSON.stringify(proformaData)); } catch { /* Storage may be unavailable. */ }
+  }, [budget.id, isReadOnly, proformaData]);
 
   const inr = (val: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -110,12 +138,25 @@ export function OfficialBudgetProformaPreparation({
       institutionName,
       financialYear,
       heads,
+      officialProformaData: {
+        ...proformaData,
+        'Teaching Staff Strength': teachingStaffCount,
+        'Non-Teaching Staff Strength': nonTeachingStaffCount,
+        'Proposed Annual Net Salaries': proposedSalaryTotal,
+        'EPF & Statutory Contributions': epfContribution,
+        'Gratuity Reserve': gratuityReserve,
+        'Civil Works Demand': civilWorksDemand,
+        'IT Infrastructure Demand': itInfrastructureDemand,
+        'Solar Plant Demand': solarPlantDemand,
+        'Furniture / Lab Demand': furnitureLabDemand,
+      },
       proposedTotal,
       updatedAt: new Date().toISOString(),
     };
 
     onUpdateBudget(updated);
     onSave();
+    try { window.localStorage.removeItem(`budget-proforma-draft:${budget.id}`); } catch { /* Ignore storage failures. */ }
     toast({
       title: 'Official Proforma Updated',
       description: `Proforma changes for FY ${financialYear} saved successfully.`,
@@ -254,6 +295,28 @@ export function OfficialBudgetProformaPreparation({
               />
             </div>
           </div>
+
+          <section className="space-y-4" aria-label="SGPC Budget Proforma schedules">
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+              The Budget Heads schedule uses the ERP finance snapshot. These institution-specific schedules remain blank unless a matching verified ERP report is available; no substitute values are inserted. Attach bank statements and supporting reports where specified.
+              <span className="ml-1 font-bold">Finance snapshot reference FY {snapshot.sourceFinancialYear}.</span>
+            </div>
+            {PROFORMA_SECTIONS.map(section => (
+              <Card key={section.title} className="border-slate-200 shadow-none">
+                <CardHeader className="py-3"><CardTitle className="text-sm">{section.title}</CardTitle><CardDescription className="text-xs">Recorded against FY {financialYear}; use the remarks/value field for the detailed breakdown shown in the proforma.</CardDescription></CardHeader>
+                <CardContent className="space-y-2">
+                  {section.fields.map(field => {
+                    const key = field;
+                    const value = proformaData[key] ?? '';
+                    return <div key={key} className="grid grid-cols-1 gap-1 sm:grid-cols-[minmax(220px,1fr)_minmax(220px,2fr)] sm:items-center border-b border-slate-100 pb-2">
+                      <label htmlFor={`proforma-${key}`} className="text-xs font-medium text-slate-700">{field}</label>
+                      <Input id={`proforma-${key}`} disabled={isReadOnly} value={String(value)} onChange={e => setProformaData(prev => ({ ...prev, [key]: e.target.value }))} placeholder="No verified ERP value; enter or link a report" className="h-8 text-xs" />
+                    </div>;
+                  })}
+                </CardContent>
+              </Card>
+            ))}
+          </section>
 
           {/* Schedule Navigation Subtabs */}
           <Tabs value={activeSubTab} onValueChange={(val: any) => setActiveSubTab(val)} className="w-full">
@@ -421,7 +484,7 @@ export function OfficialBudgetProformaPreparation({
                       onChange={e => setProposedSalaryTotal(Number(e.target.value) || 0)}
                       className="h-8 text-xs font-bold bg-white"
                     />
-                    <p className="text-[10px] text-slate-500">Derived from active payroll: {inr(snapshot.salaryExpenditure.totalSalarySpent)}</p>
+                    <p className="text-[10px] text-slate-500">Prior FY actual payroll: {inr(snapshot.salaryExpenditure.totalSalarySpent)}. Proposed amount requires review.</p>
                   </div>
 
                   <div className="space-y-1">
@@ -461,9 +524,7 @@ export function OfficialBudgetProformaPreparation({
                   </h4>
                   <ul className="text-xs space-y-2 text-slate-700">
                     <li className="flex justify-between"><span>Faculty &amp; Staff Salaries</span><span className="font-mono font-bold">{inr(proposedSalaryTotal)}</span></li>
-                    <li className="flex justify-between"><span>Guru Ka Langar Ration &amp; Fuel</span><span className="font-mono font-bold">₹4,20,000</span></li>
-                    <li className="flex justify-between"><span>Electricity, Water &amp; Genset Diesel</span><span className="font-mono font-bold">₹3,80,000</span></li>
-                    <li className="flex justify-between"><span>Student Academic &amp; Sports Activities</span><span className="font-mono font-bold">₹1,95,000</span></li>
+                    <li className="flex justify-between"><span>Other recurring expenses</span><span className="font-mono font-bold">Enter verified amounts in the proforma fields</span></li>
                   </ul>
                 </div>
 
