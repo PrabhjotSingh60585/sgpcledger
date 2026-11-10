@@ -106,7 +106,7 @@ export async function GET(req: Request) {
     if (machineIp) {
       if (isCloud) {
         zklibStatus = 'Unavailable on Hosted Web';
-        zklibDetails = 'Hosted web servers cannot probe biometric terminals directly. Use ADMS push or the local sync daemon for real-time attendance.';
+        zklibDetails = 'Hosted web servers cannot probe biometric terminals directly. Use ADMS push or configure the attendance software API Integration to POST punches to /api/biometric/sync with the branch Bearer API key.';
       } else if (isPrivateIp(machineIp)) {
         try {
           // @ts-ignore
@@ -165,7 +165,7 @@ export async function POST(req: Request) {
       if (isCloud) {
         return NextResponse.json({
           success: false,
-          error: 'Direct TCP/IP tests are unavailable on hosted web servers. Use ADMS push or the local sync daemon.',
+          error: 'Direct TCP/IP tests are unavailable on hosted web servers. Use ADMS push or configure the attendance software API Integration to POST punches to /api/biometric/sync with the branch Bearer API key.',
         }, { status: 400 });
       }
 

@@ -290,7 +290,7 @@ export async function fetchDirectMachinePunches(options?: FetchBiometricOptions)
 
   const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
   if (isCloud && isPrivateIp(machineIp)) {
-    throw new Error('This server cannot reach a private LAN device. Use ADMS push or run the local sync daemon.');
+    throw new Error('This server cannot reach a private LAN device. Use the terminal\'s ADMS push or configure the attendance software API Integration to POST punches to /api/biometric/sync with the branch Bearer API key.');
   }
 
   console.log(`[ZKLib] Attempting direct pull from Biometric Machine at ${machineIp}:${machinePort}...`);

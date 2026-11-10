@@ -737,7 +737,7 @@ export async function POST(req: Request) {
           const isHosted = isHostedBiometricServer();
           if (isHosted) {
             deviceStatus = 'unavailable';
-            deviceErrorMessage = 'Direct TCP/IP terminal pulls are unavailable on hosted web servers. Use ADMS push or the local sync daemon.';
+            deviceErrorMessage = 'Direct TCP/IP terminal pulls are unavailable on hosted web servers. Use the terminal\'s ADMS push or configure the attendance software API Integration to POST punches to /api/biometric/sync with the branch Bearer API key.';
           } else {
             try {
               const devicePunches = await fetchDirectMachinePunches({
