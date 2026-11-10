@@ -1835,13 +1835,17 @@ export function FinancialManagementCentre() {
                     <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[125px]">
                       <SelectValue placeholder="Financial Year" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl shadow-xl">
+                    <SelectContent className="rounded-xl shadow-xl max-h-72">
                       <SelectItem value="ALL" className="font-bold">All Financial Years</SelectItem>
-                      {['2026-2027', '2025-2026', '2024-2025', '2023-2024'].map(fy => (
-                        <SelectItem key={fy} value={fy} className="font-bold">
-                          FY {fy.slice(0, 4)}-{fy.slice(-2)}
-                        </SelectItem>
-                      ))}
+                      {Array.from({ length: 14 }, (_, idx) => {
+                        const start = 2026 - idx;
+                        const fy = `${start}-${start + 1}`;
+                        return (
+                          <SelectItem key={fy} value={fy} className="font-bold">
+                            FY {fy.slice(0, 4)}-{fy.slice(-2)}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>

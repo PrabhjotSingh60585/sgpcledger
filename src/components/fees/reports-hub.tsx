@@ -724,10 +724,17 @@ export function ReportsHub() {
                         <SelectTrigger className="w-36 h-10 rounded-xl font-black text-xs bg-slate-50 dark:bg-slate-800 border-slate-200">
                             <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl shadow-2xl">
-                            <SelectItem value="2026-2027" className="font-bold">2026 - 2027 (Active)</SelectItem>
-                            <SelectItem value="2025-2026" className="font-bold">2025 - 2026 (Audit)</SelectItem>
-                            <SelectItem value="2024-2025" className="font-bold">2024 - 2025 (Historical)</SelectItem>
+                        <SelectContent className="rounded-xl shadow-2xl max-h-72">
+                            {Array.from({ length: 14 }, (_, idx) => {
+                                const start = 2026 - idx;
+                                const fy = `${start}-${start + 1}`;
+                                const tag = idx === 0 ? ' (Active)' : idx === 1 ? ' (Audit)' : ' (Historical)';
+                                return (
+                                    <SelectItem key={fy} value={fy} className="font-bold">
+                                        {fy.replace('-', ' - ')}{tag}
+                                    </SelectItem>
+                                );
+                            })}
                         </SelectContent>
                     </Select>
                 </div>

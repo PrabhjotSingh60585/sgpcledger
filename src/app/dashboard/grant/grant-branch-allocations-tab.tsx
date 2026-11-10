@@ -252,9 +252,15 @@ export function GrantBranchAllocationsTab({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="2024-2025" className="text-xs">2024-2025</SelectItem>
-                        <SelectItem value="2025-2026" className="text-xs">2025-2026</SelectItem>
-                        <SelectItem value="2026-2027" className="text-xs">2026-2027</SelectItem>
+                        {Array.from({ length: 14 }, (_, idx) => {
+                          const start = 2026 - idx;
+                          const fy = `${start}-${start + 1}`;
+                          return (
+                            <SelectItem key={fy} value={fy} className="text-xs">
+                              {fy}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                   </div>

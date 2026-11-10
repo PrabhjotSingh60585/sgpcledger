@@ -306,7 +306,8 @@ export function calculateStudentFeeSummary({
   // 7. Calculate gross dues
   const grossDues = heads.reduce((sum, h) => sum + h.dueAmount, 0);
 
-  // 8. Calculate Tuition / General Discount
+  // 8. Calculate Tuition-Only Discount
+  // Rule: Discounts / Concessions apply ONLY on Tuition Fee head
   let tuitionDiscount = 0;
   let discountLabel: string | undefined;
 
@@ -316,23 +317,28 @@ export function calculateStudentFeeSummary({
     resolvedDiscount = feeDiscounts.find((d) => d.id === student.discountId && d.isActive !== false);
   }
 
-  const nonTransportGross = heads
-    .filter((h) => !h.isTransport)
-    .reduce((sum, h) => sum + h.dueAmount, 0);
+  // Find pure tuition head dues (matching tuition fee)
+  // If no head explicitly matches 'tuition', fallback to general non-transport fee base
+  const tuitionHead = heads.find(
+    (h) => !h.isTransport && /tuition/i.test(h.headName || '')
+  );
+  const tuitionBaseGross = tuitionHead
+    ? tuitionHead.dueAmount
+    : heads.filter((h) => !h.isTransport).reduce((sum, h) => sum + h.dueAmount, 0);
 
   if (resolvedDiscount) {
     discountLabel = resolvedDiscount.name;
     if (resolvedDiscount.discountType === 'Percentage') {
-      tuitionDiscount = Math.round(nonTransportGross * (Number(resolvedDiscount.value) / 100));
+      tuitionDiscount = Math.round(tuitionBaseGross * (Number(resolvedDiscount.value) / 100));
     } else {
-      tuitionDiscount = Math.min(nonTransportGross, Number(resolvedDiscount.value) || 0);
+      tuitionDiscount = Math.min(tuitionBaseGross, Number(resolvedDiscount.value) || 0);
     }
   } else if (student.discountValue && Number(student.discountValue) > 0) {
     discountLabel = student.discountName || 'Special Concession';
     if (student.discountType === 'Percentage') {
-      tuitionDiscount = Math.round(nonTransportGross * (Number(student.discountValue) / 100));
+      tuitionDiscount = Math.round(tuitionBaseGross * (Number(student.discountValue) / 100));
     } else {
-      tuitionDiscount = Math.min(nonTransportGross, Number(student.discountValue) || 0);
+      tuitionDiscount = Math.min(tuitionBaseGross, Number(student.discountValue) || 0);
     }
   }
 

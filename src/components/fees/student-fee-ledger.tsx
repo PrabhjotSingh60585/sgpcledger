@@ -607,12 +607,9 @@ export function StudentFeeLedger({
   const calculatedTuitionDiscountValue = React.useMemo(() => {
     if (selectedDiscountId === 'manual') return manualDiscountAmount;
     if (!activeTuitionDiscount) return 0;
-    const nonTransportSubtotal = feeHeads
-      .filter(h => h.selected && !h.isTransport)
-      .reduce((sum, h) => sum + Number(h.paidAmount || 0), 0);
-    return activeTuitionDiscount.discountType === 'Percentage' 
-      ? Math.round(nonTransportSubtotal * (activeTuitionDiscount.value / 100)) 
-      : activeTuitionDiscount.value;
+    const tuitionHead = feeHeads.find(h => h.selected && !h.isTransport && /tuition/i.test(h.name || ''));
+    const tuitionSubtotal = tuitionHead ? Number(tuitionHead.paidAmount || 0) : feeHeads.filter(h => h.selected && !h.isTransport).reduce((sum, h) => sum + Number(h.paidAmount || 0), 0);
+    return activeTuitionDiscount.discountType === 'Percentage' ? Math.round(tuitionSubtotal * (activeTuitionDiscount.value / 100)) : Math.min(tuitionSubtotal, activeTuitionDiscount.value);
   }, [activeTuitionDiscount, selectedDiscountId, manualDiscountAmount, feeHeads]);
 
   // Transport row concession value

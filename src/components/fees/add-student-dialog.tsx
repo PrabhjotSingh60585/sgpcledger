@@ -515,7 +515,17 @@ export function AddStudentDialog({
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fiscal Session*</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
-                                <SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="2024-2025" className="font-bold">2024-2025</SelectItem><SelectItem value="2025-2026" className="font-bold">2025-2026</SelectItem><SelectItem value="2026-2027" className="font-bold">2026-2027</SelectItem></SelectContent>
+                                <SelectContent className="rounded-2xl shadow-2xl max-h-72">
+                                  {Array.from({ length: 14 }, (_, idx) => {
+                                    const start = 2026 - idx;
+                                    const fy = `${start}-${start + 1}`;
+                                    return (
+                                      <SelectItem key={fy} value={fy} className="font-bold">
+                                        {fy}
+                                      </SelectItem>
+                                    );
+                                  })}
+                                </SelectContent>
                               </Select><FormMessage /></FormItem>
                           )} />
                           <FormField control={form.control} name="classId" render={({ field }) => (
