@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { authorizeGmailBranch } from '@/lib/gmail/gmail-api-auth';
+import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
 import { createDakAttachmentReadUrl, listGmailDak, syncGmailDak, type DakDirection } from '@/lib/gmail/gmail-dak-service';
 
 async function authorize(request: NextRequest, branchId: string) {
@@ -38,8 +38,7 @@ export async function POST(request: NextRequest) {
     const { action, branchId, connectionId, direction, startDate, endDate, storagePath, recordId, category, purpose, urgency, register, registerReference, registerType } = body;
     if (!branchId) return NextResponse.json({ success: false, error: 'branchId is required.' }, { status: 400 });
     const principal = await authorize(request, branchId);
-    const privilegedDakRoles = ['admin', 'superadmin', 'super-admin', 'super_admin', 'head_office', 'secretary', 'secretary_education', 'executive', 'assistant_director', 'branch_manager', 'principal'];
-    if (['add-sender', 'remove-sender'].includes(action) && !privilegedDakRoles.includes(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can change approved Dak senders.' }, { status: 403 });
+    if (['add-sender', 'remove-sender'].includes(action) && !canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can change approved Dak senders.' }, { status: 403 });
     if (action === 'add-sender') {
       const clean = String(body.emailOrDomain || '').trim().toLowerCase();
       const label = String(body.label || '').trim().slice(0, 100);
@@ -69,7 +68,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, url });
     }
     if (action === 'review') {
-      if (register === true && !privilegedDakRoles.includes(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can register official Dak.' }, { status: 403 });
+      if (register === true && !canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can register official Dak.' }, { status: 403 });
       if (!recordId) return NextResponse.json({ success: false, error: 'recordId is required.' }, { status: 400 });
       const db = getAdminDb();
       const ref = db!.collection('gmail_dak_documents').doc(recordId);

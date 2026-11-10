@@ -5,7 +5,7 @@ import {
   disconnectGmailConnection,
   getGmailAccessAuditLogs,
 } from '@/lib/gmail/gmail-oauth-service';
-import { authorizeGmailBranch } from '@/lib/gmail/gmail-api-auth';
+import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET(request: NextRequest) {
@@ -79,7 +79,7 @@ export async function DELETE(request: NextRequest) {
     const connectionDoc = db ? await db.collection('gmail_connections').doc(connectionId).get() : null;
     if (!connectionDoc?.exists) return NextResponse.json({ success: false, error: 'Gmail connection not found.' }, { status: 404 });
     const principal = await authorizeGmailBranch(request, String(connectionDoc.data()?.branchId || ''));
-    if (!['admin', 'superadmin', 'super-admin', 'super_admin', 'head_office', 'secretary_education', 'executive', 'branch_manager'].includes(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can disconnect Gmail.' }, { status: 403 });
+    if (!canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can disconnect Gmail.' }, { status: 403 });
     const result = await disconnectGmailConnection(connectionId, principal.email || principal.uid);
     return NextResponse.json(result);
   } catch (err: any) {
