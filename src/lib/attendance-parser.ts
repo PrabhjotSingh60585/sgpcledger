@@ -828,35 +828,43 @@ export function evaluateAttendanceRules(
       }
     }
 
-    // Auto-allocate absence gaps up to the employee's remaining CL entitlement.
-    // The first attendance record after a gap is the inferred rejoining date;
-    // every missing working day before it is classified CL then LWP.
+    // Auto-allocate only absence dates bracketed by attendance records.
+    // The first punch after a no-punch run is the inferred rejoining date.
+    const recordedDates = Object.keys(empRecords).sort();
+    const gapDates = new Set<string>();
+    if (recordedDates.length >= 2) {
+      for (let day = 1; day <= daysToEvaluate; day++) {
+        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const hasPriorAttendance = recordedDates.some(recordedDate => recordedDate < dateStr);
+        const hasRejoiningAttendance = recordedDates.some(recordedDate => recordedDate > dateStr);
+        if (hasPriorAttendance && hasRejoiningAttendance && dailyStatus[day]?.status === 'A') gapDates.add(dateStr);
+      }
+    }
     const annualClEntitlement = Math.max(0, Number(emp.allowedCL ?? 0));
     const carriedBalance = Math.max(0, Number(emp.openingCLBalance ?? 0) + Number(emp.carriedForwardLeaves ?? 0));
     const annualBalance = Math.max(0, Number(emp.remainingCL ?? (annualClEntitlement + carriedBalance - Number(emp.usedCL ?? 0))));
     const monthlyAllowance = Math.max(0, Number(emp.allowedLeavesPerMonth ?? (annualClEntitlement > 0 ? annualClEntitlement / 12 : 0)));
     let clUnitsAvailable = Math.min(monthlyAllowance, annualBalance);
-    for (let day = 1; day <= daysToEvaluate; day++) {
-      const item = dailyStatus[day];
-      if (!item || item.status !== 'A' || clUnitsAvailable < 1) continue;
-      dailyStatus[day] = { ...item, status: 'CL', remarks: 'Automatically adjusted against available Casual Leave' };
-      casualLeaves += 1;
-      unexcusedAbsents = Math.max(0, unexcusedAbsents - 1);
-      clUnitsAvailable -= 1;
-    }
-
-    // Remaining absence dates become LWP. Preserve half-day punch records as HD;
-    // their 0.5 absence unit is included in LWP once the CL quota is exhausted.
     let lwp = 0;
     for (let day = 1; day <= daysToEvaluate; day++) {
       const item = dailyStatus[day];
-      if (item?.status === 'A') {
-        dailyStatus[day] = { ...item, status: 'LWP', remarks: 'Leave entitlement exhausted - Leave Without Pay' };
+      if (!item || item.status !== 'A' || !gapDates.has(item.date)) continue;
+      if (clUnitsAvailable >= 1) {
+        dailyStatus[day] = { ...item, status: 'CL', remarks: 'Automatically adjusted against available Casual Leave; rejoined on the next recorded attendance date' };
+        casualLeaves += 1;
+        clUnitsAvailable -= 1;
+      } else {
+        dailyStatus[day] = { ...item, status: 'LWP', remarks: 'Gap before rejoining; available CL exhausted' };
         lwp += 1;
       }
+      unexcusedAbsents = Math.max(0, unexcusedAbsents - 1);
     }
-    const totalAbsenceUnits = unexcusedAbsents + (0.5 * halfDays);
-    lwp += Math.max(0, (0.5 * halfDays) - clUnitsAvailable);
+    const halfDayUnits = halfDays * 0.5;
+    const halfDayClUsed = Math.min(clUnitsAvailable, halfDayUnits);
+    clUnitsAvailable -= halfDayClUsed;
+    lwp += Math.max(0, halfDayUnits - halfDayClUsed);
+    const totalAbsenceUnits = casualLeaves + lwp + halfDayClUsed;
+    unexcusedAbsents = 0;
     const allowedLeaves = monthlyAllowance;
     const payableDays = Math.max(0, totalDays - lwp - breakDays);
 
