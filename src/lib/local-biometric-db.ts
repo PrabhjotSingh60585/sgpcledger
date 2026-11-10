@@ -391,7 +391,7 @@ export async function fetchMysqlPunches(options?: FetchBiometricOptions): Promis
 
     const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
     if (isCloud && isPrivateIp(mysqlHost)) {
-      throw new Error('This hosted server cannot reach a private/local MySQL server. Use the local sync daemon or a reachable database host.');
+      throw new Error('This hosted server cannot reach a private/local MySQL server. For cloud sync without Python, configure the attendance software to POST punches to /api/biometric/sync with the branch Bearer API key, or enable ADMS push. Direct SQL requires a database host reachable from the cloud.');
     }
 
     console.log(`[MySQL] Querying MySQL Database (${mysqlHost}:${mysqlPort}/${mysqlDatabase}, table: ${mysqlTable})...`);
