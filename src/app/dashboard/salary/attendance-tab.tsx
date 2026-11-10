@@ -368,6 +368,7 @@ function BiometricUploadCard({
       let holCount = 0;
       let absCount = 0;
       let lwpCount = 0;
+      let breakCount = 0;
 
       for (let d = 1; d <= s.totalDays; d++) {
         const st = newDailyStatus[d]?.status || 'A';
@@ -377,6 +378,7 @@ function BiometricUploadCard({
         else if (st === 'WO') sunCount++;
         else if (st === 'H') holCount++;
         else if (st === 'LWP') lwpCount++;
+        else if (st === 'BR') breakCount++;
         else if (st === 'A') absCount++;
       }
 
