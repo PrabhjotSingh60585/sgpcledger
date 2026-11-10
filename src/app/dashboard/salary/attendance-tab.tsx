@@ -331,15 +331,16 @@ function BiometricUploadCard({
   // Attendance Inline Correction Handlers for Audit
   const handleToggleAuditDayStatus = (empId: string, day: number) => {
     if (!parseResult) return;
-    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'LWP'> = {
+    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'CL' | 'LWP' | 'BR'> = {
       P: 'HD',
       HD: 'OD',
       OD: 'WO',
       WO: 'H',
       H: 'A',
-      A: 'LWP',
-      LWP: 'P',
-      CL: 'P',
+      A: 'CL',
+      CL: 'LWP',
+      LWP: 'BR',
+      BR: 'P',
       ML: 'P',
     };
 
@@ -1757,6 +1758,8 @@ function BiometricUploadCard({
       case 'CL':
       case 'ML':
         return <Badge className="bg-teal-600 text-white font-black text-[9px] px-1.5 py-0 h-4">{status}</Badge>;
+      case 'BR':
+        return <Badge className="bg-indigo-600 text-white font-black text-[9px] px-1.5 py-0 h-4">BR</Badge>;
       case 'A':
       case 'LWP':
       default:
