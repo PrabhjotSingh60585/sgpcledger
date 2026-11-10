@@ -245,7 +245,26 @@ export function TwoFactorLoginDialog({
               </div>
             </div>
 
-            {config.method !== 'google_authenticator' && (
+            {config.method === 'google_authenticator' ? (
+              <div className="flex items-center justify-between pt-1 px-1 text-xs">
+                <span className="text-muted-foreground text-[11px]">Can't access Authenticator?</span>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  disabled={resendCooldown > 0 || isResending}
+                  onClick={sendGmailOtp}
+                  className="h-auto p-0 font-black uppercase text-[10px] tracking-wider text-primary"
+                >
+                  {isResending ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3 mr-1" />
+                  )}
+                  {resendCooldown > 0 ? `Email OTP in ${resendCooldown}s` : 'Send OTP to Email Instead'}
+                </Button>
+              </div>
+            ) : (
               <div className="flex items-center justify-between pt-1 px-1 text-xs">
                 <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
                 <Button
