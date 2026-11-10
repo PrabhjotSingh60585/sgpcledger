@@ -37,7 +37,7 @@ export interface EmployeeAttendanceSummary {
   dailyStatus: Record<number, {
     date: string;
     day: number;
-    status: 'P' | 'HD' | 'OD' | 'CL' | 'ML' | 'LWP' | 'WO' | 'H' | 'A';
+    status: 'P' | 'HD' | 'OD' | 'CL' | 'ML' | 'LWP' | 'WO' | 'H' | 'A' | 'BR';
     inTime?: string;
     outTime?: string;
     durationMinutes?: number;
@@ -433,6 +433,33 @@ export function aggregatePunchesIntoRecords(
 
     const emp = matchEmployee(item.employeeId, item.staffName, employees);
     const empName = emp?.name || item.staffName || `Staff ID ${item.employeeId}`;
+    const assignedShift = emp?.shiftId ? options.shifts?.find(shift => shift.id === emp.shiftId) : undefined;
+    const shiftClockTimes = String(assignedShift?.timing || '').match(/\\d{1,2}:\\d{2}\\s*(?:AM|PM)?/gi) || [];
+    const parseShiftClock = (value: string): number | null => {
+      const match = value.trim().match(/^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$/i);
+      if (!match) return null;
+      let hours = Number(match[1]);
+      const minutes = Number(match[2]);
+      const meridiem = match[3]?.toUpperCase();
+      if (minutes > 59 || hours > 23) return null;
+      if (meridiem) {
+        if (hours < 1 || hours > 12) return null;
+        if (meridiem === 'AM' && hours === 12) hours = 0;
+        if (meridiem === 'PM' && hours !== 12) hours += 12;
+      }
+      return hours * 60 + minutes;
+    };
+    const shiftStart = shiftClockTimes.length >= 2 ? parseShiftClock(shiftClockTimes[0]) : null;
+    const shiftEnd = shiftClockTimes.length >= 2 ? parseShiftClock(shiftClockTimes[1]) : null;
+    let scheduledShiftMinutes = shiftStart !== null && shiftEnd !== null
+      ? shiftEnd - shiftStart : 0;
+    if (scheduledShiftMinutes < 0) scheduledShiftMinutes += 1440;
+    const employeeHalfDayMins = isTimeLimitEnforced && timeLimits?.minHalfDayHours !== undefined
+      ? Number(timeLimits.minHalfDayHours) * 60
+      : (scheduledShiftMinutes > 0 ? scheduledShiftMinutes / 2 : minHalfDayMins);
+    const employeeFullDayMins = isTimeLimitEnforced && timeLimits?.minFullDayHours !== undefined
+      ? Number(timeLimits.minFullDayHours) * 60
+      : (scheduledShiftMinutes > 0 ? scheduledShiftMinutes : minFullDayMins);
 
     if (minutesList.length === 0) continue;
 
@@ -462,14 +489,14 @@ export function aggregatePunchesIntoRecords(
       }
     } else {
       // Work duration threshold checks
-      if (duration < minHalfDayMins) {
+      if (duration < employeeHalfDayMins) {
         status = isTimeLimitEnforced ? 'A' : 'HD';
         isHalfDay = !isTimeLimitEnforced;
-        remarkList.push(`Worked ${minutesToTimeString(duration)} (< min ${minHalfDayMins / 60}h for half day${isTimeLimitEnforced ? ' - Marked Absent' : ''})`);
-      } else if (duration < minFullDayMins) {
+        remarkList.push(`Worked ${minutesToTimeString(duration)} (< min ${(employeeHalfDayMins / 60).toFixed(2)}h for half day${isTimeLimitEnforced ? ' - Marked Absent' : ''})`);
+      } else if (duration < employeeFullDayMins) {
         status = 'HD';
         isHalfDay = true;
-        remarkList.push(`Worked ${minutesToTimeString(duration)} (< min ${minFullDayMins / 60}h for full day)`);
+        remarkList.push(`Worked ${minutesToTimeString(duration)} (< min ${(employeeFullDayMins / 60).toFixed(2)}h for full day)`);
       } else {
         status = 'P';
         remarkList.push(`Worked ${minutesToTimeString(duration)}`);
@@ -782,12 +809,55 @@ export function evaluateAttendanceRules(
       }
     }
 
-    // Leave & Absence Calculation
-    const totalAbsenceUnits = unexcusedAbsents + (0.5 * halfDays);
-    const allowedLeaves = emp.allowedLeavesPerMonth || 0;
-    const lwp = Math.max(0, totalAbsenceUnits - allowedLeaves);
-    const breakDays = 0; // standard breakDays if applicable
+    // Contract break dates (for example, scheduled 89-day-cycle breaks) are
+    // explicitly marked BR and are kept separate from leave and LWP balances.
+    let breakDays = 0;
+    const cycleBreakDates = new Set(
+      (emp.eightyNineDayCycles || []).flatMap(cycle =>
+        (cycle.breakDetails || [])
+          .filter(detail => detail.isWorkingDay && detail.date.startsWith(`${year}-${String(month).padStart(2, '0')}-`))
+          .map(detail => detail.date)
+      )
+    );
+    for (let day = 1; day <= daysToEvaluate; day++) {
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (cycleBreakDates.has(dateStr) && dailyStatus[day] && ['A', 'LWP'].includes(dailyStatus[day].status)) {
+        dailyStatus[day] = { ...dailyStatus[day], status: 'BR', remarks: 'Scheduled contract break' };
+        unexcusedAbsents = Math.max(0, unexcusedAbsents - 1);
+        breakDays += 1;
+      }
+    }
 
+    // Auto-allocate absence gaps up to the employee's remaining CL entitlement.
+    // The first attendance record after a gap is the inferred rejoining date;
+    // every missing working day before it is classified CL then LWP.
+    const annualClEntitlement = Math.max(0, Number(emp.allowedCL ?? 0));
+    const carriedBalance = Math.max(0, Number(emp.openingCLBalance ?? 0) + Number(emp.carriedForwardLeaves ?? 0));
+    const annualBalance = Math.max(0, Number(emp.remainingCL ?? (annualClEntitlement + carriedBalance - Number(emp.usedCL ?? 0))));
+    const monthlyAllowance = Math.max(0, Number(emp.allowedLeavesPerMonth ?? (annualClEntitlement > 0 ? annualClEntitlement / 12 : 0)));
+    let clUnitsAvailable = Math.min(monthlyAllowance, annualBalance);
+    for (let day = 1; day <= daysToEvaluate; day++) {
+      const item = dailyStatus[day];
+      if (!item || item.status !== 'A' || clUnitsAvailable < 1) continue;
+      dailyStatus[day] = { ...item, status: 'CL', remarks: 'Automatically adjusted against available Casual Leave' };
+      casualLeaves += 1;
+      unexcusedAbsents = Math.max(0, unexcusedAbsents - 1);
+      clUnitsAvailable -= 1;
+    }
+
+    // Remaining absence dates become LWP. Preserve half-day punch records as HD;
+    // their 0.5 absence unit is included in LWP once the CL quota is exhausted.
+    let lwp = 0;
+    for (let day = 1; day <= daysToEvaluate; day++) {
+      const item = dailyStatus[day];
+      if (item?.status === 'A') {
+        dailyStatus[day] = { ...item, status: 'LWP', remarks: 'Leave entitlement exhausted - Leave Without Pay' };
+        lwp += 1;
+      }
+    }
+    const totalAbsenceUnits = unexcusedAbsents + (0.5 * halfDays);
+    lwp += Math.max(0, (0.5 * halfDays) - clUnitsAvailable);
+    const allowedLeaves = monthlyAllowance;
     const payableDays = Math.max(0, totalDays - lwp - breakDays);
 
     // Prorated Basic Salary Calculation
