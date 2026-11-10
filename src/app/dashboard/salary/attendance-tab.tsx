@@ -383,7 +383,7 @@ function BiometricUploadCard({
       }
 
       const netLwp = lwpCount + absCount;
-      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + sunCount + holCount - (s.breakDays || 0) - netLwp);
+      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + sunCount + holCount - breakCount - netLwp);
       const baseAmt = Number(s.employee.amount) || 0;
       const prorated = s.employee.calculationSource === 'Daily Wage' 
         ? Math.round(baseAmt * payable) 
@@ -398,6 +398,7 @@ function BiometricUploadCard({
         holidaysOff: holCount,
         unexcusedAbsents: absCount,
         lwp: netLwp,
+        breakDays: breakCount,
         payableDays: payable,
         proratedBasic: prorated,
         dailyStatus: newDailyStatus,
