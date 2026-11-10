@@ -19,9 +19,9 @@ type DakRecord = {
 };
 
 export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDirection = false }: { initialDirection?: 'INWARD' | 'OUTWARD'; lockDirection?: boolean }) {
-  const { currentUser, currentUserProfile, currentUserRole, addReceiptLetter, addDispatchLetter, dispatchLetters = [], receiptLetters = [] } = useData();
+  const { currentBranchId, currentUser, currentUserProfile, currentUserRole, addReceiptLetter, addDispatchLetter, dispatchLetters = [], receiptLetters = [] } = useData();
   const { toast } = useToast();
-  const branchId = currentUserProfile?.branchId || ((currentUserRole === 'admin' || currentUserRole === 'superadmin') ? 'central' : '');
+  const branchId = currentBranchId || currentUserProfile?.branchId || ((currentUserRole === 'admin' || currentUserRole === 'superadmin') ? 'central' : '');
   const thisYear = new Date().getFullYear();
   const fyStart = new Date().getMonth() >= 3 ? thisYear : thisYear - 1;
   const [startDate, setStartDate] = React.useState(fyStart + '-04-01');

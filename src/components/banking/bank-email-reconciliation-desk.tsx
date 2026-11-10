@@ -44,6 +44,7 @@ export function BankEmailReconciliationDesk() {
   const [alerts, setAlerts] = React.useState<ParsedBankAlert[]>([]);
   const [brs, setBrs] = React.useState<BankReconciliationSummary | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState('');
   const [isScanning, setIsScanning] = React.useState(false);
   const [filterTab, setFilterTab] = React.useState<string>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -72,13 +73,15 @@ export function BankEmailReconciliationDesk() {
       setIsLoading(true);
       const params = new URLSearchParams({ branchId, startDate, endDate });
       const res = await fetch(`/api/gmail/bank-transactions?${params.toString()}`, { headers: await getAuthHeaders() });
-      const data = await res.json();
-      if (data.success) {
-        setAlerts(data.alerts || []);
-        setBrs(data.brsSummary || null);
-      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to load bank emails.');
+      setAlerts(data.alerts || []);
+      setBrs(data.brsSummary || null);
+      setLoadError('');
     } catch (err) {
       console.error('Failed to load bank alerts:', err);
+      const message = err instanceof Error ? err.message : 'Unable to load bank emails.';
+      setLoadError(message);
     } finally {
       setIsLoading(false);
     }
@@ -97,12 +100,12 @@ export function BankEmailReconciliationDesk() {
         body: JSON.stringify({ branchId, startDate, endDate }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         toast({
-          title: 'Sync Complete',
+          title: data.newAlertsCount ? 'Bank email sync complete' : 'Bank email scan complete',
           description: data.message,
         });
-        fetchTransactions();
+        await fetchTransactions();
       } else {
         toast({
           variant: 'destructive',
@@ -369,7 +372,12 @@ export function BankEmailReconciliationDesk() {
 
         {/* Transaction Table */}
         <CardContent className="p-0">
-          {filteredAlerts.length === 0 && !isLoading && (
+          {loadError && !isLoading && (
+            <div role="alert" className="m-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+              Could not load bank transactions: {loadError}
+            </div>
+          )}
+          {filteredAlerts.length === 0 && !isLoading && !loadError && (
             <div className="p-12 text-center text-xs text-muted-foreground font-medium">
               No transactions match the selected filter. Connect the institution Gmail account and scan banking emails.
             </div>

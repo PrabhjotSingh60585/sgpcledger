@@ -88,7 +88,9 @@ export async function syncBranchBankEmails(
     const date = new Date(Date.UTC(year, month - 1, day + addDays));
     return date.toISOString().slice(0, 10).replace(/-/g, '/');
   };
-  const baseQuery = options.query || 'label:INBOX (credit OR debit OR credited OR debited OR deposited OR withdrawn OR transferred OR UPI OR NEFT OR RTGS OR "A/C")';
+  // Search the whole mailbox (excluding spam/trash), not only Inbox: bank alerts
+  // are commonly auto-archived or moved into bank-specific labels by Gmail rules.
+  const baseQuery = options.query || 'in:anywhere -in:spam -in:trash (credit OR debit OR credited OR debited OR deposited OR withdrawn OR transferred OR UPI OR NEFT OR RTGS OR "A/C")';
   const query = [baseQuery, 'after:' + gmailDate(startDate, -1), 'before:' + gmailDate(endDate, 1)].join(' ');
   let alertsFound = 0, newAlertsCount = 0, duplicateCount = 0, errorsCount = 0;
   const imported: ParsedBankAlert[] = [];
