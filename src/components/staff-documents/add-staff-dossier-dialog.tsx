@@ -176,6 +176,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     // Contact Details
     phoneNumber: '',
     alternateMobile: '',
+    contactDate: '',
     personalEmail: '',
     officialEmail: '',
     currentAddress: '',
@@ -282,6 +283,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
       phoneNumber: emp.phoneNumber || emp.phone || emp.mobileNumber || '',
       alternateMobile: emp.alternateMobile || '',
+      contactDate: emp.contactDate ? emp.contactDate.split('T')[0] : '',
       personalEmail: emp.personalEmail || emp.email || '',
       officialEmail: emp.officialEmail || '',
       currentAddress: emp.currentAddress || '',
@@ -372,6 +374,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
           phoneNumber: '',
           alternateMobile: '',
+          contactDate: '',
           personalEmail: '',
           officialEmail: '',
           currentAddress: '',
@@ -454,6 +457,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
         phoneNumber: '',
         alternateMobile: '',
+        contactDate: '',
         personalEmail: '',
         officialEmail: '',
         currentAddress: '',
@@ -653,6 +657,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
 
         phoneNumber: formData.phoneNumber.trim(),
         alternateMobile: formData.alternateMobile.trim() || undefined,
+        contactDate: formData.contactDate ? new Date(formData.contactDate).toISOString() : undefined,
         personalEmail: formData.personalEmail.trim() || undefined,
         officialEmail: formData.officialEmail.trim() || undefined,
         currentAddress: formData.currentAddress.trim() || undefined,
@@ -1351,6 +1356,16 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                       value={formData.alternateMobile}
                       onChange={(e) => setFormData({ ...formData, alternateMobile: e.target.value })}
                       placeholder="e.g. 9812345678"
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-medium"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Contact Date</Label>
+                    <Input
+                      type="date"
+                      value={formData.contactDate}
+                      onChange={(e) => setFormData({ ...formData, contactDate: e.target.value })}
                       className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-medium"
                     />
                   </div>

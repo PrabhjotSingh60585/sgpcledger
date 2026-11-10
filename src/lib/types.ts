@@ -755,6 +755,7 @@ export type Employee = {
   socialCategory?: 'General' | 'SC' | 'ST' | 'OBC' | 'EWS' | 'Other';
   differentlyAbled?: 'No' | 'Yes';
   alternateMobile?: string;
+  contactDate?: string;
   personalEmail?: string;
   officialEmail?: string;
   email?: string;
