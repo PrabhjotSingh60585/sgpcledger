@@ -449,8 +449,13 @@ export function aggregatePunchesIntoRecords(
       }
       return hours * 60 + minutes;
     };
-    const shiftStart = shiftClockTimes.length >= 2 ? parseShiftClock(shiftClockTimes[0]) : null;
-    const shiftEnd = shiftClockTimes.length >= 2 ? parseShiftClock(shiftClockTimes[1]) : null;
+    // Array indexing is guarded so a shift timing string that yields fewer than
+    // two clock times can never pass `undefined` into the parser under strict
+    // indexed-access settings.
+    const shiftStartTime = shiftClockTimes[0];
+    const shiftEndTime = shiftClockTimes[1];
+    const shiftStart = shiftStartTime && shiftEndTime ? parseShiftClock(shiftStartTime) : null;
+    const shiftEnd = shiftStartTime && shiftEndTime ? parseShiftClock(shiftEndTime) : null;
     let scheduledShiftMinutes = shiftStart !== null && shiftEnd !== null
       ? shiftEnd - shiftStart : 0;
     if (scheduledShiftMinutes < 0) scheduledShiftMinutes += 1440;
