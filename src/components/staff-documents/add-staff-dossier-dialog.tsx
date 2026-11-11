@@ -60,27 +60,10 @@ import { DesignationSelect } from '@/components/common/designation-select';
 import { ContractTypeSelect } from '@/components/common/contract-type-select';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { calculate89DayEndDate } from '@/lib/eighty-nine-days';
+import { DEFAULT_ACADEMIC_SUBJECTS } from '@/lib/academic-subjects';
+import { useAuth } from '@/firebase/provider';
 import type { Employee, VanDetail } from '@/lib/types';
 import Image from 'next/image';
-
-const SUBJECT_OPTIONS = [
-  'English',
-  'Punjabi',
-  'Hindi',
-  'Mathematics',
-  'Science',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'Environmental Science',
-  'Computer Science',
-  'Social Science',
-  'History',
-  'Physical Education',
-  'Music',
-  'Art',
-  'Other',
-];
 
 const COMMON_SCHOOL_DESIGNATIONS = [
   'Principal',
@@ -126,12 +109,40 @@ interface AddStaffDossierDialogProps {
 }
 
 export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSelfService = false }: AddStaffDossierDialogProps) {
-  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles, parties } = useData();
+  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles, parties, currentUser, currentUserProfile, currentBranchId } = useData();
+  const auth = useAuth();
   const { toast } = useToast();
 
   const [open, setOpen] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = React.useState(false);
+  const [academicSubjectOptions, setAcademicSubjectOptions] = React.useState<string[]>(DEFAULT_ACADEMIC_SUBJECTS.map(subject => subject.name));
+  const [isLoadingAcademicSubjects, setIsLoadingAcademicSubjects] = React.useState(false);
+  const subjectBranchId = currentBranchId || currentUserProfile?.branchId || 'main_branch';
+
+  React.useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const loadSubjects = async () => {
+      setIsLoadingAcademicSubjects(true);
+      try {
+        const token = await (auth?.currentUser || currentUser)?.getIdToken?.();
+        const response = await fetch(`/api/academics/records?module=subjects&branchId=${encodeURIComponent(subjectBranchId)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load ERP academic subjects.');
+        const names: string[] = [...new Set<string>((data.records || []).filter((subject: any) => subject.isActive !== false).map((subject: any) => String(subject.name || '').trim()).filter(Boolean))];
+        if (!cancelled) setAcademicSubjectOptions(names.length ? names : DEFAULT_ACADEMIC_SUBJECTS.map(subject => subject.name));
+      } catch (error) {
+        console.warn('Using the shared academic subject defaults:', error);
+      } finally {
+        if (!cancelled) setIsLoadingAcademicSubjects(false);
+      }
+    };
+    void loadSubjects();
+    return () => { cancelled = true; };
+  }, [open, subjectBranchId, auth, currentUser]);
 
   // Photo state
   const [photoUrl, setPhotoUrl] = React.useState<string>('');
@@ -1854,12 +1865,12 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                           Subjects <span className="text-destructive">*</span>
                         </Label>
                         <span className="text-[10px] text-muted-foreground font-semibold">
-                          Select all subjects assigned to this teaching faculty member ({formData.subjects.length} selected)
+                          Select subjects from the branch academic registry ({formData.subjects.length} selected)
                         </span>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/50 border">
-                        {SUBJECT_OPTIONS.map((sub) => {
+                        {[...new Set([...academicSubjectOptions, ...formData.subjects])].map((sub) => {
                           const isSelected = formData.subjects.includes(sub);
                           return (
                             <label
@@ -1880,6 +1891,9 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                           );
                         })}
                       </div>
+                      <p className="text-[10px] text-muted-foreground">
+                        {isLoadingAcademicSubjects ? 'Loading subjects from Academics…' : 'Subjects are shared with Academics → Subject Registry for this branch.'}
+                      </p>
                     </div>
 
                     {/* Primary Subject Selection */}

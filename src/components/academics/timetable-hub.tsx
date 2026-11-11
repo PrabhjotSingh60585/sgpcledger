@@ -50,6 +50,7 @@ import { SubstitutionCentreView } from './substitution-centre-view';
 import { WorkloadAndReportsView } from './workload-and-reports-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
 import { getOrderedClassList } from '@/lib/class-order-helper';
+import { DEFAULT_ACADEMIC_SUBJECTS } from '@/lib/academic-subjects';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -63,17 +64,7 @@ export const SUBJECT_CATEGORIES: SubjectCategory[] = [
   'Other'
 ];
 
-export const INITIAL_SUBJECTS: AcademicSubject[] = [
-  { id: 'subj-1', name: 'Mathematics', code: 'MATH-101', category: 'Core Academic' },
-  { id: 'subj-2', name: 'Science (Physics)', code: 'SCI-PHY', category: 'Science & Lab' },
-  { id: 'subj-3', name: 'Science (Chemistry)', code: 'SCI-CHEM', category: 'Science & Lab' },
-  { id: 'subj-4', name: 'English Literature', code: 'ENG-LIT', category: 'Languages' },
-  { id: 'subj-5', name: 'Punjabi Literature & Grammer', code: 'PBI-101', category: 'Languages' },
-  { id: 'subj-6', name: 'Divinity & Sikh History (Gurmat)', code: 'DIV-101', category: 'Divinity & Moral Science' },
-  { id: 'subj-7', name: 'Social Studies & Geography', code: 'SST-101', category: 'Core Academic' },
-  { id: 'subj-8', name: 'Computer Applications & Coding', code: 'CS-101', category: 'Vocational & Computer' },
-  { id: 'subj-9', name: 'Physical Education & Gatka', code: 'PED-101', category: 'Sports & Co-Curricular' },
-];
+export const INITIAL_SUBJECTS: AcademicSubject[] = DEFAULT_ACADEMIC_SUBJECTS;
 
 export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) {
   const { employees, classFees, branches, currentUserRole, currentUserProfile } = useData();
@@ -158,11 +149,13 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
       const token = await getAuthToken();
       const bId = selectedBranchId !== 'ALL' ? selectedBranchId : '';
       
-      const [periodsRes, mappingsRes, availRes, subsRes] = await Promise.all([
+      const subjectBranchId = selectedBranchId !== 'ALL' ? selectedBranchId : defaultBranchId;
+      const [periodsRes, mappingsRes, availRes, subsRes, subjectsRes] = await Promise.all([
         fetch(`/api/academics/records?module=timetable&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
         fetch(`/api/academics/records?module=teacher_subjects&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
         fetch(`/api/academics/records?module=teacher_availability&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
         fetch(`/api/academics/records?module=substitutions&branchId=${bId}`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`/api/academics/records?module=subjects&branchId=${subjectBranchId}`, { headers: { Authorization: `Bearer ${token}` } }),
       ]);
 
       if (periodsRes.ok) {
@@ -181,12 +174,21 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         const data = await subsRes.json();
         setSubstitutionLogs(data.records || []);
       }
+      if (subjectsRes.ok) {
+        const data = await subjectsRes.json();
+        const registry = new Map(INITIAL_SUBJECTS.map(subject => [subject.id, subject]));
+        for (const subject of data.records || []) {
+          if (subject.isActive === false) registry.delete(subject.id);
+          else registry.set(subject.id, subject);
+        }
+        setSubjects(Array.from(registry.values()));
+      }
     } catch (e) {
       console.warn('Could not load timetable data from cloud:', e);
     } finally {
       setIsLoading(false);
     }
-  }, [getAuthToken, selectedBranchId]);
+  }, [getAuthToken, selectedBranchId, defaultBranchId]);
 
   React.useEffect(() => {
     loadCloudTimetable();
@@ -453,7 +455,22 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   };
 
   const persistSubjects = (newSubjects: AcademicSubject[]) => {
+    const previousSubjects = subjects;
     setSubjects(newSubjects);
+    const branchId = selectedBranchId !== 'ALL' ? selectedBranchId : defaultBranchId;
+    void (async () => {
+      const token = await getAuthToken();
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+      const added = newSubjects.filter(subject => !previousSubjects.some(existing => existing.id === subject.id));
+      const removed = previousSubjects.filter(subject => !newSubjects.some(next => next.id === subject.id));
+      const responses = await Promise.all([
+        ...added.map(subject => fetch('/api/academics/records', { method: 'POST', headers, body: JSON.stringify({ module: 'subjects', action: 'save', recordId: subject.id, recordData: { ...subject, branchId } }) })),
+        ...removed.map(subject => fetch('/api/academics/records', { method: 'POST', headers, body: JSON.stringify({ module: 'subjects', action: 'save', recordId: subject.id, recordData: { ...subject, branchId, isActive: false } }) })),
+      ]);
+      if (responses.some(response => !response.ok)) throw new Error('Some subject changes could not be saved to the academic registry.');
+    })().catch(error => {
+      toast({ title: 'Subject registry not saved', description: error.message || 'Could not sync subjects to the ERP.', variant: 'destructive' });
+    });
   };
 
   // Synchronize available classes strictly from the institutional Fee Hub (classFees) respecting srNo order
@@ -620,7 +637,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
       name: newSubjName.trim(),
       code: newSubjCode.trim() || undefined,
       category: newSubjCategory,
-      branchId: selectedBranchId !== 'ALL' ? selectedBranchId : undefined,
+      branchId: selectedBranchId !== 'ALL' ? selectedBranchId : defaultBranchId,
     };
     const updated = [...subjects, item];
     persistSubjects(updated);
