@@ -7,7 +7,7 @@ import { sanitizeEmailText, normalizeDateToIso } from './bank-email-parser-servi
 import { getEnvValue } from '@/lib/runtime-credentials';
 
 export type DakDirection = 'INWARD' | 'OUTWARD';
-const ALLOWED_MIME = new Set([
+export const GMAIL_DAK_ALLOWED_MIME = new Set([
   'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -135,7 +135,7 @@ export async function syncGmailDak(params: {
   startDate: string;
   endDate: string;
   attachmentsOnly?: boolean;
-}): Promise<{ success: boolean; scanned: number; imported: number; duplicates: number; skipped: number; records: any[]; message: string }> {
+}): Promise<{ success: boolean; scanned: number; imported: number; duplicates: number; skipped: number; skippedNoAttachment?: number; skippedStorageOrReadError?: number; records: any[]; message: string }> {
   const { branchId, connectionId, direction, startDate, endDate, attachmentsOnly = true } = params;
   const db = getAdminDb();
   const admin = initFirebaseAdmin();
@@ -173,6 +173,8 @@ export async function syncGmailDak(params: {
   const records: any[] = [];
   let duplicates = 0;
   let skipped = 0;
+  let skippedNoAttachment = 0;
+  let skippedStorageOrReadError = 0;
 
   for (const item of messages) {
     if (!item.id) continue;
@@ -190,7 +192,7 @@ export async function syncGmailDak(params: {
       let extractedText = decodeBody(full.data.payload);
       const attachmentRecords: any[] = [];
       const walk = async (part: any) => {
-        if (part?.filename && part.body?.attachmentId && ALLOWED_MIME.has(part.mimeType || '')) {
+        if (part?.filename && part.body?.attachmentId && GMAIL_DAK_ALLOWED_MIME.has(part.mimeType || '')) {
           if (!bucket || !bucketName) throw new Error('Firebase Storage bucket is unavailable to this deployment. Set FIREBASE_STORAGE_BUCKET or NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET for Production, then redeploy.');
           const size = Number(part.body.size || 0);
           if (size > MAX_ATTACHMENT_BYTES) { skipped++; return; }
@@ -216,7 +218,7 @@ export async function syncGmailDak(params: {
         for (const child of part?.parts || []) await walk(child);
       };
       await walk(full.data.payload);
-      if (attachmentsOnly && !attachmentRecords.length) { skipped++; continue; }
+      if (attachmentsOnly && !attachmentRecords.length) { skipped++; skippedNoAttachment++; continue; }
       const classification = classifyDak(subject + ' ' + extractedText);
       const letterNumber = (subject + ' ' + extractedText).match(/(?:letter|memo|reference|ref)\s*(?:no\.?|number|#)?\s*[:/-]?\s*([A-Z0-9/-]{5,30})/i)?.[1];
       const letterDate = findDate(extractedText);
@@ -234,6 +236,7 @@ export async function syncGmailDak(params: {
       records.push(record);
     } catch (error: any) {
       skipped++;
+      skippedStorageOrReadError++;
       console.error('[Gmail Dak Sync] Message processing failed', item.id, error?.message || error);
     }
   }
@@ -243,7 +246,8 @@ export async function syncGmailDak(params: {
     timestamp: new Date().toISOString(), messagesScanned: messages.length, transactionsImported: records.length,
     duplicatesDetected: duplicates, errorsCount: skipped, status: skipped ? 'PARTIAL' : 'SUCCESS',
   });
-  return { success: true, scanned: messages.length, imported: records.length, duplicates, skipped, records, message: direction + ' Dak sync completed for ' + startDate + ' to ' + endDate + '.' };
+  return { success: true, scanned: messages.length, imported: records.length, duplicates, skipped, skippedNoAttachment, skippedStorageOrReadError, records,
+    message: direction + ' Dak sync completed for ' + startDate + ' to ' + endDate + '. Scanned ' + messages.length + ', imported ' + records.length + ', duplicates ' + duplicates + ', skipped ' + skipped + ' (no matching attachment ' + skippedNoAttachment + ', storage/read errors ' + skippedStorageOrReadError + ').' };
 }
 
 export async function listGmailDak(params: { branchId: string; direction?: DakDirection; startDate: string; endDate: string }) {

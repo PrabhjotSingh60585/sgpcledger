@@ -1,0 +1,130 @@
+/**
+ * SGPC Ledger — Fee report column totals
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Single source of truth for the TOTAL row at the bottom of every fee report
+ * (on screen, in PDF and in Excel). Totals are derived from the rows actually
+ * being displayed or exported, and only money columns are summed so counts,
+ * percentages, dates and identifiers are never added together.
+ */
+
+/** Strips currency symbols, thousands separators and stray units. */
+export function toFeeNumber(value: unknown): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (value === null || value === undefined) return 0;
+  const cleaned = String(value)
+    .replace(/[₹,$\s]/g, '')
+    .replace(/%$/, '')
+    .replace(/,/g, '')
+    .trim();
+  if (!cleaned || cleaned === '-' || cleaned === '—') return 0;
+  const parsed = Number(cleaned.replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * True when a column holds money that should be added into the report total.
+ * Rates, counts, identifiers, dates and labels are deliberately excluded.
+ */
+export function isFeeMoneyColumn(header: string): boolean {
+  const h = String(header || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!h) return false;
+
+  // Percentages and rates are ratios, not money.
+  if (/recovery|percent|rate\b|%/.test(h)) return false;
+
+  // Counts, serial numbers and record tallies.
+  if (/(^|\b)(s\.? ?no\.?|sr\.? ?no\.?|serial|count|strength|enrolled|receipts?( no)?|no\. of|numbers?)(\b|$)/.test(h)) {
+    return false;
+  }
+
+  // Labels, identifiers, dates and categorical values.
+  if (/date|month|year|class|section|name|status|mode|type|route|stop|category|head|particular|purpose|remark|contact|phone|address|ref|id\b|transaction|structure|audit|discount\s*\/|concession\s*\//.test(h)) {
+    return false;
+  }
+
+  return /amount|fee|demand|expected|collect|paid|balance|due|outstanding|concession|discount|fine|charges|total|inr|₹|rupee|annual|monthly charge|estimate|arrears/.test(h);
+}
+
+export interface FeeColumnTotals {
+  /** Per-column totals aligned with the headers; 0 for non-money columns. */
+  columnTotals: number[];
+  /** Which columns are summable money columns. */
+  additive: boolean[];
+  /** Sum of every money column total. */
+  grandTotal: number;
+  /** Indexes of money columns. */
+  moneyColumnIndexes: number[];
+}
+
+export function computeFeeColumnTotals(
+  headers: string[],
+  rows: Array<Array<string | number>>,
+): FeeColumnTotals {
+  const safeHeaders = Array.isArray(headers) ? headers : [];
+  const additive = safeHeaders.map((header) => isFeeMoneyColumn(header));
+  const columnTotals = safeHeaders.map(() => 0);
+
+  (rows || []).forEach((row) => {
+    if (!Array.isArray(row)) return;
+    additive.forEach((isMoney, index) => {
+      if (!isMoney) return;
+      columnTotals[index] += toFeeNumber(row[index]);
+    });
+  });
+
+  const moneyColumnIndexes = additive.reduce<number[]>((acc, isMoney, index) => {
+    if (isMoney) acc.push(index);
+    return acc;
+  }, []);
+
+  return {
+    columnTotals,
+    additive,
+    grandTotal: columnTotals.reduce((sum, value) => sum + value, 0),
+    moneyColumnIndexes,
+  };
+}
+
+/**
+ * Keyed totals row for the shared PDF/Excel builders. Keying by column id keeps
+ * the totals aligned when a school template hides or reorders columns.
+ */
+export function buildFeeTotalsById(
+  columns: Array<{ id: string; header: string }>,
+  rows: Array<Array<string | number>>,
+  label = 'TOTAL',
+): Record<string, number | string> | undefined {
+  const totals = computeFeeColumnTotals(columns.map((column) => column.header), rows);
+  if (!totals.moneyColumnIndexes.length) return undefined;
+
+  const result: Record<string, number | string> = {};
+  columns.forEach((column, index) => {
+    if (index === 0) result[column.id] = label;
+    if (totals.additive[index]) result[column.id] = totals.columnTotals[index];
+  });
+  return result;
+}
+
+/**
+ * Maps the report's money columns onto the headline demand / collected /
+ * outstanding figures so filtered summaries stay consistent with the total row.
+ */
+export function deriveFeeReportStats(
+  headers: string[],
+  totals: FeeColumnTotals,
+): { totalDemand?: number; totalCollected?: number; totalOutstanding?: number } {
+  const findTotal = (pattern: RegExp, exclude?: RegExp): number | undefined => {
+    const index = headers.findIndex((header, position) => {
+      if (!totals.additive[position]) return false;
+      if (exclude && exclude.test(header)) return false;
+      return pattern.test(header);
+    });
+    return index >= 0 ? totals.columnTotals[index] : undefined;
+  };
+
+  return {
+    totalDemand: findTotal(/demand|expected|collectible|billed/i),
+    totalCollected: findTotal(/collect|realized|paid|receipts recorded/i, /balance|due|outstanding/i),
+    totalOutstanding: findTotal(/balance|outstanding|dues/i),
+  };
+}

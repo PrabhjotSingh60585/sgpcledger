@@ -269,12 +269,12 @@ const allReports: Report[] = [
     // Academic & Revenue
     { 
         title: "Fee Reports Suite & QR Audit Hub", 
-        description: "Official 11-in-1 institutional fee audit portal covering SGPC 20-Column Comparative Budget Proforma (2025-26), 16-Column Annual Audit (2024-25), Class Summaries, Student Registers, Paid/Unpaid Defaulters, Head-wise Splits, Discounts, Cheques, Transport, and Multi-Year Arrears with live QR code validation and PDF downloads.",
+        description: "Official 13-in-1 institutional fee audit portal covering SGPC 20-Column Comparative Budget Proforma (2025-26), 16-Column Annual Audit (2024-25), Class Summaries, Student Registers, Paid/Unpaid Defaulters, Head-wise Splits, Discounts, Cheques, Transport, Month-wise Collection, and Multi-Year Arrears with live QR code validation and PDF downloads.",
         format: "PDF",
         href: "/dashboard/reports/class-fee-summary", 
         icon: Receipt, 
         category: 'Academic & Revenue',
-        badge: "11-in-1 Suite"
+        badge: "13-in-1 Suite"
     },
     { 
         title: "Grant Portfolio Matrix", 

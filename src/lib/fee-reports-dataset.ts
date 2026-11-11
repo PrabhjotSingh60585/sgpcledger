@@ -2,12 +2,13 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { generateQrDataUrl } from '@/lib/qr-code';
-import type { Student, StudentReceipt, ClassFee, FeeStructure } from '@/lib/types';
+import type { Student, StudentReceipt, ClassFee, FeeStructure, FeeDiscount } from '@/lib/types';
 import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
-import { calculateStudentFeeSummary } from '@/lib/fee-calculation';
+import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePosition, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
+import { buildFeeTotalsById, isFeeMoneyColumn } from '@/lib/fee-report-totals';
 
 const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'sgpc-comparative-2025-26': 'fee_monthly_collection',
@@ -21,6 +22,7 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'transport-audit': 'fee_collection',
   'previous-dues': 'fee_outstanding',
   'receipt-report': 'fee_receipts',
+  'monthly-collection': 'fee_monthly_collection',
   'fee-activity': 'fee_collection',
 };
 
@@ -36,7 +38,8 @@ export type FeeReportCategory =
   | 'transport-audit'
   | 'previous-dues'
   | 'fee-activity'
-  | 'receipt-report';
+  | 'receipt-report'
+  | 'monthly-collection';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -149,6 +152,15 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     accentColor: 'text-teal-500 bg-teal-500/10 border-teal-500/20',
   },
   {
+    id: 'monthly-collection',
+    title: 'Month-Wise Fee Collection Summary',
+    shortTitle: 'Monthly Collection',
+    sourceFile: 'Live Fee Hub · Monthly receipts',
+    description: 'Month-by-month receipt count, cash and online/bank collections for the selected session, with a guaranteed grand total.',
+    badge: 'Monthly Collection',
+    accentColor: 'text-cyan-500 bg-cyan-500/10 border-cyan-500/20',
+  },
+  {
     id: 'fee-activity',
     title: 'Fee Activity Audit Trail',
     shortTitle: 'Fee Activity',
@@ -196,45 +208,74 @@ export function generateLiveDatabaseReport(
   classFees: ClassFee[],
   feeStructures: FeeStructure[],
   branchName: string = '',
-  session: string = '2026-2027'
+  session: string = '2026-2027',
+  feeDiscounts: FeeDiscount[] = []
 ): FeeReportData {
   const meta = FEE_REPORT_DEFINITIONS.find(m => m.id === reportId)!;
   const branchAddress = 'Live data from Fee Hub';
   const studentList = students || [];
-  const receiptList = receipts || [];
+  // Cancelled and rejected receipts must never inflate any reported figure.
+  const receiptList = (receipts || []).filter(isCountableReceipt);
   const classList = classFees || [];
   const structureList = feeStructures || [];
-  const noDataStats = { totalStudents: studentList.length, totalDemand: 0, totalCollected: 0, totalOutstanding: 0, recoveryRate: 0 };
+  const discountList = feeDiscounts || [];
   let headers: string[] = [];
   let rows: (string | number)[][] = [];
   let totalDemand = 0;
   let totalCollected = 0;
   let totalOutstanding = 0;
-  const getStudentDemand = (student: Student) => {
-    const feeSummary = calculateStudentFeeSummary({
+
+  // One canonical summary per student keeps every report on the same accounting
+  // formula: demand = gross dues − approved concessions + effective fine,
+  // paid = verified receipts (cancelled/rejected excluded).
+  const summaries = new Map<string, StudentFeeAccountingSummary>();
+  const getSummary = (student: Student): StudentFeeAccountingSummary => {
+    const cached = summaries.get(student.id);
+    if (cached) return cached;
+    const summary = calculateStudentFeeSummary({
       student,
       studentReceipts: receiptList,
       feeStructures: structureList,
+      feeDiscounts: discountList,
       monthsElapsed: 12,
     });
-    let gross = feeSummary.grossDues;
-    if (!feeSummary.heads.length) {
-      const classFee = classList.find(cf => cf.id === student.classId);
-      gross = (classFee?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
-    }
-    let discount = 0;
-    if (student.discountType === 'Percentage' && Number(student.discountValue) > 0) {
-      discount = Math.round(gross * (Number(student.discountValue) / 100));
-    } else if (student.discountType === 'Fixed' && Number(student.discountValue) > 0) {
-      discount = Math.min(gross, Number(student.discountValue));
-    }
-    const fine = student.fineWaived ? 0 : Number(student.fineAmount || student.lateFine || 0);
-    return Math.max(0, gross - discount + fine);
+    summaries.set(student.id, summary);
+    return summary;
   };
-  const getStudentPaid = (studentId: string) => receiptList
-    .filter(receipt => receipt.studentId === studentId)
-    .reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
   const getStudentClass = (student: Student) => classList.find(cf => cf.id === student.classId)?.name || 'N/A';
+  const getClassLabel = (student: Student) => `${getStudentClass(student)} ${student.section || ''}`.trim() || '—';
+  // Students captured before the fee-structure/discount registers existed keep
+  // their class-fee amounts and discount fields; every report must read the same
+  // gross and concession for them.
+  const legacyGross = (student: Student) =>
+    (classList.find(cf => cf.id === student.classId)?.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+  const legacyDiscount = (student: Student) => {
+    const gross = legacyGross(student);
+    const value = Number(student.discountValue) || 0;
+    if (student.discountType === 'Percentage' && value > 0) return Math.round(gross * (value / 100));
+    if (student.discountType === 'Fixed' && value > 0) return Math.min(gross, value);
+    return 0;
+  };
+  const positions = new Map<string, ReturnType<typeof resolveStudentFeePosition>>();
+  const positionOf = (student: Student) => {
+    const cached = positions.get(student.id);
+    if (cached) return cached;
+    const computed = resolveStudentFeePosition({
+      student,
+      studentReceipts: receiptList,
+      classFees: classList,
+      feeStructures: structureList,
+      feeDiscounts: discountList,
+      monthsElapsed: 12,
+    });
+    positions.set(student.id, computed);
+    return computed;
+  };
+  const getStudentDemand = (student: Student) => positionOf(student).demand;
+  const getStudentPaid = (student: Student) => positionOf(student).paid;
+  const studentReceiptsFor = (studentId: string) => receiptList
+    .filter(receipt => receipt.studentId === studentId)
+    .sort((a, b) => new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime());
 
   switch (reportId) {
     case 'sgpc-comparative-2025-26':
@@ -247,8 +288,7 @@ export function generateLiveDatabaseReport(
           const perStudentFee = (cf.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
           const structuredDemand = classStudents.reduce((sum, student) => sum + getStudentDemand(student), 0);
           const expected = classStudents.length ? structuredDemand : perStudentFee * count;
-          const ids = new Set(classStudents.map(student => student.id));
-          const collected = receiptList.filter(receipt => ids.has(receipt.studentId)).reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+          const collected = classStudents.reduce((sum, student) => sum + getStudentPaid(student), 0);
           const balance = Math.max(0, expected - collected);
           totalDemand += expected; totalCollected += collected; totalOutstanding += balance;
           return [cf.name, cf.section || '—', count, expected, collected, balance, expected > 0 ? `${Math.round(collected / expected * 100)}%` : '—'];
@@ -259,7 +299,7 @@ export function generateLiveDatabaseReport(
         );
         unmatchedStudents.forEach(student => {
           const demand = getStudentDemand(student);
-          const paid = getStudentPaid(student.id);
+          const paid = getStudentPaid(student);
           const balance = Math.max(0, demand - paid);
           totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
           rows.push([getStudentClass(student), student.section || '—', 1, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—']);
@@ -268,7 +308,7 @@ export function generateLiveDatabaseReport(
         // A live student must still appear even if class setup is incomplete.
         rows = studentList.map(student => {
           const demand = getStudentDemand(student);
-          const paid = getStudentPaid(student.id);
+          const paid = getStudentPaid(student);
           const balance = Math.max(0, demand - paid);
           totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
           return [getStudentClass(student), student.section || '—', 1, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—'];
@@ -283,10 +323,8 @@ export function generateLiveDatabaseReport(
       const sortedStudents = [...studentList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
       rows = sortedStudents.map((student, index) => {
         const demand = getStudentDemand(student);
-        const studentReceipts = receiptList
-          .filter(receipt => receipt.studentId === student.id)
-          .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime());
-        const paid = studentReceipts.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+        const studentReceipts = studentReceiptsFor(student.id);
+        const paid = getStudentPaid(student);
         const latestReceipt = studentReceipts[0];
         const balance = Math.max(0, demand - paid);
         totalDemand += demand;
@@ -294,7 +332,7 @@ export function generateLiveDatabaseReport(
         totalOutstanding += balance;
         return [
           index + 1, student.admissionNo || '—', student.name || '—', student.fatherName || '—',
-          `${getStudentClass(student)} ${student.section || ''}`.trim(),
+          getClassLabel(student),
           demand, paid, balance,
           latestReceipt?.transactionDate ? new Date(latestReceipt.transactionDate).toLocaleDateString('en-IN') : '—',
           latestReceipt?.receiptNo || '—', latestReceipt?.mode || '—'
@@ -317,12 +355,12 @@ export function generateLiveDatabaseReport(
       headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Contact', 'Fee Demand', 'Paid Amount', 'Dues Balance', 'Status'];
       rows = studentList.map((student, index) => {
         const demand = getStudentDemand(student);
-        const paid = getStudentPaid(student.id);
+        const paid = getStudentPaid(student);
         const balance = Math.max(0, demand - paid);
         const status = demand <= 0 ? 'NO FEE SETUP' : paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
         totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
         return [index + 1, student.admissionNo || '—', student.name, student.fatherName || '—',
-          `${getStudentClass(student)} ${student.section || ''}`.trim(), student.phoneNumber || '—', demand, paid, balance, status];
+          getClassLabel(student), student.phoneNumber || '—', demand, paid, balance, status];
       });
       break;
     }
@@ -330,23 +368,23 @@ export function generateLiveDatabaseReport(
       headers = ['Fee Head', 'Configured Demand', 'Collected Receipts', 'Estimated Balance', 'Recovery Rate'];
       const headMap = new Map<string, { demand: number; collected: number }>();
       studentList.forEach(student => {
-        const summary = calculateStudentFeeSummary({
-          student,
-          studentReceipts: receiptList,
-          feeStructures: structureList,
-          monthsElapsed: 12,
-        });
+        const summary = getSummary(student);
         summary.heads.forEach(head => {
           const label = head.headName || 'Unnamed fee head';
           const entry = headMap.get(label) || { demand: 0, collected: 0 };
           entry.demand += head.dueAmount;
+          entry.collected += head.paidAmount;
           headMap.set(label, entry);
         });
       });
-      // Use the receipt items that explicitly identify fee-head amounts; never estimate a split.
+      // Receipt items that explicitly name a fee head the structure does not
+      // define are still real collections; surface them instead of dropping them.
       receiptList.forEach(receipt => (receipt.items || []).forEach(item => {
-        const entry = headMap.get(item.headName);
-        if (entry) entry.collected += Number(item.paidAmount) || 0;
+        const label = String(item.headName || '').trim();
+        if (!label) return;
+        const entry = headMap.get(label) || { demand: 0, collected: 0 };
+        entry.collected += Number(item.paidAmount) || 0;
+        headMap.set(label, entry);
       }));
       rows = Array.from(headMap.entries()).map(([label, value]) => {
         const balance = Math.max(0, value.demand - value.collected);
@@ -364,7 +402,7 @@ export function generateLiveDatabaseReport(
       ))).sort((a, b) => a.localeCompare(b));
       const paymentModes = Array.from(new Set(receiptList.map(receipt => String(receipt.mode || 'Other').trim() || 'Other')))
         .sort((a, b) => a.localeCompare(b));
-      const isCashMode = (mode: string) => /^cash$/i.test(mode);
+      const isCashMode = (mode: string) => /^cash$/i.test(mode.trim());
       const onlineModes = paymentModes.filter(mode => !isCashMode(mode));
       headers = [
         'Receipt No.', 'Date', 'Student Name', 'Class & Section',
@@ -373,7 +411,7 @@ export function generateLiveDatabaseReport(
         'Grand Total'
       ];
       const sortedReceipts = [...receiptList].sort((a, b) =>
-        new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime()
+        new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime()
       );
       rows = sortedReceipts.map(receipt => {
         const student = studentList.find(item => item.id === receipt.studentId);
@@ -396,13 +434,40 @@ export function generateLiveDatabaseReport(
           receipt.receiptNo || '—',
           receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
           student?.name || 'Record unavailable',
-          student ? `${getStudentClass(student)} ${student.section || ''}`.trim() : '—',
+          student ? getClassLabel(student) : '—',
           ...cashValues,
           ...paymentValues,
           effectiveTotal
         ];
       });
       totalDemand = totalCollected;
+      break;
+    }
+    case 'monthly-collection': {
+      headers = ['Month', 'Receipt Count', 'Cash (₹)', 'Online / Bank (₹)', 'Total Collection (₹)'];
+      const fiscalOrder = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
+      const buckets = new Map<string, { receipts: number; cash: number; total: number }>();
+      fiscalOrder.forEach(month => buckets.set(month, { receipts: 0, cash: 0, total: 0 }));
+      receiptList.forEach(receipt => {
+        const raw = receipt.receivedOn || receipt.transactionDate;
+        const date = raw ? new Date(raw) : null;
+        if (!date || Number.isNaN(date.getTime())) return;
+        const month = date.toLocaleString('en-IN', { month: 'long' });
+        const bucket = buckets.get(month) || { receipts: 0, cash: 0, total: 0 };
+        const amount = Number(receipt.amount) || 0;
+        bucket.receipts += 1;
+        bucket.total += amount;
+        if (/cash/i.test(String(receipt.mode || ''))) bucket.cash += amount;
+        buckets.set(month, bucket);
+      });
+      const activeMonths = fiscalOrder.filter(month => (buckets.get(month)?.receipts || 0) > 0);
+      rows = (activeMonths.length ? activeMonths : fiscalOrder).map(month => {
+        const bucket = buckets.get(month) || { receipts: 0, cash: 0, total: 0 };
+        const online = Math.max(0, bucket.total - bucket.cash);
+        totalCollected += bucket.total;
+        totalDemand += bucket.total;
+        return [month, bucket.receipts, bucket.cash, online, bucket.total];
+      });
       break;
     }
     case 'cheque-list': {
@@ -420,27 +485,56 @@ export function generateLiveDatabaseReport(
       headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Current Demand', 'Paid Amount', 'Current Balance'];
       rows = studentList.map((student, index) => {
         const demand = getStudentDemand(student);
-        const paid = getStudentPaid(student.id);
+        const paid = getStudentPaid(student);
         const balance = Math.max(0, demand - paid);
         totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
-        return [index + 1, student.admissionNo || '—', student.name, `${getStudentClass(student)} ${student.section || ''}`.trim(), demand, paid, balance];
+        return [index + 1, student.admissionNo || '—', student.name, getClassLabel(student), demand, paid, balance];
       });
       break;
     }
     case 'discount-register': {
-      headers = ['Discount / Concession Record'];
-      rows = [];
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Concession Name', 'Type', 'Rate / Value', 'Gross Dues (₹)', 'Approved Concession (₹)', 'Net Payable (₹)'];
+      // Concessions come from the discount register when present, otherwise from
+      // the student's own discount fields, so the register always reconciles
+      // with the demand shown in the class-wise and student reports.
+      const discounted = studentList
+        .map(student => {
+          const summary = getSummary(student);
+          const gross = summary.grossDues > 0 ? summary.grossDues : legacyGross(student);
+          const concession = summary.approvedDiscount > 0 ? summary.approvedDiscount : legacyDiscount(student);
+          return { student, summary, gross, concession };
+        })
+        .filter(({ concession }) => concession > 0);
+      rows = discounted.map(({ student, summary, gross, concession }, index) => {
+        const netPayable = Math.max(0, gross - concession + summary.effectiveFine);
+        totalDemand += gross; totalCollected += concession; totalOutstanding += netPayable;
+        const type = summary.tuitionDiscount >= summary.transportDiscount
+          ? (student.discountType || 'Fixed')
+          : (student.transportDiscountType || 'Fixed');
+        const rate = summary.tuitionDiscount >= summary.transportDiscount
+          ? student.discountValue
+          : (student.transportDiscountValue ?? student.discountValue);
+        return [
+          index + 1, student.admissionNo || '—', student.name || '—', getClassLabel(student),
+          summary.discountLabel || student.discountName || 'Fee Concession',
+          type,
+          rate === undefined || rate === null || Number(rate) === 0
+            ? '—'
+            : (String(type).toLowerCase().startsWith('perc') ? `${rate}%` : Number(rate)),
+          gross, concession, netPayable
+        ];
+      });
       break;
     }
     case 'fee-activity': {
       headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Assigned Fee Structure', 'Discount / Concession', 'Transport Route / Monthly Fare', 'Audit Status'];
       const auditedStudents = studentList.filter(s => s.feeStructureName || s.transportEnrolled || s.discountName || (s as any).transportMonthlyFare || (s as any).transportFee);
       rows = (auditedStudents.length > 0 ? auditedStudents : studentList).slice(0, 50).map((student, idx) => {
-        const cls = `${getStudentClass(student)} ${student.section || ''}`.trim();
+        const cls = getClassLabel(student);
         const feeStruct = student.feeStructureName || 'Standard Institutional Structure';
         const discount = student.discountName ? `${student.discountName} (${student.discountValue || 0})` : 'None';
-        const transport = student.transportEnrolled 
-          ? `${student.transportRouteName || 'School Bus'} · ₹${(student as any).transportMonthlyFare || (student as any).transportFee || 0}/mo` 
+        const transport = student.transportEnrolled
+          ? `${student.transportRouteName || 'School Bus'} · ₹${(student as any).transportMonthlyFare || (student as any).transportFee || 0}/mo`
           : 'Self / None';
         return [
           idx + 1,
@@ -456,15 +550,17 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'transport-audit': {
-      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Bus Route', 'Bus Stop', 'Monthly Charge', 'Annual Estimate', 'Receipts Recorded'];
-      const list = studentList.filter(student => student.transportEnrolled || (student as any).busRoute || (student as any).busStop || Number((student as any).transportFee) > 0);
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Bus Route', 'Bus Stop', 'Monthly Charge', 'Annual Estimate', 'Amount Received'];
+      const list = studentList.filter(student => student.transportEnrolled || (student as any).busRoute || (student as any).busStop || Number((student as any).transportFee) > 0 || Number(student.transportFare) > 0);
       rows = list.map((student, index) => {
-        const monthly = Number((student as any).transportFee) || 0;
-        const annual = monthly * 11;
-        const paid = getStudentPaid(student.id);
-        totalDemand += annual; totalCollected += paid; totalOutstanding += Math.max(0, annual - paid);
-        return [index + 1, student.admissionNo || '—', student.name, `${getStudentClass(student)} ${student.section || ''}`.trim(),
-          (student as any).busRoute || '—', (student as any).busStop || '—', monthly, monthly ? annual : 'Not configured', paid];
+        const summary = getSummary(student);
+        const transportHead = summary.heads.find(head => head.isTransport);
+        const monthly = Number(student.transportFare) || Number((student as any).transportMonthlyFare) || Number((student as any).transportFee) || 0;
+        const annualDemand = transportHead?.dueAmount ?? monthly * 11;
+        const received = transportHead?.paidAmount ?? 0;
+        totalDemand += annualDemand; totalCollected += received; totalOutstanding += Math.max(0, annualDemand - received);
+        return [index + 1, student.admissionNo || '—', student.name, getClassLabel(student),
+          (student as any).busRoute || '—', (student as any).busStop || '—', monthly, annualDemand, received];
       });
       break;
     }
@@ -560,21 +656,9 @@ export function buildFeeReportPayload(
 ): UniversalReportPayload {
   const columns: ReportColumn[] = reportData.headers.map((header, idx) => {
     const lower = header.toLowerCase();
-    const isCurrency =
-      lower.includes('amount') ||
-      lower.includes('fee') ||
-      lower.includes('demand') ||
-      lower.includes('collected') ||
-      lower.includes('outstanding') ||
-      lower.includes('due') ||
-      lower.includes('concession') ||
-      lower.includes('discount') ||
-      lower.includes('paid') ||
-      lower.includes('balance') ||
-      lower.includes('total') ||
-      lower.includes('charges') ||
-      lower.includes('inr') ||
-      lower.includes('tuition');
+    // Same rule as the TOTAL row: money columns are currency, labels and
+    // counts are not (so "Fee Head" is never formatted as rupees).
+    const isCurrency = isFeeMoneyColumn(header);
 
     const isCenter =
       lower.includes('sr') ||
@@ -603,19 +687,9 @@ export function buildFeeReportPayload(
 
   const qrPayload = qrCodeUrl || `https://sgpc-ledger.web.app/verify?type=FEE_AUDIT&branch=${encodeURIComponent(branchName)}&report=${encodeURIComponent(reportData.title)}&demand=${reportData.stats.totalDemand}&collected=${reportData.stats.totalCollected}&date=${reportData.generatedDate}`;
 
-  // Calculate totals row across numeric columns
-  const totalsRow: any[] = columns.map((col, cIdx) => {
-    if (cIdx === 0) return 'TOTAL';
-    if (col.type === 'currency') {
-      const sum = reportData.rows.reduce((acc, row) => {
-        const val = row[cIdx];
-        const num = typeof val === 'number' ? val : parseFloat(String(val || '').replace(/[^0-9.-]/g, ''));
-        return acc + (isNaN(num) ? 0 : num);
-      }, 0);
-      return sum > 0 ? sum : '';
-    }
-    return '';
-  });
+  // Totals are keyed by column id so a school template can hide, relabel or
+  // reorder columns without shifting amounts into the wrong column.
+  const totalsRow = buildFeeTotalsById(columns, reportData.rows);
 
   return {
     metadata: {
@@ -638,7 +712,7 @@ export function buildFeeReportPayload(
     tableData: {
       columns,
       rows: reportData.rows,
-      totalsRow: totalsRow.some((val, idx) => idx > 0 && typeof val === 'number' && val > 0) ? totalsRow : undefined,
+      totalsRow,
     },
     filename: `${reportData.title}_${session}`,
     orientation: columns.length > 7 ? 'landscape' : 'portrait',

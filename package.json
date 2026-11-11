@@ -88,6 +88,8 @@
     "firebase": "^11.9.1",
     "firebase-admin": "^14.3.0",
     "genkit": "^1.39.0",
+    "google-auth-library": "^9.15.1",
+    "googleapis": "^137.1.0",
     "jspdf": "^2.5.1",
     "jspdf-autotable": "^3.8.2",
     "jsqr": "^1.4.0",

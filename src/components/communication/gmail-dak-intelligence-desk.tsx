@@ -33,7 +33,9 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
   const [syncing, setSyncing] = React.useState(false);
   const [registering, setRegistering] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState('ALL');
-  const [attachmentsOnly, setAttachmentsOnly] = React.useState(true);
+  // Inward/outward Dak is correspondence first: default to parsing every mail
+  // from the approved senders and let the user narrow to attachment mail.
+  const [attachmentsOnly, setAttachmentsOnly] = React.useState(false);
   const [selectedMailIds, setSelectedMailIds] = React.useState<string[]>([]);
   const [senderConfigs, setSenderConfigs] = React.useState<any[]>([]);
   const [senderValue, setSenderValue] = React.useState('');
@@ -93,7 +95,7 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
       if (!connectionId) {
         const accountResponse = await fetch('/api/gmail/accounts?branchId=' + encodeURIComponent(branchId), { headers: authHeaders });
         const accountData = await accountResponse.json();
-        const account = (accountData.accounts || []).find((item: any) => item.status === 'Connected' && item.hasRefreshToken && (item.purpose === 'both' || item.purpose === 'banking'));
+        const account = (accountData.accounts || []).find((item: any) => item.status === 'Connected' && (item.purpose === 'both' || item.purpose === 'banking'));
         if (!account) throw new Error('Connect a Gmail account for Banking or Banking + Communication. Reading Dak requires Gmail read access; a Communication-only connection cannot read mail.');
         setConnectionId(account.id);
         const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId: account.id, direction, startDate, endDate, attachmentsOnly }) });

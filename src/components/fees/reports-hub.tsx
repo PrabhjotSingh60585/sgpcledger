@@ -67,6 +67,7 @@ import {
   exportReportToPdf 
 } from '@/lib/fee-reports-dataset';
 import Image from 'next/image';
+import { computeFeeColumnTotals, deriveFeeReportStats } from '@/lib/fee-report-totals';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -76,7 +77,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function ReportsHub() {
-    const { students, studentReceipts, classFees, feeStructures, currentUserProfile, currentBranchId } = useData();
+    const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId } = useData();
 
     // Active Selection State
     const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('classwise-summary');
@@ -144,10 +145,11 @@ export function ReportsHub() {
                 classFees || [],
                 feeStructures || [],
                 branchName,
-                selectedSession
+                selectedSession,
+                feeDiscounts || []
             );
         }
-        return generateLiveDatabaseReport(selectedReportId, students || [], studentReceipts || [], classFees || [], feeStructures || [], branchName, selectedSession);
+        return generateLiveDatabaseReport(selectedReportId, students || [], studentReceipts || [], classFees || [], feeStructures || [], branchName, selectedSession, feeDiscounts || []);
     }, [selectedReportId, dataSource, uploadedReportData, students, studentReceipts, classFees, feeStructures, branchName, selectedSession]);
 
     // Live QR Code Generation
@@ -274,33 +276,22 @@ export function ReportsHub() {
         return rows;
     }, [baseReportData.rows, baseReportData.headers, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount, parseRowDate]);
 
-    // Dynamic Live KPI Stats based on active filtered rows
+    // Totals are derived from the rows on screen, so the footer and the KPI
+    // ribbon always agree with the filtered table.
+    const filteredTotals = React.useMemo(
+        () => computeFeeColumnTotals(baseReportData.headers, filteredRows),
+        [baseReportData.headers, filteredRows]
+    );
+
     const effectiveStats = React.useMemo(() => {
-        const hasActiveFilters = searchQuery || classFilter !== 'all' || sectionFilter !== 'all' || startDate || endDate || monthFilter !== 'all' || yearFilter !== 'all' || modeFilter !== 'all' || statusFilter !== 'all' || feeHeadFilter !== 'all' || minAmount || maxAmount;
-        if (!hasActiveFilters) {
-            return baseReportData.stats;
-        }
+        const hasActiveFilters = Boolean(searchQuery || classFilter !== 'all' || sectionFilter !== 'all' || startDate || endDate || monthFilter !== 'all' || yearFilter !== 'all' || modeFilter !== 'all' || statusFilter !== 'all' || feeHeadFilter !== 'all' || minAmount || maxAmount);
+        if (!hasActiveFilters) return baseReportData.stats;
 
-        let totalDemand = 0;
-        let totalCollected = 0;
-        let totalOutstanding = 0;
-
-        filteredRows.forEach(row => {
-            const numericCells = row.filter(cell => typeof cell === 'number') as number[];
-            if (numericCells.length >= 3) {
-                totalDemand += numericCells[numericCells.length - 3] || 0;
-                totalCollected += numericCells[numericCells.length - 2] || 0;
-                totalOutstanding += numericCells[numericCells.length - 1] || 0;
-            } else if (numericCells.length === 2) {
-                totalDemand += numericCells[0] || 0;
-                totalCollected += numericCells[1] || 0;
-                totalOutstanding += Math.max(0, numericCells[0] - numericCells[1]);
-            } else if (numericCells.length === 1) {
-                totalCollected += numericCells[0] || 0;
-            }
-        });
-
-        if (totalDemand === 0 && totalCollected > 0) totalDemand = totalCollected;
+        const derived = deriveFeeReportStats(baseReportData.headers, filteredTotals);
+        const largestMoneyColumn = filteredTotals.columnTotals.reduce((max, value) => Math.max(max, value), 0);
+        const totalDemand = derived.totalDemand ?? largestMoneyColumn;
+        const totalCollected = derived.totalCollected ?? largestMoneyColumn;
+        const totalOutstanding = derived.totalOutstanding ?? 0;
         const recoveryRate = totalDemand > 0 ? Math.round(Math.min(100, (totalCollected / totalDemand) * 100)) : 0;
 
         return {
@@ -310,7 +301,7 @@ export function ReportsHub() {
             totalOutstanding,
             recoveryRate,
         };
-    }, [filteredRows, baseReportData.stats, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount]);
+    }, [filteredRows, filteredTotals, baseReportData.headers, baseReportData.stats, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount]);
 
     // Active Filters Count for UI Badge
     const activeFiltersCount = React.useMemo(() => {
@@ -423,7 +414,8 @@ export function ReportsHub() {
                 classFees || [],
                 feeStructures || [],
                 branchName,
-                reportSession
+                reportSession,
+                feeDiscounts || []
             );
             await exportReportToPdf(
                 reportData,
@@ -1004,6 +996,27 @@ export function ReportsHub() {
                     </div>
                 </CardHeader>
 
+                {/* Report header printed above the table */}
+                <div className="border-b border-slate-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="space-y-1">
+                            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Official Fee Report</p>
+                            <h2 className="text-lg font-black text-slate-900 dark:text-white">{branchName || 'Institution Name'}</h2>
+                            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{baseReportData.title}</p>
+                            <p className="text-xs text-slate-500">
+                                Session {selectedSession} · {baseReportData.sourceType.toUpperCase()} data · Generated {baseReportData.generatedDate}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                            <Badge variant="outline" className="border-slate-300">Records: {filteredRows.length}</Badge>
+                            <Badge className="bg-slate-900 text-white">Total collection: {currencyFormatter.format(effectiveStats.totalCollected)}</Badge>
+                            {activeFiltersCount > 0 && (
+                                <Badge variant="outline" className="border-amber-300 text-amber-800">Filters: {activeFiltersCount}</Badge>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
                 {/* Table Content */}
                 <CardContent className="p-0 overflow-x-auto">
                     <Table>
@@ -1059,14 +1072,25 @@ export function ReportsHub() {
                             )}
                         </TableBody>
 
-                        {/* Summary Footer */}
+                        {/* Summary Footer: a total under every money column, for the rows shown */}
                         {filteredRows.length > 0 && (
                             <TableFooter className="bg-slate-900 text-white font-black text-xs">
                                 <TableRow className="border-none hover:bg-slate-900">
-                                    <TableCell className="py-4 uppercase tracking-wider text-amber-400">Total Filtered Realization</TableCell>
-                                    <TableCell colSpan={Math.max(1, baseReportData.headers.length - 1)} className="text-right py-4 text-white">
-                                        Total Records: {filteredRows.length} | Realized Sum: {currencyFormatter.format(baseReportData.stats.totalCollected)}
-                                    </TableCell>
+                                    {baseReportData.headers.map((header, index) => (
+                                        <TableCell
+                                            key={index}
+                                            className={cn(
+                                                "py-4 whitespace-nowrap",
+                                                index === 0 ? "uppercase tracking-wider text-amber-400" : "text-right font-mono"
+                                            )}
+                                        >
+                                            {index === 0
+                                                ? `TOTAL · ${filteredRows.length} row${filteredRows.length === 1 ? '' : 's'}`
+                                                : filteredTotals.additive[index] && filteredTotals.columnTotals[index] !== 0
+                                                    ? currencyFormatter.format(filteredTotals.columnTotals[index])
+                                                    : ''}
+                                        </TableCell>
+                                    ))}
                                 </TableRow>
                             </TableFooter>
                         )}

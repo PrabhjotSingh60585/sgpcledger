@@ -28,7 +28,7 @@ import { format } from 'date-fns';
 import { Suspense } from 'react';
 import { cn } from '@/lib/utils';
 import { ReportsHub } from '@/components/fees/reports-hub';
-import { calculateStudentFeeSummary } from '@/lib/fee-calculation';
+import { calculateStudentFeeSummary, isCountableReceipt } from '@/lib/fee-calculation';
 import {
   OFFICIAL_SGPC_FEE_DATA_2024_25,
   OFFICIAL_SGPC_FEE_DATA_2025_26,
@@ -92,6 +92,7 @@ function ClassFeeSummaryContent() {
         const perStudentBase = (cf.fees || []).reduce((sum, f) => sum + (f.amount || 0), 0);
         totalGrossFee = perStudentBase * studentCount;
         totalPaid = (studentReceipts || [])
+          .filter(isCountableReceipt)
           .filter(r => (students || []).find(s => s.id === r.studentId)?.classId === cf.id)
           .reduce((sum, r) => sum + (r.amount || 0), 0);
       }
@@ -156,17 +157,47 @@ function ClassFeeSummaryContent() {
   }, [classFees, studentReceipts, students, feeStructures, feeDiscounts]);
 
   const activeDataset: SgpcFeeSessionDataset = React.useMemo(() => {
-    switch (selectedSessionTab) {
-      case '2024-25':
-        return OFFICIAL_SGPC_FEE_DATA_2024_25;
-      case '2025-26':
-        return OFFICIAL_SGPC_FEE_DATA_2025_26;
-      case '2026-27':
-        return OFFICIAL_SGPC_FEE_DATA_2026_27;
-      case 'live':
-      default:
-        return liveSystemDataset.rows.length > 0 ? liveSystemDataset : OFFICIAL_SGPC_FEE_DATA_2025_26;
-    }
+    const base: SgpcFeeSessionDataset = (() => {
+      switch (selectedSessionTab) {
+        case '2024-25':
+          return OFFICIAL_SGPC_FEE_DATA_2024_25;
+        case '2025-26':
+          return OFFICIAL_SGPC_FEE_DATA_2025_26;
+        case '2026-27':
+          return OFFICIAL_SGPC_FEE_DATA_2026_27;
+        case 'live':
+        default:
+          return liveSystemDataset.rows.length > 0 ? liveSystemDataset : OFFICIAL_SGPC_FEE_DATA_2025_26;
+      }
+    })();
+    // The printed TOTAL row is always the arithmetic sum of the rows above it,
+    // for archived proformas and live records alike.
+    const sum = (key: keyof SgpcFeeSessionRow) =>
+      base.rows.reduce((acc, row) => acc + (Number(row[key]) || 0), 0);
+    return {
+      ...base,
+      totalRow: {
+        ...base.totalRow,
+        studentCount: sum('studentCount'),
+        budgetStudentCount: sum('budgetStudentCount'),
+        budgetFeeRateOrTotal: sum('budgetFeeRateOrTotal'),
+        enrolmentVariance: sum('enrolmentVariance'),
+        feeVariance: sum('feeVariance'),
+        totalCollectibleFee: sum('totalCollectibleFee'),
+        feeCollected: sum('feeCollected'),
+        collectionsUpToCutoff: sum('collectionsUpToCutoff'),
+        outstandingFee: sum('outstandingFee'),
+        feeConcession: sum('feeConcession'),
+        dropoutCount: sum('dropoutCount'),
+        uncollectibleBadDebts: sum('uncollectibleBadDebts'),
+        netRealizableArrears: sum('netRealizableArrears'),
+        priorArrearsBeforeDate: sum('priorArrearsBeforeDate'),
+        priorArrearsCollectedInSession: sum('priorArrearsCollectedInSession'),
+        priorArrearsRemainingAtCutoff: sum('priorArrearsRemainingAtCutoff'),
+        totalFeeCollectedInSession: sum('totalFeeCollectedInSession'),
+        carryoverArrearsToNextSession: sum('carryoverArrearsToNextSession'),
+      },
+    };
   }, [selectedSessionTab, liveSystemDataset]);
 
   // Excel Export matching exact SGPC spreadsheet columns
@@ -943,7 +974,7 @@ export default function ClassFeeSummaryReportPage() {
             )}
           >
             <BarChart3 className="h-4 w-4 text-amber-400" />
-            Fee Reports Suite (11-in-1 Unified Catalog)
+            Fee Reports Suite (13-in-1 Unified Catalog)
           </Button>
 
           <Button

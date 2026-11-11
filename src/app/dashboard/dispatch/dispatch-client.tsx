@@ -248,7 +248,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       const authHeaders = { Authorization: 'Bearer ' + await currentUser.getIdToken(), 'Content-Type': 'application/json' };
       const accRes = await fetch(`/api/gmail/accounts?branchId=${branchId}`, { headers: authHeaders });
       const accData = await accRes.json();
-      const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Connected' && a.hasRefreshToken && (a.purpose === 'banking' || a.purpose === 'both'));
+      const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Connected' && (a.purpose === 'banking' || a.purpose === 'both'));
 
       const rangeEnd = new Date();
       const rangeStart = new Date(rangeEnd);

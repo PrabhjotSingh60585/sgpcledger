@@ -11,7 +11,7 @@
  * Net Outstanding = Gross Dues - Approved Discounts + Effective Fines - Verified Paid
  */
 
-import type { Student, StudentReceipt, FeeStructure, FeeDiscount } from '@/lib/types';
+import type { Student, StudentReceipt, FeeStructure, FeeDiscount, ClassFee } from '@/lib/types';
 
 export const FISCAL_MONTHS = [
   'April', 'May', 'June', 'July', 'August', 'September',
@@ -460,5 +460,75 @@ export function calculateClassFeeSummary({
     netOutstanding,
     perStudentAverageRate,
     collectionRatePercent,
+  };
+}
+
+/**
+ * Resolved money position for one student, used by the reports, the dashboard
+ * and the analytics layer so all three can never disagree.
+ *
+ * Demand = gross dues − approved concession + effective fine.
+ * Students without an assigned fee structure keep their class-fee schedule as
+ * the tuition base; transport and custom heads are added on top of it.
+ */
+export type StudentFeePosition = {
+  summary: StudentFeeAccountingSummary;
+  grossDues: number;
+  concession: number;
+  demand: number;
+  paid: number;
+  outstanding: number;
+};
+
+export function resolveStudentFeePosition({
+  student,
+  studentReceipts = [],
+  classFees = [],
+  feeStructures = [],
+  feeDiscounts = [],
+  monthsElapsed,
+}: {
+  student: Student;
+  studentReceipts?: StudentReceipt[];
+  classFees?: ClassFee[];
+  feeStructures?: FeeStructure[];
+  feeDiscounts?: FeeDiscount[];
+  monthsElapsed?: number;
+}): StudentFeePosition {
+  const summary = calculateStudentFeeSummary({
+    student,
+    studentReceipts,
+    feeStructures,
+    feeDiscounts,
+    monthsElapsed,
+  });
+
+  const structure = resolveStudentFeeStructure(student, feeStructures);
+  const classFee = (classFees || []).find((entry) => entry.id === student.classId);
+  const legacyGross = (classFee?.fees || []).reduce(
+    (sum, fee) => sum + (Number(fee.amount) || 0),
+    0,
+  );
+  const discountValue = Number(student.discountValue) || 0;
+  let legacyConcession = 0;
+  if (student.discountType === 'Percentage' && discountValue > 0) {
+    legacyConcession = Math.round(legacyGross * (discountValue / 100));
+  } else if (student.discountType === 'Fixed' && discountValue > 0) {
+    legacyConcession = Math.min(legacyGross, discountValue);
+  }
+
+  const extraHeads = summary.heads.reduce((sum, head) => sum + (Number(head.dueAmount) || 0), 0);
+  const grossDues = structure ? summary.grossDues : legacyGross + extraHeads;
+  const concession = structure ? summary.approvedDiscount : legacyConcession;
+  const demand = Math.max(0, grossDues - concession + summary.effectiveFine);
+  const paid = summary.paidAmount;
+
+  return {
+    summary,
+    grossDues,
+    concession,
+    demand,
+    paid,
+    outstanding: Math.max(0, demand - paid),
   };
 }

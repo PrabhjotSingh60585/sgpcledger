@@ -70,6 +70,7 @@ import { EditClassDialog } from './edit-class-dialog';
 import { FeeStructureDialog } from './fee-structure-dialog';
 import ManageDiscountsTab from './manage-discounts-tab';
 import { ReportsHub } from './reports-hub';
+import { FeeAnalyticsDashboard } from './fee-analytics-dashboard';
 import { EditStudentDialog } from './edit-student-dialog';
 import { OnlinePaymentPortal } from './online-payment-portal';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
@@ -722,6 +723,9 @@ export function FeesHub() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Advanced analytics: class-ordered charts */}
+            <FeeAnalyticsDashboard />
 
             {/* Quick Analytics & Insights Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

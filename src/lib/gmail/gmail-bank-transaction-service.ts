@@ -62,6 +62,7 @@ export async function syncBranchBankEmails(
 ): Promise<{
   success: boolean; alertsFound: number; newAlertsCount: number; duplicateCount: number;
   errorsCount: number; alerts: ParsedBankAlert[]; message: string;
+  diagnostics?: { unapprovedSender: number; unparsable: number; outsideDateRange: number; errors: number };
 }> {
   const startedAt = new Date();
   const db = getAdminDb();
@@ -73,8 +74,10 @@ export async function syncBranchBankEmails(
   }
 
   const connections = await getBranchGmailConnections(branchId);
+  // The stored refresh token (not a cached boolean flag) proves authorization:
+  // older connection records can hold a valid token while hasRefreshToken is false.
   const connection = connections.find(item => (!options.connectionId || item.id === options.connectionId) &&
-    (item.purpose === 'banking' || item.purpose === 'both') && item.status === 'Connected' && item.hasRefreshToken);
+    (item.purpose === 'banking' || item.purpose === 'both') && item.status === 'Connected');
   if (!connection) return { success: false, alertsFound: 0, newAlertsCount: 0, duplicateCount: 0, errorsCount: 0, alerts: [], message: 'No verified banking Gmail OAuth connection exists for this institution.' };
 
   const tokenResult = await getValidAccessToken(connection.id);
@@ -93,6 +96,7 @@ export async function syncBranchBankEmails(
   const baseQuery = options.query || 'in:anywhere -in:spam -in:trash (credit OR debit OR credited OR debited OR deposited OR withdrawn OR transferred OR UPI OR NEFT OR RTGS OR "A/C")';
   const query = [baseQuery, 'after:' + gmailDate(startDate, -1), 'before:' + gmailDate(endDate, 1)].join(' ');
   let alertsFound = 0, newAlertsCount = 0, duplicateCount = 0, errorsCount = 0;
+  let skippedUnapprovedSender = 0, skippedUnparsed = 0, skippedOutOfDateRange = 0;
   const imported: ParsedBankAlert[] = [];
 
   try {
@@ -114,7 +118,7 @@ export async function syncBranchBankEmails(
           senderEmails: value.includes('@') ? [value] : [], active: true,
         }));
         const sender = isApprovedBankSender(from, [...DEFAULT_APPROVED_BANK_SENDERS, ...customConfigs]);
-        if (!sender.isApproved) continue;
+        if (!sender.isApproved) { skippedUnapprovedSender++; continue; }
 
         const chunks: string[] = [full.data.snippet || ''];
         const walk = (part: any) => {
@@ -127,7 +131,7 @@ export async function syncBranchBankEmails(
         const body = sanitizeEmailText(chunks.join(' '));
         const amount = extractAmount(body + ' ' + subject);
         const transactionType = extractTransactionType(body, subject);
-        if (!amount || amount <= 0 || !transactionType) continue;
+        if (!amount || amount <= 0 || !transactionType) { skippedUnparsed++; continue; }
 
         const parsed = parseBankAlertEmail({
           messageId: item.id, from, to: 'me', subject, dateHeader, body,
@@ -138,9 +142,9 @@ export async function syncBranchBankEmails(
             return start + '-' + String((start + 1) % 100).padStart(2, '0');
           })(),
         });
-        if (!parsed || !Number.isFinite(parsed.amount) || parsed.amount <= 0 || parsed.transactionType !== transactionType) continue;
+        if (!parsed || !Number.isFinite(parsed.amount) || parsed.amount <= 0 || parsed.transactionType !== transactionType) { skippedUnparsed++; continue; }
         const transactionDate = String(parsed.transactionDate || parsed.date || '').slice(0, 10);
-        if (transactionDate < startDate || transactionDate > endDate) continue;
+        if (transactionDate < startDate || transactionDate > endDate) { skippedOutOfDateRange++; continue; }
 
         parsed.branchId = branchId;
         parsed.isSimulated = false;
@@ -219,8 +223,10 @@ export async function syncBranchBankEmails(
       status: errorsCount === 0 ? 'SUCCESS' : newAlertsCount > 0 ? 'PARTIAL' : 'FAILED',
     };
     await db.collection('gmail_sync_logs').doc(syncLog.id).set(syncLog);
-    return { success: true, alertsFound, newAlertsCount, duplicateCount, errorsCount, alerts: imported,
-      message: 'Scanned ' + alertsFound + ' bank emails for ' + startDate + ' to ' + endDate + '. Imported ' + newAlertsCount + ', duplicates ' + duplicateCount + ', skipped/errors ' + errorsCount + '.' };
+    const diagnostics = { unapprovedSender: skippedUnapprovedSender, unparsable: skippedUnparsed, outsideDateRange: skippedOutOfDateRange, errors: errorsCount };
+    const skippedTotal = skippedUnapprovedSender + skippedUnparsed + skippedOutOfDateRange + errorsCount;
+    return { success: true, alertsFound, newAlertsCount, duplicateCount, errorsCount, alerts: imported, diagnostics,
+      message: 'Scanned ' + alertsFound + ' bank emails for ' + startDate + ' to ' + endDate + '. Imported ' + newAlertsCount + ', duplicates ' + duplicateCount + ', skipped ' + skippedTotal + ' (unapproved sender ' + skippedUnapprovedSender + ', unreadable amount/type ' + skippedUnparsed + ', outside date range ' + skippedOutOfDateRange + ', errors ' + errorsCount + ').' };
   } catch (error: any) {
     console.error('[Gmail Bank Sync] Scan error:', error);
     return { success: false, alertsFound, newAlertsCount, duplicateCount, errorsCount: errorsCount + 1, alerts: imported, message: error.message || 'Failed to scan bank transaction emails.' };
