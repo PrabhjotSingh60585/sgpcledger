@@ -272,7 +272,7 @@ export function ReceiptClient() {
                             <div className="h-20 w-20 rounded-[2.5rem] bg-muted flex items-center justify-center mx-auto shadow-inner"><Mail className="h-10 w-10 text-muted-foreground/30" /></div>
                             <div className="space-y-2">
                                 <p className="font-black text-sm uppercase tracking-tight">Authorization Required</p>
-                                <p className="text-[11px] text-muted-foreground leading-relaxed px-4">Securely link your institutional inbox to enable automated AI categorization of correspondence.</p>
+                                <p className="text-[11px] text-muted-foreground leading-relaxed px-4">Securely link your institutional inbox to enable automatic correspondence categorization.</p>
                             </div>
                             <Button onClick={() => setAuthDialogOpen(true)} className="w-full h-12 rounded-2xl font-black shadow-xl">Connect Account</Button>
                         </div>

@@ -1,6 +1,6 @@
 /**
  * SGPC Ledger 2.0 - Storage Adapter Interface & Implementations
- * Supports IndexedDB (Web, Electron, Android Capacitor) and Memory (Node.js tests & SSR)
+ * Supports IndexedDB in browsers and Memory in Node.js tests and SSR.
  */
 
 export interface StorageAdapter {
@@ -60,7 +60,7 @@ export class MemoryStorageAdapter implements StorageAdapter {
 }
 
 /**
- * IndexedDB Storage Adapter for production browsers, Electron and Android Capacitor
+ * IndexedDB Storage Adapter for production browsers.
  */
 export class IndexedDbAdapter implements StorageAdapter {
   private dbName: string;

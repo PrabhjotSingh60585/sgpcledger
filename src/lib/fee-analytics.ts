@@ -17,8 +17,9 @@ import { FISCAL_MONTHS, isCountableReceipt, resolveStudentFeePosition } from '@/
 
 export type ClassOrderInput = {
   name?: string;
+  className?: string;
   section?: string;
-  srNo?: number | null;
+  srNo?: number | string | null;
 };
 
 export type FeeClassAnalytics = {
@@ -90,8 +91,10 @@ function classNumericValue(name: string): number {
   return Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
 }
 
-function hasConfiguredOrder(value: number | null | undefined): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+function configuredOrder(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 /**
@@ -99,22 +102,24 @@ function hasConfiguredOrder(value: number | null | undefined): value is number {
  * then natural class-name order, then section.
  */
 export function compareClassOrder(a: ClassOrderInput, b: ClassOrderInput): number {
-  const aSr = a.srNo;
-  const bSr = b.srNo;
-  const aHasOrder = hasConfiguredOrder(aSr);
-  const bHasOrder = hasConfiguredOrder(bSr);
+  const aSr = configuredOrder(a.srNo);
+  const bSr = configuredOrder(b.srNo);
+  const aHasOrder = aSr !== null;
+  const bHasOrder = bSr !== null;
 
-  if (aHasOrder && bHasOrder && aSr !== bSr) return aSr - bSr;
+  if (aSr !== null && bSr !== null && aSr !== bSr) return aSr - bSr;
   if (aHasOrder !== bHasOrder) return aHasOrder ? -1 : 1;
 
-  const aNumeric = classNumericValue(a.name || '');
-  const bNumeric = classNumericValue(b.name || '');
+  const aName = a.className || a.name || '';
+  const bName = b.className || b.name || '';
+  const aNumeric = classNumericValue(aName);
+  const bNumeric = classNumericValue(bName);
   if (aNumeric !== bNumeric) {
     if (Number.isFinite(aNumeric) && Number.isFinite(bNumeric)) return aNumeric - bNumeric;
     return Number.isFinite(aNumeric) ? -1 : Number.isFinite(bNumeric) ? 1 : 0;
   }
 
-  const byName = String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true });
+  const byName = String(aName).localeCompare(String(bName), undefined, { numeric: true });
   if (byName !== 0) return byName;
   return String(a.section || '').localeCompare(String(b.section || ''));
 }
@@ -208,10 +213,11 @@ export function buildFeeAnalytics(input: FeeAnalyticsInput): FeeAnalytics {
   const classes: FeeClassAnalytics[] = orderedClasses.map((classFee, index) => {
     seenClassIds.add(classFee.id);
     const totals = classTotals.get(classFee.id) || { demand: 0, collected: 0, outstanding: 0, concessions: 0, students: 0 };
+    const className = classFee.className || classFee.name;
     return {
       id: classFee.id,
-      label: classSectionLabel(classFee.name, classFee.section),
-      name: classFee.name,
+      label: classSectionLabel(className, classFee.section),
+      name: className,
       section: classFee.section || '',
       sortOrder: index + 1,
       students: totals.students,

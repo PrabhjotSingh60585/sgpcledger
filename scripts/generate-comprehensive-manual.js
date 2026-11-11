@@ -233,7 +233,7 @@ const meta = [
   ['Lead Systems Architect:', 'Prabhjot Singh (Core System Architect)'],
   ['Security & Compliance:', 'Cryptographic Audit Trail, Dual-Signature RBAC, 2FA Google OTP'],
   ['Bilingual Conformance:', 'English & Official SGPC Gurmukhi Terminology'],
-  ['Deployment Targets:', 'Web Cloud Hub, PWA Offline Engine, Android APK, Electron Desktop'],
+  ['Deployment Targets:', 'Web Cloud Hub and PWA Offline Engine'],
 ];
 
 let rowY = metaY + 24;

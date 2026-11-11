@@ -1,7 +1,7 @@
 /**
  * SGPC Ledger 2.0 - End-to-End & At-Rest Cryptographic Engine
  * Uses W3C standard Web Crypto API (AES-GCM-256 + PBKDF2 / SHA-256)
- * Works identically across Node.js 18+, modern browsers, Electron, and Android Capacitor.
+ * Works identically across Node.js 18+ and modern browsers.
  */
 
 import { EncryptedPayloadEnvelope } from '../types';

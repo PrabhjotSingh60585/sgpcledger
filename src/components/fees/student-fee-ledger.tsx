@@ -57,6 +57,7 @@ import {
   getAdmissionAdjustedMonthlyFee,
   getAdmissionMonthBillingWindow,
   getAdmissionMonthFeePercent,
+  getStudentFeeStructureStartMonthIndex,
 } from '@/lib/fee-calculation';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -206,15 +207,20 @@ export function StudentFeeLedger({
     if (!currentStudent) return;
     const feePercent = getAdmissionMonthFeePercent(currentStudent);
     setAdmissionMonthFeePercent(String(feePercent));
-    const { startMonthIndex } = getAdmissionMonthBillingWindow(currentStudent.admissionDate);
+    const admissionStartMonth = getAdmissionMonthBillingWindow(currentStudent.admissionDate).startMonthIndex;
+    const startMonthIndex = Math.max(admissionStartMonth, getStudentFeeStructureStartMonthIndex(currentStudent));
     if (startMonthIndex < MONTHS.length && MONTHS.indexOf(selectedMonth) < startMonthIndex) {
       setSelectedMonth(MONTHS[startMonthIndex]);
     }
-  }, [currentStudent?.id, currentStudent?.admissionDate, currentStudent?.admissionMonthFeePercent]);
+  }, [currentStudent?.id, currentStudent?.admissionDate, currentStudent?.admissionMonthFeePercent, currentStudent?.feeStructureStartMonth]);
 
   const admissionMonthWindow = React.useMemo(
     () => getAdmissionMonthBillingWindow(currentStudent?.admissionDate),
     [currentStudent?.admissionDate],
+  );
+  const feeStructureStartMonthIndex = React.useMemo(
+    () => Math.max(admissionMonthWindow.startMonthIndex, currentStudent ? getStudentFeeStructureStartMonthIndex(currentStudent) : 0),
+    [admissionMonthWindow.startMonthIndex, currentStudent],
   );
 
   const studentClass = React.useMemo(() => 
@@ -252,7 +258,7 @@ export function StudentFeeLedger({
       const monthHeadAmounts = new Map<string, number>();
       studentFeeStructure.heads.forEach(head => {
         const configuredAmount = Math.max(0, Number(head.monthlyAmounts?.[month]) || 0);
-        const amount = monthIndex < admissionMonthWindow.startMonthIndex
+        const amount = monthIndex < feeStructureStartMonthIndex
           ? 0
           : getAdmissionAdjustedMonthlyFee(
             configuredAmount,
@@ -264,7 +270,7 @@ export function StudentFeeLedger({
         monthHeadAmounts.set(head.name, amount);
       });
       const override = currentStudent?.monthlyFeeOverrides?.[month];
-      let due = monthIndex < admissionMonthWindow.startMonthIndex ? 0 : (override === undefined ? defaultDue : Math.max(0, Number(override) || 0));
+      let due = monthIndex < feeStructureStartMonthIndex ? 0 : (override === undefined ? defaultDue : Math.max(0, Number(override) || 0));
       if (override !== undefined && defaultDue > 0) {
         let allocated = 0;
         const heads = [...monthHeadAmounts.entries()];
@@ -273,7 +279,7 @@ export function StudentFeeLedger({
           monthHeadAmounts.set(headName, adjustedAmount);
           allocated += adjustedAmount;
         });
-      } else if (override !== undefined && due > 0 && monthIndex >= admissionMonthWindow.startMonthIndex && monthHeadAmounts.size > 0) {
+      } else if (override !== undefined && due > 0 && monthIndex >= feeStructureStartMonthIndex && monthHeadAmounts.size > 0) {
         monthHeadAmounts.set(monthHeadAmounts.keys().next().value as string, due);
       }
       monthHeadAmounts.forEach((amount, headName) => {
@@ -287,7 +293,7 @@ export function StudentFeeLedger({
         const fare = currentStudent?.monthlyTransportFareOverrides?.[month] !== undefined
           ? Math.max(0, Number(currentStudent.monthlyTransportFareOverrides[month]) || 0)
           : Number(currentStudent?.transportFare) || Number(routeFare) || 0;
-        const adjustedFare = monthIndex < admissionMonthWindow.startMonthIndex ? 0 : getAdmissionAdjustedMonthlyFee(fare, monthIndex, admissionMonthWindow.adjustmentMonthIndex, feePercent);
+        const adjustedFare = monthIndex < feeStructureStartMonthIndex ? 0 : getAdmissionAdjustedMonthlyFee(fare, monthIndex, admissionMonthWindow.adjustmentMonthIndex, feePercent);
         let netFare = adjustedFare;
         if (currentStudent?.transportDiscountType === 'Percentage') netFare = Math.max(0, adjustedFare - Math.round(adjustedFare * Math.min(100, Math.max(0, Number(currentStudent.transportDiscountValue) || 0)) / 100));
         if (currentStudent?.transportDiscountType === 'Fixed') netFare = Math.max(0, adjustedFare - Math.min(adjustedFare, Number(currentStudent.transportDiscountValue) || 0));
@@ -297,7 +303,7 @@ export function StudentFeeLedger({
         buckets[monthIndex] = netFare;
         remainingByHead.set(transportName, buckets);
       }
-      return { month, due, paid: 0, balance: due, beforeAdmission: monthIndex < admissionMonthWindow.startMonthIndex };
+      return { month, due, paid: 0, balance: due, beforeAdmission: monthIndex < feeStructureStartMonthIndex };
     });
     // Allocate itemised receipt payments to the oldest outstanding month for the same fee head.
     // This gives a consistent month-by-month running ledger when receipts store fee heads but
@@ -320,7 +326,7 @@ export function StudentFeeLedger({
       });
     });
     return monthlyRows.map(row => ({ ...row, balance: Math.max(0, row.due - row.paid) }));
-  }, [studentFeeStructure, userReceipts, currentStudent, admissionMonthWindow, transportRoutes]);
+  }, [studentFeeStructure, userReceipts, currentStudent, admissionMonthWindow, feeStructureStartMonthIndex, transportRoutes]);
 
 
   // Fetch institutional receipt prefix
@@ -427,7 +433,8 @@ export function StudentFeeLedger({
     const endMonthIdx = MONTHS.indexOf(selectedMonth);
     const admissionWindow = getAdmissionMonthBillingWindow(currentStudent.admissionDate);
     const feePercent = getAdmissionMonthFeePercent(currentStudent);
-    const monthsToCalculate = MONTHS.slice(admissionWindow.startMonthIndex, endMonthIdx + 1);
+    const feeStartMonthIndex = Math.max(admissionWindow.startMonthIndex, getStudentFeeStructureStartMonthIndex(currentStudent));
+    const monthsToCalculate = MONTHS.slice(feeStartMonthIndex, endMonthIdx + 1);
     if (!monthsToCalculate.length) {
       toast({
         variant: 'destructive',
@@ -982,8 +989,8 @@ export function StudentFeeLedger({
         </div>
       )}
 
-      {/* Row 1: Profile Abstract & Historical Audit Journal */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Fee setup and student assessment */}
+      <div className="grid grid-cols-1 gap-6">
         
         {/* Left Column: Profile Abstract & Logic */}
         <div className="space-y-6">
@@ -1284,25 +1291,111 @@ export function StudentFeeLedger({
           </div>
         </div>
 
-        {/* Right Column: Historical Audit Journal */}
-        <div className="space-y-6">
-          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden h-full flex flex-col bg-white">
-            <CardHeader className="bg-slate-900 text-white py-3 px-6 shrink-0 flex flex-row items-center justify-between">
-              <button type="button" onClick={() => setShowReceiptHistory(value => !value)} className="flex items-center gap-2 text-left hover:opacity-90">
-                <Receipt className="h-4 w-4 text-sky-400" />
-                <span className="text-xs font-black text-white uppercase tracking-wider">Payment History</span>
-                <span className="text-[10px] text-slate-300 underline">{showReceiptHistory ? 'History visible' : 'Show history'}</span>
-              </button>
+      </div>
+
+      {/* Settlement & Assessment */}
+      <div className="flex flex-col gap-6">
+        
+        {/* Component Analysis / Assessment Ledger */}
+        <div className="order-2 space-y-4">
+          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
+            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
-                <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-xs font-bold">
-                  Total Paid: ₹{currencyFormatter.format(totalHistoricalReceipts)}
-                </Badge>
-                <Badge variant="outline" className="text-slate-300 border-slate-700 text-xs">
-                  {userReceipts.length} Receipts
-                </Badge>
+                <Layers className="h-4 w-4 text-sky-400" />
+                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
+                  Assessment Ledger & Component Analysis
+                </CardTitle>
               </div>
+              <Badge variant="outline" className="text-xs text-sky-200 border-sky-400/40">
+                {feeHeads.filter(h => h.selected).length} Active Heads
+              </Badge>
             </CardHeader>
-            {showReceiptHistory && <CardContent className="p-0 bg-white flex-1 overflow-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-sky-50/70 px-4 py-2.5">
+              <p className="text-xs font-semibold text-slate-600">Record a payment against the selected assessment.</p>
+              <Button type="button" size="sm" onClick={() => document.getElementById('fee-settlement-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="rounded-lg gap-2">
+                <CreditCard className="h-4 w-4" /> Collect payment
+              </Button>
+            </div>
+            <CardContent className="p-0 text-slate-900">
+              <Table>
+                <TableHeader className="bg-slate-50 border-b border-slate-200">
+                  <TableRow className="border-none">
+                    <TableHead className="w-12 pl-6"></TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Fee Component</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-600 text-right">Computed Due</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right pr-6 text-slate-600">Adjustment / Realized</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {feeHeads.length > 0 ? (
+                    feeHeads.map((head, idx) => (
+                      <TableRow key={head.id} className="border-b border-slate-100 hover:bg-slate-50/50 text-slate-900">
+                        <TableCell className="pl-6">
+                          <Checkbox 
+                            checked={head.selected} 
+                            onCheckedChange={(val) => { 
+                              const newHeads = [...feeHeads]; 
+                              newHeads[idx].selected = !!val; 
+                              setFeeHeads(newHeads); 
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <div className="font-bold text-sm text-slate-800">{head.name}</div>
+                          {head.isTransport && head.transportDiscountAmount && head.transportDiscountAmount > 0 ? (
+                            <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
+                              <TicketPercent className="h-3 w-3" />
+                              <span>{head.transportDiscountNote || 'Transport Concession'}: -₹{head.transportDiscountAmount}</span>
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-xs text-slate-500">
+                          ₹{currencyFormatter.format(head.dueAmount)}
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <Input 
+                            type="number" 
+                            className="h-8 w-28 text-right ml-auto bg-slate-50 border border-slate-200 font-black text-slate-900 rounded-lg shadow-sm" 
+                            value={head.paidAmount} 
+                            onChange={(e) => { 
+                              const newHeads = [...feeHeads]; 
+                              newHeads[idx].paidAmount = Number(e.target.value); 
+                              setFeeHeads(newHeads); 
+                            }}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4} className="h-36 text-center text-slate-400 italic font-medium">
+                        Click "COMPUTE DUES & CONCESSIONS" above to load fee components.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+            <div className="border-t border-slate-200 bg-slate-50/80">
+              <button
+                type="button"
+                aria-expanded={showReceiptHistory}
+                onClick={() => setShowReceiptHistory(value => !value)}
+                className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500"
+              >
+                <span className="flex items-center gap-2 text-sm font-black text-slate-800">
+                  <Receipt className="h-4 w-4 text-sky-700" /> Receipt history
+                  <span className="text-xs font-medium text-slate-500">in this assessment ledger</span>
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Badge className="border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-800">Total paid: &#8377;{currencyFormatter.format(totalHistoricalReceipts)}</Badge>
+                  <Badge variant="outline" className="border-slate-300 bg-white text-xs text-slate-600">{userReceipts.length} receipts</Badge>
+                  <ChevronRight className={cn('h-4 w-4 text-slate-500 transition-transform duration-300 ease-in-out', showReceiptHistory && 'rotate-90')} />
+                </span>
+              </button>
+              <div className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-in-out', showReceiptHistory ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+                <div className="min-h-0 overflow-hidden">
+                  <div className="overflow-x-auto border-t border-slate-200 bg-white">
               <Table>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
                   <TableRow className="border-none">
@@ -1418,101 +1511,17 @@ export function StudentFeeLedger({
                   )}
                 </TableBody>
               </Table>
-            </CardContent>}
-          </Card>
-        </div>
-      </div>
-
-      {/* Row 2: Assessment Ledger / Component Analysis & Settlement Gateway */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Component Analysis / Assessment Ledger */}
-        <div className="space-y-4">
-          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
-            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-sky-400" />
-                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
-                  Assessment Ledger & Component Analysis
-                </CardTitle>
+                  </div>
+                </div>
               </div>
-              <Badge variant="outline" className="text-xs text-sky-200 border-sky-400/40">
-                {feeHeads.filter(h => h.selected).length} Active Heads
-              </Badge>
-            </CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-sky-50/70 px-4 py-2.5">
-              <p className="text-xs font-semibold text-slate-600">Record a payment against the selected assessment.</p>
-              <Button type="button" size="sm" onClick={() => document.getElementById('fee-settlement-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="rounded-lg gap-2">
-                <CreditCard className="h-4 w-4" /> Collect payment
-              </Button>
             </div>
-            <CardContent className="p-0 text-slate-900">
-              <Table>
-                <TableHeader className="bg-slate-50 border-b border-slate-200">
-                  <TableRow className="border-none">
-                    <TableHead className="w-12 pl-6"></TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Fee Component</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600 text-right">Computed Due</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-right pr-6 text-slate-600">Adjustment / Realized</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {feeHeads.length > 0 ? (
-                    feeHeads.map((head, idx) => (
-                      <TableRow key={head.id} className="border-b border-slate-100 hover:bg-slate-50/50 text-slate-900">
-                        <TableCell className="pl-6">
-                          <Checkbox 
-                            checked={head.selected} 
-                            onCheckedChange={(val) => { 
-                              const newHeads = [...feeHeads]; 
-                              newHeads[idx].selected = !!val; 
-                              setFeeHeads(newHeads); 
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell className="py-3">
-                          <div className="font-bold text-sm text-slate-800">{head.name}</div>
-                          {head.isTransport && head.transportDiscountAmount && head.transportDiscountAmount > 0 ? (
-                            <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
-                              <TicketPercent className="h-3 w-3" />
-                              <span>{head.transportDiscountNote || 'Transport Concession'}: -₹{head.transportDiscountAmount}</span>
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="text-right font-bold text-xs text-slate-500">
-                          ₹{currencyFormatter.format(head.dueAmount)}
-                        </TableCell>
-                        <TableCell className="text-right pr-6">
-                          <Input 
-                            type="number" 
-                            className="h-8 w-28 text-right ml-auto bg-slate-50 border border-slate-200 font-black text-slate-900 rounded-lg shadow-sm" 
-                            value={head.paidAmount} 
-                            onChange={(e) => { 
-                              const newHeads = [...feeHeads]; 
-                              newHeads[idx].paidAmount = Number(e.target.value); 
-                              setFeeHeads(newHeads); 
-                            }}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={4} className="h-36 text-center text-slate-400 italic font-medium">
-                        Click "COMPUTE DUES & CONCESSIONS" above to load fee components.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
           </Card>
         </div>
 
         {/* Settlement Gateway / Receipt Creation */}
-        <div className="space-y-4">
-          <Card id="fee-settlement-gateway" className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white scroll-mt-24">
-            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
+        <div className="order-1 space-y-4">
+          <Card id="fee-settlement-gateway" className="rounded-2xl border border-sky-200 shadow-lg shadow-sky-950/5 overflow-hidden bg-white scroll-mt-24 animate-in fade-in slide-in-from-top-2 duration-500">
+            <CardHeader className="bg-gradient-to-r from-slate-950 via-sky-950 to-slate-900 text-white py-4 px-6 flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-sky-400" />
                 <CardTitle className="text-xs font-black uppercase text-white tracking-wider">

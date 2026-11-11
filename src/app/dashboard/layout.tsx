@@ -15,9 +15,8 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
-import { Calculator, Loader2, Minimize, Sparkles } from 'lucide-react';
+import { Calculator, Loader2, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
-import { FloatingChatbot } from '@/components/chat/floating-chatbot';
 import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change-dialog';
 import { InactivityGuard } from '@/components/auth/inactivity-guard';
@@ -49,7 +48,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
   const auth = useAuth();
   const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
 
@@ -334,40 +332,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     prefetchCoreRoutes(router);
   }, [router]);
 
-  useEffect(() => {
-    const handleOpen = () => setIsChatOpen(true);
-    window.addEventListener('open-ai-chat', handleOpen);
-    return () => window.removeEventListener('open-ai-chat', handleOpen);
-  }, []);
-
-  // Hardware back button listener for Android mobile devices
-  useEffect(() => {
-    let listener: any = null;
-    import('@capacitor/app').then(({ App }) => {
-      App.addListener('backButton', () => {
-        if (isCalculatorOpen) {
-          setIsCalculatorOpen(false);
-          return;
-        }
-        if (isChatOpen) {
-          setIsChatOpen(false);
-          return;
-        }
-        if (pathname && pathname !== '/dashboard' && pathname !== '/') {
-          router.back();
-        } else {
-          App.exitApp();
-        }
-      }).then((l) => { listener = l; });
-    }).catch(() => {});
-
-    return () => {
-      if (listener && typeof listener.remove === 'function') {
-        listener.remove();
-      }
-    };
-  }, [isCalculatorOpen, isChatOpen, pathname, router]);
-
   const [position, setPosition] = React.useState({ x: 24, y: 24 }); 
   const [isDragging, setIsDragging] = React.useState(false);
   const dragInfo = React.useRef({ startX: 0, startY: 0, initialX: position.x, initialY: position.y });
@@ -573,17 +537,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 </Button>
               )}
               <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} position={position} />
-              <FloatingChatbot isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
               <div 
                 className={cn("no-print fixed z-40 hidden md:flex flex-col gap-4 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
                 style={{ bottom: `${position.y}px`, right: `${position.x}px` }}
               >
-                  <Button 
-                      variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-primary text-white animate-in zoom-in duration-300"
-                      onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={() => setIsChatOpen(!isChatOpen)}
-                      title="AI Finance Assistant"
-                  ><Sparkles className="h-6 w-6 animate-pulse" /></Button>
-
                   {!isSuperAdmin && (
                     <Button 
                         variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-slate-700 text-white animate-in zoom-in duration-300"

@@ -210,7 +210,6 @@ Do not treat differently-cased UI strings such as `Pending`, `IN_SUMMARY`, `Appr
 | **Tally XML Integration** | Integration | **Partially implemented** | `src/app/api/tally/route.ts` | Tally XML import endpoint | Admin & Auditor only | XML voucher parser built; requires mapping validation before post |
 | **Biometric Attendance** | ERP / HR | **Verified working** | `src/app/api/biometric/sync/route.ts` | Biometric push endpoint | Secret key authentication | Device log ingestion, exception handling, and deduplication functional |
 | **Student Lifecycle & Enrolment** | ERP / Academics | **Verified working** | `src/app/dashboard/student/` | Student CRUD in Context | Branch isolation | Student profiles, sibling linking, roll numbers, fee structure mapping active |
-| **Offline Desktop & SQLite Sync** | Platform | **Blocked by external configuration** | `scripts/setup-portable-mysql.js`, `main.js` | Electron local runtime | Local machine permissions | Portable MySQL/Electron scripts present; requires target machine packaging |
 
 ---
 

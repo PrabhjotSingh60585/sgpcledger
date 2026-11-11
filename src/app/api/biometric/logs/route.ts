@@ -78,7 +78,7 @@ export async function GET(req: Request) {
       console.warn('[Biometric Logs] Firestore fetch notice:', firestoreErr.message);
     }
 
-    // 2. Fetch from Local Desktop JSON DB if available
+    // 2. Fetch from the local JSON cache when available
     try {
       const { getLocalPunches } = require('@/lib/local-biometric-db');
       const localPunches: RawBiometricPunch[] = await getLocalPunches();

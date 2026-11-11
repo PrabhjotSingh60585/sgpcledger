@@ -6,10 +6,8 @@ import { NextResponse, type NextRequest } from 'next/server';
  * The product overview homepage is public and indexable. Signup and setup
  * remain restricted on the public web deployment.
  *
- * The desktop (Electron) offline standalone engine and local development
- * server are exempt: they are identified by a loopback host header
- * (127.0.0.1:34567 / localhost) and keep the full experience, including the
- * home landing page, since they never face the public internet.
+ * Local development servers are exempt: they are identified by a loopback
+ * host header and keep the full experience.
  */
 
 function isLocalHost(hostHeader: string | null): boolean {
@@ -27,7 +25,7 @@ function isLocalHost(hostHeader: string | null): boolean {
 }
 
 export function middleware(request: NextRequest) {
-  // Desktop standalone engine & local dev → no restrictions
+  // Local development -> no restrictions.
   if (isLocalHost(request.headers.get('host'))) {
     return NextResponse.next();
   }

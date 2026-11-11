@@ -126,87 +126,14 @@ jobs:
             echo "No source maps in production build."
           fi
 
-      - name: Android Release Build with R8
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease
-
-  package-integrity:
-    name: Package & Manifest Integrity
-    needs: production-build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
-
-      - name: Verify Electron ASAR Packaging
-        run: |
-          echo "Checking Electron asar configuration..."
-          if grep -q '"asar": true' package.json; then
-            echo "Electron ASAR packaging enabled."
-          else
-            echo "::error::Electron asar is not enabled!"
-            exit 1
-          fi
-
-      - name: Verify Code Signing Enabled
-        run: |
-          echo "Checking code signing configuration..."
-          if grep -q '"signExecutable": true' package.json; then
-            echo "Code signing enabled."
-          else
-            echo "::error::Code signing is not enabled!"
-            exit 1
-          fi
-
-      - name: Verify Android Minification
-        run: |
-          echo "Checking Android R8 minification..."
-          if grep -q "minifyEnabled true" android/app/build.gradle; then
-            echo "Android minification enabled."
-          else
-            echo "::error::Android minifyEnabled is not true!"
-            exit 1
-          fi
-
-  release-signing:
-    name: Protected Code Signing
-    needs: package-integrity
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
-
-      - name: Verify Signing Keys Available
-        run: |
-          if [ -z "$SGPC_RELEASE_STORE_PASSWORD" ] || [ -z "$SGPC_RELEASE_KEY_PASSWORD" ]; then
-            echo "::warning::Signing key passwords not set in CI secrets. Release signing will be skipped."
-          else
-            echo "Signing key credentials available."
-          fi
-        env:
-          SGPC_RELEASE_STORE_PASSWORD: ${{ secrets.SGPC_RELEASE_STORE_PASSWORD }}
-          SGPC_RELEASE_KEY_PASSWORD: ${{ secrets.SGPC_RELEASE_KEY_PASSWORD }}
-
   staged-release:
     name: Staged Release & Smoke Tests
-    needs: release-signing
+    needs: production-build
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
-
-      - name: Verify Release Manifest
-        run: |
-          echo "Checking release manifest..."
-          if [ -f version.json ]; then
-            echo "Version manifest found."
-          else
-            echo "::warning::version.json not found."
-          fi
 
       - name: Install Dependencies
         run: npm ci --legacy-peer-deps

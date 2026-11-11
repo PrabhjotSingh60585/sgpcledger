@@ -757,7 +757,7 @@ export default function StudentParentPortalPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {/* Timetable card */}
               <Link href="/dashboard/timetable?tab=class" className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-blue-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
@@ -855,6 +855,12 @@ export default function StudentParentPortalPage() {
                   <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600"><span>View Progress</span><ChevronRight className="h-3.5 w-3.5" /></div>
                 </Card>
               </Link>
+              <button type="button" onClick={() => setActiveTab('academic')} className="block w-full text-left group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-600"><BookOpen className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-indigo-600 transition-colors">Class Academics</h3><p className="text-xs text-muted-foreground">View published subject results, assessments and class progression.</p></div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600"><span>View Class Academics</span><ChevronRight className="h-3.5 w-3.5" /></div>
+                </Card>
+              </button>
               {/* Certificates */}
               <Link href="/dashboard/certificates?tab=manage" className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-purple-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">

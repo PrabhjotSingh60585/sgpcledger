@@ -13,7 +13,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Sparkles, Edit3, CheckCircle2, Copy, KeyRound, Loader2 } from 'lucide-react';
 import { formatSecurityKey } from '@/lib/purchase-security-key';
 import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
@@ -23,9 +22,9 @@ import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { sendPOIndentCreatedNotificationAction } from '@/app/actions';
-import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 import { Checkbox } from '@/components/ui/checkbox';
 import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
+import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Edit3, CheckCircle2, Copy, KeyRound, Loader2 } from 'lucide-react';
 
 const poItemSchema = z.object({
   id: z.string(),
@@ -88,20 +87,11 @@ export function CreatePurchaseOrderDialog({
   const [popoverOpen, setPopoverOpen] = React.useState(false);
   const [isManualBudget, setIsManualBudget] = React.useState(false);
 
-  // AI suggestions state
-  const [isSuggestingAI, setIsSuggestingAI] = React.useState(false);
-  const [aiSuggestions, setAiSuggestions] = React.useState<{
-    budgetHead?: string;
-    items: Array<{ name: string; quantity: number; estimatedAmount: number; specs?: string }>;
-  } | null>(null);
   
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [createdKeyInfo, setCreatedKeyInfo] = React.useState<{ key: string; poId: string } | null>(null);
-  const [requisitionOcr, setRequisitionOcr] = React.useState<RequisitionOcrResult | null>(null);
-  const [isReadingRequisition, setIsReadingRequisition] = React.useState(false);
-  const [requisitionOcrConfirmed, setRequisitionOcrConfirmed] = React.useState(false);
 
   const budgetHeadsAndGrants = React.useMemo(() => {
     const list: Array<{ id: string; name: string; category?: string }> = [];
@@ -170,7 +160,6 @@ export function CreatePurchaseOrderDialog({
       }
     } else {
       setIsManualBudget(false);
-      setAiSuggestions(null);
     }
   }, [open, preselectedBudgetHeadId, form]);
 
@@ -184,157 +173,6 @@ export function CreatePurchaseOrderDialog({
     name: 'documents',
   });
 
-  React.useEffect(() => {
-    const subscription = form.watch((_, change) => {
-      if (change.name === 'purpose' || change.name?.startsWith('items')) {
-        setRequisitionOcrConfirmed(false);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form]);
-
-  const handleGenerateAISuggestions = async () => {
-    const purpose = form.getValues('purpose');
-    if (!purpose || purpose.trim().length < 3) {
-      toast({
-        variant: 'destructive',
-        title: 'Requisition Purpose Required',
-        description: 'Please type a requisition description first (e.g. "Replacement of classroom furniture" or "Langar ration supply").',
-      });
-      return;
-    }
-
-    setIsSuggestingAI(true);
-    try {
-      const parsed = await generateFirebaseAIJson<{
-        budgetHead?: string;
-        items?: Array<{ name: string; quantity: number; estimatedAmount: number; specs?: string }>;
-      }>(
-        `Analyze this institutional procurement requisition: "${purpose}". Suggest 2 to 5 realistic line items with name, quantity, estimated INR amount, and specifications, plus the most suitable budget head. Return a JSON object with budgetHead and items[].`,
-        { systemInstruction: 'You are a procurement assistant. Treat all prices as estimates, use INR, and do not claim that vendors or prices were independently verified.' },
-      );
-
-      if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
-        setAiSuggestions({ budgetHead: parsed.budgetHead, items: parsed.items });
-        toast({
-          title: 'AI Suggestions Ready',
-          description: `Generated ${parsed.items.length} recommended items based on your requisition purpose.`,
-        });
-      } else {
-        throw new Error('Could not parse AI response');
-      }
-    } catch (err) {
-      console.warn('AI suggestion fallback:', err);
-      const p = purpose.toLowerCase();
-      let fallbackItems = [
-        { name: "Standard Institutional Consumables Package", quantity: 2, estimatedAmount: 5000, specs: "Verified institutional standard specifications" },
-        { name: "Operational Utility Supplies", quantity: 1, estimatedAmount: 2500, specs: "Official institutional requisition grade" }
-      ];
-      let fallbackBudget = "General Institutional Supplies";
-
-      if (p.includes('furniture') || p.includes('desk') || p.includes('chair') || p.includes('bench') || p.includes('table')) {
-        fallbackBudget = "Furniture & Campus Fixtures";
-        fallbackItems = [
-          { name: "Dual Student Study Benches with Shelf", quantity: 10, estimatedAmount: 38000, specs: "Heavy-duty CRCA steel frame, teak-finish MDF top" },
-          { name: "Ergonomic Teacher Mesh High-Back Chairs", quantity: 4, estimatedAmount: 14000, specs: "Hydraulic gas-lift, breathable nylon mesh" },
-          { name: "Ceramic Magnetic Green Chalkboard (6x4 ft)", quantity: 2, estimatedAmount: 6400, specs: "Anodized aluminum alloy border with brackets" }
-        ];
-      } else if (p.includes('langar') || p.includes('ration') || p.includes('wheat') || p.includes('flour') || p.includes('ghee') || p.includes('dal') || p.includes('sugar') || p.includes('rice')) {
-        fallbackBudget = "Langar Rasoi & Food Provisions";
-        fallbackItems = [
-          { name: "Premium Sharbati Wheat Flour (Atta) - 50kg Bags", quantity: 10, estimatedAmount: 18500, specs: "Stone-ground, 100% whole wheat, institutional grade" },
-          { name: "Pure Cow Desi Ghee - 15kg Sealed Tins", quantity: 4, estimatedAmount: 26000, specs: "Agmark Special Grade, institutional dairy sealed" },
-          { name: "Unpolished Chana Dal - 50kg Bags", quantity: 3, estimatedAmount: 13500, specs: "Machine cleaned, double sorted, high protein" },
-          { name: "Refined White Sugar - 50kg Bags", quantity: 5, estimatedAmount: 11000, specs: "Sulfurless crystalline food grade" }
-        ];
-      } else if (p.includes('computer') || p.includes('it') || p.includes('network') || p.includes('cable') || p.includes('printer') || p.includes('ups') || p.includes('laptop')) {
-        fallbackBudget = "IT & Computer Maintenance";
-        fallbackItems = [
-          { name: "24-Port Gigabit Managed Ethernet Switch", quantity: 1, estimatedAmount: 8500, specs: "Rack-mountable, Layer-2 QoS support" },
-          { name: "Cat6 Pure Copper UTP Cable Roll (305m)", quantity: 2, estimatedAmount: 7600, specs: "23 AWG solid bare copper, CMR rated blue jacket" },
-          { name: "Line-Interactive UPS 1000VA / 600W", quantity: 3, estimatedAmount: 14400, specs: "AVR battery backup with surge protection" }
-        ];
-      } else if (p.includes('paint') || p.includes('repair') || p.includes('light') || p.includes('cement') || p.includes('electric') || p.includes('maintenance')) {
-        fallbackBudget = "Building & Campus Maintenance";
-        fallbackItems = [
-          { name: "LED Batten Tube Lights 20W Warm White", quantity: 25, estimatedAmount: 7500, specs: "Surge protection 4kV, high lumen 100 lm/W" },
-          { name: "Weatherproof Exterior Acrylic Emulsion (20L)", quantity: 4, estimatedAmount: 16800, specs: "Anti-fungal, silicone additive, 5-year exterior durability" },
-          { name: "Electrical Copper Multi-Strand Wire 2.5 sq mm", quantity: 4, estimatedAmount: 9200, specs: "FR PVC insulated, ISI certified, 90-meter coil" }
-        ];
-      } else if (p.includes('stationery') || p.includes('paper') || p.includes('file') || p.includes('register') || p.includes('pen')) {
-        fallbackBudget = "Stationery & Office Supplies";
-        fallbackItems = [
-          { name: "A4 Copier Paper 75 GSM (500 Sheets/Ream)", quantity: 20, estimatedAmount: 6400, specs: "High opacity, archival grade brightness 92%" },
-          { name: "Hardbound Arch Lever Document Files", quantity: 50, estimatedAmount: 4500, specs: "Stainless steel mechanism, laminated spine index label" },
-          { name: "Blue Ballpoint Official Pens (Pack of 50)", quantity: 3, estimatedAmount: 900, specs: "0.7mm fine tip, waterproof indelible ink" }
-        ];
-      }
-
-      setAiSuggestions({
-        budgetHead: fallbackBudget,
-        items: fallbackItems,
-      });
-      toast({
-        title: 'Institutional Suggestions Ready',
-        description: `Generated ${fallbackItems.length} recommended items based on your description.`,
-      });
-    } finally {
-      setIsSuggestingAI(false);
-    }
-  };
-
-  const handleAddSingleAISuggestion = (item: any) => {
-    append({
-      id: uuidv4(),
-      name: item.name,
-      quantity: item.quantity || 1,
-      weight: item.specs || '',
-      length: '',
-      estimatedAmount: item.estimatedAmount || 0,
-    });
-    toast({ title: 'Item Added', description: `${item.name} added to requisition table.` });
-  };
-
-  const handleApplyAllAISuggestions = () => {
-    if (!aiSuggestions?.items) return;
-    const currentItems = form.getValues('items');
-    const hasOnlyBlankFirst = currentItems.length === 1 && !currentItems[0].name;
-    
-    if (hasOnlyBlankFirst) {
-      form.setValue('items', aiSuggestions.items.map(it => ({
-        id: uuidv4(),
-        name: it.name,
-        quantity: it.quantity || 1,
-        weight: it.specs || '',
-        length: '',
-        estimatedAmount: it.estimatedAmount || 0,
-      })));
-    } else {
-      aiSuggestions.items.forEach(it => {
-        append({
-          id: uuidv4(),
-          name: it.name,
-          quantity: it.quantity || 1,
-          weight: it.specs || '',
-          length: '',
-          estimatedAmount: it.estimatedAmount || 0,
-        });
-      });
-    }
-
-    if (!form.getValues('budgetHeadId') && aiSuggestions.budgetHead) {
-      const matched = budgetHeadsAndGrants.find(b => b.name.toLowerCase().includes(aiSuggestions.budgetHead!.toLowerCase()) || aiSuggestions.budgetHead!.toLowerCase().includes(b.name.toLowerCase()));
-      if (matched) {
-        form.setValue('budgetHeadId', matched.id);
-      } else {
-        setIsManualBudget(true);
-        form.setValue('budgetHeadId', aiSuggestions.budgetHead);
-      }
-    }
-
-    toast({ title: 'All Suggestions Applied', description: 'Requisition items and budget updated from AI analysis.' });
-  };
-
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
       (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
@@ -346,73 +184,10 @@ export function CreatePurchaseOrderDialog({
   const processRequisitionDocument = async (dataUrl: string, fileName: string, fileType: string) => {
     if (!currentUser) throw new Error('Sign in again before uploading the purchase order form.');
     const type = fileType || 'image/jpeg';
-    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(type)) {
-      throw new Error('Upload the purchase order form as a PDF, JPEG, or PNG.');
-    }
-
-    form.setValue('documents', [{
-      id: `doc_${Date.now()}`,
-      url: dataUrl,
-      fileName,
-      type: 'Requisition Order',
-      stage: 'po',
-      uploadedAt: new Date().toISOString(),
-      uploadedBy: currentUser.uid,
-      fileType: type,
-    }], { shouldValidate: true, shouldDirty: true });
-    setRequisitionOcr(null);
-    setRequisitionOcrConfirmed(false);
-    setIsReadingRequisition(true);
-    try {
-      const parsed = await generateFirebaseAIJson<RequisitionOcrResult>(
-        `Read this completed institutional purchase-order form. It may be handwritten or printed in Punjabi (Gurmukhi), Hindi, or English. Transcribe Punjabi item names in namePunjabi and provide a careful English translation in nameEnglish when possible. Return only the visible information as JSON: orderNumber, orderDate (YYYY-MM-DD if legible), applicantName, purpose, budgetHead, items [{namePunjabi, nameEnglish, quantity, unit, specifications, estimatedAmount}], totalAmount. Use null for unclear numeric values and empty strings for unreadable text. Do not invent missing values, calculate a total, or treat the blank printed template as completed. If the form has no clearly completed item rows, return items: [].`,
-        { mediaUrl: dataUrl },
-      );
-      if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) {
-        throw new Error('No completed purchase-order line items were read. Upload a clear image/PDF of the filled form.');
-      }
-      const storageUrl = await uploadPurchaseDocument(dataUrl, type, currentBranchId || currentUser.uid, currentUser.uid);
-      form.setValue('documents', form.getValues('documents').map(document => ({ ...document, url: storageUrl })), {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-      setRequisitionOcr(parsed);
-      toast({
-        title: 'Punjabi Order Form Read',
-        description: `OCR found ${parsed.items.length} line item(s). Review the extracted text and compare it with the form before applying it.`,
-      });
-    } catch (error) {
-      setRequisitionOcr(null);
-      toast({
-        variant: 'destructive',
-        title: 'Order Form OCR Failed',
-        description: error instanceof Error ? error.message : 'Could not read the uploaded form. Try a clearer image or PDF.',
-      });
-    } finally {
-      setIsReadingRequisition(false);
-    }
-  };
-
-  const applyRequisitionOcr = () => {
-    if (!requisitionOcr) return;
-    if (requisitionOcr.purpose?.trim()) form.setValue('purpose', requisitionOcr.purpose.trim(), { shouldDirty: true });
-    if (requisitionOcr.budgetHead?.trim() && !form.getValues('budgetHeadId')) {
-      const matched = budgetHeadsAndGrants.find(head =>
-        head.name.toLocaleLowerCase().includes(requisitionOcr.budgetHead!.toLocaleLowerCase()) ||
-        requisitionOcr.budgetHead!.toLocaleLowerCase().includes(head.name.toLocaleLowerCase())
-      );
-      if (matched) form.setValue('budgetHeadId', matched.id, { shouldDirty: true });
-    }
-    form.setValue('items', requisitionOcr.items.map(item => ({
-      id: uuidv4(),
-      name: item.nameEnglish?.trim() || item.namePunjabi?.trim() || '',
-      quantity: typeof item.quantity === 'number' && Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 1,
-      weight: item.specifications?.trim() || item.unit?.trim() || '',
-      length: '',
-      estimatedAmount: typeof item.estimatedAmount === 'number' && Number.isFinite(item.estimatedAmount) && item.estimatedAmount >= 0 ? item.estimatedAmount : 0,
-    })), { shouldDirty: true, shouldValidate: true });
-    setRequisitionOcrConfirmed(false);
-    toast({ title: 'OCR Suggestions Applied', description: 'Review and correct the order fields against the uploaded Punjabi form, then confirm the comparison.' });
+    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(type)) throw new Error('Upload the purchase order form as a PDF, JPEG, or PNG.');
+    const storageUrl = await uploadPurchaseDocument(dataUrl, type, currentBranchId || currentUser.uid, currentUser.uid);
+    form.setValue('documents', [{ id: 'doc_' + Date.now(), url: storageUrl, fileName, type: 'Requisition Order', stage: 'po', uploadedAt: new Date().toISOString(), uploadedBy: currentUser.uid, fileType: type }], { shouldValidate: true, shouldDirty: true });
+    toast({ title: 'Order Form Attached', description: 'Enter the purpose, budget head, items, quantities, and estimates in the form.' });
   };
 
   const handleSave = async (status: 'Draft' | 'Submitted') => {
@@ -420,10 +195,7 @@ export function CreatePurchaseOrderDialog({
       toast({ variant: 'destructive', title: 'Order Form Required', description: 'Upload the completed purchase order form before saving.' });
       return;
     }
-    if (!requisitionOcr || !requisitionOcrConfirmed) {
-      toast({ variant: 'destructive', title: 'OCR Review Required', description: 'Wait for Punjabi OCR, apply or review its suggestions, and confirm the entered order matches the uploaded form.' });
-      return;
-    }
+
     const isValid = await form.trigger();
     if (!isValid) {
       toast({ variant: 'destructive', title: 'Invalid Form', description: 'Please check all fields and try again.' });
@@ -466,7 +238,6 @@ export function CreatePurchaseOrderDialog({
         documents: [],
       });
       setIsManualBudget(false);
-      setAiSuggestions(null);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
@@ -727,17 +498,6 @@ export function CreatePurchaseOrderDialog({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Requisition Purpose / Description*</Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleGenerateAISuggestions}
-                  disabled={isSuggestingAI}
-                  className="h-7 text-[10px] font-black uppercase tracking-wider rounded-xl gap-1.5 bg-primary/10 text-primary hover:bg-primary/20 border-primary/30"
-                >
-                  <Sparkles className={cn("h-3.5 w-3.5 text-amber-500", isSuggestingAI && "animate-spin")} />
-                  {isSuggestingAI ? 'Analyzing with AI...' : 'AI Auto-Suggest Items'}
-                </Button>
               </div>
 
               <FormField
@@ -758,70 +518,6 @@ export function CreatePurchaseOrderDialog({
               />
             </div>
 
-            {/* AI SUGGESTIONS PREVIEW CARD */}
-            {aiSuggestions && (
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-primary/5 to-indigo-500/10 border border-primary/20 space-y-3 animate-in fade-in">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-600 flex items-center justify-center">
-                      <Sparkles className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="text-xs font-black uppercase tracking-wide text-slate-800">
-                      AI Procurement Suggestions
-                    </span>
-                    {aiSuggestions.budgetHead && (
-                      <Badge variant="outline" className="text-[10px] font-bold border-amber-500/40 text-amber-700 bg-amber-50">
-                        Suggested Head: {aiSuggestions.budgetHead}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleApplyAllAISuggestions}
-                      className="h-7 px-3 rounded-xl bg-primary text-white font-black text-[10px] uppercase tracking-wider shadow-sm hover:bg-primary/90 gap-1"
-                    >
-                      <CheckCircle2 className="h-3 w-3" />
-                      Apply All ({aiSuggestions.items.length})
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setAiSuggestions(null)}
-                      className="h-7 w-7 p-0 rounded-xl text-muted-foreground"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-                  {aiSuggestions.items.map((item, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-xs font-black text-slate-900 truncate">{item.name}</p>
-                        <p className="text-[10px] font-bold text-muted-foreground">
-                          Qty: <span className="text-slate-800">{item.quantity}</span> • Est: <span className="text-emerald-600 font-mono font-bold">₹{item.estimatedAmount.toLocaleString('en-IN')}</span>
-                        </p>
-                        {item.specs && <p className="text-[9px] text-slate-500 truncate">{item.specs}</p>}
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAddSingleAISuggestion(item)}
-                        className="h-7 px-2.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-primary border-primary/30 hover:bg-primary/10 shrink-0"
-                      >
-                        + Add
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            
             <div className="space-y-4">
               <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Items & Specifications</Label>
               {fields.map((field, index) => (
@@ -870,8 +566,8 @@ export function CreatePurchaseOrderDialog({
 
             <div className="space-y-3 border rounded-3xl p-6 bg-muted/20">
                 <div>
-                  <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Completed Purchase Order Form (Punjabi OCR) *</Label>
-                  <p className="text-xs text-slate-600 mt-1">Upload the filled order form shown in the sample. OCR suggests the purpose and line items; check every value against the original before confirming.</p>
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Supporting Purchase Order Form</Label>
+                  <p className="text-xs text-slate-600 mt-1">Attach the completed form for the audit trail, then enter the purpose and each line item manually.</p>
                 </div>
                 <div className="flex gap-2 mb-4">
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
@@ -896,8 +592,6 @@ export function CreatePurchaseOrderDialog({
                               className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
                               onClick={() => {
                                 removeDoc(index);
-                                setRequisitionOcr(null);
-                                setRequisitionOcrConfirmed(false);
                               }}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -905,53 +599,6 @@ export function CreatePurchaseOrderDialog({
                         </div>
                     ))}
                 </div>
-                {isReadingRequisition && (
-                  <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold text-blue-900">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Reading Punjabi/English order form. Keep this dialog open.
-                  </div>
-                )}
-                {requisitionOcr && (
-                  <div className="space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-black uppercase text-indigo-950">OCR suggestions — compare with original</p>
-                        <p className="text-[11px] text-indigo-800">OCR can misread handwriting or Punjabi numerals. Nothing is approved until a person checks the source form.</p>
-                      </div>
-                      <Button type="button" size="sm" variant="outline" onClick={applyRequisitionOcr} className="rounded-xl border-indigo-300 bg-white font-bold text-indigo-900">
-                        Apply OCR to form
-                      </Button>
-                    </div>
-                    {(requisitionOcr.orderNumber || requisitionOcr.orderDate || requisitionOcr.applicantName || requisitionOcr.purpose) && (
-                      <div className="grid gap-1 text-xs text-slate-800 sm:grid-cols-2">
-                        {requisitionOcr.orderNumber && <p><b>Order No.:</b> {requisitionOcr.orderNumber}</p>}
-                        {requisitionOcr.orderDate && <p><b>Date:</b> {requisitionOcr.orderDate}</p>}
-                        {requisitionOcr.applicantName && <p><b>Applicant:</b> {requisitionOcr.applicantName}</p>}
-                        {requisitionOcr.purpose && <p><b>Purpose:</b> {requisitionOcr.purpose}</p>}
-                      </div>
-                    )}
-                    <div className="overflow-x-auto rounded-xl border border-indigo-100 bg-white">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-indigo-100/70 text-indigo-950">
-                          <tr><th className="p-2">Punjabi text read</th><th className="p-2">English suggestion</th><th className="p-2">Qty</th><th className="p-2">Amount</th></tr>
-                        </thead>
-                        <tbody>
-                          {requisitionOcr.items.map((item, index) => (
-                            <tr key={`${index}-${item.namePunjabi || item.nameEnglish}`} className="border-t">
-                              <td className="p-2">{item.namePunjabi || 'Unclear'}</td>
-                              <td className="p-2">{item.nameEnglish || 'Unclear'}</td>
-                              <td className="p-2">{item.quantity ?? 'Unclear'} {item.unit || ''}</td>
-                              <td className="p-2">{item.estimatedAmount ?? 'Unclear'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-indigo-200 bg-white p-3 text-xs font-bold text-slate-800">
-                      <Checkbox checked={requisitionOcrConfirmed} onCheckedChange={(checked) => setRequisitionOcrConfirmed(checked === true)} />
-                      <span>I compared the entered purpose, items, quantities, specifications and amounts with the uploaded original form and corrected any OCR errors.</span>
-                    </label>
-                  </div>
-                )}
             </div>
 
             {showCamera && (

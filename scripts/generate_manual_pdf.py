@@ -464,7 +464,7 @@ def build_manual_pdf(output_path):
         ("Slide 6: Branch Overlord Manager", "Enforces branch financial spending thresholds, monthly budget locks, and audit freeze switches."),
         ("Slide 7: Immutable Activity Trail", "Streams cryptographic logs of every create, edit, delete, and login event across all branches."),
         ("Slide 8: Database Console", "Provides read/write inspection of raw Firestore collections with JSON schema validation."),
-        ("Slide 9: Global Broadcast System", "Dispatches instant emergency banner alerts to all active web, desktop, and mobile sessions."),
+        ("Slide 9: Global Broadcast System", "Dispatches instant emergency banner alerts to active web sessions."),
         ("Slide 10: Device IP & Geo-Fencing", "Binds branch access to authorized institutional IP addresses and geographic perimeter boundaries."),
         ("Slide 11: FYE Financial Rollover", "Automates financial year-end closing, advances balance forwarding, and archive locking."),
         ("Slide 12: Disaster Recovery & Snapshots", "Generates full institutional JSON database dumps and performs disaster recovery restorations."),

@@ -113,7 +113,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [tillMonth, setTillMonth] = useState<string>(currentFiscalMonth);
   const [utrNumber, setUtrNumber] = useState('');
   const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
-  const [isReadingScreenshot, setIsReadingScreenshot] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState('');
   const [pendingPaymentId, setPendingPaymentId] = useState('');
   const [payerName, setPayerName] = useState('');
@@ -1392,7 +1391,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     {/* Screenshot upload sits in the previously empty space beside the QR. */}
                     <div className="lg:col-span-7 min-w-0 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-4 sm:p-5 space-y-3">
                       <div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-amber-700"/><h4 className="text-sm font-black text-slate-900">Upload Payment Confirmation</h4></div>
-                      <p className="text-xs text-slate-600">After paying, upload the UPI/bank success screenshot. The transaction reference may be read automatically; the screenshot alone is not payment confirmation.</p>
+                      <p className="text-xs text-slate-600">After paying, upload the UPI/bank success screenshot and enter the transaction reference manually. The screenshot alone is not payment confirmation.</p>
                       <Label className="text-[10px] font-black uppercase tracking-widest text-slate-700">Payment screenshot (PNG, JPG, WEBP · max 8 MB · Recent &lt;15 mins)</Label>
                       <Input type="file" accept="image/png,image/jpeg,image/webp" className="h-auto min-h-11 text-xs bg-white border-slate-200 text-slate-900 rounded-lg file:mr-2 file:rounded file:border-0 file:bg-slate-100 file:px-2 file:py-2 file:text-xs" onChange={async e => {
                         const file=e.target.files?.[0]||null; setPaymentScreenshot(file); setScreenshotPreview(file?URL.createObjectURL(file):''); if(!file)return;
@@ -1407,29 +1406,11 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           return;
                         }
 
-                        setIsReadingScreenshot(true);
-                        try {
-                          const fd = new FormData();
-                          fd.append('image', file);
-                          const res = await fetch('/api/payments/ocr-utr', { method: 'POST', body: fd });
-                          const data = await res.json();
-                          if (res.ok && data.utr) {
-                            setUtrNumber(String(data.utr).toUpperCase());
-                          } else {
-                            // Friendly fallback to manual entry without loud blocking popups
-                            console.warn('[Screenshot OCR]', data.error);
-                          }
-                        } catch {
-                          console.warn('Screenshot reading service unavailable; fallback to manual entry.');
-                        } finally {
-                          setIsReadingScreenshot(false);
-                        }
                       }}/>
-                      {isReadingScreenshot&&<p className="text-xs text-amber-800 animate-pulse">Reading transaction reference…</p>}
                       {screenshotPreview&&<div className="rounded-lg border border-slate-200 bg-white p-2"><p className="text-xs font-semibold text-slate-700 truncate">{paymentScreenshot?.name}</p><img src={screenshotPreview} alt="Payment screenshot preview" className="mt-2 max-h-48 max-w-full rounded-lg object-contain"/></div>}
                       <div className="rounded-lg bg-white border border-amber-200 p-3">
                         <p className="text-xs text-slate-700">
-                          {utrNumber ? <>Transaction reference detected: <strong className="font-mono">{utrNumber}</strong></> : 'Upload screenshot or type your UTR manually below.'}
+                          {utrNumber ? <>Transaction reference: <strong className="font-mono">{utrNumber}</strong></> : 'Upload screenshot or type your UTR manually below.'}
                         </p>
                         <p className="mt-1 text-[10px] text-slate-500">Official receipt issues automatically upon verified bank settlement.</p>
                       </div>

@@ -27,9 +27,7 @@ import { getOrderedClassList } from '@/lib/class-order-helper';
 import {
   BookOpen,
   CalendarDays,
-  Target,
-  Sparkles,
-  ClipboardList,
+  Target,  ClipboardList,
   Plus,
   CheckCircle2,
   Clock,
@@ -37,8 +35,7 @@ import {
   UserCheck,
   Search,
   Filter,
-  BarChart3,
-  Bot,
+  BarChart3,  Sparkles,
   FileText,
 } from 'lucide-react';
 import { AcademicChapter, LessonPlanEntry } from '@/lib/types';
@@ -81,7 +78,6 @@ export function AcademicPlannerHub() {
   // Dialog State
   const [isNewChapterOpen, setIsNewChapterOpen] = useState(false);
   const [isNewPlanOpen, setIsNewPlanOpen] = useState(false);
-  const [isAiLessonDialogOpen, setIsAiLessonDialogOpen] = useState(false);
 
   // New Chapter Form
   const [newTitle, setNewTitle] = useState('');
@@ -202,13 +198,6 @@ export function AcademicPlannerHub() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            onClick={() => setIsAiLessonDialogOpen(true)}
-            className="rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 border border-purple-200"
-          >
-            <Bot className="h-4 w-4 mr-1.5" />
-            {isPunjabi ? 'AI ਪਾਠ ਯੋਜਨਾ ਬਣਾਓ' : 'AI Lesson Generator'}
-          </Button>
           <Button
             onClick={() => setIsNewChapterOpen(true)}
             className="rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-blue-500/20"
@@ -629,46 +618,7 @@ export function AcademicPlannerHub() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: AI Lesson Plan Assistant */}
-      <Dialog open={isAiLessonDialogOpen} onOpenChange={setIsAiLessonDialogOpen}>
-        <DialogContent className="sm:max-w-[550px] bg-white border border-slate-200 text-slate-900 rounded-3xl">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black flex items-center gap-2">
-              <Bot className="h-5 w-5 text-purple-700" />
-              AI Lesson Plan & Pacing Assistant
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Generate curriculum-aligned lesson structures, interactive class activities, and homework assignments using school-approved curriculum standards.
-            </DialogDescription>
-          </DialogHeader>
 
-          <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-800 space-y-2">
-            <p className="font-semibold">Ready to draft lesson plan for:</p>
-            <p className="text-slate-900 font-bold">• Banda Singh Bahadur & The Khalsa Raj (Class 10th)</p>
-            <p className="text-slate-600">
-              The assistant will formulate daily 45-minute lesson breakdowns, suggested visual aids, formative check questions, and age-adapted homework.
-            </p>
-          </div>
-
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsAiLessonDialogOpen(false)}
-              className="rounded-xl border-slate-200 text-slate-900"
-            >
-              Close
-            </Button>
-            <Button
-              onClick={() => {
-                setIsAiLessonDialogOpen(false);
-              }}
-              className="rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold"
-            >
-              Generate Plan Draft
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

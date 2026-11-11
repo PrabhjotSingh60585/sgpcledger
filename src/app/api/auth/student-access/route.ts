@@ -152,33 +152,56 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
     }
 
-    // Authenticated student/parent academic history. Only the signed-in student or a verified sibling may be requested.
+    // Authenticated student/parent academic history. A student may request their own
+    // record or a verified sibling; a parent must match the linked student record.
     if (body.action === 'student-academic-history') {
       const bearer = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
       if (!bearer) return NextResponse.json({ error: 'Student portal authentication required.' }, { status: 401 });
       const decoded = await adminAuth.verifyIdToken(bearer);
       const profileSnap = await db.collection('users').doc(decoded.uid).get();
       const profile = profileSnap.exists ? profileSnap.data() || {} : {};
-      if (String(profile.role || '').toLowerCase() !== 'student' || !profile.studentId ||
+      const role = String(profile.role || '').toLowerCase();
+      if (!['student', 'parent', 'guardian'].includes(role) ||
           ['deleted', 'suspended', 'inactive'].includes(String(profile.status || 'active').toLowerCase())) {
-        return NextResponse.json({ error: 'A valid active student portal account is required.' }, { status: 403 });
+        return NextResponse.json({ error: 'An active student or parent portal account is required.' }, { status: 403 });
       }
-      const requestedStudentId = String(body.studentId || profile.studentId);
-      if (requestedStudentId !== String(profile.studentId)) {
-        const [baseSnap, targetSnap] = await Promise.all([
-          db.collection('students').doc(String(profile.studentId)).get(),
-          db.collection('students').doc(requestedStudentId).get(),
-        ]);
-        const base = baseSnap.exists ? baseSnap.data() || {} : {};
-        const target = targetSnap.exists ? targetSnap.data() || {} : {};
-        const verifiedSibling = base.siblingGroupVerified === true && target.siblingGroupVerified === true &&
-          String(base.siblingGroupId || '') !== '' && String(base.siblingGroupId || '') === String(target.siblingGroupId || '');
-        if (!verifiedSibling) return NextResponse.json({ error: 'You do not have access to this student academic record.' }, { status: 403 });
-      }
+      const requestedStudentId = String(body.studentId || profile.studentId || '');
+      if (!requestedStudentId) return NextResponse.json({ error: 'A linked student record is required.' }, { status: 400 });
       const studentSnap = await db.collection('students').doc(requestedStudentId).get();
-      if (!studentSnap.exists || String(studentSnap.data()?.branchId || '') !== String(profile.branchId || '')) {
+      if (!studentSnap.exists) {
         return NextResponse.json({ error: 'Student record not found in your assigned branch.' }, { status: 404 });
       }
+      const target = studentSnap.data() || {};
+      if (!profile.branchId || String(target.branchId || '') !== String(profile.branchId)) {
+        return NextResponse.json({ error: 'Student record not found in your assigned branch.' }, { status: 404 });
+      }
+
+      let linked = role === 'student' && String(profile.studentId || '') === requestedStudentId;
+      if (!linked && role === 'student' && profile.studentId) {
+        const baseSnap = await db.collection('students').doc(String(profile.studentId)).get();
+        const base = baseSnap.exists ? baseSnap.data() || {} : {};
+        linked = base.siblingGroupVerified === true && target.siblingGroupVerified === true &&
+          String(base.siblingGroupId || '') !== '' && String(base.siblingGroupId || '') === String(target.siblingGroupId || '');
+      }
+      if (!linked && role !== 'student') {
+        const normalize = (value: unknown) => String(value || '').trim().toLowerCase();
+        const cleanPhone = (value: unknown) => String(value || '').replace(/\D/g, '').slice(-10);
+        const userEmails = [decoded.email, profile.email].map(normalize).filter(Boolean);
+        const studentEmails = [target.fatherEmail, target.parentEmail].map(normalize).filter(Boolean);
+        const userPhone = cleanPhone(profile.phone || profile.phoneNumber);
+        const studentPhones = [target.fatherPhone, target.parentPhone, target.phoneNumber, target.contactNumber]
+          .map(cleanPhone).filter((value) => value.length >= 7);
+        linked = String(target.portalUserId || target.userId || '') === decoded.uid ||
+          (userEmails.length > 0 && userEmails.some((email) => studentEmails.includes(email))) ||
+          (userPhone.length >= 7 && studentPhones.some((phone) => phone.endsWith(userPhone) || userPhone.endsWith(phone)));
+        if (!linked && profile.studentId) {
+          const baseSnap = await db.collection('students').doc(String(profile.studentId)).get();
+          const base = baseSnap.exists ? baseSnap.data() || {} : {};
+          linked = base.siblingGroupVerified === true && target.siblingGroupVerified === true &&
+            String(base.siblingGroupId || '') !== '' && String(base.siblingGroupId || '') === String(target.siblingGroupId || '');
+        }
+      }
+      if (!linked) return NextResponse.json({ error: 'You do not have access to this student academic record.' }, { status: 403 });
       const [snapshotsSnap, historySnap] = await Promise.all([
         db.collection('examination_result_snapshots').where('branchId', '==', String(profile.branchId || '')).get(),
         db.collection('student_academic_history').where('studentId', '==', requestedStudentId).get(),

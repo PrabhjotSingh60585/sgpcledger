@@ -33,6 +33,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import type { Student } from '@/lib/types';
+import { getAdmissionMonthBillingWindow, isCountableReceipt } from '@/lib/fee-calculation';
 import { useFirestore } from '@/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -54,7 +55,7 @@ export function OverrideStudentDetailsDialog({
   onOpenChange: controlledOnOpenChange,
 }: OverrideStudentDetailsDialogProps) {
   const db = useFirestore();
-  const { updateStudent, classFees, transportRoutes, feeStructures, feeDiscounts } = useData();
+  const { updateStudent, classFees, transportRoutes, feeStructures, feeDiscounts, studentReceipts } = useData();
   const { toast } = useToast();
 
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -97,6 +98,9 @@ export function OverrideStudentDetailsDialog({
     transportFare: Number(student.transportFare) || 0,
     monthlyFeeOverrides: student.monthlyFeeOverrides || {},
     monthlyTransportFareOverrides: student.monthlyTransportFareOverrides || {},
+    monthlyFeeOverrideReasons: student.monthlyFeeOverrideReasons || {},
+    monthlyTransportFareOverrideReasons: student.monthlyTransportFareOverrideReasons || {},
+    feeStructureStartMonth: student.feeStructureStartMonth || '',
     transportPickupPoint: student.transportPickupPoint || (student as any).pickUpPoint || '',
     transportVehicleNo: student.transportVehicleNo || (student as any).vehicleNo || '',
     transportDriverContact: student.transportDriverContact || (student as any).driverContact || '',
@@ -143,6 +147,9 @@ export function OverrideStudentDetailsDialog({
         transportFare: Number(student.transportFare) || 0,
         monthlyFeeOverrides: student.monthlyFeeOverrides || {},
         monthlyTransportFareOverrides: student.monthlyTransportFareOverrides || {},
+        monthlyFeeOverrideReasons: student.monthlyFeeOverrideReasons || {},
+        monthlyTransportFareOverrideReasons: student.monthlyTransportFareOverrideReasons || {},
+        feeStructureStartMonth: student.feeStructureStartMonth || '',
         transportPickupPoint: student.transportPickupPoint || (student as any).pickUpPoint || '',
         transportVehicleNo: student.transportVehicleNo || (student as any).vehicleNo || '',
         transportDriverContact: student.transportDriverContact || (student as any).driverContact || '',
@@ -156,6 +163,26 @@ export function OverrideStudentDetailsDialog({
       });
     }
   }, [student]);
+
+  const effectiveFeeStructure = React.useMemo(() => {
+    if (formData.feeStructureId) return feeStructures?.find(item => item.id === formData.feeStructureId) || null;
+    return feeStructures?.find(item => item.classId === formData.classId && (item.section === formData.section || item.section === 'All' || !item.section))
+      || feeStructures?.find(item => item.classId === formData.classId)
+      || null;
+  }, [feeStructures, formData.feeStructureId, formData.classId, formData.section]);
+
+  const admissionFeeStatus = React.useMemo(() => {
+    const admissionHead = effectiveFeeStructure?.heads?.find(head => /admission fee/i.test(head.name));
+    const expected = admissionHead
+      ? Object.values(admissionHead.monthlyAmounts || {}).reduce((sum, amount) => sum + Math.max(0, Number(amount) || 0), 0)
+      : 0;
+    const paid = (studentReceipts || [])
+      .filter(receipt => receipt.studentId === student.id && isCountableReceipt(receipt) && receipt.onlinePaymentStatus !== 'pending_verification' && String(receipt.status || '').toLowerCase() !== 'pending')
+      .flatMap(receipt => receipt.items || [])
+      .filter(item => admissionHead && (item.headId === admissionHead.id || item.headName.trim().toLowerCase() === admissionHead.name.trim().toLowerCase()))
+      .reduce((sum, item) => sum + Math.max(0, Number(item.paidAmount) || 0), 0);
+    return { required: expected > 0, expected, paid, complete: expected <= 0 || paid >= expected };
+  }, [effectiveFeeStructure, studentReceipts, student.id]);
 
   // Compute live net transport fare
   const computedNetTransportFare = React.useMemo(() => {
@@ -232,6 +259,25 @@ export function OverrideStudentDetailsDialog({
       toast({ variant: 'destructive', title: 'Admission No Required', description: 'Student admission number is required.' });
       return;
     }
+    for (const [month, amount] of Object.entries(formData.monthlyFeeOverrides)) {
+      if (amount !== undefined && !String(formData.monthlyFeeOverrideReasons[month] || '').trim()) {
+        toast({ variant: 'destructive', title: 'Explain the fee override', description: `Add a reason for the ${month} monthly fee amount.` });
+        setActiveTab('monthly');
+        return;
+      }
+    }
+    for (const [month, amount] of Object.entries(formData.monthlyTransportFareOverrides)) {
+      if (amount !== undefined && !String(formData.monthlyTransportFareOverrideReasons[month] || '').trim()) {
+        toast({ variant: 'destructive', title: 'Explain the transport override', description: `Add a reason for the ${month} transport amount.` });
+        setActiveTab('monthly');
+        return;
+      }
+    }
+    if (formData.feeStructureStartMonth && admissionFeeStatus.required && !admissionFeeStatus.complete) {
+      toast({ variant: 'destructive', title: 'Admission fee is still due', description: `The class admission fee is ₹${admissionFeeStatus.expected}; ₹${admissionFeeStatus.paid} has been received. Record the full admission fee before setting the monthly fee start month.` });
+      setActiveTab('monthly');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -274,6 +320,9 @@ export function OverrideStudentDetailsDialog({
         transportFare: formData.transportEnrolled ? Number(formData.transportFare) : 0,
         monthlyFeeOverrides: formData.monthlyFeeOverrides,
         monthlyTransportFareOverrides: formData.monthlyTransportFareOverrides,
+        monthlyFeeOverrideReasons: formData.monthlyFeeOverrideReasons,
+        monthlyTransportFareOverrideReasons: formData.monthlyTransportFareOverrideReasons,
+        feeStructureStartMonth: formData.feeStructureStartMonth || undefined,
         transportPickupPoint: formData.transportEnrolled ? formData.transportPickupPoint.trim() : undefined,
         transportStop: formData.transportEnrolled ? formData.transportPickupPoint.trim() : undefined,
         transportVehicleNo: formData.transportEnrolled ? formData.transportVehicleNo.trim() : undefined,
@@ -319,6 +368,9 @@ export function OverrideStudentDetailsDialog({
               transportPickupPoint: student.transportPickupPoint || null,
               monthlyFeeOverrides: student.monthlyFeeOverrides || {},
               monthlyTransportFareOverrides: student.monthlyTransportFareOverrides || {},
+              monthlyFeeOverrideReasons: student.monthlyFeeOverrideReasons || {},
+              monthlyTransportFareOverrideReasons: student.monthlyTransportFareOverrideReasons || {},
+              feeStructureStartMonth: student.feeStructureStartMonth || null,
             },
             newDetails: {
               feeStructureId: updatedPayload.feeStructureId || null,
@@ -333,6 +385,9 @@ export function OverrideStudentDetailsDialog({
               transportPickupPoint: updatedPayload.transportPickupPoint || null,
               monthlyFeeOverrides: updatedPayload.monthlyFeeOverrides || {},
               monthlyTransportFareOverrides: updatedPayload.monthlyTransportFareOverrides || {},
+              monthlyFeeOverrideReasons: updatedPayload.monthlyFeeOverrideReasons || {},
+              monthlyTransportFareOverrideReasons: updatedPayload.monthlyTransportFareOverrideReasons || {},
+              feeStructureStartMonth: updatedPayload.feeStructureStartMonth || null,
             },
             summary: `Overrode fee structure (${updatedPayload.feeStructureName || 'Standard'}) & transport (${updatedPayload.transportEnrolled ? (updatedPayload.transportRouteName || 'Bus') + ' - ₹' + ((updatedPayload as any).transportMonthlyFare || 0) : 'Self Commute'}) for ${student.name} (${student.admissionNo}).`
           });
@@ -945,31 +1000,55 @@ export function OverrideStudentDetailsDialog({
 
                   <TabsContent value="monthly" className="m-0 space-y-5 animate-in fade-in duration-200">
                     <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4">
-                      <h3 className="text-sm font-black text-orange-950">Monthly fee and transport overrides</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-orange-900">Set an individual amount for any month from April to March. Leave a field blank to use the assigned fee structure or the route fare. Transport amounts are auto-filled from the selected route and one-way / both-way choice when no month override is set.</p>
+                      <h3 className="text-sm font-black text-orange-950">Monthly class fee and student overrides</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-orange-900">Class fees load automatically from the assigned or class fee structure. Enter a different amount only for a month that needs an override, and explain why. Route fares load automatically from the selected route and trip type.</p>
+                      <div className="mt-4 grid gap-4 md:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label className="text-[11px] font-black uppercase tracking-wider text-orange-950">Apply monthly fee structure from</Label>
+                          <Select value={formData.feeStructureStartMonth || 'auto'} onValueChange={value => setFormData(current => ({ ...current, feeStructureStartMonth: value === 'auto' ? '' : value }))}>
+                            <SelectTrigger className="h-10 bg-white border-orange-200 font-bold"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="auto">Automatic · admission month</SelectItem>
+                              {FEE_MONTHS.map((month, index) => <SelectItem key={month} value={month} disabled={index < getAdmissionMonthBillingWindow(student.admissionDate).startMonthIndex}>{month}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className={`rounded-xl border p-3 text-xs ${admissionFeeStatus.complete ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}`}>
+                          <div className="font-black">Admission fee check</div>
+                          {admissionFeeStatus.required
+                            ? <p className="mt-1">{admissionFeeStatus.complete ? 'Paid in full' : 'Not paid in full'} · received ₹{admissionFeeStatus.paid} of ₹{admissionFeeStatus.expected}. A custom fee start month is saved only after full payment.</p>
+                            : <p className="mt-1">No admission fee is configured in the selected fee structure.</p>}
+                        </div>
+                      </div>
                     </div>
                     <div className="overflow-x-auto rounded-2xl border border-slate-200">
-                      <table className="w-full min-w-[760px] text-sm">
-                        <thead className="bg-slate-900 text-white"><tr><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Month</th><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Monthly fee override (₹)</th><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Transport override (₹)</th><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Default transport fare</th></tr></thead>
+                      <table className="w-full min-w-[1120px] text-sm">
+                        <thead className="bg-slate-900 text-white"><tr><th className="px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider">Month</th><th className="px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider">Class fee</th><th className="px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider">Override</th><th className="px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider">Fee reason</th><th className="px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider">Transport override</th><th className="px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider">Auto route fare</th><th className="px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider">Transport reason</th></tr></thead>
                         <tbody className="divide-y divide-slate-100">
                           {FEE_MONTHS.map(month => {
                             const selectedRoute = transportRoutes?.find(route => route.id === formData.transportRouteId);
                             const defaultTransport = selectedRoute
                               ? (formData.transportTripType === 'One Side' ? selectedRoute.fareOneSide : selectedRoute.fareTwoSide)
                               : formData.transportFare;
+                            const classMonthlyFee = effectiveFeeStructure?.heads
+                              ?.filter(head => head.collectionType === 'Monthly' && !/admission fee|annual charges/i.test(head.name))
+                              .reduce((sum, head) => sum + Math.max(0, Number(head.monthlyAmounts?.[month]) || 0), 0) || 0;
                             return <tr key={month} className="hover:bg-orange-50/40">
-                              <td className="px-4 py-2.5 font-bold text-slate-800">{month}</td>
-                              <td className="px-4 py-2"><Input aria-label={`${month} monthly fee override`} type="number" min="0" value={formData.monthlyFeeOverrides[month] ?? ''} placeholder="Use class fee" onChange={event => setFormData(current => {
+                              <td className="px-3 py-2.5 font-bold text-slate-800">{month}</td>
+                              <td className="px-3 py-2 text-xs font-bold text-slate-600">₹{classMonthlyFee}</td>
+                              <td className="px-3 py-2"><Input aria-label={`${month} monthly fee override`} type="number" min="0" value={formData.monthlyFeeOverrides[month] ?? ''} placeholder="Auto" onChange={event => setFormData(current => {
                                 const next = { ...current.monthlyFeeOverrides };
                                 if (event.target.value === '') delete next[month]; else next[month] = Math.max(0, Number(event.target.value) || 0);
                                 return { ...current, monthlyFeeOverrides: next };
-                              })} className="h-9 w-44 rounded-lg border-slate-200 font-bold focus-visible:ring-orange-500" /></td>
-                              <td className="px-4 py-2"><Input aria-label={`${month} transport fare override`} type="number" min="0" disabled={!formData.transportEnrolled} value={formData.monthlyTransportFareOverrides[month] ?? ''} placeholder={formData.transportEnrolled ? 'Use route fare' : 'No transport'} onChange={event => setFormData(current => {
+                              })} className="h-9 w-32 rounded-lg border-slate-200 font-bold focus-visible:ring-orange-500" /></td>
+                              <td className="px-3 py-2"><Input aria-label={`${month} monthly fee override reason`} value={formData.monthlyFeeOverrideReasons[month] ?? ''} disabled={formData.monthlyFeeOverrides[month] === undefined} placeholder="Required if overridden" onChange={event => setFormData(current => ({ ...current, monthlyFeeOverrideReasons: { ...current.monthlyFeeOverrideReasons, [month]: event.target.value } }))} className="h-9 w-48 rounded-lg border-slate-200 text-xs" /></td>
+                              <td className="px-3 py-2"><Input aria-label={`${month} transport fare override`} type="number" min="0" disabled={!formData.transportEnrolled} value={formData.monthlyTransportFareOverrides[month] ?? ''} placeholder={formData.transportEnrolled ? 'Auto' : 'No transport'} onChange={event => setFormData(current => {
                                 const next = { ...current.monthlyTransportFareOverrides };
                                 if (event.target.value === '') delete next[month]; else next[month] = Math.max(0, Number(event.target.value) || 0);
                                 return { ...current, monthlyTransportFareOverrides: next };
                               })} className="h-9 w-44 rounded-lg border-slate-200 font-bold focus-visible:ring-orange-500" /></td>
-                              <td className="px-4 py-2 text-xs font-semibold text-slate-500">{formData.transportEnrolled ? `₹${Number(defaultTransport) || 0} · ${formData.transportTripType}` : 'Not assigned'}</td>
+                              <td className="px-3 py-2 text-xs font-semibold text-slate-500">{formData.transportEnrolled ? `₹${Number(defaultTransport) || 0} · ${formData.transportTripType}` : "Not assigned"}</td>
+                              <td className="px-3 py-2"><Input aria-label={`${month} transport override reason`} value={formData.monthlyTransportFareOverrideReasons[month] ?? ""} disabled={!formData.transportEnrolled || formData.monthlyTransportFareOverrides[month] === undefined} placeholder="Required if overridden" onChange={event => setFormData(current => ({ ...current, monthlyTransportFareOverrideReasons: { ...current.monthlyTransportFareOverrideReasons, [month]: event.target.value } }))} className="h-9 w-48 rounded-lg border-slate-200 text-xs" /></td>
                             </tr>;
                           })}
                         </tbody>

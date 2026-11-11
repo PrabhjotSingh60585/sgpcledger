@@ -1,19 +1,16 @@
 /**
- * Central runtime credential resolution for BOTH the packaged desktop app and the
- * hosted web app.
+ * Central runtime credential resolution for the hosted web app and local server.
  *
  * Why this module exists
  * ----------------------
- * The desktop shell boots the Next.js standalone engine in-process:
+ * The Next.js standalone server may run with its working directory set to the
+ * standalone output rather than the application root:
  *
- *   main.js -> process.chdir(path.dirname(serverPath))  // .next/standalone
+ *   start-prod.js -> process.chdir(path.dirname(serverPath))  // .next/standalone
  *           -> require(serverPath)
  *
- * That `chdir` means `process.cwd()` is the *standalone build output* directory,
- * NOT the application root. Every helper that resolved configuration with
- * `path.resolve(process.cwd(), '.env.local')` therefore looked in a directory
- * that never contains the file, so SMTP and Firebase credentials silently
- * resolved to "unconfigured" on the desktop while working fine on the web.
+ * In that case `process.cwd()` is the standalone output directory, not the
+ * application root. Credential discovery checks both locations.
  *
  * Resolution order for every credential:
  *   1. process.env                       - platform env (Vercel, CI, ...)
@@ -209,8 +206,8 @@ export function setEnvValues(updates: Record<string, string>, sourceDir?: string
 }
 
 /**
- * Locates a bundled non-secret config file (e.g. `src/lib/smtp-config.json`)
- * across every known root, since `process.cwd()` is unreliable on the desktop.
+ * Locates a non-secret config file (e.g. `src/lib/smtp-config.json`) across
+ * known roots when `process.cwd()` is the standalone output directory.
  */
 export function resolveAppFile(...segments: string[]): string | null {
   for (const root of candidateRoots()) {

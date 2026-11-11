@@ -343,7 +343,7 @@ export async function fetchBiometricLogsAction(
 }
 
 /**
- * GMAIL RECEIPT SYNC ACTION (NON-AI)
+ * GMAIL RECEIPT SYNC ACTION
  * Fetches basic metadata for official correspondence.
  */
 export async function syncGmailReceiptsAction(params: { 
@@ -888,40 +888,6 @@ export async function exportApprovedSalaryToGoogleSheetsAction(params: {
     } catch (e: any) {
         console.error("Sheets export error:", e);
         return { success: false, error: e.message || 'Failed to export to Google Sheets' };
-    }
-}
-
-/**
- * AI INBOUND LETTER SCANNER
- */
-export async function scanInboundLetterAction(params: {
-    fileBase64: string;
-    fileType: string;
-}): Promise<{ data: { sender: string; subject: string; date: string; refNo: string } | null; error: string | null }> {
-    try {
-        const { fileBase64, fileType } = params;
-        
-        const baseUrl = typeof window !== 'undefined' && (window.location.protocol.startsWith('cap') || (window.location.hostname === 'localhost' && !window.location.port))
-            ? 'https://studio-2642813347-1f8c4.web.app'
-            : '';
-
-        const res = await fetch(`${baseUrl}/api/scan-letter`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ fileBase64, fileType })
-        });
-        
-        if (!res.ok) {
-            throw new Error(`API failed: ${res.statusText}`);
-        }
-        
-        const result = await res.json();
-        return result;
-    } catch (e: any) {
-        console.error("AI letter scanning error:", e);
-        return { data: null, error: e.message || 'Failed to scan inbound letter.' };
     }
 }
 

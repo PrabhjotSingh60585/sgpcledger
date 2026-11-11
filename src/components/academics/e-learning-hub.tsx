@@ -76,7 +76,6 @@ import {
 import { LearningGroupsManager } from '@/components/academics/learning-groups-manager';
 import { AcademicExportDropdown } from '@/components/academics/academic-export-dialog';
 import { useAuth } from '@/firebase/provider';
-import { generateFirebaseAIJson, generateFirebaseAIText } from '@/lib/firebase-ai';
 
 // Helper: Extract valid embeddable YouTube video ID or fallback
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
@@ -259,15 +258,9 @@ export function ELearningChapterHub() {
   const [isExtracting, setIsExtracting] = useState(false);
 
   const [isCreatorOpen, setIsCreatorOpen] = useState(false);
-  const [creatorType, setCreatorType] = useState<'worksheet' | 'quiz' | 'test' | 'rubric'>('worksheet');
-  const [creatorDifficulty, setCreatorDifficulty] = useState<'Foundation' | 'Standard' | 'Advanced'>('Standard');
-  const [creatorQuestionCount, setCreatorQuestionCount] = useState(5);
-  const [isGeneratingContent, setIsGeneratingContent] = useState(false);
+  const [worksheetTitle, setWorksheetTitle] = useState('');
+  const [worksheetQuestions, setWorksheetQuestions] = useState('');
 
-  const [aiTutorOpen, setAiTutorOpen] = useState(false);
-  const [aiQuestion, setAiQuestion] = useState('');
-  const [aiResponse, setAiResponse] = useState('');
-  const [isAiLoading, setIsAiLoading] = useState(false);
   const auth = useAuth();
 
   // Adaptive test state
@@ -474,66 +467,12 @@ export function ELearningChapterHub() {
         return;
       }
 
-      const result = await generateFirebaseAIJson<{
-        summaryText?: string;
-        punjabiSummary?: string;
-        keyConcepts?: string[];
-        learningOutcomes?: string[];
-        keyDefinitions?: string[];
-        additionalFacts?: string[];
-      }>(
-        `Create a structured curriculum chapter summary for class ${selectedClass}, subject ${selectedSubject}, chapter ${activeChapter?.title || 'Selected Chapter'}. Source file: ${selectedFileName}; pages: ${uploadPageRange}. Write the response language as ${isPunjabi ? 'Punjabi' : 'English'}. Use this extracted textbook text only:\n${contentPreview.slice(0, 12000)}\nReturn JSON with summaryText, punjabiSummary, keyConcepts, learningOutcomes, keyDefinitions, and additionalFacts.`,
-        { systemInstruction: 'You are an experienced Punjab school curriculum specialist. Ground summaries in the supplied source text. Never invent textbook facts; state when the extract is insufficient.' },
-      );
-      {
-        const data = { result };
-        if (data.result) {
-          const { summaryText, punjabiSummary, keyDefinitions, additionalFacts, learningOutcomes } = data.result;
-          setBundle(prev => ({
-            ...prev,
-            uploadedMaterials: nextMaterials,
-            textbookUpload: {
-              fileName: selectedFileName,
-              pageRange: uploadPageRange,
-              extractedTextPreview: uploadRawText.slice(0, 300) || 'Text extracted.',
-              confirmedByTeacher: true,
-              verifiedAt: new Date().toISOString(),
-              verifiedBy: currentUserProfile?.name || 'Authorized Educator',
-            },
-            summary: {
-              summaryText: summaryText || prev.summary.summaryText,
-              punjabiSummary: punjabiSummary || prev.summary.punjabiSummary,
-              keyDefinitions: keyDefinitions || prev.summary.keyDefinitions,
-              additionalFacts: additionalFacts || prev.summary.additionalFacts,
-              learningOutcomes: learningOutcomes || prev.summary.learningOutcomes,
-            }
-          }));
-          const token = await auth?.currentUser?.getIdToken();
-          if (token && activeChapter) {
-            const savedBundle = {
-              ...nextBundle,
-              textbookUpload: {
-                fileName: selectedFileName,
-                pageRange: uploadPageRange,
-                extractedTextPreview: contentPreview.slice(0, 300) || 'Text extracted.',
-                confirmedByTeacher: true,
-                verifiedAt: new Date().toISOString(),
-                verifiedBy: currentUserProfile?.name || 'Authorized Educator',
-              },
-            };
-            await fetch('/api/academics/records', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-              body: JSON.stringify({
-                module: 'chapter_bundles',
-                action: 'save',
-                recordId: bundle.id,
-                recordData: { ...savedBundle, chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject },
-              }),
-            });
-          }
-        }
-      }
+      const teacherSummary = uploadRawText.trim() || contentPreview;
+      const textbookUpload = { fileName: selectedFileName, pageRange: uploadPageRange, extractedTextPreview: contentPreview.slice(0, 300), confirmedByTeacher: false };
+      const savedBundle = { ...nextBundle, textbookUpload, summary: { ...bundle.summary, summaryText: teacherSummary || bundle.summary.summaryText } };
+      setBundle(savedBundle);
+      const token = await auth?.currentUser?.getIdToken();
+      if (token && activeChapter) await fetch('/api/academics/records', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ module: 'chapter_bundles', action: 'save', recordId: bundle.id, recordData: { ...savedBundle, chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject } }) });
     } finally {
       setIsExtracting(false);
       setIsUploadDialogOpen(false);
@@ -542,51 +481,15 @@ export function ELearningChapterHub() {
     }
   };
 
-  const handleGenerateEducationalContent = async () => {
-    setIsGeneratingContent(true);
-    try {
-      const result = await generateFirebaseAIJson<{
-        title?: string;
-        questions?: Array<Record<string, unknown>>;
-      }>(
-        `Generate a ${creatorType} for class ${selectedClass}, subject ${selectedSubject}, chapter "${activeChapter?.title || 'Selected Chapter'}". Create ${creatorQuestionCount} questions at ${creatorDifficulty} difficulty. Write in ${isPunjabi ? 'Punjabi and English' : 'English'}. Return JSON with title and questions[]. For each question include id, question, options, correctAnswer, explanation, difficulty, conceptName and marks.`,
-        { systemInstruction: 'You design age-appropriate assessments for SGPC schools. Ensure every answer key is correct and each question is supported by the named subject and chapter.' },
-      );
-      {
-        const data = { result };
-        if (data.result && creatorType === 'worksheet') {
-          const newWs = {
-            id: `ws-${Date.now()}`,
-            title: data.result.title || `AI Generated Worksheet`,
-            description: `Generated for ${selectedClass} • ${data.result.questions?.length || creatorQuestionCount} Questions`,
-            isPrintable: true,
-            questionCount: data.result.questions?.length || creatorQuestionCount,
-            difficulty: creatorDifficulty,
-            digitalQuestions: data.result.questions || [],
-          };
-          setBundle(prev => ({ ...prev, worksheets: [newWs, ...prev.worksheets] }));
-        }
-      }
-    } finally {
-      setIsGeneratingContent(false);
-      setIsCreatorOpen(false);
-    }
-  };
-
-  const handleAiAsk = async () => {
-    if (!aiQuestion.trim()) return;
-    setIsAiLoading(true);
-    try {
-      const answer = await generateFirebaseAIText(
-        `Answer this student's question about ${activeChapter?.title || 'the selected chapter'} for class ${selectedClass}, subject ${selectedSubject}. Reply in ${isPunjabi ? 'Punjabi' : 'English'} and explain the reasoning clearly. Question: ${aiQuestion}\n\nAvailable chapter summary: ${bundle.summary.summaryText}`,
-        { systemInstruction: 'You are a patient school tutor. Explain concepts at the student’s level, use the supplied chapter summary as context, and do not claim verification against sources that were not provided.' },
-      );
-      setAiResponse(answer);
-    } catch (error) {
-      setAiResponse(error instanceof Error ? error.message : 'Could not reach Firebase AI Logic. Check the connection and Firebase project setup.');
-    } finally {
-      setIsAiLoading(false);
-    }
+  const handleSaveWorksheet = async () => {
+    const questions = worksheetQuestions.split('\n').map(question => question.trim()).filter(Boolean);
+    if (!worksheetTitle.trim() || questions.length === 0) return;
+    const worksheet = { id: 'ws-' + Date.now(), title: worksheetTitle.trim(), description: 'Teacher authored for ' + selectedClass + ' / ' + questions.length + ' questions', isPrintable: true, questionCount: questions.length, difficulty: 'Standard' as const, digitalQuestions: questions.map((question, index) => ({ id: 'q-' + (index + 1), question, marks: 1 })) };
+    const nextBundle = { ...bundle, worksheets: [worksheet, ...bundle.worksheets] };
+    setBundle(nextBundle);
+    const token = await auth?.currentUser?.getIdToken();
+    if (token && activeChapter) await fetch('/api/academics/records', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ module: 'chapter_bundles', action: 'save', recordId: bundle.id, recordData: { ...nextBundle, chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject } }) });
+    setWorksheetTitle(''); setWorksheetQuestions(''); setIsCreatorOpen(false);
   };
 
   const embedUrl = selectedVideo ? getYouTubeEmbedUrl(selectedVideo.url) : null;
@@ -612,7 +515,7 @@ export function ELearningChapterHub() {
                   {isPunjabi ? 'ਵਿਸ਼ਾ ਅਤੇ ਅਧਿਆਇ ਲਰਨਿੰਗ ਹੱਬ' : 'Academic Learning Hub'}
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-                  Select your class and subject to explore textbook chapters, approved video lessons, interactive practice, and AI concept mastery.
+                  Select your class and subject to explore textbook chapters, approved video lessons, interactive practice, and concept mastery.
                 </p>
               </div>
 
@@ -936,27 +839,15 @@ export function ELearningChapterHub() {
                   </Button>
 
                   <Button
-                    onClick={() => {
-                      setCreatorDifficulty(
-                        selectedGroupTier === 'Beginner' ? 'Foundation' : selectedGroupTier === 'Advanced' ? 'Advanced' : 'Standard'
-                      );
-                      setIsCreatorOpen(true);
-                    }}
+                    onClick={() => setIsCreatorOpen(true)}
                     className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5 shadow-sm"
                   >
                     <Sparkles className="h-4 w-4" />
-                    <span>Create Material</span>
+                    <span>Create Worksheet</span>
                   </Button>
                 </>
               )}
 
-              <Button
-                onClick={() => setAiTutorOpen(true)}
-                className="h-9 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs gap-1.5 shadow-sm"
-              >
-                <Bot className="h-4 w-4" />
-                <span>AI Tutor</span>
-              </Button>
 
               <Button
                 variant="outline"
@@ -1233,16 +1124,16 @@ export function ELearningChapterHub() {
                     {!bundle.summary.summaryText ? (
                       <div className="rounded-3xl border border-dashed border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 p-10 text-center space-y-3">
                         <BookOpen className="mx-auto h-10 w-10 text-indigo-400" />
-                        <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">No Chapter Overview Generated</h4>
+                        <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">No Chapter Overview Added</h4>
                         <p className="text-xs text-slate-500 max-w-md mx-auto">
-                          Upload syllabus textbooks or lecture notes to extract curriculum objectives, key definitions, and verified learning outcomes.
+                          Upload the syllabus and enter teacher-reviewed chapter notes, key definitions, and learning outcomes.
                         </p>
                         {isTeacherOrAdmin && (
                           <Button
                             onClick={() => setIsUploadDialogOpen(true)}
                             className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
                           >
-                            <UploadCloud className="h-4 w-4" /> Upload Material &amp; Extract
+                            <UploadCloud className="h-4 w-4" /> Upload Material
                           </Button>
                         )}
                       </div>
@@ -1655,9 +1546,6 @@ export function ELearningChapterHub() {
                         {isTeacherOrAdmin && (
                           <Button
                             onClick={() => {
-                              setCreatorDifficulty(
-                                selectedGroupTier === 'Beginner' ? 'Foundation' : selectedGroupTier === 'Advanced' ? 'Advanced' : 'Standard'
-                              );
                               setIsCreatorOpen(true);
                             }}
                             className="h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-1.5"
@@ -1739,7 +1627,7 @@ export function ELearningChapterHub() {
                     <div className="space-y-4">
                       {(bundle.adaptiveQuestions || []).length === 0 ? (
                         <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
-                          No adaptive quiz questions created yet. Click &quot;Create with AI&quot; to generate questions for this chapter.
+                          No adaptive quiz questions created yet. Teachers can add questions through Create Worksheet or upload a worksheet for this chapter.
                         </div>
                       ) : (
                         (bundle.adaptiveQuestions || []).map((q, idx) => {
@@ -1826,7 +1714,7 @@ export function ELearningChapterHub() {
                       <div>
                         <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                           <BrainCircuit className="h-5 w-5 text-indigo-600" />
-                          AI Concept Mastery Map
+                          Concept Mastery Map
                         </h3>
                         <p className="text-xs text-slate-500 mt-0.5">
                           Live mastery tracking based on quizzes, assignments, and test evidence.
@@ -2100,78 +1988,21 @@ export function ELearningChapterHub() {
               disabled={isExtracting || (!uploadFileName.trim() && !uploadFile)}
               className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
             >
-              {isExtracting ? 'Processing material...' : uploadMaterialType === 'textbook' ? 'Save & Extract Chapter' : 'Save Material'}
+              {isExtracting ? 'Processing material...' : uploadMaterialType === 'textbook' ? 'Save Textbook Notes' : 'Save Material'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* DIALOG 2: Create Educational Content */}
+      {/* Teacher-authored worksheet */}
       <Dialog open={isCreatorOpen} onOpenChange={setIsCreatorOpen}>
         <DialogContent className="sm:max-w-[550px] rounded-3xl p-6">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-indigo-600" />
-              Chapter Content &amp; Assessment Creator
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Generate aligned quizzes, tests, worksheets, and rubrics for {activeChapter?.title || 'this chapter'}.
-            </DialogDescription>
-          </DialogHeader>
-
+          <DialogHeader><DialogTitle className="text-base font-black">Create Chapter Worksheet</DialogTitle><DialogDescription className="text-xs">Enter questions and verify the content before sharing with students.</DialogDescription></DialogHeader>
           <div className="space-y-3 py-3 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-bold mb-1 block">Format</label>
-                <select
-                  value={creatorType}
-                  onChange={(e: any) => setCreatorType(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold outline-none"
-                >
-                  <option value="worksheet">Printable Revision Worksheet</option>
-                  <option value="quiz">Chapter MCQ Quiz</option>
-                  <option value="test">Topic-Wise Assessment Test</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-bold mb-1 block">Difficulty</label>
-                <select
-                  value={creatorDifficulty}
-                  onChange={(e: any) => setCreatorDifficulty(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold outline-none"
-                >
-                  <option value="Foundation">Foundation</option>
-                  <option value="Standard">Standard</option>
-                  <option value="Advanced">Advanced</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold mb-1 block">Number of Questions ({creatorQuestionCount})</label>
-              <input
-                type="range"
-                min={3}
-                max={15}
-                value={creatorQuestionCount}
-                onChange={(e) => setCreatorQuestionCount(Number(e.target.value))}
-                className="w-full accent-indigo-600 cursor-pointer"
-              />
-            </div>
+            <div><label className="text-[11px] font-bold mb-1 block">Worksheet title</label><Input value={worksheetTitle} onChange={event => setWorksheetTitle(event.target.value)} placeholder="e.g. Chapter revision worksheet" className="h-10 rounded-xl text-xs" /></div>
+            <div><label className="text-[11px] font-bold mb-1 block">Questions (one per line)</label><textarea rows={7} value={worksheetQuestions} onChange={event => setWorksheetQuestions(event.target.value)} placeholder="Enter each question on a separate line" className="w-full rounded-xl border border-slate-300 p-3 text-xs outline-none focus:ring-2 focus:ring-indigo-500" /></div>
           </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreatorOpen(false)} className="rounded-xl text-xs font-bold">
-              Cancel
-            </Button>
-            <Button
-              onClick={handleGenerateEducationalContent}
-              disabled={isGeneratingContent}
-              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
-            >
-              {isGeneratingContent ? 'Generating with AI...' : 'Generate & Add to Chapter'}
-            </Button>
-          </DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setIsCreatorOpen(false)} className="rounded-xl text-xs font-bold">Cancel</Button><Button onClick={handleSaveWorksheet} disabled={!worksheetTitle.trim() || !worksheetQuestions.trim()} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Save Worksheet</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -2235,41 +2066,6 @@ export function ELearningChapterHub() {
               Approve &amp; Link Video
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* DIALOG 4: AI Study Assistant */}
-      <Dialog open={aiTutorOpen} onOpenChange={setAiTutorOpen}>
-        <DialogContent className="sm:max-w-[550px] rounded-3xl p-6">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black flex items-center gap-2">
-              <Bot className="h-5 w-5 text-indigo-600" />
-              AI Learning &amp; Concept Assistant
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Ask questions aligned with the approved chapter curriculum.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-2 text-xs">
-            <div className="flex gap-2">
-              <Input
-                placeholder="e.g. Explain the abolition of the Zamindari system in simple terms..."
-                value={aiQuestion}
-                onChange={(e) => setAiQuestion(e.target.value)}
-                className="h-10 rounded-xl text-xs"
-              />
-              <Button onClick={handleAiAsk} disabled={isAiLoading} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">
-                {isAiLoading ? 'Thinking...' : 'Ask AI'}
-              </Button>
-            </div>
-
-            {aiResponse && (
-              <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line text-xs">
-                {aiResponse}
-              </div>
-            )}
-          </div>
         </DialogContent>
       </Dialog>
 

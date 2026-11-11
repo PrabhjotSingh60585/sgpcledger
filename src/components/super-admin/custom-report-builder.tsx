@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, LayoutGrid, Download, Plus, Play, Sparkles } from 'lucide-react';
+import { Table, LayoutGrid, Download, Plus, Play } from 'lucide-react';
 
 export function CustomReportBuilder() {
   return (
@@ -21,7 +21,7 @@ export function CustomReportBuilder() {
           </p>
         </div>
         <Button className="rounded-xl font-black text-xs h-10 px-5 gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md">
-          <Sparkles className="h-4 w-4 text-indigo-200" /> New AI Query
+          <Plus className="h-4 w-4 text-indigo-200" /> New Query
         </Button>
       </div>
 

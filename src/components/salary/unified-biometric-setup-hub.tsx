@@ -1826,7 +1826,7 @@ if __name__ == "__main__":
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    No Python is needed when SGPC Ledger Desktop runs on the attendance PC or the same local network: it connects to MySQL and pulls punches directly. The hosted website cannot reach a private office database; use ADMS push if the terminal supports it, or the optional local bridge.
+                    No Python is needed when the SGPC Ledger server runs on the attendance PC or the same local network: it can connect to MySQL and pull punches directly. A hosted website cannot reach a private office database; use ADMS push if the terminal supports it, or the optional local bridge.
                     <span className="text-purple-700 font-semibold ml-1">
                       Independent &amp; Optional: Missing SQL will not block ADMS Cloud or USB imports.
                     </span>
@@ -1846,7 +1846,7 @@ if __name__ == "__main__":
 
             <CardContent className="p-6 space-y-6">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
-                <b>Easy setup without Python:</b> Install/open SGPC Ledger Desktop on the attendance computer (or a PC on the same LAN), enter the attendance MySQL details below, choose the table and columns, then select <b>Test SQL Connection</b>, <b>Save SQL Settings</b>, and <b>Universal Smart Pull</b>. Keep the attendance database read-only for this connection.
+                <b>Easy setup without Python:</b> Run the SGPC Ledger server on the attendance computer (or a PC on the same LAN), enter the attendance MySQL details below, choose the table and columns, then select <b>Test SQL Connection</b>, <b>Save SQL Settings</b>, and <b>Universal Smart Pull</b>. Keep the attendance database read-only for this connection.
               </div>
               {/* Connection Parameters */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">

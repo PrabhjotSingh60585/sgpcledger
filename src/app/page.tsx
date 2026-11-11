@@ -1460,7 +1460,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[
               { icon: CalendarDays, title: 'Academic Planner & Timetable', punjabi: 'ਟਾਈਮ ਟੇਬਲ ਤੇ ਕੈਲੰਡਰ', desc: 'Plan syllabus coverage, lesson plans, class timetables and teacher handovers.', href: '/dashboard/academic-planner' },
-              { icon: Sparkles, title: 'AI Learning Assistant', punjabi: 'ਏ.ਆਈ. ਸਿੱਖਿਆ ਸਹਾਇਕ', desc: 'Ask for guided explanations, study support and classroom learning ideas.', href: '/dashboard/ai' },
+              { icon: Sparkles, title: 'Digital Learning Hub', punjabi: 'ਡਿਜ਼ੀਟਲ ਸਿੱਖਿਆ ਕੇਂਦਰ', desc: 'Explore lessons, teacher resources, and interactive practice.', href: '/dashboard/academics' },
               { icon: BookOpen, title: 'Digital Lessons & Resources', punjabi: 'ਡਿਜੀਟਲ ਪਾਠ ਤੇ ਨੋਟਸ', desc: 'Browse chapter lessons, videos, worksheets, notes and quizzes.', href: '/dashboard/academic-planner?tab=chapters' },
               { icon: Layers, title: 'Bulk Academic Module Creation', punjabi: 'ਜਮਾਤਾਂ ਤੇ ਵਿਸ਼ੇ ਪ੍ਰਬੰਧ', desc: 'Create syllabus chapter records across selected classes and subjects.', href: '/dashboard/batch-modules' },
               { icon: Activity, title: 'Homework & Assignments', punjabi: 'ਹੋਮਵਰਕ ਤੇ ਅਸਾਈਨਮੈਂਟ', desc: 'Publish class diary entries, homework and submission deadlines.', href: '/dashboard/digital-diary' },

@@ -55,7 +55,7 @@ export async function verifyPhysicalBillDocument(
   form.append('image', imageBlob, 'physical-bill-page');
   form.append('purchaseOrderId', purchaseOrderId);
   if (qrPayload) form.append('qrPayload', qrPayload);
-  const response = await fetch('/api/bill-verification/ocr', {
+  const response = await fetch('/api/bill-verification/verify-qr', {
     method: 'POST',
     headers: { Authorization: `Bearer ${idToken}` },
     body: form,

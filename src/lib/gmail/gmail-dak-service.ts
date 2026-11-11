@@ -135,7 +135,7 @@ export async function syncGmailDak(params: {
   startDate: string;
   endDate: string;
   attachmentsOnly?: boolean;
-}): Promise<{ success: boolean; scanned: number; imported: number; duplicates: number; skipped: number; skippedNoAttachment?: number; skippedStorageOrReadError?: number; records: any[]; message: string }> {
+}): Promise<{ success: boolean; scanned: number; imported: number; duplicates: number; skipped: number; skippedNoAttachment?: number; skippedStorageOrReadError?: number; attachmentStorageErrors?: number; records: any[]; message: string }> {
   const { branchId, connectionId, direction, startDate, endDate, attachmentsOnly = true } = params;
   const db = getAdminDb();
   const admin = initFirebaseAdmin();
@@ -175,6 +175,7 @@ export async function syncGmailDak(params: {
   let skipped = 0;
   let skippedNoAttachment = 0;
   let skippedStorageOrReadError = 0;
+  let attachmentStorageErrors = 0;
 
   for (const item of messages) {
     if (!item.id) continue;
@@ -193,7 +194,6 @@ export async function syncGmailDak(params: {
       const attachmentRecords: any[] = [];
       const walk = async (part: any) => {
         if (part?.filename && part.body?.attachmentId && GMAIL_DAK_ALLOWED_MIME.has(part.mimeType || '')) {
-          if (!bucket || !bucketName) throw new Error('Firebase Storage bucket is unavailable to this deployment. Set FIREBASE_STORAGE_BUCKET or NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET for Production, then redeploy.');
           const size = Number(part.body.size || 0);
           if (size > MAX_ATTACHMENT_BYTES) { skipped++; return; }
           const attachment = await gmail.users.messages.attachments.get({ userId: 'me', messageId: item.id!, id: part.body.attachmentId });
@@ -202,18 +202,30 @@ export async function syncGmailDak(params: {
           if (bytes.length > MAX_ATTACHMENT_BYTES) { skipped++; return; }
           const safeName = String(part.filename).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'attachment';
           const storagePath = 'gmail-dak/' + branchId + '/' + direction.toLowerCase() + '/' + recordId + '/' + safeName;
-          await bucket.file(storagePath).save(bytes, { resumable: false, metadata: { contentType: part.mimeType, metadata: { gmailMessageId: item.id!, branchId, direction } } });
+          let stored = false;
+          if (bucket && bucketName) {
+            try {
+              await bucket.file(storagePath).save(bytes, { resumable: false, metadata: { contentType: part.mimeType, metadata: { gmailMessageId: item.id!, branchId, direction } } });
+              stored = true;
+            } catch (error: any) {
+              attachmentStorageErrors++;
+              console.error('[Gmail Dak Sync] Attachment storage failed', item.id, safeName, error?.message || error);
+            }
+          } else {
+            attachmentStorageErrors++;
+            console.error('[Gmail Dak Sync] Attachment storage failed', item.id, safeName, 'Firebase Storage bucket is not configured.');
+          }
           let ocrText = '';
           if (part.mimeType.startsWith('image/')) {
             try { ocrText = await extractImageOcr(bytes, part.mimeType); } catch (error) { console.warn('[Gmail Dak OCR]', error); }
           }
           extractedText += ' ' + ocrText;
           let pdfOcr: { status: string; operationName?: string } | null = null;
-          if (part.mimeType === 'application/pdf') {
+          if (stored && part.mimeType === 'application/pdf') {
             try { pdfOcr = await startPdfOcr(bucketName, storagePath, recordId); }
             catch (error) { console.warn('[Gmail Dak PDF OCR]', error); pdfOcr = { status: 'FAILED' }; }
           }
-          attachmentRecords.push({ filename: safeName, mimeType: part.mimeType, size: bytes.length, storagePath, recordId, operationName: pdfOcr?.operationName, ocrStatus: pdfOcr?.status || (ocrText ? 'COMPLETED' : 'NOT_CONFIGURED'), ocrText: ocrText.slice(0, 20000) });
+          attachmentRecords.push({ filename: safeName, mimeType: part.mimeType, size: bytes.length, storagePath: stored ? storagePath : null, storageStatus: stored ? 'STORED' : 'FAILED', recordId, operationName: pdfOcr?.operationName, ocrStatus: pdfOcr?.status || (stored ? (ocrText ? 'COMPLETED' : 'NOT_CONFIGURED') : 'STORAGE_UNAVAILABLE'), ocrText: ocrText.slice(0, 20000) });
         }
         for (const child of part?.parts || []) await walk(child);
       };
@@ -246,8 +258,8 @@ export async function syncGmailDak(params: {
     timestamp: new Date().toISOString(), messagesScanned: messages.length, transactionsImported: records.length,
     duplicatesDetected: duplicates, errorsCount: skipped, status: skipped ? 'PARTIAL' : 'SUCCESS',
   });
-  return { success: true, scanned: messages.length, imported: records.length, duplicates, skipped, skippedNoAttachment, skippedStorageOrReadError, records,
-    message: direction + ' Dak sync completed for ' + startDate + ' to ' + endDate + '. Scanned ' + messages.length + ', imported ' + records.length + ', duplicates ' + duplicates + ', skipped ' + skipped + ' (no matching attachment ' + skippedNoAttachment + ', storage/read errors ' + skippedStorageOrReadError + ').' };
+  return { success: true, scanned: messages.length, imported: records.length, duplicates, skipped, skippedNoAttachment, skippedStorageOrReadError, attachmentStorageErrors, records,
+    message: direction + ' Dak sync completed for ' + startDate + ' to ' + endDate + '. Scanned ' + messages.length + ', imported ' + records.length + ', duplicates ' + duplicates + ', skipped ' + skipped + ' (no matching attachment ' + skippedNoAttachment + ', message read/write errors ' + skippedStorageOrReadError + ', attachment storage errors ' + attachmentStorageErrors + ').' };
 }
 
 export async function listGmailDak(params: { branchId: string; direction?: DakDirection; startDate: string; endDate: string }) {

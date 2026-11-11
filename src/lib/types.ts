@@ -1869,6 +1869,11 @@ export type Student = {
   /** Student-specific month amount overrides, keyed by English month name. */
   monthlyFeeOverrides?: Record<string, number>;
   monthlyTransportFareOverrides?: Record<string, number>;
+  /** Explanation captured for each month-specific fee override. */
+  monthlyFeeOverrideReasons?: Record<string, string>;
+  monthlyTransportFareOverrideReasons?: Record<string, string>;
+  /** First fiscal month to apply this student's fee structure, when explicitly set. */
+  feeStructureStartMonth?: string;
   transportPickupPoint?: string;
   transportStop?: string;
   emergencyContact?: string;

@@ -167,7 +167,7 @@ export const GRANULAR_SYSTEM_MODULES: GranularModuleDefinition[] = [
       { id: 'digital_diary', label: 'Digital Diary & Homework', description: 'Log daily class homework, syllabus progress and study tasks', defaultRWE: { read: true, write: true, edit: true } },
       { id: 'academic_planner', label: 'Academic Planner & Syllabus', description: 'Manage syllabus pacing, lesson plans and substitute handovers', defaultRWE: { read: true, write: true, edit: true } },
       { id: 'e_learning', label: 'E-Learning & Digital Books', description: 'Curated videos, textbook Q&A, worksheets and flashcards', defaultRWE: { read: true, write: true, edit: true } },
-      { id: 'batch_modules', label: 'Bulk Module Creator', description: 'Batch scaffold chapter environments and auto-generate AI drafts', defaultRWE: { read: true, write: true, edit: true } },
+      { id: 'batch_modules', label: 'Bulk Module Creator', description: 'Create draft chapter records in batches', defaultRWE: { read: true, write: true, edit: true } },
       { id: 'student_ranking', label: 'Student Performance & Ranking Hub', description: 'Student rankings, Student of the Month and adaptive learning paths', defaultRWE: { read: true, write: true, edit: true } },
       { id: 'id_cards', label: 'ID Cards & Passes Studio', description: 'Generate and print student and faculty ID cards', defaultRWE: { read: true, write: true, edit: true } },
       { id: 'bus_pass', label: 'Bus Pass Generator', description: 'Issue and renew student and staff bus passes', defaultRWE: { read: true, write: true, edit: true } },

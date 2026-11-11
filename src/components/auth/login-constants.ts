@@ -233,7 +233,7 @@ export const EXTENDED_FEATURES = [
   {
     icon: GraduationCap,
     title: 'Student Academic Portal',
-    desc: 'Dedicated student self-service portal for fee payment, academic timetable, digital diary, online surveys, and AI-generated quizzes.',
+    desc: 'Dedicated student self-service portal for fee payment, academic timetable, digital diary, online surveys, and interactive quizzes.',
     isAdvanced: true,
   },
   {

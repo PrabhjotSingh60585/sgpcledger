@@ -7,9 +7,7 @@ import path from 'path';
 const nextConfig: NextConfig = {
   ...(process.env.VERCEL ? {} : { outputFileTracingRoot: path.join(__dirname) }),
   reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
-  output: process.env.VERCEL
-    ? undefined
-    : (process.env.CAPACITOR_STATIC_EXPORT === 'true' || process.env.CAPACITOR_STATIC_EXPORT === '1' ? 'export' : 'standalone'),
+  output: process.env.VERCEL ? undefined : 'standalone',
   compress: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
@@ -18,10 +16,6 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingExcludes: {
     '*': [
-      'node_modules/@capacitor/**',
-      'node_modules/electron/**',
-      'node_modules/electron-builder/**',
-      'node_modules/electron-winstaller/**',
       'node_modules/@types/**',
       'assets/**',
       'scripts/**',
@@ -29,8 +23,6 @@ const nextConfig: NextConfig = {
       'extracted_budget_2026_27/**',
       'coupi-pg/**',
       'Api_Realtime.com/**',
-      'android/**',
-      'sgpcledger_flutter/**',
     ],
   },
   serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],

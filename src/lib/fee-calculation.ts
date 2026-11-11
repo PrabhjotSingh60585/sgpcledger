@@ -25,6 +25,11 @@ export type AdmissionMonthBillingWindow = {
   adjustmentMonthIndex: number | null;
 };
 
+export function getStudentFeeStructureStartMonthIndex(student: Pick<Student, 'feeStructureStartMonth'>): number {
+  const index = FISCAL_MONTHS.indexOf(student.feeStructureStartMonth as FiscalMonth);
+  return index >= 0 ? index : 0;
+}
+
 export function getAdmissionMonthBillingWindow(
   admissionDate: string | undefined,
   asOfDate: Date = new Date(),
@@ -233,27 +238,42 @@ export function calculateStudentFeeSummary({
       ? Math.max(0, Math.min(FISCAL_MONTHS.length, monthsElapsed))
       : currentMonthIndex + 1;
   const admissionWindow = getAdmissionMonthBillingWindow(student.admissionDate, asOfDate);
+  const feeStartMonthIndex = Math.max(admissionWindow.startMonthIndex, getStudentFeeStructureStartMonthIndex(student));
   const admissionMonthFeePercent = getAdmissionMonthFeePercent(student);
-  const billedMonthNames = FISCAL_MONTHS.slice(admissionWindow.startMonthIndex, billableMonthsCount);
+  const billedMonthNames = FISCAL_MONTHS.slice(feeStartMonthIndex, billableMonthsCount);
 
   const heads: FeeHeadSummary[] = [];
 
   // 4. Calculate dues from structured fee heads
   if (structure?.heads?.length) {
     structure.heads.forEach((head) => {
-      const dueAmount = billedMonthNames.reduce(
-        (sum, month) => {
-          const monthIndex = FISCAL_MONTHS.indexOf(month);
-          const monthlyAmount = Number(head.monthlyAmounts?.[month]) || 0;
-          return sum + getAdmissionAdjustedMonthlyFee(
-            monthlyAmount,
+      const dueAmount = billedMonthNames.reduce((sum, month) => {
+        const monthIndex = FISCAL_MONTHS.indexOf(month);
+        const monthlyAmounts = structure.heads.map(item => ({
+          head: item,
+          amount: getAdmissionAdjustedMonthlyFee(
+            Number(item.monthlyAmounts?.[month]) || 0,
             monthIndex,
             admissionWindow.adjustmentMonthIndex,
             admissionMonthFeePercent,
-          );
-        },
-        0
-      );
+          ),
+        }));
+        const defaultTotal = monthlyAmounts.reduce((total, item) => total + item.amount, 0);
+        const override = student.monthlyFeeOverrides?.[month];
+        if (override === undefined || defaultTotal <= 0) {
+          return sum + (monthlyAmounts.find(item => item.head.id === head.id)?.amount || 0);
+        }
+        const target = Math.max(0, Number(override) || 0);
+        let allocated = 0;
+        const allocations = monthlyAmounts.map((item, index) => {
+          const amount = index === monthlyAmounts.length - 1
+            ? target - allocated
+            : Math.round(target * item.amount / defaultTotal);
+          allocated += amount;
+          return { id: item.head.id, amount };
+        });
+        return sum + (allocations.find(item => item.id === head.id)?.amount || 0);
+      }, 0);
       const paidAmount = paidByHead.get(head.name.trim().toLowerCase()) || 0;
       heads.push({
         headId: head.id,
@@ -267,7 +287,7 @@ export function calculateStudentFeeSummary({
   }
 
   // 5. Add custom fee heads attached to student record
-  (billableMonthsCount > admissionWindow.startMonthIndex ? student.customFeeHeads || [] : []).forEach((customHead) => {
+  (billableMonthsCount > feeStartMonthIndex ? student.customFeeHeads || [] : []).forEach((customHead) => {
     const dueAmount = Number(customHead.amount) || 0;
     const paidAmount = paidByHead.get((customHead.headName || '').trim().toLowerCase()) || 0;
     heads.push({
@@ -285,7 +305,9 @@ export function calculateStudentFeeSummary({
     const transportMonthlyRate = Number(student.transportFare) || 0;
     const transportDue = billedMonthNames.reduce(
       (sum, month) => sum + getAdmissionAdjustedMonthlyFee(
-        transportMonthlyRate,
+        student.monthlyTransportFareOverrides?.[month] !== undefined
+          ? Math.max(0, Number(student.monthlyTransportFareOverrides[month]) || 0)
+          : transportMonthlyRate,
         FISCAL_MONTHS.indexOf(month),
         admissionWindow.adjustmentMonthIndex,
         admissionMonthFeePercent,

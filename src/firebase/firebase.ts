@@ -2,11 +2,9 @@
 
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { Capacitor } from '@capacitor/core';
 import {
   getAuth,
   initializeAuth,
-  inMemoryPersistence,
   browserSessionPersistence,
   type Auth,
 } from 'firebase/auth';
@@ -30,9 +28,6 @@ import { installLocalStorageSafetyGuard, pruneBloatedLocalStorageKeys } from '@/
  */
 export const firebaseApp: FirebaseApp =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-
-const isNativeApp =
-  typeof window !== 'undefined' && Capacitor.isNativePlatform();
 
 // A cached offline session is an authentication session, not just cached data.
 // Never restore it after a native app process has been restarted. Keep the
@@ -69,7 +64,7 @@ if (typeof window !== 'undefined') {
 function createAuth(app: FirebaseApp): Auth {
   try {
     return initializeAuth(app, {
-      persistence: isNativeApp ? inMemoryPersistence : browserSessionPersistence,
+      persistence: browserSessionPersistence,
     });
   } catch (error: any) {
     // Another module may already have initialized Auth for this Firebase app.

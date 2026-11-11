@@ -30,8 +30,6 @@ import { PackageCheck, Upload, Camera, KeyRound, CheckCircle2, X, FileText, Boxe
 import type { PurchaseOrder } from '@/lib/types';
 import { validateSecurityKeyMatch, formatSecurityKey } from '@/lib/purchase-security-key';
 import Image from 'next/image';
-import { generateFirebaseAIJson } from '@/lib/firebase-ai';
-import { Checkbox } from '@/components/ui/checkbox';
 import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
 
 const storeItemSchema = z.object({
@@ -90,9 +88,6 @@ export function StoreReceiptDialog({
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [cameraSide, setCameraSide] = React.useState<ReceiptSide>('front');
-  const [receiptOcr, setReceiptOcr] = React.useState<{ front: StoreReceiptOcr | null; back: StoreReceiptOcr | null }>({ front: null, back: null });
-  const [isReadingReceipt, setIsReadingReceipt] = React.useState<{ front: boolean; back: boolean }>({ front: false, back: false });
-  const [receiptOcrConfirmed, setReceiptOcrConfirmed] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(storeReceiptSchema),
@@ -120,14 +115,6 @@ export function StoreReceiptDialog({
     name: 'items',
   });
 
-  React.useEffect(() => {
-    const subscription = form.watch((_, change) => {
-      if (['grnNumber', 'stockRegisterFolio', 'receivedAt', 'storeLocation', 'conditionNotes'].includes(change.name || '') || change.name?.startsWith('items')) {
-        setReceiptOcrConfirmed(false);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -137,31 +124,9 @@ export function StoreReceiptDialog({
     setShowCamera(false);
   }, []);
 
-  const readReceiptSide = async (side: ReceiptSide, dataUrl: string, fileName: string, fileType: string) => {
+  const readReceiptSide = (side: ReceiptSide, dataUrl: string, fileName: string, fileType: string) => {
     const field = side === 'front' ? 'proofFront' : 'proofBack';
     form.setValue(field, { dataUrl, fileName, fileType: fileType || 'image/jpeg' }, { shouldDirty: true, shouldValidate: true });
-    setReceiptOcr(prev => ({ ...prev, [side]: null }));
-    setReceiptOcrConfirmed(false);
-    setIsReadingReceipt(prev => ({ ...prev, [side]: true }));
-    try {
-      const poItems = po.items.map((item, index) => `${index + 1}. ${item.name}, ordered quantity ${item.quantity}`).join('\n');
-      const parsed = await generateFirebaseAIJson<StoreReceiptOcr>(
-        `Read this ${side} side of an institutional goods receipt / GRN. It may be handwritten or printed in Punjabi (Gurmukhi), Hindi, or English. Extract only visible values; do not infer missing data. Approved order items:\n${poItems}\nReturn JSON: grnNumber, stockRegisterFolio, receivedDate (YYYY-MM-DD), storeLocation, conditionNotes, items [{poItemIndex (1-based), name, receivedQuantity}]. Use null for unreadable quantities and [] if there are no item rows on this side.`,
-        { mediaUrl: dataUrl },
-      );
-      if (!parsed || typeof parsed !== 'object') throw new Error('No receipt data could be read from this side.');
-      setReceiptOcr(prev => ({ ...prev, [side]: parsed }));
-      toast({ title: `${side === 'front' ? 'Front' : 'Back'} Receipt OCR Complete`, description: 'Review the extracted GRN and quantities against the physical receipt.' });
-    } catch (error) {
-      setReceiptOcr(prev => ({ ...prev, [side]: null }));
-      toast({
-        variant: 'destructive',
-        title: `${side === 'front' ? 'Front' : 'Back'} Receipt OCR Failed`,
-        description: error instanceof Error ? error.message : 'Could not read the receipt side. Try a clearer image.',
-      });
-    } finally {
-      setIsReadingReceipt(prev => ({ ...prev, [side]: false }));
-    }
   };
 
   const handleFileChange = (side: ReceiptSide, event: React.ChangeEvent<HTMLInputElement>) => {
@@ -210,43 +175,7 @@ export function StoreReceiptDialog({
     }
   };
 
-  const applyReceiptOcr = () => {
-    const results = [receiptOcr.front, receiptOcr.back].filter((result): result is StoreReceiptOcr => Boolean(result));
-    const firstValue = (key: 'grnNumber' | 'stockRegisterFolio' | 'receivedDate' | 'storeLocation' | 'conditionNotes') =>
-      results.map(result => result[key]).find(value => typeof value === 'string' && value.trim());
-    const grnNumber = firstValue('grnNumber');
-    const folio = firstValue('stockRegisterFolio');
-    const receivedDate = firstValue('receivedDate');
-    const storeLocation = firstValue('storeLocation');
-    const conditionNotes = firstValue('conditionNotes');
-    if (grnNumber) form.setValue('grnNumber', grnNumber, { shouldDirty: true });
-    if (folio) form.setValue('stockRegisterFolio', folio, { shouldDirty: true });
-    if (receivedDate && /^\d{4}-\d{2}-\d{2}$/.test(receivedDate)) form.setValue('receivedAt', receivedDate, { shouldDirty: true });
-    if (storeLocation) form.setValue('storeLocation', storeLocation, { shouldDirty: true });
-    if (conditionNotes) form.setValue('conditionNotes', conditionNotes, { shouldDirty: true });
-    const parsedItems = results.flatMap(result => result.items || []);
-    if (parsedItems.length) {
-      form.setValue('items', form.getValues('items').map((item, index) => {
-        const extracted = parsedItems.find(row => row.poItemIndex === index + 1) ||
-          parsedItems.find(row => row.name?.trim().toLocaleLowerCase() === item.name.trim().toLocaleLowerCase());
-        return extracted && typeof extracted.receivedQuantity === 'number' && Number.isFinite(extracted.receivedQuantity)
-          ? { ...item, receivedQuantity: extracted.receivedQuantity }
-          : item;
-      }), { shouldDirty: true, shouldValidate: true });
-    }
-    setReceiptOcrConfirmed(false);
-    toast({ title: 'Receipt OCR Suggestions Applied', description: 'Review the GRN, folio, date, and received quantities against both sides of the physical receipt.' });
-  };
-
   async function onSubmit(data: FormValues) {
-    if (!receiptOcr.front || !receiptOcr.back || !receiptOcrConfirmed) {
-      toast({
-        variant: 'destructive',
-        title: 'Receipt Review Required',
-        description: 'Upload and OCR both receipt sides, then confirm that the extracted details were checked against the originals.',
-      });
-      return;
-    }
 
     // SECURITY KEY VALIDATION
     const keyValidation = validateSecurityKeyMatch(data.enteredSecurityKey, po.physicalVerificationKey);
@@ -316,8 +245,6 @@ export function StoreReceiptDialog({
           storeLocation: data.storeLocation,
           conditionNotes: data.conditionNotes,
           verifiedSecurityKey: keyValidation.cleanedKey,
-          receiptOcrReviewedAt: uploadedAt,
-          receiptOcrReviewedBy: currentUser?.uid || '',
           receiptFrontDocumentId: storeDocuments[0].id,
           receiptBackDocumentId: storeDocuments[1].id,
           receivedBy: currentUser?.uid || '',
@@ -381,11 +308,7 @@ export function StoreReceiptDialog({
             ) : <FileText className="h-8 w-8 shrink-0 text-teal-600" />}
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold">{proof.fileName || `${label} attached`}</p>
-              {isReadingReceipt[side]
-                ? <p className="text-[10px] text-teal-700">Reading receipt with OCR...</p>
-                : receiptOcr[side]
-                  ? <p className="text-[10px] text-teal-700">OCR complete; review extracted suggestions below.</p>
-                  : <p className="text-[10px] text-amber-700">OCR required before submission.</p>}
+              <p className="text-[10px] text-slate-600">Attachment saved; enter the receipt details and quantities below.</p>
             </div>
             <Button
               type="button"
@@ -394,8 +317,6 @@ export function StoreReceiptDialog({
               aria-label={`Remove ${label}`}
               onClick={() => {
                 form.setValue(side === 'front' ? 'proofFront' : 'proofBack', { dataUrl: '', fileName: '', fileType: '' }, { shouldDirty: true, shouldValidate: true });
-                setReceiptOcr(prev => ({ ...prev, [side]: null }));
-                setReceiptOcrConfirmed(false);
               }}
               className="h-8 w-8 text-destructive"
             >
@@ -607,37 +528,6 @@ export function StoreReceiptDialog({
                 {renderReceiptUpload('front', 'Front side')}
                 {renderReceiptUpload('back', 'Back side')}
               </div>
-              {(receiptOcr.front || receiptOcr.back) && (
-                <div className="space-y-2 rounded-xl border border-blue-100 bg-blue-50 p-3">
-                  <p className="text-xs font-black text-blue-950">OCR suggestions (not accounting approval)</p>
-                  {[receiptOcr.front, receiptOcr.back].map((result, sideIndex) => result && (
-                    <div key={sideIndex} className="text-[11px] text-blue-900">
-                      <p className="font-bold">{sideIndex === 0 ? 'Front' : 'Back'}: GRN {result.grnNumber || 'not detected'}; folio {result.stockRegisterFolio || 'not detected'}; date {result.receivedDate || 'not detected'}</p>
-                      {result.items?.map((item, index) => (
-                        <p key={`${sideIndex}-${index}`}>{item.name || `Item ${item.poItemIndex || index + 1}`}: {item.receivedQuantity ?? 'quantity unreadable'}</p>
-                      ))}
-                    </div>
-                  ))}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-[11px] font-bold"
-                    disabled={!receiptOcr.front || !receiptOcr.back || isReadingReceipt.front || isReadingReceipt.back}
-                    onClick={applyReceiptOcr}
-                  >
-                    Apply OCR Suggestions
-                  </Button>
-                  <label className="flex cursor-pointer items-start gap-2 text-[11px] font-semibold text-slate-800">
-                    <Checkbox
-                      checked={receiptOcrConfirmed}
-                      disabled={!receiptOcr.front || !receiptOcr.back || isReadingReceipt.front || isReadingReceipt.back}
-                      onCheckedChange={checked => setReceiptOcrConfirmed(checked === true)}
-                    />
-                    I compared both original receipt sides and confirmed the visible receipt details and received quantities.
-                  </label>
-                </div>
-              )}
             </div>
 
             {/* Camera Overlay */}
@@ -669,7 +559,7 @@ export function StoreReceiptDialog({
               </Button>
               <Button
                 type="submit"
-                disabled={isSubmitting || !proofFront?.dataUrl || !proofBack?.dataUrl || !receiptOcr.front || !receiptOcr.back || !receiptOcrConfirmed || isReadingReceipt.front || isReadingReceipt.back}
+                disabled={isSubmitting || !proofFront?.dataUrl || !proofBack?.dataUrl}
                 className="bg-teal-600 hover:bg-teal-700 text-white font-black rounded-xl shadow-md gap-1.5"
               >
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}

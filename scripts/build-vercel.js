@@ -117,7 +117,6 @@ const env = {
 };
 
 delete env.NEXT_EXPORT;
-delete env.CAPACITOR_STATIC_EXPORT;
 
 console.log('[Vercel Build] Environment configured:');
 console.log(' - GMAIL_USER:', env.GMAIL_USER ? '✓ present' : '✗ missing');
