@@ -206,21 +206,25 @@ export default function AccountsHubPage() {
     }> = [];
 
     // Filter server journals by current branch if set
-    const relevantJournals = effectiveActiveBranchId
+    const relevantJournals = (effectiveActiveBranchId
       ? (serverJournals || []).filter((j: any) => j.branchId === effectiveActiveBranchId)
-      : (serverJournals || []);
+      : (serverJournals || [])
+    ).filter((j: any) => j?.demoRecord !== true && j?.demoAccount !== true && !String(j?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantExceptions = effectiveActiveBranchId
+    const relevantExceptions = (effectiveActiveBranchId
       ? (postingExceptions || []).filter((ex: any) => ex.branchId === effectiveActiveBranchId)
-      : (postingExceptions || []);
+      : (postingExceptions || [])
+    ).filter((ex: any) => ex?.demoRecord !== true && ex?.demoAccount !== true && !String(ex?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantAdvances = effectiveActiveBranchId
+    const relevantAdvances = (effectiveActiveBranchId
       ? (advances || []).filter((a: any) => a.branchId === effectiveActiveBranchId)
-      : (advances || []);
+      : (advances || [])
+    ).filter((a: any) => a?.demoRecord !== true && a?.demoAccount !== true && !String(a?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantExpenses = effectiveActiveBranchId
+    const relevantExpenses = (effectiveActiveBranchId
       ? (expenses || []).filter((e: any) => e.branchId === effectiveActiveBranchId)
-      : (expenses || []);
+      : (expenses || [])
+    ).filter((e: any) => e?.demoRecord !== true && e?.demoAccount !== true && !String(e?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
     // A. Posting Exceptions
     relevantExceptions.forEach((ex: any) => {
@@ -467,7 +471,7 @@ export default function AccountsHubPage() {
       const docs: ServerJournal[] = snapshot.docs.map((d) => ({
         id: d.id,
         ...(d.data() as any),
-      })).filter((entry) => entry.status === 'posted' && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005);
+      })).filter((entry) => entry.status === 'posted' && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005 && entry?.demoRecord !== true && entry?.demoAccount !== true && !String(entry?.branchCode || '').toUpperCase().startsWith('DEMO-'));
       setServerJournals(docs);
     }, (err) => console.warn('[Accounts Hub] Firestore journal listener failed:', err));
 
@@ -479,7 +483,7 @@ export default function AccountsHubPage() {
       const docs = snapshot.docs.map((d) => ({
         id: d.id,
         ...(d.data() as any),
-      }));
+      })).filter((entry: any) => entry?.demoRecord !== true && entry?.demoAccount !== true && !String(entry?.branchCode || '').toUpperCase().startsWith('DEMO-'));
       setPostingExceptions(docs);
     }, (err) => console.warn('[Accounts Hub] Firestore exceptions listener failed:', err));
 
