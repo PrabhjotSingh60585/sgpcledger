@@ -19,7 +19,7 @@ import {
   DialogFooter 
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { useFinancialYear } from '@/context/financial-year-context';
+import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
 import { 
   UploadCloud, 
   FileSpreadsheet, 
@@ -125,12 +125,7 @@ export default function TallyIntegrationPage() {
   // Selected configurations
   const [targetBranch, setTargetBranch] = useState(() => currentUserProfile?.branchName || 'Main Campus');
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
-  useEffect(() => {
-    if (selectedFinancialYear === 'ALL') {
-      const start = Number(getFinancialYear(new Date()).slice(0, 4));
-      setSelectedFinancialYear(`${start}-${start + 1}`);
-    }
-  }, [selectedFinancialYear, setSelectedFinancialYear]);
+  // Retain the selected financial year (including ALL for multi-year batch reconciliation or specific 10+ historical FYs)
   const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('BOTH');
   const [selectedTargetModules, setSelectedTargetModules] = useState<TallyTargetModule[]>(['ALL_MODULES']);
   const [moduleFilter, setModuleFilter] = useState<'ALL' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS'>('ALL');
@@ -250,12 +245,11 @@ export default function TallyIntegrationPage() {
   }, []);
 
   const financialYearOptions = useMemo(() => {
-    const currentStartYear = Number(getFinancialYear(new Date()).slice(0, 4));
-    const years = Array.from({ length: 6 }, (_, index) => {
-      const startYear = currentStartYear - 3 + index;
-      return { value: `${startYear}-${startYear + 1}`, label: `FY ${startYear}-${String(startYear + 1).slice(-2)}` };
-    });
-    return years;
+    const list = getSupportedFinancialYears({ includeAll: true, pastYears: 12, futureYears: 2 });
+    return list.map(y => ({
+      value: y,
+      label: y === 'ALL' ? '✨ All Financial Years (Multi-Year Auto Detection)' : `FY ${y.slice(0, 4)}-${y.slice(-2)} (${y})`,
+    }));
   }, []);
 
   // =========================================================================

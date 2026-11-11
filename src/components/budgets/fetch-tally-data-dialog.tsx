@@ -332,10 +332,18 @@ export function FetchTallyDataDialog({
                 <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-slate-50 border-slate-300">
                   <SelectValue placeholder="Select FY" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="2026-27">FY 2026-27 (Current)</SelectItem>
-                  <SelectItem value="2025-26">FY 2025-26 (Audited)</SelectItem>
-                  <SelectItem value="2024-25">FY 2024-25 (Archived)</SelectItem>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="ALL">All Financial Years</SelectItem>
+                  {Array.from({ length: 14 }, (_, idx) => {
+                    const start = 2026 - idx;
+                    const fy = `${start}-${String(start + 1).slice(-2)}`;
+                    const tag = idx === 0 ? ' (Current)' : idx === 1 ? ' (Audited)' : ' (Historical)';
+                    return (
+                      <SelectItem key={fy} value={fy}>
+                        FY {fy}{tag}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
